@@ -11,14 +11,14 @@ use super::*;
 pub async fn testFetchTradingFees(mut exchange: Value, mut skippedProperties: Value) -> Value {
     let method: Value = Value::Str("fetchTradingFees".into());
     let fees: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fees", vec![]).await;
-    let symbols: Value = object_keys(&fees);
+    let symbols: Value = Value::Array(fees.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), symbols.clone()]);
     {
                 let mut i: i64 = 0;
         let mut __for_first_0: bool = true;
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (symbols.len() as i64) } {
         let symbol: Value = symbols.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        testTradingFee(exchange.clone(), skippedProperties.clone(), method.clone(), symbol.clone(), get_value(&fees, &symbol));
+        testTradingFee(exchange.clone(), skippedProperties.clone(), method.clone(), symbol.clone(), exchange.safe_value(&fees, &symbol, &[]));
     }
     }
     return Value::Bool(true);

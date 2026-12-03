@@ -24,7 +24,7 @@ if _try_result.is_err() {
         checkedSymbol = symbol;
     }
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), response.clone(), checkedSymbol.clone()]);
-    let values: Value = object_values(&response);
+    let mut values: Value = Value::Array(if let Some(__m) = response.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
     let mut atLeastOnePassed: Value = Value::Bool(false);
     {

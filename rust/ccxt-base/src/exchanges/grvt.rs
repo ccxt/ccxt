@@ -2249,7 +2249,7 @@ impl Grvt {
             return Some(true);
         }
         self.load_account_infos().await;
-        let results: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(vec![self.private_trading_post_full_v1_get_authorized_builders(&[]).await])).await);
+        let results: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(vec![self.private_trading_post_full_v1_get_authorized_builders(&[]).await]));
         //
         // {
         //     "results": [{
@@ -2363,7 +2363,7 @@ if _try_result.is_err() {
         if !(self.is_empty_string(self.apiKey.clone()).as_bool() == Some(true)) || !(self.is_empty_string(self.privateKey.clone()).as_bool() == Some(true)) {
             promises.push(self.sign_in(&[]).await);
         }
-        let results: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promises)).await);
+        let results: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
         let response: crate::value::Dict = results.get(0).cloned().unwrap_or_default();
         let result: crate::value::List = self.safe_list_k_t(&response, "result");
         return Value::Arr(self.parse_markets(&result));
@@ -3142,7 +3142,7 @@ if _try_result.is_err() {
     pub fn filter_transfers_by_type(&self, transfers: impl Into<crate::Value>, transferType: &str, optional_args: &[&Value]) -> Value {
         let mut transfers: Value = transfers.into();
         let transferType: Value = transferType.into();
-        let onlyMainAccount: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
+        let onlyMainAccount: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let __transfers_empty = Vec::new();
         let transfers = transfers.as_array().unwrap_or(&__transfers_empty);
         let mut matchedResults: Vec<Value> = vec![];
@@ -3312,7 +3312,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
         //     }
         //
-        let responses: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+        let responses: Vec<Value> = promises;
         let result1: crate::value::Dict = self.safe_dict_k_t(responses.get(0).cloned().unwrap_or(Value::Null), "result");
         let mainAccountId: Option<String> = self.safe_string_k_opt(&result1, "main_account_id", &[]);
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("userMainAccountId".into(), mainAccountId.map(Value::from).unwrap_or(Value::Null)); }
@@ -3349,7 +3349,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3366,7 +3366,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let networkCodequeryVariable = self.handle_network_code_and_params(params);
         let networkCode: Option<String> = networkCodequeryVariable.0.as_str().map(str::to_owned);
         let query: crate::value::Dict = networkCodequeryVariable.1;
-        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
         if (networkId.is_none()) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " withdraw() requires a network parameter")));
         }

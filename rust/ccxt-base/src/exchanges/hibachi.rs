@@ -1332,8 +1332,8 @@ impl Hibachi {
             m
         });
         let __ws_arg_2 = self.extend(&request, &[&params]);
-        let rawPromises: crate::value::List = std::sync::Arc::new(vec![self.public_get_market_data_prices(&[&__ws_arg_2]).await, self.public_get_market_data_stats(&[&self.extend(Value::Map(request), &[&params])]).await]);
-        let pricesResponsestatsResponseVariable: Vec<Value> = promise_all(&Value::Arr(rawPromises)).await.to_vec();
+        let mut rawPromises: crate::value::List = std::sync::Arc::new(vec![self.public_get_market_data_prices(&[&__ws_arg_2]).await, self.public_get_market_data_stats(&[&self.extend(Value::Map(request), &[&params])]).await]);
+        let pricesResponsestatsResponseVariable: Vec<Value> = rawPromises.to_vec();
         let pricesResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = pricesResponsestatsResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let statsResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = pricesResponsestatsResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         // {
@@ -2650,7 +2650,7 @@ impl Hibachi {
         });
         let __ws_arg_17 = self.extend(&request, &[&params]);
         let rawPromises: crate::value::List = std::sync::Arc::new(vec![self.private_get_capital_history(&[&__ws_arg_17]).await, self.private_get_trade_account_trading_history(&[&self.extend(Value::Map(request), &[&params])]).await]);
-        let promises: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::Arr(rawPromises)).await);
+        let promises: Vec<crate::value::Dict> = crate::value::dict_rows(rawPromises);
         let responseCapitalHistory: crate::value::Dict = promises.get(0).cloned().unwrap_or_default();
         //
         // {

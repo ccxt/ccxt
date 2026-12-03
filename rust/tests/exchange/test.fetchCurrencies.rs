@@ -26,7 +26,7 @@ pub async fn testFetchCurrencies(mut exchange: Value, mut skippedProperties: Val
     })]);
     let isFetchCurrenciesPrivate: Value = exchange.safe_value(&fetchCurrencies, Value::Str("private".into()), &[Value::Bool(false)]);
     if !is_equal(&isFetchCurrenciesPrivate, &Value::Bool(true)) {
-        let values: Value = object_values(&currencies);
+        let mut values: Value = Value::Array(if let Some(__m) = currencies.as_map() { __m.values().cloned().collect() } else { Vec::new() });
         crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone()]);
         let currenciesLength: Value = Value::Int(values.len() as i64);
         // ensure exchange returns enough length of currencies
@@ -73,18 +73,21 @@ fn detectCurrencyConflicts(mut exchange: Value, mut currencyValues: Value) -> Va
         let m = indexmap::IndexMap::new();
         m
     });
-    let keys: Value = object_keys(&currencyValues);
+    let keys: Value = Value::Array(currencyValues.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: i64 = 0;
         let mut __for_first_1: bool = true;
         while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (keys.len() as i64) } {
         let key: Value = keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        let currency: Value = get_value(&currencyValues, &key);
-        let code: Value = get_value(&currency, &Value::Str("code".into()));
+        let currency: Value = exchange.safe_dict(&currencyValues, key, &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
+        let code: Value = currency.as_map().and_then(|__m| __m.get("code")).cloned().unwrap_or(Value::Null);
         if !(ids.as_map().is_some_and(|__m| code.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&code), get_value(&currency, &Value::Str("id".into()))); }
+            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&code), currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
-            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| code.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &get_value(&currency, &Value::Str("id".into()))));
+            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| code.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)));
             assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&isDifferent)))));
         }
     }

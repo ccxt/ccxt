@@ -2034,7 +2034,7 @@ impl Kraken {
         if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
             promises.push(self.load_time_difference(&[]).await);
         }
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promises)).await);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
         let assetsResponse: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
         //
         //     {

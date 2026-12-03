@@ -60,11 +60,11 @@ impl crate::exchange_generated::ExchangeBase for Derive {
         Box::pin(async move {
             match method {
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
-                "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
-                "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
+                "handle_error_message" => crate::Value::from(self.handle_error_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_position_delta" => Value::Dict(self.handle_position_delta(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "handle_ticker" => crate::Value::Dict(self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
-                "handle_un_subscribe" => crate::Value::Dict(self.handle_un_subscribe(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "handle_un_subscribe" => crate::Value::Dict(self.handle_un_subscribe(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "request_id" => crate::Value::from(self.request_id(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "un_watch_my_trades" => crate::types::IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_order_book" => crate::types::IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -96,22 +96,22 @@ impl Derive {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "handle_auth" => { self.handle_auth(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_auth" => { self.handle_auth(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_error_message" => { self.handle_error_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_error_message" => { self.handle_error_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_my_trade" => { self.handle_my_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_my_trades_un_subscription" => { self.handle_my_trades_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_my_trades_un_subscription" => { self.handle_my_trades_un_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().unwrap_or(&crate::Value::Null)); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order_book_un_subscription" => { self.handle_order_book_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_orders_un_subscription" => { self.handle_orders_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_order_book_un_subscription" => { self.handle_order_book_un_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_orders_un_subscription" => { self.handle_orders_un_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_position_delta" => { self.handle_position_delta(args.get(0).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_ticker_un_subscription" => { self.handle_ticker_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_ticker_un_subscription" => { self.handle_ticker_un_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_trades_un_subscription" => { self.handle_trades_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_un_subscribe" => { self.handle_un_subscribe(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_trades_un_subscription" => { self.handle_trades_un_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_un_subscribe" => { self.handle_un_subscribe(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "request_id" => { self.request_id(args.get(0).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "un_watch_my_trades" => crate::exchange_stubs::enqueue_spawn("un_watch_my_trades", args.iter().copied().cloned().collect::<Vec<_>>()),
             "un_watch_order_book" => crate::exchange_stubs::enqueue_spawn("un_watch_order_book", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -672,7 +672,7 @@ impl Derive {
     Value::Null
 }
 
-    pub fn handle_order_book_un_subscription(&mut self, client: &Value, topic: &str) {
+    pub fn handle_order_book_un_subscription(&mut self, client: &crate::pro::ws_client::ClientHandle, topic: &str) {
         let parsedTopic: crate::value::List = crate::value::List::new(if let Some(__s) = Some(topic) { __s.split(".").map(Value::from).collect() } else { Vec::new() });
         let marketId: Option<String> = self.safe_string_opt(&parsedTopic, Value::Int(1), &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
@@ -681,10 +681,10 @@ impl Derive {
             CacheStore::forget(&mut self.orderbooks, &symbol);
         }
         let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
-        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
-    pub fn handle_trades_un_subscription(&mut self, client: &Value, topic: &str) {
+    pub fn handle_trades_un_subscription(&mut self, client: &crate::pro::ws_client::ClientHandle, topic: &str) {
         let parsedTopic: crate::value::List = crate::value::List::new(if let Some(__s) = Some(topic) { __s.split(".").map(Value::from).collect() } else { Vec::new() });
         let marketId: Option<String> = self.safe_string_opt(&parsedTopic, Value::Int(1), &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
@@ -693,11 +693,10 @@ impl Derive {
             CacheStore::forget(&mut self.trades, &symbol);
         }
         let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
-        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
-    pub fn handle_ticker_un_subscription(&mut self, client: &Value, topic: &str) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_ticker_un_subscription(&mut self, client: &crate::pro::ws_client::ClientHandle, topic: &str) {
         let parsedTopic: crate::value::List = crate::value::List::new(if let Some(__s) = Some(topic) { __s.split(".").map(Value::from).collect() } else { Vec::new() });
         let marketId: Option<String> = self.safe_string_opt(&parsedTopic, Value::Int(1), &[]);
         let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[]);
@@ -710,27 +709,27 @@ impl Derive {
         }
         // the bid ask stream shares the ticker_slim channel, so its waiters must not be left hanging either
         let bidAskHash: String = format!("{}{}", "bidask:", symbol);
-        if (__ch.has_future(bidAskHash.as_str())) {
+        if (client.has_future(bidAskHash.as_str())) {
             let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), bidAskHash));
             client.reject(error, bidAskHash.as_str());
         }
         let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
-        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(topic), Value::from(unwatchHash), &[]);
 }
 
-    pub fn handle_orders_un_subscription(&mut self, client: &Value, topic: &str) {
+    pub fn handle_orders_un_subscription(&mut self, client: &crate::pro::ws_client::ClientHandle, topic: &str) {
         self.orders = None;
         let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
-        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
+        self.clean_unsubscription(&client.as_value(), Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
 }
 
-    pub fn handle_my_trades_un_subscription(&mut self, client: &Value, topic: &str) {
+    pub fn handle_my_trades_un_subscription(&mut self, client: &crate::pro::ws_client::ClientHandle, topic: &str) {
         self.myTrades = None;
         let unwatchHash: String = format!("{}{}", "unwatch", Value::from(topic));
-        self.clean_unsubscription(client, Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
+        self.clean_unsubscription(&client.as_value(), Value::from(topic), Value::from(unwatchHash), &[Value::Bool(true)]);
 }
 
-    pub fn handle_un_subscribe(&mut self, client: &Value, message: &crate::value::Dict) -> crate::value::Dict {
+    pub fn handle_un_subscribe(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> crate::value::Dict {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {
@@ -1559,8 +1558,7 @@ impl Derive {
         }
 }
 
-    pub fn handle_error_message(&self, client: &Value, message: &crate::value::Dict) -> bool {
-        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_error_message(&self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> bool {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         // {
@@ -1585,8 +1583,8 @@ impl Derive {
             if error.is_instance_of("AuthenticationError") {
                 let messageHash: String = "authenticated".to_string();
                 client.reject(error, messageHash.as_str());
-                if (__ch.has_subscription(messageHash.as_str())) {
-                    __ch.remove_subscription(messageHash.as_str());
+                if (client.has_subscription(messageHash.as_str())) {
+                    client.remove_subscription(messageHash.as_str());
                 }
             }  else {
                 client.reject(error, None);
@@ -1595,9 +1593,9 @@ impl Derive {
         } }
 }
 
-    pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_message(&mut self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
-        if (Value::Bool(self.handle_error_message(&client.as_value(), message)).as_bool() == Some(true)) {
+        if (Value::Bool(self.handle_error_message(client, message)).as_bool() == Some(true)) {
             return;
         }
         let methods: indexmap::IndexMap<String, Value> = ({
@@ -1648,9 +1646,9 @@ impl Derive {
                     matched = true;
                     let subscriptionMethod: Option<String> = self.safe_string_k_opt(&subscription, "method", &[]);
                     if (subscriptionMethod.as_deref() == Some("public/login")) {
-                        self.handle_auth(&client.as_value(), message);
+                        self.handle_auth(client, message);
                     }  else if (subscriptionMethod.as_deref() == Some("unsubscribe")) {
-                        self.handle_un_subscribe(&client.as_value(), message);
+                        self.handle_un_subscribe(client, message);
                     }
                 }
             }
@@ -1661,14 +1659,13 @@ impl Derive {
                     // the login acknowledgement is the only id reply whose result is a bare list (the subaccount ids)
                     // in java the acknowledgement can arrive before the subscription record is stored
                     // so the shape serves as the routing fallback when the id scan finds nothing
-                    self.handle_auth(&client.as_value(), message);
+                    self.handle_auth(client, message);
                 }
             }
         }
 }
 
-    pub fn handle_auth(&self, client: &Value, message: &crate::value::Dict) {
-        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_auth(&self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         // {
@@ -1681,14 +1678,14 @@ impl Derive {
         let idsLength: i64 = ids.len() as i64;
         if idsLength > 0 {
             // client.resolve (message, messageHash);
-            let mut future: crate::pro::ws_client::Flight = __ch.get_future("authenticated");
+            let mut future: crate::pro::ws_client::Flight = client.get_future("authenticated");
             future.resolve(Value::Bool(true), None);
         }  else {
             let error: crate::ExchangeError = crate::exchange_errors::authentication_error(json_stringify(message));
             client.reject(error, messageHash.as_str());
             // allows further authentication attempts
-            if (__ch.has_subscription(messageHash.as_str())) {
-                __ch.remove_subscription("authenticated");
+            if (client.has_subscription(messageHash.as_str())) {
+                client.remove_subscription("authenticated");
             }
         }
 }

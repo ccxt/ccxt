@@ -62,7 +62,7 @@ impl crate::exchange_generated::ExchangeBase for Coinbase {
                 "create_ws_auth" => crate::Value::Dict(self.create_ws_auth(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
                 "handle_heartbeats" => crate::Value::Dict(self.handle_heartbeats(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
-                "handle_subscription_status" => crate::Value::Dict(self.handle_subscription_status(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "handle_subscription_status" => crate::Value::Dict(self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "parse_ws_order" => Value::Dict(self.parse_ws_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ticker" => Value::Dict(self.parse_ws_ticker(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "subscribe" => self.subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..]).await,
@@ -103,7 +103,7 @@ impl Coinbase {
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_order_book_helper" => { self.handle_order_book_helper(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_subscription_status" => { self.handle_subscription_status(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_subscription_status" => { self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_tickers" => { self.handle_tickers(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "parse_ws_order" => { Value::Dict(self.parse_ws_order(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
@@ -212,7 +212,7 @@ impl Coinbase {
  * @returns {object} subscription to a websocket channel
  */
     pub async fn subscribe(&mut self, name: &str, optional_args: &[Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).and_then(Value::as_bool).unwrap_or(false);
         let symbol = get_arg(optional_args, 1, Value::Null);
         let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -261,7 +261,7 @@ impl Coinbase {
  * @returns {object} subscription to a websocket channel
  */
     pub async fn un_subscribe(&mut self, topic: &str, name: &str, optional_args: &[&Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let symbol = get_arg(optional_args, 1, Value::Null);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -328,7 +328,7 @@ impl Coinbase {
  * @returns {object} subscription to a websocket channel
  */
     async fn subscribe_multiple_as<T: crate::pro::ws_client::Settled>(&mut self, name: &str, optional_args: &[&Value]) -> T {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let symbols = get_arg(optional_args, 1, Value::Null);
         let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -385,7 +385,7 @@ impl Coinbase {
  * @returns {object} subscription to a websocket channel
  */
     pub async fn un_subscribe_multiple(&mut self, topic: &str, name: &str, optional_args: &[&Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let symbols = get_arg(optional_args, 1, Value::Null);
         let params = get_arg(optional_args, 2, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -1478,7 +1478,7 @@ impl Coinbase {
         }
 }
 
-    pub fn handle_subscription_status(&mut self, client: &Value, message: &crate::value::Dict) -> crate::value::Dict {
+    pub fn handle_subscription_status(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> crate::value::Dict {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {
@@ -1516,7 +1516,7 @@ impl Coinbase {
                     while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (messageHashes.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
                     let messageHash: Option<String> = messageHashes.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     let subHash: Option<String> = subMessageHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
-                    self.clean_unsubscription(client, subHash.map(Value::from).unwrap_or(Value::Null), messageHash.map(Value::from).unwrap_or(Value::Null), &[]);
+                    self.clean_unsubscription(&client.as_value(), subHash.map(Value::from).unwrap_or(Value::Null), messageHash.map(Value::from).unwrap_or(Value::Null), &[]);
                 }
                 }
             }

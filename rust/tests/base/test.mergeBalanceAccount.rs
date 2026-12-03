@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -52,7 +52,7 @@ pub fn testMergeBalanceAccount() {
     result = exchange.extend(Value::Dict(exchange.merge_balance_account((if let Value::Dict(__d) = result { __d } else { Default::default() }), Value::Str("USDT".into()), usdtAccount)), &[]);
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("free".into()), &[]).as_str() == Some("5")))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(result.as_map().and_then(|__m| __m.get("USDT")).cloned().unwrap_or(Value::Null), Value::Str("used".into()), &[]) == Value::Null))));
-    let keys: Value = object_keys(&result);
+    let keys: Value = Value::Array(result.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(keys.len() as i64).as_f64() == Some(2.0)))));
     // the merged dict is a regular safeBalance input. safeBalance parses to a number,
     // and each port spells that number differently (JS "3", PHP "3.0"), so assert on

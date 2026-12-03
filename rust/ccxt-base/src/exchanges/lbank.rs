@@ -1799,7 +1799,7 @@ impl Lbank {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let marketsPromises: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await), Value::Arr(self.fetch_swap_markets(&[Value::from(&params)]).await)]);
-        let resolvedMarkets: crate::value::List = promise_all(&Value::Arr(marketsPromises)).await;
+        let resolvedMarkets: crate::value::List = marketsPromises;
         let spotMarkets: crate::value::List = self.safe_list_t(&resolvedMarkets, Value::Int(0));
         let swapMarkets: crate::value::List = self.safe_list_t(&resolvedMarkets, Value::Int(1));
         return self.array_concat(&spotMarkets, &swapMarkets);

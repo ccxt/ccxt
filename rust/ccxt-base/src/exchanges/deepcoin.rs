@@ -1723,7 +1723,7 @@ impl Deepcoin {
             promises.push(self.fetch_markets_by_type(self.safe_string(&types, Value::Int(i), &[]).as_str(), &[&Value::from(&params)]).await);
         }
         }
-        let responses: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+        let responses: Vec<Value> = promises;
         {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;

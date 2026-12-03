@@ -18,7 +18,7 @@ pub async fn testFetchTickers(mut exchange: Value, mut skippedProperties: Value,
     }
     let withoutSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
     let withSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol]), &[]).await;
-    let results: Value = Value::Arr(promise_all(&Value::from(vec![withoutSymbol, withSymbol])).await);
+    let results: Value = Value::from(vec![withoutSymbol, withSymbol]);
     fetchTickersAmountsTest(exchange.clone(), skippedProperties, results.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null));
     return results;
 
@@ -29,7 +29,11 @@ async fn fetchTickersHelperTest(mut exchange: Value, mut skippedProperties: Valu
     let method: Value = Value::Str("fetchTickers".into());
     let response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_tickers", vec![argSymbols.clone(), argParams]).await;
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), response.clone(), exchange.json(argSymbols.clone()).clone()]);
-    let values: Value = object_values(&response);
+    let responseDict: Value = exchange.extend(response.clone(), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let mut values: Value = Value::Array(if let Some(__m) = responseDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     let mut checkedSymbol: Value = Value::Null;
     if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {
         checkedSymbol = argSymbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
@@ -59,13 +63,17 @@ if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
     Value::Null
 }
 fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mut tickers: Value) {
-    let tickersValues: Value = object_values(&tickers);
+    let tickersDict: Value = exchange.extend(tickers, &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let tickersValues: Value = Value::Array(if let Some(__m) = tickersDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     if !(in_op(&skippedProperties, &Value::Str("checkActiveSymbols".into()))) {
         //
         // ensure all "active" symbols have tickers
         //
         let nonInactiveMarkets: Value = crate::tests_support::shared::get_active_markets(exchange.clone());
-        let notInactiveSymbolsLength: i64 = get_array_length(&nonInactiveMarkets).as_i64().unwrap_or_default();
+        let notInactiveSymbolsLength: i64 = nonInactiveMarkets.len() as i64;
         let obtainedTickersLength: i64 = tickersValues.len() as i64;
         let minRatio: f64 = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
         assert!(crate::test_helpers::is_true(&(((obtainedTickersLength as f64) >= (((notInactiveSymbolsLength as f64) * minRatio))))));
@@ -76,7 +84,7 @@ fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mu
         if (allMarkets == Value::Null) {
             return;
         }
-        let allMarketsLength: Value = Value::Int(object_keys(&allMarkets).len() as i64);
+        let allMarketsLength: Value = Value::Int(Value::Array(allMarkets.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64);
         assert!(crate::test_helpers::is_true(&(((obtainedTickersLength as f64) <= allMarketsLength.as_f64().unwrap_or(f64::NAN)))));
     }
 }

@@ -1221,7 +1221,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
                 "ibkr_path_params" => crate::Value::Arr(self.ibkr_path_params(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "ibkr_snapshot_ready" => self.ibkr_snapshot_ready(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()),
                 "load_account_id" => { let __t = self.load_account_id(&args[..]).await; Value::from(vec![__t.0, Value::Dict(__t.1)]) },
-                "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).cloned().unwrap_or_default()).await),
+                "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).cloned().unwrap_or_default()).await),
                 "markets_endpoint_call" => self.markets_endpoint_call(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..]).await,
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -3236,7 +3236,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if withOpenOrders {
             promises.push(Value::Arr(self.fetch_live_orders_raw(&[]).await));
         }
-        let results: crate::value::List = promise_all(&Value::from(promises)).await;
+        let results: crate::value::List = std::sync::Arc::new(promises);
         let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = results.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
@@ -3387,7 +3387,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if self.in_array(Value::Str("bond".into()), Value::Arr(types)) {
             promises.push(self.fetch_bond_markets(&[Value::Dict(params)]).await);
         }
-        let results: Value = Value::Arr(promise_all(&Value::from(promises)).await);
+        let results: Value = Value::from(promises);
         let markets: Value = Value::Arr(self.arrays_concat(results));
         return self.ibkr_disambiguate_contract_symbols(markets);
         Value::Null
@@ -3490,7 +3490,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let responses: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+        let responses: Vec<Value> = promises;
         {
                         let mut i: i64 = 0;
             let mut __for_first_9: bool = true;
@@ -3540,7 +3540,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 })]).await);
         }
         }
-        let fxResults: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+        let fxResults: Vec<Value> = promises;
         {
                         let mut i: i64 = 0;
             let mut __for_first_12: bool = true;
@@ -3594,7 +3594,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(self.markets_endpoint_call(__ws_arg_5, "webapiPostV1ApiIserverSecdefSearch", &[Value::from(vec![])]).await);
         }
         }
-        let results: crate::value::List = promise_all(&Value::from(promises)).await;
+        let results: crate::value::List = std::sync::Arc::new(promises);
         let neededSecTypes: crate::value::List = std::sync::Arc::new(vec![Value::Str("CRYPTO".into())]); // CFD, OPT - they should already be fetched in other calls
         {
                         let mut i: i64 = 0;
@@ -3858,7 +3858,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(self.markets_endpoint_call(Value::Map(request), "webapiGetV1ApiTrsrvAllConids", &[Value::from(vec![])]).await);
         }
         }
-        let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+        let responses: crate::value::List = std::sync::Arc::new(promises);
         {
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
@@ -3939,7 +3939,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             searchPromises.push(self.markets_endpoint_call(__ws_arg_7, "webapiPostV1ApiIserverSecdefSearch", &[Value::from(vec![])]).await);
         }
         }
-        let searchResults: crate::value::List = promise_all(&Value::from(searchPromises)).await;
+        let searchResults: crate::value::List = std::sync::Arc::new(searchPromises);
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         let filterIds: Vec<Value> = Value::Array(bondFilters.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let mut filterParts: Vec<Value> = Vec::new();
@@ -3984,7 +3984,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
         }
         }
-        let contractResults: crate::value::List = promise_all(&Value::from(contractPromises)).await;
+        let contractResults: crate::value::List = std::sync::Arc::new(contractPromises);
         {
                         let mut i: i64 = 0;
             let mut __for_first_35: bool = true;

@@ -107,7 +107,7 @@ impl Bitstamp {
             "handle_subject" => { self.handle_subject(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_subscription_status" => { self.handle_subscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_unsubscription_status" => { self.handle_unsubscription_status(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_unsubscription_status" => { self.handle_unsubscription_status(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "parse_ws_my_trade" => { Value::Dict(self.parse_ws_my_trade(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_order" => { Value::Dict(self.parse_ws_order(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_trade" => { Value::Dict(self.parse_ws_trade(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
@@ -1105,8 +1105,7 @@ impl Bitstamp {
         }
 }
 
-    pub fn handle_unsubscription_status(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_unsubscription_status(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "event": "bts:unsubscription_succeeded",
@@ -1119,7 +1118,7 @@ impl Bitstamp {
             return;
         }
         let unsubHash: String = format!("{}{}", "unsubscribe:", channel.as_deref().unwrap_or("null"));
-        let subscription: Value = self.safe_dict(&__ch.subscriptions, Value::from(unsubHash.as_str()), &[]);
+        let subscription: Value = self.safe_dict(&(client).subscriptions, Value::from(unsubHash.as_str()), &[]);
         if (subscription == Value::Null) {
             return;
         }
@@ -1143,7 +1142,7 @@ impl Bitstamp {
         }  else {
             self.clean_cache(subscription);
         }
-        self.clean_unsubscription(client, subHash.map(Value::from).unwrap_or(Value::Null), Value::from(unsubHash), &[]);
+        self.clean_unsubscription(&client.as_value(), subHash.map(Value::from).unwrap_or(Value::Null), Value::from(unsubHash), &[]);
 }
 
 /*
@@ -1298,7 +1297,7 @@ impl Bitstamp {
         if (event.as_deref() == Some("bts:subscription_succeeded")) {
             self.handle_subscription_status(client, message);
         }  else if (event.as_deref() == Some("bts:unsubscription_succeeded")) {
-            self.handle_unsubscription_status(&client.as_value(), message);
+            self.handle_unsubscription_status(client, message);
         }  else {
             self.handle_subject(&client.as_value(), &Value::from(message));
         }

@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -126,8 +126,8 @@ pub fn testClone() {
     assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&simpleClone, &Value::Str("x".into())), &Value::Int(1))))));
     assert!(crate::test_helpers::is_true(&((get_value(&simpleClone, &Value::Str("y".into())).as_str() == Some("hello")))));
     assert!(crate::test_helpers::is_true(&((get_value(&simpleClone, &Value::Str("z".into())) == Value::Null))));
-    add_element_to_object(&mut simpleClone, &Value::Str("x".into()), Value::Int(999));
-    add_element_to_object(&mut simpleClone, &Value::Str("y".into()), Value::Str("mutated".into()));
+    if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("x".to_string(), Value::Int(999)); }
+    if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("y".to_string(), Value::Str("mutated".into())); }
     assert!(crate::test_helpers::is_true(&((simpleOrig.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
     assert!(crate::test_helpers::is_true(&((simpleOrig.as_map().and_then(|__m| __m.get("y")).cloned().unwrap_or(Value::Null).as_str() == Some("hello")))));
     // mutating the original must not affect an already-taken clone
@@ -148,7 +148,7 @@ pub fn testClone() {
     });
     let mut nestedClone: Value = exchange.clone(nestedOrig.clone());
     // top-level scalar: independent
-    add_element_to_object(&mut nestedClone, &Value::Str("top".into()), Value::Str("cloned".into()));
+    if let Value::Dict(__d) = &mut nestedClone { std::sync::Arc::make_mut(__d).insert("top".to_string(), Value::Str("cloned".into())); }
     assert!(crate::test_helpers::is_true(&((nestedOrig.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("original")))));
     assert!(crate::test_helpers::is_true(&((get_value(&nestedClone, &Value::Str("top".into())).as_str() == Some("cloned")))));
     if let Value::Dict(__d) = &mut nestedOrig { std::sync::Arc::make_mut(__d).insert("top".into(), Value::Str("changed_orig".into())); }
@@ -159,8 +159,8 @@ pub fn testClone() {
         let m = indexmap::IndexMap::new();
         m
     }));
-    assert!(crate::test_helpers::is_true(&((Value::Int(object_keys(&emptyClone).len() as i64).as_f64() == Some(0.0)))));
-    add_element_to_object(&mut emptyClone, &Value::Str("newKey".into()), Value::Str("injected".into()));
+    assert!(crate::test_helpers::is_true(&((Value::Int(Value::Array(emptyClone.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64() == Some(0.0)))));
+    if let Value::Dict(__d) = &mut emptyClone { std::sync::Arc::make_mut(__d).insert("newKey".to_string(), Value::Str("injected".into())); }
     // confirm the operation didn't throw and the value was set
     assert!(crate::test_helpers::is_true(&((get_value(&emptyClone, &Value::Str("newKey".into())).as_str() == Some("injected")))));
     // -------------------------------------------------------------------------
@@ -177,7 +177,7 @@ pub fn testClone() {
     assert!(crate::test_helpers::is_true(&((in_op(&undefClone, &Value::Str("absent".into()))))));
     assert!(crate::test_helpers::is_true(&((get_value(&undefClone, &Value::Str("absent".into())) == Value::Null))));
     // mutate clone – original untouched
-    add_element_to_object(&mut undefClone, &Value::Str("present".into()), Value::Str("no".into()));
+    if let Value::Dict(__d) = &mut undefClone { std::sync::Arc::make_mut(__d).insert("present".to_string(), Value::Str("no".into())); }
     assert!(crate::test_helpers::is_true(&((withUndef.as_map().and_then(|__m| __m.get("present")).cloned().unwrap_or(Value::Null).as_str() == Some("yes")))));
     // -------------------------------------------------------------------------
     // --- test E: multi-step: clone → mutate clone → re-clone original → compare ---
@@ -189,8 +189,8 @@ pub fn testClone() {
         m
     });
     let mut clone1: Value = exchange.clone(masterOrig.clone());
-    add_element_to_object(&mut clone1, &Value::Str("a".into()), Value::Int(100));
-    add_element_to_object(&mut clone1, &Value::Str("d".into()), Value::Int(999)); // add extra key
+    if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert("a".to_string(), Value::Int(100)); }
+    if let Value::Dict(__d) = &mut clone1 { std::sync::Arc::make_mut(__d).insert("d".to_string(), Value::Int(999)); }; // add extra key
     // original still pristine
     assert!(crate::test_helpers::is_true(&((masterOrig.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&masterOrig, Value::Dict(__d) if __d.contains_key("d"))))))));
@@ -199,7 +199,7 @@ pub fn testClone() {
     assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&clone2, &Value::Str("a".into())), &Value::Int(1))))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(in_op(&clone2, &Value::Str("d".into()))))))));
     // mutate clone2 differently
-    add_element_to_object(&mut clone2, &Value::Str("b".into()), Value::Int(200));
+    if let Value::Dict(__d) = &mut clone2 { std::sync::Arc::make_mut(__d).insert("b".to_string(), Value::Int(200)); }
     assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&clone1, &Value::Str("b".into())), &Value::Int(2))))));
     assert!(crate::test_helpers::is_true(&((masterOrig.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)))));
 }

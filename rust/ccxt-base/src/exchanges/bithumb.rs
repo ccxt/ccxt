@@ -658,7 +658,7 @@ impl crate::exchange::DerivedExchange for Bithumb {
         m.insert("txid".to_string(), self.safe_string_k(transaction, "txid", &[]));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), datetime.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(transaction, "net_type", &[]).as_str(), Value::from(crate::value::KeyRead::key_read(&&currencyResolved, "code")).as_text().as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(transaction, "net_type", &[]).as_str(), currencyResolved.code.as_deref())));
         m.insert("addressFrom".to_string(), Value::Null);
         m.insert("address".to_string(), Value::Null);
         m.insert("addressTo".to_string(), Value::Null);
@@ -1756,7 +1756,7 @@ impl Bithumb {
                 promises.push(self.public_get_public_ticker_all_quote_id(&[&__ws_arg_1]).await);
             }
             }
-            let results: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promises)).await);
+            let results: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_3: bool = true;
@@ -2229,7 +2229,7 @@ impl Bithumb {
             //         },
             //     ]
             //
-            let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+            let responses: crate::value::List = std::sync::Arc::new(promises);
             let responsesLength: i64 = responses.len() as i64;
             {
                                 let mut i: i64 = 0;
@@ -2324,7 +2324,7 @@ impl Bithumb {
                 promises.push(self.public_get_public_ticker_all_quote_id(&[&__ws_arg_6]).await);
             }
             }
-            let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+            let responses: crate::value::List = std::sync::Arc::new(promises);
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_15: bool = true;
@@ -3734,7 +3734,7 @@ impl Bithumb {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3795,7 +3795,7 @@ impl Bithumb {
                 }
                 request.insert("address".into(), address);
                 request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
-                request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
+                request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_str()));
                 request.insert("amount".into(), Value::from(self.number_to_string(amount)));
                 if (destinationRequest.is_some()) {
                     request.insert("secondary_address".into(), Value::from(destinationRequest.as_deref()));
@@ -3811,7 +3811,7 @@ impl Bithumb {
             request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
             request.insert("units".into(), Value::from(amount));
             if (network.is_some()) {
-                request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
+                request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_str()));
             }
             if (destinationRequest.is_some()) {
                 request.insert("destination".into(), destinationRequest.map(Value::from).unwrap_or(Value::Null));
@@ -4131,7 +4131,7 @@ impl Bithumb {
     pub async fn create_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4156,7 +4156,7 @@ impl Bithumb {
         if (network.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), code).into()), " createDepositAddress() requires a network parameter")));
         }
-        request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
+        request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_str()));
         let __ws_arg_49 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_post_v1_deposits_generate_coin_address(&[&__ws_arg_49]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
@@ -4178,7 +4178,7 @@ impl Bithumb {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -4203,7 +4203,7 @@ impl Bithumb {
         if (network.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), code).into()), " fetchDepositAddress() requires a network parameter")));
         }
-        request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
+        request.insert("net_type".into(), self.network_code_to_id(network.as_deref(), code.as_str()));
         let __ws_arg_50 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_get_v1_deposits_coin_address(&[&__ws_arg_50]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);

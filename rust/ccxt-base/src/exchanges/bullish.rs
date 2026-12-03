@@ -3280,7 +3280,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3310,7 +3310,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         let networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.0.as_str().map(str::to_owned);
         let paramsNetworkCode: crate::value::Dict = networkCodeparamsNetworkCodeVariable.1;
         if (networkCode.is_some()) {
-            request.insert("network".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+            request.insert("network".into(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
         }  else {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " withdraw() requires a network parameter")));
         }
@@ -3418,7 +3418,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3471,7 +3471,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (safeResponse.len() as i64) } {
                     let entry: crate::value::Dict = (if let Some(Value::Dict(__m)) = safeResponse.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
                     let networkId: Option<String> = self.safe_string_k_opt(&entry, "network", &[]);
-                    let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_text().as_deref());
+                    let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_str());
                     if (network == networkCode) {
                         data = Value::Dict(entry);
                         break;

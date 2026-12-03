@@ -12,7 +12,7 @@ pub async fn testFetchMarkets(mut exchange: Value, mut skippedProperties: Value)
     let method: Value = Value::Str("fetchMarkets".into());
     let markets: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_markets", vec![]).await;
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), markets.clone()]);
-    let marketValues: Value = object_values(&markets);
+    let marketValues: Value = Value::Array(if let Some(__m) = markets.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), marketValues.clone()]);
     {
                 let mut i: i64 = 0;
@@ -33,15 +33,18 @@ fn detectMarketConflicts(mut exchange: Value, mut marketValues: Value) -> Value 
         m
     });
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (marketValues.len() as i64) } {
-        let market: Value = marketValues.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        let symbol: Value = get_value(&market, &Value::Str("symbol".into()));
+        while { if !__for_first_1 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(marketValues.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+        let market: Value = exchange.safe_dict(&marketValues, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
+        let symbol: Value = market.as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null);
         if !(ids.as_map().is_some_and(|__m| symbol.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
-            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&symbol), get_value(&market, &Value::Str("id".into()))); }
+            if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&symbol), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
-            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &get_value(&market, &Value::Str("id".into()))));
+            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)));
             assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&isDifferent)))));
         }
     }

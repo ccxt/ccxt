@@ -21,7 +21,7 @@ pub async fn testWatchOrders(mut exchange: Value, mut skippedProperties: Value, 
                 panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " watch returned undefined response").into()));
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
                 panic!("{}", e);
             }
@@ -36,10 +36,10 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
             now = Value::Int(exchange.milliseconds());
             {
-                                let mut i: i64 = 0;
+                                let mut i: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; (i as f64) < get_array_length(&response).as_f64().unwrap_or(f64::NAN) } {
-                testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&response, &Value::Int(i)), symbol.clone(), now.clone());
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                testOrder(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&response, &i, &[]), symbol.clone(), now.clone());
             }
             }
             crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), response]);

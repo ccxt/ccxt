@@ -17,13 +17,13 @@ pub async fn testFetchLeverageTiers(mut exchange: Value, mut skippedProperties: 
     //     ],
     // }
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), tiers.clone(), symbol.clone()]);
-    let tierKeys: Value = object_keys(&tiers);
+    let tierKeys: Value = Value::Array(tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tierKeys.clone(), symbol.clone()]);
     {
                 let mut i: i64 = 0;
         let mut __for_first_1: bool = true;
         while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (tierKeys.len() as i64) } {
-        let tiersForSymbol: Value = get_value(&tiers, &tierKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
+        let tiersForSymbol: Value = exchange.safe_list(&tiers, tierKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[Value::from(vec![])]);
         crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
         {
                         let mut j: i64 = 0;

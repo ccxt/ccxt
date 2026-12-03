@@ -2059,7 +2059,7 @@ impl Indodax {
                                                         let mut j: i64 = 0;
                             let mut __for_first_6: bool = true;
                             while { if !__for_first_6 { j += 1; } __for_first_6 = false; j < (networkIds.len() as i64) } {
-                            let _netIdTmp: Value = Value::from(self.network_id_to_code(Value::from(networkIds.get(j as usize).cloned().unwrap_or(Value::Null)).as_text().as_deref(), code.as_deref()));
+                            let _netIdTmp: Value = Value::from(self.network_id_to_code(networkIds.get(j as usize).and_then(Value::as_str), code.as_deref()));
                             if (_netIdTmp != Value::Null) {
                                 std::sync::Arc::make_mut(&mut networkCodes).push((if let Some(__s) = _netIdTmp.as_str() { Value::Str(__s.to_uppercase().into()) } else { Value::Null }));
                             }

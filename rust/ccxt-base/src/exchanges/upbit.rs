@@ -1827,7 +1827,7 @@ impl Upbit {
                 promises.push(self.call_method(Value::Str("public_get_ticker".into()), &[&__ws_arg_4]).await);
             }
             }
-            let responses: Value = Value::Arr(promise_all(&Value::from(promises)).await);
+            let responses: Value = Value::from(promises);
             tickers = self.arrays_concat(responses);
         }
         return self.parse_tickers(&tickers, &[symbolsNormalized.map_or(Value::Null, Value::Arr)]);

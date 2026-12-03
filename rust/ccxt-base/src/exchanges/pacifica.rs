@@ -2263,7 +2263,7 @@ if _try_result.is_err() {
 }
 
     pub async fn load_account_settings(&mut self, optional_args: &[&Value]) {
-        let refresh: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let refresh: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m

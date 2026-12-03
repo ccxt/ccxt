@@ -3264,7 +3264,7 @@ impl Paradex {
 }
 
     pub async fn prepare_paradex_domain(&mut self, optional_args: &[&Value]) -> crate::value::Dict {
-        let l1: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let l1: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let systemConfig: crate::value::Dict = self.get_system_config().await;
         if l1 {
             let l1D: indexmap::IndexMap<String, Value> = ({
@@ -3596,7 +3596,7 @@ impl Paradex {
 
     pub async fn sign_order_request(&mut self, request: impl Into<crate::Value>, optional_args: &[Value]) -> crate::value::Dict {
         let request: Value = request.into();
-        let modify: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let modify: bool = optional_args.get(0).and_then(Value::as_bool).unwrap_or(false);
         let account: crate::value::Dict = self.retrieve_account().await;
         let now: i64 = self.milliseconds();
         let orderType: Option<String> = self.safe_string_k_opt(&request, "type", &[]);

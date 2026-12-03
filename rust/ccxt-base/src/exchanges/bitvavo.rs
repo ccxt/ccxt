@@ -452,8 +452,8 @@ impl crate::exchange::DerivedExchange for Bitvavo {
                         let mut j: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { j += 1; } __for_first_1 = false; j < (networksArray.len() as i64) } {
-            let mut networkId: Value = networksArray.get(j as usize).cloned().unwrap_or(Value::Null);
-            let networkCode: Option<String> = self.network_id_to_code(networkId.as_text().as_deref(), code.as_deref());
+            let networkId: Value = networksArray.get(j as usize).cloned().unwrap_or(Value::Null);
+            let networkCode: Option<String> = self.network_id_to_code(networkId.as_str(), code.as_deref());
             if (networkCode.is_some()) {
                 networks.insert(networkCode.as_deref().unwrap_or("null").to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();

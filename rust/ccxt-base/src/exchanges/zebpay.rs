@@ -1268,7 +1268,7 @@ impl Zebpay {
             }
         }
         }
-        let promises: crate::value::List = promise_all(&Value::from(promisesUnresolved)).await;
+        let promises: crate::value::List = std::sync::Arc::new(promisesUnresolved);
         let spotMarkets: crate::value::List = self.safe_list_t(&promises, Value::Int(0));
         let futureMarkets: crate::value::List = self.safe_list_t(&promises, Value::Int(1));
         return self.array_concat(&spotMarkets, &futureMarkets);

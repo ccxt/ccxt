@@ -14,7 +14,7 @@ pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedPropertie
     let mut now: Value = Value::Int(exchange.milliseconds());
     let ends: Value = (match (&(now), &(Value::Int(30000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
     let symbolsLength: i64 = symbols.len() as i64;
-    let mut returnedSymbols: Value = Value::from(vec![]);
+    let mut returnedSymbols: Vec<Value> = Vec::new();
     let mut allReceived: bool = false;
     while (now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN)) && !allReceived {
         let mut response: Value = Value::Null;
@@ -22,7 +22,7 @@ pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedPropertie
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_trades_for_symbols", vec![symbols.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
                 panic!("{}", e);
             }
@@ -40,8 +40,8 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                 assert!(crate::test_helpers::is_true(&((symbol != Value::Null))));
                 testTrade(exchange.clone(), skippedProperties.clone(), method.clone(), trade.clone(), symbol.clone(), now.clone(), Value::Bool(true));
                 crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), trade, Value::Str("symbol".into()), symbols.clone()]);
-                if !exchange.in_array(symbol.clone(), returnedSymbols.clone()) {
-                    append_to_array(&mut returnedSymbols, symbol);
+                if !exchange.in_array(symbol.clone(), Value::from(returnedSymbols.clone())) {
+                    returnedSymbols.push(symbol);
                 }
             }
             }
@@ -55,7 +55,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
     assert!(crate::test_helpers::is_true(&((receivedLength > 0))));
     if !allReceived {
         // an illiquid symbol may not trade inside the window, that is the market and not a bug
-        println_val(&Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(returnedSymbols)).into()));
+        println_val(&Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(Value::from(returnedSymbols))).into()));
     }
     return Value::Bool(true);
 

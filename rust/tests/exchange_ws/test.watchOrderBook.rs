@@ -26,8 +26,8 @@ pub async fn testWatchOrderBook(mut exchange: Value, mut skippedProperties: Valu
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_order_book", vec![symbol.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) && !(is_instance(&e, &Value::Str("InvalidNonce".into()))) {
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
+            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) && !(e.is_instance_of("InvalidNonce")) {
                 panic!("{}", e);
             }
             success = false;

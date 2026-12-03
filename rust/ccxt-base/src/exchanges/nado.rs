@@ -806,7 +806,7 @@ impl crate::exchange_generated::ExchangeBase for Nado {
                 "cancel_orders_request" => crate::Value::Dict(self.cancel_orders_request(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
-                "create_order_appendix" => crate::Value::from(self.create_order_appendix(args.get(0).is_some_and(crate::Value::is_truthy), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
+                "create_order_appendix" => crate::Value::from(self.create_order_appendix(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_order_request" => crate::Value::Dict(self.create_order_request(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), &args[5.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "edit_order" => crate::types::IntoRaw::into_raw(self.edit_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
@@ -3059,7 +3059,7 @@ impl Nado {
         let symbolsRequest: crate::value::List = self.gateway_public_get_symbols(&[&params]).await.unwrap_or_default();
         let pairsRequest: crate::value::List = self.gateway_v2_public_get_pairs(&[&params]).await.unwrap_or_default();
         let assetsRequest: crate::value::List = self.gateway_v2_public_get_assets(&[&params]).await.unwrap_or_default();
-        let responses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(symbolsRequest), Value::Arr(pairsRequest), Value::Arr(assetsRequest)])).await;
+        let responses: crate::value::List = std::sync::Arc::new(vec![Value::Arr(symbolsRequest), Value::Arr(pairsRequest), Value::Arr(assetsRequest)]);
         let symbols: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(0)));
         let pairs: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(1)));
         let assets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(2)));
@@ -4041,7 +4041,7 @@ impl Nado {
 }
 
     pub fn pad_hex(&self, value: &str, length: i64, optional_args: &[&Value]) -> Option<String> {
-        let left: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
+        let left: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let zeros: String = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000".to_string();
         if left {
             let mut paddedLeft: String = format!("{}{}", zeros, Value::from(value));

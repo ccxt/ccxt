@@ -3089,7 +3089,7 @@ impl Tokocrypto {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3140,7 +3140,7 @@ impl Tokocrypto {
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("currency".to_string(), code.clone());
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "network", &[]).as_str(), code.as_text().as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "network", &[]).as_str(), code.as_str())));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
     m
@@ -3345,7 +3345,7 @@ impl Tokocrypto {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -3376,7 +3376,7 @@ impl Tokocrypto {
         let networkCodequeryVariable = self.handle_network_code_and_params(&paramsWithdrawTag);
         let networkCode: Option<String> = networkCodequeryVariable.0.as_str().map(str::to_owned);
         let query: crate::value::Dict = networkCodequeryVariable.1;
-        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
         if (networkId.is_some()) {
             request.insert("network".into(), networkId.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null));
         }
@@ -3416,9 +3416,9 @@ impl Tokocrypto {
         if !success {
             let messageInner: Option<String> = self.safe_string_k_opt(&response, "msg", &[]);
             if (messageInner.is_some()) {
-                let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    responseParsed = json_parse(&messageInner.map(Value::from).unwrap_or(Value::Null));
-                 #[allow(unreachable_code)] { Value::Null }}));
+                let _try_result: Result<Value, String> = '__try: {
+                    responseParsed = crate::serde_json::from_str::<crate::serde_json::Value>(messageInner.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null);
+                 #[allow(unreachable_code)] { Ok(Value::Null) }};
 if _try_result.is_err() {
                     // do nothing
                     responseParsed = response;

@@ -78,7 +78,7 @@ impl crate::exchange_generated::ExchangeBase for Okx {
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_liquidation" => Value::Dict(self.parse_ws_liquidation(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_my_liquidation" => Value::Dict(self.parse_ws_my_liquidation(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
                 "request_id" => crate::Value::from(self.request_id()),
                 "subscribe" => self.subscribe(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref(), &args[4.min(args.len())..]).await,
                 "subscribe_multiple" => self.subscribe_multiple(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
@@ -156,17 +156,17 @@ impl Okx {
             "handle_text_message" => { self.handle_text_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_un_subscription_trades" => { self.handle_un_subscription_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_unsubscription" => { self.handle_unsubscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_unsubscription_mark_price" => { self.handle_unsubscription_mark_price(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_unsubscription_ohlcv" => { self.handle_unsubscription_ohlcv(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_unsubscription_order_book" => { self.handle_unsubscription_order_book(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_unsubscription_ticker" => { self.handle_unsubscription_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_un_subscription_trades" => { self.handle_un_subscription_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_unsubscription" => { self.handle_unsubscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_unsubscription_mark_price" => { self.handle_unsubscription_mark_price(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_unsubscription_ohlcv" => { self.handle_unsubscription_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_unsubscription_order_book" => { self.handle_unsubscription_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_unsubscription_ticker" => { self.handle_unsubscription_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "order_to_trade" => { Value::Dict(self.order_to_trade(args.get(0).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default()), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_liquidation" => { Value::Dict(self.parse_ws_liquidation(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_my_liquidation" => { Value::Dict(self.parse_ws_my_liquidation(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
-            "ping" => { self.ping(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "ping" => { self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null))); },
             "request_id" => { self.request_id(); },
             "subscribe" => crate::exchange_stubs::enqueue_spawn("subscribe", args.iter().copied().cloned().collect::<Vec<_>>()),
             "subscribe_multiple" => crate::exchange_stubs::enqueue_spawn("subscribe_multiple", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -3068,9 +3068,9 @@ impl Okx {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
             if (self.orders.is_none()) {
                 self.orders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
-                self.triggerOrders = Value::from(ArrayCacheBySymbolById::new(Value::from(limit)));
+                self.triggerOrders = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
             }
-            let mut stored: Value = (if (channel.as_deref() == Some("orders-algo")) { self.triggerOrders.clone() } else { Value::from(&self.orders) });
+            let mut stored: Option<crate::pro::cache::Cache> = (if (channel.as_deref() == Some("orders-algo")) { self.triggerOrders.clone() } else { self.orders.clone() });
             let mut marketIds: Vec<Value> = Vec::new();
             let parsed: Vec<Value> = self.parse_orders(Value::Arr(orders), None, &[]).to_vec();
             {
@@ -3085,14 +3085,14 @@ impl Okx {
                 marketIds.push(Value::from(marketId));
             }
             }
-            client.resolve(stored.clone(), channel.as_deref());
+            client.resolve(Value::from(&stored), channel.as_deref());
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_27: bool = true;
                 while { if !__for_first_27 { i += 1; } __for_first_27 = false; i < (marketIds.len() as i64) } {
                 if (channel.is_some()) {
                     let messageHash: String = format!("{}{}", Value::Str(format!("{}{}", channel.as_deref().unwrap_or("null"), ":").into()), marketIds.get(i as usize).cloned().unwrap_or(Value::Null));
-                    client.resolve(stored.clone(), messageHash.as_str());
+                    client.resolve(Value::from(&stored), messageHash.as_str());
                 }
             }
             }
@@ -3604,7 +3604,7 @@ impl Okx {
         future.resolve(Value::Bool(true), None);
 }
 
-    pub fn ping(&self, mut client: Value) -> Value {
+    pub fn ping(&self, client: &crate::pro::ws_client::ClientHandle) -> Value {
         return Value::Str("ping".into());
 
     Value::Null
@@ -3788,25 +3788,25 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
 }
 
-    pub fn handle_un_subscription_trades(&mut self, client: &Value, symbol: &str, channel: &str) {
+    pub fn handle_un_subscription_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, channel: &str) {
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), Value::from(symbol));
         let messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
-        self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(messageHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
         if (self.trades.has(&Value::from(symbol))) {
             CacheStore::forget(&mut self.trades, &Value::from(symbol));
         }
 }
 
-    pub fn handle_unsubscription_order_book(&mut self, client: &Value, symbol: &str, channel: &str) {
+    pub fn handle_unsubscription_order_book(&mut self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, channel: &str) {
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), Value::from(symbol));
         let messageHash: String = format!("{}{}", "unsubscribe:orderbook:", Value::from(symbol));
-        self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(messageHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
         if (self.orderbooks.has(&Value::from(symbol))) {
             CacheStore::forget(&mut self.orderbooks, &Value::from(symbol));
         }
 }
 
-    pub fn handle_unsubscription_ohlcv(&mut self, client: &Value, symbol: &str, channel: &str) {
+    pub fn handle_unsubscription_ohlcv(&mut self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, channel: &str) {
         let tf: String = channel.to_string().replace("candle", "");
         let timeframe: Option<String> = self.find_timeframe(Value::from(tf), &[]);
         if (timeframe.is_none()) {
@@ -3814,39 +3814,39 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "multi:", Value::from(channel)).into()), ":").into()), Value::from(symbol));
         let messageHash: String = format!("{}{}", "unsubscribe:", subMessageHash);
-        self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(messageHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
         // watchOHLCV subscribes through subscribe () under channel:marketId
         let marketId: Option<String> = self.market_id(Some(symbol)).as_str().map(str::to_owned);
         if (marketId.is_some()) {
             let marketSubHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), ":").into()), marketId.as_deref().unwrap_or("null"));
-            self.clean_unsubscription(client, Value::from(marketSubHash), Value::Null, &[]);
+            self.clean_unsubscription(&client.as_value(), Value::from(marketSubHash), Value::Null, &[]);
         }  else {
-            self.clean_unsubscription(client, Value::Null, Value::Null, &[]);
+            self.clean_unsubscription(&client.as_value(), Value::Null, Value::Null, &[]);
         }
         if (self.ohlcvs.shelf(&Value::from(symbol)).has(&timeframe)) {
             CacheShelves::forget2(&mut self.ohlcvs, &Value::from(symbol), &timeframe);
         }
 }
 
-    pub fn handle_unsubscription_ticker(&mut self, client: &Value, symbol: &str, channel: &str) {
+    pub fn handle_unsubscription_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, channel: &str) {
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), "::").into()), Value::from(symbol));
         let messageHash: String = format!("{}{}", "unsubscribe:ticker:", Value::from(symbol));
-        self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(messageHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
         if (matches!((&self.tickers, &Value::from(symbol)), (__d, Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
             if let (__d, Value::Str(__k)) = (&mut self.tickers, &Value::from(symbol)) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
         }
 }
 
-    pub fn handle_unsubscription_mark_price(&mut self, client: &Value, symbol: &str, channel: &str) {
+    pub fn handle_unsubscription_mark_price(&mut self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, channel: &str) {
         let subMessageHash: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(channel), "::").into()), Value::from(symbol));
         let messageHash: String = format!("{}{}", "unsubscribe:mark-price:", Value::from(symbol));
-        self.clean_unsubscription(client, Value::from(subMessageHash), Value::from(messageHash), &[]);
+        self.clean_unsubscription(&client.as_value(), Value::from(subMessageHash), Value::from(messageHash), &[]);
         if (matches!((&self.tickers, &Value::from(symbol)), (__d, Value::Str(__k)) if __d.contains_key(__k.as_ref()))) {
             if let (__d, Value::Str(__k)) = (&mut self.tickers, &Value::from(symbol)) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }
         }
 }
 
-    pub fn handle_unsubscription(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_unsubscription(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         // {
         //     "event": "unsubscribe",

@@ -327,7 +327,7 @@ impl crate::exchange_generated::ExchangeBase for Sxbet {
                 "parse_sxbet_market" => Value::Dict(self.parse_sxbet_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_sxbet_snapshot_best_odds" => crate::Value::Dict(self.parse_sxbet_snapshot_best_odds(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_sxbet_tickers_by_hash" => self.parse_sxbet_tickers_by_hash(args.get(0).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null)),
-                "parse_sxbet_v3_book_sides" => crate::Value::Dict(self.parse_sxbet_v3_book_sides(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).is_some_and(crate::Value::is_truthy))),
+                "parse_sxbet_v3_book_sides" => crate::Value::Dict(self.parse_sxbet_v3_book_sides(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "parse_sxbet_v3_fill" => Value::Dict(self.parse_sxbet_v3_fill(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_sxbet_v3_position" => self.parse_sxbet_v3_position(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }),
                 "parse_sxbet_v3_public_trade" => Value::Dict(self.parse_sxbet_v3_public_trade(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -3234,12 +3234,12 @@ impl Sxbet {
                         let mut i: i64 = 0;
             let mut __for_first_33: bool = true;
             while { if !__for_first_33 { i += 1; } __for_first_33 = false; i < linesLength } {
-            let line: Value = lines.get(i as usize).cloned().unwrap_or(Value::Null);
-            if ((line.len() as i64) as f64) > ((0i64) as f64) {
+            let line: Option<String> = lines.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            if ((line.as_deref().unwrap_or_default().chars().count() as i64)) > 0 {
                 let __ws_arg_20 = self.extend(Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
-                }), &[json_parse(&line)]);
+                }), &[crate::serde_json::from_str::<crate::serde_json::Value>(line.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)]);
                 self.handle_centrifugo_frame(client.clone(), __ws_arg_20);
             }
         }

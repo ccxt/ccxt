@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -30,7 +30,7 @@ fn helperTestHandleMarketTypeAndParams() {
         m
     });
     let mut market: Value = ccxt::types::IntoRaw::into_raw(exchange.safe_market(Some("TEST1/TEST2"), None, &[]));
-    add_element_to_object(&mut market, &Value::Str("type".into()), Value::Str("spot".into()));
+    if let Value::Dict(__d) = &mut market { std::sync::Arc::make_mut(__d).insert("type".to_string(), Value::Str("spot".into())); }
     //
     // ########### test different variations ###########
     //
@@ -85,7 +85,7 @@ fn helperTestHandleMarketTypeAndParams() {
     //
     // case #6, should prevail: spot (because hardcoded in base)
     //
-    add_element_to_object(&mut exchange.options, &Value::Str("defaultType".into()), Value::Null);
+    std::sync::Arc::make_mut(&mut exchange.options).insert("defaultType".to_string(), Value::Null);
     let marketType6params6Variable = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map({
     let m = indexmap::IndexMap::new();
     m

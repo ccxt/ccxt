@@ -2294,7 +2294,8 @@ impl Bitrue {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut promisesRaw: Vec<Value> = Vec::new();
+        let mut spotPromises: Vec<Value> = Vec::new();
+        let mut contractPromises: Vec<Value> = Vec::new();
         let mut types: Option<crate::value::List> = None;
         let defaultTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("linear".into()), Value::Str("inverse".into())]);
         let fetchMarketsOptions: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "fetchMarkets");
@@ -2310,20 +2311,21 @@ impl Bitrue {
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (types.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let marketType: String = self.safe_string(&types, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
             if (marketType == "spot") {
-                promisesRaw.push(self.spot_v1_public_get_exchange_info(&[&params]).await);
+                spotPromises.push(self.spot_v1_public_get_exchange_info(&[&params]).await);
             }  else if (marketType == "linear") {
-                promisesRaw.push(self.call_method(Value::Str("fapi_v1_public_get_contracts".into()), &[&params]).await);
+                contractPromises.push(self.call_method(Value::Str("fapi_v1_public_get_contracts".into()), &[&params]).await);
             }  else if (marketType == "inverse") {
-                promisesRaw.push(self.call_method(Value::Str("dapi_v1_public_get_contracts".into()), &[&params]).await);
+                contractPromises.push(self.call_method(Value::Str("dapi_v1_public_get_contracts".into()), &[&params]).await);
             }  else {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchMarkets() this.options fetchMarkets \"").into()), marketType).into()), "\" is not a supported market type")));
             }
         }
         }
-        let promises: crate::value::List = promise_all(&Value::from(promisesRaw)).await;
-        let futureMarkets: crate::value::List = self.safe_list_t(&promises, Value::Int(1));
-        let deliveryMarkets: crate::value::List = self.safe_list_t(&promises, Value::Int(2));
-        let mut markets: crate::value::List = self.array_concat_t(self.safe_list(self.safe_dict(&promises, Value::Int(0), &[]), Value::Str("symbols".into()), &[Value::from(vec![])]), &futureMarkets);
+        let spotResponses: crate::value::List = std::sync::Arc::new(spotPromises);
+        let contractResponses: crate::value::List = std::sync::Arc::new(contractPromises);
+        let futureMarkets: crate::value::List = self.safe_list_t(&contractResponses, Value::Int(0));
+        let deliveryMarkets: crate::value::List = self.safe_list_t(&contractResponses, Value::Int(1));
+        let mut markets: crate::value::List = self.array_concat_t(self.safe_list(self.safe_dict(&spotResponses, Value::Int(0), &[]), Value::Str("symbols".into()), &[Value::from(vec![])]), &futureMarkets);
         markets = self.array_concat_t(Value::Arr(markets), &deliveryMarkets);
         //
         // spot

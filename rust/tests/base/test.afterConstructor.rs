@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -79,7 +79,7 @@ fn helperTestInitSandbox() {
     //
     // CASE B: when sandbox is enabled
     //
-    add_element_to_object(get_value_mut(&mut opts, &Value::Str("options".into())), &Value::Str("sandbox".into()), Value::Bool(true));
+    if let Value::Dict(__h0) = &mut opts { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("sandbox".to_string(), Value::Bool(true)); } }
     let mut exchange4 = crate::tests_support::make_exchange(opts.clone());
     helperTestSandboxState(exchange4.clone_self(), Value::Bool(true));
     if let Err(__e) = exchange4.set_sandbox_mode(false) { panic!("{}", __e) }
@@ -87,7 +87,7 @@ fn helperTestInitSandbox() {
     //
     // CASE C: passed 'sandbox' within userConfig
     //
-    add_element_to_object(get_value_mut(&mut opts, &Value::Str("options".into())), &Value::Str("sandbox".into()), Value::Bool(false));
+    if let Value::Dict(__h0) = &mut opts { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("sandbox".to_string(), Value::Bool(false)); } }
     // @ts-expect-error
     if let Value::Dict(__d) = &mut opts { std::sync::Arc::make_mut(__d).insert("sandbox".into(), Value::Bool(true)); }
     let mut exchange5 = crate::tests_support::make_exchange(opts.clone());
@@ -235,7 +235,7 @@ fn helperTestProperties() {
         Value::Str("429".into()), Value::Str("451".into()), Value::Str("500".into()), Value::Str("501".into()), Value::Str("502".into()), Value::Str("503".into()), Value::Str("504".into()), Value::Str("511".into()), Value::Str("520".into()), Value::Str("521".into()), Value::Str("522".into()), Value::Str("525".into()), Value::Str("526".into()), Value::Str("530".into())]);
     // php errors with below, bcz integer key cast
     // testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
-    assert!(crate::test_helpers::is_true(&((Value::Int((object_keys(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpExceptions".into())))).len() as i64).as_f64() == Value::Int(httpExceptionKeys.len() as i64).as_f64()))));
+    assert!(crate::test_helpers::is_true(&((Value::Int((Value::Array((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpExceptions".into()))).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect())).len() as i64).as_f64() == Value::Int(httpExceptionKeys.len() as i64).as_f64()))));
     let limits: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("leverage".to_string(), Value::Map({

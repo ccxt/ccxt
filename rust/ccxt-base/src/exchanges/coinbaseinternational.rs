@@ -4436,7 +4436,7 @@ impl Coinbaseinternational {
  * @returns {string} signed JWT
  */
     pub fn create_auth_token(&self, mut seconds: Value, method: Option<&str>, url: Option<&str>, optional_args: &[&Value]) -> Value {
-        let useEddsa: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let useEddsa: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let mut uri: Option<String> = None;
         if (url.is_some()) && (method.is_some()) {
             let mut fullUri: String = format!("{}{}", Value::Str(format!("{}{}", Value::from(method), " ").into()), url.map(|__s| Value::Str(__s.replace("https://", "").into())).unwrap_or_else(|| Value::from(url)));

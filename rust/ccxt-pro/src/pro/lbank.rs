@@ -1436,19 +1436,19 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // a key that is not a messageHash, and settles via client.resolve / client.reject only
         self.check_required_credentials(&[]);
         let url: Option<String> = self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null).as_str().map(str::to_owned);
-        let mut client: Value = self.client(url.as_deref());
-        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
+        let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         let now: i64 = self.milliseconds();
         let messageHash: String = "authenticateFlight".to_string();
-        if (__ch.has_future(messageHash.as_str())) {
+        if (client.has_future(messageHash.as_str())) {
             // a flight is already in progress - wake when the leader settles
             // it: the subscribeKey is then in the bucket
             crate::exchange_stubs::ws_await_flight(&client.future(messageHash.as_str())).await;
-            return self.safe_string(self.safe_dict_k(&__ch.subscriptions, "authenticated", &[]), Value::Str("key".into()), &[]);
+            let __ws_arg_0 = self.safe_dict_k(&(client).subscriptions, "authenticated", &[]);
+            return self.safe_string_k(__ws_arg_0, "key", &[]);
         }
         let future: crate::pro::ws_client::Flight = client.reusable_future(messageHash.as_str());
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            let authenticated: Option<crate::value::Dict> = self.safe_dict_k_o(&__ch.subscriptions, "authenticated");
+            let authenticated: Option<crate::value::Dict> = self.safe_dict_k_o(&(client).subscriptions, "authenticated");
             if (authenticated.is_none()) {
                 let response: crate::value::Dict = self.parent.spot_private_post_subscribe_get_key(&[&params]).await.unwrap_or_default();
                 //
@@ -1458,7 +1458,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 if !result {
                     panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " failed to get subscribe key")));
                 }
-                __ch.add_subscription(&Value::Str("authenticated".into()), Value::Map({
+                client.add_subscription(&Value::Str("authenticated".into()), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("key".to_string(), self.safe_string_k(&response, "data", &[]));
         m.insert("expires".to_string(), Value::Int((now + 3300000)));
@@ -1472,8 +1472,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                             m.insert("subscribeKey".to_string(), crate::value::KeyRead::key_read(&&authenticated, "key"));
                         m
                     });
-                    let __ws_arg_0 = self.extend(Value::Map(request), &[params]);
-                    let response: crate::value::Dict = self.parent.spot_private_post_subscribe_refresh_key(&[&__ws_arg_0]).await.unwrap_or_default();
+                    let __ws_arg_1 = self.extend(Value::Map(request), &[params]);
+                    let response: crate::value::Dict = self.parent.spot_private_post_subscribe_refresh_key(&[&__ws_arg_1]).await.unwrap_or_default();
                     //
                     //    {"result": "true"}
                     //
@@ -1481,7 +1481,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     if (result.as_deref() != Some("true")) {
                         panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " failed to refresh the SubscribeKey")));
                     }
-                    __ch.add_subscription(&Value::Str("authenticated".into()), Value::Map({
+                    client.add_subscription(&Value::Str("authenticated".into()), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("key".to_string(), self.safe_string_k(&authenticated, "key", &[]));
         m.insert("expires".to_string(), Value::Int((now + 3300000)));
@@ -1491,7 +1491,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             // settle the flight through the client so that every write to the
             // futures map happens inside the base class
-            client.resolve(self.safe_string_k(__ch.get_subscription("authenticated"), "key", &[]), messageHash.as_str());
+            client.resolve(self.safe_string_k(client.get_subscription("authenticated"), "key", &[]), messageHash.as_str());
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             // reject the flight - all waiters throw and the next caller
@@ -1501,7 +1501,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         // rethrows a rejected flight to the leader and attaches the handler
         // that keeps an alone leader from crashing on an unhandled rejection
         crate::exchange_stubs::ws_await_flight(&future).await;
-        return self.safe_string_k(__ch.get_subscription("authenticated"), "key", &[]);
+        return self.safe_string_k(client.get_subscription("authenticated"), "key", &[]);
 
     Value::Null
 }

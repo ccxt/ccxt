@@ -25,7 +25,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
             m
         }), &[skippedProperties.clone()]);
     }
-    let format: Value = Value::Map({
+    let mut format: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("info".to_string(), Value::Map({
     let m = indexmap::IndexMap::new();
@@ -53,14 +53,14 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
         m
     });
     // todo: atm, many exchanges fail, so temporarily decrease stict mode
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("open".into()), Value::Str("high".into()), Value::Str("low".into()), Value::Str("close".into()), Value::Str("last".into()), Value::Str("baseVolume".into()), Value::Str("quoteVolume".into()), Value::Str("previousClose".into()),
-        Value::Str("bidVolume".into()), Value::Str("askVolume".into()), Value::Str("vwap".into()), Value::Str("change".into()), Value::Str("percentage".into()), Value::Str("average".into())]);
+    let mut emptyAllowedFor: Vec<Value> = vec![Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("open".into()), Value::Str("high".into()), Value::Str("low".into()), Value::Str("close".into()), Value::Str("last".into()), Value::Str("baseVolume".into()), Value::Str("quoteVolume".into()), Value::Str("previousClose".into()),
+        Value::Str("bidVolume".into()), Value::Str("askVolume".into()), Value::Str("vwap".into()), Value::Str("change".into()), Value::Str("percentage".into()), Value::Str("average".into())];
     // trick csharp-transpiler for string
-    if !is_true(&(contains(&Value::Str(format!("{}", method).into()), &Value::Str("BidsAsks".into())))) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("bid".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("ask".into()));
+    if !(format!("{}", method).contains("BidsAsks")) {
+        emptyAllowedFor.push(Value::Str("bid".into()));
+        emptyAllowedFor.push(Value::Str("ask".into()));
     }
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
+    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, Value::from(emptyAllowedFor).clone()]);
     crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone()]);
     let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
     // check market

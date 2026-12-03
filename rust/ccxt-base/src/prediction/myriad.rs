@@ -3924,7 +3924,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             promises.push(self.myriad_public_get_markets_id(&[&__ws_arg_29]).await);
         }
         }
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promises)).await);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promises));
         {
                         let mut i: i64 = 0;
             let mut __for_first_29: bool = true;
@@ -4082,7 +4082,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut rawQuestions: crate::value::List = std::sync::Arc::new(Vec::new());
         if queriesLength > 0 {
             // some markets are only discoverable through the questions search endpoint
-            let responses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(self.fetch_raw_markets_by_search(&queries, &[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_by_search(&queries, &[&Value::from(&rest)]).await)])).await;
+            let responses: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_raw_markets_by_search(&queries, &[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_by_search(&queries, &[&Value::from(&rest)]).await)]);
             rawMarkets = self.safe_list_t(&responses, Value::Int(0));
             rawQuestions = self.safe_list_t(&responses, Value::Int(1));
         }  else if (eventId.is_some()) {
@@ -4098,7 +4098,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             let requestedTagsLength: i64 = requestedTags.len() as i64;
             if (requestedTagsLength == 0) {
                 // unscoped mode: fetch bounded open lists from both sources and merge
-                let listResponses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(self.fetch_raw_markets_list(&[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_list(&[&Value::from(&rest)]).await)])).await;
+                let listResponses: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_raw_markets_list(&[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_list(&[&Value::from(&rest)]).await)]);
                 rawMarkets = self.safe_list_t(&listResponses, Value::Int(0));
                 rawQuestions = self.safe_list_t(&listResponses, Value::Int(1));
             }  else {
@@ -4114,7 +4114,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 }
                 // run both searches in parallel; some events are only discoverable from questions,
                 // while market search is still the primary source for market-level data
-                let responses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(self.fetch_raw_markets_by_search(&tagQueries, &[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_by_search(&tagQueries, &[&Value::from(&rest)]).await)])).await;
+                let responses: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_raw_markets_by_search(&tagQueries, &[&Value::from(&rest)]).await), Value::Arr(self.fetch_raw_questions_by_search(&tagQueries, &[&Value::from(&rest)]).await)]);
                 rawMarkets = self.safe_list_t(&responses, Value::Int(0));
                 rawQuestions = self.safe_list_t(&responses, Value::Int(1));
             }
@@ -4370,12 +4370,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         let mut i: i64 = 0;
             let mut __for_first_36: bool = true;
             while { if !__for_first_36 { i += 1; } __for_first_36 = false; i < linesLength } {
-            let line: Value = lines.get(i as usize).cloned().unwrap_or(Value::Null);
-            if (line.as_str() != Some("")) {
+            let line: Option<String> = lines.get(i as usize).and_then(Value::as_str).map(str::to_owned);
+            if (line.as_deref() != Some("")) {
                 let __ws_arg_49 = self.extend(Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
-                }), &[json_parse(&line)]);
+                }), &[crate::serde_json::from_str::<crate::serde_json::Value>(line.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)]);
                 self.handle_centrifugo_frame(client.clone(), __ws_arg_49);
             }
         }

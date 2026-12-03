@@ -732,7 +732,7 @@ impl Btcbox {
 }));
         let promise1: crate::value::Dict = self.call_method_t("public_get_tickers", &[]).await;
         let promise2: Value = self.fetch_web_endpoint(Value::Str("fetchMarkets".into()), Value::Str("webApiGetAjaxCoinCoinInfo".into()), true, &[]).await;
-        let response1response2Variable: Vec<Value> = promise_all(&Value::from(vec![Value::Dict(promise1), promise2])).await.to_vec();
+        let response1response2Variable: Vec<Value> = vec![Value::Dict(promise1), promise2];
         let response1: Value = response1response2Variable.get(0).cloned().unwrap_or(Value::Null);
         let response2: Value = response1response2Variable.get(1).cloned().unwrap_or(Value::Null);
         //
@@ -1277,11 +1277,11 @@ impl Btcbox {
         let mut response: Value = self.fetch2(path, &[api, method, params, config]).await;
         if matches!(&response, Value::Str(_)) {
             // sometimes the exchange returns whitespace prepended to json
-            let strippedResponse: Value = self.strip(response, &[]);
-            if !self.is_json_encoded_object(&[strippedResponse.clone()]) {
-                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), strippedResponse)));
+            let strippedResponse: Option<String> = self.strip(response, &[]).as_str().map(str::to_owned);
+            if !self.is_json_encoded_object(&[Value::from(strippedResponse.as_deref())]) {
+                panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), strippedResponse.as_deref().unwrap_or("null"))));
             }
-            response = json_parse(&strippedResponse);
+            response = crate::serde_json::from_str::<crate::serde_json::Value>(strippedResponse.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null);
         }
         return response;
 

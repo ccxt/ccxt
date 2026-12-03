@@ -3428,10 +3428,10 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
 }
 
     pub fn get_url_by_market_type(&self, type_var: Option<&str>, optional_args: &[&Value]) -> Option<String> {
-        let isLinear: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
-        let isPrivate: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
-        let isFeed: bool = get_arg(optional_args, 2, Value::Bool(false)).is_truthy();
-        let isV5: bool = get_arg(optional_args, 3, Value::Bool(false)).is_truthy();
+        let isLinear: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
+        let isPrivate: bool = optional_args.get(1).copied().and_then(Value::as_bool).unwrap_or(false);
+        let isFeed: bool = optional_args.get(2).copied().and_then(Value::as_bool).unwrap_or(false);
+        let isV5: bool = optional_args.get(3).copied().and_then(Value::as_bool).unwrap_or(false);
         let api: String = self.safe_string_k(&self.options, "api", &[Value::Str("api".into())]).as_str().unwrap_or("api").to_string();
         let hostname: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

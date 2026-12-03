@@ -923,7 +923,7 @@ impl crate::exchange_generated::ExchangeBase for Derive {
                 "parse_trades" => Value::Arr(self.parse_trades(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>())),
                 "parse_transaction" => Value::Dict(self.parse_transaction(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_transfer" => Value::Dict(self.parse_transfer(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).is_some_and(crate::Value::is_truthy))),
+                "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or_default()).await),
@@ -2192,7 +2192,7 @@ impl Derive {
         let spotMarketsPromise: Value = Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await);
         let swapMarketsPromise: Value = Value::Arr(self.fetch_swap_markets(&[Value::from(&params)]).await);
         let optionMarketsPromise: Value = Value::Arr(self.fetch_option_markets(&[Value::Dict(params)]).await);
-        let spotMarketsswapMarketsoptionMarketsVariable: Vec<Value> = promise_all(&Value::from(vec![spotMarketsPromise, swapMarketsPromise, optionMarketsPromise])).await.to_vec();
+        let spotMarketsswapMarketsoptionMarketsVariable: Vec<Value> = vec![spotMarketsPromise, swapMarketsPromise, optionMarketsPromise];
         let spotMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
         let swapMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         let optionMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = spotMarketsswapMarketsoptionMarketsVariable.get(2) { std::sync::Arc::clone(__l) } else { Default::default() });

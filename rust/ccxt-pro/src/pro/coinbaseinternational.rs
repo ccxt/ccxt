@@ -76,12 +76,12 @@ impl crate::exchange_generated::ExchangeBase for Coinbaseinternational {
                 "get_cancel_on_disconnect" => self.get_cancel_on_disconnect(&args[..]).await,
                 "get_ws_url" => self.get_ws_url(&args[..]),
                 "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
-                "handle_heartbeat" => self.handle_heartbeat(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default())).await,
+                "handle_heartbeat" => self.handle_heartbeat(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_map).unwrap_or(&Default::default())).await,
                 "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "logout_ws" => { self.logout_ws(&args[..].iter().collect::<Vec<_>>()).await; crate::Value::Null },
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
-                "ping" => self.ping(args.get(0).cloned().unwrap_or(crate::Value::Null)),
+                "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
                 "request_id" => crate::Value::from(self.request_id()),
                 "request_ws" => self.request_ws(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "resubscribe_order_book" => self.resubscribe_order_book(args.get(0).cloned().unwrap_or(crate::Value::Null)).await,
@@ -151,7 +151,7 @@ impl Coinbaseinternational {
             "fetch_positions_ws" => crate::exchange_stubs::enqueue_spawn("fetch_positions_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "get_cancel_on_disconnect" => crate::exchange_stubs::enqueue_spawn("get_cancel_on_disconnect", args.iter().copied().cloned().collect::<Vec<_>>()),
             "get_ws_url" => { self.get_ws_url(&args[..].iter().copied().cloned().collect::<Vec<_>>()); },
-            "handle_authentication_message" => { self.handle_authentication_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_authentication_message" => { self.handle_authentication_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_bid_ask" => { self.handle_bid_ask(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_delta" => { self.handle_delta(&mut crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
@@ -169,7 +169,7 @@ impl Coinbaseinternational {
             "logout_ws" => crate::exchange_stubs::enqueue_spawn("logout_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "parse_ws_bid_ask" => { Value::Dict(self.parse_ws_bid_ask(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
             "parse_ws_ohlcv" => { Value::Arr(self.parse_ws_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref())); },
-            "ping" => { self.ping(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "ping" => { self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null))); },
             "request_id" => { self.request_id(); },
             "request_ws" => crate::exchange_stubs::enqueue_spawn("request_ws", args.iter().copied().cloned().collect::<Vec<_>>()),
             "resubscribe_order_book" => crate::exchange_stubs::enqueue_spawn("resubscribe_order_book", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -343,7 +343,7 @@ impl Coinbaseinternational {
 }
 
     pub fn get_ws_url(&self, optional_args: &[Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).and_then(Value::as_bool).unwrap_or(false);
         if (self.parent.is_native_deribit_credentials().as_bool() == Some(true)) {
             return Value::Str("wss://www.deribit.com/ws/api/v2".into());
         }
@@ -356,9 +356,9 @@ impl Coinbaseinternational {
     Value::Null
 }
 
-    pub fn ping(&mut self, mut client: Value) -> Value {
+    pub fn ping(&mut self, client: &crate::pro::ws_client::ClientHandle) -> Value {
         let refreshAt: Option<i64> = self.safe_integer_k(&self.options, "wsAuthRefreshAt", &[]).as_i64();
-        let isPrivateClient: bool = client.url().as_str() == self.get_ws_url(&[Value::Bool(true)]).as_str();
+        let isPrivateClient: bool = Value::from(client.url()).as_str() == self.get_ws_url(&[Value::Bool(true)]).as_str();
         if isPrivateClient && (refreshAt.is_some()) && ((refreshAt.is_some() && Some((self.milliseconds())) >= refreshAt)) {
             // re-authenticate in-band before the session expires, also while no watch call is pending
             // retry in 60s if this attempt fails; a successful reply reschedules via handleAuthenticationMessage
@@ -419,7 +419,7 @@ impl Coinbaseinternational {
  * @returns {object} the subscription result
  */
     pub async fn subscribe(&mut self, mut channels: Value, messageHashes: &[crate::Value], optional_args: &[Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).and_then(Value::as_bool).unwrap_or(false);
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -473,7 +473,7 @@ impl Coinbaseinternational {
  * @returns {boolean} true when unsubscription has been requested
  */
     pub async fn un_subscribe(&mut self, mut channels: Value, optional_args: &[&Value]) -> Value {
-        let isPrivate: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -2280,7 +2280,7 @@ impl Coinbaseinternational {
         return true;
 }
 
-    pub async fn handle_heartbeat(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) -> Value {
+    pub async fn handle_heartbeat(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) -> Value {
         let params: crate::value::Dict = message.key_dict("params");
         let data: Option<String> = self.safe_string_k_opt(&params, "data", &[]);
         if (data.as_deref() == Some("test_request")) {
@@ -2350,7 +2350,7 @@ impl Coinbaseinternational {
             }
             let authRequestId: Option<String> = self.safe_string_k_opt(&self.options, "wsAuthRequestId", &[]);
             if (requestId == authRequestId) {
-                self.handle_authentication_message(client.clone(), message);
+                self.handle_authentication_message(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
                 return;
             }
             if (__pro_message.contains_key("result")) {
@@ -2361,7 +2361,7 @@ impl Coinbaseinternational {
         }
 }
 
-    pub fn handle_authentication_message(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_authentication_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -2466,7 +2466,7 @@ impl Coinbaseinternational {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let isPrivate: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
+        let isPrivate: bool = optional_args.get(1).copied().and_then(Value::as_bool).unwrap_or(false);
         let paramsResolved: indexmap::IndexMap<String, Value> = std::sync::Arc::unwrap_or_clone(self.parent.handle_route_and_params("requestWs", &[&params]));
         let url: Option<String> = self.get_ws_url(&[Value::Bool(true)]).as_str().map(str::to_owned);
         if isPrivate {

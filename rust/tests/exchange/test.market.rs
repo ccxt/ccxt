@@ -82,7 +82,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     });
     // temporary: only test QUANTO markets where that prop exists (todo: add in type later)
     if (matches!(&market, Value::Dict(__d) if __d.contains_key("quanto"))) {
-        add_element_to_object(&mut format, &Value::Str("quanto".into()), Value::Bool(false)); // whether the market is QUANTO or not
+        if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("quanto".to_string(), Value::Bool(false)); }; // whether the market is QUANTO or not
     }
     // define locals
     let spot: Value = market.as_map().and_then(|__m| __m.get("spot")).cloned().unwrap_or(Value::Null);
@@ -98,38 +98,38 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     let isQuanto: bool = (quanto != Value::Null) && is_true(&quanto);
     let isInactiveMarket: bool = market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() == Some(false);
     //
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("margin".into())]);
+    let mut emptyAllowedFor: Vec<Value> = vec![Value::Str("margin".into())];
     if (contract.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("contractSize".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("linear".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("inverse".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quanto".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settle".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settleId".into()));
+        emptyAllowedFor.push(Value::Str("contractSize".into()));
+        emptyAllowedFor.push(Value::Str("linear".into()));
+        emptyAllowedFor.push(Value::Str("inverse".into()));
+        emptyAllowedFor.push(Value::Str("quanto".into()));
+        emptyAllowedFor.push(Value::Str("settle".into()));
+        emptyAllowedFor.push(Value::Str("settleId".into()));
     }
     if (future.as_bool() != Some(true)) && (option.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("expiry".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("expiryDatetime".into()));
+        emptyAllowedFor.push(Value::Str("expiry".into()));
+        emptyAllowedFor.push(Value::Str("expiryDatetime".into()));
     }
     if (option.as_bool() != Some(true)) {
-        append_to_array(&mut emptyAllowedFor, Value::Str("optionType".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("strike".into()));
+        emptyAllowedFor.push(Value::Str("optionType".into()));
+        emptyAllowedFor.push(Value::Str("strike".into()));
     }
     if isInactiveMarket {
-        append_to_array(&mut emptyAllowedFor, Value::Str("contractSize".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settle".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("settleId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("baseId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quoteId".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("base".into()));
-        append_to_array(&mut emptyAllowedFor, Value::Str("quote".into()));
+        emptyAllowedFor.push(Value::Str("contractSize".into()));
+        emptyAllowedFor.push(Value::Str("settle".into()));
+        emptyAllowedFor.push(Value::Str("settleId".into()));
+        emptyAllowedFor.push(Value::Str("baseId".into()));
+        emptyAllowedFor.push(Value::Str("quoteId".into()));
+        emptyAllowedFor.push(Value::Str("base".into()));
+        emptyAllowedFor.push(Value::Str("quote".into()));
     }
     if (exchange.safe_string(&market, Value::Str("type".into()), &[]).as_str() == Some("prediction")) {
         // prediction market rows carry the unified 'market' handle, the
         // deprecated 'symbol' key is intentionally absent from their structures
         format = exchange.omit(format, Value::from(vec![Value::Str("symbol".into())]), &[]);
     }
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), format.clone(), emptyAllowedFor]);
+    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), format.clone(), Value::from(emptyAllowedFor).clone()]);
     // prediction market rows are keyed by `market`; `symbol` internally by setMarkets
     if (market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() != Some("prediction")) {
         crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("symbol".into())]);
@@ -252,7 +252,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         assert!(crate::test_helpers::is_true(&(((market.as_map().and_then(|__m| __m.get("expiry")).cloned().unwrap_or(Value::Null) == Value::Null) && (market.as_map().and_then(|__m| __m.get("expiryDatetime")).cloned().unwrap_or(Value::Null) == Value::Null)))));
     }
     // check precisions
-    let precisionKeys: Vec<Value> = object_keys(&market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null)).as_array().cloned().unwrap_or_default();
+    let precisionKeys: Vec<Value> = (market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null)).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect();
     let precisionKeysLen: i64 = precisionKeys.len() as i64;
     assert!(crate::test_helpers::is_true(&((precisionKeysLen >= 2))));
     {
@@ -274,15 +274,19 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     }
     }
     // check limits
-    let limitsKeys: Vec<Value> = object_keys(&market.as_map().and_then(|__m| __m.get("limits")).cloned().unwrap_or(Value::Null)).as_array().cloned().unwrap_or_default();
+    let limits: Value = exchange.safe_dict(&market, Value::Str("limits".into()), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let limitsKeys: Value = Value::Array(limits.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     let limitsKeysLength: i64 = limitsKeys.len() as i64;
     assert!(crate::test_helpers::is_true(&((limitsKeysLength >= 3))));
     {
                 let mut i: i64 = 0;
         let mut __for_first_3: bool = true;
         while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (limitsKeys.len() as i64) } {
-        let key: Value = limitsKeys.get(i as usize).cloned().unwrap_or(Value::Null);
-        let limitEntry: Value = get_value(&market.as_map().and_then(|__m| __m.get("limits")).cloned().unwrap_or(Value::Null), &key);
+        let key: Value = limitsKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+        let limitEntry: Value = limits.as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
         if isInactiveMarket {
             continue;
         } // check limits

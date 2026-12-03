@@ -1214,7 +1214,7 @@ impl Bit2me {
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&query]);
         let promises: crate::value::List = std::sync::Arc::new(vec![self.public_get_v2_currency_assets(&[&__ws_arg_0]).await, self.call_method(Value::Str("public_get_v1_wallet_settings_assets".into()), &[&Value::from(&query)]).await]);
-        let responses: crate::value::List = promise_all(&Value::Arr(promises)).await;
+        let responses: crate::value::List = promises;
         //
         // assets
         //

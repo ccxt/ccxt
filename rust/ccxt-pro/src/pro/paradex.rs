@@ -143,7 +143,7 @@ impl Paradex {
             "clean_unsubscribed" => { self.clean_unsubscribed(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
             "expire_pending_unsubscribe" => crate::exchange_stubs::enqueue_spawn("expire_pending_unsubscribe", args.iter().copied().cloned().collect::<Vec<_>>()),
             "get_ws_url" => { self.get_ws_url(); },
-            "handle_authentication_message" => { self.handle_authentication_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_authentication_message" => { self.handle_authentication_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_bid_ask" => { self.handle_bid_ask(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_binary_message" => { self.handle_binary_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
@@ -321,7 +321,7 @@ impl Paradex {
 }
 
     pub fn get_order_book_channel(&self, mut marketId: Value, optional_args: &[&Value]) -> Option<String> {
-        let deltas: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let deltas: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         if deltas {
             return Some(format!("{}{}", Value::Str(format!("{}{}", "order_book.", marketId).into()), ".deltas"));
         }
@@ -759,8 +759,8 @@ if _try_result.is_err() {
     Value::Null
 }
 
-    pub fn handle_authentication_message(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
+    pub fn handle_authentication_message(&self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -803,7 +803,7 @@ if _try_result.is_err() {
         let result: crate::value::Dict = __pro_message.key_dict("result");
         let isAuth: bool = ((requestId.is_some()) && (requestId == authRequestId)) || (self.safe_string_k(&result, "node_id", &[]) != Value::Null);
         if isAuth {
-            self.handle_authentication_message(client.clone(), message.as_map().unwrap_or(&Default::default()));
+            self.handle_authentication_message(client, message.as_map().unwrap_or(&Default::default()));
         }
         if (requestId.is_some()) {
             self.handle_unsubscribe_reply(client, requestId.as_deref().unwrap_or_default());

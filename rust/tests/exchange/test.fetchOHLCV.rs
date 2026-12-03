@@ -10,7 +10,7 @@ use super::*;
 
 pub async fn testFetchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
     let method: String = "fetchOHLCV".to_string();
-    let timeframeKeys: Value = object_keys(&get_value(&exchange, &Value::Str("timeframes".into())));
+    let timeframeKeys: Value = Value::Array(get_value(&exchange, &Value::Str("timeframes".into())).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), Value::from(method.as_str()), Value::Map({
         let m = indexmap::IndexMap::new();
         m
@@ -81,46 +81,39 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
         return;
     }
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_3: bool = true;
-        while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < barsLength } {
-        let ohlcv: Value = ohlcvs.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        let barTs: Value = get_value(&ohlcv, &Value::Int(0));
-        // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if !(in_op(&skippedProperties, &Value::Str("compareTimestampToSince".into()))) {
-            if (i == 0) && (since != Value::Null) {
-                assert!(crate::test_helpers::is_true(&(((match (&(barTs), &(since)) { (__a, __b) => (match ((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64),
-                    Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) => __x > __y, _ => matches!((__a, __b), (Value::Str(__x), Value::Str(__y)) if __x > __y) }) || (match (__a, __b) { (Value::Null, Value::Null) => true,
-                    (Value::Bool(__x), Value::Bool(__y)) => __x == __y, (Value::Str(__x), Value::Str(__y)) => __x == __y, (Value::Int(__x), Value::Int(__y)) => __x == __y, (Value::Float(__x), Value::Float(__y)) => __x == __y, _ => matches!(((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f),
-                    Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })), (Some(__x), Some(__y)) if __x == __y) }) })))));
+        while { if !__for_first_3 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_3 = false; i.as_f64().unwrap_or(f64::NAN) < (barsLength as f64) } {
+        let ohlcv: Value = exchange.safe_list(&ohlcvs, i.clone(), &[Value::from(vec![])]);
+        let barTs: Value = exchange.safe_integer(&ohlcv, Value::Int(0), &[]);
+        if (barTs != Value::Null) {
+            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if !(in_op(&skippedProperties, &Value::Str("compareTimestampToSince".into()))) {
+                if (i.as_f64() == Some(0.0)) && (since != Value::Null) {
+                    assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) >= since.as_f64().unwrap_or(f64::NAN)))));
+                }
             }
-        }
-        // if this is the last bar, then check if it's <= now
-        if (i == ((barsLength - 1))) {
-            if !(in_op(&skippedProperties, &Value::Str("compareToNow".into()))) {
-                assert!(crate::test_helpers::is_true(&(((match (&(barTs), &(now)) { (__a, __b) => (match ((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64),
-                    Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) => __x < __y, _ => matches!((__a, __b), (Value::Str(__x), Value::Str(__y)) if __x < __y) }) || (match (__a, __b) { (Value::Null, Value::Null) => true,
-                    (Value::Bool(__x), Value::Bool(__y)) => __x == __y, (Value::Str(__x), Value::Str(__y)) => __x == __y, (Value::Int(__x), Value::Int(__y)) => __x == __y, (Value::Float(__x), Value::Float(__y)) => __x == __y, _ => matches!(((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f),
-                    Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })), (Some(__x), Some(__y)) if __x == __y) }) })))));
-            }
-            // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if !(in_op(&skippedProperties, &Value::Str("compareTimestampToLimit".into()))) {
-                if (since != Value::Null) && (limit != Value::Null) {
-                    let maxExpectedTs: Value = (match (&(since), &(((match (&(limit), &(durationMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
-                        _ => Value::Null })))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                    assert!(crate::test_helpers::is_true(&(((match (&(barTs), &(maxExpectedTs)) { (__a, __b) => (match ((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }),
-                        (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) => __x < __y, _ => matches!((__a, __b), (Value::Str(__x), Value::Str(__y)) if __x < __y) }) || (match (__a,
-                        __b) { (Value::Null, Value::Null) => true, (Value::Bool(__x), Value::Bool(__y)) => __x == __y, (Value::Str(__x), Value::Str(__y)) => __x == __y, (Value::Int(__x), Value::Int(__y)) => __x == __y, (Value::Float(__x), Value::Float(__y)) => __x == __y, _ => matches!(((match __a { Value::Int(__n) => Some(*__n as f64),
-                        Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }),
-                        _ => None })), (Some(__x), Some(__y)) if __x == __y) }) })))));
+            // if this is the last bar, then check if it's <= now
+            if (i.as_f64() == Value::Int((barsLength - 1)).as_f64()) {
+                if !(in_op(&skippedProperties, &Value::Str("compareToNow".into()))) {
+                    assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) <= now.as_f64().unwrap_or(f64::NAN)))));
+                }
+                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if !(in_op(&skippedProperties, &Value::Str("compareTimestampToLimit".into()))) {
+                    if (since != Value::Null) && (limit != Value::Null) {
+                        let maxExpectedTs: Value = (match (&(since), &(((match (&(limit), &(durationMs)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
+                            _ => Value::Null })))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
+                        assert!(crate::test_helpers::is_true(&((barTs.as_f64().unwrap_or(f64::NAN) <= maxExpectedTs.as_f64().unwrap_or(f64::NAN)))));
+                    }
                 }
             }
         }
         // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if !(in_op(&skippedProperties, &Value::Str("compareDuration".into()))) {
-            if i > 0 {
+            if i.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN) {
                 let barTsInt: Option<i64> = exchange.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
-                let previousBarTs: Option<i64> = exchange.safe_integer(ohlcvs.as_array().and_then(|__arr| match &(Value::Int((i - 1))) { Value::Int(__n) if *__n >= 0 => __arr.get(*__n as usize), _ => None }).cloned().unwrap_or(Value::Null), Value::Int(0), &[]).as_i64();
+                let previousBarTs: Option<i64> = exchange.safe_integer(exchange.safe_list(&ohlcvs, (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
+                    Value::Float(y)) => Value::Float(x - y), _ => Value::Null }), &[]), Value::Int(0), &[]).as_i64();
                 assert!(crate::test_helpers::is_true(&(((barTsInt.is_some()) && (previousBarTs.is_some())))));
                 if (barTsInt.is_some()) && (previousBarTs.is_some()) {
                     let diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));

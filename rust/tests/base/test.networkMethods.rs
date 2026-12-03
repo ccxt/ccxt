@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -107,7 +107,7 @@ fn helperTestNetworkAliases() {
             m.insert("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into()));
         m
     });
-    let keys: Value = object_keys(&aliases);
+    let keys: Value = Value::Array(aliases.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: i64 = 0;
         let mut __for_first_0: bool = true;

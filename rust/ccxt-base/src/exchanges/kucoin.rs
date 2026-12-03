@@ -484,7 +484,7 @@ impl crate::exchange::DerivedExchange for Kucoin {
         let mut referenceId: Option<String> = None;
         if (context.is_some()) && (context.as_deref() != Some("")) {
             let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let parsed: Value = json_parse(&Value::from(context.as_deref()));
+                let parsed: Value = crate::serde_json::from_str::<crate::serde_json::Value>(context.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null);
                 let orderId: Option<String> = self.safe_string_k_opt(&parsed, "orderId", &[]);
                 let tradeId: Option<String> = self.safe_string_k_opt(&parsed, "tradeId", &[]);
                 // transactions only have an orderId but for trades we wish to use tradeId
@@ -1661,7 +1661,7 @@ impl crate::exchange_generated::ExchangeBase for Kucoin {
                 "set_contract_leverage" => self.set_contract_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_margin_mode" => crate::types::IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "set_position_mode" => crate::types::IntoRaw::into_raw(self.set_position_mode(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "set_position_mode" => crate::types::IntoRaw::into_raw(self.set_position_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or_default()).await),
@@ -4876,7 +4876,7 @@ impl Kucoin {
             // load migration status for account
             promises.push(self.load_migration_status(&[]).await);
         }
-        let mut responses: crate::value::List = promise_all(&Value::from(promises)).await;
+        let mut responses: crate::value::List = std::sync::Arc::new(promises);
         let mut symbolsData: crate::value::List = std::sync::Arc::new(Vec::new());
         if fetchSpotMarkets {
             symbolsData = self.safe_list_t(self.safe_dict(&responses, Value::Int(0), &[Value::Map({
@@ -5304,7 +5304,7 @@ impl Kucoin {
         //         }
         //     }
         //
-        let responses: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+        let responses: Vec<Value> = promises;
         let data: crate::value::Dict = self.safe_dict_k_t(responses.get(0).cloned().unwrap_or(Value::Null), "data");
         let contractData: crate::value::Dict = self.safe_dict_k_t(responses.get(1).cloned().unwrap_or(Value::Null), "data");
         let spotData: crate::value::List = self.safe_list_k_t(&data, "list");
@@ -5447,7 +5447,7 @@ impl Kucoin {
  * @returns {any} ignore
  */
     pub async fn load_migration_status(&mut self, optional_args: &[&Value]) -> Value {
-        let force: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let force: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         if !(self.options.contains_key("hf")) || (self.safe_bool_k(&self.options, "hf", &[]) == Value::Null) || force {
             let result: crate::value::Dict = self.private_get_hf_accounts_opened(&[]).await.unwrap_or_default();
             { let __be_tmp = self.safe_bool_k(&result, "data", &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("hf".into(), __be_tmp); } }
@@ -6924,7 +6924,7 @@ impl Kucoin {
     pub async fn fetch_contract_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -6960,7 +6960,7 @@ impl Kucoin {
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("currency".to_string(), currencyId.map(Value::from).unwrap_or(Value::Null));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "chain", &[]).as_str(), code.as_text().as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(self.safe_string_k(&data, "chain", &[]).as_str(), code.as_str())));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), self.safe_string_k(&data, "memo", &[]));
     m
@@ -6984,7 +6984,7 @@ impl Kucoin {
     pub async fn fetch_deposit_addresses_by_network(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddresses> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -7006,7 +7006,7 @@ impl Kucoin {
             let mut networkCode: Option<String> = None;
             { let __destr_tmp = self.handle_network_code_and_params(&paramsRequest); networkCode = __destr_tmp.0.as_str().map(str::to_owned); paramsRequest = __destr_tmp.1; }
             if (networkCode.is_some()) {
-                let _netIdTmp: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+                let _netIdTmp: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
                 if (_netIdTmp.is_some()) {
                     request.insert("chain".into(), _netIdTmp.as_deref().map(str::to_lowercase).map(Value::from).unwrap_or(Value::Null));
                 }
@@ -9958,9 +9958,9 @@ impl Kucoin {
 }
 
     pub fn handle_trade_type(&self, optional_args: &[&Value]) -> Option<String> {
-        let isContractMarket: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let isContractMarket: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let marginMode = get_arg(optional_args, 1, Value::Null);
-        let isUnified: bool = get_arg(optional_args, 2, Value::Bool(false)).is_truthy();
+        let isUnified: bool = optional_args.get(2).copied().and_then(Value::as_bool).unwrap_or(false);
         let mut params = get_arg(optional_args, 3, Value::Map({
     let m = indexmap::IndexMap::new();
     m

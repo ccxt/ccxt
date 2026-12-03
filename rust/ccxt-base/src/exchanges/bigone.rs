@@ -1547,7 +1547,7 @@ impl Bigone {
     m
 }));
         let promises: crate::value::List = std::sync::Arc::new(vec![self.public_get_asset_pairs(&[&params]).await, self.call_method(Value::Str("contract_public_get_symbols".into()), &[&params]).await]);
-        let promisesResult: crate::value::List = promise_all(&Value::Arr(promises)).await;
+        let promisesResult: crate::value::List = promises;
         let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = promisesResult.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let contractMarkets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&promisesResult, Value::Int(1)));
         //
@@ -2814,7 +2814,7 @@ impl Bigone {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2868,7 +2868,7 @@ impl Bigone {
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::Dict(response));
         m.insert("currency".to_string(), code.clone());
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(selectedNetworkId.as_deref(), code.as_text().as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(selectedNetworkId.as_deref(), code.as_str())));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
     m

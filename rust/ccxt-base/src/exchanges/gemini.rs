@@ -1933,7 +1933,7 @@ impl Gemini {
             let mut promises: Vec<Value> = Vec::new();
             promises.push(self.fetch_markets_from_web(&[&Value::from(&params)]).await); // get usd markets
             promises.push(self.fetch_usdt_markets(&[&Value::from(&params)]).await); // get usdt markets
-            let promisesResult: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+            let promisesResult: Vec<Value> = promises;
             return self.array_concat(promisesResult.get(0).cloned().unwrap_or(Value::Null), promisesResult.get(1).cloned().unwrap_or(Value::Null));
         }
         return self.fetch_markets_from_api(&[&Value::Dict(params)]).await;
@@ -2175,7 +2175,7 @@ impl Gemini {
                 promises.push(self.public_get_v1_symbols_details_symbol(&[&__ws_arg_1]).await);
             }
             }
-            let responses: Vec<Value> = promise_all(&Value::from(promises)).await.to_vec();
+            let responses: Vec<Value> = promises;
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_4: bool = true;

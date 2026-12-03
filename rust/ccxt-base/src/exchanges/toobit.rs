@@ -3967,7 +3967,7 @@ impl Toobit {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3988,7 +3988,7 @@ impl Toobit {
         if (networkCode.is_none()) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchDepositAddress() : param[\"network\"] is required")));
         }
-        request.insert("chainType".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+        request.insert("chainType".into(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
         let __ws_arg_35 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let response: crate::value::Dict = self.private_get_api_v1_account_deposit_address(&[&__ws_arg_35]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_deposit_address(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
@@ -4013,7 +4013,7 @@ impl Toobit {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -4042,7 +4042,7 @@ impl Toobit {
                 m.insert("coin".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("address".to_string(), address);
                 m.insert("quantity".to_string(), Value::from(self.currency_to_precision(self.safe_string_k(&currency, "code", &[]).as_str(), Value::from(amount), &[])));
-                m.insert("chainType".to_string(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+                m.insert("chainType".to_string(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
                 m.insert("clientOrderId".to_string(), Value::Int(self.milliseconds()));
             m
         });

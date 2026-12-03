@@ -879,7 +879,7 @@ impl crate::exchange_generated::ExchangeBase for Extended {
                     args.get(4).and_then(crate::Value::as_f64), &args[5.min(args.len())..].iter().collect::<Vec<_>>()).await),
                 "create_order" => crate::types::IntoRaw::into_raw(self.create_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
-                "create_order_settlement_data" => crate::Value::Dict(self.create_order_settlement_data(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
+                "create_order_settlement_data" => crate::Value::Dict(self.create_order_settlement_data(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_transfer_settlement_data" => crate::Value::Dict(self.create_transfer_settlement_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[5.min(args.len())..].iter().collect::<Vec<_>>())),
                 "create_withdrawal_settlement_data" => crate::Value::Dict(self.create_withdrawal_settlement_data(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null),
@@ -925,7 +925,7 @@ impl crate::exchange_generated::ExchangeBase for Extended {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "index_by_stringified_numeric_id" => self.index_by_stringified_numeric_id(args.get(0).cloned().unwrap_or(crate::Value::Null)),
-                "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).cloned().unwrap_or_default()).await),
+                "load_markets" => crate::types::IntoRaw::into_raw(self.load_markets(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).cloned().unwrap_or_default()).await),
                 "parse_account" => Value::Dict(self.parse_account(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_balance_list" => Value::Dict(self.parse_balance_list(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -3693,7 +3693,7 @@ impl Extended {
 
 
     pub fn get_extended_stark_amount(&self, mut amount: Value, resolution: Option<i64>, optional_args: &[&Value]) -> Value {
-        let roundUp: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let roundUp: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let resolutionString: Option<String> = self.number_to_string(Value::from(resolution));
         let precise: Option<String> = crate::precise::Precise::stringMul(&amount, &resolutionString).as_str().map(str::to_owned);
         let result: Option<String> = self.decimal_to_precision(Value::from(precise.as_deref()), Value::Int(crate::runtime::TRUNCATE), Value::Int(0), &[Value::Int(crate::runtime::DECIMAL_PLACES), Value::Int(crate::runtime::NO_PADDING)]).as_str().map(str::to_owned);
@@ -3760,7 +3760,7 @@ impl Extended {
             m
         });
         let msgHash: Option<String> = self.get_extended_order_msg_hash(Value::Map(settlement.clone()));
-        let sig: Value = json_parse(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone()));
+        let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         let r: Option<String> = self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(0), &[Value::Str("0".into())]).as_str().unwrap_or_default());
         let s: Option<String> = self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(1), &[Value::Str("0".into())]).as_str().unwrap_or_default());
         settlement.insert("r".into(), r.map(Value::from).unwrap_or(Value::Null));
@@ -3809,7 +3809,7 @@ impl Extended {
             m
         });
         let msgHash: Option<String> = self.get_extended_withdrawal_msg_hash(Value::Map(settlement.clone()), starkKey.as_deref().unwrap_or_default());
-        let sig: Value = json_parse(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone()));
+        let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         settlement.insert("signature".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("r".to_string(), self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(0), &[Value::Str("0".into())]).as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));
@@ -3857,7 +3857,7 @@ impl Extended {
             m
         });
         let msgHash: Option<String> = self.get_extended_transfer_msg_hash(Value::Map(settlement.clone()));
-        let sig: Value = json_parse(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone()));
+        let sig: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&self.extended_starknet_sign(msgHash.map(Value::from).unwrap_or(Value::Null), self.privateKey.clone())).map(Value::from).unwrap_or(Value::Null);
         settlement.insert("signature".into(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("r".to_string(), self.get_extended_signature_hex(self.safe_string(&sig, Value::Int(0), &[Value::Str("0".into())]).as_str().unwrap_or_default()).map(Value::from).unwrap_or(Value::Null));

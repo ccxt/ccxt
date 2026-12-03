@@ -362,7 +362,7 @@ impl crate::exchange_generated::ExchangeBase for Opinion {
                 "load_multi_sign_address" => self.load_multi_sign_address().await,
                 "load_quote_token" => crate::Value::Dict(self.load_quote_token(args.get(0).and_then(crate::Value::as_text).as_deref()).await),
                 "load_trade_market" => self.load_trade_market(args.get(0).cloned().unwrap_or(crate::Value::Null)).await,
-                "opinion_order_raw_amounts" => crate::Value::Dict(self.opinion_order_raw_amounts(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64), args.get(3).and_then(crate::Value::as_f64), args.get(4).and_then(crate::Value::as_i64))),
+                "opinion_order_raw_amounts" => crate::Value::Dict(self.opinion_order_raw_amounts(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64), args.get(3).and_then(crate::Value::as_f64), args.get(4).and_then(crate::Value::as_i64))),
                 "opinion_outcome_by_market_id_side" => self.opinion_outcome_by_market_id_side(args.get(0).and_then(crate::Value::as_i64), args.get(1).and_then(crate::Value::as_i64)),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_event" => Value::Dict(self.parse_event(args.get(0).cloned().unwrap_or(crate::Value::Null))),
@@ -1307,12 +1307,12 @@ impl Opinion {
         m.insert("token_id".to_string(), Value::from(tokenId.as_deref()));
     m
 }), &[&params]);
-        let promises: crate::value::List = std::sync::Arc::new(vec![self.opinion_public_get_token_latest_price(&[&__ws_arg_14]).await, self.opinion_public_get_token_orderbook(&[&self.extend(Value::Map({
+        let mut promises: crate::value::List = std::sync::Arc::new(vec![self.opinion_public_get_token_latest_price(&[&__ws_arg_14]).await, self.opinion_public_get_token_orderbook(&[&self.extend(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("token_id".to_string(), Value::from(tokenId.as_deref()));
     m
 }), &[&params])]).await]);
-        let priceResponsebookResponseVariable: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
+        let priceResponsebookResponseVariable: Vec<Value> = promises.to_vec();
         let priceResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = priceResponsebookResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let bookResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = priceResponsebookResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let response: indexmap::IndexMap<String, Value> = ({
@@ -1379,7 +1379,7 @@ impl Opinion {
             promises.push(self.opinion_public_get_token_orderbook(&[&__ws_arg_16]).await);
         }
         }
-        let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+        let responses: crate::value::List = std::sync::Arc::new(promises);
         let mut result: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
             m

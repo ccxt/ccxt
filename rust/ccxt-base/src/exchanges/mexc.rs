@@ -1433,7 +1433,7 @@ impl crate::exchange_generated::ExchangeBase for Mexc {
                 "reduce_margin" => crate::types::IntoRaw::into_raw(self.reduce_margin(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_margin_mode" => crate::types::IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-                "set_position_mode" => crate::types::IntoRaw::into_raw(self.set_position_mode(args.get(0).is_some_and(crate::Value::is_truthy), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
+                "set_position_mode" => crate::types::IntoRaw::into_raw(self.set_position_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "transfer" => crate::types::IntoRaw::into_raw(self.transfer(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).cloned().unwrap_or_default()).await),
@@ -6879,7 +6879,7 @@ impl Mexc {
     pub async fn fetch_deposit_addresses_by_network(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddresses> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -6897,14 +6897,14 @@ impl Mexc {
         let mut networkId: Option<String> = None;
         if (networkCode.is_some()) {
             // createDepositAddress and fetchDepositAddress use a different network-id compared to withdraw
-            let mut networkUnified: Option<String> = self.network_id_to_code(networkCode.as_deref(), code.as_text().as_deref());
+            let mut networkUnified: Option<String> = self.network_id_to_code(networkCode.as_deref(), code.as_str());
             let networks: crate::value::Dict = self.safe_dict_k_t(&currency, "networks");
             if (networkUnified.is_some()) && (matches!(networkUnified.as_deref(), Some(__k) if networks.contains_key(__k))) {
                 let network: crate::value::Dict = (if let Some(Value::Dict(__m)) = networks.get(networkUnified.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
                 let networkInfo: crate::value::Dict = self.safe_dict_k_t(&network, "info");
                 networkId = self.safe_string_k_opt(&networkInfo, "network", &[]);
             }  else {
-                networkId = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+                networkId = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
             }
         }
         if (networkId.is_some()) {
@@ -6944,7 +6944,7 @@ impl Mexc {
     pub async fn create_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -6964,14 +6964,14 @@ impl Mexc {
         }
         // createDepositAddress and fetchDepositAddress use a different network-id compared to withdraw
         let mut networkId: Option<String> = None;
-        let mut networkUnified: Option<String> = self.network_id_to_code(networkCode.as_deref(), code.as_text().as_deref());
+        let mut networkUnified: Option<String> = self.network_id_to_code(networkCode.as_deref(), code.as_str());
         let networks: crate::value::Dict = self.safe_dict_k_t(&currency, "networks");
         if (networkUnified.is_some()) && (matches!(networkUnified.as_deref(), Some(__k) if networks.contains_key(__k))) {
             let network: crate::value::Dict = (if let Some(Value::Dict(__m)) = networks.get(networkUnified.as_deref().unwrap_or("null")) { std::sync::Arc::clone(__m) } else { Default::default() });
             let networkInfo: crate::value::Dict = self.safe_dict_k_t(&network, "info");
             networkId = self.safe_string_k_opt(&networkInfo, "network", &[]);
         }  else {
-            networkId = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+            networkId = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
         }
         if (networkId.is_some()) {
             request.insert("network".into(), networkId.map(Value::from).unwrap_or(Value::Null));
@@ -6997,7 +6997,7 @@ impl Mexc {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -7009,7 +7009,7 @@ impl Mexc {
         let addressStructures: crate::types::DepositAddresses = (match self.fetch_deposit_addresses_by_network(code.as_str().unwrap_or_default(), params).await { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut key: Option<String> = None;
         if (network.is_some()) {
-            key = self.network_id_to_code(network.as_deref(), code.as_text().as_deref());
+            key = self.network_id_to_code(network.as_deref(), code.as_str());
         }  else {
             let options: crate::value::Dict = self.safe_dict_k_t(&self.options, "defaultNetworks");
             let defaultNetworkForCurrency: Option<String> = self.safe_string_opt(&options, &code, &[]);
@@ -7616,7 +7616,7 @@ impl Mexc {
         }
         let networks: crate::value::Dict = self.safe_dict_k_t(&self.options, "networks");
         let networkRaw: Option<String> = self.safe_string2_opt(Value::from(&paramsWithdrawTag), Value::Str("network".into()), Value::Str("netWork".into()), &[]); // this line allows the user to specify either ERC20 or ETH
-        let network: Option<String> = self.network_code_to_id(Value::from(self.safe_string(&networks, Value::from(networkRaw.as_deref()), &[networkRaw.map(Value::from).unwrap_or(Value::Null)])).as_text().as_deref(), self.safe_string_k(&currency, "code", &[]).as_str()).as_str().map(str::to_owned); // handle ETH > ERC-20 alias
+        let network: Option<String> = self.network_code_to_id(self.safe_string(&networks, Value::from(networkRaw.as_deref()), &[networkRaw.map(Value::from).unwrap_or(Value::Null)]).as_str(), self.safe_string_k(&currency, "code", &[]).as_str()).as_str().map(str::to_owned); // handle ETH > ERC-20 alias
         self.check_address(&[&address, &code, &tagResolved.clone().map(Value::from).unwrap_or(Value::Null)]);
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();

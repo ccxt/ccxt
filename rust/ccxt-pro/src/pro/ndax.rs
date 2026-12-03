@@ -800,7 +800,7 @@ impl Ndax {
         if (payload.is_none()) {
             return;
         }
-        if let Value::Dict(__d) = &mut message { std::sync::Arc::make_mut(__d).insert("o".into(), json_parse(&payload.map(Value::from).unwrap_or(Value::Null))); }
+        if let Value::Dict(__d) = &mut message { std::sync::Arc::make_mut(__d).insert("o".into(), crate::serde_json::from_str::<crate::serde_json::Value>(payload.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)); }
         let methods: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("SubscribeLevel2".to_string(), Value::Str("handle_subscription_status".into()));

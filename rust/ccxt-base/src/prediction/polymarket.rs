@@ -1675,7 +1675,7 @@ impl Polymarket {
                 std::sync::Arc::make_mut(&mut restPromises).push(self.gamma_public_get_public_search(&[&pageRequest]).await);
             }
             }
-            let restResponses: Vec<Value> = promise_all(&Value::Arr(restPromises)).await.to_vec();
+            let restResponses: Vec<Value> = restPromises.to_vec();
             let mut allEvents: Vec<Value> = Vec::new();
             {
                                 let mut fi: i64 = 0;
@@ -1886,7 +1886,7 @@ impl Polymarket {
                 restPromises.push(self.call_method(Value::Str("gamma_public_get_events".into()), &[&Value::Dict(pageRequest)]).await);
             }
             }
-            let restPages: crate::value::List = promise_all(&Value::from(restPromises)).await;
+            let restPages: crate::value::List = std::sync::Arc::new(restPromises);
             {
                                 let mut ri: i64 = 0;
                 let mut __for_first_16: bool = true;
@@ -2273,7 +2273,7 @@ impl Polymarket {
 }));
         let outcomeObj: Option<crate::types::Market> = self.load_outcome(outcome.as_str(), &[]).await;
         let tokenId: Option<String> = self.safe_string_k_opt(&outcomeObj, "outcomeId", &[]);
-        let promises: crate::value::List = std::sync::Arc::new(vec![self.clob_public_get_midpoint(&[&Value::Map({
+        let mut promises: crate::value::List = std::sync::Arc::new(vec![self.clob_public_get_midpoint(&[&Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("token_id".to_string(), Value::from(tokenId.as_deref()));
     m
@@ -2286,7 +2286,7 @@ impl Polymarket {
         m.insert("token_id".to_string(), Value::from(tokenId.as_deref()));
     m
 })]).await]);
-        let midpointResponsebookResponselastTradeResponseVariable: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
+        let midpointResponsebookResponselastTradeResponseVariable: Vec<Value> = promises.to_vec();
         let midpointResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let bookResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         let lastTradeResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = midpointResponsebookResponselastTradeResponseVariable.get(2) { std::sync::Arc::clone(__m) } else { Default::default() });
@@ -2371,7 +2371,7 @@ impl Polymarket {
             }
             }
             let promises: crate::value::List = std::sync::Arc::new(vec![self.call_method(Value::Str("clob_public_post_books".into()), &[&Value::from(bookParams.clone())]).await, self.clob_public_post_midpoints(&[&Value::from(bookParams.clone())]).await, self.call_method(Value::Str("clob_public_post_last_trades_prices".into()), &[&Value::from(bookParams)]).await]);
-            let responses: crate::value::List = promise_all(&Value::Arr(promises)).await;
+            let responses: crate::value::List = promises;
             let midpoints: Value = crate::value::KeyRead::read(&&responses, &Value::Int(1));
             let books: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(0)));
             let lastTradesByTokenId: crate::value::Dict = self.index_by(self.safe_list(&responses, Value::Int(2), &[Value::from(vec![])]), Value::Str("token_id".into()));

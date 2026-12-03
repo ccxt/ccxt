@@ -2305,7 +2305,7 @@ impl Foxbit {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -2326,7 +2326,7 @@ impl Foxbit {
         let networkCode: Option<String> = networkCodeparamsOmitedVariable.0.as_str().map(str::to_owned);
         let paramsOmited: crate::value::Dict = networkCodeparamsOmitedVariable.1;
         if (networkCode.is_some()) {
-            request.insert("network_code".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+            request.insert("network_code".into(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
         }
         let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsOmited]);
         let response: crate::value::Dict = self.v3_private_get_deposits_address(&[&__ws_arg_12]).await.unwrap_or_default();
@@ -2668,7 +2668,7 @@ impl Foxbit {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2700,7 +2700,7 @@ impl Foxbit {
         let networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.0.as_str().map(str::to_owned);
         let paramsNetworkCode: crate::value::Dict = networkCodeparamsNetworkCodeVariable.1;
         if (networkCode.is_some()) {
-            request.insert("network_code".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+            request.insert("network_code".into(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
         }
         let __ws_arg_16 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
         let response: crate::value::Dict = self.v3_private_post_withdrawals(&[&__ws_arg_16]).await.unwrap_or_default();

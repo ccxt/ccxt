@@ -1545,7 +1545,7 @@ impl Limitless {
                 promises.push(self.limitless_public_get_markets_active(&[&__ws_arg_2]).await);
             }
             }
-            let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+            let responses: crate::value::List = std::sync::Arc::new(promises);
             let length: i64 = responses.len() as i64;
             {
                                 let mut j: i64 = 0;
@@ -2063,12 +2063,12 @@ impl Limitless {
             m
         });
         let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
-        let promises: crate::value::List = std::sync::Arc::new(vec![self.limitless_public_get_markets_address_or_slug(&[&__ws_arg_17]).await, self.limitless_public_get_markets_slug_orderbook(&[&Value::Map({
+        let mut promises: crate::value::List = std::sync::Arc::new(vec![self.limitless_public_get_markets_address_or_slug(&[&__ws_arg_17]).await, self.limitless_public_get_markets_slug_orderbook(&[&Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("slug".to_string(), slug.map(Value::from).unwrap_or(Value::Null));
     m
 })]).await]);
-        let responses: Vec<Value> = promise_all(&Value::Arr(promises)).await.to_vec();
+        let responses: Vec<Value> = promises.to_vec();
         let response: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {
@@ -2229,7 +2229,7 @@ impl Limitless {
             })]).await);
         }
         }
-        let responses: crate::value::List = promise_all(&Value::from(promises)).await;
+        let responses: crate::value::List = std::sync::Arc::new(promises);
         {
                         let mut i: i64 = 0;
             let mut __for_first_14: bool = true;

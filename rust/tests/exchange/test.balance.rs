@@ -44,9 +44,9 @@ pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method
         let m = indexmap::IndexMap::new();
         m
     })]);
-    let codesTotal: Value = object_keys(&totalDict);
-    let codesFree: Value = object_keys(&freeDict);
-    let codesUsed: Value = object_keys(&usedDict);
+    let codesTotal: Value = Value::Array(totalDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
+    let codesFree: Value = Value::Array(freeDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
+    let codesUsed: Value = Value::Array(usedDict.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesTotal.clone(), Value::Str("total".into())]);
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesFree.clone(), Value::Str("free".into())]);
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method, codesUsed.clone(), Value::Str("used".into())]);

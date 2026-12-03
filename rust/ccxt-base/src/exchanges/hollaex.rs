@@ -304,7 +304,7 @@ impl crate::exchange::DerivedExchange for Hollaex {
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(depositAddress));
         m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currencyResolved, "code"));
-        m.insert("network".to_string(), Value::from(self.network_id_to_code(networkId.as_deref(), Value::from(crate::value::KeyRead::key_read(&&currencyResolved, "code")).as_text().as_deref())));
+        m.insert("network".to_string(), Value::from(self.network_id_to_code(networkId.as_deref(), currencyResolved.code.as_deref())));
         m.insert("address".to_string(), address.map(Value::from).unwrap_or(Value::Null));
         m.insert("tag".to_string(), tag.map(Value::from).unwrap_or(Value::Null));
     m
@@ -2713,7 +2713,7 @@ impl Hollaex {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2744,7 +2744,7 @@ impl Hollaex {
                 m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&currency, "id"));
                 m.insert("amount".to_string(), Value::from(amount));
                 m.insert("address".to_string(), Value::from(addressWithTag));
-                m.insert("network".to_string(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
+                m.insert("network".to_string(), self.network_code_to_id(network.as_deref(), code.as_str()));
             m
         });
         let __ws_arg_19 = self.extend(Value::Map(request), &[self.omit(&paramsWithdrawTag, Value::Str("network".into()), &[])]);

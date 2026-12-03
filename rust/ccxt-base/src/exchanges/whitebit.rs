@@ -723,7 +723,7 @@ impl crate::exchange::DerivedExchange for Whitebit {
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (allNetworks.len() as i64) } {
             let networkId: String = self.safe_string(&allNetworks, Value::Int(j), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let networkCode: Option<String> = self.network_id_to_code(Value::from(Value::from(networkId.as_str())).as_text().as_deref(), code.as_deref());
+            let networkCode: Option<String> = self.network_id_to_code(Some(networkId.as_str()), code.as_deref());
             let networkDepositLimits: crate::value::Dict = (if let Some(Value::Dict(__m)) = depositLimits.get(networkId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
             let networkWithdrawLimits: crate::value::Dict = (if let Some(Value::Dict(__m)) = withdrawLimits.get(networkId.as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
             if (networkCode.is_some()) {
@@ -2615,8 +2615,8 @@ impl Whitebit {
                     m
                 });
                 if (networkId.is_some()) {
-                    let networkCode: Option<String> = self.network_id_to_code(Value::from((if let Some(__s) = networkId.as_deref() { Some(({ let (__l, __b, __e) = (__s.chars().count() as i64, 1, -1); let (__i, __j) = ((if __b < 0 { __l + __b } else { __b }).clamp(0, __l), (if __e < 0 { __l + __e } else { __e }).clamp(0, __l));
-                        __s.chars().skip(__i as usize).take((__j - __i).max(0) as usize).collect::<String>() })) } else { None }).map(Value::from).unwrap_or(Value::Null)).as_text().as_deref(), code.as_deref());
+                    let networkCode: Option<String> = self.network_id_to_code((if let Some(__s) = networkId.as_deref() { Some(({ let (__l, __b, __e) = (__s.chars().count() as i64, 1, -1); let (__i, __j) = ((if __b < 0 { __l + __b } else { __b }).clamp(0, __l), (if __e < 0 { __l + __e } else { __e }).clamp(0, __l));
+                        __s.chars().skip(__i as usize).take((__j - __i).max(0) as usize).collect::<String>() })) } else { None }).as_deref(), code.as_deref());
                     if (networkCode.is_some()) {
                         let mut feeEntryNetworks: indexmap::IndexMap<String, Value> = self.safe_dict_k(&feeEntry, "networks", &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -2883,7 +2883,7 @@ impl Whitebit {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(vec![crate::types::IntoRaw::into_raw(self.fetch_currencies(Value::Null).await), self.v4_public_get_fee(&[&params]).await])).await);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(vec![crate::types::IntoRaw::into_raw(self.fetch_currencies(Value::Null).await), self.v4_public_get_fee(&[&params]).await]));
         let currenciesData: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
         let feesData: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //
@@ -4135,7 +4135,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         // Fetch both open and closed orders in parallel
-        let openOrdersclosedOrdersVariable: Vec<Value> = promise_all(&Value::from(vec![crate::types::IntoRaw::into_raw(self.fetch_open_orders(symbol.as_str(), since, limit, params.clone()).await), crate::types::IntoRaw::into_raw(self.fetch_closed_orders(symbol.as_str(), since, limit, params).await)])).await.to_vec();
+        let openOrdersclosedOrdersVariable: Vec<Value> = vec![crate::types::IntoRaw::into_raw(self.fetch_open_orders(symbol.as_str(), since, limit, params.clone()).await), crate::types::IntoRaw::into_raw(self.fetch_closed_orders(symbol.as_str(), since, limit, params).await)];
         let openOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
         let closedOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         let allOrders: crate::value::List = self.array_concat_t(&openOrders, &closedOrders);

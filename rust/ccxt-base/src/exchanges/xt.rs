@@ -3290,8 +3290,8 @@ impl Xt {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let promisesRaw: crate::value::List = std::sync::Arc::new(vec![self.public_spot_get_wallet_support_currency(&[&params]).await, self.public_spot_get_currencies(&[&params]).await]);
-        let chainsResponsecurrenciesResponseVariable: Vec<Value> = promise_all(&Value::Arr(promisesRaw)).await.to_vec();
+        let mut promisesRaw: crate::value::List = std::sync::Arc::new(vec![self.public_spot_get_wallet_support_currency(&[&params]).await, self.public_spot_get_currencies(&[&params]).await]);
+        let chainsResponsecurrenciesResponseVariable: Vec<Value> = promisesRaw.to_vec();
         let chainsResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = chainsResponsecurrenciesResponseVariable.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let currenciesResponse: crate::value::Dict = (if let Some(Value::Dict(__m)) = chainsResponsecurrenciesResponseVariable.get(1) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
@@ -3484,8 +3484,8 @@ impl Xt {
         if matches!(self.safe_bool_k(&self.options, "adjustForTimeDifference", &[Value::Bool(false)]), Value::Bool(true)) {
             self.load_time_difference(&[]).await;
         }
-        let promisesUnresolved: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await), self.fetch_swap_and_future_markets(&[&Value::from(&params)]).await]);
-        let promises: Vec<Value> = promise_all(&Value::Arr(promisesUnresolved)).await.to_vec();
+        let mut promisesUnresolved: crate::value::List = std::sync::Arc::new(vec![Value::Arr(self.fetch_spot_markets(&[Value::from(&params)]).await), self.fetch_swap_and_future_markets(&[&Value::from(&params)]).await]);
+        let promises: Vec<Value> = promisesUnresolved.to_vec();
         let spotMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = promises.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
         let swapAndFutureMarkets: crate::value::List = (if let Some(Value::Arr(__l)) = promises.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         return self.array_concat(&spotMarkets, &swapAndFutureMarkets);
@@ -3561,7 +3561,7 @@ impl Xt {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let markets: Vec<Value> = promise_all(&Value::from(vec![self.public_linear_get_future_market_v1_public_symbol_list(&[&params]).await, self.public_inverse_get_future_market_v1_public_symbol_list(&[&params]).await])).await.to_vec();
+        let markets: Vec<Value> = vec![self.public_linear_get_future_market_v1_public_symbol_list(&[&params]).await, self.public_inverse_get_future_market_v1_public_symbol_list(&[&params]).await];
         //
         //     {
         //         "returnCode": 0,
@@ -6250,7 +6250,7 @@ impl Xt {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -6265,7 +6265,7 @@ impl Xt {
         let networkCode: Option<String> = networkCodeparamsNetworkCodeVariable.0.as_str().map(str::to_owned);
         let paramsNetworkCode: crate::value::Dict = networkCodeparamsNetworkCodeVariable.1;
         let mut currency: crate::types::Currency = self.currency(code.as_str());
-        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned);
+        let networkId: Option<String> = self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned);
         self.check_required_argument(Value::Str("fetchDepositAddress".into()), &Value::from(networkId.as_deref()), Value::Str("network".into()), &[]);
         let request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -7454,7 +7454,7 @@ impl Xt {
             let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsSubType]);
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_break_list(&[&__ws_arg_101]).await);
         }
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promisesUnresolved)).await);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promisesUnresolved));
         let response: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
         let breakResponse: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //
@@ -7556,7 +7556,7 @@ impl Xt {
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_list(&[&Value::from(&paramsSubType)]).await);
             promisesUnresolved.push(self.private_linear_get_future_user_v1_position_break_list(&[&Value::Dict(paramsSubType)]).await);
         }
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(promisesUnresolved)).await);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(promisesUnresolved));
         let response: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
         let breakResponse: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //

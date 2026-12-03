@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use ccxt::pro::*;
 
 fn equals(a: Value, b: Value) -> Value {
@@ -261,16 +261,18 @@ pub fn testWsOrderBook() {
     assert!(crate::test_helpers::is_true(&(equals(limited.clone(), limitedOrderBookTarget))));
     orderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
-    orderBook.store_to_bids(Value::Int(1000), Value::Int(0));
+    let mut bids: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&orderBook, &Value::Str("bids".into())));
+    bids.store(Value::Int(1000), Value::Int(0));
     orderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(orderBook.clone(), orderBookTarget.clone()))));
-    orderBook.store_to_bids(Value::Int(3), Value::Int(4));
+    bids.store(Value::Int(3), Value::Int(4));
     orderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(orderBook.clone(), storeBid.clone()))));
-    orderBook.store_to_bids(Value::Int(3), Value::Int(0));
+    bids.store(Value::Int(3), Value::Int(0));
     orderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(orderBook, orderBookTarget.clone()))));
-    limited.store_to_asks(Value::Float(15.5), Value::Int(0));
+    let mut asks: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&limited, &Value::Str("asks".into())));
+    asks.store(Value::Float(15.5), Value::Int(0));
     limited.limit();
     assert!(crate::test_helpers::is_true(&(equals(limited, limitedDeletedOrderBookTarget))));
     // --------------------------------------------------------------------------------------------------------------------
@@ -282,19 +284,21 @@ pub fn testWsOrderBook() {
     assert!(crate::test_helpers::is_true(&(equals(limitedIndexedOrderBook, limitedIndexedOrderBookTarget))));
     indexedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(indexedOrderBook.clone(), indexedOrderBookTarget.clone()))));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(1000), Value::Int(0), Value::Str("12345".into())]));
+    let mut indexedBids: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&indexedOrderBook, &Value::Str("bids".into())));
+    indexedBids.store_array(Value::from(vec![Value::Int(1000), Value::Int(0), Value::Str("12345".into())]));
     assert!(crate::test_helpers::is_true(&(equals(indexedOrderBook.clone(), indexedOrderBookTarget))));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(0), Value::Str("1234".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(2), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("1232".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(4), Value::Int(2), Value::Str("12399".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(2), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(3), Value::Str("1231".into())]));
-    indexedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("1232".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(10), Value::Int(0), Value::Str("1234".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(10), Value::Int(2), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(10), Value::Int(1), Value::Str("1232".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(4), Value::Int(2), Value::Str("12399".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(9), Value::Int(2), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(9), Value::Int(3), Value::Str("1231".into())]));
+    indexedBids.store_array(Value::from(vec![Value::Int(9), Value::Int(1), Value::Str("1232".into())]));
     indexedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(indexedOrderBook, overwrite1234))));
     indexedOrderBook = IndexedOrderBook::new(indexedOrderBookInput, Value::Null);
-    indexedOrderBook.store_array_to_asks(Value::from(vec![Value::Float(13.5), Value::Int(13), Value::Str("1244".into())]));
+    let mut indexedAsks: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&indexedOrderBook, &Value::Str("asks".into())));
+    indexedAsks.store_array(Value::from(vec![Value::Float(13.5), Value::Int(13), Value::Str("1244".into())]));
     indexedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(indexedOrderBook, overwrite1244))));
     // --------------------------------------------------------------------------------------------------------------------
@@ -308,14 +312,14 @@ pub fn testWsOrderBook() {
             m.insert("asks".to_string(), Value::from(vec![Value::from(vec![Value::Int(200), Value::Int(0), Value::Str("ghost".into())]), Value::from(vec![Value::Int(201), Value::Int(1), Value::Str("d".into())])]));
         m
     }), Value::Int(2));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("bids".into()))).as_f64() == Some(2.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("asks".into()))).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(ccxt::pro::order_book::Side::of(get_value(&noopDeltas, &Value::Str("bids".into()))).length().as_f64() == Some(2.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(ccxt::pro::order_book::Side::of(get_value(&noopDeltas, &Value::Str("asks".into()))).length().as_f64() == Some(1.0)))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("bids".into())), &Value::Int(0)) != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("bids".into())), &Value::Int(1)) != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&get_value(&noopDeltas, &Value::Str("asks".into())), &Value::Int(0)) != Value::Null))));
     noopDeltas.limit();
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("bids".into()))).as_f64() == Some(2.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&get_value(&noopDeltas, &Value::Str("asks".into()))).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(ccxt::pro::order_book::Side::of(get_value(&noopDeltas, &Value::Str("bids".into()))).length().as_f64() == Some(2.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(ccxt::pro::order_book::Side::of(get_value(&noopDeltas, &Value::Str("asks".into()))).length().as_f64() == Some(1.0)))));
     // --------------------------------------------------------------------------------------------------------------------
     let mut countedOrderBook = CountedOrderBook::new(countedOrderBookInput.clone(), Value::Null);
     let mut limitedCountedOrderBook = CountedOrderBook::new(countedOrderBookInput, Value::Int(5));
@@ -325,10 +329,11 @@ pub fn testWsOrderBook() {
     assert!(crate::test_helpers::is_true(&(equals(limitedCountedOrderBook, limitedCountedOrderBookTarget))));
     countedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(countedOrderBook.clone(), countedOrderBookTarget.clone()))));
-    countedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(5), Value::Int(0), Value::Int(6)]));
+    let mut countedBids: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&countedOrderBook, &Value::Str("bids".into())));
+    countedBids.store_array(Value::from(vec![Value::Int(5), Value::Int(0), Value::Int(6)]));
     countedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(countedOrderBook.clone(), countedOrderBookTarget))));
-    countedOrderBook.store_array_to_bids(Value::from(vec![Value::Int(1), Value::Int(1), Value::Int(6)]));
+    countedBids.store_array(Value::from(vec![Value::Int(1), Value::Int(1), Value::Int(6)]));
     countedOrderBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(countedOrderBook, storedCountedOrderbookTarget))));
     // --------------------------------------------------------------------------------------------------------------------
@@ -401,12 +406,14 @@ pub fn testWsOrderBook() {
     }), Value::Int(3));
     desyncBook.reset(orderBookInput);
     desyncBook.limit();
+    let mut desyncBids: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&desyncBook, &Value::Str("bids".into())));
+    let mut desyncAsks: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&desyncBook, &Value::Str("asks".into())));
     // a delta beyond the trimmed tail must reinsert cleanly
-    desyncBook.store_array_to_bids(Value::from(vec![Value::Float(6.4), Value::Int(14)]));
+    desyncBids.store_array(Value::from(vec![Value::Float(6.4), Value::Int(14)]));
     // a delta on a surviving level must update that level in place
-    desyncBook.store_array_to_asks(Value::from(vec![Value::Float(11.1), Value::Int(7)]));
+    desyncAsks.store_array(Value::from(vec![Value::Float(11.1), Value::Int(7)]));
     // a delete on a surviving level must remove exactly that level
-    desyncBook.store_array_to_bids(Value::from(vec![Value::Float(9.1), Value::Int(0)]));
+    desyncBids.store_array(Value::from(vec![Value::Float(9.1), Value::Int(0)]));
     desyncBook.limit();
     let desyncTarget: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -426,13 +433,13 @@ pub fn testWsOrderBook() {
                 let mut i: i64 = 0;
         let mut __for_first_1: bool = true;
         while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (desyncSides.len() as i64) } {
-        let side: Value = desyncSides.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+        let mut side: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(desyncSides.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
         {
                         let mut k: i64 = 0;
             let mut __for_first_0: bool = true;
-            while { if !__for_first_0 { k += 1; } __for_first_0 = false; (k as f64) < get_array_length(&side).as_f64().unwrap_or(f64::NAN) } {
-            let row: Value = get_value(&side, &Value::Int(k));
-            assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&row).as_f64().unwrap_or(f64::NAN) >= Value::Int(2).as_f64().unwrap_or(f64::NAN)))));
+            while { if !__for_first_0 { k += 1; } __for_first_0 = false; (k as f64) < side.length().as_f64().unwrap_or(f64::NAN) } {
+            let row: Value = side.level(&Value::Int(k));
+            assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(row.len() as i64).as_f64().unwrap_or(f64::NAN) >= Value::Int(2).as_f64().unwrap_or(f64::NAN)))));
             assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&row, &Value::Int(0)) != Value::Null))));
         }
         }
@@ -466,14 +473,16 @@ pub fn testWsOrderBook() {
     });
     let mut trimIndexedBook = IndexedOrderBook::new(trimIndexedInput, Value::Int(3));
     trimIndexedBook.limit();
+    let mut trimAsks: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&trimIndexedBook, &Value::Str("asks".into())));
+    let mut trimBids: ccxt::pro::order_book::Side = ccxt::pro::order_book::Side::of(get_value(&trimIndexedBook, &Value::Str("bids".into())));
     // update of a trimmed id reinserts cleanly
-    trimIndexedBook.store_array_to_asks(Value::from(vec![Value::Int(15), Value::Int(2), Value::Str("e".into())]));
-    trimIndexedBook.store_array_to_bids(Value::from(vec![Value::Int(7), Value::Int(2), Value::Str("w".into())]));
+    trimAsks.store_array(Value::from(vec![Value::Int(15), Value::Int(2), Value::Str("e".into())]));
+    trimBids.store_array(Value::from(vec![Value::Int(7), Value::Int(2), Value::Str("w".into())]));
     // delete of a trimmed id is a no op, on both sides via ids that were
     // trimmed and never reinserted (d on asks, v on bids); the final limit
     // below also re-trims the reinserted w, exercising the cleanup twice
-    trimIndexedBook.store_array_to_asks(Value::from(vec![Value::Int(14), Value::Int(0), Value::Str("d".into())]));
-    trimIndexedBook.store_array_to_bids(Value::from(vec![Value::Int(6), Value::Int(0), Value::Str("v".into())]));
+    trimAsks.store_array(Value::from(vec![Value::Int(14), Value::Int(0), Value::Str("d".into())]));
+    trimBids.store_array(Value::from(vec![Value::Int(6), Value::Int(0), Value::Str("v".into())]));
     trimIndexedBook.limit();
     assert!(crate::test_helpers::is_true(&(equals(trimIndexedBook, trimIndexedTarget))));
 }

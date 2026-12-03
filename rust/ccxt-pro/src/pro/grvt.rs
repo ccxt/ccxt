@@ -258,7 +258,7 @@ impl Grvt {
 }
 
     async fn subscribe_multiple_as<T: crate::pro::ws_client::Settled>(&mut self, messageHashes: &[crate::Value], mut request: Value, rawHashes: &[crate::Value], optional_args: &[&Value]) -> T {
-        let publicOrPrivate: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
+        let publicOrPrivate: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let payload: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));

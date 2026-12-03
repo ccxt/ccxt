@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -348,28 +348,28 @@ pub fn testSafeFloat() {
     let inputList: Value = Value::from(vec![Value::Str("Hi".into()), Value::Int(2)]);
     // safeFloat
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputDict, Value::Str("i".into()), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(1)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputDict, Value::Str("i".into()), &[]).as_f64() == Value::Float(1.0).as_f64()))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputDict, Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputDict, Value::Str("strNumber".into()), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(3)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputDict, Value::Str("strNumber".into()), &[]).as_f64() == Value::Float(3.0).as_f64()))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputList, Value::Int(1), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(2)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float(&inputList, Value::Int(1), &[]).as_f64() == Value::Float(2.0).as_f64()))));
     // safeFloat2
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(1)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == Value::Float(1.0).as_f64()))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(3)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_f64() == Value::Float(3.0).as_f64()))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputList, Value::Int(2), Value::Int(1), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(2)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float2(&inputList, Value::Int(2), Value::Int(1), &[]).as_f64() == Value::Float(2.0).as_f64()))));
     // safeFloatN
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(1)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == Value::Float(1.0).as_f64()))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == Some(0.123)))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(3)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_f64() == Value::Float(3.0).as_f64()))));
     // @ts-expect-error
-    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputList, Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == crate::test_helpers::parse_float(&Value::Int(2)).as_f64()))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_float_n(&inputList, Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(1)]), &[]).as_f64() == Value::Float(2.0).as_f64()))));
     // safeFloat - negative paths (missing key, empty string, non-numeric string, undefined container)
     assert!(crate::test_helpers::is_true(&((exchange.safe_float(&inputDict, Value::Str("nonexistent".into()), &[]) == Value::Null))));
     assert!(crate::test_helpers::is_true(&((exchange.safe_float(&inputDict, Value::Str("nonexistent".into()), &[Value::Int(5)]).as_f64() == Some(5.0)))));
@@ -462,13 +462,13 @@ pub fn testCacheSafeCalls() {
             m.insert("price".to_string(), Value::Int(50000));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&arrayCache).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(arrayCache.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheByTimestamp
     let mut arrayCacheByTimestamp = ArrayCacheByTimestamp::new(Value::Int(100));
     arrayCacheByTimestamp.append(Value::from(vec![Value::Int(1000), Value::Int(50000), Value::Int(1), Value::Int(2), Value::Int(3)]));
     let arrayCacheByTimestampData: Value = exchange.safe_value(arrayCacheByTimestamp.clone(), Value::Str("Data".into()), &[]);
     let cacheByTimestampData: Value = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData } else { arrayCacheByTimestamp.clone() });
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&cacheByTimestampData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheByTimestampData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheBySymbolById
     let mut arrayCacheBySymbolById = ArrayCacheBySymbolById::new(Value::Int(100));
     arrayCacheBySymbolById.append(Value::Map({
@@ -484,7 +484,7 @@ pub fn testCacheSafeCalls() {
     assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null), &Value::Str("order2".into())) != Value::Null))));
     let arrayCacheBySymbolByIdData: Value = exchange.safe_value(arrayCacheBySymbolById.clone(), Value::Str("Data".into()), &[]);
     let cacheBySymbolByIdData: Value = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData } else { arrayCacheBySymbolById.clone() });
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&cacheBySymbolByIdData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheBySymbolByIdData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheBySymbolBySide
     let mut arrayCacheBySymbolBySide = ArrayCacheBySymbolBySide::new(Value::Null);
     arrayCacheBySymbolBySide.append(Value::Map({
@@ -499,7 +499,7 @@ pub fn testCacheSafeCalls() {
     assert!(crate::test_helpers::is_true(&(Value::Bool(arrayCacheBySymbolBySideHashmap.as_map().and_then(|__m| __m.get("BNB/USDT")).cloned().unwrap_or(Value::Null) != Value::Null))));
     let arrayCacheBySymbolBySideData: Value = exchange.safe_value(arrayCacheBySymbolBySide.clone(), Value::Str("Data".into()), &[]);
     let cacheBySymbolBySideData: Value = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData } else { arrayCacheBySymbolBySide.clone() });
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_array_length(&cacheBySymbolBySideData).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheBySymbolBySideData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test map[string]map[string]interface{} (ArrayCache.hashmap)
     // Use direct property access for object attributes
     let arrayCacheHashmapDirect: Value = get_value(&arrayCache, &Value::Str("hashmap".into()));

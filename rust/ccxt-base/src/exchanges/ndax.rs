@@ -573,8 +573,8 @@ impl crate::exchange::DerivedExchange for Ndax {
         //         "DepositInfo":"[\"r3e95RwVsLH7yCbnMfyh7SA8FdwUJCB4S2?memo=241452010\"]"
         //     }
         //
-        let depositInfoString: Value = self.safe_string(depositAddress, Value::Str("DepositInfo".into()), &[Value::Str("[]".into())]);
-        let depositInfo: Value = json_parse(&depositInfoString);
+        let depositInfoString: String = self.safe_string(depositAddress, Value::Str("DepositInfo".into()), &[Value::Str("[]".into())]).as_str().unwrap_or("[]").to_string();
+        let depositInfo: Value = crate::serde_json::from_str::<crate::serde_json::Value>(&depositInfoString).map(Value::from).unwrap_or(Value::Null);
         let depositInfoLength: i64 = depositInfo.len() as i64;
         let lastString: String = self.safe_string(&depositInfo, Value::Int((depositInfoLength - 1)), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let parts: crate::value::List = crate::value::List::new(lastString.split("?memo=").map(Value::from).collect());
@@ -3139,7 +3139,7 @@ impl Ndax {
         //    ]"
         //
         if matches!(&response, Value::Str(_)) {
-            return Value::Arr(self.parse_transactions(self.to_array(json_parse(&response)), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
+            return Value::Arr(self.parse_transactions(self.to_array(crate::serde_json::from_str::<crate::serde_json::Value>(response.as_str().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)), currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         }
         return Value::Arr(self.parse_transactions(response, currency.as_ref(), &[&Value::from(since), &Value::from(limit)]));
         Value::Null
@@ -3343,7 +3343,7 @@ impl Ndax {
         let mut withdrawTemplate: crate::value::Dict = self.extend_t(Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        }), &[json_parse(&template.map(Value::from).unwrap_or(Value::Null))]);
+        }), &[crate::serde_json::from_str::<crate::serde_json::Value>(template.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)]);
         std::sync::Arc::make_mut(&mut withdrawTemplate).insert("ExternalAddress".into(), address);
         if (tagWithdrawTag.is_some()) {
             if (withdrawTemplate.contains_key("Memo")) {

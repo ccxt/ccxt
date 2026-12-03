@@ -67,13 +67,16 @@ async fn helperTestFetchTradesSideSequence(mut exchange: Value, mut skippedPrope
     let mut lastSide: Value = Value::Null;
     let mut lastTrade: Value = Value::Null;
     {
-                let mut i: i64 = 0;
+                let mut i: Value = Value::Int(0);
         let mut __for_first_1: bool = true;
-        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (trades.len() as i64) } {
-        let trade: Value = trades.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        let ts: Value = get_value(&trade, &Value::Str("timestamp".into()));
+        while { if !__for_first_1 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+        let trade: Value = exchange.safe_dict(&trades, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
+        let ts: Value = trade.as_map().and_then(|__m| __m.get("timestamp")).cloned().unwrap_or(Value::Null);
         let price: Value = exchange.safe_string(&trade, Value::Str("price".into()), &[]);
-        let side: Value = get_value(&trade, &Value::Str("side".into()));
+        let side: Value = trade.as_map().and_then(|__m| __m.get("side")).cloned().unwrap_or(Value::Null);
         //
         let isSameTs: bool = is_equal(&ts, &lastTs);
         let isSamePrice: bool = ccxt::precise::Precise::stringEq(&price, &lastPrice).as_bool().unwrap_or(false);

@@ -1399,7 +1399,7 @@ impl Polymarket {
     m
 }));
         let promises: crate::value::List = std::sync::Arc::new(vec![self.call_method(Value::Str("public_get_info_instruments".into()), &[&params]).await, self.call_method(Value::Str("public_get_info_assets".into()), &[&params]).await]);
-        let responses: crate::value::List = promise_all(&Value::Arr(promises)).await;
+        let responses: crate::value::List = promises;
         let instruments: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(0)));
         let assets: Vec<crate::value::Dict> = crate::value::dict_rows(self.safe_list_t(&responses, Value::Int(1)));
         let mut result: indexmap::IndexMap<String, Value> = ({
@@ -1584,7 +1584,7 @@ impl Polymarket {
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let mut symbolsNormalized: Option<crate::value::List> = self.market_symbols(&[&Value::from(symbols)]);
         let promises: crate::value::List = std::sync::Arc::new(vec![self.call_method(Value::Str("public_get_info_tickers".into()), &[&params]).await, self.call_method(Value::Str("public_get_info_statistics".into()), &[&params]).await, self.call_method(Value::Str("public_get_info_bbo".into()), &[&params]).await]);
-        let responses: crate::value::List = promise_all(&Value::Arr(promises)).await;
+        let responses: crate::value::List = promises;
         //
         // tickers
         //

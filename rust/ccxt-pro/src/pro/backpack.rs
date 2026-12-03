@@ -316,7 +316,7 @@ impl Backpack {
     m
 }));
         let mut bidAsk = get_arg(optional_args, 2, Value::Bool(false));
-        let unwatch: bool = get_arg(optional_args, 3, Value::Bool(false)).is_truthy();
+        let unwatch: bool = optional_args.get(3).copied().and_then(Value::as_bool).unwrap_or(false);
         let query: crate::value::Dict = self.prepare_ws_stock_params(methodName, params).await;
         let stock: bool = self.safe_bool_k_opt(&query, "stock", &[Value::Bool(false)]).unwrap_or(false);
         let explicitSource: Option<String> = self.safe_string_k_opt(&query, "source", &[]);
@@ -465,7 +465,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let unwatch: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
+        let unwatch: bool = optional_args.get(1).and_then(Value::as_bool).unwrap_or(false);
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
@@ -497,7 +497,7 @@ impl Backpack {
     let m = indexmap::IndexMap::new();
     m
 }));
-        let unwatch: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
+        let unwatch: bool = optional_args.get(1).and_then(Value::as_bool).unwrap_or(false);
         self.check_required_credentials(&[]);
         let apiUrls: crate::value::Dict = self.safe_dict_k_t(&self.urls, "api");
         let wsUrls: crate::value::Dict = self.safe_dict_k_t(&apiUrls, "ws");

@@ -12,7 +12,7 @@ pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> 
     let marketTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
     let subTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
     let features: Value = get_value(&exchange, &Value::Str("features".into()));
-    let keys: Value = object_keys(&features);
+    let keys: Value = Value::Array(features.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: Value = Value::Int(0);
         let mut __for_first_1: bool = true;
@@ -27,7 +27,7 @@ pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> 
         if (marketType.as_str() == Some("spot")) {
             testFeaturesInner(exchange.clone(), skippedProperties.clone(), value);
         }  else {
-            let subKeys: Value = object_keys(&value);
+            let subKeys: Value = Value::Array(value.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
             {
                                 let mut j: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
@@ -151,8 +151,8 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
 }));
         m
     });
-    let featureKeys: Value = object_keys(&featureObj);
-    let allMethods: Value = object_keys(&get_value(&exchange, &Value::Str("has".into())));
+    let featureKeys: Value = Value::Array(featureObj.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
+    let allMethods: Value = Value::Array(get_value(&exchange, &Value::Str("has".into())).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: Value = Value::Int(0);
         let mut __for_first_2: bool = true;

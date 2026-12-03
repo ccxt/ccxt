@@ -19,7 +19,7 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         m
     });
     // todo: remove fee from empty
-    let mut emptyAllowedFor: Value = Value::from(vec![Value::Str("name".into()), Value::Str("fee".into())]);
+    let mut emptyAllowedFor: Vec<Value> = vec![Value::Str("name".into()), Value::Str("fee".into())];
     // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
     let isNative: bool = (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null) != Value::Null) && (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_bool() != Some(false)) && (get_value(&exchange,
         &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_str() != Some("emulated"));
@@ -58,13 +58,13 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::from(vec![Value::Str("fiat".into()), Value::Str("crypto".into()), Value::Str("leveraged".into()), Value::Str("other".into()), Value::Null]).clone()]); // todo: remove undefined
         // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
         if (currencyType.as_deref() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("depositForNonCrypto".into()))) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("deposit".into()));
+            emptyAllowedFor.push(Value::Str("deposit".into()));
         }
         if (currencyType.as_deref() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("withdrawForNonCrypto".into()))) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("withdraw".into()));
+            emptyAllowedFor.push(Value::Str("withdraw".into()));
         }
         if (currencyType.as_deref() == Some("leveraged")) || (currencyType.as_deref() == Some("other")) {
-            append_to_array(&mut emptyAllowedFor, Value::Str("precision".into()));
+            emptyAllowedFor.push(Value::Str("precision".into()));
         }
     }
     //
@@ -74,7 +74,7 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         let m = indexmap::IndexMap::new();
         m
     })]);
-    let networkKeys: Value = object_keys(&networks);
+    let networkKeys: Value = Value::Array(networks.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     let networkKeysLength: i64 = networkKeys.len() as i64;
     {
                 let mut i: i64 = 0;
@@ -87,7 +87,7 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         return;
     }
     let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
+        crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), Value::from(emptyAllowedFor.clone()).clone()]);
      #[allow(unreachable_code)] { Value::Null }}));
 if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         let message: Value = exchange.exception_message(e);
@@ -95,7 +95,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         if message.as_str().unwrap_or("").contains("\"id\" key") {
             // @ts-ignore
             if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("id".into(), Value::Int(123)); }
-            crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
+            crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, Value::from(emptyAllowedFor).clone()]);
         }  else {
             assert!(crate::test_helpers::is_true(&((message.as_str() == Some("")))));
         }

@@ -1242,7 +1242,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                     args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).and_then(crate::Value::as_f64), args.get(6).cloned().unwrap_or_default()).await),
                 "edit_orders" => crate::types::IntoRaw::into_raw(self.edit_orders(crate::types::FromRaw::from_raw(args.get(0).cloned().unwrap_or_default()), args.get(1).cloned().unwrap_or_default()).await),
                 "edit_orders_request" => crate::Value::Dict(self.edit_orders_request(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
-                "enable_user_dex_abstraction" => self.enable_user_dex_abstraction(args.get(0).is_some_and(crate::Value::is_truthy), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "enable_user_dex_abstraction" => self.enable_user_dex_abstraction(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "extract_type_from_delta" => Value::Arr(self.extract_type_from_delta(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "fetch_accounts" => crate::types::IntoRaw::into_raw(self.fetch_accounts(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_approved_builders" => crate::Value::Arr(self.fetch_approved_builders(&args[..]).await),
@@ -1334,7 +1334,7 @@ impl crate::exchange_generated::ExchangeBase for Hyperliquid {
                 "set_leverage" => crate::types::IntoRaw::into_raw(self.set_leverage(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_margin_mode" => crate::types::IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "set_ref" => self.set_ref(&args[..]).await,
-                "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).is_some_and(crate::Value::is_truthy))),
+                "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
                 "set_user_abstraction" => self.set_user_abstraction(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "sign" => Value::Dict(self.sign(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
                 "sign_hash" => crate::Value::Dict(self.sign_hash(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
@@ -1982,7 +1982,7 @@ impl Hyperliquid {
             }
         }
         }
-        let promises: crate::value::List = promise_all(&Value::from(rawPromises)).await;
+        let promises: crate::value::List = std::sync::Arc::new(rawPromises);
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
@@ -2101,7 +2101,7 @@ impl Hyperliquid {
             rawPromises.push(self.public_post_info(&[&__ws_arg_3]).await);
         }
         }
-        let promises: crate::value::List = promise_all(&Value::from(rawPromises)).await;
+        let promises: crate::value::List = std::sync::Arc::new(rawPromises);
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("hip3TokensByName".into(), Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -3143,7 +3143,7 @@ impl Hyperliquid {
 
     pub fn construct_phantom_agent(&self, hash: impl Into<crate::Value>, optional_args: &[&Value]) -> crate::value::Dict {
         let hash: Value = hash.into();
-        let isTestnet: bool = get_arg(optional_args, 0, Value::Bool(true)).is_truthy();
+        let isTestnet: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(true);
         let source: String = (if isTestnet { "b".to_string() } else { "a".to_string() });
         return std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
@@ -3476,7 +3476,7 @@ impl Hyperliquid {
 }
 
     pub async fn set_ref(&mut self, optional_args: &[Value]) -> Value {
-        let alreadySet: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let alreadySet: bool = optional_args.get(0).and_then(Value::as_bool).unwrap_or(false);
         if alreadySet {
             return Value::Bool(true);
         }
@@ -3555,11 +3555,10 @@ if _try_result.is_err() {
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("builderFee".into(), Value::Bool(false)); }; // disable builder fee if an error occurs
             }
             self.set_ref(&[Value::Bool(refSet)]).await;
-            promise_all(&Value::from(vec![{ let __t = self.is_unified_enabled("fetchBalance", None, &[&Value::Bool(false), &Value::Map({
+            drop({ let __t = self.is_unified_enabled("fetchBalance", None, &[&Value::Bool(false), &Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]).await;
-                Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) }])).await; // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+})]).await; Value::from(vec![__t.0.map_or(Value::Null, Value::Bool), Value::Dict(__t.1)]) }); // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
             return false;
@@ -3601,7 +3600,7 @@ if _try_result.is_err() {
  * @returns {bool} enableUnifiedMargin
  */
     pub async fn is_unified_enabled(&mut self, method: &str, address: Option<&str>, optional_args: &[&Value]) -> (Option<bool>, crate::value::Dict) {
-        let shouldRefresh: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let shouldRefresh: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         let mut params = get_arg(optional_args, 1, Value::Map({
     let m = indexmap::IndexMap::new();
     m

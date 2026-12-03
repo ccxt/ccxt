@@ -1046,7 +1046,7 @@ impl Independentreserve {
         let quoteCurrenciesPromise: crate::value::List = self.public_get_get_valid_secondary_currency_codes(&[&params]).await.unwrap_or_default();
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
         let limitsPromise: crate::value::Dict = self.public_get_get_order_minimum_volumes(&[&params]).await.unwrap_or_default();
-        let responses: crate::value::List = promise_all(&Value::from(vec![Value::Arr(baseCurrenciesPromise), Value::Arr(quoteCurrenciesPromise), Value::Dict(limitsPromise)])).await;
+        let responses: crate::value::List = std::sync::Arc::new(vec![Value::Arr(baseCurrenciesPromise), Value::Arr(quoteCurrenciesPromise), Value::Dict(limitsPromise)]);
         let limits: crate::value::Dict = (if let Some(Value::Dict(__m)) = responses.get(2) { std::sync::Arc::clone(__m) } else { Default::default() });
         //
         //     {

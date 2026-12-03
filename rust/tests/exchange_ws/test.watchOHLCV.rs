@@ -12,7 +12,7 @@ pub async fn testWatchOHLCV(mut exchange: Value, mut skippedProperties: Value, m
     let method: Value = Value::Str("watchOHLCV".into());
     let mut now: Value = Value::Int(exchange.milliseconds());
     let ends: Value = (match (&(now), &(Value::Int(15000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-    let timeframeKeys: Value = object_keys(&get_value(&exchange, &Value::Str("timeframes".into())));
+    let timeframeKeys: Value = Value::Array(get_value(&exchange, &Value::Str("timeframes".into())).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     assert!(crate::test_helpers::is_true(&((Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // prefer 1m timeframe if available, otherwise return the first one
     let mut chosenTimeframeKey: Value = Value::Str("1m".into());
@@ -37,7 +37,7 @@ pub async fn testWatchOHLCV(mut exchange: Value, mut skippedProperties: Value, m
                 panic!("{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " watch returned undefined response").into()));
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
                 panic!("{}", e);
             }
@@ -47,10 +47,10 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         if success && (response != Value::Null) {
             crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
             {
-                                let mut i: i64 = 0;
+                                let mut i: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { i += 1; } __for_first_0 = false; (i as f64) < get_array_length(&response).as_f64().unwrap_or(f64::NAN) } {
-                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&response, &Value::Int(i)), symbol.clone(), now.clone());
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_value(&response, &i, &[]), symbol.clone(), now.clone());
             }
             }
             if ((match (&(now), &(startTime)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })).as_f64().unwrap_or(f64::NAN) > maxIdleTime.as_f64().unwrap_or(f64::NAN) {

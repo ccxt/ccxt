@@ -3260,7 +3260,7 @@ impl Coinbase {
         //        has_promo_fee: false
         //    }
         //
-        let promises: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::from(spotUnresolvedPromises)).await);
+        let promises: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(spotUnresolvedPromises));
         let mut unresolvedContractPromises: crate::value::List = std::sync::Arc::new(Vec::new());
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let __ws_arg_10 = self.extend(paramsUsePrivate, &[Value::Map({
@@ -3274,9 +3274,9 @@ if _try_result.is_err() {
             unresolvedContractPromises = std::sync::Arc::new(Vec::new()); // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
         }
         let mut contractPromises: Value = Value::Null;
-        let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            contractPromises = Value::Arr(promise_all(&Value::Arr(unresolvedContractPromises)).await); // some users don't have access to contracts
-         #[allow(unreachable_code)] { Value::Null }})).await;
+        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            contractPromises = Value::Arr(unresolvedContractPromises); // some users don't have access to contracts
+         #[allow(unreachable_code)] { Value::Null }}));
 if _try_result.is_err() {
             contractPromises = Value::from(vec![]);
         }
@@ -3731,7 +3731,7 @@ if _try_result.is_err() {
         let now: i64 = self.milliseconds();
         if (timestamp.is_none()) || (((if let Some(__r) = timestamp { Some(now - __r) } else { None })) > Some(expires)) {
             let promises: crate::value::List = std::sync::Arc::new(vec![self.v2_public_get_currencies(&[&params]).await, self.v2_public_get_currencies_crypto(&[&params]).await]);
-            let promisesResult: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::Arr(promises)).await);
+            let promisesResult: Vec<crate::value::Dict> = crate::value::dict_rows(promises);
             let fiatResponse: crate::value::Dict = promisesResult.get(0).cloned().unwrap_or_default();
             //
             //    [
@@ -3791,7 +3791,7 @@ if _try_result.is_err() {
     m
 }));
         let promises: crate::value::List = std::sync::Arc::new(vec![self.v2_public_get_currencies(&[&params]).await, self.v2_public_get_currencies_crypto(&[&params]).await, self.v2_public_get_exchange_rates(&[&params]).await]);
-        let promisesResult: Vec<crate::value::Dict> = crate::value::dict_rows(promise_all(&Value::Arr(promises)).await);
+        let promisesResult: Vec<crate::value::Dict> = crate::value::dict_rows(promises);
         let fiatResponse: crate::value::Dict = promisesResult.get(0).cloned().unwrap_or_default();
         //
         //    [
@@ -6974,7 +6974,7 @@ if _try_result.is_err() {
 }
 
     pub fn create_auth_token(&self, mut seconds: Value, url: &str, method: Option<&str>, optional_args: &[&Value]) -> Value {
-        let useEddsa: bool = get_arg(optional_args, 0, Value::Bool(false)).is_truthy();
+        let useEddsa: bool = optional_args.get(0).copied().and_then(Value::as_bool).unwrap_or(false);
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
         let mut uri: Option<String> = None;

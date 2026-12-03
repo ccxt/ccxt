@@ -3231,7 +3231,7 @@ impl Hashkey {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
@@ -3258,7 +3258,7 @@ impl Hashkey {
     m
 })]), &code, &[&self.safe_string_k(&self.options, "defaultNetwork", &[])]);
         }
-        request.insert("chainType".into(), self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()));
+        request.insert("chainType".into(), self.network_code_to_id(networkCode.as_deref(), code.as_str()));
         let __ws_arg_10 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
         let response: crate::value::Dict = self.private_get_api_v1_account_deposit_address(&[&__ws_arg_10]).await.unwrap_or_default();
         //

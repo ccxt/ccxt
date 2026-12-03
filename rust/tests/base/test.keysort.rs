@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};
+use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -34,7 +34,7 @@ pub fn testKeysort() {
         m
     });
     let result1: Value = exchange.keysort(unsortedDict1, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result1).clone(), object_keys(&Value::Map(expectedSorted1)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result1.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted1.keys().cloned().map(Value::from).collect()).clone()]);
     // Test 2: Already sorted dictionary
     let unsortedDict2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -51,7 +51,7 @@ pub fn testKeysort() {
         m
     });
     let result2: Value = exchange.keysort(unsortedDict2, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result2).clone(), object_keys(&Value::Map(expectedSorted2)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result2.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted2.keys().cloned().map(Value::from).collect()).clone()]);
     // Test 3: Reverse sorted input
     let unsortedDict3: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -68,7 +68,7 @@ pub fn testKeysort() {
         m
     });
     let result3: Value = exchange.keysort(unsortedDict3, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result3).clone(), object_keys(&Value::Map(expectedSorted3)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result3.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted3.keys().cloned().map(Value::from).collect()).clone()]);
     // Test 4: Empty dictionary
     let unsortedDict4: Value = Value::Map({
         let m = indexmap::IndexMap::new();
@@ -79,7 +79,7 @@ pub fn testKeysort() {
         m
     });
     let result4: Value = exchange.keysort(unsortedDict4, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result4).clone(), object_keys(&Value::Map(expectedSorted4)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result4.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted4.keys().cloned().map(Value::from).collect()).clone()]);
     // Test 5: Single key dictionary
     let unsortedDict5: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -92,7 +92,7 @@ pub fn testKeysort() {
         m
     });
     let result5: Value = exchange.keysort(unsortedDict5, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result5).clone(), object_keys(&Value::Map(expectedSorted5)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result5.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted5.keys().cloned().map(Value::from).collect()).clone()]);
     // Test 6: Numeric string keys
     let unsortedDict6: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -109,7 +109,7 @@ pub fn testKeysort() {
         m
     });
     let result6: Value = exchange.keysort(unsortedDict6, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result6).clone(), object_keys(&expectedSorted6).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result6.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted6.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone()]);
     // Test 7: Mixed case keys (lexicographic sort)
     let unsortedDict7: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
@@ -126,5 +126,5 @@ pub fn testKeysort() {
         m
     });
     let result7: Value = exchange.keysort(unsortedDict7, &[]);
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), object_keys(&result7).clone(), object_keys(&Value::Map(expectedSorted7)).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testKeysort".into()), Value::Array(result7.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).clone(), Value::Array(expectedSorted7.keys().cloned().map(Value::from).collect()).clone()]);
 }

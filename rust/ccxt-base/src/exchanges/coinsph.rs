@@ -2857,7 +2857,7 @@ impl Coinsph {
     pub async fn withdraw(&mut self, code: &str, amount: f64, address: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Transaction> {
         let __args: Vec<Value> = vec![Value::from(code), Value::from(amount), Value::from(address), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let _ = __it.next();
         let address = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
@@ -2876,7 +2876,7 @@ impl Coinsph {
             panic!("{}", crate::exchange_errors::invalid_address(format!("{}{}", self.id, " withdraw() makes a withdrawals only to coins_ph account, add .options['withdraw']['warning'] = false to make a withdrawal to your coins_ph account")));
         }
         let networkCode: Option<String> = self.safe_string_k_opt(&paramsWithdrawTag, "network", &[]);
-        let networkId: Option<String> = (if (networkCode.is_none()) { None } else { self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned) });
+        let networkId: Option<String> = (if (networkCode.is_none()) { None } else { self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned) });
         if (networkId.is_none()) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " withdraw() require network parameter")));
         }
@@ -3026,13 +3026,13 @@ impl Coinsph {
     pub async fn fetch_deposit_address(&mut self, code: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::DepositAddress> {
         let __args: Vec<Value> = vec![Value::from(code), params.into().into_value()];
         let mut __it = __args.into_iter();
-        let mut code = __it.next().unwrap_or_default();
+        let code = __it.next().unwrap_or_default();
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let networkCode: Option<String> = self.safe_string_k_opt(&params, "network", &[]);
-        let networkId: Option<String> = (if (networkCode.is_none()) { None } else { self.network_code_to_id(networkCode.as_deref(), code.as_text().as_deref()).as_str().map(str::to_owned) });
+        let networkId: Option<String> = (if (networkCode.is_none()) { None } else { self.network_code_to_id(networkCode.as_deref(), code.as_str()).as_str().map(str::to_owned) });
         if (networkId.is_none()) {
             panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " fetchDepositAddress() require network parameter")));
         }
