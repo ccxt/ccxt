@@ -1205,6 +1205,8 @@ class testMainClass:
 
     def urlencoded_to_dict(self, url):
         result = {}
+        if url is None:
+            return result
         parts = url.split('&')
         for i in range(0, len(parts)):
             part = parts[i]
@@ -1446,7 +1448,7 @@ class testMainClass:
             new_string = json_stringify(obj)
         return new_string
 
-    def assert_static_request_output(self, exchange, type, skip_keys, stored_url, request_url, stored_output, new_output):
+    def assert_static_request_output(self, exchange, type, skip_keys, stored_url, request_url, stored_output, new_output, stored_output_str):
         if stored_url != request_url:
             # remove the host part from the url
             first_path = self.remove_hostnamefrom_url(stored_url)
@@ -1458,8 +1460,8 @@ class testMainClass:
             if (stored_url is not None) and (request_url is not None):
                 stored_url_parts = stored_url.split('?')
                 new_url_parts = request_url.split('?')
-                stored_url_query = exchange.safe_value(stored_url_parts, 1)
-                new_url_query = exchange.safe_value(new_url_parts, 1)
+                stored_url_query = exchange.safe_string(stored_url_parts, 1)
+                new_url_query = exchange.safe_string(new_url_parts, 1)
                 if (stored_url_query is None) and (new_url_query is None):
                     # might be a get request without any query parameters
                     # example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1468,22 +1470,25 @@ class testMainClass:
                 new_url_params = self.urlencoded_to_dict(new_url_query)
                 self.assert_new_and_stored_output(exchange, skip_keys, new_url_params, stored_url_params)
                 return True
+        new_output_val = None
+        if new_output is not None:
+            new_output_val = new_output
         if type == 'json' and (stored_output is not None) and (new_output is not None):
             if isinstance(stored_output, str):
                 stored_output = json_parse(stored_output)
             if isinstance(new_output, str):
-                new_output = json_parse(new_output)
+                new_output_val = json_parse(new_output)
         elif type == 'urlencoded' and (stored_output is not None) and (new_output is not None):
-            stored_output = self.urlencoded_to_dict(stored_output)
-            new_output = self.urlencoded_to_dict(new_output)
+            stored_output = self.urlencoded_to_dict(stored_output_str)
+            new_output_val = self.urlencoded_to_dict(new_output)
         elif type == 'both':
-            if (stored_output.startswith('{')) or (stored_output.startswith('[')):
+            if (stored_output_str is not None) and ((stored_output_str.startswith('{')) or (stored_output_str.startswith('['))):
                 stored_output = json_parse(stored_output)
-                new_output = json_parse(new_output)
+                new_output_val = json_parse(new_output)
             else:
-                stored_output = self.urlencoded_to_dict(stored_output)
-                new_output = self.urlencoded_to_dict(new_output)
-        self.assert_new_and_stored_output(exchange, skip_keys, new_output, stored_output)
+                stored_output = self.urlencoded_to_dict(stored_output_str)
+                new_output_val = self.urlencoded_to_dict(new_output)
+        self.assert_new_and_stored_output(exchange, skip_keys, new_output_val, stored_output)
         return True
 
     def assert_static_isolated_position(self, exchange, entry):
@@ -1578,7 +1583,9 @@ class testMainClass:
             request_url = exchange.last_request_url
         try:
             call_output = exchange.safe_value(data, 'output')
-            self.assert_static_request_output(exchange, type, skip_keys, data['url'], request_url, call_output, output)
+            call_output_str = exchange.safe_string(data, 'output')
+            stored_url = exchange.safe_string(data, 'url')
+            self.assert_static_request_output(exchange, type, skip_keys, stored_url, request_url, call_output, output, call_output_str)
             # optional per-test header pinning. only the keys the fixture lists are compared, so a
             # fixture can pin one auth header without freezing the whole header set. this is the
             # only cross-language assertion on header *names*, which the php transpiler can
@@ -3141,7 +3148,8 @@ class testMainClass:
             url = exchange.last_request_url
             url_parts = url.split('?')
             assert len(url_parts) > 1, 'last_request_url has no query string: ' + url
-            query = self.urlencoded_to_dict(url_parts[1])
+            query_str = exchange.safe_string(url_parts, 1)
+            query = self.urlencoded_to_dict(query_str)
             client_order_id = query['label']
         # the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
         assert client_order_id is not None and client_order_id.startswith(id + '-'), 'clientOrderId ' + client_order_id + ' does not start with the brokerId prefix ' + id + '-'
