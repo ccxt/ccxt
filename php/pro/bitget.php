@@ -1034,7 +1034,7 @@ class bitget extends \ccxt\async\bitget {
         $market = $this->safe_market($marketId, null, null, $marketType);
         $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'orderbook:' . $symbol;
-        $data = $this->safe_value($message, 'data');
+        $data = $this->safe_list($message, 'data');
         // tokenized stock snapshots arrive as a plain dict instead of a list
         $rawOrderBook = $this->safe_dict($data, 0, $this->safe_dict($message, 'data'));
         if ($rawOrderBook === null) {

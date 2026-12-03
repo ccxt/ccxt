@@ -5591,7 +5591,6 @@ class htx extends Exchange {
         //         "ts": :1682658283024
         //     }
         //
-        $data = null;
         $result = null;
         if ($this->safe_bool($market, 'spot', false)) {
             return $this->safe_order(array(
