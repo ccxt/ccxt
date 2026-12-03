@@ -24,10 +24,10 @@ public class TestAfterConstructor extends BaseTest
             }
             Assert(!TestHelpers.isEqual(tokenBucket, null));
             Assert("GO_SKIP_START");
-            Object rateLimit = exchange.getProperty(exchange, "rateLimit");
+            double rateLimit = exchange.rateLimit;
             Assert(TestHelpers.isEqual(rateLimit, 10.8));
             Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "delay"), 0.001));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "refillRate"), TestHelpers.divide(1, rateLimit)));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "refillRate"), 1.0 / rateLimit));
             Assert("GO_SKIP_END");
             // fix decimal/integer issues across langs
             Assert(exchange.inArray(TestHelpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));

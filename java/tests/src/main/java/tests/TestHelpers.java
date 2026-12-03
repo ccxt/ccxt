@@ -217,33 +217,6 @@ public class TestHelpers {
         }
     }
 
-    public static Object divide(Object a, Object b) {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a == null || b == null) return null;
-        if (a instanceof Long && b instanceof Long) {
-            return ((Long) a).doubleValue() / ((Long) b);
-        } else if (a instanceof Double && b instanceof Double) {
-            return ((Double) a) / ((Double) b);
-        } else {
-            return toDouble(a) / toDouble(b);
-        }
-    }
-
-    public static Object multiply(Object a, Object b) {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a == null || b == null) return null;
-        if (a instanceof Long && b instanceof Long) {
-            return ((Long) a) * ((Long) b);
-        }
-        double res = toDouble(a) * toDouble(b);
-        if (isInteger(res)) {
-            return (long) res;
-        } else {
-            return res;
-        }
-    }
 
     public static int getArrayLength(Object value) {
         if (value == null) return 0;
@@ -280,11 +253,6 @@ public class TestHelpers {
                 });
     }
 
-    public static String toString(Object value) {
-        if (value == null) return null;
-        return value.toString();
-    }
-
     public static boolean inOp(Object obj, Object key) {
         if (obj == null || key == null) return false;
         if (obj instanceof List<?>) {
@@ -296,13 +264,6 @@ public class TestHelpers {
         }
     }
 
-    public static String replace(Object baseString, Object search, Object replacement) {
-        if (baseString == null) return null;
-        String s = String.valueOf(baseString);
-        String find = (search == null) ? "" : String.valueOf(search);
-        String repl = (replacement == null) ? "" : String.valueOf(replacement);
-        return s.replaceFirst(Pattern.quote(find), java.util.regex.Matcher.quoteReplacement(repl));
-    }
 
     public static List<Object> objectKeys(Object target) {
         if (target instanceof Map<?, ?> m) return new ArrayList<>(m.keySet());
@@ -325,27 +286,6 @@ public class TestHelpers {
         return null;
     }
 
-    public static Object split(Object str, Object splitter) {
-        if (str == null || splitter == null) return Collections.emptyList();
-        String s = String.valueOf(str);
-        String delim = String.valueOf(splitter);
-        return Arrays.asList(s.split(Pattern.quote(delim)));
-    }
-
-    public static boolean isInstance(Object value, Object type) {
-        if (!(type instanceof Class<?> clazz)) {
-            return false;
-        }
-        Object target = value;
-        if (value instanceof Throwable t) {
-            // unwrap async wrappers
-            while ((t instanceof java.util.concurrent.CompletionException || t instanceof ExecutionException) && t.getCause() != null) {
-                t = t.getCause();
-            }
-            target = t;
-        }
-        return clazz.isInstance(target);
-    }
 
     public static Object callDynamically(Object obj, Object methodName, Object[] args) {
         if (args == null) args = new Object[]{};

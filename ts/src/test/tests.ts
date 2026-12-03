@@ -609,7 +609,7 @@ class testMainClass {
             return preferredSwapSymbol;
         }
         for (let i = 0; i < symbols.length; i++) {
-            const s = symbols[i];
+            const s = exchange.safeString (symbols, i);
             const market = exchange.safeValue (exchange.markets, s);
             if (market !== undefined) {
                 const active = exchange.safeValue (market, 'active');

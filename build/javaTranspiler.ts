@@ -71,7 +71,7 @@ import { installJavaBaseMapCallReturns } from './java-local-types.js';
 import { installJavaBaseMapReturnSites } from './java-local-types.js';
 import { installJavaScalarLocals } from './java-local-types.js';
 import { installJavaParamTypesPreScan } from './java-local-types.js';
-import { installJavaStringReturns } from './java-local-types.js';
+import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-local-types.js';
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
 import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals } from './java-local-types.js';
@@ -1076,6 +1076,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaR92j1AssertedStringLocals, installJavaR92j1StringRowLocals, installJavaR92j2MarketTypeParams, installJavaTypedDefaultReaders, installJavaR92j2MapSlotHandOff, installJavaR92j2StringSlotLocals,
     installJavaR93j2ListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads,
     installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals,
+    installJavaH131J03TestTypes,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
@@ -4381,7 +4382,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(newMap|isTrue|isGreaterThan|isLessThan|isGreaterThanOrEqual|isLessThanOrEqual|add|subtract|divide|multiply|getArrayLength|promiseAll|toString|inOp|replace|objectKeys|objectValues|opNeg|split|isInstance|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
+    const re = /\bHelpers\.(newMap|isTrue|isGreaterThan|isLessThan|isGreaterThanOrEqual|isLessThanOrEqual|add|subtract|getArrayLength|promiseAll|inOp|objectKeys|objectValues|opNeg|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');

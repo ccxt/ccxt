@@ -160,16 +160,8 @@ public class BaseTest {
         return TestHelpers.add(a, b);
     }
 
-    public static Object multiply(Object a, Object b) {
-        return TestHelpers.multiply(a, b);
-    }
-
     public static Object subtract(Object a, Object b) {
         return TestHelpers.subtract(a, b);
-    }
-
-    public static Object divide(Object a, Object b) {
-        return TestHelpers.divide(a, b);
     }
 
     public static boolean isEqual(Object a, Object b) {
