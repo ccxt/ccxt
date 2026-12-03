@@ -2463,6 +2463,7 @@ public partial class hyperliquid : Exchange
      * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
@@ -2557,12 +2558,17 @@ public partial class hyperliquid : Exchange
         {
             action["activationPx"] = this.priceToPrecision(symbol, trailingTriggerPrice);
         }
-        Dictionary<string, object> signature = this.signL1Action(action, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(paramsVault, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", action },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             request["vaultAddress"] = vaultAddress;
@@ -2581,7 +2587,7 @@ public partial class hyperliquid : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -2615,20 +2621,20 @@ public partial class hyperliquid : Exchange
             { "type", "twapOrder" },
             { "twap", orderObj },
         };
-        Dictionary<string, object> signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(paramsVault, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", orderAction },
             { "nonce", nonce },
             { "signature", signature },
         };
-        if ((vaultAddress != null))
-        {
-            request["vaultAddress"] = vaultAddress;
-        }
-        Int64? expiresAfter = this.safeInteger(paramsVault, "expiresAfter");
         if ((expiresAfter != null))
         {
             request["expiresAfter"] = expiresAfter;
+        }
+        if ((vaultAddress != null))
+        {
+            request["vaultAddress"] = vaultAddress;
         }
         Dictionary<string, object> response = await this.privatePostExchange(request);
         // {
@@ -2661,6 +2667,7 @@ public partial class hyperliquid : Exchange
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
@@ -2988,12 +2995,17 @@ public partial class hyperliquid : Exchange
                 { "f", feeInt },
             };
         }
-        Dictionary<string, object> signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", orderAction },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             params2 = this.omit(params2, "vaultAddress");
@@ -3016,6 +3028,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
@@ -3043,6 +3056,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<List<ccxt.Order>> CancelOrders(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
@@ -3096,7 +3110,7 @@ public partial class hyperliquid : Exchange
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -3123,22 +3137,21 @@ public partial class hyperliquid : Exchange
             { "t", this.parseToNumeric(id) },
         };
         Int64? nonce = this.incrementingNonce();
-        Dictionary<string, object> signature = this.signL1Action(action, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", action },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             params2 = this.omit(params2, "vaultAddress");
             request["vaultAddress"] = vaultAddress;
-        }
-        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
-        if ((expiresAfter != null))
-        {
-            request["expiresAfter"] = expiresAfter;
-            params2 = this.omit(params2, "expiresAfter");
         }
         Dictionary<string, object> response = await this.privatePostExchange(request);
         //
@@ -3224,9 +3237,14 @@ public partial class hyperliquid : Exchange
         vaultAddress = vaultAddressparams2Variable.Item1;
         params2 = vaultAddressparams2Variable.Item2;
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request["action"] = cancelAction;
         request["signature"] = signature;
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             params2 = this.omit(params2, "vaultAddress");
@@ -3246,6 +3264,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<List<ccxt.Order>> CancelOrdersForSymbols(IList<object> orders, IDictionary<string, object> parameters = null)
@@ -3303,9 +3322,14 @@ public partial class hyperliquid : Exchange
         }
         string? vaultAddressOption = this.handleOptionStringAndParams2(parameters, "cancelOrdersForSymbols", "vaultAddress", "subAccountAddress").Item1;
         string? vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(parameters, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request["action"] = cancelAction;
         request["signature"] = signature;
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             request["vaultAddress"] = vaultAddress;
@@ -3335,6 +3359,7 @@ public partial class hyperliquid : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} the api result
      */
     public async override Task<Dictionary<string, object>> CancelAllOrdersAfter(Int64? timeout, IDictionary<string, object> parameters = null)
@@ -3360,9 +3385,14 @@ public partial class hyperliquid : Exchange
         vaultAddress = vaultAddressparams2Variable.Item1;
         params2 = vaultAddressparams2Variable.Item2;
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request["action"] = cancelAction;
         request["signature"] = signature;
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             params2 = this.omit(params2, "vaultAddress");
@@ -3518,12 +3548,17 @@ public partial class hyperliquid : Exchange
         vaultAddress = vaultAddressparams2Variable.Item1;
         params2 = vaultAddressparams2Variable.Item2;
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        Dictionary<string, object> signature = this.signL1Action(modifyAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(modifyAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", modifyAction },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             request["vaultAddress"] = vaultAddress;
@@ -3550,6 +3585,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.vaultAddress] the vault address for order
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
@@ -3578,6 +3614,7 @@ public partial class hyperliquid : Exchange
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<List<ccxt.Order>> EditOrders(IList<object> orders, IDictionary<string, object> parameters = null)
@@ -4838,6 +4875,7 @@ public partial class hyperliquid : Exchange
      * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
     public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
@@ -4872,12 +4910,17 @@ public partial class hyperliquid : Exchange
         vaultAddress = vaultAddressparams2Variable.Item1;
         params2 = vaultAddressparams2Variable.Item2;
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", updateAction },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             request["vaultAddress"] = vaultAddress;
@@ -5099,6 +5142,7 @@ public partial class hyperliquid : Exchange
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
     public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
@@ -5129,12 +5173,17 @@ public partial class hyperliquid : Exchange
         vaultAddress = vaultAddressparams2Variable.Item1;
         params2 = vaultAddressparams2Variable.Item2;
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", updateAction },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             params2 = this.omit(params2, "vaultAddress");
@@ -5162,6 +5211,7 @@ public partial class hyperliquid : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     public async override Task<Dictionary<string, object>> addMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
@@ -5180,6 +5230,7 @@ public partial class hyperliquid : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     public async override Task<Dictionary<string, object>> reduceMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
@@ -5208,12 +5259,17 @@ public partial class hyperliquid : Exchange
         };
         string? vaultAddressOption = this.handleOptionStringAndParams2(parameters, "modifyMargin", "vaultAddress", "subAccountAddress").Item1;
         string? vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        Int64? expiresAfter = this.safeInteger(parameters, "expiresAfter");
+        Dictionary<string, object> signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", updateAction },
             { "nonce", nonce },
             { "signature", signature },
         };
+        if ((expiresAfter != null))
+        {
+            request["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             request["vaultAddress"] = vaultAddress;
@@ -7340,9 +7396,14 @@ public partial class hyperliquid : Exchange
             { "side", side },
             { "amount", amount },
             { "price", price },
-            { "params", params2 },
+            { "params", this.omit(params2, "expiresAfter") },
         };
         Dictionary<string, object> globalParams = new Dictionary<string, object>() {};
+        Int64? expiresAfter = this.safeInteger(params2, "expiresAfter");
+        if ((expiresAfter != null))
+        {
+            globalParams["expiresAfter"] = expiresAfter;
+        }
         if ((vaultAddress != null))
         {
             globalParams["vaultAddress"] = vaultAddress;
