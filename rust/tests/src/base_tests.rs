@@ -63,7 +63,7 @@ fn test_precise_to_precision() -> Result<(), String> {
 
 fn test_value_basics() -> Result<(), String> {
     let s = Value::str("hi");
-    let i = Value::int(42);
+    let i = Value::Int(42);
     let f = Value::Float(1.5);
     let b = Value::Bool(true);
     let n = Value::Null;
@@ -75,7 +75,7 @@ fn test_value_basics() -> Result<(), String> {
 
     assert_true!( s.is_truthy(), "non-empty str truthy");
     assert_true!(!Value::str("").is_truthy(),  "empty str falsy");
-    assert_true!(!Value::int(0).is_truthy(),   "zero int falsy");
+    assert_true!(!Value::Int(0).is_truthy(),   "zero int falsy");
     assert_true!(!Value::Null.is_truthy(),     "null falsy");
     Ok(())
 }
@@ -84,9 +84,9 @@ fn test_safe_helpers() -> Result<(), String> {
     let mut m: HashMap<String, Value> = HashMap::new();
     m.insert("name".to_string(),    Value::str("BTC/USDT"));
     m.insert("price".to_string(),   Value::str("65000.5"));
-    m.insert("count".to_string(),   Value::int(7));
+    m.insert("count".to_string(),   Value::Int(7));
     m.insert("flag".to_string(),    Value::Bool(true));
-    m.insert("nested".to_string(),  Value::int(123));
+    m.insert("nested".to_string(),  Value::Int(123));
     let v = Value::Map(m);
 
     assert_eq_msg!(safe_string(&v, "name", None).unwrap(),  "BTC/USDT", "safe_string hit");
@@ -101,19 +101,19 @@ fn test_safe_helpers() -> Result<(), String> {
 
 fn test_get_set_value() -> Result<(), String> {
     let mut m: HashMap<String, Value> = HashMap::new();
-    m.insert("a".to_string(), Value::int(1));
+    m.insert("a".to_string(), Value::Int(1));
     let mut v = Value::Map(m);
 
     let got = get_value(&v, &Value::str("a"));
-    assert_true!(got == Value::int(1), "get_value map hit");
+    assert_true!(got == Value::Int(1), "get_value map hit");
 
-    set_value(&mut v, &Value::str("b"), Value::int(2));
+    set_value(&mut v, &Value::str("b"), Value::Int(2));
     let got_b = get_value(&v, &Value::str("b"));
-    assert_true!(got_b == Value::int(2), "set_value map insert");
+    assert_true!(got_b == Value::Int(2), "set_value map insert");
 
-    let arr = Value::Array(vec![Value::int(10), Value::int(20), Value::int(30)]);
-    let got_idx = get_value(&arr, &Value::int(1));
-    assert_true!(got_idx == Value::int(20), "get_value array index");
+    let arr = Value::Array(vec![Value::Int(10), Value::Int(20), Value::Int(30)]);
+    let got_idx = get_value(&arr, &Value::Int(1));
+    assert_true!(got_idx == Value::Int(20), "get_value array index");
 
     let miss = get_value(&v, &Value::str("missing"));
     assert_true!(miss.is_null(), "get_value miss is Null");
@@ -122,23 +122,23 @@ fn test_get_set_value() -> Result<(), String> {
 
 fn test_deep_extend() -> Result<(), String> {
     let mut a: HashMap<String, Value> = HashMap::new();
-    a.insert("x".to_string(), Value::int(1));
+    a.insert("x".to_string(), Value::Int(1));
     let mut inner: HashMap<String, Value> = HashMap::new();
-    inner.insert("nested".to_string(), Value::int(10));
+    inner.insert("nested".to_string(), Value::Int(10));
     a.insert("y".to_string(), Value::Map(inner));
 
     let mut b: HashMap<String, Value> = HashMap::new();
-    b.insert("x".to_string(), Value::int(2));               // overrides
+    b.insert("x".to_string(), Value::Int(2));               // overrides
     let mut inner_b: HashMap<String, Value> = HashMap::new();
-    inner_b.insert("added".to_string(), Value::int(99));    // merges into y
+    inner_b.insert("added".to_string(), Value::Int(99));    // merges into y
     b.insert("y".to_string(), Value::Map(inner_b));
 
     let out = deep_extend(Value::Map(a), Value::Map(b));
     let out_map = out.as_map().ok_or("deep_extend should be map")?;
-    assert_true!(out_map.get("x") == Some(&Value::int(2)), "deep_extend override");
+    assert_true!(out_map.get("x") == Some(&Value::Int(2)), "deep_extend override");
     let y = out_map.get("y").and_then(Value::as_map).ok_or("y should be map")?;
-    assert_true!(y.get("nested") == Some(&Value::int(10)), "deep_extend keeps nested");
-    assert_true!(y.get("added")  == Some(&Value::int(99)), "deep_extend merges nested");
+    assert_true!(y.get("nested") == Some(&Value::Int(10)), "deep_extend keeps nested");
+    assert_true!(y.get("added")  == Some(&Value::Int(99)), "deep_extend merges nested");
     Ok(())
 }
 

@@ -171,10 +171,6 @@ impl Value {
         Value::Str(Cow::Owned(s.into()))
     }
 
-    pub fn int(n: i64) -> Self {
-        Value::Int(n)
-    }
-
     // ── type checks ───────────────────────────────────────────────────────────
 
     pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
