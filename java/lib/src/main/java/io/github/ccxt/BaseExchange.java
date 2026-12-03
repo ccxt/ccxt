@@ -1372,11 +1372,11 @@ public class BaseExchange {
     // Number
     // =======================
     public String decimalToPrecision(Object x, Object roundingMode, Object numPrecisionDigits) {
-        return NumberHelpers.decimalToPrecision(x, roundingMode, numPrecisionDigits, NumberHelpers.DECIMAL_PLACES, NumberHelpers.NO_PADDING);
+        return this.decimalToPrecision(x, roundingMode, numPrecisionDigits, DECIMAL_PLACES, NO_PADDING);
     }
 
-        public String decimalToPrecision(Object x, Object roundingMode, Object numPrecisionDigits, Object countMode) {
-        return NumberHelpers.DecimalToPrecision(x, roundingMode, numPrecisionDigits, countMode, NumberHelpers.NO_PADDING);
+    public String decimalToPrecision(Object x, Object roundingMode, Object numPrecisionDigits, Object countMode) {
+        return this.decimalToPrecision(x, roundingMode, numPrecisionDigits, countMode, NO_PADDING);
     }
 
     public String decimalToPrecision(Object x, Object roundingMode, Object numPrecisionDigits, Object countMode, Object paddingMode) {
@@ -1385,10 +1385,6 @@ public class BaseExchange {
 
     public int precisionFromString(Object value) {
         return NumberHelpers.PrecisionFromString(value);
-    }
-
-    public String truncateToString(Object num, int precision) {
-        return NumberHelpers.TruncateToString(num, precision);
     }
 
     public String numberToString(Object number) {

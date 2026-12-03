@@ -17,7 +17,6 @@ import io.github.ccxt.Helpers;
 import io.github.ccxt.base.Crypto;
 import io.github.ccxt.base.Functions;
 import io.github.ccxt.base.JsonHelper;
-import io.github.ccxt.base.NumberHelpers;
 
 public class BaseTest {
 
@@ -205,34 +204,6 @@ public class BaseTest {
 
     public static Object crc32(Object str) {
         return Crypto.Crc32(str, null);
-    }
-
-    // --- instance passthroughs ---
-
-    public String decimalToPrecision(
-        Object a,
-        Object b,
-        Object c,
-        Object d,
-        Object e
-    ) {
-        return NumberHelpers.decimalToPrecision(a, b, c, d, e);
-    }
-
-    public String decimalToPrecision(Object a, Object b) {
-        return NumberHelpers.decimalToPrecision(a, b, null, null, null);
-    }
-
-    public String decimalToPrecision(Object a, Object b, Object c) {
-        return NumberHelpers.decimalToPrecision(a, b, c, null, null);
-    }
-
-    public String decimalToPrecision(Object a, Object b, Object c, Object d) {
-        return NumberHelpers.decimalToPrecision(a, b, c, d, null);
-    }
-
-    public String numberToString(Object number) {
-        return NumberHelpers.numberToString(number);
     }
 
     // Equal methods

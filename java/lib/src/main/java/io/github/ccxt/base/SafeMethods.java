@@ -180,9 +180,8 @@ public final class SafeMethods {
 
     /** TS `String (x)` for numbers: integral doubles lose the fraction ("1.0" -> "1"). */
     private static String numberValueOrNull(Number number) {
-        if (number instanceof Double d) {
-            if (d.isNaN() || d.isInfinite()) return null;
-            return NumberHelpers.NumberToString(d);
+        if (number instanceof Integer || number instanceof Long || number instanceof Short || number instanceof Byte || number instanceof java.math.BigInteger) {
+            return number.toString();
         }
         if (number instanceof Float f) {
             if (f.isNaN() || f.isInfinite()) return null;
@@ -193,10 +192,9 @@ public final class SafeMethods {
         if (number instanceof java.math.BigDecimal bd) {
             return bd.toPlainString();
         }
-        if (number instanceof java.math.BigInteger) {
-            return number.toString();
-        }
-        return NumberHelpers.NumberToString(number);
+        double d = number.doubleValue();
+        if (Double.isNaN(d) || Double.isInfinite(d)) return null;
+        return NumberHelpers.NumberToString(d);
     }
 
     /** TS `$default`: a String default is returned verbatim, other types are not representable. */

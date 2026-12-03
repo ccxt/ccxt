@@ -3,7 +3,6 @@ package io.github.ccxt.base;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Map;
 
 @SuppressWarnings({"unchecked"})
@@ -36,19 +35,6 @@ public class NumberHelpers {
     // Public API (names mirror C#)
     // -----------------------------
 
-    public static String decimalToPrecision(Object x, Object roundingMode2, Object numPrecisionDigits2) {
-        return DecimalToPrecision(x, roundingMode2, numPrecisionDigits2, DECIMAL_PLACES, NO_PADDING);
-    }
-
-    public static String decimalToPrecision(Object x, Object roundingMode2, Object numPrecisionDigits2, Object countmode2, Object paddingMode) {
-        return DecimalToPrecision(x, roundingMode2, numPrecisionDigits2, countmode2, paddingMode);
-    }
-
-
-    public static double trunc(double value) {
-        return value<0 ? Math.ceil(value) : Math.floor(value);
-    }
-
     public static String DecimalToPrecision(Object x, Object roundingMode2, Object numPrecisionDigits2, Object countmode2, Object paddingMode) {
         int countMode = (countmode2 == null) ? DECIMAL_PLACES : toInt(countmode2);
         int roundingMode = toInt(roundingMode2);
@@ -69,7 +55,7 @@ public class NumberHelpers {
             double toNearest = Math.pow(10, Math.abs((int) (-numPrecisionDigits)));
             if (roundingMode == ROUND) {
                 String res = DecimalToPrecision(parsedX / toNearest, ROUND, 0, DECIMAL_PLACES, padMode);
-                double r = toDouble(res);
+                double r = Double.parseDouble(res);
                 return NumberToString(toNearest * r);
             }
             if (roundingMode == TRUNCATE) {
@@ -88,13 +74,13 @@ public class NumberHelpers {
 
             if (roundingMode == TRUNCATE) {
                 String xStr = NumberToString(parsedX);
-                String truncatedX = TruncateToString(xStr, Math.max(0, newNumPrecisionDigits));
-                parsedX = toDouble(truncatedX);
+                String truncatedX = truncateToString(xStr, Math.max(0, newNumPrecisionDigits));
+                parsedX = Double.parseDouble(truncatedX);
 
                 double scale = Math.pow(10, newNumPrecisionDigits);
                 long xScaled = Math.round(parsedX * scale);
                 long tickScaled = Math.round(numPrecisionDigits * scale);
-                long ticks = (long) trunc((double) xScaled / (double) tickScaled);
+                long ticks = (long) ((double) xScaled / (double) tickScaled);
                 parsedX = (ticks * (double) tickScaled) / scale;
 
                 if (padMode == NO_PADDING) {
@@ -105,7 +91,7 @@ public class NumberHelpers {
             }
 
             double missing = parsedX % numPrecisionDigits;
-            missing = toDouble(DecimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+            missing = Double.parseDouble(DecimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
             String fpError = DecimalToPrecision(missing / numPrecisionDigits, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
             int fpErrorResult = PrecisionFromString(fpError);
 
@@ -256,10 +242,6 @@ public class NumberHelpers {
         return new String(outArray, StandardCharsets.ISO_8859_1);
     }
 
-    public static int precisionFromString(Object value2) {
-        return PrecisionFromString(value2);
-    }
-
     public static int PrecisionFromString(Object value2) {
         if (value2 == null) return 0;
         String value = (value2 instanceof String) ? (String) value2 : String.valueOf(value2);
@@ -289,8 +271,7 @@ public class NumberHelpers {
         return (i > dot) ? (i - dot - 1) : 0;
     }
 
-    public static String TruncateToString(Object num, int precision) {
-        String numStr = NumberToString(num);
+    private static String truncateToString(String numStr, int precision) {
         if (numStr == null) return null;
 
         if (precision > 0) {
@@ -316,10 +297,6 @@ public class NumberHelpers {
             return numStr.substring(0, dot);
         }
         return numStr;
-    }
-
-    public static String numberToString(Object number) {
-        return NumberToString(number);
     }
 
     public static String NumberToString(Object number) {
@@ -427,16 +404,6 @@ public class NumberHelpers {
         return -1;
     }
 
-    private static boolean isTrue(Object o) {
-        if (o == null) return false;
-        if (o instanceof Boolean) return (Boolean) o;
-        if (o instanceof Number) return ((Number) o).intValue() != 0;
-        if (o instanceof String) return !((String) o).isEmpty();
-        if (o instanceof Collection<?>) return !((Collection<?>) o).isEmpty();
-        if (o instanceof Map<?, ?>) return true;
-        return true; // fallback truthy
-    }
-
     private static int toInt(Object o) {
         if (o instanceof Integer) return (Integer) o;
         if (o instanceof Long) return ((Long) o).intValue();
@@ -455,10 +422,6 @@ public class NumberHelpers {
         if (o instanceof String) return Double.parseDouble(((String) o).trim());
         if (o instanceof BigDecimal) return ((BigDecimal) o).doubleValue();
         throw new IllegalArgumentException("Cannot convert to double: " + o);
-    }
-
-    private static String toPlainString(double v) {
-        return BigDecimal.valueOf(v).toPlainString();
     }
 
     private static String stripTrailingZeros(String s) {
