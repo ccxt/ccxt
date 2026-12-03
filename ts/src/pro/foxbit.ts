@@ -412,7 +412,7 @@ export default class foxbit extends foxbitRest {
         }
         const untrusted = aheadOfStream || (!notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce));
         if ((subscription !== undefined) && untrusted && (untrustedSnapshots >= untrustedRetries)) {
-            this.dropOrderBook (client, orderbook, messageHash, new InvalidNonce (this.id + ' watchOrderBook() got ' + this.numberToString (untrustedRetries) + ' snapshots of ' + symbol + ' that the update stream does not back, the exchange may still be serving the book from before a restart of the sequence'));
+            this.dropOrderBook (client, orderbook, messageHash, this.id + ' watchOrderBook() got ' + this.numberToString (untrustedRetries) + ' snapshots of ' + symbol + ' that the update stream does not back, the exchange may still be serving the book from before a restart of the sequence');
             return;
         }
         if ((subscription !== undefined) && ((notReady && (emptySnapshots < emptyRetries)) || untrusted)) {
@@ -581,14 +581,14 @@ export default class foxbit extends foxbitRest {
      * @param {object} client the public websocket client
      * @param {object} orderbook the stored orderbook
      * @param {string} messageHash the message hash of the orderbook
-     * @param {object} error the error the watch rejects with
+     * @param {string} message the message of the InvalidNonce the watch rejects with
      */
-    dropOrderBook (client: Client, orderbook: any, messageHash: string, error: any) {
+    dropOrderBook (client: Client, orderbook: any, messageHash: string, message: string) {
         this.forgetSubscription (client, messageHash);
         orderbook.reset ({});
         orderbook['nonce'] = undefined;
         orderbook.cache = [];
-        client.reject (error, messageHash);
+        client.reject (new InvalidNonce (message), messageHash);
     }
 
     /**
@@ -617,7 +617,7 @@ export default class foxbit extends foxbitRest {
             const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
             const resyncRetries = this.safeInteger (bookOptions, 'resyncRetries', 10);
             if (resyncs >= resyncRetries) {
-                this.dropOrderBook (client, orderbook, messageHash, new InvalidNonce (this.id + ' watchOrderBook() resynced ' + this.numberToString (resyncRetries) + ' times without a snapshot of ' + symbol + ' that the update stream fits'));
+                this.dropOrderBook (client, orderbook, messageHash, this.id + ' watchOrderBook() resynced ' + this.numberToString (resyncRetries) + ' times without a snapshot of ' + symbol + ' that the update stream fits');
                 return;
             }
             subscription['resyncs'] = this.sum (resyncs, 1);
