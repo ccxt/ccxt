@@ -149,12 +149,37 @@ public partial class BaseExchange
     public void handleHttpStatusCode(int code, string? reason, string? url, string? method, string body)
     {
         var codeString = code.ToString();
-        var codeInHttpExceptions = safeValue(this.httpExceptions, codeString);
-        if (codeInHttpExceptions != null)
+        if (this.httpExceptions != null && this.httpExceptions.TryGetValue(codeString, out var codeInHttpExceptions) && codeInHttpExceptions is Type exceptionType)
         {
             var errorMessage = this.id + ' ' + method + ' ' + url + ' ' + codeString + ' ' + reason + ' ' + body;
-            var Exception = NewException(codeInHttpExceptions as Type, errorMessage);
-            throw Exception;
+            if (Activator.CreateInstance(exceptionType, errorMessage) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    // Hand-written: instantiate the matched exception Type directly via Activator.CreateInstance.
+    public virtual void throwExactlyMatchedException(IDictionary<string, object> exact, object str, object message)
+    {
+        if (exact != null && str is string key && exact.TryGetValue(key, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    public virtual void throwBroadlyMatchedException(IDictionary<string, object> broad, object str, object message)
+    {
+        string? broadKey = this.findBroadlyMatchedKey(broad, str);
+        if (broadKey != null && broad != null && broad.TryGetValue(broadKey, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
         }
     }
 

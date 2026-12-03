@@ -95,16 +95,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public void throwDynamicException(object exception, object message)
-    {
-        throw NewException((Type)exception, (string)message);
-    }
-
-    public static Exception NewException(Type exception, String message)
-    {
-        return Activator.CreateInstance(exception, message) as Exception;
-    }
-
     // Typed cores are emitted PascalCase (`CreateOrder`), but the method-name strings that drive
     // reflective dispatch stay camelCase — they double as `has`/`describe()` capability keys.
     // Resolve the exact name first, then fall back to a case-insensitive match.

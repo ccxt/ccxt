@@ -4423,8 +4423,7 @@ class NewTranspiler {
         baseClass = baseClass.replaceAll(/public virtual object setMarketsFromExchange\(object sourceExchange\)/g, 'public virtual BaseExchange setMarketsFromExchange(BaseExchange sourceExchange)');
         // implodeHostname forwards implodeParams (object -> string in Exchange.Misc.cs), so its generated `object` signature only erased the string it already returns; the local-typing cl...
         baseClass = baseClass.replaceAll(/public virtual object implodeHostname\(object url\)/g, 'public virtual string implodeHostname(object url)');
-        baseClass = baseClass.replace("throw new getValue(broad, broadKey)(((string)message));", "this.throwDynamicException(broad, broadKey, message);"); // tmp fix for c#
-        baseClass = baseClass.replace("throw new getValue(exact, str)(((string)message));", "this.throwDynamicException(exact, str, message);"); // tmp fix for c#
+
         // WS fixes
         baseClass = baseClass.replace(/\(object client,/gm, '(WebSocketClient client,');
         baseClass = baseClass.replace(/(object \w+) = client\.futures/gm, '$1 = (client as WebSocketClient).futures');
@@ -4448,6 +4447,9 @@ class NewTranspiler {
             }
             // hand-written in Exchange.Options.cs: each credential is read from its own declared member
             baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
+            // hand-written in Exchange.cs: instantiate the matched exception Type directly via Activator.CreateInstance
+            baseMethods = this.stripCSharpMethod (baseMethods, 'throwExactlyMatchedException').body;
+            baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
             const file = fileHeader + rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true) + "\n";
             fs.writeFileSync (csharpExchangeBase, csharpTupleReturns (file, csharpExchangeBase));
