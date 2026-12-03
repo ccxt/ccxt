@@ -460,7 +460,7 @@ public class TestMain extends BaseTest
             {
                 try
                 {
-                    (this.testMethod((String) (methodName), exchange, args, java.util.Objects.requireNonNullElse(isPublic, false))).join();
+                    (this.testMethod((String) (methodName), exchange, args, isPublic)).join();
                     return true;
                 } catch(Exception ex)
                 {
@@ -538,7 +538,7 @@ public class TestMain extends BaseTest
                             return true;
                         }
                         // If public test faces authentication error, we don't break (see comments under `testSafe` method)
-                        if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(isPublic, false)) && Boolean.TRUE.equals(isAuthError))
+                        if (Boolean.TRUE.equals(isPublic) && Boolean.TRUE.equals(isAuthError))
                         {
                             if (TestHelpers.isTrue(this.info))
                             {

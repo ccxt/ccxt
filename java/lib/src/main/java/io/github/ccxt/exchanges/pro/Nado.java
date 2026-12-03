@@ -194,7 +194,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             markets.add(market);
             messageHashes.add(("trade:" + market.get("symbol")));
         }
-        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.watchPublicMultiple("trade", markets, messageHashes, parameters, null)).join();
+        io.github.ccxt.ws.ArrayCache trades = (io.github.ccxt.ws.ArrayCache) (this.watchPublicMultiple("trade", markets, messageHashes, null, parameters)).join();
         Map<String, Object> first = this.safeDict(trades, 0, null);
         String tradeSymbol = this.safeString(first, "symbol");
         Long limitResolved = limit;
@@ -238,7 +238,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             markets.add(market);
             messageHashes.add(("trade:" + market.get("symbol")));
         }
-        return (this.unWatchPublicMultiple("trade", markets, messageHashes, parameters, null)).join();
+        return (this.unWatchPublicMultiple("trade", markets, messageHashes, null, parameters)).join();
 
     }
 
@@ -335,7 +335,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
                 this.orderbooks.put((String)market.get("symbol"), this.orderBook(snapshot, limit));
             }
         }
-        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublicMultiple("book_depth", markets, messageHashes, parameters, null)).join();
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) (this.watchPublicMultiple("book_depth", markets, messageHashes, null, parameters)).join();
         return orderbook.limit();
 
     }
@@ -372,7 +372,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
             markets.add(market);
             messageHashes.add(("orderbook:" + market.get("symbol")));
         }
-        return (this.unWatchPublicMultiple("book_depth", markets, messageHashes, parameters, null)).join();
+        return (this.unWatchPublicMultiple("book_depth", markets, messageHashes, null, parameters)).join();
 
     }
 
@@ -453,7 +453,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
                 put( "granularity", Nado.this.safeInteger(Nado.this.timeframes, timeframe, Nado.this.parseTimeframe(timeframe)) );
             }}, parameters));
         }
-        var resultSymbolresultTimeframestoredVariable = (this.watchPublicMultiple("latest_candlestick", markets, messageHashes, parameters, subscriptionParams)).join();
+        var resultSymbolresultTimeframestoredVariable = (this.watchPublicMultiple("latest_candlestick", markets, messageHashes, subscriptionParams, parameters)).join();
         var resultSymbol = ((List<Object>) resultSymbolresultTimeframestoredVariable).get(0);
         var resultTimeframe = ((List<Object>) resultSymbolresultTimeframestoredVariable).get(1);
         var stored = ((List<Object>) resultSymbolresultTimeframestoredVariable).get(2);
@@ -528,7 +528,7 @@ public class Nado extends io.github.ccxt.exchanges.Nado
                 put( "granularity", Nado.this.safeInteger(Nado.this.timeframes, timeframe, Nado.this.parseTimeframe(timeframe)) );
             }}, parameters));
         }
-        return (this.unWatchPublicMultiple("latest_candlestick", markets, messageHashes, parameters, subscriptionParams)).join();
+        return (this.unWatchPublicMultiple("latest_candlestick", markets, messageHashes, subscriptionParams, parameters)).join();
 
     }
 
@@ -1560,12 +1560,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
         }};
     }
 
-    public CompletableFuture<Object> watchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Map<String, Object> parameters, Object subscriptionParams)
+    public CompletableFuture<Object> watchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
     {
-        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(streamType, markets, messageHashes, parameters, subscriptionParams));
+        return BaseExchange.supplyAsync(() -> this.watchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters));
     }
 
-    private Object watchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Map<String, Object> parameters, Object subscriptionParams)
+    private Object watchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
     {
 
         String url = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "subscriptions");
@@ -1624,12 +1624,12 @@ public class Nado extends io.github.ccxt.exchanges.Nado
 
     }
 
-    public CompletableFuture<Object> unWatchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Map<String, Object> parameters, Object subscriptionParams)
+    public CompletableFuture<Object> unWatchPublicMultiple(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
     {
-        return BaseExchange.supplyAsync(() -> this.unWatchPublicMultipleCore(streamType, markets, messageHashes, parameters, subscriptionParams));
+        return BaseExchange.supplyAsync(() -> this.unWatchPublicMultipleCore(streamType, markets, messageHashes, subscriptionParams, parameters));
     }
 
-    private Object unWatchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Map<String, Object> parameters, Object subscriptionParams)
+    private Object unWatchPublicMultipleCore(String streamType, List<Object> markets, List<?> messageHashes, Object subscriptionParams, Map<String, Object> parameters)
     {
 
         String url = this.safeString(((Map<String, Object>)this.urls.get("api")).get("ws"), "subscriptions");
