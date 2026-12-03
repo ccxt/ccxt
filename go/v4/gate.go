@@ -10074,7 +10074,13 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 				bodyJson = this.Json(query)
 			}
 		} else {
-			var urlQueryParams map[string]any = this.SafeDictMap(query, "query", map[string]any{})
+			var urlQueryParams map[string]any
+			if queryMap1, ok := query.(map[string]any); ok {
+				urlQueryParams, _ = queryMap1["query"].(map[string]any)
+			}
+			if urlQueryParams == nil {
+				urlQueryParams = map[string]any{}
+			}
 			if len(urlQueryParams) > 0 {
 				queryString = this.Urlencode(urlQueryParams)
 				url += "?" + queryString

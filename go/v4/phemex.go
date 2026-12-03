@@ -7153,7 +7153,13 @@ func (this *Phemex) ParseConversion(conversion any, optionalArgs ...any) Convers
 	_ = fromCurrency
 	var toCurrency map[string]any = GetArgMap(optionalArgs, 1, nil)
 	_ = toCurrency
-	var quoteArgs map[string]any = this.SafeDictMap(conversion, "quoteArgs", map[string]any{})
+	var quoteArgs map[string]any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		quoteArgs, _ = conversionMap["quoteArgs"].(map[string]any)
+	}
+	if quoteArgs == nil {
+		quoteArgs = map[string]any{}
+	}
 	var requestTime *int64 = this.SafeInteger(quoteArgs, "requestAt")
 	var timestamp *int64 = this.SafeInteger(conversion, "createTime", requestTime)
 	var fromCoin *string = this.SafeString(conversion, "fromCurrency", this.SafeString(fromCurrency, "code"))
@@ -7431,7 +7437,13 @@ func (this *Phemex) HandleErrors(code int64, reason string, url string, method s
 	//     {"code":412,"msg":"Missing parameter - to","data":null}
 	//     {"error":{"code":6001,"message":"invalid argument"},"id":null,"result":null}
 	//
-	var error map[string]any = this.SafeDictMap(response, "error", response)
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+		if error == nil {
+			error = responseMap
+		}
+	}
 	var errorCode *string = this.SafeString(error, "code")
 	var message *string = this.SafeString(error, "msg")
 	if (errorCode != nil) && (errorCode == nil || *errorCode != "0") {

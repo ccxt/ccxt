@@ -2654,7 +2654,13 @@ func (this *Okx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 func (this *Okx) OrderToTrade(order any, optionalArgs ...any) map[string]any {
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var info map[string]any = this.SafeDictMap(order, "info", map[string]any{})
+	var info map[string]any
+	if orderMap, ok := order.(map[string]any); ok {
+		info, _ = orderMap["info"].(map[string]any)
+	}
+	if info == nil {
+		info = map[string]any{}
+	}
 	var timestamp *int64 = this.SafeInteger(info, "fillTime")
 	var feeMarketId *string = this.SafeString(info, "fillFeeCcy")
 	var isTaker bool = (this.SafeString(info, "execType", "") != nil && *this.SafeString(info, "execType", "") == "T")

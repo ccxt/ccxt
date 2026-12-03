@@ -4810,7 +4810,13 @@ func (this *Bingx) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 		var parsedResponse any = this.ParseJson(response)
 		response = parsedResponse
 	}
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 	var result any = map[string]any{}
 	if *this.SafeBool(market, "swap", false) {
 		if *this.SafeBool(market, "inverse", false) {
@@ -7837,7 +7843,13 @@ func (this *Bingx) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[str
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var networks map[string]any = this.SafeDictMap(fee, "networks", map[string]any{})
+	var networks map[string]any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networks, _ = feeMap["networks"].(map[string]any)
+	}
+	if networks == nil {
+		networks = map[string]any{}
+	}
 	var networkCodes []string = nil
 	if networks != nil {
 		networkCodes = make([]string, 0, len(networks))

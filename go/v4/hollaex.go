@@ -919,7 +919,11 @@ func (this *Hollaex) ParseTickers(tickers any, optionalArgs ...any) map[string]a
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var ticker map[string]any = this.SafeDictMap(tickers, key, map[string]any{})
+		var ticker map[string]any
+		ticker, _ = tickersDict[key].(map[string]any)
+		if ticker == nil {
+			ticker = map[string]any{}
+		}
 		var marketId *string = this.SafeString(ticker, "symbol", key)
 		var market map[string]any = this.SafeMarket(marketId, nil, "-")
 		var symbol string = *this.SafeString(market, "symbol", "")

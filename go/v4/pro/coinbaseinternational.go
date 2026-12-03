@@ -2574,8 +2574,12 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	result := r1.Value
-	var order map[string]any = this.SafeDictMap(result, "order", map[string]any{})
+	result, _ := r1.Value.(map[string]any)
+	var order map[string]any
+	order, _ = result["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 	order["trades"] = this.SafeList(result, "trades", []any{})
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(order, market)}
@@ -2640,8 +2644,12 @@ func (this *Coinbaseinternational) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	result := r1.Value
-	var order map[string]any = this.SafeDictMap(result, "order", map[string]any{})
+	result, _ := r1.Value.(map[string]any)
+	var order map[string]any
+	order, _ = result["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 	order["trades"] = this.SafeList(result, "trades", []any{})
 
 	ch <- ccxt.AsyncResult[ccxt.Order]{Value: this.ParseOrder(order, market)}

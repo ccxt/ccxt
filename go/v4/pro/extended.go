@@ -212,8 +212,15 @@ func (this *Extended) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHas
 			},
 		}
 		this.ExtendExchangeOptions(defaultOptions)
-		var originalOptions any = this.SafeDict(this.Options["ws"], "options")
-		var originalHeaders map[string]any = this.SafeDictMap(originalOptions, "headers", map[string]any{})
+		var originalOptions map[string]any
+		if originalOptionsParent, ok := this.Options["ws"].(map[string]any); ok {
+			originalOptions, _ = originalOptionsParent["options"].(map[string]any)
+		}
+		var originalHeaders map[string]any
+		originalHeaders, _ = originalOptions["headers"].(map[string]any)
+		if originalHeaders == nil {
+			originalHeaders = map[string]any{}
+		}
 		this.Options["ws"] = this.Extend(this.SafeDict(this.Options, "ws", map[string]any{}), map[string]any{
 			"options": this.Extend(this.Extend(map[string]any{}, originalOptions), map[string]any{
 				"headers": this.Extend(this.Extend(map[string]any{

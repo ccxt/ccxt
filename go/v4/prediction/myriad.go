@@ -1789,7 +1789,7 @@ func (this *Myriad) ClobOrderMessage(rawOrder map[string]any) map[string]any {
  * @description extracts an optional pre-fetched order response from params for static tests and higher-level callers that already resolved the original order
  * @returns {object} the fetchOrder-style response wrapper or a raw-order wrapper
  */
-func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) any {
+func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) map[string]any {
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var orderResponse, _ = params["orderResponse"].(map[string]any)
@@ -2185,7 +2185,7 @@ func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	if this.PrivateKey == "" {
 		panic(ccxt.ArgumentsRequired(this.Id + " cancelOrder() requires a privateKey to sign the cancellation"))
 	}
-	var fetched any = this.GetOrderResponseFromParams(id, params)
+	var fetched map[string]any = this.GetOrderResponseFromParams(id, params)
 	var networkIdParam *string = this.SafeString2(params, "networkId", "network_id")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"orderResponse", "orderResponses", "rawOrder", "networkId", "network_id"})
 	if fetched == nil {
@@ -2196,10 +2196,14 @@ func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		fetched = r.Raw
+		fetched = r.Value
 	}
-	var fetchedInfo map[string]any = ccxt.SafeMapTyped(fetched, "info")
-	var rawOrder map[string]any = this.SafeDictMap(fetched, "order", map[string]any{})
+	var fetchedInfo, _ = fetched["info"].(map[string]any)
+	var rawOrder map[string]any
+	rawOrder, _ = fetched["order"].(map[string]any)
+	if rawOrder == nil {
+		rawOrder = map[string]any{}
+	}
 	var rawOrderKeys []string = nil
 	if rawOrder != nil {
 		rawOrderKeys = make([]string, 0, len(rawOrder))
@@ -2378,7 +2382,7 @@ func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	var networkId *string = this.SafeString(this.Options, "defaultNetworkId", "56")
 	for i := 0; i < idsLength; i++ {
 		var id string = ids[i]
-		var fetched any = this.GetOrderResponseFromParams(id, paramsForLookup)
+		var fetched map[string]any = this.GetOrderResponseFromParams(id, paramsForLookup)
 		if fetched == nil {
 
 			r := <-this.MyriadPublicGetOrdersHash(map[string]any{
@@ -2387,10 +2391,14 @@ func (this *Myriad) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			fetched = r.Raw
+			fetched = r.Value
 		}
-		var fetchedInfo map[string]any = ccxt.SafeMapTyped(fetched, "info")
-		var rawOrder map[string]any = this.SafeDictMap(fetched, "order", map[string]any{})
+		var fetchedInfo, _ = fetched["info"].(map[string]any)
+		var rawOrder map[string]any
+		rawOrder, _ = fetched["order"].(map[string]any)
+		if rawOrder == nil {
+			rawOrder = map[string]any{}
+		}
 		var rawOrderKeys []string = nil
 		if rawOrder != nil {
 			rawOrderKeys = make([]string, 0, len(rawOrder))

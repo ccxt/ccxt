@@ -815,7 +815,10 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 	//
 	// { "mids": { "#10": "0.45", "#11": "0.55", ... } }
 	//
-	var mids any = this.SafeDict(allMids, "mids", allMids)
+	var mids, _ = allMids["mids"].(map[string]any)
+	if mids == nil {
+		mids = allMids
+	}
 	var tickers map[string]any = map[string]any{}
 	var outcomesMap map[string]any
 	if this.Outcomes != nil {
@@ -835,7 +838,11 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 		if _, ok := requestedOutcomeSymbols[outcomeHandle]; (outcomes != nil) && !ok {
 			continue
 		}
-		var outcomeObj map[string]any = this.SafeDictMap(outcomesMap, outcomeHandle, map[string]any{})
+		var outcomeObj map[string]any
+		outcomeObj, _ = outcomesMap[outcomeHandle].(map[string]any)
+		if outcomeObj == nil {
+			outcomeObj = map[string]any{}
+		}
 		var info map[string]any
 		info, _ = outcomeObj["info"].(map[string]any)
 		var coin *string = this.SafeString(info, "coinName")
@@ -1305,8 +1312,12 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	}
 	var midsResponse any = results[1]
 	var balances, _ = response["balances"].([]any)
-	var allMids any = this.InfoDict(midsResponse)
-	var mids map[string]any = this.SafeDictMap(allMids, "mids", allMids)
+	var allMids map[string]any = this.InfoDict(midsResponse)
+	var mids map[string]any
+	mids, _ = allMids["mids"].(map[string]any)
+	if mids == nil {
+		mids = allMids
+	}
 	var positions []any = []any{}
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)

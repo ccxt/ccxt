@@ -1073,7 +1073,13 @@ func (this *Limitless) ParseEvent(event map[string]any) map[string]any {
 		} else {
 			markets = append(markets, this.ParseMarket(rawMarket))
 		}
-		var marketInfo map[string]any = this.SafeDictMap(rawMarket, "info", rawMarket)
+		var marketInfo map[string]any
+		if rawMarketMap, ok := rawMarket.(map[string]any); ok {
+			marketInfo, _ = rawMarketMap["info"].(map[string]any)
+			if marketInfo == nil {
+				marketInfo = rawMarketMap
+			}
+		}
 		// use volumeFormatted (human units) — the raw `volume` is 1e-6 fixed-point, which would
 		// make the event volume 1,000,000x too big and useless for cross-venue ranking
 		totalVolume = this.Sum(totalVolume, this.SafeNumber(marketInfo, "volumeFormatted", 0))
@@ -2399,9 +2405,12 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var data, _ = order["data"].(map[string]any)
-	var rawOrder any = this.SafeDict(data, "order", order)
+	var rawOrder, _ = data["order"].(map[string]any)
+	if rawOrder == nil {
+		rawOrder = order
+	}
 	// createOrder returns the order nested under an 'order' key
-	var wrappedOrder map[string]any = this.SafeDictMap(rawOrder, "order")
+	var wrappedOrder, _ = rawOrder["order"].(map[string]any)
 	if wrappedOrder != nil {
 		rawOrder = wrappedOrder
 	}

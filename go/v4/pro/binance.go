@@ -7856,7 +7856,13 @@ func (this *Binance) HandleWsError(client ccxt.ClientInterface, message any) {
 	//
 	var id *string = this.SafeString(message, "id")
 	var rejected bool = false
-	var error map[string]any = this.SafeDictMap(message, "error", map[string]any{})
+	var error map[string]any
+	if messageMap, ok := message.(map[string]any); ok {
+		error, _ = messageMap["error"].(map[string]any)
+	}
+	if error == nil {
+		error = map[string]any{}
+	}
 	var code *int64 = this.SafeInteger(error, "code")
 	var msg *string = this.SafeString(error, "msg")
 	var codeValue int64
@@ -7939,22 +7945,25 @@ func (this *Binance) HandleMessage(client ccxt.ClientInterface, message map[stri
 	// eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
 	//   { "stream": "<streamName>", "data": { "e": "...", ... } }
 	var streamWrapper *string = this.SafeString(message, "stream")
-	var messageValue3 any
+	var messageValue3 map[string]any
 	if streamWrapper != nil {
-		messageValue3 = this.SafeDict(message, "data", message)
+		messageValue3, _ = message["data"].(map[string]any)
+		if messageValue3 == nil {
+			messageValue3 = message
+		}
 	} else {
 		messageValue3 = message
 	}
 	// handle WebSocketAPI
-	var eventMsg map[string]any = this.SafeDictMap(messageValue3, "event")
-	var messageValue2 any
+	var eventMsg, _ = messageValue3["event"].(map[string]any)
+	var messageValue2 map[string]any
 	if eventMsg != nil {
 		messageValue2 = eventMsg
 	} else {
 		messageValue2 = messageValue3
 	}
 	// handle combined stream wrapper payloads
-	var eventData map[string]any = this.SafeDictMap(messageValue2, "data")
+	var eventData, _ = messageValue2["data"].(map[string]any)
 	var messageValue any
 	if eventData != nil {
 		messageValue = eventData

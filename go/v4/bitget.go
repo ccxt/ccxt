@@ -7431,10 +7431,10 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var paramsStock map[string]any = this.OmitDict(paramsUTA, "stock")
 	var marketType string
 	var timeframes map[string]any = nil
-	var timeframesOption any = this.HandleOption("fetchOHLCV", "timeframes")
+	timeframesOption, _ := this.HandleOption("fetchOHLCV", "timeframes").(map[string]any)
 	var isStockOrUta bool = (isStockSpot || (uta == true))
 	if isStockOrUta {
-		timeframes = this.SafeDictMap(timeframesOption, "uta")
+		timeframes, _ = timeframesOption["uta"].(map[string]any)
 		request["interval"] = this.SafeString(timeframes, timeframe, timeframe)
 	} else {
 		if *this.SafeBool(market, "spot", false) {
@@ -7442,7 +7442,7 @@ func (this *Bitget) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		} else {
 			marketType = "swap"
 		}
-		timeframes = this.SafeDictMap(timeframesOption, marketType)
+		timeframes, _ = timeframesOption[marketType].(map[string]any)
 		request["granularity"] = this.SafeString(timeframes, timeframe, timeframe)
 	}
 	var msInDay int = 86400000
@@ -9694,7 +9694,7 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	}
 	var market map[string]any = this.Market(symbol)
 	var marginMode *string = nil
-	var response any = map[string]any{}
+	var response map[string]any = map[string]any{}
 	var paramsMarginMode map[string]any = nil
 	marginMode, paramsMarginMode = this.HandleMarginModeAndParams("cancelOrder", params)
 	var isStock *bool = SafeBoolPtr(market["stock"])
@@ -9748,7 +9748,7 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		response = r1.Value
 	} else if isStockOrUta {
 		if trigger != nil && *trigger == true {
 
@@ -9756,14 +9756,14 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
-			response = r2.Raw
+			response = r2.Value
 		} else {
 
 			r3 := <-this.PrivateUtaPostV3TradeCancelOrder(this.Extend(request, paramsMarginMode))
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
-			response = r3.Raw
+			response = r3.Value
 		}
 	} else if (*this.SafeBool(market, "swap", false)) || (*this.SafeBool(market, "future", false)) {
 		var productType *string = nil
@@ -9777,21 +9777,21 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 			if r4.Err != nil {
 				panic(r4.Err)
 			}
-			response = r4.Raw
+			response = r4.Value
 		} else if trigger != nil && *trigger == true {
 
 			r5 := <-this.PrivateMixPostV2MixOrderCancelPlanOrder(this.Extend(request, paramsMarginMode))
 			if r5.Err != nil {
 				panic(r5.Err)
 			}
-			response = r5.Raw
+			response = r5.Value
 		} else {
 
 			r6 := <-this.PrivateMixPostV2MixOrderCancelOrder(this.Extend(request, paramsMarginMode))
 			if r6.Err != nil {
 				panic(r6.Err)
 			}
-			response = r6.Raw
+			response = r6.Value
 		}
 	} else if *this.SafeBool(market, "spot", false) {
 		if marginMode != nil {
@@ -9801,14 +9801,14 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 				if r7.Err != nil {
 					panic(r7.Err)
 				}
-				response = r7.Raw
+				response = r7.Value
 			} else if marginMode != nil && *marginMode == "cross" {
 
 				r8 := <-this.PrivateMarginPostV2MarginCrossedCancelOrder(this.Extend(request, paramsMarginMode))
 				if r8.Err != nil {
 					panic(r8.Err)
 				}
-				response = r8.Raw
+				response = r8.Value
 			}
 		} else {
 			if trigger != nil && *trigger == true {
@@ -9817,14 +9817,14 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 				if r9.Err != nil {
 					panic(r9.Err)
 				}
-				response = r9.Raw
+				response = r9.Value
 			} else {
 
 				r10 := <-this.PrivateSpotPostV2SpotTradeCancelOrder(this.Extend(request, paramsMarginMode))
 				if r10.Err != nil {
 					panic(r10.Err)
 				}
-				response = r10.Raw
+				response = r10.Value
 			}
 		}
 	} else {
@@ -9880,7 +9880,11 @@ func (this *Bitget) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	//         "data": null
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var order any = map[string]any{}
 	if isContractTriggerEndpoint {
 		var orderInfo, _ = data["successList"].([]any)

@@ -430,7 +430,15 @@ func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 			dataCurrencies, _ = dataCurrenciesDict["data"].([]any)
 		}
 	}
-	var dataNetworks map[string]any = this.SafeDictMap(responses[1], "data", map[string]any{})
+	var dataNetworks map[string]any
+	if 1 < len(responses) {
+		if dataNetworksDict, ok := responses[1].(map[string]any); ok {
+			dataNetworks, _ = dataNetworksDict["data"].(map[string]any)
+		}
+	}
+	if dataNetworks == nil {
+		dataNetworks = map[string]any{}
+	}
 	var currenciesIndexed map[string]any = this.IndexBy(dataCurrencies, "currency")
 	var data map[string]any = this.DeepExtend(currenciesIndexed, dataNetworks)
 

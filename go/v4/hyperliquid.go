@@ -1647,7 +1647,13 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[map[string]Ticker]
 	// same response as under "fetchMarkets"
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(response); i++ {
-		var info map[string]any = this.SafeDictMap(response[i], "info", map[string]any{})
+		var info map[string]any
+		if infoDict, ok := response[i].(map[string]any); ok {
+			info, _ = infoDict["info"].(map[string]any)
+		}
+		if info == nil {
+			info = map[string]any{}
+		}
 		var ticker map[string]any = TickerToMap(this.ParseTicker(info, this.Extend(map[string]any{}, response[i])))
 		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
@@ -4816,7 +4822,13 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	var deduplicatedByOid map[string]any = map[string]any{}
 	for i := 0; i < len(historicalOrders); i++ {
 		var rawOrder any = historicalOrders[i]
-		var entry map[string]any = this.SafeDictMap(rawOrder, "order", rawOrder)
+		var entry map[string]any
+		if rawOrderMap, ok := rawOrder.(map[string]any); ok {
+			entry, _ = rawOrderMap["order"].(map[string]any)
+			if entry == nil {
+				entry = rawOrderMap
+			}
+		}
 		var oid *string = this.SafeString(entry, "oid")
 		if oid != nil {
 			if _, ok := deduplicatedByOid[*oid]; !ok {
@@ -4931,7 +4943,11 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[Order], id string, o
 	//         "status": "order"
 	//     }
 	//
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.SafeDictMap(response, "order", map[string]any{}), market)}
+	responseDict, _ := response["order"].(map[string]any)
+	if responseDict == nil {
+		responseDict = map[string]any{}
+	}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(responseDict, market)}
 	return nil
 }
 func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) Order {
@@ -7283,7 +7299,13 @@ func (this *Hyperliquid) ParseOpenInterest(interest any, optionalArgs ...any) Op
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var interestValue map[string]any = this.SafeDictMap(interest, "info", map[string]any{})
+	var interestValue map[string]any
+	if interestMap, ok := interest.(map[string]any); ok {
+		interestValue, _ = interestMap["info"].(map[string]any)
+	}
+	if interestValue == nil {
+		interestValue = map[string]any{}
+	}
 	var coin *string = this.SafeString(interestValue, "name")
 	var marketId *string = nil
 	if coin != nil {

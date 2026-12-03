@@ -2598,10 +2598,22 @@ func (this *Bitteam) ParseTrade(trade any, optionalArgs ...any) Trade {
 			side = &sideStr2
 		}
 		order = this.SafeString(trade, "makerOrderId")
-		feeInfo = this.SafeDictMap(trade, "feeMaker", map[string]any{})
+		feeInfo = nil
+		if tradeMap, ok := trade.(map[string]any); ok {
+			feeInfo, _ = tradeMap["feeMaker"].(map[string]any)
+		}
+		if feeInfo == nil {
+			feeInfo = map[string]any{}
+		}
 	} else if takerOrMaker != nil && *takerOrMaker == "taker" {
 		order = this.SafeString(trade, "takerOrderId")
-		feeInfo = this.SafeDictMap(trade, "feeTaker", map[string]any{})
+		feeInfo = nil
+		if tradeMap, ok := trade.(map[string]any); ok {
+			feeInfo, _ = tradeMap["feeTaker"].(map[string]any)
+		}
+		if feeInfo == nil {
+			feeInfo = map[string]any{}
+		}
 	}
 	var feeCurrencyId *string = this.SafeString(feeInfo, "symbol")
 	var feeCost *string = this.SafeString(feeInfo, "amount")

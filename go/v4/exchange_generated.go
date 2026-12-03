@@ -2685,7 +2685,10 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 		// we parse trades as strings here!
 		// i don't think this is needed anymore
 		// (this as any).number = String;
-		var firstTrade map[string]any = this.SafeDictMap(this.SafeValue(orderDict, "trades"), 0)
+		var firstTrade map[string]any
+		if valList, ok := orderDict["trades"].([]any); ok && 0 < len(valList) {
+			firstTrade, _ = valList[0].(map[string]any)
+		}
 		// parse trades if they haven't already been parsed
 		_, has1 := firstTrade["info"]
 		_, has2 := firstTrade["id"]

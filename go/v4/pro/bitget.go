@@ -1244,9 +1244,15 @@ func (this *Bitget) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var market map[string]any = this.SafeMarket(marketId, nil, nil, marketType)
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var messageHash string = "orderbook:" + *symbol
-	var data any = this.SafeValue(message, "data")
+	var data, _ = message["data"].([]any)
 	// tokenized stock snapshots arrive as a plain dict instead of a list
-	var rawOrderBook map[string]any = this.SafeDictMap(data, 0, this.SafeDict(message, "data"))
+	var rawOrderBook map[string]any
+	if 0 < len(data) {
+		rawOrderBook, _ = data[0].(map[string]any)
+	}
+	if rawOrderBook == nil {
+		rawOrderBook, _ = message["data"].(map[string]any)
+	}
 	if rawOrderBook == nil {
 		return
 	}
@@ -3133,7 +3139,11 @@ func (this *Bitget) HandleBalance(client ccxt.ClientInterface, message map[strin
 				var coinAccount map[string]any = this.Account()
 				if code != nil {
 					if _, ok := this.Balance[*code]; ok {
-						coinAccount = this.SafeDictMap(this.Balance, code, coinAccount)
+						if code != nil {
+							if nextDict, ok := this.Balance[*code].(map[string]any); ok && nextDict != nil {
+								coinAccount = nextDict
+							}
+						}
 					}
 				}
 				var borrow *string = this.SafeString(entry, "borrow")
@@ -3178,7 +3188,11 @@ func (this *Bitget) HandleBalance(client ccxt.ClientInterface, message map[strin
 			var account map[string]any = this.Account()
 			if code != nil {
 				if _, ok := this.Balance[*code]; ok {
-					account = this.SafeDictMap(this.Balance, code, account)
+					if code != nil {
+						if nextDict, ok := this.Balance[*code].(map[string]any); ok && nextDict != nil {
+							account = nextDict
+						}
+					}
 				}
 			}
 			var borrow *string = this.SafeString(rawBalance, "borrow")

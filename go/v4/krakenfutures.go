@@ -1588,7 +1588,11 @@ func (this *Krakenfutures) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var isHistoricalExecution bool = has1
 	if isHistoricalExecution {
 		timestamp = this.SafeInteger(trade, "timestamp")
-		var taker map[string]any = this.SafeDictMap(trade, "takerOrder", map[string]any{})
+		var taker map[string]any
+		taker, _ = has1Map["takerOrder"].(map[string]any)
+		if taker == nil {
+			taker = map[string]any{}
+		}
 		if taker != nil {
 			side = this.SafeStringLower(taker, "direction")
 			takerOrMakerStr3 := "taker"

@@ -4866,7 +4866,8 @@ func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[m
 	var errorPrefix string = this.Id + " " + methodName + "() "
 	var current any = response
 	for i := 0; int64(i) <= maxReplies; i++ {
-		if _, isArr := current.([]any); !isArr {
+		currentList, isArr := current.([]any)
+		if !isArr {
 			//
 			// advanced order reject
 			//
@@ -4879,7 +4880,13 @@ func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[m
 			}
 			panic(InvalidOrder(nil))
 		}
-		var first map[string]any = this.SafeDictMap(current, 0, map[string]any{})
+		var first map[string]any
+		if 0 < len(currentList) {
+			first, _ = currentList[0].(map[string]any)
+		}
+		if first == nil {
+			first = map[string]any{}
+		}
 		var orderId *string = this.SafeString2(first, "order_id", "orderId")
 		if orderId != nil {
 

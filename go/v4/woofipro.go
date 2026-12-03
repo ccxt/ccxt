@@ -1119,7 +1119,13 @@ func (this *Woofipro) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	return nil
 }
 func (this *Woofipro) ParseCurrency(rawCurrency any) map[string]any {
-	var token map[string]any = this.SafeDictMap(rawCurrency, "_token", map[string]any{})
+	var token map[string]any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		token, _ = rawCurrencyMap["_token"].(map[string]any)
+	}
+	if token == nil {
+		token = map[string]any{}
+	}
 	var currencyId *string = this.SafeString(token, "token")
 	var networks []map[string]any = this.SafeListMapsTyped(token, "chain_details")
 	var code *string = this.SafeCurrencyCode(currencyId)

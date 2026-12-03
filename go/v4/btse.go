@@ -4312,8 +4312,14 @@ func (this *Btse) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], 
 		}
 		response = responseRecv.Value
 	}
-	var rows any = this.SafeList(response, "data", response)
-	var feeInfo map[string]any = this.SafeDictMap(rows, 0, map[string]any{})
+	var rows []any = response
+	var feeInfo map[string]any
+	if 0 < len(rows) {
+		feeInfo, _ = rows[0].(map[string]any)
+	}
+	if feeInfo == nil {
+		feeInfo = map[string]any{}
+	}
 	var makerFee *float64 = this.SafeNumber(feeInfo, "makerFee")
 	var takerFee *float64 = this.SafeNumber(feeInfo, "takerFee")
 
