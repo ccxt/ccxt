@@ -2241,6 +2241,7 @@ class hyperliquid extends Exchange {
          * @param {float} [$params->trailingPercent] *swap only* the percent to trail away from the best mark $price, the $order is sent as a native trailing stop that executes as a market $order
          * @param {float} [$params->trailingAmount] *swap only* the quote $amount to trail away from the best mark $price, the $order is sent as a native trailing stop that executes as a market $order
          * @param {float} [$params->trailingTriggerPrice] *swap only* the mark $price at which a trailing $order starts tracking, tracking starts immediately if omitted
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
          */
         if ($this->markets === null) {
@@ -2320,12 +2321,16 @@ class hyperliquid extends Exchange {
         if ($trailingTriggerPrice !== null) {
             $action['activationPx'] = $this->price_to_precision($symbol, $trailingTriggerPrice);
         }
-        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($paramsVault, 'expiresAfter');
+        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
             'signature' => $signature,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $request['vaultAddress'] = $vaultAddress;
         }
@@ -2342,7 +2347,7 @@ class hyperliquid extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {bool} [$params->randomize] whether to $randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
          * @param {bool} [$params->reduceOnly] true or false whether the order is reduce-only
-         * @param {int} [$params->expiresAfter] time in ms after which the twap order expires
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @param {string} [$params->vaultAddress] the vault address for order
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
@@ -2370,19 +2375,19 @@ class hyperliquid extends Exchange {
             'type' => 'twapOrder',
             'twap' => $orderObj,
         );
-        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($paramsVault, 'expiresAfter');
+        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $orderAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
-        if ($vaultAddress !== null) {
-            $request['vaultAddress'] = $vaultAddress;
-        }
-        $expiresAfter = $this->safe_integer($paramsVault, 'expiresAfter');
         if ($expiresAfter !== null) {
             $request['expiresAfter'] = $expiresAfter;
+        }
+        if ($vaultAddress !== null) {
+            $request['vaultAddress'] = $vaultAddress;
         }
         $response = $this->privatePostExchange($request);
         // {
@@ -2416,6 +2421,7 @@ class hyperliquid extends Exchange {
          * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and $params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params->priorityFee] the $order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole $request, only when every $order is IOC (market $orders included) or every $order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
          */
         if ($this->markets === null) {
@@ -2683,13 +2689,17 @@ class hyperliquid extends Exchange {
             }
             $orderAction['builder'] = array( 'b' => $wallet, 'f' => $feeInt );
         }
-        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($orderAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $orderAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
@@ -2712,6 +2722,7 @@ class hyperliquid extends Exchange {
          * @param {string} [$params->subAccountAddress] sub account user address
          * @param {boolean} [$params->twap] whether the order to cancel is a twap order, (default is false)
          * @param {boolean} [$params->fast] whether to send the cancel with the fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($this->safe_bool($params, 'twap', false)) {
@@ -2736,6 +2747,7 @@ class hyperliquid extends Exchange {
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
          * @param {boolean} [$params->fast] whether to send the cancel with the fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         $this->check_required_credentials();
@@ -2784,7 +2796,7 @@ class hyperliquid extends Exchange {
          * @param {string} $id order $id
          * @param {string} $symbol unified $symbol of the $market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->expiresAfter] time in ms after which the twap order expires
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @param {string} [$params->vaultAddress] the vault address for order
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
@@ -2804,21 +2816,20 @@ class hyperliquid extends Exchange {
             't' => $this->parse_to_numeric($id),
         );
         $nonce = $this->incrementing_nonce();
-        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($action, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $action,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
-        }
-        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
-        if ($expiresAfter !== null) {
-            $request['expiresAfter'] = $expiresAfter;
-            $params2 = $this->omit($params2, 'expiresAfter');
         }
         $response = $this->privatePostExchange($request);
         //
@@ -2893,9 +2904,13 @@ class hyperliquid extends Exchange {
         $vaultAddress = null;
         list($vaultAddress, $params2) = $this->handle_option_string_and_params_2($params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddress);
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
         $request['signature'] = $signature;
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
@@ -2915,6 +2930,7 @@ class hyperliquid extends Exchange {
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
          * @param {boolean} [$params->fast] whether to send the cancel with the $fast flag, rejected for trigger $orders, prioritized in the mempool in a future network upgrade, (default is false)
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
          */
         $this->check_required_credentials();
@@ -2964,9 +2980,13 @@ class hyperliquid extends Exchange {
         }
         $vaultAddressOption = $this->handle_option_string_and_params_2($params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params, 'expiresAfter');
+        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
         $request['signature'] = $signature;
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $request['vaultAddress'] = $vaultAddress;
         }
@@ -2994,6 +3014,7 @@ class hyperliquid extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} the api result
          */
         $this->check_required_credentials();
@@ -3014,9 +3035,13 @@ class hyperliquid extends Exchange {
         $vaultAddress = null;
         list($vaultAddress, $params2) = $this->handle_option_string_and_params_2($params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddress);
-        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($cancelAction, $nonce, $vaultAddress, $expiresAfter);
         $request['action'] = $cancelAction;
         $request['signature'] = $signature;
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
@@ -3150,13 +3175,17 @@ class hyperliquid extends Exchange {
         $vaultAddress = null;
         list($vaultAddress, $params2) = $this->handle_option_string_and_params($params2, 'editOrder', 'vaultAddress');
         $vaultAddress = $this->format_vault_address($vaultAddress);
-        $signature = $this->sign_l1_action($modifyAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($modifyAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $modifyAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $request['vaultAddress'] = $vaultAddress;
         }
@@ -3183,6 +3212,7 @@ class hyperliquid extends Exchange {
          * @param {string} [$params->clientOrderId] client $order $id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
          * @param {string} [$params->vaultAddress] the vault address for $order
          * @param {string} [$params->subAccountAddress] sub account user address
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
          */
         if ($this->markets === null) {
@@ -3205,6 +3235,7 @@ class hyperliquid extends Exchange {
          *
          * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and $params
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
         if ($this->markets === null) {
@@ -4338,6 +4369,7 @@ class hyperliquid extends Exchange {
          * @param {string} [$params->leverage] the rate of $leverage, is required if setting trade mode ($symbol)
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
@@ -4364,13 +4396,17 @@ class hyperliquid extends Exchange {
         $vaultAddress = null;
         list($vaultAddress, $params2) = $this->handle_option_string_and_params_2($params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddress);
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $request['vaultAddress'] = $vaultAddress;
         }
@@ -4567,6 +4603,7 @@ class hyperliquid extends Exchange {
          * @param {string} $symbol unified $market $symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->marginMode] margin mode must be either [isolated, cross], default is cross
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the $request is rejected by the exchange
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
@@ -4590,13 +4627,17 @@ class hyperliquid extends Exchange {
         $vaultAddress = null;
         list($vaultAddress, $params2) = $this->handle_option_string_and_params_2($params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         $vaultAddress = $this->format_vault_address($vaultAddress);
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $params2 = $this->omit($params2, 'vaultAddress');
             $request['vaultAddress'] = $vaultAddress;
@@ -4624,6 +4665,7 @@ class hyperliquid extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
          */
         return $this->modify_margin_helper($symbol, $amount, 'add', $params);
@@ -4640,6 +4682,7 @@ class hyperliquid extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->vaultAddress] the vault address
          * @param {string} [$params->subAccountAddress] sub account user address
+         * @param {int} [$params->expiresAfter] timestamp in ms after which the request is rejected by the exchange
          * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
          */
         return $this->modify_margin_helper($symbol, $amount, 'reduce', $params);
@@ -4662,13 +4705,17 @@ class hyperliquid extends Exchange {
         );
         $vaultAddressOption = $this->handle_option_string_and_params_2($params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         $vaultAddress = $this->format_vault_address($vaultAddressOption);
-        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress);
+        $expiresAfter = $this->safe_integer($params, 'expiresAfter');
+        $signature = $this->sign_l1_action($updateAction, $nonce, $vaultAddress, $expiresAfter);
         $request = array(
             'action' => $updateAction,
             'nonce' => $nonce,
             'signature' => $signature,
             // 'vaultAddress': vaultAddress,
         );
+        if ($expiresAfter !== null) {
+            $request['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $request['vaultAddress'] = $vaultAddress;
         }
@@ -6517,9 +6564,13 @@ class hyperliquid extends Exchange {
             'side' => $side,
             'amount' => $amount,
             'price' => $price,
-            'params' => $params2,
+            'params' => $this->omit($params2, 'expiresAfter'),
         );
         $globalParams = array();
+        $expiresAfter = $this->safe_integer($params2, 'expiresAfter');
+        if ($expiresAfter !== null) {
+            $globalParams['expiresAfter'] = $expiresAfter;
+        }
         if ($vaultAddress !== null) {
             $globalParams['vaultAddress'] = $vaultAddress;
         }
