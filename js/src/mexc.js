@@ -82,7 +82,7 @@ export default class mexc extends Exchange {
                 'fetchFundingIntervals': false,
                 'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
-                'fetchFundingRates': false,
+                'fetchFundingRates': true,
                 'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
@@ -297,6 +297,7 @@ export default class mexc extends Exchange {
                             'depth_commits/{symbol}/{limit}': { 'cost': 2 },
                             'index_price/{symbol}': { 'cost': 2 },
                             'fair_price/{symbol}': { 'cost': 2 },
+                            'funding_rate': { 'cost': 2 },
                             'funding_rate/{symbol}': { 'cost': 2 },
                             'kline/{symbol}': { 'cost': 2 },
                             'kline/index_price/{symbol}': { 'cost': 2 },
@@ -4712,6 +4713,44 @@ export default class mexc extends Exchange {
         //
         const result = this.safeDict(response, 'data', {});
         return this.parseFundingRate(result, market);
+    }
+    /**
+     * @method
+     * @name mexc#fetchFundingRates
+     * @description fetch the current funding rates of multiple swap markets
+     * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+     * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     */
+    async fetchFundingRates(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, 'swap');
+        const response = await this.contractPublicGetFundingRate(params);
+        //
+        //     {
+        //         "success": true,
+        //         "code": 0,
+        //         "data": [
+        //             {
+        //                 "symbol": "BTC_USDT",
+        //                 "fundingRate": 0.0001,
+        //                 "maxFundingRate": 0.0018,
+        //                 "minFundingRate": -0.0018,
+        //                 "collectCycle": 8,
+        //                 "nextSettleTime": 1796227200000,
+        //                 "timestamp": 1796216384081,
+        //                 "idxPrice": 60007.2,
+        //                 "fairPrice": 59983.7,
+        //                 "fundingType": 0
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRates(data, symbolsNormalized);
     }
     /**
      * @method

@@ -3556,6 +3556,7 @@ fetches the current funding rates for multiple markets
 [kucoin](/exchanges/kucoin.md#fetchfundingrates)
 [lbank](/exchanges/lbank.md#fetchfundingrates)
 [lighter](/exchanges/lighter.md#fetchfundingrates)
+[mexc](/exchanges/mexc.md#fetchfundingrates)
 [modetrade](/exchanges/modetrade.md#fetchfundingrates)
 [nado](/exchanges/nado.md#fetchfundingrates)
 [okx](/exchanges/okx.md#fetchfundingrates)
