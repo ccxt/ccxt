@@ -204,6 +204,9 @@ impl Side {
         if let (Value::Dict(d), Some(n)) = (&self.0, at) {
             if d.contains_key("__sideKind") { return crate::value::side_entry_at(d, n); }
         }
+        if let (Value::Arr(a), Some(n)) = (&self.0, at) {
+            return a.get(n).cloned().unwrap_or(Value::Null);
+        }
         Value::Null
     }
     /// `side[i]` for an `i64` index, as the level's own list (`None` out of range, for no side or a non-list level).

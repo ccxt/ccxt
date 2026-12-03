@@ -754,18 +754,6 @@ impl ExchangeOps for Value {
 }
 
 // Test-only Value helpers moved out of ccxt-common/src/runtime.rs (0 library call sites).
-pub fn object_keys(v: &Value) -> Value {
-    match v {
-        Value::Dict(m) => Value::Array(
-            m.keys().filter(|k| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref")
-                .map(|k| Value::Str(k.clone().into())).collect()),
-        _ => Value::Array(vec![]),
-    }
-}
-/// Test-only `xs.length` of a boxed value (`Value::len` handles arrays, strings, caches, and order-book sides).
-pub fn get_array_length(v: &Value) -> Value {
-    Value::Int(v.len() as i64)
-}
 /// Test-only dynamic element access on a boxed `Value`.
 pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
     key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
@@ -783,49 +771,7 @@ pub fn get_value_mut<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
         (other, _) => other,
     }
 }
-/// Test-only element assignment target (`Value`, `Dict`, `Option<Dict>`, `List`).
-pub trait TestAddTarget { fn add_element(&mut self, key: &Value, val: Value); }
-impl TestAddTarget for Value {
-    fn add_element(&mut self, key: &Value, val: Value) {
-        if let Value::Str(k) = key {
-            if matches!(self, Value::Dict(_)) {
-                self.set_book_meta(k, val);
-                return;
-            }
-        }
-        match (self, key) {
-            (Value::Dict(m), other) => { std::sync::Arc::make_mut(m).insert(ccxt::runtime::stringify_param(other), val); }
-            (Value::Arr(a), Value::Int(i)) => { let idx = *i as usize; let a = std::sync::Arc::make_mut(a); while a.len() <= idx { a.push(Value::Null); } a[idx] = val; }
-            _ => {}
-        }
-    }
-}
-impl TestAddTarget for ccxt::value::Dict {
-    fn add_element(&mut self, key: &Value, val: Value) {
-        let k = match key { Value::Str(s) => s.to_string(), other => ccxt::runtime::stringify_param(other) };
-        std::sync::Arc::make_mut(self).insert(k, val);
-    }
-}
-impl TestAddTarget for Option<ccxt::value::Dict> {
-    fn add_element(&mut self, key: &Value, val: Value) { if let Some(m) = self { m.add_element(key, val); } }
-}
-impl TestAddTarget for ccxt::value::List {
-    fn add_element(&mut self, key: &Value, val: Value) {
-        if let Value::Int(i) = key { let idx = *i as usize; let a = std::sync::Arc::make_mut(self); while a.len() <= idx { a.push(Value::Null); } a[idx] = val; }
-    }
-}
-/// Test-only dynamic element write.
-pub fn add_element_to_object(obj: &mut impl TestAddTarget, key: impl ccxt::value::ValueKey, val: impl Into<Value>) {
-    let val = val.into();
-    key.with_key(|k| obj.add_element(k, val));
-}
 pub fn println_val(v: &Value) {
     println!("{v}");
 }
 
-/// Test-only `arr.push(v)` helper for transpiled tests.
-pub fn append_to_array(arr: &mut Value, v: Value) {
-    if let Value::Arr(a) = arr {
-        std::sync::Arc::make_mut(a).push(v);
-    }
-}

@@ -8198,7 +8198,7 @@ export class RustTranspilerBuilder {
     constructor() {
         this.setupTranspiler();
     }
-    setupTranspiler() { this.transpiler = new Transpiler(this.getTranspilerConfig()); this.transpiler.setVerboseMode(false); (this.transpiler.rustTranspiler as any).rustNonNumericInIsDict = true; (this.transpiler.rustTranspiler as any).rustScalarPrecisionSlot = true; }
+    setupTranspiler() { this.transpiler = new Transpiler(this.getTranspilerConfig()); this.transpiler.setVerboseMode(false); (this.transpiler.rustTranspiler as any).rustNonNumericInIsDict = true; (this.transpiler.rustTranspiler as any).rustScalarPrecisionSlot = true; (this.transpiler.rustTranspiler as any).rustTestNativeHelpers = true; }
     getTranspilerConfig() {
         return {
             verbose: false,
@@ -12336,7 +12336,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};',
+                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12437,7 +12437,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12853,7 +12853,7 @@ impl std::ops::DerefMut for ${coreName} {
             // paradex's broker-id test signs the order via `starknetSign()`, which isn't ported to the Rust runtime yet (it throws NotSupported), so the request is never built and the "CCXT i...
             content = content.replace( /\bself\.test_paradex\(\)\.await/g, 'Value::Null /* paradex broker-id skipped: starknetSign() not ported to Rust */', );
             // `continue` inside a transpiled `for`→`while` must still run the manual loop increment — labelled-block rewrite. Methods that assign to `self.<field>` need `&mut self`.
-            content = this.promoteSelfMutMethods(content);
+            content = this.promoteSelfMutMethods(content, h140r07PushMutSeeds(content));
             // `callExchangeMethodDynamically` / `setFetchResponse` mutate the exchange value in place (store `last_request_*` / the mock response) — pass `&mut exchange`.
             content = content.replace( /\bcallExchangeMethodDynamically\(\s*exchange\.clone\(\)/g, 'callExchangeMethodDynamically(&mut exchange', );
             content = content.replace( /\bsetFetchResponse\(\s*exchange\.clone\(\)/g, 'setFetchResponse(&mut exchange', );
@@ -13859,4 +13859,20 @@ function rustH140R04NetworkLend(content: string, at: number, e: string): string 
     if (/^self\.safe_string(?:_upper)?\(/.test(e) && rustNetworkCloseParen(e, e.indexOf('(')) === e.length - 1) return e + '.as_str()';
     if ((m = /^(\w+\.get\([^()]+\))\.cloned\(\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.and_then(Value::as_str)';
     return undefined;
+}
+// ---- H140-R07: seed &mut self for test-harness methods pushing to typed Vec fields
+function h140r07PushMutSeeds(content: string): Set<string> {
+    const seeds = new Set<string>();
+    const masked = rustMaskCode(content, 4);
+    const headRe = /\b(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(\s*&self\b/g;
+    const pushRe = /\bself\.[a-zA-Z_][a-zA-Z0-9_]*\.push\s*\(/;
+    let m: RegExpExecArray | null;
+    while ((m = headRe.exec(content)) !== null) {
+        const braceIdx = masked.indexOf('{', m.index);
+        if (braceIdx < 0) continue;
+        let depth = 1, j = braceIdx + 1;
+        while (j < masked.length && depth > 0) { const c = masked.charCodeAt(j); if (c === 123) depth++; else if (c === 125) { depth--; if (depth === 0) break; } j++; }
+        if (pushRe.test(content.slice(braceIdx, j + 1))) seeds.add(m[1]);
+    }
+    return seeds;
 }
