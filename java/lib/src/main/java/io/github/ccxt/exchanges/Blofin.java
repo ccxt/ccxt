@@ -1024,8 +1024,10 @@ public class Blofin extends BlofinApi
         String last = this.safeString(ticker, "last");
         String open = this.safeString(ticker, "open24h");
         Boolean spot = (Boolean) this.safeBool(marketResolved, "spot", false);
+        Boolean linear = (Boolean) this.safeBool(marketResolved, "linear", false);
         String quoteVolume = ((Boolean.TRUE.equals(spot))) ? this.safeString(ticker, "volCurrency24h") : null;
-        String baseVolume = this.safeString(ticker, "vol24h");
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        String baseVolume = ((Boolean.TRUE.equals(linear))) ? this.safeString(ticker, "volCurrency24h") : this.safeString(ticker, "vol24h");
         String high = this.safeString(ticker, "high24h");
         String low = this.safeString(ticker, "low24h");
         return this.safeTicker(new HashMap<String, Object>() {{

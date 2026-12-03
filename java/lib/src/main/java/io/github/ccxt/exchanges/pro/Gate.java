@@ -83,8 +83,9 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                 put( "watchMyLiquidations", true );
                 put( "watchMyLiquidationsForSymbols", true );
                 put( "watchPositions", true );
-                put( "unWatchTicker", false );
-                put( "unWatchTickers", false );
+                put( "unWatchTicker", true );
+                put( "unWatchTickers", true );
+                put( "unWatchBidsAsks", true );
                 put( "unWatchOHLCV", true );
                 put( "unWatchOHLCVForSymbols", false );
                 put( "unWatchOrderBook", true );
@@ -994,6 +995,50 @@ public class Gate extends io.github.ccxt.exchanges.Gate
 
     }
 
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public CompletableFuture<Object> unWatchTicker(String symbol, Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            return (this.unWatchTickers(new ArrayList<String>(Arrays.asList(symbol)), parameters)).join();
+        });
+
+    }
+
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public CompletableFuture<Object> unWatchTickers(List<String> symbols, Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            return (this.unSubscribeTickersAndBidsAsks(symbols, "watchTickers", "ticker", "ticker", this.extend(new HashMap<String, Object>() {{
+                put( "method", "tickers" );
+            }}, parameters))).join();
+        });
+
+    }
+
     public void handleTicker(Client client, Map<String, Object> message)
     {
         //
@@ -1037,6 +1082,28 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                 put( "method", "book_ticker" );
             }}, parameters))).join();
         }).thenApply(Tickers::new);
+
+    }
+
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public CompletableFuture<Object> unWatchBidsAsks(List<String> symbols, Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            return (this.unSubscribeTickersAndBidsAsks(symbols, "watchBidsAsks", "bidask", "bidsasks", this.extend(new HashMap<String, Object>() {{
+                put( "method", "book_ticker" );
+            }}, parameters))).join();
+        });
 
     }
 
@@ -1115,6 +1182,50 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                 return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
             }
             return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);
+        });
+
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */
+    public CompletableFuture<Object> unSubscribeTickersAndBidsAsks(Object symbols, String callerMethodName, String prefix, String topic, Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            if (java.util.Objects.equals(this.markets, null))
+            {
+                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+            }
+            List<String> symbolsNormalized = this.marketSymbols(symbols, (Object) null, false, false, false);
+            Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
+            String messageType = this.getTypeByMarket(market);
+            List<String> marketIds = this.marketIds(symbolsNormalized);
+            Pair<String, Map<String, Object>> channelNameparamsMethodVariable = this.handleOptionStringAndParams((Map<String, Object>) (parameters), (String) (callerMethodName), "method", "");
+            String channelName = channelNameparamsMethodVariable.first();
+            Map<String, Object> paramsMethod = channelNameparamsMethodVariable.second();
+            String url = this.getUrlByMarket(market);
+            String channel = ((messageType + ".") + channelName);
+            List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
+            List<String> messageHashes = new ArrayList<String>(Arrays.asList());
+            for (var i = 0; i < symbolsNormalized.size(); i++)
+            {
+                String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
+                subMessageHashes.add(((prefix + ":") + symbol));
+                messageHashes.add(((("unsubscribe:" + prefix) + ":") + symbol));
+            }
+            return (this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod)).join();
         });
 
     }
