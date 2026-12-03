@@ -308,6 +308,8 @@ RETIRED_TO_FAMILIES = {
     'CrossBorrowRates',
     'DepositAddresses',
     'DepositWithdrawFee',
+    'FundingRate',
+    'FundingRates',
     'IsolatedBorrowRate',
     'IsolatedBorrowRates',
     'LeverageTiers',
@@ -323,12 +325,14 @@ RETIRED_TO_FAMILIES = {
     'PredictionSettlement',
     'PredictionTickers',
     'PredictionTradingFee',
+    'TradingFees',
 }
 RETIRED_TO_SINGULAR = {
     'ADL',
     'Account',
     'CrossBorrowRate',
     'Currencies',
+    'DepositAddress',
     'Greeks',
     'LastPrices',
     'LedgerEntry',
@@ -340,10 +344,13 @@ RETIRED_TO_SINGULAR = {
     'PredictionEvent',
     'PredictionPosition',
     'PredictionTicker',
+    'TransferEntry',
 }
 RETIRED_TO_LIST_ONLY = {
     'ADL',
     'Conversion',
+    'FundingRateHistory',
+    'LedgerEntry',
     'LeverageTier',
     'LongShortRatio',
     'MarginModification',

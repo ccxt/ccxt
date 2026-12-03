@@ -852,6 +852,7 @@ Object.assign (CSHARP_COLLECTION_RETURN_METHODS, {
     'removeRepeatedElementsFromArray': 'IList<object>',
     'parseOpenInterests': 'Dictionary<string, object>',
     'safePredictionOrderBook': 'Dictionary<string, object>',
+    'parseFundingRates': 'Dictionary<string, object>',
 });
 // subscribeRequest / unsubscribeRequest: declared only in pro/paradex, each single return a dict literal, so the by-declaration proof retypes it and its object request callers.
 Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, {

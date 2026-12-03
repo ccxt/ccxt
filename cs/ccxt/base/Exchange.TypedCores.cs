@@ -44,11 +44,6 @@ public partial class BaseExchange
         return value is Conversion ? (Conversion)value : new Conversion(value);
     }
 
-    public static DepositAddress ToDepositAddress(object value)
-    {
-        return value is DepositAddress ? (DepositAddress)value : new DepositAddress(value);
-    }
-
     public static List<DepositAddress> ToDepositAddressList(object values)
     {
         if (values == null)
@@ -88,54 +83,6 @@ public partial class BaseExchange
         foreach (var row in rows)
         {
             result.Add(row is FundingHistory ? (FundingHistory)row : new FundingHistory(row));
-        }
-        return result;
-    }
-
-    public static FundingRate ToFundingRate(object value)
-    {
-        return value is FundingRate ? (FundingRate)value : new FundingRate(value);
-    }
-
-    public static List<FundingRateHistory> ToFundingRateHistoryList(object values)
-    {
-        if (values == null)
-        {
-            return null;
-        }
-        if (values is List<FundingRateHistory>)
-        {
-            return (List<FundingRateHistory>)values;
-        }
-        var rows = (IList<object>)values;
-        var result = new List<FundingRateHistory>(rows.Count);
-        foreach (var row in rows)
-        {
-            result.Add(row is FundingRateHistory ? (FundingRateHistory)row : new FundingRateHistory(row));
-        }
-        return result;
-    }
-
-    public static FundingRates ToFundingRates(object value)
-    {
-        return value is FundingRates ? (FundingRates)value : new FundingRates(value);
-    }
-
-    public static List<LedgerEntry> ToLedgerEntryList(object values)
-    {
-        if (values == null)
-        {
-            return null;
-        }
-        if (values is List<LedgerEntry>)
-        {
-            return (List<LedgerEntry>)values;
-        }
-        var rows = (IList<object>)values;
-        var result = new List<LedgerEntry>(rows.Count);
-        foreach (var row in rows)
-        {
-            result.Add(row is LedgerEntry ? (LedgerEntry)row : new LedgerEntry(row));
         }
         return result;
     }
@@ -342,11 +289,6 @@ public partial class BaseExchange
         return value is TradingFeeInterface ? (TradingFeeInterface)value : new TradingFeeInterface(value);
     }
 
-    public static TradingFees ToTradingFees(object value)
-    {
-        return value is TradingFees ? (TradingFees)value : new TradingFees(value);
-    }
-
     public static Transaction ToTransaction(object value)
     {
         return value is Transaction ? (Transaction)value : new Transaction(value);
@@ -369,11 +311,6 @@ public partial class BaseExchange
             result.Add(row is Transaction ? (Transaction)row : new Transaction(row));
         }
         return result;
-    }
-
-    public static TransferEntry ToTransferEntry(object value)
-    {
-        return value is TransferEntry ? (TransferEntry)value : new TransferEntry(value);
     }
 
     public static List<TransferEntry> ToTransferEntryList(object values)
