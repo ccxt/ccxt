@@ -8883,7 +8883,6 @@ public partial class gate : Exchange
      */
     public async override Task<Dictionary<string, object>> reduceMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
     {
-        object amountVar = amount;
         parameters ??= new Dictionary<string, object>();
         return await this.modifyMarginHelper(symbol, (-amount), parameters);
     }
