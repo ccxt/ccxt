@@ -362,9 +362,6 @@ impl Value {
     pub fn send(&self, args: &[Value]) -> Value {
         crate::pro::ws_client::value_send(self, args)
     }
-    /// `client.decode_proto_msg(...)` — exchange-specific protobuf
-    /// decode helper; stubbed to `Value::Null`.
-    pub fn decode_proto_msg(&self, _args: &[Value]) -> Value { Value::Null }
     /// `client.on_pong(...)` — WS heartbeat hook; records the pong time.
     pub fn on_pong(&self, _args: &[Value]) -> Value {
         crate::pro::ws_client::value_on_pong(self)
