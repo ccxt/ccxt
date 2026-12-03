@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchMarkets(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFetchMarkets(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchMarkets";
         object markets = await invokeExchangeDynamically(exchange, "fetchMarkets");
@@ -29,13 +29,13 @@ public partial class testMainClass : BaseTest
         {
             IDictionary<string, object> market = exchange.safeDict(marketValues, i, new Dictionary<string, object>() {});
             object symbol = (market.ContainsKey("symbol") ? market["symbol"] : null);
-            if (!((symbol is string inOpKey0 && ids.ContainsKey(inOpKey0))))
+            if (!((ids != null && symbol is string inOpKey0 && ids.ContainsKey(inOpKey0))))
             {
                 ids[(string)symbol] = (market.ContainsKey("id") ? market["id"] : null);
             } else
             {
                 bool isDifferent = !isEqual((ids != null && symbol != null && ids.ContainsKey((string)symbol) ? ids[(string)symbol] : null), (market.ContainsKey("id") ? market["id"] : null));
-                assert(!isDifferent, add(add(add(add(add(add(exchange.id, " fetchMarkets() has different ids for the same symbol: "), symbol), " "), (ids != null && symbol != null && ids.ContainsKey((string)symbol) ? ids[(string)symbol] : null)), " "), (market.ContainsKey("id") ? market["id"] : null)));
+                assert(!isDifferent, ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids != null && symbol != null && ids.ContainsKey((string)symbol) ? ids[(string)symbol] : null)) + " ") + (market.ContainsKey("id") ? market["id"] : null)));
             }
         }
         return true;

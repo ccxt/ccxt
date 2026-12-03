@@ -424,13 +424,13 @@ public partial class myriad : PredictionExchange
             IDictionary<string, object> rawQuestion = await this.FetchRawQuestionById(id, parameters);
             Dictionary<string, object> orderBookEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawQuestion));
             this.indexEventOutcomes(orderBookEvent);
-            return ccxt.BaseExchange.ToPredictionEvent(orderBookEvent);
+            return new ccxt.PredictionEvent(orderBookEvent);
         }
         Dictionary<string, object> response = await this.FetchRawMarketById(id, parameters);
         Dictionary<string, object> market = this.parseMyriadMarket(response);
         Dictionary<string, object> eventVar = this.parseMarketToEvent(response, market);
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
@@ -680,16 +680,16 @@ public partial class myriad : PredictionExchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < data.Count; i++)
         {
             Dictionary<string, object> position = this.parsePredictionPosition(this.safeDict(data, i, new Dictionary<string, object>() {}));
             if (((outcomes == null)) || this.inArray((position != null && position.ContainsKey("outcome") ? position["outcome"] : null), outcomes))
             {
-                result.Add(position);
+                result.Add(new ccxt.PredictionPosition(position));
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -2187,43 +2187,43 @@ public partial class myriad : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "status", "filled" },
         };
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.FetchOrders(outcome, since, limit, this.extend(request, parameters)));
+        List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, since, limit, this.extend(request, parameters));
         List<object> trades = new List<object>() {};
         int ordersLength = (orders?.Count ?? 0);
         for (int i = 0; i < ordersLength; i++)
         {
-            IDictionary<string, object> order = ((IDictionary<string, object>)(orders != null && i < orders.Count ? orders[i] : null));
+            ccxt.PredictionOrder order = (orders != null && i < orders.Count ? orders[i] : default(ccxt.PredictionOrder));
             trades.Add(this.orderToTrade(order));
         }
         return ccxt.BaseExchange.ToPredictionTradeList(this.filterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true));
     }
 
-    public virtual Dictionary<string, object> orderToTrade(IDictionary<string, object> order)
+    public virtual Dictionary<string, object> orderToTrade(ccxt.PredictionOrder order)
     {
-        Int64? timestamp = this.safeInteger(order, "timestamp");
-        string? orderType = this.safeString(order, "type");
+        Int64? timestamp = order.timestamp;
+        string? orderType = order.type;
         // the REST filled-order response carries the order's limit price (= the fill price for limit
         // orders, but only the protective bound for market orders), so omit the price for market orders
         double? price = null;
         if (orderType != "market")
         {
-            price = this.safeNumber(order, "price");
+            price = order.price;
         }
         return this.safePredictionTrade(new Dictionary<string, object>() {
-            { "id", this.safeString(order, "id") },
-            { "order", this.safeString(order, "id") },
-            { "info", this.safeDict(order, "info", new Dictionary<string, object>() {}) },
+            { "id", order.id },
+            { "order", order.id },
+            { "info", (order.info ?? new Dictionary<string, object>() {}) },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
-            { "outcome", this.safeString(order, "outcome") },
-            { "outcomeId", this.safeString(order, "outcomeId") },
-            { "label", this.safeString(order, "label") },
-            { "market", this.safeString(order, "market") },
+            { "outcome", order.outcome },
+            { "outcomeId", order.outcomeId },
+            { "label", order.label },
+            { "market", order.market },
             { "type", orderType },
-            { "side", this.safeString(order, "side") },
+            { "side", order.side },
             { "takerOrMaker", null },
             { "price", price },
-            { "amount", this.safeNumber(order, "filled") },
+            { "amount", order.filled },
             { "cost", null },
             { "fee", null },
         });
@@ -2651,7 +2651,7 @@ public partial class myriad : PredictionExchange
         //         "externalSources": []
         //     }
         //
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(response, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
@@ -2684,7 +2684,7 @@ public partial class myriad : PredictionExchange
         IDictionary<string, object> fees = this.safeDict(response, "fees", new Dictionary<string, object>() {});
         IDictionary<string, object> buy = this.safeDict(fees, "buy", new Dictionary<string, object>() {});
         IDictionary<string, object> sell = this.safeDict(fees, "sell", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionTradingFee(((object)new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, outcomeObj) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "maker", this.safeNumber(sell, "fee") },             { "taker", this.safeNumber(buy, "fee") },             { "percentage", true },             { "tierBased", false },         }));
+        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, outcomeObj) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "maker", this.safeNumber(sell, "fee") },             { "taker", this.safeNumber(buy, "fee") },             { "percentage", true },             { "tierBased", false },         });
     }
 
     /**
@@ -2859,7 +2859,7 @@ public partial class myriad : PredictionExchange
             //         "asks": [ [ "990000000000000000", "151975683890577539072" ] ]
             //     }
             //
-            return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(this.parseWeiOrderBook(obResponse, this.safeOutcomeSymbol(outcome, outcomeObj)), outcomeObj));
+            return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(this.parseWeiOrderBook(obResponse, this.safeOutcomeSymbol(outcome, outcomeObj)), outcomeObj));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "id", marketId },
@@ -2984,7 +2984,7 @@ public partial class myriad : PredictionExchange
             { "datetime", null },
             { "nonce", null },
         };
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
@@ -3249,7 +3249,7 @@ public partial class myriad : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -3513,7 +3513,7 @@ public partial class myriad : PredictionExchange
         // tags were already applied server-side (mapped to keyword searches); strip them before
         // the client-side pass — raw markets don't carry a matching event-level tags field
         Dictionary<string, object> postParams = this.omit(parameters, new List<object>() {"tags"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, queries));
+        return this.applyEventFetchParams(result, postParams, queries);
     }
 
     /**
@@ -4068,7 +4068,7 @@ public partial class myriad : PredictionExchange
             }
         }
         IDictionary<string, object> tickers = ((IDictionary<string, object>)await client.future("tickers"));
-        return ccxt.BaseExchange.ToPredictionTickers(this.filterByArray(tickers, "outcome", resolvedSymbols, true));
+        return new ccxt.PredictionTickers(this.filterByArray(tickers, "outcome", resolvedSymbols));
     }
 
     /**

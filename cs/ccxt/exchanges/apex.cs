@@ -460,7 +460,7 @@ public partial class apex : Exchange
         }
         Dictionary<string, object> response = await this.privateGetV3Account(parameters);
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToAccount(this.parseAccount(data));
+        return new ccxt.Account(this.parseAccount(data));
     }
 
     /**

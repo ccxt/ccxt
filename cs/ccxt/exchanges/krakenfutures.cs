@@ -1052,7 +1052,7 @@ public partial class krakenfutures : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 2000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 2000);
         }
         string? priceType = this.safeString(paramsPaginate, "price", "trade");
         if (priceType == "index")
@@ -3910,10 +3910,10 @@ public partial class krakenfutures : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "instruments");
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbols, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbols, "symbol"));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         /**
          * @method
@@ -3957,7 +3957,7 @@ public partial class krakenfutures : Exchange
         List<object> marginLevels = this.safeList(info, "marginLevels");
         string? marketId = this.safeString(info, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         if ((marginLevels == null))
         {
             return tiers;
@@ -3967,7 +3967,7 @@ public partial class krakenfutures : Exchange
             IDictionary<string, object> tier = ((IDictionary<string, object>)(marginLevels != null && i < marginLevels.Count ? marginLevels[i] : null));
             string? initialMargin = this.safeString(tier, "initialMargin");
             double? minNotional = this.safeNumber2(tier, "numNonContractUnits", "contracts");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved) },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) },
@@ -3976,7 +3976,7 @@ public partial class krakenfutures : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintenanceMargin") },
                 { "maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMargin)) },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }
@@ -4175,7 +4175,7 @@ public partial class krakenfutures : Exchange
         //     }
         //
         List<object> leveragePreferences = this.safeList(response, "leveragePreferences", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
+        return new ccxt.Leverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
     }
 
     /**

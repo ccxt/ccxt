@@ -1277,7 +1277,7 @@ public partial class indodax : Exchange
             { "fee", 0 },
             { "percentage", false },
         };
-        return ccxt.BaseExchange.ToDepositWithdrawFee(this.assignDefaultDepositWithdrawFees(result, currency));
+        return new ccxt.DepositWithdrawFee(this.assignDefaultDepositWithdrawFees(result, currency));
     }
 
     /**
@@ -1597,7 +1597,7 @@ public partial class indodax : Exchange
         IDictionary<string, object> addresses = this.safeDict(data, "address", new Dictionary<string, object>() {});
         IDictionary<string, object> networks = this.safeDict(data, "network", new Dictionary<string, object>() {});
         List<object> addressKeys = new List<object>(addresses.Keys);
-        List<object> result = new List<object>() {};
+        List<ccxt.DepositAddress> result = new List<ccxt.DepositAddress>() {};
         for (int i = 0; i < addressKeys.Count; i++)
         {
             string? marketId = ((string)addressKeys[i]);
@@ -1643,17 +1643,17 @@ public partial class indodax : Exchange
                 object finalNetwork = network; // java req
                 if ((code != null))
                 {
-                    result.Add(new Dictionary<string, object>() {
+                    result.Add(new ccxt.DepositAddress(new Dictionary<string, object>() {
                         { "info", new Dictionary<string, object>() {} },
                         { "currency", code },
                         { "network", finalNetwork },
                         { "address", address },
                         { "tag", null },
-                    });
+                    }));
                 }
             }
         }
-        return ccxt.BaseExchange.ToDepositAddressList(result);
+        return result;
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

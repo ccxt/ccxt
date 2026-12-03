@@ -1432,13 +1432,13 @@ public partial class hyperliquid : Exchange
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string? marketSymbol = this.safeString(market, "symbol", "");
-        Dictionary<string, object> rates = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {marketSymbol}, parameters));
-        IDictionary<string, object> rate = this.safeDict(rates, (market.ContainsKey("symbol") ? market["symbol"] : null));
+        ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() {marketSymbol}, parameters);
+        ccxt.FundingRate? rate = (((market.ContainsKey("symbol") ? market["symbol"] : null)) is string _fk1430 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk1430, out var _fv1430) ? _fv1430 : default(ccxt.FundingRate?));
         if ((rate == null))
         {
             throw new BadSymbol (((this.id + " fetchFundingRate() could not find a funding rate for ") + symbol)) ;
         }
-        return ccxt.BaseExchange.ToFundingRate(rate);
+        return rate.Value;
     }
 
     /**
@@ -5023,10 +5023,10 @@ public partial class hyperliquid : Exchange
                 { "marginTiers", marginTiers },
             }), market);
         }
-        return ccxt.BaseExchange.ToLeverageTiers(tiers);
+        return new ccxt.LeverageTiers(tiers);
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -5041,7 +5041,7 @@ public partial class hyperliquid : Exchange
         //     }
         //
         List<object> marginTiers = this.safeList(info, "marginTiers", new List<object>() {});
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < marginTiers.Count; i++)
         {
             IDictionary<string, object> tier = this.safeDict(marginTiers, i, new Dictionary<string, object>() {});
@@ -5049,7 +5049,7 @@ public partial class hyperliquid : Exchange
             string? maxLeverage = this.safeString(tier, "maxLeverage");
             // the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
             string? maintenanceMarginRate = Precise.stringDiv("1", Precise.stringMul("2", maxLeverage));
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", (i + 1L) },
                 { "symbol", this.safeString(market, "symbol") },
                 { "currency", this.safeString(market, "settle") },
@@ -5058,7 +5058,7 @@ public partial class hyperliquid : Exchange
                 { "maintenanceMarginRate", this.parseNumber(maintenanceMarginRate) },
                 { "maxLeverage", this.parseNumber(maxLeverage) },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }
@@ -6071,7 +6071,7 @@ public partial class hyperliquid : Exchange
             request["dex"] = dexName;
         }
         List<object> swapMarkets = ccxt.BaseExchange.FromMarketInterfaceList(await this.FetchSwapMarkets(this.extend(request, parameters)));
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(swapMarkets, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(swapMarkets, symbolsNormalized));
     }
 
     /**
@@ -7019,7 +7019,7 @@ public partial class hyperliquid : Exchange
         //         "totalBorrowed": "60582.61869494"
         //     }
         //
-        return ccxt.BaseExchange.ToCrossBorrowRate(this.parseBorrowRate(this.extend(response, new Dictionary<string, object>() {             { "token", (currency.ContainsKey("id") ? currency["id"] : null) },         }), currency));
+        return new ccxt.CrossBorrowRate(this.parseBorrowRate(this.extend(response, new Dictionary<string, object>() {             { "token", (currency.ContainsKey("id") ? currency["id"] : null) },         }), currency));
     }
 
     /**
@@ -7137,8 +7137,8 @@ public partial class hyperliquid : Exchange
                 }));
             }
         }
-        List<object> parsed = this.parseBorrowInterests(interests);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(parsed,code, null, limit));
+        List<ccxt.BorrowInterest> parsed = this.parseBorrowInterests(interests);
+        return this.filterByCurrencySinceLimit(parsed,code, null, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)

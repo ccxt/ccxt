@@ -1686,7 +1686,7 @@ public partial class hashkey : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000);
         }
         Dictionary<string, object> market = this.market(symbol);
         string timeframeValue = this.safeString(this.timeframes, timeframeVar, timeframeVar);
@@ -1891,7 +1891,7 @@ public partial class hashkey : Exchange
         //         ...
         //     ]
         //
-        return ccxt.BaseExchange.ToLastPrices(this.parseLastPrices(response, symbolsNormalized));
+        return new ccxt.LastPrices(this.parseLastPrices(response, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseLastPrice(IDictionary<string, object> entry, IDictionary<string, object> market = null)
@@ -4421,10 +4421,10 @@ public partial class hashkey : Exchange
         // response is the same as in fetchMarkets()
         List<object> data = this.safeList(response, "contracts", new List<object>() {});
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -4506,12 +4506,12 @@ public partial class hashkey : Exchange
         List<object> riskLimits = this.safeList(info, "riskLimits", new List<object>() {});
         string? marketId = this.safeString(info, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < (riskLimits?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = ((IDictionary<string, object>)riskLimits[i]);
             string? initialMarginRate = this.safeString(tier, "initialMargin");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved) },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
@@ -4520,7 +4520,7 @@ public partial class hashkey : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintMargin") },
                 { "maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMarginRate)) },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }

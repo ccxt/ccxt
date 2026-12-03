@@ -1373,7 +1373,7 @@ public partial class polymarket : PredictionExchange
         //         }
         //     }
         //
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(response, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
@@ -1459,7 +1459,7 @@ public partial class polymarket : PredictionExchange
             }
             startIndex = this.sum(startIndex, chunkSize);
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -1601,7 +1601,7 @@ public partial class polymarket : PredictionExchange
         //
         Int64? timestamp = this.safeInteger(response, "timestamp");
         ccxt.OrderBook orderbook = this.parseOrderBook(response, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size");
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -1838,10 +1838,10 @@ public partial class polymarket : PredictionExchange
         //     [ { "market": "0x7976b8...92", "value": 4925662.470476 } ]
         //
         IDictionary<string, object> first = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionOpenInterest(this.parsePredictionOpenInterest(first, ((object)outcomeObj)));
+        return new ccxt.PredictionOpenInterest(this.parsePredictionOpenInterest(first, ((object)outcomeObj)));
     }
 
-    public override object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public override Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
         //
         //     { "market": "0x7976b8...92", "value": 4925662.470476 }
@@ -1860,7 +1860,7 @@ public partial class polymarket : PredictionExchange
         openInterest["outcomeId"] = this.safeString(market, "outcomeId");
         openInterest["market"] = this.safeString(market, "market");
         openInterest.Remove("symbol");
-        return ((object)openInterest);
+        return openInterest;
     }
 
     /**
@@ -1886,7 +1886,7 @@ public partial class polymarket : PredictionExchange
         //
         string? baseFeeBps = this.safeString(response, "base_fee");
         double? rate = ((baseFeeBps != null)) ? this.parseNumber(Precise.stringDiv(baseFeeBps, "10000")) : null;
-        return ccxt.BaseExchange.ToPredictionTradingFee(((object)new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "market", this.safeString(outcomeObj, "market") },             { "maker", rate },             { "taker", rate },             { "percentage", true },             { "tierBased", false },         }));
+        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "market", this.safeString(outcomeObj, "market") },             { "maker", rate },             { "taker", rate },             { "percentage", true },             { "tierBased", false },         });
     }
 
     /**
@@ -2162,9 +2162,9 @@ public partial class polymarket : PredictionExchange
         // then filter by the requested outcomes' token ids ourselves
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(positions));
+            return this.parsePredictionPositions(positions);
         }
-        List<object> parsed = this.parsePredictionPositions(positions);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedIds = new Dictionary<string, object>() {};
         if ((outcomes == null))
         {
@@ -2176,18 +2176,18 @@ public partial class polymarket : PredictionExchange
             string? outcomeId = this.safeString(outcomeObj, "outcomeId", "");
             wantedIds[(string)outcomeId] = true;
         }
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> info = this.safeDict(position, "info", new Dictionary<string, object>() {});
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
             string? assetId = this.safeString(info, "asset");
             if (((assetId != null)) && (((assetId != null) && wantedIds.ContainsKey(assetId))))
             {
                 result.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -3118,7 +3118,7 @@ public partial class polymarket : PredictionExchange
             };
             effectiveParams = this.extend(parameters, defaults);
         }
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, effectiveParams, queries));
+        return this.applyEventFetchParams(result, effectiveParams, queries);
     }
 
     /**
@@ -3153,7 +3153,7 @@ public partial class polymarket : PredictionExchange
         }
         Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, eventForParsing));
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     public virtual Dictionary<string, object> parseEvent(IDictionary<string, object> rawEvent)

@@ -702,7 +702,7 @@ public partial class limitless : PredictionExchange
         });
         Dictionary<string, object> eventVar = this.parseEvent(wrapped);
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
@@ -1122,7 +1122,7 @@ public partial class limitless : PredictionExchange
             { "market", response },
             { "book", (responses != null && 1 < responses.Count ? responses[1] : null) },
         };
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(tickerInput, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(tickerInput, outcomeObj));
     }
 
     /**
@@ -1393,7 +1393,7 @@ public partial class limitless : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -1557,7 +1557,7 @@ public partial class limitless : PredictionExchange
             { "datetime", null },
             { "nonce", null },
         };
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(orderbook, outcomeObj));
     }
 
     /**
@@ -2001,13 +2001,13 @@ public partial class limitless : PredictionExchange
         {
             await this.loadOutcome(outcome);
         }
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.FetchOrdersByIds(new List<object>() {id},outcome, parameters));
-        IDictionary<string, object> order = this.safeDict(orders, 0);
+        List<ccxt.PredictionOrder> orders = await this.FetchOrdersByIds(new List<object>() {id},outcome, parameters);
+        ccxt.PredictionOrder? order = (orders != null && orders.Count > 0) ? orders[0] : default(ccxt.PredictionOrder?);
         if ((order == null))
         {
             throw new OrderNotFound (((this.id + " fetchOrder() could not find order ") + id)) ;
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return order.Value;
     }
 
     /**
@@ -2853,7 +2853,7 @@ public partial class limitless : PredictionExchange
         if ((paginate == true))
         {
             Dictionary<string, object> paramsCursor = this.omit(paramsValue, "paginate");
-            return ccxt.BaseExchange.ToPredictionTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, outcome, since, limit, paramsCursor, "nextCursor", "cursor", null, maxLimit));
+            return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, outcome, since, limit, paramsCursor, "nextCursor", "cursor", null, maxLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         if ((limit != null))
@@ -3214,7 +3214,7 @@ public partial class limitless : PredictionExchange
         //     }
         //
         List<object> clob = this.safeList(response, "clob", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         List<object> labels = new List<object>() {"yes", "no"};
         for (int i = 0; i < clob.Count; i++)
         {
@@ -3224,11 +3224,11 @@ public partial class limitless : PredictionExchange
                 Dictionary<string, object> position = this.getPositionFromClobEntry(label, this.safeDict(clob, i, new Dictionary<string, object>() {}));
                 if ((position != null))
                 {
-                    result.Add(position);
+                    result.Add(new ccxt.PredictionPosition(position));
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     public virtual Dictionary<string, object> getPositionFromClobEntry(string? label, IDictionary<string, object> entry)
@@ -3453,7 +3453,7 @@ public partial class limitless : PredictionExchange
             { "searchIn", "both" },
         }, parameters);
         Dictionary<string, object> postParams = this.omit(searchParams, new List<object>() {"tags"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, queries));
+        return this.applyEventFetchParams(result, postParams, queries);
     }
 
     /**

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLedger(BaseExchange exchange, object skippedProperties, object code)
+    async static public Task<object> testFetchLedger(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLedger";
         object items = await invokeExchangeDynamically(exchange, "fetchLedger", code);

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTickers(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchTickers(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
         // is impractical and the "every active market has a ticker" check doesn't apply — test
@@ -24,7 +24,7 @@ public partial class testMainClass : BaseTest
         fetchTickersAmountsTest(exchange, skippedProperties, (results != null && 0 < results.Count ? results[0] : null));
         return results;
     }
-    async static public Task<object> fetchTickersHelperTest(BaseExchange exchange, object skippedProperties, IList<object> argSymbols, object argParams = null)
+    async static public Task<object> fetchTickersHelperTest(BaseExchange exchange, IDictionary<string, object> skippedProperties, IList<object> argSymbols, object argParams = null)
     {
         argParams ??= new Dictionary<string, object>();
         string method = "fetchTickers";
@@ -58,30 +58,30 @@ public partial class testMainClass : BaseTest
         }
         return response;
     }
-    public static void fetchTickersAmountsTest(BaseExchange exchange, object skippedProperties, object tickers)
+    public static void fetchTickersAmountsTest(BaseExchange exchange, IDictionary<string, object> skippedProperties, object tickers)
     {
         Dictionary<string, object> tickersDict = exchange.extend(tickers, new Dictionary<string, object>() {});
         List<object> tickersValues = new List<object>(((IDictionary<string,object>)tickersDict).Values);
-        if (!(inOp(skippedProperties, "checkActiveSymbols")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("checkActiveSymbols"))))
         {
             //
             // ensure all "active" symbols have tickers
             //
-            object nonInactiveMarkets = testSharedMethods.getActiveMarkets(exchange);
-            int notInactiveSymbolsLength = getArrayLength(nonInactiveMarkets);
+            List<object> nonInactiveMarkets = testSharedMethods.getActiveMarkets(exchange);
+            int notInactiveSymbolsLength = (nonInactiveMarkets?.Count ?? 0);
             int obtainedTickersLength = tickersValues.Count;
             double minRatio = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-            assert(isGreaterThanOrEqual(obtainedTickersLength, multiply(notInactiveSymbolsLength, minRatio)), add(add(add(add(add(add(add(exchange.id, " "), "fetchTickers"), " must return tickers for all active markets. but returned: "), ((object)obtainedTickersLength).ToString()), " tickers, "), ((object)notInactiveSymbolsLength).ToString()), " active markets"));
+            assert((obtainedTickersLength >= (notInactiveSymbolsLength * minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + ((object)obtainedTickersLength).ToString()) + " tickers, ") + ((object)notInactiveSymbolsLength).ToString()) + " active markets"));
             //
             // ensure tickers length is less than markets length
             //
-            object allMarkets = exchange.markets;
+            IDictionary<string, object> allMarkets = exchange.markets;
             if ((allMarkets == null))
             {
                 return;
             }
             int allMarketsLength = (new List<object>(((IDictionary<string,object>)allMarkets).Keys)).Count;
-            assert(obtainedTickersLength <= allMarketsLength, add(add(add(add(add(add(add(exchange.id, " "), "fetchTickers"), " must return <= than all markets, but returned: "), ((object)obtainedTickersLength).ToString()), " tickers, "), ((object)allMarketsLength).ToString()), " markets"));
+            assert(obtainedTickersLength <= allMarketsLength, (((((((exchange.id + " ") + "fetchTickers") + " must return <= than all markets, but returned: ") + ((object)obtainedTickersLength).ToString()) + " tickers, ") + ((object)allMarketsLength).ToString()) + " markets"));
         }
     }
 

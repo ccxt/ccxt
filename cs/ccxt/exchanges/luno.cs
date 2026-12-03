@@ -1847,7 +1847,7 @@ public partial class luno : Exchange
             { "fee", this.safeNumber(response, "fee") },
             { "percentage", false },
         };
-        return ccxt.BaseExchange.ToDepositWithdrawFee(this.assignDefaultDepositWithdrawFees(result, currency));
+        return new ccxt.DepositWithdrawFee(this.assignDefaultDepositWithdrawFees(result, currency));
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

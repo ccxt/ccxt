@@ -1674,7 +1674,7 @@ public partial class woofipro : Exchange
             }, row);
             result.Add(this.parseOpenInterest(interest));
         }
-        return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
@@ -3611,7 +3611,7 @@ public partial class woofipro : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToMarginModes(this.parseMarginModes(rows, symbolsNormalized, "symbol"));
+        return new ccxt.MarginModes(this.parseMarginModes(rows, symbolsNormalized, "symbol"));
     }
 
     /**
@@ -3632,13 +3632,13 @@ public partial class woofipro : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string? marketSymbol = this.safeString(market, "symbol", "");
-        Dictionary<string, object> marginModes = ccxt.BaseExchange.FromMarginModes(await this.FetchMarginModes(new List<object>() {marketSymbol}, parameters));
-        IDictionary<string, object> marginMode = this.safeDict(marginModes, (market.ContainsKey("symbol") ? market["symbol"] : null));
+        ccxt.MarginModes marginModes = await this.FetchMarginModes(new List<object>() {marketSymbol}, parameters);
+        ccxt.MarginMode? marginMode = (marginModes.marginModes != null && market.ContainsKey("symbol") && market["symbol"] is string marginModeKey && marginModes.marginModes.ContainsKey(marginModeKey)) ? marginModes.marginModes[marginModeKey] : default(ccxt.MarginMode?);
         if ((marginMode == null))
         {
             throw new BadSymbol ((string)((this.id + " fetchMarginMode() did not return a margin mode for ") + ((market.ContainsKey("symbol") ? market["symbol"] : null)))) ;
         }
-        return ccxt.BaseExchange.ToMarginMode(marginMode);
+        return marginMode.Value;
     }
 
     /**

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testMarket(BaseExchange exchange, object skippedProperties, object method, object market)
+    public static void testMarket(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object market)
     {
         if ((market == null))
         {
@@ -125,7 +125,7 @@ public partial class testMainClass : BaseTest
         {
             testSharedMethods.assertSymbol(exchange, skippedProperties, method, market, "symbol");
         }
-        object logText = testSharedMethods.logTemplate(exchange, method, market);
+        string logText = testSharedMethods.logTemplate(exchange, method, market);
         // check taker/maker
         // todo: check not all to be within 0-1.0
         testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "taker", "-100");
@@ -201,11 +201,11 @@ public partial class testMainClass : BaseTest
                 assert((linear != inverse), ("linear and inverse must not be the same" + (logText)));
             }
             // contract size should be defined
-            assert(((inOp(skippedProperties, "contractSize")) || (contractSize != null)), ("\"contractSize\" must be defined when \"contract\" is true" + (logText)));
+            assert((((skippedProperties != null && skippedProperties.ContainsKey("contractSize"))) || (contractSize != null)), ("\"contractSize\" must be defined when \"contract\" is true" + (logText)));
             // contract size should be above zero
-            assert((inOp(skippedProperties, "contractSize")) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + (logText)));
+            assert(((skippedProperties != null && skippedProperties.ContainsKey("contractSize"))) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + (logText)));
             // settle should be defined
-            assert((inOp(skippedProperties, "settle")) || (!(getValue(market, "settle") == null) && !(getValue(market, "settleId") == null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + (logText)));
+            assert(((skippedProperties != null && skippedProperties.ContainsKey("settle"))) || (!(getValue(market, "settle") == null) && !(getValue(market, "settleId") == null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + (logText)));
         } else if ((contract != true))
         {
             // linear & inverse needs to be undefined
@@ -239,10 +239,10 @@ public partial class testMainClass : BaseTest
             if ((option == true))
             {
                 // strike should be defined
-                assert(((inOp(skippedProperties, "strike")) || !(getValue(market, "strike") == null)), ("\"strike\" must be defined when \"option\" is true" + (logText)));
+                assert((((skippedProperties != null && skippedProperties.ContainsKey("strike"))) || !(getValue(market, "strike") == null)), ("\"strike\" must be defined when \"option\" is true" + (logText)));
                 testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "strike", "0");
                 // optionType should be defined
-                assert(((inOp(skippedProperties, "optionType")) || !(getValue(market, "optionType") == null)), ("\"optionType\" must be defined when \"option\" is true" + (logText)));
+                assert((((skippedProperties != null && skippedProperties.ContainsKey("optionType"))) || !(getValue(market, "optionType") == null)), ("\"optionType\" must be defined when \"option\" is true" + (logText)));
                 testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "optionType", new List<object>() {"put", "call"});
             } else
             {
@@ -271,7 +271,7 @@ public partial class testMainClass : BaseTest
             {
                 continue;
             }
-            if (!(inOp(skippedProperties, "precision")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("precision"))))
             {
                 testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, getValue(market, "precision"), priceOrAmountKey);
             }
@@ -289,7 +289,7 @@ public partial class testMainClass : BaseTest
             {
                 continue;
             } // check limits
-            if (!(inOp(skippedProperties, "limits")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("limits"))))
             {
                 // min >= 0
                 testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, limitEntry, "min", "0");
@@ -314,7 +314,7 @@ public partial class testMainClass : BaseTest
         // check ts
         testSharedMethods.assertTimestamp(exchange, skippedProperties, method, market, null, "created");
         // margin modes
-        if (!(inOp(skippedProperties, "marginModes")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("marginModes"))))
         {
             IDictionary<string, object> marginModes = exchange.safeDict(market, "marginModes", new Dictionary<string, object>() {}); // in future, remove safeDict
             assert(marginModes.ContainsKey("cross"), ("marginModes should have \"cross\" key" + (logText)));

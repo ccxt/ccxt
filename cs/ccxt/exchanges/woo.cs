@@ -5000,7 +5000,7 @@ public partial class woo : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "tradeVos", new List<object>() {});
-        return ccxt.BaseExchange.ToConversionList(this.parseConversions(rows,code, "sellAsset", "buyAsset", since, limit));
+        return this.parseConversions(rows,code, "sellAsset", "buyAsset", since, limit);
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -5127,7 +5127,7 @@ public partial class woo : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToCurrencies(result);
+        return new ccxt.Currencies(result);
     }
 
     /**
@@ -5191,7 +5191,7 @@ public partial class woo : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> positions = this.safeList(result, "positions", new List<object>() {});
-        return ccxt.BaseExchange.ToADLList(this.parseADLRanks(positions, symbolsNormalized));
+        return this.parseADLRanks(positions, symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseADLRank(IDictionary<string, object> info, IDictionary<string, object> market = null)

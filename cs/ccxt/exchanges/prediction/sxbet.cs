@@ -575,7 +575,7 @@ public partial class sxbet : PredictionExchange
         this.populateOutcomes();
         this.setEvents(result);
         Dictionary<string, object> postParams = this.omit(parameters, new List<object>() {"leagueId", "sportId", "query", "queries", "tags"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, new List<object>() {}));
+        return this.applyEventFetchParams(result, postParams, new List<object>() {});
     }
 
     /**
@@ -604,7 +604,7 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> eventVar = this.parseEvent(id, rawMarkets);
         this.indexEventOutcomes(eventVar);
         this.setEvents(new List<object>() {eventVar});
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
@@ -1838,7 +1838,7 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPrivateGetPositionsV3(this.extend(request, rest));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawPositions = this.safeList(data, "positions", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         int rawPositionsLength = rawPositions.Count;
         for (int i = 0; i < rawPositionsLength; i++)
         {
@@ -1851,9 +1851,9 @@ public partial class sxbet : PredictionExchange
                     continue;
                 }
             }
-            result.Add(this.parseSxbetV3Position(raw));
+            result.Add(new ccxt.PredictionPosition(this.parseSxbetV3Position(raw)));
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -1864,7 +1864,7 @@ public partial class sxbet : PredictionExchange
      * @param {object} raw the raw position row
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public virtual object parseSxbetV3Position(object raw)
+    public virtual Dictionary<string, object> parseSxbetV3Position(object raw)
     {
         //
         //     {
@@ -1957,17 +1957,17 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPrivateGetTradesV3(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rawTrades = this.safeList(data, "trades", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};
         int rawTradesLength = rawTrades.Count;
         for (int i = 0; i < rawTradesLength; i++)
         {
-            Dictionary<string, object> settlement = this.parseSettlement(this.safeDict(rawTrades, i, new Dictionary<string, object>() {}));
-            if (((wantedOutcomeId == null)) || ((this.safeString(settlement, "outcomeId") == wantedOutcomeId)))
+            ccxt.PredictionSettlement settlement = new ccxt.PredictionSettlement(this.parseSettlement(this.safeDict(rawTrades, i, new Dictionary<string, object>() {})));
+            if (((wantedOutcomeId == null)) || ((settlement.outcomeId == wantedOutcomeId)))
             {
                 result.Add(settlement);
             }
         }
-        return ccxt.BaseExchange.ToPredictionSettlementList(result);
+        return result;
     }
 
     /**
@@ -2089,7 +2089,7 @@ public partial class sxbet : PredictionExchange
         // route needs an apiKey, so it only pays off for the multi-market path
         IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
         Dictionary<string, object> raw = this.parseSxbetSnapshotBestOdds(snapshot);
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
     }
 
     /**
@@ -2186,7 +2186,7 @@ public partial class sxbet : PredictionExchange
                 IDictionary<string, object> snapshot = await this.fetchSxbetBookSnapshot(marketHash);
                 rowsByHash[(string)marketHash] = this.parseSxbetSnapshotBestOdds(snapshot);
             }
-            return ccxt.BaseExchange.ToPredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
+            return new ccxt.PredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
         }
         Int64? chunkSize = this.safeInteger(this.options, "bestOddsBatchSize", 100);
         Int64? chunkCount = this.parseToInt(((double)this.sum(hashesLength, (chunkSize - 1)) / chunkSize));
@@ -2215,7 +2215,7 @@ public partial class sxbet : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
+        return new ccxt.PredictionTickers(this.parseSxbetTickersByHash(outcomesList, rowsByHash));
     }
 
     /**
@@ -2227,7 +2227,7 @@ public partial class sxbet : PredictionExchange
      * @param {object} rowsByHash best-odds rows indexed by market hash
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    public virtual object parseSxbetTickersByHash(IList<object> outcomesList, IDictionary<string, object> rowsByHash)
+    public virtual Dictionary<string, object> parseSxbetTickersByHash(IList<object> outcomesList, IDictionary<string, object> rowsByHash)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         int outcomesLength = (outcomesList?.Count ?? 0);
@@ -2247,7 +2247,7 @@ public partial class sxbet : PredictionExchange
                 result[(string)sym] = ticker;
             }
         }
-        return ((object)result);
+        return result;
     }
 
     /**
@@ -2365,7 +2365,7 @@ public partial class sxbet : PredictionExchange
             }
         }
         Int64 timestamp = this.milliseconds();
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(new Dictionary<string, object>() {             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "bids", sortedBids },             { "asks", sortedAsks },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "nonce", null },         }, outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(new Dictionary<string, object>() {             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "bids", sortedBids },             { "asks", sortedAsks },             { "timestamp", timestamp },             { "datetime", this.iso8601(timestamp) },             { "nonce", null },         }, outcomeObj));
     }
 
     /**

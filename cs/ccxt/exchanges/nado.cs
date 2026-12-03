@@ -2342,7 +2342,7 @@ public partial class nado : Exchange
             string? ticker = ((string)tickers[i]);
             interests.Add(this.safeDict(response, ticker, new Dictionary<string, object>() {}));
         }
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(interests, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(interests, symbolsNormalized));
     }
 
     /**

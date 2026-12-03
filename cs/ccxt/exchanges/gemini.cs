@@ -666,7 +666,7 @@ public partial class gemini : Exchange
         object data = await this.fetchWebEndpoint("fetchCurrencies", this.webExchangeGet, true, "=\"currencyData\">", "</script>");
         if ((data == null))
         {
-            return ccxt.BaseExchange.ToCurrencies(new Dictionary<string, object>() {});
+            return new ccxt.Currencies(new Dictionary<string, object>() {});
         }
         //
         //    {
@@ -690,7 +690,7 @@ public partial class gemini : Exchange
         //
         this.options["tradingPairs"] = this.safeList(data, "tradingPairs");
         List<object> currenciesArray = this.safeList(data, "currencies", new List<object>() {});
-        return ccxt.BaseExchange.ToCurrencies(this.parseCurrencies(currenciesArray));
+        return new ccxt.Currencies(this.parseCurrencies(currenciesArray));
     }
 
     public override Dictionary<string, object> parseCurrency(object rawCurrency)
@@ -2378,9 +2378,9 @@ public partial class gemini : Exchange
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> indexedByNetwork = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, parameters));
+        ccxt.DepositAddresses indexedByNetwork = await this.FetchDepositAddressesByNetwork(code, parameters);
         string? networkCode = this.handleNetworkCodeAndParams(parameters).Item1;
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(indexedByNetwork, networkCode));
+        return ((networkCode) is string _dk2377 && indexedByNetwork.depositAddresses != null && indexedByNetwork.depositAddresses.TryGetValue(_dk2377, out var _dv2377) ? _dv2377 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -2420,7 +2420,7 @@ public partial class gemini : Exchange
         }));
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(results, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(results, "network"));
     }
 
     public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)

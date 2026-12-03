@@ -1870,7 +1870,7 @@ public partial class xt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -5479,7 +5479,7 @@ public partial class xt : Exchange
         //
         List<object> data = this.safeList(response, "result", new List<object>() {});
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
     public override Dictionary<string, object> parseLeverageTiers(IList<object> response, IList<object> symbols = null, string marketIdKey = null)
@@ -5576,10 +5576,10 @@ public partial class xt : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
+        return this.parseMarketLeverageTiers(data, market);
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -5598,7 +5598,7 @@ public partial class xt : Exchange
         //         ]
         //     }
         //
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         List<object> brackets = this.safeList(info, "leverageBrackets", new List<object>() {});
         for (Int64 i = 0; i < brackets.Count; i++)
         {
@@ -5606,7 +5606,7 @@ public partial class xt : Exchange
             string? marketId = this.safeString(info, "symbol");
             Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market), "_", "contract");
             double? minNotional = this.safeNumber(this.safeDict(brackets, (i - 1)), "maxNominalValue", 0);
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.safeInteger(tier, "bracket") },
                 { "symbol", this.safeSymbol(marketId, marketResolved, "_", "contract") },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
@@ -5615,7 +5615,7 @@ public partial class xt : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintMarginRate") },
                 { "maxLeverage", this.safeNumber(tier, "maxLeverage") },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }
@@ -5648,7 +5648,7 @@ public partial class xt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallCursor("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "id", "id", 1, 200));
+            return await this.fetchPaginatedCallCursor("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "id", "id", 1, 200);
         }
         Dictionary<string, object> market = this.market(symbol);
         if (!(this.safeBool(market, "swap", false) == true))

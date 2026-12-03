@@ -2202,7 +2202,7 @@ public partial class mexc : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit);
         }
         IDictionary<string, object> options = this.safeDict(this.options, "timeframes", new Dictionary<string, object>() {});
         IDictionary<string, object> timeframes = this.safeDict(options, (market.ContainsKey("type") ? market["type"] : null), new Dictionary<string, object>() {});
@@ -5342,10 +5342,10 @@ public partial class mexc : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data");
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "symbol"));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -5393,11 +5393,11 @@ public partial class mexc : Exchange
         string? riskIncrMmr = this.safeString(info, "riskIncrMmr");
         string? riskIncrImr = this.safeString(info, "riskIncrImr");
         string floor = "0";
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         string? quoteId = this.safeString(info, "quoteCoin");
         if (riskIncrVol == "0")
         {
-            return new List<object>() {new Dictionary<string, object>() {
+            return new List<ccxt.LeverageTier>() {new ccxt.LeverageTier(new Dictionary<string, object>() {
     { "tier", 0 },
     { "symbol", this.safeSymbol(marketId, market, null, "contract") },
     { "currency", this.safeCurrencyCode(quoteId) },
@@ -5406,13 +5406,13 @@ public partial class mexc : Exchange
     { "maintenanceMarginRate", null },
     { "maxLeverage", this.safeNumber(info, "maxLeverage") },
     { "info", info },
-}};
+})};
         }
         while (Precise.stringLt(floor, maxVol))
         {
             string? cap = Precise.stringAdd(floor, riskIncrVol);
             double? maxLev = this.parseNumber(Precise.stringDiv("1", initialMarginRate));
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.parseNumber(Precise.stringDiv(cap, riskIncrVol)) },
                 { "symbol", this.safeSymbol(marketId, market, null, "contract") },
                 { "currency", this.safeCurrencyCode(quoteId) },
@@ -5421,7 +5421,7 @@ public partial class mexc : Exchange
                 { "maintenanceMarginRate", this.parseNumber(maintenanceMarginRate) },
                 { "maxLeverage", maxLev },
                 { "info", info },
-            });
+            }));
             initialMarginRate = Precise.stringAdd(initialMarginRate, riskIncrImr);
             maintenanceMarginRate = Precise.stringAdd(maintenanceMarginRate, riskIncrMmr);
             floor = cap;
@@ -5509,7 +5509,7 @@ public partial class mexc : Exchange
         //    ]
         //
         List<object> addressStructures = ((List<object>)this.parseDepositAddresses(response, null, false));
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(addressStructures, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(addressStructures, "network"));
     }
 
     /**
@@ -5580,7 +5580,7 @@ public partial class mexc : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         string? network = this.safeString(parameters, "network");
-        Dictionary<string, object> addressStructures = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, parameters));
+        ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, parameters);
         string? key = null;
         if ((network != null))
         {
@@ -5594,15 +5594,15 @@ public partial class mexc : Exchange
                 key = defaultNetworkForCurrency;
             } else
             {
-                List<object> keys = new List<object>(addressStructures.Keys);
+                List<object> keys = (addressStructures.depositAddresses != null ? new List<object>(addressStructures.depositAddresses.Keys) : new List<object>());
                 key = this.safeString(keys, 0);
             }
         }
-        if (((key == null)) || ((this.safeDict(addressStructures, key) == null)))
+        if (((key == null)) || !((addressStructures.depositAddresses != null && key != null && addressStructures.depositAddresses.ContainsKey(key))))
         {
             throw new InvalidAddress ((((((this.id + " fetchDepositAddress() cannot find a deposit address for ") + code) + ", and network") + network) + "consider creating one using .createDepositAddress() method or in MEXC website")) ;
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, key));
+        return ((key) is string _dk5599 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5599, out var _dv5599) ? _dv5599 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -6549,7 +6549,7 @@ public partial class mexc : Exchange
         //     }
         //
         Int64? positionMode = this.safeInteger(response, "data");
-        return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", ((positionMode == 1)) },         });
+        return new ccxt.PositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", ((positionMode == 1)) },         });
     }
 
     /**

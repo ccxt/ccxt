@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testOrder(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol, object now)
+    public static void testOrder(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now)
     {
         // prediction-market orders are keyed by an outcome handle, not a `symbol`
         if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
@@ -57,7 +57,7 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "remaining"));
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "filled"));
-        if (!(inOp(skippedProperties, "trades")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("trades"))))
         {
             Dictionary<string, object> skippedNew = exchange.deepExtend(skippedProperties, new Dictionary<string, object>() {
                 { "timestamp", true },

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testSignIn(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testSignIn(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "signIn";
         if (!(getValue(exchange.has, method) == null) && !(getValue(exchange.has, method) is false))

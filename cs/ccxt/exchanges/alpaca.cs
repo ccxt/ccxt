@@ -2205,8 +2205,8 @@ public partial class alpaca : Exchange
     public async override Task<List<ccxt.Transaction>> FetchDepositsWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> transactions = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsHelper("BOTH", code, since, limit, parameters));
-        return ccxt.BaseExchange.ToTransactionList(transactions);
+        List<ccxt.Transaction> transactions = await this.FetchTransactionsHelper("BOTH", code, since, limit, parameters);
+        return transactions;
     }
 
     /**
@@ -2223,8 +2223,8 @@ public partial class alpaca : Exchange
     public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> transactions = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsHelper("INCOMING", code, since, limit, parameters));
-        return ccxt.BaseExchange.ToTransactionList(transactions);
+        List<ccxt.Transaction> transactions = await this.FetchTransactionsHelper("INCOMING", code, since, limit, parameters);
+        return transactions;
     }
 
     /**
@@ -2241,8 +2241,8 @@ public partial class alpaca : Exchange
     public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> transactions = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsHelper("OUTGOING", code, since, limit, parameters));
-        return ccxt.BaseExchange.ToTransactionList(transactions);
+        List<ccxt.Transaction> transactions = await this.FetchTransactionsHelper("OUTGOING", code, since, limit, parameters);
+        return transactions;
     }
 
     public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)

@@ -1455,7 +1455,7 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1552,7 +1552,7 @@ public partial class grvt : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -2934,7 +2934,7 @@ public partial class grvt : Exchange
         //            },
         //
         List<object> results = this.safeList(response, "results", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(results, symbols));
+        return new ccxt.Leverages(this.parseLeverages(results, symbols));
     }
 
     /**
@@ -3030,7 +3030,7 @@ public partial class grvt : Exchange
         //            },
         //
         List<object> results = this.safeList(response, "results", new List<object>() {});
-        return ccxt.BaseExchange.ToMarginModes(this.parseLeverages(results, symbols));
+        return new ccxt.MarginModes(this.parseLeverages(results, symbols));
     }
 
     public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)

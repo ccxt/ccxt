@@ -1631,11 +1631,11 @@ public partial class foxbit : Exchange
     public async override Task<List<ccxt.Transaction>> FetchTransactions(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> withdrawals = ccxt.BaseExchange.FromTransactionList(await this.FetchWithdrawals(code, since, limit, parameters));
-        List<object> deposits = ccxt.BaseExchange.FromTransactionList(await this.FetchDeposits(code, since, limit, parameters));
-        List<object> allTransactions = this.arrayConcat(withdrawals, deposits);
-        List<object> result = this.sortBy(allTransactions, "timestamp");
-        return ccxt.BaseExchange.ToTransactionList(result);
+        List<ccxt.Transaction> withdrawals = await this.FetchWithdrawals(code, since, limit, parameters);
+        List<ccxt.Transaction> deposits = await this.FetchDeposits(code, since, limit, parameters);
+        List<ccxt.Transaction> allTransactions = this.arrayConcat(withdrawals, deposits);
+        List<ccxt.Transaction> result = this.sortBy(allTransactions, "timestamp");
+        return result;
     }
 
     /**

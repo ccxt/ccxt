@@ -1293,7 +1293,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " fetchIsolatedBorrowRates() is not supported yet")) ;
     }
 
-    public virtual List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public virtual List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         throw new NotSupported ((this.id + " parseMarketLeverageTiers() is not supported yet")) ;
     }
@@ -4425,16 +4425,16 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseADLRank() is not supported yet")) ;
     }
 
-    public virtual object parseADLRanks(IList<object> ranks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.ADL> parseADLRanks(IList<object> ranks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         IList<object> ranksArray = ranks;
-        List<object> result = new List<object>() {};
+        List<ccxt.ADL> result = new List<ccxt.ADL>() {};
         for (int i = 0; i < (ranksArray?.Count ?? 0); i++)
         {
             Dictionary<string, object> rank = this.extend(this.parseADLRank(this.extend(new Dictionary<string, object>() {}, ranksArray[i])), parameters);
-            result.Add(rank);
+            result.Add(new ccxt.ADL(rank));
         }
         return this.filterByArrayPositions(result, "symbol", symbolsNormalized);
     }
@@ -5900,15 +5900,15 @@ public partial class BaseExchange
         {
             string? network = this.safeString(parameters, "network");
             Dictionary<string, object> paramsOmitted = this.omit(parameters, "network");
-            Dictionary<string, object> addressStructures = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, paramsOmitted));
+            ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
             if ((network != null))
             {
-                return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, network));
+                return ((network) is string _dk5898 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5898, out var _dv5898) ? _dv5898 : default(ccxt.DepositAddress));
             } else
             {
-                List<object> keys = new List<object>(addressStructures.Keys);
+                List<object> keys = (addressStructures.depositAddresses != null ? new List<object>(addressStructures.depositAddresses.Keys) : new List<object>());
                 string? key = ((string)(keys != null && 0 < keys.Count ? keys[0] : null));
-                return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, key));
+                return ((key) is string _dk5903 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5903, out var _dv5903) ? _dv5903 : default(ccxt.DepositAddress));
             }
         } else
         {
@@ -6334,7 +6334,7 @@ public partial class BaseExchange
         return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
     }
 
-    public virtual object parseLastPrices(object pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> parseLastPrices(object pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         //
         // the value of tickers is either a dict or a list
@@ -6363,7 +6363,7 @@ public partial class BaseExchange
         return this.parseLastPricesDict(pricesData, symbols, parameters);
     }
 
-    public virtual object parseLastPricesList(IList<object> pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> parseLastPricesList(IList<object> pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> results = new List<object>() {};
@@ -6374,7 +6374,7 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols), false), "symbol");
     }
 
-    public virtual object parseLastPricesDict(object pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> parseLastPricesDict(object pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> results = new List<object>() {};
@@ -6499,7 +6499,7 @@ public partial class BaseExchange
         return this.filterByCurrencySinceLimit(sorted,code, since, limit);
     }
 
-    public virtual object parseIsolatedBorrowRates(IList<object> info)
+    public virtual Dictionary<string, object> parseIsolatedBorrowRates(IList<object> info)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < (info?.Count ?? 0); i++)
@@ -6509,7 +6509,7 @@ public partial class BaseExchange
             string? symbol = this.safeString(borrowRate, "symbol");
             result[(string)symbol] = borrowRate;
         }
-        return ((object)result);
+        return result;
     }
 
     public virtual IList<object> parseFundingRateHistories(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
@@ -6555,14 +6555,14 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseLongShortRatio() is not supported yet")) ;
     }
 
-    public virtual object parseLongShortRatioHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
+    public virtual List<ccxt.LongShortRatio> parseLongShortRatioHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
-        List<object> rates = new List<object>() {};
+        List<ccxt.LongShortRatio> rates = new List<ccxt.LongShortRatio>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            rates.Add(this.parseLongShortRatio(this.extend(new Dictionary<string, object>() {}, response[i]), market));
+            rates.Add(new ccxt.LongShortRatio(this.parseLongShortRatio(this.extend(new Dictionary<string, object>() {}, response[i]), market)));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
+        List<ccxt.LongShortRatio> sorted = this.sortBy(rates, "timestamp");
         string? symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
@@ -6795,14 +6795,14 @@ public partial class BaseExchange
             {
                 throw new BadSymbol ((this.id + " fetchFundingRate() supports contract markets only")) ;
             }
-            Dictionary<string, object> rates = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters));
-            IDictionary<string, object> rate = this.safeDict(rates, symbolResolved);
+            ccxt.FundingRates rates = await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters);
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6791 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6791, out var _fv6791) ? _fv6791 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingRate () returned no data for ") + symbolResolved)) ;
             } else
             {
-                return ccxt.BaseExchange.ToFundingRate(rate);
+                return rate.Value;
             }
         } else
         {
@@ -6822,14 +6822,14 @@ public partial class BaseExchange
             {
                 throw new BadSymbol ((this.id + " fetchFundingInterval() supports contract markets only")) ;
             }
-            Dictionary<string, object> rates = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingIntervals(new List<object>() {symbolResolved}, parameters));
-            IDictionary<string, object> rate = this.safeDict(rates, symbolResolved);
+            ccxt.FundingRates rates = await this.FetchFundingIntervals(new List<object>() {symbolResolved}, parameters);
+            ccxt.FundingRate? rate = ((symbolResolved) is string _fk6818 && rates.fundingRates != null && rates.fundingRates.TryGetValue(_fk6818, out var _fv6818) ? _fv6818 : default(ccxt.FundingRate?));
             if ((rate == null))
             {
                 throw new NullResponse (((this.id + " fetchFundingInterval() returned no data for ") + symbolResolved)) ;
             } else
             {
-                return ccxt.BaseExchange.ToFundingRate(rate);
+                return rate.Value;
             }
         } else
         {
@@ -7211,14 +7211,14 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(objects,key, values, false), key);
     }
 
-    public virtual object filterByArrayADLRanks(object objects, string key, object values = null)
+    public virtual List<ccxt.ADL> filterByArrayADLRanks(IList<ccxt.ADL> objects, string key, object values = null)
     {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
          */
-        return this.filterByArray(objects,key, values, false);
+        return this.filterByArrayPositions(objects, key, values);
     }
 
     public virtual Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> createOHLCVObject(string? symbol, string timeframe, IList<object> data)
@@ -7957,11 +7957,11 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseLeverage () is not supported yet")) ;
     }
 
-    public virtual object parseConversions(IList<object> conversions, string code = null, object fromCurrencyKey = null, object toCurrencyKey = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.Conversion> parseConversions(IList<object> conversions, string code = null, object fromCurrencyKey = null, object toCurrencyKey = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> conversionsArray = conversions;
-        List<object> result = new List<object>() {};
+        List<ccxt.Conversion> result = new List<ccxt.Conversion>() {};
         IDictionary<string, object> fromCurrency = null;
         IDictionary<string, object> toCurrency = null;
         for (int i = 0; i < (conversionsArray?.Count ?? 0); i++)
@@ -7978,9 +7978,9 @@ public partial class BaseExchange
                 toCurrency = this.safeCurrency(toId);
             }
             Dictionary<string, object> conversion = this.extend(this.parseConversion(((IDictionary<string, object>)entry), fromCurrency, toCurrency), parameters);
-            result.Add(conversion);
+            result.Add(new ccxt.Conversion(conversion));
         }
-        List<object> sorted = this.sortBy(result, "timestamp");
+        List<ccxt.Conversion> sorted = this.sortBy(result, "timestamp");
         if ((code == null))
         {
             return this.filterBySinceLimit(sorted, since, limit);
@@ -7991,9 +7991,9 @@ public partial class BaseExchange
             throw new ExchangeError ((this.id + " parseConversions() could not resolve currency")) ;
         }
         string? currencyCode = this.safeString(currency, "code");
-        List<object> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
-        List<object> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
-        List<object> both = this.arrayConcat(fromConversion, toConversion);
+        List<ccxt.Conversion> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
+        List<ccxt.Conversion> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
+        List<ccxt.Conversion> both = this.arrayConcat(fromConversion, toConversion);
         return this.filterBySinceLimit(both, since, limit);
     }
 
@@ -8127,9 +8127,9 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseMarginModification() is not supported yet")) ;
     }
 
-    public virtual List<object> parseMarginModifications(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null)
+    public virtual List<ccxt.MarginModification> parseMarginModifications(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null)
     {
-        List<object> marginModifications = new List<object>() {};
+        List<ccxt.MarginModification> marginModifications = new List<ccxt.MarginModification>() {};
         if ((response == null))
         {
             return marginModifications;
@@ -8140,7 +8140,7 @@ public partial class BaseExchange
             Dictionary<string, object> market = this.safeMarket(marketId, null, null,((string)marketType));
             if (((symbols == null)) || this.inArray((market.ContainsKey("symbol") ? market["symbol"] : null), symbols))
             {
-                marginModifications.Add(this.parseMarginModification(this.safeDict(response, i, new Dictionary<string, object>() {}), market));
+                marginModifications.Add(new ccxt.MarginModification(this.parseMarginModification(this.safeDict(response, i, new Dictionary<string, object>() {}), market)));
             }
         }
         return marginModifications;

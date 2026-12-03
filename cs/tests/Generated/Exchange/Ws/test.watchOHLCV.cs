@@ -8,27 +8,27 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOHLCV(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOHLCV(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchOHLCV";
         Int64 now = exchange.milliseconds();
         Int64 ends = (now + 15000);
         List<object> timeframeKeys = new List<object>(((IDictionary<string,object>)exchange.timeframes).Keys);
-        assert(timeframeKeys.Count > 0, add(add(add(exchange.id, " "), method), " - no timeframes found"));
+        assert(timeframeKeys.Count > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
         if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
         {
             chosenTimeframeKey = (timeframeKeys != null && 0 < timeframeKeys.Count ? timeframeKeys[0] : null);
         }
-        int limit = 10;
+        Int64 limit = 10;
         int duration = exchange.parseTimeframe(chosenTimeframeKey);
-        Int64 since = subtract(subtract(exchange.milliseconds(), multiply(multiply(duration, limit), 1000)), 1000);
+        Int64 since = ((exchange.milliseconds() - ((duration * limit) * 1000)) - 1000);
         int maxIdleTime = 5000;
         bool idle = false;
         while ((now < ends) && !idle)
         {
-            object response = null;
+            List<object> response = null;
             bool success = true;
             Int64 startTime = exchange.milliseconds();
             try
@@ -36,7 +36,7 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchOHLCV(((string)symbol),((string)chosenTimeframeKey), since, limit));
                 if ((response == null))
                 {
-                    throw new Exception (add(exchange.id, " watch returned undefined response")) ;
+                    throw new Exception ((exchange.id + " watch returned undefined response")) ;
                 }
             } catch(Exception e)
             {
@@ -50,7 +50,7 @@ public partial class testMainClass : BaseTest
             if ((success) && ((response != null)))
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
-                for (int i = 0; i < getArrayLength(response); i++)
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
                     testOHLCV(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }

@@ -852,7 +852,7 @@ public partial class deepcoin : Exchange
             Dictionary<string, object> paramsExtended = this.extend(paramsPaginate, new Dictionary<string, object>() {
                 { "calculateUntil", true },
             });
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsExtended, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsExtended, maxLimit);
         }
         string? bar = this.safeString(this.timeframes, timeframeVar, timeframeVar);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1242,7 +1242,7 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate, "code", null, 1, 50));
+            return await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, code, since, limit, paramsPaginate, "code", null, 1, 50);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> currency = null;
@@ -1299,7 +1299,7 @@ public partial class deepcoin : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate, "code", null, 1, 50));
+            return await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, code, since, limit, paramsPaginate, "code", null, 1, 50);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IDictionary<string, object> currency = null;

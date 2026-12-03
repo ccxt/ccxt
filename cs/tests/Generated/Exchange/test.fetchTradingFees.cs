@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTradingFees(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFetchTradingFees(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchTradingFees";
         object fees = await invokeExchangeDynamically(exchange, "fetchTradingFees");

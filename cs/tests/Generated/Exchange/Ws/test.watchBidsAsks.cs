@@ -8,13 +8,13 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchBidsAsks(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task testWatchBidsAsks(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         Task<object> withoutSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, null);
         Task<object> withSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, new List<object>() {symbol});
         await Task.WhenAll(new List<Task<object>>() {withSymbol, withoutSymbol});
     }
-    async static public Task<object> testWatchBidsAsksHelper(Exchange exchange, object skippedProperties, IList<object> argSymbols, object argParams = null)
+    async static public Task<object> testWatchBidsAsksHelper(Exchange exchange, IDictionary<string, object> skippedProperties, IList<object> argSymbols, object argParams = null)
     {
         argParams ??= new Dictionary<string, object>();
         string method = "watchBidsAsks";
@@ -54,7 +54,7 @@ public partial class testMainClass : BaseTest
             }
             if (success)
             {
-                assert(exchange.isDictionary(response), add(add(add(add(add(add(exchange.id, " "), method), " "), exchange.json(argSymbols)), " must return a dictionary. "), exchange.json(response)));
+                assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
                 List<object> values = new List<object>(((IDictionary<string,object>)response).Values);
                 object checkedSymbol = null;
                 if ((argSymbols != null) && ((argSymbols?.Count ?? 0) == 1))

@@ -981,7 +981,7 @@ public partial class bit2me : Exchange
         int maxLimit = 1000;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit);
         }
         Int64 requestLimit = ((limit == null)) ? maxLimit : Math.Min(limit.Value, maxLimit);
         IList<object> untilparamsUntilVariable = (IList<object>)this.handleParamInteger(paramsPaginate, "until");

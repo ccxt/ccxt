@@ -476,7 +476,7 @@ public partial class opinion : PredictionExchange
             IDictionary<string, object> singleData = this.safeDict(singleResult, "data", new Dictionary<string, object>() {});
             Dictionary<string, object> single = this.parseEvent(singleData);
             this.indexEventOutcomes(single);
-            return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(new List<object>() {single}, parameters, queries));
+            return this.applyEventFetchParams(new List<object>() {single}, parameters, queries);
         }
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries", "tags", "status", "sort", "searchIn", "limit"});
         Int64? pageLimit = this.parseToInt(this.safeInteger(this.options, "defaultFetchEventsLimit", 20));
@@ -540,7 +540,7 @@ public partial class opinion : PredictionExchange
             }
         }
         this.populateOutcomes();
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(parsedEvents, parameters, queries));
+        return this.applyEventFetchParams(parsedEvents, parameters, queries);
     }
 
     /**
@@ -572,7 +572,7 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> data = this.safeDict(result, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> eventVar = this.parseEvent(data);
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
@@ -748,7 +748,7 @@ public partial class opinion : PredictionExchange
             { "price", priceResponse },
             { "book", bookResponse },
         };
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(response, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
@@ -865,7 +865,7 @@ public partial class opinion : PredictionExchange
                 result[(string)symbolKey] = ticker;
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -905,7 +905,7 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         Int64? timestamp = this.safeInteger(result, "timestamp");
         ccxt.OrderBook orderbook = this.parseOrderBook(result, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size");
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -1694,9 +1694,9 @@ public partial class opinion : PredictionExchange
         List<object> positions = this.safeList(result, "list", new List<object>() {});
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(positions));
+            return this.parsePredictionPositions(positions);
         }
-        List<object> parsed = this.parsePredictionPositions(positions);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedTokenIds = new Dictionary<string, object>() {};
         if ((outcomes != null))
         {
@@ -1710,18 +1710,18 @@ public partial class opinion : PredictionExchange
                 }
             }
         }
-        List<object> filtered = new List<object>() {};
+        List<ccxt.PredictionPosition> filtered = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> info = this.safeDict(position, "info", new Dictionary<string, object>() {});
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
             string? tokenId = this.safeString(info, "tokenId");
             if (((tokenId != null)) && (((tokenId != null) && wantedTokenIds.ContainsKey(tokenId))))
             {
                 filtered.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(filtered);
+        return filtered;
     }
 
     /**

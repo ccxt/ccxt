@@ -1832,7 +1832,7 @@ public partial class PredictionExchange : BaseExchange
         throw new NotSupported ((this.id + " parsePredictionPosition() is not supported yet")) ;
     }
 
-    public virtual object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public virtual Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
         throw new NotSupported ((this.id + " parsePredictionOpenInterest() is not supported yet")) ;
     }

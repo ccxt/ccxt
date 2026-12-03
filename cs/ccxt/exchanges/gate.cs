@@ -3274,7 +3274,7 @@ public partial class gate : Exchange
         string? currencyId = this.safeString(response, "currency");
         currency = this.safeCurrency(currencyId, currency);
         List<object> parsed = ((List<object>)this.parseDepositAddresses(chains, null, false));
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(parsed, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(parsed, "network"));
     }
 
     /**
@@ -3297,9 +3297,9 @@ public partial class gate : Exchange
         (string?, object) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
         IDictionary<string, object> paramsNetworkCode = ((IDictionary<string, object>)networkCodeparamsNetworkCodeVariable.Item2);
-        Dictionary<string, object> chainsIndexedByIdRaw = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, paramsNetworkCode));
-        string? selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw, true);
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(chainsIndexedByIdRaw, selectedNetworkIdOrCode));
+        ccxt.DepositAddresses chainsIndexedByIdRaw = await this.FetchDepositAddressesByNetwork(code, paramsNetworkCode);
+        string? selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw.depositAddresses, true);
+        return ((selectedNetworkIdOrCode) is string _dk3296 && chainsIndexedByIdRaw.depositAddresses != null && chainsIndexedByIdRaw.depositAddresses.TryGetValue(_dk3296, out var _dv3296) ? _dv3296 : default(ccxt.DepositAddress));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
@@ -4494,7 +4494,7 @@ public partial class gate : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 1000);
         }
         if ((this.safeBool(market, "option", false) == true))
         {
@@ -8208,7 +8208,7 @@ public partial class gate : Exchange
             }
             offset = this.sum(offset, limit);
         }
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(tiers, symbols));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(tiers, symbols));
     }
 
     /**
@@ -8258,10 +8258,10 @@ public partial class gate : Exchange
         {
             response = await this.publicDeliveryGetSettleRiskLimitTiers(this.extend(request, requestParams));
         }
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(response, market));
+        return this.parseMarketLeverageTiers(response, market);
     }
 
-    public virtual List<object> parseEmulatedLeverageTiers(object info, IDictionary<string, object> market = null)
+    public virtual List<ccxt.LeverageTier> parseEmulatedLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(info, "name");
         string? maintenanceMarginUnit = this.safeString(info, "maintenance_rate"); // '0.005',
@@ -8272,11 +8272,11 @@ public partial class gate : Exchange
         string? maintenanceMarginRate = maintenanceMarginUnit;
         string? initialMarginRatio = initialMarginUnit;
         string floor = "0";
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         while (Precise.stringLt(floor, riskLimitMax))
         {
             string? cap = Precise.stringAdd(floor, riskLimitStep);
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.parseNumber(Precise.stringDiv(cap, riskLimitStep)) },
                 { "symbol", this.safeSymbol(marketId, market, null, "contract") },
                 { "currency", this.safeString(market, "settle") },
@@ -8285,7 +8285,7 @@ public partial class gate : Exchange
                 { "maintenanceMarginRate", this.parseNumber(maintenanceMarginRate) },
                 { "maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMarginRatio)) },
                 { "info", info },
-            });
+            }));
             maintenanceMarginRate = Precise.stringAdd(maintenanceMarginRate, maintenanceMarginUnit);
             initialMarginRatio = Precise.stringAdd(initialMarginRatio, initialMarginUnit);
             floor = cap;
@@ -8293,7 +8293,7 @@ public partial class gate : Exchange
         return tiers;
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //     [
@@ -8311,12 +8311,12 @@ public partial class gate : Exchange
             return this.parseEmulatedLeverageTiers(info, market);
         }
         object minNotional = 0;
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < hxLen339106.Count; i++)
         {
             IDictionary<string, object> item = this.safeDict(info, i);
             double? maxNotional = this.safeNumber(item, "risk_limit");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeString(market, "symbol") },
                 { "currency", this.safeString(market, "settle") },
@@ -8325,7 +8325,7 @@ public partial class gate : Exchange
                 { "maintenanceMarginRate", this.safeNumber(item, "maintenance_rate") },
                 { "maxLeverage", this.safeNumber(item, "leverage_max") },
                 { "info", item },
-            });
+            }));
             minNotional = maxNotional;
         }
         return tiers;
@@ -8629,8 +8629,8 @@ public partial class gate : Exchange
             // cross: deprecated and not present in the exchange's docs but still works
             response = await this.privateMarginGetCrossInterestRecords(this.extend(requestUntil, paramsMarginMode));
         }
-        List<object> interest = this.parseBorrowInterests(response, market);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(interest,code, since, limit));
+        List<ccxt.BorrowInterest> interest = this.parseBorrowInterests(response, market);
+        return this.filterByCurrencySinceLimit(interest,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -8931,7 +8931,7 @@ public partial class gate : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOpenInterestList(await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit,timeframeVar, paramsPaginate, 100));
+            return await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit,timeframeVar, paramsPaginate, 100);
         }
         Dictionary<string, object> market = this.market(symbol);
         if (!(this.safeBool(market, "swap", false) == true))
@@ -8973,7 +8973,7 @@ public partial class gate : Exchange
         //        ...
         //    ]
         //
-        return ccxt.BaseExchange.ToOpenInterestList(this.parseOpenInterestsHistory(response, market, since, limit));
+        return this.parseOpenInterestsHistory(response, market, since, limit);
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -9910,7 +9910,7 @@ public partial class gate : Exchange
             string? entryMarketId = this.safeString(entry, "name");
             if ((entryMarketId == marketId))
             {
-                return ccxt.BaseExchange.ToGreeks(this.parseGreeks(entry, market));
+                return new ccxt.Greeks(this.parseGreeks(entry, market));
             }
         }
         throw new NullResponse (((this.id + " fetchGreeks() could not find greeks for ") + symbol)) ;
@@ -10069,7 +10069,7 @@ public partial class gate : Exchange
         {
             response = await this.publicMarginGetCurrencyPairs(paramsOmitted); // deprecated
         }
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(response, symbolsNormalized, marketIdRequest, "spot"));
+        return new ccxt.Leverages(this.parseLeverages(response, symbolsNormalized, marketIdRequest, "spot"));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
@@ -10146,7 +10146,7 @@ public partial class gate : Exchange
         //         "bid1_price": "269.3"
         //     }
         //
-        return ccxt.BaseExchange.ToOption(this.parseOption(response, null, market));
+        return new ccxt.Option(this.parseOption(response, null, market));
     }
 
     /**
@@ -10214,7 +10214,7 @@ public partial class gate : Exchange
         //         },
         //     ]
         //
-        return this.parseOptionChain(response, null, "name");
+        return new ccxt.OptionChain(ccxt.BaseExchange.FromOptionChain(this.parseOptionChain(response, null, "name")));
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

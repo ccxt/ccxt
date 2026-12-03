@@ -268,14 +268,14 @@ public partial class BaseTest
                 { "bids", new List<object>() {new List<object>() {100, 1, "a"}, new List<object>() {101, 0, "ghost"}, new List<object>() {102, 1, "c"}} },
                 { "asks", new List<object>() {new List<object>() {200, 0, "ghost"}, new List<object>() {201, 1, "d"}} },
             }, 2);
-            Assert((getArrayLength(getValue(noopDeltas, "bids")) == 2));
-            Assert((getArrayLength(getValue(noopDeltas, "asks")) == 1));
+            Assert((noopDeltas.bids.Count == 2));
+            Assert((noopDeltas.asks.Count == 1));
             Assert(!isEqual(getValue(getValue(noopDeltas, "bids"), 0), null));
             Assert(!isEqual(getValue(getValue(noopDeltas, "bids"), 1), null));
             Assert(!isEqual(getValue(getValue(noopDeltas, "asks"), 0), null));
             noopDeltas.limit();
-            Assert((getArrayLength(getValue(noopDeltas, "bids")) == 2));
-            Assert((getArrayLength(getValue(noopDeltas, "asks")) == 1));
+            Assert((noopDeltas.bids.Count == 2));
+            Assert((noopDeltas.asks.Count == 1));
             
         // --------------------------------------------------------------------------------------------------------------------
         
@@ -389,11 +389,11 @@ public partial class BaseTest
             Assert(equals(desyncBook, desyncTarget));
             // every row must be a well formed price and amount pair, the php
             // corruption produced rows holding only an amount
-            List<object> desyncSides = new List<object>() {getValue(desyncBook, "bids"), getValue(desyncBook, "asks")};
+            List<IOrderBookSide> desyncSides = new List<IOrderBookSide>() {desyncBook.bids, desyncBook.asks};
             for (int i = 0; i < (desyncSides?.Count ?? 0); i++)
             {
-                object side = desyncSides[i];
-                for (int k = 0; k < getArrayLength(side); k++)
+                IOrderBookSide side = desyncSides[i];
+                for (int k = 0; k < (side?.Count ?? 0); k++)
                 {
                     object row = getValue(side, k);
                     Assert(getArrayLength(row) >= 2);

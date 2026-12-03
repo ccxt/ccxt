@@ -748,7 +748,7 @@ public partial class hyperliquid : PredictionExchange
         IDictionary<string, object> tickerData = this.safeDict(new Dictionary<string, object>() {
             { "book", response },
         }, "book", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(tickerData, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(tickerData, outcomeObj));
     }
 
     /**
@@ -814,7 +814,7 @@ public partial class hyperliquid : PredictionExchange
             }, outcomeObj);
             tickers[(string)outcomeHandle] = ticker;
         }
-        return ccxt.BaseExchange.ToPredictionTickers(tickers);
+        return new ccxt.PredictionTickers(tickers);
     }
 
     /**
@@ -944,7 +944,7 @@ public partial class hyperliquid : PredictionExchange
             { "bids", bids },
             { "asks", asks },
         }, this.safeString(outcomeObj, "outcome", outcome), timestamp);
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -1147,7 +1147,7 @@ public partial class hyperliquid : PredictionExchange
         List<object> balances = this.safeList(response, "balances", new List<object>() {});
         object allMids = this.infoDict(midsResponse);
         IDictionary<string, object> mids = this.safeDict(allMids, "mids", allMids);
-        List<object> positions = new List<object>() {};
+        List<ccxt.PredictionPosition> positions = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < balances.Count; i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i, new Dictionary<string, object>() {});
@@ -1176,9 +1176,9 @@ public partial class hyperliquid : PredictionExchange
             Dictionary<string, object> enriched = this.extend(balance, new Dictionary<string, object>() {
                 { "markPx", this.safeString(mids, tradeCoin) },
             });
-            positions.Add(this.parsePredictionPosition(enriched, outcomeObj));
+            positions.Add(new ccxt.PredictionPosition(this.parsePredictionPosition(enriched, outcomeObj)));
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(positions);
+        return positions;
     }
 
     /**
@@ -1529,9 +1529,9 @@ public partial class hyperliquid : PredictionExchange
     public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.CancelOrders(new List<object>() {id},outcome, parameters));
-        IDictionary<string, object> first = this.safeDict(orders, 0);
-        return ccxt.BaseExchange.ToPredictionOrder(first);
+        List<ccxt.PredictionOrder> orders = await this.CancelOrders(new List<object>() {id},outcome, parameters);
+        ccxt.PredictionOrder first = (orders != null && orders.Count > 0) ? orders[0] : default(ccxt.PredictionOrder);
+        return first;
     }
 
     /**
@@ -2220,7 +2220,7 @@ public partial class hyperliquid : PredictionExchange
         }
         // applyEventFetchParams caches via setEvents (keyed by id/slug/handle) before filtering,
         // so getEvent() resolves these events by any of the three keys
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(events, parameters, queries));
+        return this.applyEventFetchParams(events, parameters, queries);
     }
 
     /**

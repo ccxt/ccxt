@@ -7,17 +7,17 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testAfterConstruct(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testAfterConstruct(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        if (!(inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("networks"))))
         {
             testOptionsNetworks(exchange, skippedProperties);
         }
         return true;
     }
-    public static void testOptionsNetworks(BaseExchange exchange, object skippedProperties)
+    public static void testOptionsNetworks(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        if (!(inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("networks"))))
         {
             // only allow these whitelisted unified networkCodes to be repeated
             List<object> allowedUnifiedAliases = new List<object>() {"BTC", "ERC20", "ETH", "TRX", "TRC20", "BRC20", "CRONOS", "CRC20", "CRO", "BEP20", "BSC", "HECO", "HRC20", "HT", "OP", "OPTIMISM", "SOL", "POLYGON", "MATIC", "CARDANO", "ADA", "ATOM", "COSMOS"};
@@ -36,7 +36,7 @@ public partial class testMainClass : BaseTest
                 return;
             }
             // 2) ensure 'networksById' dictionary exists in options
-            assert(inOp(exchange.options, "networksById"), "exchange.options[\"networksById\"] is not set");
+            assert((exchange.options != null && exchange.options.ContainsKey("networksById")), "exchange.options[\"networksById\"] is not set");
             assert(exchange.isDictionary(getValue(exchange.options, "networksById")), "exchange.options[\"networksById\"] is not a dict");
             //
             List<object> networkCodes = new List<object>(((IDictionary<string,object>)networks).Keys);

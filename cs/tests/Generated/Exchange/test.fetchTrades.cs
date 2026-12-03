@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTrades(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchTrades(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchTrades";
         object trades = await invokeExchangeDynamically(exchange, "fetchTrades", symbol, null, 12000); // test with unrealistically high amount
@@ -25,7 +25,7 @@ public partial class testMainClass : BaseTest
         // test if both sides are being returned
         //
         int minTradesForBothSidesCheck = 99;
-        if (!(inOp(skippedProperties, "requireBothSides")) && getArrayLength(trades) > minTradesForBothSidesCheck)
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("requireBothSides"))) && getArrayLength(trades) > minTradesForBothSidesCheck)
         {
             //
             //  Check whether both "buy" and "sell" are returned from trades, when there are enough trades
@@ -36,17 +36,17 @@ public partial class testMainClass : BaseTest
             assert((grouped.ContainsKey("buy")), msg);
             assert((grouped.ContainsKey("sell")), msg);
         }
-        if (!(inOp(skippedProperties, "timestampSort")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("timestampSort"))))
         {
             testSharedMethods.assertTimestampOrder(exchange, method, symbol, trades);
         }
-        if (!(inOp(skippedProperties, "side")) && !(inOp(skippedProperties, "sideSequence")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("side"))) && !((skippedProperties != null && skippedProperties.ContainsKey("sideSequence"))))
         {
             await helperTestFetchTradesSideSequence(exchange, skippedProperties, symbol, method, trades);
         }
         return true;
     }
-    async static public Task<object> helperTestFetchTradesSideSequence(BaseExchange exchange, object skippedProperties, object symbol, object method, object trades)
+    async static public Task<object> helperTestFetchTradesSideSequence(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol, object method, object trades)
     {
         //
         // Check whether returned trades are sorted correctly by side - multi-trade orders at the same

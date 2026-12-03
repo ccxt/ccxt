@@ -4689,10 +4689,10 @@ public partial class bitget : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(result, market));
+        return this.parseMarketLeverageTiers(result, market);
     }
 
-    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         //
         // swap and future
@@ -4740,7 +4740,7 @@ public partial class bitget : Exchange
         //         "mmr": "0.004"
         //     }
         //
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         object minNotional = 0;
         for (int i = 0; i < (info?.Count ?? 0); i++)
         {
@@ -4755,7 +4755,7 @@ public partial class bitget : Exchange
             string? bs = this.safeString(market, "base");
             string? currencyId = ((marginCurrency != null)) ? marginCurrency : bs;
             string? marketId = this.safeString(item, "symbol");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.safeInteger2(item, "level", "tier") },
                 { "symbol", this.safeSymbol(marketId, market) },
                 { "currency", this.safeCurrencyCode(currencyId) },
@@ -4764,7 +4764,7 @@ public partial class bitget : Exchange
                 { "maintenanceMarginRate", this.safeNumberN(item, new List<object>() {"keepMarginRate", "maintainMarginRate", "mmr"}) },
                 { "maxLeverage", this.safeNumber(item, "leverage") },
                 { "info", item },
-            });
+            }));
             minNotional = maxNotional;
         }
         return tiers;
@@ -4803,9 +4803,9 @@ public partial class bitget : Exchange
         {
             if ((uta is true))
             {
-                return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100));
+                return await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100);
             }
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchDeposits", this.FetchDeposits, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100);
         }
         Int64 defaultWindow = 7776000000; // uta allows a window of 30 days at most, else 90 days
         if ((uta is true))
@@ -4907,9 +4907,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "orderId", id },
         };
-        List<object> deposits = ccxt.BaseExchange.FromTransactionList(await this.FetchDeposits(code, null, null, this.extend(request, parameters)));
-        IDictionary<string, object> deposit = this.safeDict(deposits, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransaction(deposit);
+        List<ccxt.Transaction> deposits = await this.FetchDeposits(code, null, null, this.extend(request, parameters));
+        ccxt.Transaction deposit = (deposits != null && deposits.Count > 0) ? deposits[0] : new ccxt.Transaction(new Dictionary<string, object>() {});
+        return deposit;
     }
 
     /**
@@ -5030,9 +5030,9 @@ public partial class bitget : Exchange
         {
             if ((uta is true))
             {
-                return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100));
+                return await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, null, since, limit, paramsPaginate, "orderId", "cursor", null, 100);
             }
-            return ccxt.BaseExchange.ToTransactionList(await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchWithdrawals", this.FetchWithdrawals, null, since, limit, paramsPaginate, "idLessThan", "idLessThan", null, 100);
         }
         IDictionary<string, object> currency = null;
         if ((code != null))
@@ -5142,9 +5142,9 @@ public partial class bitget : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "orderId", id },
         };
-        List<object> withdrawals = ccxt.BaseExchange.FromTransactionList(await this.FetchWithdrawals(code, null, null, this.extend(request, parameters)));
-        IDictionary<string, object> withdrawal = this.safeDict(withdrawals, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransaction(withdrawal);
+        List<ccxt.Transaction> withdrawals = await this.FetchWithdrawals(code, null, null, this.extend(request, parameters));
+        ccxt.Transaction withdrawal = (withdrawals != null && withdrawals.Count > 0) ? withdrawals[0] : new ccxt.Transaction(new Dictionary<string, object>() {});
+        return withdrawal;
     }
 
     public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
@@ -6238,7 +6238,7 @@ public partial class bitget : Exchange
             {
                 throw new BadRequest ((this.id + " fetchTrades() does not support paginate for tokenized stock markets")) ;
             }
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "idLessThan", "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "idLessThan", "idLessThan");
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -6768,7 +6768,7 @@ public partial class bitget : Exchange
             Dictionary<string, object> paramsWithUta = this.extend(paramsUTA, new Dictionary<string, object>() {
                 { "uta", uta },
             });
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsWithUta, limitForPagination));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsWithUta, limitForPagination);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -9607,7 +9607,7 @@ public partial class bitget : Exchange
                 cursorReceived = "endId";
                 cursorSent = "idLessThan";
             }
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent));
+            return await this.fetchPaginatedCallCursor("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent);
         }
         Dictionary<string, object> response = null;
         bool? trailing = this.safeBool(paramsMarginMode, "trailing", false);
@@ -10126,7 +10126,7 @@ public partial class bitget : Exchange
             {
                 cursorReceived = "endId";
             }
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsUTA, cursorReceived, "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsUTA, cursorReceived, "idLessThan");
         }
         object response = null;
         bool? trailing = this.safeBool(paramsUTA, "trailing", false);
@@ -10453,7 +10453,7 @@ public partial class bitget : Exchange
         paramsProductType = paginateparamsProductTypeVariable.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsProductType, "cursor", "cursor"));
+            return await this.fetchPaginatedCallCursor("fetchCanceledAndClosedOrders", this.FetchCanceledAndClosedOrders, symbol, since, limit, paramsProductType, "cursor", "cursor");
         }
         IList<object> requestparamsProductTypeVariable = (IList<object>)this.handleUntilOption("endTime", request, paramsProductType);
         request = (Dictionary<string, object>)requestparamsProductTypeVariable[0];
@@ -10626,7 +10626,7 @@ public partial class bitget : Exchange
                         { "symbol", symbol },
                     });
                 }
-                return ccxt.BaseExchange.ToLedgerEntryList(await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsOmitted, "id", "cursor", null, 100));
+                return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsOmitted, "id", "cursor", null, 100);
             }
             string? cursorReceived = null;
             if (marketType != "spot")
@@ -10642,7 +10642,7 @@ public partial class bitget : Exchange
                     { "symbol", symbol },
                 });
             }
-            return ccxt.BaseExchange.ToLedgerEntryList(await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsOmitted, cursorReceived, "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsOmitted, cursorReceived, "idLessThan");
         }
         IDictionary<string, object> currency = null;
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -11141,7 +11141,7 @@ public partial class bitget : Exchange
                 cursorReceived = "endId";
                 cursorSent = "idLessThan";
             }
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsUTA, cursorReceived, cursorSent));
+            return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsUTA, cursorReceived, cursorSent);
         }
         Dictionary<string, object> response = null;
         if ((uta == true))
@@ -11472,7 +11472,7 @@ public partial class bitget : Exchange
         paramsPaginate = paginateparamsPaginateVariable.Item2;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToPositionList(await this.fetchPaginatedCallCursor("fetchPositions", this.FetchPositions, null, null, null, paramsPaginate, "endId", "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchPositions", this.FetchPositions, null, null, null, paramsPaginate, "endId", "idLessThan");
         }
         string? method = null;
         bool? useHistoryEndpoint = this.safeBool(paramsPaginate, "useHistoryEndpoint", false);
@@ -12359,9 +12359,9 @@ public partial class bitget : Exchange
         {
             if ((uta is true))
             {
-                return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "cursor", "cursor"));
+                return await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "cursor", "cursor");
             }
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "endId", "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, "endId", "idLessThan");
         }
         Dictionary<string, object> market = this.market(symbol);
         if (!(this.safeBool(market, "swap", false) == true))
@@ -13496,7 +13496,7 @@ public partial class bitget : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToLiquidationList(await this.fetchPaginatedCallCursor("fetchMyLiquidations", this.FetchMyLiquidations, symbol, since, limit, paramsPaginate, "minId", "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchMyLiquidations", this.FetchMyLiquidations, symbol, since, limit, paramsPaginate, "minId", "idLessThan");
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -13849,7 +13849,7 @@ public partial class bitget : Exchange
         }
         Int64? timestamp = this.safeInteger(response, "requestTime");
         result["timestamp"] = timestamp;
-        return ccxt.BaseExchange.ToCrossBorrowRate(this.parseBorrowRate(result, currency));
+        return new ccxt.CrossBorrowRate(this.parseBorrowRate(result, currency));
     }
 
     public override Dictionary<string, object> parseBorrowRate(object info, Dictionary<string, object> currency = null)
@@ -13921,7 +13921,7 @@ public partial class bitget : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToBorrowInterestList(await this.fetchPaginatedCallCursor("fetchBorrowInterest", this.FetchBorrowInterest, symbol, since, limit, paramsPaginate, "minId", "idLessThan"));
+            return await this.fetchPaginatedCallCursor("fetchBorrowInterest", this.FetchBorrowInterest, symbol, since, limit, paramsPaginate, "minId", "idLessThan");
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -14014,8 +14014,8 @@ public partial class bitget : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "resultList", new List<object>() {});
-        List<object> interest = this.parseBorrowInterests(rows, market);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(interest,code, since, limit));
+        List<ccxt.BorrowInterest> interest = this.parseBorrowInterests(rows, market);
+        return this.filterByCurrencySinceLimit(interest,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -14217,7 +14217,7 @@ public partial class bitget : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToMarginMode(this.parseMarginMode(data, market));
+        return new ccxt.MarginMode(this.parseMarginMode(data, market));
     }
 
     public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)
@@ -14473,7 +14473,7 @@ public partial class bitget : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> dataList = this.safeList(data, "dataList", new List<object>() {});
-        return ccxt.BaseExchange.ToConversionList(this.parseConversions(dataList,code, "fromCoin", "toCoin", since, limit));
+        return this.parseConversions(dataList,code, "fromCoin", "toCoin", since, limit);
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -14602,7 +14602,7 @@ public partial class bitget : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToCurrencies(result);
+        return new ccxt.Currencies(result);
     }
 
     /**
@@ -14684,7 +14684,7 @@ public partial class bitget : Exchange
             response = await this.publicMarginGetV2MarginMarketLongShortRatio(this.extend(request, parameters));
         }
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLongShortRatioList(this.parseLongShortRatioHistory(data, market));
+        return this.parseLongShortRatioHistory(data, market);
     }
 
     public override Dictionary<string, object> parseLongShortRatio(Dictionary<string, object> info, IDictionary<string, object> market = null)

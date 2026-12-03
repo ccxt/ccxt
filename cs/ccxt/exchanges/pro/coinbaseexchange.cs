@@ -790,14 +790,14 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                         {
                             Dictionary<string, object> newFee = new Dictionary<string, object>() {
                                 { "cost", 0 },
-                                { "currency", this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency") },
+                                { "currency", trade.fee?.currency },
                             };
                             previousOrder["fee"] = newFee;
                         }
                         IDictionary<string, object> previousOrderFee = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {});
-                        if ((!(this.safeNumber(previousOrderFee, "cost") == null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
+                        if ((!(this.safeNumber(previousOrderFee, "cost") == null)) && (!(trade.fee?.cost == null)))
                         {
-                            previousOrderFee["cost"] = this.parseNumber(Precise.stringAdd(this.safeString(previousOrderFee, "cost"), this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost")));
+                            previousOrderFee["cost"] = this.parseNumber(Precise.stringAdd(this.safeString(previousOrderFee, "cost"), this.numberToString(trade.fee?.cost)));
                             previousOrder["fee"] = previousOrderFee;
                         }
                         // update the newUpdates count

@@ -3909,8 +3909,8 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> rows = this.safeList(response, "positions", new List<object>() {});
-        List<object> interest = this.parseBorrowInterests(rows, market);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(interest,code, since, limit));
+        List<ccxt.BorrowInterest> interest = this.parseBorrowInterests(rows, market);
+        return this.filterByCurrencySinceLimit(interest,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -3994,7 +3994,7 @@ public partial class digifinex : Exchange
             }
         }
         Dictionary<string, object> currency = this.currency(code);
-        return ccxt.BaseExchange.ToCrossBorrowRate(this.parseBorrowRate(result, currency));
+        return new ccxt.CrossBorrowRate(this.parseBorrowRate(result, currency));
     }
 
     /**
@@ -4852,7 +4852,7 @@ public partial class digifinex : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "instrument_id"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbolsNormalized, "instrument_id"));
     }
 
     /**
@@ -4908,10 +4908,10 @@ public partial class digifinex : Exchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
+        return this.parseMarketLeverageTiers(data, market);
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -4937,14 +4937,14 @@ public partial class digifinex : Exchange
         //         ]
         //     }
         //
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         List<object> brackets = this.safeList(info, "open_max_limits", new List<object>() {});
         string? marketId = this.safeString(info, "instrument_id");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         for (int i = 0; i < brackets.Count; i++)
         {
             IDictionary<string, object> tier = this.safeDict(brackets, i, new Dictionary<string, object>() {});
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved, null, "swap") },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
@@ -4953,7 +4953,7 @@ public partial class digifinex : Exchange
                 { "maintenanceMarginRate", null },
                 { "maxLeverage", this.safeNumber(tier, "leverage") },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }

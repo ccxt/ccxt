@@ -1668,7 +1668,7 @@ public partial class zebpay : Exchange
         //     }
         //
         List<object> leveragePreferences = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
+        return new ccxt.Leverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
     }
 
     /**

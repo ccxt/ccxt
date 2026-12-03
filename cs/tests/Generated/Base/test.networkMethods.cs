@@ -88,9 +88,9 @@ public partial class BaseTest
             {
                 Assert(isEqual(exchange.safeString(exchange.networkAliases, keys[i]), getValue(aliases, keys[i])));
                 // unified codes are never aliases themselves
-                Assert(!(inOp(exchange.networkAliases, getValue(aliases, keys[i]))));
+                Assert(!((exchange.networkAliases != null && getValue(aliases, keys[i]) is string inOpKey0 && exchange.networkAliases.ContainsKey(inOpKey0))));
             }
-            Assert(!(inOp(exchange.networkAliases, "BTC")));
+            Assert(!((exchange.networkAliases != null && exchange.networkAliases.ContainsKey("BTC"))));
             Assert(isEqual(exchange.networkIdToCode("ETH"), "ERC20"));
         }
         public void testNetworkMethods()

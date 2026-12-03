@@ -3497,11 +3497,11 @@ public partial class bitrue : Exchange
         if ((this.safeBool(market, "linear", false) == true))
         {
             Dictionary<string, object> response = await this.fapiV2PrivatePostPositionMargin(this.extend(request, parameters));
-            return ccxt.BaseExchange.ToMarginModification(this.parseMarginModification(response, market));
+            return new ccxt.MarginModification(this.parseMarginModification(response, market));
         } else if ((this.safeBool(market, "inverse", false) == true))
         {
             Dictionary<string, object> response = await this.dapiV2PrivatePostPositionMargin(this.extend(request, parameters));
-            return ccxt.BaseExchange.ToMarginModification(this.parseMarginModification(response, market));
+            return new ccxt.MarginModification(this.parseMarginModification(response, market));
         }
         throw new NotSupported ((this.id + " setMargin only support linear or inverse swap markets")) ;
     }

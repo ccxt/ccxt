@@ -1484,7 +1484,7 @@ public partial class bitfinex : Exchange
         }
         result["bids"] = this.sortBy(bids, 0, true);
         result["asks"] = this.sortBy(asks, 0);
-        return ccxt.BaseExchange.ToOrderBook(result);
+        return new ccxt.OrderBook(result);
     }
 
     public virtual object parseTickerList(IList<object> ticker, IDictionary<string, object>? market = null)
@@ -1894,7 +1894,7 @@ public partial class bitfinex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limitVar,timeframeVar, paramsPaginate, 10000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limitVar,timeframeVar, paramsPaginate, 10000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Int64 limitResolved = ((limitVar == null)) ? 10000 : Math.Min(limitVar.Value, 10000);
@@ -3890,7 +3890,7 @@ public partial class bitfinex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate, 5000));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate, 5000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -4114,7 +4114,7 @@ public partial class bitfinex : Exchange
                 openInterests[(string)interestSymbol] = this.parseOpenInterestRow(interestRow);
             }
         }
-        return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(openInterests, "symbol", symbolsNormalized, false), "symbol"));
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(openInterests, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     /**
@@ -4200,7 +4200,7 @@ public partial class bitfinex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOpenInterestList(await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit, "8h", paramsPaginate, 5000));
+            return await this.fetchPaginatedCallDeterministic("fetchOpenInterestHistory", this.FetchOpenInterestHistory, symbol, since, limit, "8h", paramsPaginate, 5000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -4247,15 +4247,15 @@ public partial class bitfinex : Exchange
         //         ],
         //     ]
         //
-        List<object> interests = new List<object>() {};
+        List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};
         List<object> historyRows = response;
         for (int i = 0; i < (historyRows?.Count ?? 0); i++)
         {
             List<object> historyRow = this.safeList(historyRows, i, new List<object>() {});
-            interests.Add(this.parseOpenInterestRow(historyRow, market));
+            interests.Add(new ccxt.OpenInterest(this.parseOpenInterestRow(historyRow, market)));
         }
-        List<object> sortedInterests = this.sortBy(interests, "timestamp");
-        return ccxt.BaseExchange.ToOpenInterestList(this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, "symbol"), since, limit));
+        List<ccxt.OpenInterest> sortedInterests = this.sortBy(interests, "timestamp");
+        return this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, "symbol"), since, limit);
     }
 
     public virtual Dictionary<string, object> parseOpenInterestRow(IList<object> interest, IDictionary<string, object>? market = null)
@@ -4357,7 +4357,7 @@ public partial class bitfinex : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToLiquidationList(await this.fetchPaginatedCallDeterministic("fetchLiquidations", this.FetchLiquidations, symbol, since, limit, "8h", paramsPaginate, 500));
+            return await this.fetchPaginatedCallDeterministic("fetchLiquidations", this.FetchLiquidations, symbol, since, limit, "8h", paramsPaginate, 500);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -4485,7 +4485,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         object data = this.safeValue(response, 0);
-        return ccxt.BaseExchange.ToMarginModification(this.parseMarginModificationRow(data, market));
+        return new ccxt.MarginModification(this.parseMarginModificationRow(data, market));
     }
 
     public virtual Dictionary<string, object> parseMarginModificationRow(object data, IDictionary<string, object>? market = null)

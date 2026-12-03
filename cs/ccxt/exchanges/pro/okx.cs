@@ -405,8 +405,8 @@ public partial class okx : ccxt.okx
             await this.loadMarkets();
         }
         string? symbolValue = this.symbol(symbol);
-        Dictionary<string, object> fr = ccxt.BaseExchange.FromFundingRates(await this.WatchFundingRates(new List<object>() {symbolValue}, parameters));
-        return ccxt.BaseExchange.ToFundingRate(this.safeValue(fr, symbolValue));
+        ccxt.FundingRates fr = await this.WatchFundingRates(new List<object>() {symbolValue}, parameters);
+        return ((symbolValue) is string _fk403 && fr.fundingRates != null && fr.fundingRates.TryGetValue(_fk403, out var _fv403) ? _fv403 : default(ccxt.FundingRate));
     }
 
     /**

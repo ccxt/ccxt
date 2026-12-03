@@ -14,23 +14,23 @@ public partial class BaseTest
                 { "rateLimit", 10.8 },
             });
             // todo: Assert (exchange.MAX_VALUE !== undefined);
-            object tokenBucket = exchangeProp(exchange, "tokenBucket"); // trick for uncamelcase transpilation
+            Dictionary<string, object> tokenBucket = exchange.tokenBucket; // trick for uncamelcase transpilation
             Assert((tokenBucket != null));
-            object rateLimit = exchangeProp(exchange, "rateLimit");
+            double rateLimit = exchange.rateLimit;
             Assert(isEqual(rateLimit, 10.8));
             Assert(isEqual(getValue(tokenBucket, "delay"), 0.001));
-            Assert(isEqual(getValue(tokenBucket, "refillRate"), divide(1, rateLimit)));
+            Assert(isEqual(getValue(tokenBucket, "refillRate"), (1 / rateLimit)));
             // fix decimal/integer issues across langs
             Assert(exchange.inArray(getValue(tokenBucket, "capacity"), new List<object>() {1, 1}));
             object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new List<object>() {1, 1}));
-            Assert(!(inOp(tokenBucket, "maxCapacity")) || isTrue(exchange.inArray(getValue(tokenBucket, "maxCapacity"), new List<object>() {1000, 1000})));
+            Assert(!((tokenBucket != null && tokenBucket.ContainsKey("maxCapacity"))) || isTrue(exchange.inArray(getValue(tokenBucket, "maxCapacity"), new List<object>() {1000, 1000})));
         }
         public void helperTestSandboxState(Exchange exchange, object expectEnabled = null)
         {
             expectEnabled ??= true;
             Assert(!isEqual(exchange.urls, null));
-            Assert(inOp(exchange.urls, "test"));
+            Assert((exchange.urls != null && exchange.urls.ContainsKey("test")));
             object isSandboxModeEnabled = exchangeProp(exchange, "isSandboxModeEnabled");
             if (isTrue(expectEnabled))
             {
@@ -200,11 +200,11 @@ public partial class BaseTest
             Assert(!isEqual(exchange.has, null), "has should not be undefined");
             Assert(isEqual(exchange.api, null), "api should be undefined");
             Assert(isEqual(exchange.features, null), "features should be undefined");
-            Assert(isGreaterThanOrEqual(exchangeProp(exchange, "minFundingAddressLength"), 1), "minFundingAddressLength should be >= 1");
+            Assert((exchange.minFundingAddressLength >= 1), "minFundingAddressLength should be >= 1");
             Assert(isEqual(exchangeProp(exchange, "isSandboxModeEnabled"), false), "isSandboxModeEnabled should be false");
             Assert(isEqual(exchangeProp(exchange, "enableRateLimit"), true), "enableRateLimit should be true");
             Assert(isEqual(exchangeProp(exchange, "rateLimiterAlgorithm"), "leakyBucket"), "rateLimiterAlgorithm should be \"leakyBucket\"");
-            Assert(isEqual(exchangeProp(exchange, "rateLimit"), 2000), "rateLimit should be 2000");
+            Assert(isEqual(exchange.rateLimit, 2000), "rateLimit should be 2000");
             Assert(!isTrue(exchange.certified), "certified should be false");
             Assert(!isTrue(exchange.pro), "pro should be false");
             Assert(!isTrue(exchange.alias), "alias should be false");
@@ -309,7 +309,7 @@ public partial class BaseTest
             // common props
             //
             Assert(isEqual(exchange.markets, null), "markets should be undefined");
-            Assert((getArrayLength(exchange.symbols) == 0), "symbols should be an empty array");
+            Assert(((exchange.symbols?.Count ?? 0) == 0), "symbols should be an empty array");
             Assert(isEqual(exchange.markets_by_id, null), "markets_by_id should be undefined");
             Assert(isEqual(exchange.ids, null), "ids should be undefined");
             AssertDeepEqual(exchange, new Dictionary<string, object>() {}, "currencies", exchange.currencies, new Dictionary<string, object>() {});
@@ -325,8 +325,8 @@ public partial class BaseTest
                 { "BCHSV", "BSV" },
             });
             // fetch history
-            object fetchHistoryCache = exchange.getFetchCache();
-            Assert((getArrayLength(fetchHistoryCache) == 0), "fetchHistoryCache should be an empty array");
+            List<Dictionary<string, object>> fetchHistoryCache = exchange.getFetchCache();
+            Assert(((fetchHistoryCache?.Count ?? 0) == 0), "fetchHistoryCache should be an empty array");
         }
         public void testAfterConstructor()
         {

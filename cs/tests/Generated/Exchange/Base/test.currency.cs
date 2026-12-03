@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testCurrency(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testCurrency(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry)
     {
         if ((entry == null))
         {
@@ -44,11 +44,11 @@ public partial class testMainClass : BaseTest
             format["type"] = "crypto"; // crypto, fiat, leverage, other
             testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "type", new List<object>() {"fiat", "crypto", "leveraged", "other", null}); // todo: remove undefined
             // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-            if (currencyType != "crypto" && (inOp(skippedProperties, "depositForNonCrypto")))
+            if (currencyType != "crypto" && ((skippedProperties != null && skippedProperties.ContainsKey("depositForNonCrypto"))))
             {
                 emptyAllowedFor.Add("deposit");
             }
-            if (currencyType != "crypto" && (inOp(skippedProperties, "withdrawForNonCrypto")))
+            if (currencyType != "crypto" && ((skippedProperties != null && skippedProperties.ContainsKey("withdrawForNonCrypto"))))
             {
                 emptyAllowedFor.Add("withdraw");
             }
@@ -67,7 +67,7 @@ public partial class testMainClass : BaseTest
         {
             testSharedMethods.assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (networkKeys != null && i < networkKeys.Count ? networkKeys[i] : null));
         }
-        if ((networkKeysLength == 0) && (inOp(skippedProperties, "skipCurrenciesWithoutNetworks")))
+        if ((networkKeysLength == 0) && ((skippedProperties != null && skippedProperties.ContainsKey("skipCurrenciesWithoutNetworks"))))
         {
             return;
         }
@@ -91,7 +91,7 @@ public partial class testMainClass : BaseTest
         //
         testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, entry, "precision");
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "fee", "0");
-        if (!(inOp(skippedProperties, "limits")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("limits"))))
         {
             object limits = exchange.safeValue(entry, "limits", new Dictionary<string, object>() {});
             object withdrawLimits = exchange.safeValue(limits, "withdraw", new Dictionary<string, object>() {});

@@ -153,7 +153,7 @@ public partial class BaseTest
             Assert(((((IDictionary<string,object>)withValues)["keep1"] as string) == "A"), "withValues['keep1'] was mutated");
             Assert(((((IDictionary<string,object>)withValues)["keep2"] as string) == "B"), "withValues['keep2'] was mutated");
         }
-        public void tbfeCheckExtended(object extended, object hasSub)
+        public void tbfeCheckExtended(IDictionary<string, object> extended, object hasSub)
         {
             Assert(isEqual(getValue(extended, "a"), 2));
             Assert(isEqual(getValue(getValue(extended, "b"), 0), 3));
@@ -167,7 +167,7 @@ public partial class BaseTest
             Assert(isEqual(getValue(extended, "other2"), "y"));
             if (isTrue(hasSub))
             {
-                Assert(inOp(extended, "sub"));
+                Assert((extended != null && extended.ContainsKey("sub")));
             }
         }
 }

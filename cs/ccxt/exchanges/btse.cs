@@ -914,7 +914,7 @@ public partial class btse : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> market = this.market(symbol);
         string? interval = this.safeString(this.timeframes, timeframeVar, timeframeVar);
@@ -1344,7 +1344,7 @@ public partial class btse : Exchange
                 result[(string)symbol] = tiers; // rows arrive ordered by level ascending, avoid sortBy which compares numeric keys lexicographically in some transpiled runtimes
             }
         }
-        return ccxt.BaseExchange.ToLeverageTiers(result);
+        return new ccxt.LeverageTiers(result);
     }
 
     /**
@@ -1547,7 +1547,7 @@ public partial class btse : Exchange
                 rows.Add(row);
             }
         }
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(rows, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(rows, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -3754,7 +3754,7 @@ public partial class btse : Exchange
         IDictionary<string, object> data = this.safeDict(response, 0, new Dictionary<string, object>() {});
         string? positionMode = this.safeString(data, "positionMode");
         bool hedged = (positionMode == "HEDGE") || (positionMode == "ISOLATED");
-        return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", data },             { "hedged", hedged },         });
+        return new ccxt.PositionModeInfo(new Dictionary<string, object>() {             { "info", data },             { "hedged", hedged },         });
     }
 
     /**
@@ -3812,7 +3812,7 @@ public partial class btse : Exchange
         };
         List<object> response = await this.privateGetFuturesApiV3TradeLeverage(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToMarginMode(this.parseMarginMode(data, market));
+        return new ccxt.MarginMode(this.parseMarginMode(data, market));
     }
 
     public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)

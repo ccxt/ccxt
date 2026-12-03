@@ -1405,7 +1405,7 @@ public partial class cryptocom : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 300));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 300);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -2597,7 +2597,7 @@ public partial class cryptocom : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToDepositAddresses(result);
+        return new ccxt.DepositAddresses(result);
     }
 
     /**
@@ -2614,19 +2614,19 @@ public partial class cryptocom : Exchange
         parameters ??= new Dictionary<string, object>();
         string? networkParam = this.safeStringUpper(parameters, "network");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"network"});
-        Dictionary<string, object> depositAddressesRaw = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, paramsOmitted));
-        Dictionary<string, object> depositAddresses = depositAddressesRaw;
+        ccxt.DepositAddresses depositAddressesRaw = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
+        ccxt.DepositAddresses depositAddresses = depositAddressesRaw;
         if ((networkParam != null))
         {
             string? network = this.safeString(this.networkAliases, networkParam, networkParam);
-            if (((network != null) && depositAddresses.ContainsKey(network)))
+            if (((network != null) && (depositAddresses.depositAddresses != null && depositAddresses.depositAddresses.ContainsKey(network))))
             {
-                return ccxt.BaseExchange.ToDepositAddress(this.safeDict(depositAddresses, network));
+                return ((network) is string _dk2618 && depositAddresses.depositAddresses != null && depositAddresses.depositAddresses.TryGetValue(_dk2618, out var _dv2618) ? _dv2618 : default(ccxt.DepositAddress));
             }
         }
-        Dictionary<string, object> addressesCopy = this.extend(new Dictionary<string, object>() {}, depositAddresses);
+        Dictionary<string, ccxt.DepositAddress> addressesCopy = depositAddresses.depositAddresses ?? new Dictionary<string, ccxt.DepositAddress>();
         List<object> keys = new List<object>(addressesCopy.Keys);
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(depositAddresses, this.safeString(keys, 0)));
+        return ((this.safeString(keys, 0)) is string _dk2623 && depositAddresses.depositAddresses != null && depositAddresses.depositAddresses.TryGetValue(_dk2623, out var _dv2623) ? _dv2623 : default(ccxt.DepositAddress));
     }
 
     /**

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testTrade(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol, object now, object isPublicTrade)
+    public static void testTrade(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now, object isPublicTrade)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
         // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
@@ -54,7 +54,7 @@ public partial class testMainClass : BaseTest
             testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "takerOrMaker", new List<object>() {"taker", "maker", null});
         }
         testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, entry, "fee");
-        if (!(inOp(skippedProperties, "fees")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("fees"))))
         {
             // todo: remove undefined check and probably non-empty array check later
             List<object> fees = exchange.safeList(entry, "fees");

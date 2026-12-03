@@ -1926,7 +1926,7 @@ public partial class backpack : Exchange
             orderbook["bids"] = this.arraySlice((orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null), 0, limit);
             orderbook["asks"] = this.arraySlice((orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null), 0, limit);
         }
-        return ccxt.BaseExchange.ToOrderBook(orderbook);
+        return new ccxt.OrderBook(orderbook);
     }
 
     /**

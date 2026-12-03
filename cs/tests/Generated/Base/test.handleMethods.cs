@@ -21,7 +21,7 @@ public partial class BaseTest
             Dictionary<string, object> initialParams = new Dictionary<string, object>() {
                 { "defaultType", "valueFromParam" },
             };
-            Dictionary<string, object> market = toDict(exchange.safeMarket("TEST1/TEST2"));
+            Dictionary<string, object> market = exchange.safeMarket("TEST1/TEST2");
             market["type"] = "spot";
             //
             // ########### test different variations ###########
@@ -91,32 +91,32 @@ public partial class BaseTest
             object params1 = marginModeparams1Variable.Item2;
             Assert(isEqual(marginMode, "isolated"));
             (bool?, IDictionary<string, object>) utaparams2Variable = exchange.handleOptionBoolAndParams(new Dictionary<string, object>() {}, "fetchX", "uta", false);
-            object uta = utaparams2Variable.Item1;
-            object params2 = utaparams2Variable.Item2;
+            bool? uta = utaparams2Variable.Item1;
+            IDictionary<string, object> params2 = utaparams2Variable.Item2;
             Assert(uta);
             (string?, IDictionary<string, object>) absentparams3Variable = exchange.handleOptionStringAndParams(new Dictionary<string, object>() {}, "fetchX", "absentKey", "fallback");
-            object absent = absentparams3Variable.Item1;
-            object params3 = absentparams3Variable.Item2;
+            string? absent = absentparams3Variable.Item1;
+            IDictionary<string, object> params3 = absentparams3Variable.Item2;
             Assert(isEqual(absent, "fallback"));
             (string?, IDictionary<string, object>) fromParamsparams4Variable = exchange.handleOptionStringAndParams(new Dictionary<string, object>() {
             { "absentKey", "p" },
         }, "fetchX", "absentKey", "fallback");
-            object fromParams = fromParamsparams4Variable.Item1;
-            object params4 = fromParamsparams4Variable.Item2;
+            string? fromParams = fromParamsparams4Variable.Item1;
+            IDictionary<string, object> params4 = fromParamsparams4Variable.Item2;
             Assert(isEqual(fromParams, "p"));
-            Assert(!(inOp(params4, "absentKey")));
+            Assert(!((params4 != null && params4.ContainsKey("absentKey"))));
             // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
             (bool?, IDictionary<string, object>) boolStringparams5Variable = exchange.handleOptionBoolAndParams(new Dictionary<string, object>() {}, "fetchX", "boolString", true);
-            object boolString = boolStringparams5Variable.Item1;
-            object params5 = boolStringparams5Variable.Item2;
+            bool? boolString = boolStringparams5Variable.Item1;
+            IDictionary<string, object> params5 = boolStringparams5Variable.Item2;
             Assert(isEqual(boolString, false));
             (bool?, IDictionary<string, object>) boolNumberparams6Variable = exchange.handleOptionBoolAndParams(new Dictionary<string, object>() {
             { "boolNumber", 1 },
         }, "fetchX", "boolNumber", false);
-            object boolNumber = boolNumberparams6Variable.Item1;
-            object params6 = boolNumberparams6Variable.Item2;
+            bool? boolNumber = boolNumberparams6Variable.Item1;
+            IDictionary<string, object> params6 = boolNumberparams6Variable.Item2;
             Assert(isEqual(boolNumber, true));
-            Assert(!(inOp(params6, "boolNumber")));
+            Assert(!((params6 != null && params6.ContainsKey("boolNumber"))));
             bool caught = false;
             try
             {

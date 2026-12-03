@@ -1604,9 +1604,9 @@ public partial class lbank : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string? marketSymbol = this.safeString(market, "symbol", "");
-        Dictionary<string, object> responseForSwap = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {marketSymbol}, parameters));
-        IDictionary<string, object> fundingRate = this.safeDict(responseForSwap, (market.ContainsKey("symbol") ? market["symbol"] : null));
-        return ccxt.BaseExchange.ToFundingRate(fundingRate);
+        ccxt.FundingRates responseForSwap = await this.FetchFundingRates(new List<object>() {marketSymbol}, parameters);
+        ccxt.FundingRate fundingRate = (((market.ContainsKey("symbol") ? market["symbol"] : null)) is string _fk1602 && responseForSwap.fundingRates != null && responseForSwap.fundingRates.TryGetValue(_fk1602, out var _fv1602) ? _fv1602 : default(ccxt.FundingRate));
+        return fundingRate;
     }
 
     /**

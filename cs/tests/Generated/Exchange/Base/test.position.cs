@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testPosition(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol, object now)
+    public static void testPosition(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol, object now)
     {
         // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
         // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
@@ -82,7 +82,7 @@ public partial class testMainClass : BaseTest
         string? marginMode = exchange.safeString(entry, "marginMode");
         if (marginMode == "isolated")
         {
-            object logText = testSharedMethods.logTemplate(exchange, method, entry);
+            string logText = testSharedMethods.logTemplate(exchange, method, entry);
             string? side = exchange.safeString(entry, "side");
             string? entryPriceString = exchange.safeString(entry, "entryPrice");
             string? liquidationPriceString = exchange.safeString(entry, "liquidationPrice");
@@ -135,7 +135,7 @@ public partial class testMainClass : BaseTest
             {
                 object symbolForMarket = ((symbol != null)) ? symbol : exchange.safeString(entry, "symbol");
                 IDictionary<string, object> market = null;
-                if (((symbolForMarket != null)) && (!isEqual(exchange.markets, null)) && (inOp(exchange.markets, symbolForMarket)))
+                if (((symbolForMarket != null)) && (!isEqual(exchange.markets, null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
                 {
                     market = exchange.market(symbolForMarket);
                 }

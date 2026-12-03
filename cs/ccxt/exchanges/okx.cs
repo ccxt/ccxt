@@ -3599,7 +3599,7 @@ public partial class okx : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate, "tradeId", "after", null, 100);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -3725,7 +3725,7 @@ public partial class okx : Exchange
         if ((paginate == true))
         {
             int maxEntriesPerRequest = isMarkOrIndex ? 100 : 200;
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxEntriesPerRequest));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxEntriesPerRequest);
         }
         Dictionary<string, object> paramsPrice = this.omit(paramsPaginate, "price");
         IDictionary<string, object> options = this.safeDict(this.options, "fetchOHLCV", new Dictionary<string, object>() {});
@@ -6947,7 +6947,7 @@ public partial class okx : Exchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<object> filtered = this.filterBy(data, "selected", true);
         List<object> parsed = ((List<object>)this.parseDepositAddresses(filtered, new List<object> {this.safeString(currency, "code", "")}, false));
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(parsed, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(parsed, "network"));
     }
 
     /**
@@ -6971,27 +6971,27 @@ public partial class okx : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "network");
         string codeValue = this.safeCurrencyCode(code);
         string? network = this.networkIdToCode(rawNetwork, codeValue);
-        Dictionary<string, object> responseRaw = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(codeValue, paramsOmitted));
-        Dictionary<string, object> response = responseRaw;
+        ccxt.DepositAddresses responseRaw = await this.FetchDepositAddressesByNetwork(codeValue, paramsOmitted);
+        ccxt.DepositAddresses response = responseRaw;
         if ((network != null))
         {
-            IDictionary<string, object> result = this.safeDict(response, network);
+            ccxt.DepositAddress? result = ((network) is string _dk6972 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6972, out var _dv6972) ? _dv6972 : default(ccxt.DepositAddress?));
             if ((result == null))
             {
                 throw new InvalidAddress (((((this.id + " fetchDepositAddress() cannot find ") + network) + " deposit address for ") + codeValue)) ;
             }
-            return ccxt.BaseExchange.ToDepositAddress(result);
+            return result.Value;
         }
         string? codeNetwork = this.networkIdToCode(codeValue, codeValue);
-        if (((codeNetwork != null)) && (((codeNetwork != null) && (response?.ContainsKey(codeNetwork) == true))))
+        if (((codeNetwork != null)) && (((codeNetwork != null) && (response.depositAddresses?.ContainsKey(codeNetwork) == true))))
         {
-            return ccxt.BaseExchange.ToDepositAddress(this.safeDict(response, codeNetwork));
+            return ((codeNetwork) is string _dk6982 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6982, out var _dv6982) ? _dv6982 : default(ccxt.DepositAddress));
         }
         // if the network is not specified, return the first address
-        Dictionary<string, object> responseDict = this.extend(new Dictionary<string, object>() {}, response);
+        Dictionary<string, ccxt.DepositAddress> responseDict = response.depositAddresses ?? new Dictionary<string, ccxt.DepositAddress>();
         List<object> keys = new List<object>(responseDict.Keys);
         string? first = this.safeString(keys, 0, "");
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(response, first));
+        return ((first) is string _dk6988 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6988, out var _dv6988) ? _dv6988 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -8783,9 +8783,9 @@ public partial class okx : Exchange
     public async override Task<ccxt.PositionModeInfo> FetchPositionMode(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> accounts = ccxt.BaseExchange.FromAccountList(await this.FetchAccounts());
+        List<ccxt.Account> accounts = await this.FetchAccounts();
         int length = (accounts?.Count ?? 0);
-        object selectedAccount = null;
+        ccxt.Account? selectedAccount = null;
         if (length > 1)
         {
             string? accountId = this.safeString(parameters, "accountId");
@@ -8794,22 +8794,22 @@ public partial class okx : Exchange
                 List<object> accountIds = new List<object>() {};
                 for (int i = 0; i < length; i++)
                 {
-                    accountIds.Add(this.safeString(this.safeDict(accounts, i), "id", ""));
+                    accountIds.Add(accounts[i].id ?? "");
                 }
                 throw new ExchangeError (((this.id + " fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params[\"accountId\"] to desired id from: ") + String.Join(", ", accountIds.ToArray()))) ;
             } else
             {
-                Dictionary<string, object> accountsById = this.indexBy(accounts, "id");
-                selectedAccount = this.safeDict(accountsById, accountId);
+                Dictionary<string, ccxt.Account> accountsById = this.indexBy(accounts, "id");
+                selectedAccount = (accountId != null && accountsById.ContainsKey(accountId)) ? accountsById[accountId] : default(ccxt.Account?);
             }
         } else if (length > 0)
         {
-            selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : null);
+            selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : default(ccxt.Account?));
         }
-        Dictionary<string, object> mainAccount = this.extend(new Dictionary<string, object>() {}, this.safeDict(selectedAccount, "info"));
+        Dictionary<string, object> mainAccount = this.extend(new Dictionary<string, object>() {}, selectedAccount?.info);
         string? posMode = this.safeString(mainAccount, "posMode"); // long_short_mode, net_mode
         bool isHedged = posMode == "long_short_mode";
-        return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", mainAccount },             { "hedged", isHedged },         });
+        return new ccxt.PositionModeInfo(new Dictionary<string, object>() {             { "info", mainAccount },             { "hedged", isHedged },         });
     }
 
     /**
@@ -8989,7 +8989,7 @@ public partial class okx : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         IDictionary<string, object> rate = this.safeDict(data, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToCrossBorrowRate(this.parseBorrowRate(rate));
+        return new ccxt.CrossBorrowRate(this.parseBorrowRate(rate));
     }
 
     public override Dictionary<string, object> parseBorrowRate(object info, Dictionary<string, object> currency = null)
@@ -9363,10 +9363,10 @@ public partial class okx : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
+        return this.parseMarketLeverageTiers(data, market);
     }
 
-    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         /**
          * @ignore
@@ -9392,12 +9392,12 @@ public partial class okx : Exchange
         //        ...
         //    ]
         //
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
             string? marketId = this.safeString(tier, "instId");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.safeInteger(tier, "tier") },
                 { "symbol", this.safeSymbol(marketId, market) },
                 { "currency", this.safeString(market, "quote") },
@@ -9406,7 +9406,7 @@ public partial class okx : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "mmr") },
                 { "maxLeverage", this.safeNumber(tier, "maxLever") },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }
@@ -9480,8 +9480,8 @@ public partial class okx : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> interest = this.parseBorrowInterests(data);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(interest,code, since, limit));
+        List<ccxt.BorrowInterest> interest = this.parseBorrowInterests(data);
+        return this.filterByCurrencySinceLimit(interest,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -9747,7 +9747,7 @@ public partial class okx : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(data, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(data, symbolsNormalized));
     }
 
     /**
@@ -9827,12 +9827,12 @@ public partial class okx : Exchange
             //    }
             //
             List<object> instrumentData = this.safeList(response, "data", new List<object>() {});
-            List<object> instrumentInterests = new List<object>() {};
+            List<ccxt.OpenInterest> instrumentInterests = new List<ccxt.OpenInterest>() {};
             for (int i = 0; i < (instrumentData?.Count ?? 0); i++)
             {
-                instrumentInterests.Add(this.parseOpenInterestRow(this.safeList(instrumentData, i, new List<object>() {}), market));
+                instrumentInterests.Add(new ccxt.OpenInterest(this.parseOpenInterestRow(this.safeList(instrumentData, i, new List<object>() {}), market)));
             }
-            return ccxt.BaseExchange.ToOpenInterestList(this.filterBySymbolSinceLimit(this.sortBy(instrumentInterests, "timestamp"), this.safeString(market, "symbol"), since, limit));
+            return this.filterBySymbolSinceLimit(this.sortBy(instrumentInterests, "timestamp"), this.safeString(market, "symbol"), since, limit);
         }
         if ((type == "option"))
         {
@@ -9866,12 +9866,12 @@ public partial class okx : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> interests = new List<object>() {};
+        List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            interests.Add(this.parseOpenInterestRow(this.safeList(data, i, new List<object>() {}), null));
+            interests.Add(new ccxt.OpenInterest(this.parseOpenInterestRow(this.safeList(data, i, new List<object>() {}), null)));
         }
-        return ccxt.BaseExchange.ToOpenInterestList(this.filterBySymbolSinceLimit(this.sortBy(interests, "timestamp"), null, since, limit));
+        return this.filterBySymbolSinceLimit(this.sortBy(interests, "timestamp"), null, since, limit);
     }
 
     public virtual Dictionary<string, object> parseOpenInterestRow(IList<object> interest, IDictionary<string, object>? market = null)
@@ -10516,7 +10516,7 @@ public partial class okx : Exchange
             string? entryMarketId = this.safeString(entry, "instId");
             if ((entryMarketId == marketId))
             {
-                return ccxt.BaseExchange.ToGreeks(this.parseGreeks(entry, market));
+                return new ccxt.Greeks(this.parseGreeks(entry, market));
             }
         }
         throw new NullResponse (((this.id + " fetchGreeks() could not find greeks for ") + symbol)) ;
@@ -10787,7 +10787,7 @@ public partial class okx : Exchange
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
         IDictionary<string, object> chain = this.safeDict(result, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOption(this.parseOption(chain, null, market));
+        return new ccxt.Option(this.parseOption(chain, null, market));
     }
 
     /**
@@ -10840,7 +10840,7 @@ public partial class okx : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
-        return this.parseOptionChain(result, null, "instId");
+        return new ccxt.OptionChain(ccxt.BaseExchange.FromOptionChain(this.parseOptionChain(result, null, "instId")));
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)
@@ -11118,7 +11118,7 @@ public partial class okx : Exchange
         //         "msg": ""
         //     }
         //
-        return ccxt.BaseExchange.ToConversionList(this.parseConversions(this.safeList(response, "data", new List<object>() {}),code, "baseCcy", "quoteCcy", since, limit));
+        return this.parseConversions(this.safeList(response, "data", new List<object>() {}),code, "baseCcy", "quoteCcy", since, limit);
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -11262,7 +11262,7 @@ public partial class okx : Exchange
                 };
             }
         }
-        return ccxt.BaseExchange.ToCurrencies(result);
+        return new ccxt.Currencies(result);
     }
 
     public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
@@ -11423,8 +11423,8 @@ public partial class okx : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> modifications = this.parseMarginModifications(data);
-        return ccxt.BaseExchange.ToMarginModificationList(this.filterBySymbolSinceLimit(modifications, symbol, since, limit));
+        List<ccxt.MarginModification> modifications = this.parseMarginModifications(data);
+        return this.filterBySymbolSinceLimit(modifications, symbol, since, limit);
     }
 
     /**
@@ -11575,7 +11575,7 @@ public partial class okx : Exchange
                 { "longShortRatio", this.safeString(entry, 1) },
             });
         }
-        return ccxt.BaseExchange.ToLongShortRatioList(this.parseLongShortRatioHistory(result, market, since, limit));
+        return this.parseLongShortRatioHistory(result, market, since, limit);
     }
 
     public override Dictionary<string, object> parseLongShortRatio(Dictionary<string, object> info, IDictionary<string, object> market = null)

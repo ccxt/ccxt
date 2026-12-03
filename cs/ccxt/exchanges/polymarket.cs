@@ -1024,7 +1024,7 @@ public partial class polymarket : Exchange
         paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsOmitted, 1000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsOmitted, 1000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1091,13 +1091,13 @@ public partial class polymarket : Exchange
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        Dictionary<string, object> fundingRates = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters));
-        IDictionary<string, object> fundingRate = this.safeDict(fundingRates, symbolResolved);
+        ccxt.FundingRates fundingRates = await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters);
+        ccxt.FundingRate? fundingRate = ((symbolResolved) is string _fk1089 && fundingRates.fundingRates != null && fundingRates.fundingRates.TryGetValue(_fk1089, out var _fv1089) ? _fv1089 : default(ccxt.FundingRate?));
         if ((fundingRate == null))
         {
             throw new BadSymbol (((this.id + " fetchFundingRate() could not find the funding rate for ") + symbolResolved)) ;
         }
-        return ccxt.BaseExchange.ToFundingRate(fundingRate);
+        return fundingRate.Value;
     }
 
     /**
@@ -1190,7 +1190,7 @@ public partial class polymarket : Exchange
         paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "1h", paramsOmitted, 100));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "1h", paramsOmitted, 100);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1275,8 +1275,8 @@ public partial class polymarket : Exchange
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
-        IDictionary<string, object> result = ((IDictionary<string, object>)this.parseOpenInterests(response));
-        return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        Dictionary<string, object> result = this.parseOpenInterests(response);
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -2691,7 +2691,7 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         ccxt.Leverage leverage = await this.FetchLeverage(symbol, parameters);
-        return ccxt.BaseExchange.ToMarginMode(new Dictionary<string, object>() {             { "info", leverage.info },             { "symbol", (!string.IsNullOrEmpty(leverage.symbol) ? leverage.symbol : null) },             { "marginMode", (!string.IsNullOrEmpty(leverage.marginMode) ? leverage.marginMode : null) },         });
+        return new ccxt.MarginMode(new Dictionary<string, object>() {             { "info", leverage.info },             { "symbol", (!string.IsNullOrEmpty(leverage.symbol) ? leverage.symbol : null) },             { "marginMode", (!string.IsNullOrEmpty(leverage.marginMode) ? leverage.marginMode : null) },         });
     }
 
     /**

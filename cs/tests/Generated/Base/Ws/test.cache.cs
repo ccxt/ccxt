@@ -647,7 +647,7 @@ public partial class BaseTest
             Assert(isEqual(getValue(getValue(cacheSymbolSide4, 0), "contracts"), 1) && isEqual(getValue(getValue(cacheSymbolSide4, 0), "symbol"), symbol));
             Assert(isEqual(getValue(getValue(cacheSymbolSide4, 1), "contracts"), 3) && isEqual(getValue(getValue(cacheSymbolSide4, 1), "symbol"), symbol3));
             Assert(isEqual(getValue(getValue(cacheSymbolSide4, 2), "contracts"), 4) && isEqual(getValue(getValue(cacheSymbolSide4, 2), "symbol"), symbol2));
-            int arrayLength = getArrayLength(cacheSymbolSide4);
+            int arrayLength = cacheSymbolSide4.Count;
             Assert((arrayLength == 3));
             
         // ----------------------------------------------------------------------------
@@ -667,7 +667,7 @@ public partial class BaseTest
                 { "i", 2 },
             });
             cacheClearById.clear();
-            Assert((getArrayLength(cacheClearById) == 0));
+            Assert((cacheClearById.Count == 0));
             Assert(isEqual(cacheClearById.getLimit(null, 10), 0)); // no phantom updates
             cacheClearById.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
@@ -698,7 +698,7 @@ public partial class BaseTest
             cacheClearTimestamp.append(new List<object>() {100, 1, 2, 3});
             cacheClearTimestamp.append(new List<object>() {200, 4, 5, 6});
             cacheClearTimestamp.clear();
-            Assert((getArrayLength(cacheClearTimestamp) == 0));
+            Assert((cacheClearTimestamp.Count == 0));
             Assert(isEqual(cacheClearTimestamp.getLimit(null, 10), 0)); // no phantom updates
             cacheClearTimestamp.append(new List<object>() {100, 7, 8, 9});
             Assert(equals(cacheClearTimestamp, new List<object>() {new List<object>() {100, 7, 8, 9}}));
@@ -718,7 +718,7 @@ public partial class BaseTest
                 { "contracts", 2 },
             });
             cacheClearBySide.clear();
-            int clearedBySideLength = getArrayLength(cacheClearBySide);
+            int clearedBySideLength = cacheClearBySide.Count;
             Assert((clearedBySideLength == 0));
             cacheClearBySide.append(new Dictionary<string, object>() {
                 { "symbol", "BTC/USDT" },
@@ -730,7 +730,7 @@ public partial class BaseTest
                 { "side", "long" },
                 { "contracts", 4 },
             });
-            int reappendedBySideLength = getArrayLength(cacheClearBySide);
+            int reappendedBySideLength = cacheClearBySide.Count;
             Assert((reappendedBySideLength == 2));
             Assert(isEqual(getValue(getValue(cacheClearBySide, 0), "contracts"), 3));
             Assert(isEqual(getValue(getValue(cacheClearBySide, 1), "contracts"), 4));
@@ -751,7 +751,7 @@ public partial class BaseTest
                 { "symbol", "BTC/USDT" },
                 { "data", 3 },
             });
-            Assert((getArrayLength(cacheUnbounded) == 3));
+            Assert((cacheUnbounded.Count == 3));
             
         // ----------------------------------------------------------------------------
         
@@ -770,7 +770,7 @@ public partial class BaseTest
                 { "id", "a1" },
                 { "status", "closed" },
             });
-            Assert((getArrayLength(cachePartial) == 1));
+            Assert((cachePartial.Count == 1));
             Assert(isEqual(getValue(getValue(cachePartial, 0), "status"), "closed"));
             Assert(isEqual(getValue(getValue(cachePartial, 0), "amount"), 5));
             Assert(isEqual(getValue(getValue(cachePartial, 0), "fee"), 7));
@@ -790,7 +790,7 @@ public partial class BaseTest
                 { "id", "12" },
                 { "i", 2 },
             });
-            Assert((getArrayLength(cacheColliding) == 2));
+            Assert((cacheColliding.Count == 2));
             Assert(isEqual(getValue(getValue(cacheColliding, 0), "i"), 1));
             Assert(isEqual(getValue(getValue(cacheColliding, 1), "i"), 2));
             
@@ -845,7 +845,7 @@ public partial class BaseTest
             var cacheShortOhlcv = new ArrayCacheByTimestamp();
             cacheShortOhlcv.append(new List<object>() {100, 1, 2, 3, 4, 5});
             cacheShortOhlcv.append(new List<object>() {100, 9, 9});
-            Assert((getArrayLength(cacheShortOhlcv) == 1));
+            Assert((cacheShortOhlcv.Count == 1));
             Assert(equals(cacheShortOhlcv, new List<object>() {new List<object>() {100, 9, 9}}));
             
         // ----------------------------------------------------------------------------
@@ -902,7 +902,7 @@ public partial class BaseTest
                 { "id", 1 },
                 { "status", "closed" },
             });
-            Assert((getArrayLength(cacheNumericId) == 1));
+            Assert((cacheNumericId.Count == 1));
             Assert(isEqual(getValue(getValue(cacheNumericId, 0), "status"), "closed"));
             Assert(isEqual(getValue(getValue(cacheNumericId, 0), "amount"), 5));
             
@@ -920,7 +920,7 @@ public partial class BaseTest
                     { "i", i },
                 });
             }
-            int evictedLength = getArrayLength(cacheEvictBuckets);
+            int evictedLength = cacheEvictBuckets.Count;
             Assert((evictedLength == 3));
             List<object> bucketKeys = new List<object>(((IDictionary<string,object>)cacheEvictBuckets.hashmap).Keys);
             int bucketCount = bucketKeys.Count;

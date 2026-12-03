@@ -7,12 +7,12 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchOHLCV(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchOHLCV(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchOHLCV";
         List<object> timeframeKeys = new List<object>(((IDictionary<string,object>)exchange.timeframes).Keys);
-        object logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
-        assert(timeframeKeys.Count > 0, add(add(add(add(exchange.id, " "), method), " - no timeframes found"), logText)); // prefer 1m timeframe if available, otherwise return the first one
+        string logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
+        assert(timeframeKeys.Count > 0, ((((exchange.id + " ") + method) + " - no timeframes found") + logText)); // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
         if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
         {
@@ -22,14 +22,14 @@ public partial class testMainClass : BaseTest
         //
         // check for all possible "since" & "limit" combinations, where one of them could be undefined and the other not
         //
-        List<object> sinceArray = new List<object>() {null, (exchange.milliseconds() - (durationMs * 2800))}; // eg, "since" was a date of 2800 bars back
-        List<object> limitsArray = new List<object>() {null, 50, 25000};
+        List<Int64?> sinceArray = new List<Int64?>() {null, (exchange.milliseconds() - (durationMs * 2800))}; // eg, "since" was a date of 2800 bars back
+        List<Int64?> limitsArray = new List<Int64?>() {null, 50, 25000};
         for (int i = 0; i < (sinceArray?.Count ?? 0); i++)
         {
-            object sinceCurrent = sinceArray[i];
+            Int64? sinceCurrent = sinceArray[i];
             for (int j = 0; j < (limitsArray?.Count ?? 0); j++)
             {
-                object limit = limitsArray[j];
+                Int64? limit = limitsArray[j];
                 object ohlcvs = await invokeExchangeDynamically(exchange, "fetchOHLCV", symbol, chosenTimeframeKey, sinceCurrent, limit);
                 // we can't expect array to have values, because requested period might have zero bars for valid reason
                 // testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
@@ -38,11 +38,11 @@ public partial class testMainClass : BaseTest
         }
         return true;
     }
-    public static void helperFetchOHLCVChecker(BaseExchange exchange, object skippedProperties, object symbol, object ohlcvs, object timeframe, object since, object limit)
+    public static void helperFetchOHLCVChecker(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol, object ohlcvs, object timeframe, Int64? since, Int64? limit)
     {
         string method = "fetchOHLCV";
-        object logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
-        assert(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must return an array, returned "), logText));
+        string logText = testSharedMethods.logTemplate(exchange, method, new Dictionary<string, object>() {});
+        assert(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((exchange.id + " ") + method) + " must return an array, returned ") + logText));
         Int64 now = exchange.milliseconds();
         for (int i = 0; i < getArrayLength(ohlcvs); i++)
         {
@@ -54,14 +54,14 @@ public partial class testMainClass : BaseTest
         // less then limit
         if (!(limit == null))
         {
-            assert(isLessThanOrEqual(barsLength, limit), ((((((("Returned bars amount (" + ((object)barsLength).ToString()) + ") is more than requested (") + ((object)limit).ToString()) + ")") + (logText)) + "") + exchange.json(ohlcvs)));
+            assert((barsLength <= limit), ((((((("Returned bars amount (" + ((object)barsLength).ToString()) + ") is more than requested (") + ((object)limit).ToString()) + ")") + (logText)) + "") + exchange.json(ohlcvs)));
         }
         // ensure bars amount is more than zero
         if ((barsLength == 0))
         {
             // zero-amount of bars should not be tolerated for major exchanges, because it would indicate implementation issue
             // so unless the target exchange (probably mostly lower end exchanges) is skipped, we should assert that
-            if (!(inOp(skippedProperties, "compareAmountToZero")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("compareAmountToZero"))))
             {
                 assert(barsLength > 0, ("Returned bars amount should be more then zero" + (logText)));
             }
@@ -69,45 +69,45 @@ public partial class testMainClass : BaseTest
             return;
         }
         // else we continue and check timestamps
-        for (object i = 0; isLessThan(i, barsLength); postFixIncrement(ref i))
+        for (int i = 0; (i < barsLength); i++)
         {
             List<object> ohlcv = exchange.safeList(ohlcvs, i, new List<object>() {});
             Int64? barTs = exchange.safeInteger(ohlcv, 0);
             if ((barTs != null))
             {
                 // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-                if (!(inOp(skippedProperties, "compareTimestampToSince")))
+                if (!((skippedProperties != null && skippedProperties.ContainsKey("compareTimestampToSince"))))
                 {
                     if (isEqual(i, 0) && !(since == null))
                     {
-                        assert(isGreaterThanOrEqual(barTs, since), ((((("Returned bars earliest timestamp (" + ((object)barTs).ToString()) + ") is before than requested since (") + ((object)since).ToString()) + ")") + (logText)));
+                        assert((barTs >= since), ((((("Returned bars earliest timestamp (" + ((object)barTs).ToString()) + ") is before than requested since (") + ((object)since).ToString()) + ")") + (logText)));
                     }
                 }
                 // if this is the last bar, then check if it's <= now
-                if (isEqual(i, (barsLength - 1)))
+                if ((i == (barsLength - 1)))
                 {
-                    if (!(inOp(skippedProperties, "compareToNow")))
+                    if (!((skippedProperties != null && skippedProperties.ContainsKey("compareToNow"))))
                     {
                         assert(barTs.Value <= now, ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than current timestamp (") + ((object)now).ToString()) + ")") + (logText)));
                     }
                     // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-                    if (!(inOp(skippedProperties, "compareTimestampToLimit")))
+                    if (!((skippedProperties != null && skippedProperties.ContainsKey("compareTimestampToLimit"))))
                     {
                         if (!(since == null) && !(limit == null))
                         {
-                            object maxExpectedTs = add(since, (multiply(limit, durationMs)));
-                            assert(isLessThanOrEqual(barTs, maxExpectedTs), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than requested since + limit * duration (") + ((object)maxExpectedTs).ToString()) + ")") + (logText)));
+                            Int64? maxExpectedTs = (since + ((limit * durationMs)));
+                            assert((barTs <= maxExpectedTs), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than requested since + limit * duration (") + ((object)maxExpectedTs).ToString()) + ")") + (logText)));
                         }
                     }
                 }
             }
             // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
-            if (!(inOp(skippedProperties, "compareDuration")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("compareDuration"))))
             {
-                if (isGreaterThan(i, 0))
+                if ((i > 0))
                 {
                     Int64? barTsInt = exchange.safeInteger(ohlcv, 0);
-                    Int64? previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, subtract(i, 1)), 0);
+                    Int64? previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, (i - 1)), 0);
                     assert(((barTsInt != null)) && ((previousBarTs != null)), ("Bar timestamp should be defined" + (logText)));
                     if (((barTsInt != null)) && ((previousBarTs != null)))
                     {

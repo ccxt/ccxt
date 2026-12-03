@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testMarginModification(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testMarginModification(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },

@@ -1067,7 +1067,7 @@ public partial class binance : ccxt.binance
             { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
         };
         ccxt.pro.OrderBook orderbook = this.orderBook(this.extend(snapshot, symbolEntry));
-        return ccxt.BaseExchange.ToOrderBook(orderbook);
+        return new ccxt.OrderBook(orderbook);
     }
 
     public virtual void handleFetchOrderBook(WebSocketClient client, object message)

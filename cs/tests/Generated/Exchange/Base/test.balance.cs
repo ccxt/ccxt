@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testBalance(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testBalance(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "free", new Dictionary<string, object>() {} },
@@ -16,7 +16,7 @@ public partial class testMainClass : BaseTest
             { "info", new Dictionary<string, object>() {} },
         };
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format);
-        object logText = testSharedMethods.logTemplate(exchange, method, entry);
+        string logText = testSharedMethods.logTemplate(exchange, method, entry);
         //
         IDictionary<string, object> totalDict = exchange.safeDict(entry, "total", new Dictionary<string, object>() {});
         IDictionary<string, object> freeDict = exchange.safeDict(entry, "free", new Dictionary<string, object>() {});

@@ -430,7 +430,7 @@ public partial class BaseTest
                 { "id", "order1" },
                 { "price", 50000 },
             });
-            Assert(getArrayLength(arrayCache) > 0);
+            Assert(arrayCache.Count > 0);
             // Test cache types - ArrayCacheByTimestamp
             var arrayCacheByTimestamp = new ArrayCacheByTimestamp(100);
             arrayCacheByTimestamp.append(new List<object>() {1000, 50000, 1, 2, 3});

@@ -4040,8 +4040,8 @@ public partial class whitebit : Exchange
         //         }
         //     ]
         //
-        List<object> interest = this.parseBorrowInterests(response, market);
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(interest,code, since, limit));
+        List<ccxt.BorrowInterest> interest = this.parseBorrowInterests(response, market);
+        return this.filterByCurrencySinceLimit(interest,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)
@@ -4098,9 +4098,9 @@ public partial class whitebit : Exchange
             await this.loadMarkets();
         }
         string? symbolValue = this.symbol(symbol);
-        Dictionary<string, object> response = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {symbolValue}, parameters));
-        IDictionary<string, object> fundingRate = this.safeDict(response, symbolValue);
-        return ccxt.BaseExchange.ToFundingRate(fundingRate);
+        ccxt.FundingRates response = await this.FetchFundingRates(new List<object>() {symbolValue}, parameters);
+        ccxt.FundingRate fundingRate = ((symbolValue) is string _fk4096 && response.fundingRates != null && response.fundingRates.TryGetValue(_fk4096, out var _fv4096) ? _fv4096 : default(ccxt.FundingRate));
+        return fundingRate;
     }
 
     /**
@@ -4553,7 +4553,7 @@ public partial class whitebit : Exchange
         //     }
         //
         List<object> rows = this.safeList(response, "records", new List<object>() {});
-        return ccxt.BaseExchange.ToConversionList(this.parseConversions(rows,code, "fromCurrency", "toCurrency", since, limit));
+        return this.parseConversions(rows,code, "fromCurrency", "toCurrency", since, limit);
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)

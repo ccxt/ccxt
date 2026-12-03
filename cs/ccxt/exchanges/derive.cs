@@ -987,9 +987,9 @@ public partial class derive : Exchange
         //         }
         //     }
         //
-        List<object> result = this.arrayConcat(spotMarkets, swapMarkets);
+        List<ccxt.MarketInterface> result = this.arrayConcat(spotMarkets, swapMarkets);
         result = this.arrayConcat(result, optionMarkets);
-        return ccxt.BaseExchange.ToMarketInterfaceList(result);
+        return result;
     }
 
     public async virtual Task<List<ccxt.MarketInterface>> FetchSpotMarkets(IDictionary<string, object> parameters = null)
@@ -1386,7 +1386,7 @@ public partial class derive : Exchange
         //     }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToGreeks(this.parseGreeks(result, market));
+        return new ccxt.Greeks(this.parseGreeks(result, market));
     }
 
     public override Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -1443,7 +1443,7 @@ public partial class derive : Exchange
         Dictionary<string, object> response = await this.publicPostGetTicker(this.extend(request, parameters));
         // the response sample is listed in fetchGreeks, both methods read the same endpoint
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOption(this.parseOption(result, null, market));
+        return new ccxt.Option(this.parseOption(result, null, market));
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)
@@ -1914,7 +1914,7 @@ public partial class derive : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 5000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 5000);
         }
         // todo: check active spot markets after launch of v3
         Dictionary<string, object> market = this.market(symbol);
@@ -4397,9 +4397,9 @@ public partial class derive : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> events = this.safeList(result, "events", new List<object>() {});
-        List<object> interests = this.parseBorrowInterests(events, null);
-        List<object> sorted = this.sortBy(interests, "timestamp");
-        return ccxt.BaseExchange.ToBorrowInterestList(this.filterByCurrencySinceLimit(sorted,code, since, limit));
+        List<ccxt.BorrowInterest> interests = this.parseBorrowInterests(events, null);
+        List<ccxt.BorrowInterest> sorted = this.sortBy(interests, "timestamp");
+        return this.filterByCurrencySinceLimit(sorted,code, since, limit);
     }
 
     public override Dictionary<string, object> parseBorrowInterest(IDictionary<string, object> info, IDictionary<string, object> market = null)

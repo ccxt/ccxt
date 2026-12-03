@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchBalance(Exchange exchange, object skippedProperties, object code)
+    async static public Task testWatchBalance(Exchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "watchBalance";
         Int64 now = exchange.milliseconds();

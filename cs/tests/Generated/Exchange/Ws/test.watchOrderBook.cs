@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOrderBook(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOrderBook(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchOrderBook";
         // `watchOrderBook` only resolves when the exchange pushes an update, and a

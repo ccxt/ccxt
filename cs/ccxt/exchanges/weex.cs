@@ -1549,7 +1549,7 @@ public partial class weex : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToLastPrices(this.parseLastPrices(response, symbolsNormalized));
+        return new ccxt.LastPrices(this.parseLastPrices(response, symbolsNormalized));
     }
 
     public override Dictionary<string, object> parseLastPrice(IDictionary<string, object> entry, IDictionary<string, object> market = null)
@@ -1817,7 +1817,7 @@ public partial class weex : Exchange
             Dictionary<string, object> paramsExtended = this.extend(paramsPaginate, new Dictionary<string, object>() {
                 { "historical", true },
             });
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsExtended, maxHistoricalLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsExtended, maxHistoricalLimit);
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
         (bool?, IDictionary<string, object>) historicalparamsHistoricalVariable = this.handleOptionBoolAndParams(paramsPaginate, "fetchOHLCV", "historical", false);
@@ -4612,7 +4612,7 @@ public partial class weex : Exchange
         //     ]
         //
         IDictionary<string, object> marginMode = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToMarginMode(this.parseMarginMode(marginMode, market));
+        return new ccxt.MarginMode(this.parseMarginMode(marginMode, market));
     }
 
     /**
@@ -4633,7 +4633,7 @@ public partial class weex : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.contractPrivateGetCapiV3AccountSymbolConfig(parameters);
-        return ccxt.BaseExchange.ToMarginModes(this.parseMarginModes(response, symbolsNormalized, "symbol", "swap"));
+        return new ccxt.MarginModes(this.parseMarginModes(response, symbolsNormalized, "symbol", "swap"));
     }
 
     public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)
@@ -4742,7 +4742,7 @@ public partial class weex : Exchange
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.contractPrivateGetCapiV3AccountSymbolConfig(parameters);
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(response, symbolsNormalized, "symbol", "swap"));
+        return new ccxt.Leverages(this.parseLeverages(response, symbolsNormalized, "symbol", "swap"));
     }
 
     public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
@@ -4848,7 +4848,7 @@ public partial class weex : Exchange
         List<object> response = await this.contractPrivateGetCapiV3AccountSymbolConfig(this.extend(request, parameters));
         IDictionary<string, object> entry = this.safeDict(response, 0, new Dictionary<string, object>() {});
         string? separatedType = this.safeString(entry, "separatedType");
-        return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", (separatedType == "SEPARATED") },         });
+        return new ccxt.PositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", (separatedType == "SEPARATED") },         });
     }
 
     /**

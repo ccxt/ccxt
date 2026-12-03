@@ -1567,7 +1567,7 @@ public partial class phemex : Exchange
         Int64? timestamp = this.safeIntegerProduct(result, "timestamp", 0.000001);
         Dictionary<string, object> orderbook = this.customParseOrderBook(book, symbol, timestamp, "bids", "asks", 0, 1, market);
         Int64? nonce = this.safeInteger(result, "sequence");
-        return ccxt.BaseExchange.ToOrderBook(this.extend(orderbook, new Dictionary<string, object>() {             { "nonce", nonce },         }));
+        return new ccxt.OrderBook(this.extend(orderbook, new Dictionary<string, object>() {             { "nonce", nonce },         }));
     }
 
     public virtual object toEn(object n, Int64? scale)
@@ -5065,7 +5065,7 @@ public partial class phemex : Exchange
         //         "data": "OK"
         //     }
         //
-        return ccxt.BaseExchange.ToMarginModification(this.extend(this.parseMarginModification(response, market), new Dictionary<string, object>() {             { "amount", amount },         }));
+        return new ccxt.MarginModification(this.extend(this.parseMarginModification(response, market), new Dictionary<string, object>() {             { "amount", amount },         }));
     }
 
     public virtual string? parseMarginStatus(string? status)
@@ -5301,10 +5301,10 @@ public partial class phemex : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> riskLimits = this.safeList(data, "riskLimits");
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(riskLimits, symbols, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(riskLimits, symbols, "symbol"));
     }
 
-    public override List<object> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         /**
          * @param {object} info Exchange market response for 1 market
@@ -5324,14 +5324,14 @@ public partial class phemex : Exchange
         string? marketId = this.safeString(info, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         List<object> riskLimits = this.safeList((marketResolved != null && marketResolved.ContainsKey("info") ? marketResolved["info"] : null), "riskLimits", new List<object>() {});
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         Int64? minNotional = 0;
         for (int i = 0; i < riskLimits.Count; i++)
         {
             IDictionary<string, object> tier = this.safeDict(riskLimits, i, new Dictionary<string, object>() {});
             Int64? maxNotional = this.safeInteger(tier, "limit");
             Int64? minNotionalResponse = minNotional; // java req
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved) },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("settle") ? marketResolved["settle"] : null) },
@@ -5340,7 +5340,7 @@ public partial class phemex : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintenanceMargin") },
                 { "maxLeverage", null },
                 { "info", tier },
-            });
+            }));
             minNotional = maxNotional;
         }
         return tiers;
@@ -6152,7 +6152,7 @@ public partial class phemex : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
-        return ccxt.BaseExchange.ToConversionList(this.parseConversions(rows,code, "fromCurrency", "toCurrency", since, limit));
+        return this.parseConversions(rows,code, "fromCurrency", "toCurrency", since, limit);
     }
 
     public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -6307,12 +6307,12 @@ public partial class phemex : Exchange
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> ranks = this.safeList(data, "positions", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.ADL> result = new List<ccxt.ADL>() {};
         for (int i = 0; i < ranks.Count; i++)
         {
-            result.Add(this.parseADLRank(this.extend(new Dictionary<string, object>() {}, ranks[i])));
+            result.Add(new ccxt.ADL(this.parseADLRank(this.extend(new Dictionary<string, object>() {}, ranks[i]))));
         }
-        return ccxt.BaseExchange.ToADLList(this.filterByArrayADLRanks(result, "symbol", symbolsNormalized));
+        return this.filterByArrayADLRanks(result, "symbol", symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseADLRank(IDictionary<string, object> info, IDictionary<string, object> market = null)

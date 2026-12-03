@@ -325,8 +325,8 @@ public partial class predictfun : PredictionExchange
         {
             throw new ArgumentsRequired ((this.id + " fetchEvent() requires the \"id\" argument or the \"slug\" parameter")) ;
         }
-        List<object> events = ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(this.extend(new Dictionary<string, object>() { { "slug", slug }, }, parameters)));
-        return ccxt.BaseExchange.ToPredictionEvent(this.safeDict(events, 0));
+        List<ccxt.PredictionEvent> events = await this.FetchEvents(this.extend(new Dictionary<string, object>() { { "slug", slug }, }, parameters));
+        return (events != null && events.Count > 0) ? events[0] : default(ccxt.PredictionEvent);
     }
 
     /**
@@ -628,7 +628,7 @@ public partial class predictfun : PredictionExchange
                 { "status", "closed" },
             });
         }
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, queries));
+        return this.applyEventFetchParams(result, postParams, queries);
     }
 
     /**
@@ -1392,7 +1392,7 @@ public partial class predictfun : PredictionExchange
         if (isYesOutcome)
         {
             ccxt.OrderBook yesOrderbook = this.parseOrderBook(data, outcomeSymbol, timestamp, "bids", "asks", 0, 1);
-            return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(yesOrderbook), outcomeObj));
+            return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(yesOrderbook), outcomeObj));
         } else
         {
             List<object> bids = this.safeList(data, "bids", new List<object>() {});
@@ -1422,7 +1422,7 @@ public partial class predictfun : PredictionExchange
                 { "datetime", this.iso8601(timestamp) },
                 { "nonce", null },
             };
-            return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(noOrderbook, outcomeObj));
+            return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(noOrderbook, outcomeObj));
         }
     }
 
@@ -1479,7 +1479,7 @@ public partial class predictfun : PredictionExchange
         //     }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(data, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(data, outcomeObj));
     }
 
     /**
@@ -2328,9 +2328,9 @@ public partial class predictfun : PredictionExchange
         List<object> rows = this.safeList(response, "data", new List<object>() {});
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(rows));
+            return this.parsePredictionPositions(rows);
         }
-        List<object> parsed = this.parsePredictionPositions(rows);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         Dictionary<string, object> wanted = new Dictionary<string, object>() {};
         for (int i = 0; i < outcomesLength; i++)
@@ -2339,18 +2339,18 @@ public partial class predictfun : PredictionExchange
             string? wantedId = this.safeString(outcomeObj, "outcomeId", "");
             wanted[(string)wantedId] = true;
         }
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         int parsedLength = (parsed?.Count ?? 0);
         for (int i = 0; i < parsedLength; i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)(parsed != null && i < parsed.Count ? parsed[i] : null));
-            string? outcomeId = this.safeString(position, "outcomeId");
+            ccxt.PredictionPosition position = parsed[i];
+            string? outcomeId = position.outcomeId;
             if (((outcomeId != null)) && (((outcomeId != null) && wanted.ContainsKey(outcomeId))))
             {
                 result.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -2477,13 +2477,13 @@ public partial class predictfun : PredictionExchange
     public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.CancelOrders(new List<object>() {id},outcome, parameters));
-        IDictionary<string, object> order = this.safeDict(orders, 0);
+        List<ccxt.PredictionOrder> orders = await this.CancelOrders(new List<object>() {id},outcome, parameters);
+        ccxt.PredictionOrder? order = (orders != null && orders.Count > 0) ? orders[0] : default(ccxt.PredictionOrder?);
         if ((order == null))
         {
             throw new OrderNotFound (((this.id + " cancelOrder() could not remove ") + id)) ;
         }
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return order.Value;
     }
 
     /**

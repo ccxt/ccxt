@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchLiquidations(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchLiquidations(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         // log (symbol.green, 'watching trades...')
         string method = "watchLiquidations";
@@ -16,13 +16,13 @@ public partial class testMainClass : BaseTest
         List<object> skippedExchanges = new List<object>() {};
         if (isTrue(exchange.inArray(exchange.id, skippedExchanges)))
         {
-            object m1 = (add(add(add(exchange.id, " "), method), "() test skipped"));
+            string m1 = ((((exchange.id + " ") + method) + "() test skipped"));
             Console.WriteLine(m1);
             return false;
         }
         if ((getValue(exchange.has, method) == null) || (getValue(exchange.has, method) is false))
         {
-            string? m2 = ((string)((add(add(add(exchange.id, " does not support "), method), "() method"))));
+            string m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             Console.WriteLine(m2);
             return false;
         }
@@ -37,7 +37,7 @@ public partial class testMainClass : BaseTest
                 now = (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds();
                 bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
                 assert(isArray, "response must be an array");
-                object m3 = (add(add(add(add(add(exchange.id, " "), method), "() returned "), getArrayLength(response)), " liquidations"));
+                string m3 = ((((((exchange.id + " ") + method) + "() returned ") + getArrayLength(response)) + " liquidations"));
                 Console.WriteLine(m3);
                 // log.noLocate (asTable (response))
                 for (int i = 0; i < getArrayLength(response); i++)

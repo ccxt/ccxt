@@ -965,7 +965,7 @@ public partial class lbank : ccxt.lbank
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, request, messageHash));
-        return ccxt.BaseExchange.ToOrderBook((orderbook as IOrderBook).limit());
+        return new ccxt.OrderBook((orderbook as IOrderBook).limit());
     }
 
     /**

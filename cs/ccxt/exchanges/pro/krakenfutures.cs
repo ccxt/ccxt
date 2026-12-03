@@ -904,13 +904,13 @@ public partial class krakenfutures : ccxt.krakenfutures
                 previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {
                     { "rate", null },
                     { "cost", "0" },
-                    { "currency", this.numberToString(this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency")) },
+                    { "currency", this.numberToString(trade.fee?.currency) },
                 });
                 IDictionary<string, object> previousFee = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {});
-                if (((this.safeString(previousFee, "cost") != null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
+                if (((this.safeString(previousFee, "cost") != null)) && (!(trade.fee?.cost == null)))
                 {
                     string? stringOrderCost = this.numberToString((previousFee != null && previousFee.ContainsKey("cost") ? previousFee["cost"] : null));
-                    string? stringTradeCost = this.numberToString(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost"));
+                    string? stringTradeCost = this.numberToString(trade.fee?.cost);
                     previousFee["cost"] = Precise.stringAdd(stringOrderCost, stringTradeCost);
                     previousOrder["fee"] = previousFee;
                 }

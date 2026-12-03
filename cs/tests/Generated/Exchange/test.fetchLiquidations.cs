@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLiquidations(BaseExchange exchange, object skippedProperties, object code)
+    async static public Task<object> testFetchLiquidations(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLiquidations";
         if ((getValue(exchange.has, "fetchLiquidations") == null) || (getValue(exchange.has, "fetchLiquidations") is false))
@@ -15,7 +15,7 @@ public partial class testMainClass : BaseTest
             return true;
         }
         object items = await invokeExchangeDynamically(exchange, "fetchLiquidations", code);
-        assert(((items is IList<object>) || (items is not null && items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), code), " must return an array. "), exchange.json(items)));
+        assert(((items is IList<object>) || (items is not null && items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((((exchange.id + " ") + method) + " ") + code) + " must return an array. ") + exchange.json(items)));
         // const now = exchange.milliseconds ();
         for (int i = 0; i < getArrayLength(items); i++)
         {

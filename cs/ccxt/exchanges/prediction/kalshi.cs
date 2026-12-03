@@ -994,7 +994,7 @@ public partial class kalshi : PredictionExchange
         //     }
         //
         Dictionary<string, object> raw = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, "market", response));
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(raw, outcomeObj));
     }
 
     /**
@@ -1036,10 +1036,10 @@ public partial class kalshi : PredictionExchange
         };
         Dictionary<string, object> response = await this.kalshiPublicGetMarketsTicker(this.extend(request, parameters));
         IDictionary<string, object> raw = this.safeDict(response, "market", response);
-        return ccxt.BaseExchange.ToPredictionOpenInterest(this.parsePredictionOpenInterest(raw, ((object)outcomeObj)));
+        return new ccxt.PredictionOpenInterest(this.parsePredictionOpenInterest(raw, ((object)outcomeObj)));
     }
 
-    public override object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public override Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
         //
         //     { "ticker": "...", "open_interest_fp": "60802.01", "updated_time": "2026-04-09T10:32:47.890506Z", ... }   // the market object of GET /markets/{ticker}, open interest in contracts
@@ -1292,7 +1292,7 @@ public partial class kalshi : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -1364,7 +1364,7 @@ public partial class kalshi : PredictionExchange
                 asks.Add(new List<object>() {price, this.safeNumber(rawNo[ai], 1)});
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(this.sortedOrders(this.safeString(outcomeObj, "outcome", outcome), null, bids, asks), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(this.sortedOrders(this.safeString(outcomeObj, "outcome", outcome), null, bids, asks), outcomeObj));
     }
 
     /**
@@ -1881,9 +1881,9 @@ public partial class kalshi : PredictionExchange
         // ticker and covers both the YES and the NO leg
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(positions));
+            return this.parsePredictionPositions(positions);
         }
-        List<object> parsed = this.parsePredictionPositions(positions);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedTickers = new Dictionary<string, object>() {};
         if ((outcomes == null))
         {
@@ -1899,18 +1899,18 @@ public partial class kalshi : PredictionExchange
                 wantedTickers[(string)marketTicker] = true;
             }
         }
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> positionInfo = this.safeDict(position, "info", new Dictionary<string, object>() {});
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> positionInfo = (position.info ?? new Dictionary<string, object>() {});
             string? positionTicker = this.safeString(positionInfo, "ticker");
             if (((positionTicker != null)) && (((positionTicker != null) && wantedTickers.ContainsKey(positionTicker))))
             {
                 result.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -1939,23 +1939,23 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> response = await this.kalshiPrivateGetPortfolioSettlements(this.extend(request, parameters));
         List<object> rawSettlements = this.safeList(response, "settlements", new List<object>() {});
         int rawSettlementsLength = rawSettlements.Count;
-        List<object> parsed = new List<object>() {};
+        List<ccxt.PredictionSettlement> parsed = new List<ccxt.PredictionSettlement>() {};
         for (int i = 0; i < rawSettlementsLength; i++)
         {
-            parsed.Add(this.parseSettlement(this.extend(new Dictionary<string, object>() {}, (rawSettlements != null && i < rawSettlements.Count ? rawSettlements[i] : null))));
+            parsed.Add(new ccxt.PredictionSettlement(this.parseSettlement(this.extend(new Dictionary<string, object>() {}, (rawSettlements != null && i < rawSettlements.Count ? rawSettlements[i] : null)))));
         }
         IDictionary<string, object> wantedOutcomeObj = ((outcome != null)) ? this.outcome(outcome) : new Dictionary<string, object>() {};
         string? wantedOutcome = this.safeString(wantedOutcomeObj, "outcome");
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            Dictionary<string, object> settlement = ((Dictionary<string, object>)parsed[i]);
-            if (((wantedOutcome == null)) || ((this.safeString(settlement, "outcome") == wantedOutcome)))
+            ccxt.PredictionSettlement settlement = parsed[i];
+            if (((wantedOutcome == null)) || ((settlement.outcome == wantedOutcome)))
             {
                 result.Add(settlement);
             }
         }
-        return ccxt.BaseExchange.ToPredictionSettlementList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
@@ -2180,18 +2180,18 @@ public partial class kalshi : PredictionExchange
         // kalshi's status filter takes a single value (resting|executed|canceled); "closed" spans
         // both executed and canceled, so fetch every order and keep the non-open ones client-side
         parameters ??= new Dictionary<string, object>();
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.FetchOrders(outcome, null, null, parameters));
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = await this.FetchOrders(outcome, null, null, parameters);
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < (orders?.Count ?? 0); i++)
         {
-            IDictionary<string, object> order = ((IDictionary<string, object>)orders[i]);
-            string? status = this.safeString(order, "status");
+            ccxt.PredictionOrder order = orders[i];
+            string? status = order.status;
             if ((status == "closed") || (status == "canceled"))
             {
                 result.Add(order);
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterBySinceLimit(result, since, limit, "timestamp"));
+        return this.filterBySinceLimit(result, since, limit, "timestamp");
     }
 
     /**
@@ -2664,7 +2664,7 @@ public partial class kalshi : PredictionExchange
         // pass: applyEventFetchParams' tag filter needs an event-level `tags` field kalshi events lack,
         // and its query filter would drop a "bitcoin"-searched event whose title only says "BTC"
         Dictionary<string, object> postParams = this.omit(paramsOmitted, new List<object>() {"tags", "category", "series_ticker"});
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, postParams, new List<object>() {}));
+        return this.applyEventFetchParams(result, postParams, new List<object>() {});
     }
 
     /**
@@ -2930,7 +2930,7 @@ public partial class kalshi : PredictionExchange
         Dictionary<string, object> fullEvent = await this.FetchRawEventByTicker(id, parameters);
         Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, fullEvent));
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**

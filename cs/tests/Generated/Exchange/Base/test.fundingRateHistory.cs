@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testFundingRateHistory(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol)
+    public static void testFundingRateHistory(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },

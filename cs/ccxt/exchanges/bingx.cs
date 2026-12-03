@@ -1669,7 +1669,7 @@ public partial class bingx : Exchange
         {
             // klines return up to 1440 candles only for 1m, 1000 for 5m and above
             int paginationLimit = ((timeframeVar == "1m")) ? maxLimit : 1000;
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, paginationLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, paginationLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -2395,7 +2395,7 @@ public partial class bingx : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -2487,7 +2487,7 @@ public partial class bingx : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, "24h", paramsPaginate));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, "24h", paramsPaginate);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "incomeType", "FUNDING_FEE" },
@@ -5876,7 +5876,7 @@ public partial class bingx : Exchange
         //
         List<object> data = this.safeList(this.safeDict(response, "data"), "data", new List<object>() {});
         List<object> parsed = ((List<object>)this.parseDepositAddresses(data, new List<object> {this.safeString(currency, "code", "")}, false));
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(parsed, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(parsed, "network"));
     }
 
     /**
@@ -5894,22 +5894,22 @@ public partial class bingx : Exchange
         parameters ??= new Dictionary<string, object>();
         string? network = this.safeString(parameters, "network");
         Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"network"});
-        Dictionary<string, object> addressStructures = ccxt.BaseExchange.FromDepositAddresses(await this.FetchDepositAddressesByNetwork(code, paramsOmitted));
+        ccxt.DepositAddresses addressStructures = await this.FetchDepositAddressesByNetwork(code, paramsOmitted);
         if ((network != null))
         {
-            return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, network));
+            return ((network) is string _dk5894 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5894, out var _dv5894) ? _dv5894 : default(ccxt.DepositAddress));
         } else
         {
             IDictionary<string, object> options = this.safeDict(this.options, "defaultNetworks");
             string? defaultNetworkForCurrency = this.safeString(options, code);
             if ((defaultNetworkForCurrency != null))
             {
-                return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, defaultNetworkForCurrency));
+                return ((defaultNetworkForCurrency) is string _dk5901 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5901, out var _dv5901) ? _dv5901 : default(ccxt.DepositAddress));
             } else
             {
-                List<object> keys = new List<object>(addressStructures.Keys);
+                List<object> keys = (addressStructures.depositAddresses != null ? new List<object>(addressStructures.depositAddresses.Keys) : new List<object>());
                 string? key = this.safeString(keys, 0);
-                return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressStructures, key));
+                return ((key) is string _dk5906 && addressStructures.depositAddresses != null && addressStructures.depositAddresses.TryGetValue(_dk5906, out var _dv5906) ? _dv5906 : default(ccxt.DepositAddress));
             }
         }
     }
@@ -6379,11 +6379,11 @@ public partial class bingx : Exchange
     { "amount", amountString },
     { "type", type },
 }, this.safeDict(response, "data", new Dictionary<string, object>() {})), market);
-            return ccxt.BaseExchange.ToMarginModification(this.extend(inverseResult, new Dictionary<string, object>() {                 { "info", response },             }));
+            return new ccxt.MarginModification(this.extend(inverseResult, new Dictionary<string, object>() {                 { "info", response },             }));
         }
         Dictionary<string, object> result = this.parseMarginModification(response, market);
         result["info"] = response;
-        return ccxt.BaseExchange.ToMarginModification(result);
+        return new ccxt.MarginModification(result);
     }
 
     public override Dictionary<string, object> parseMarginModification(IDictionary<string, object> data, IDictionary<string, object> market = null)
@@ -7069,7 +7069,7 @@ public partial class bingx : Exchange
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         string? dualSidePosition = this.safeString(data, "dualSidePosition");
-        return ccxt.BaseExchange.ToPositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", (dualSidePosition == "true") },         });
+        return new ccxt.PositionModeInfo(new Dictionary<string, object>() {             { "info", response },             { "hedged", (dualSidePosition == "true") },         });
     }
 
     /**
@@ -7225,7 +7225,7 @@ public partial class bingx : Exchange
             response = await this.swapV2PrivateGetTradeMarginType(this.extend(request, paramsSubType));
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToMarginMode(this.parseMarginMode(data, market));
+        return new ccxt.MarginMode(this.parseMarginMode(data, market));
     }
 
     public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)
@@ -7436,10 +7436,10 @@ public partial class bingx : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverageTierList(this.parseMarketLeverageTiers(data, market));
+        return this.parseMarketLeverageTiers(data, market);
     }
 
-    public override List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
     {
         //
         //     [
@@ -7453,7 +7453,7 @@ public partial class bingx : Exchange
         //         }
         //     ]
         //
-        List<object> tiers = new List<object>() {};
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         for (int i = 0; i < (info?.Count ?? 0); i++)
         {
             IDictionary<string, object> tier = this.safeDict(info, i);
@@ -7461,7 +7461,7 @@ public partial class bingx : Exchange
             List<object> tierParts = tierString.Split(new [] {" "}, StringSplitOptions.None).ToList<object>();
             string? marketId = this.safeString(tier, "symbol");
             Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market), null, "swap");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.safeNumber(tierParts, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved) },
                 { "currency", this.safeString(marketResolved, "settle") },
@@ -7470,7 +7470,7 @@ public partial class bingx : Exchange
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintMarginRatio") },
                 { "maxLeverage", null },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }

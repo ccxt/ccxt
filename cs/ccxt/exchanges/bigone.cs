@@ -1152,7 +1152,7 @@ public partial class bigone : Exchange
             //        from: '0'
             //    }
             //
-            return ccxt.BaseExchange.ToOrderBook(this.parseContractOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), limit));
+            return new ccxt.OrderBook(this.parseContractOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), limit));
         } else
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {

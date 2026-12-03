@@ -713,7 +713,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToAccountList(await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "next_starting_after", "starting_after", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "next_starting_after", "starting_after", null, 100);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "limit", 100 },
@@ -790,7 +790,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToAccountList(await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "cursor", "cursor", null, 250));
+            return await this.fetchPaginatedCallCursor("fetchAccounts", this.FetchAccounts, null, null, null, paramsPaginate, "cursor", "cursor", null, 250);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "limit", 250 },
@@ -1114,8 +1114,8 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsCurrencyType = (currencyTypeparamsCurrencyTypeVariable.Item2);
         if ((currencyType == "crypto"))
         {
-            List<object> results = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, paramsCurrencyType));
-            return ccxt.BaseExchange.ToTransactionList(this.filterByArray(results, "type", "withdrawal", false));
+            List<ccxt.Transaction> results = await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, paramsCurrencyType);
+            return this.filterByArray(results, "type", "withdrawal", false);
         }
         return await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdWithdrawals",code, since, limit, paramsCurrencyType);
     }
@@ -1141,8 +1141,8 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsCurrencyType = (currencyTypeparamsCurrencyTypeVariable.Item2);
         if ((currencyType == "crypto"))
         {
-            List<object> results = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, paramsCurrencyType));
-            return ccxt.BaseExchange.ToTransactionList(this.filterByArray(results, "type", "deposit", false));
+            List<ccxt.Transaction> results = await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, paramsCurrencyType);
+            return this.filterByArray(results, "type", "deposit", false);
         }
         return await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdDeposits",code, since, limit, paramsCurrencyType);
     }
@@ -1165,8 +1165,8 @@ public partial class coinbase : Exchange
         {
             await this.loadMarkets();
         }
-        List<object> results = ccxt.BaseExchange.FromTransactionList(await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, parameters));
-        return ccxt.BaseExchange.ToTransactionList(this.filterByArray(results, "type", new List<object>() {"deposit", "withdrawal"}, false));
+        List<ccxt.Transaction> results = await this.FetchTransactionsWithMethod("v2PrivateGetAccountsAccountIdTransactions",code, since, limit, parameters);
+        return this.filterByArray(results, "type", new List<object>() {"deposit", "withdrawal"}, false);
     }
 
     public virtual string? parseTransactionStatus(string? status)
@@ -3006,7 +3006,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToLedgerEntryList(await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, "next_starting_after", "starting_after", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsPaginate, "next_starting_after", "starting_after", null, 100);
         }
         IDictionary<string, object> currency = null;
         if ((code != null))
@@ -4177,7 +4177,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limitVar, paramsPaginate, "cursor", "cursor", null, 1000));
+            return await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limitVar, paramsPaginate, "cursor", "cursor", null, 1000);
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -4371,7 +4371,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100));
+            return await this.fetchPaginatedCallCursor("fetchOpenOrders", this.FetchOpenOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 100);
         }
         return await this.FetchOrdersByStatus("OPEN", symbol, since, limit, paramsPaginate);
     }
@@ -4401,7 +4401,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000));
+            return await this.fetchPaginatedCallCursor("fetchClosedOrders", this.FetchClosedOrders, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 1000);
         }
         return await this.FetchOrdersByStatus("FILLED", symbol, since, limit, paramsPaginate);
     }
@@ -4459,7 +4459,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 299));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 299);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -4638,7 +4638,7 @@ public partial class coinbase : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 250));
+            return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate, "cursor", "cursor", null, 250);
         }
         IDictionary<string, object> market = null;
         if ((symbol != null))
@@ -5003,7 +5003,7 @@ public partial class coinbase : Exchange
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
         List<object> addressStructures = ((List<object>)this.parseDepositAddresses(data, null, false));
-        return ccxt.BaseExchange.ToDepositAddresses(this.indexBy(addressStructures, "network"));
+        return new ccxt.DepositAddresses(this.indexBy(addressStructures, "network"));
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)

@@ -1190,12 +1190,12 @@ public partial class poloniex : ccxt.poloniex
                     previousOrder["fee"] = this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {
                         { "rate", null },
                         { "cost", 0 },
-                        { "currency", this.safeString((ccxt.BaseExchange.FromFee((object)trade.fee)), "currency") },
+                        { "currency", trade.fee?.currency },
                     });
-                    if (((this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost") != null)) && (!(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost") == null)))
+                    if (((this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost") != null)) && (!(trade.fee?.cost == null)))
                     {
                         string? stringOrderCost = this.safeString((previousOrder != null && previousOrder.ContainsKey("fee") ? previousOrder["fee"] : null), "cost");
-                        string? stringTradeCost = this.numberToString(this.safeNumber((ccxt.BaseExchange.FromFee((object)trade.fee)), "cost"));
+                        string? stringTradeCost = this.numberToString(trade.fee?.cost);
                         previousOrder["fee"] = this.extend(this.safeDict(previousOrder, "fee", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
                             { "cost", Precise.stringAdd(stringOrderCost, stringTradeCost) },
                         });
