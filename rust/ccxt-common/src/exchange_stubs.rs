@@ -2186,8 +2186,8 @@ impl Exchange {
         // A WS cache (ArrayCache / order-book cache) keeps its entries in `_data`
         // or the shared cache registry, not the dict's meta fields — surface
         // those, else `to_array` would leak `__cacheKind`/counters/flags as rows.
-        if let Some(entries) = crate::value::cache_entries_as_value(&v) {
-            return entries;
+        if let Some(entries) = crate::value::cache_entries(&v) {
+            return Value::Arr(entries);
         }
         match v {
             Value::Arr(_) => v,

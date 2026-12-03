@@ -196,10 +196,7 @@ impl Side {
     pub fn store_array(&mut self, delta: Value) { self.0.store_array(delta) }
     /// `side.length`: the level count (`Int(0)` for no side).
     pub fn length(&self) -> Value {
-        match &self.0 {
-            Value::Dict(d) if d.contains_key("__sideKind") => Value::Int(crate::value::side_entries_len(d) as i64),
-            v => Value::Int(v.len() as i64),
-        }
+        Value::Int(self.0.len() as i64)
     }
     /// `side[i]`: the stored level (`Null` out of range or for no side).
     pub fn level(&self, i: &Value) -> Value {

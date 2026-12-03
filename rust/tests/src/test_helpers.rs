@@ -770,12 +770,9 @@ pub fn object_keys(v: &Value) -> Value {
         _ => Value::Array(vec![]),
     }
 }
-/// Test-only `xs.length` of a boxed value: an order-book side marker answers its level count, anything else `Value::len`.
+/// Test-only `xs.length` of a boxed value (`Value::len` handles arrays, strings, caches, and order-book sides).
 pub fn get_array_length(v: &Value) -> Value {
-    match ccxt::value::side_entries_as_value(v) {
-        Some(entries) => Value::Int(entries.len() as i64),
-        None => Value::Int(v.len() as i64),
-    }
+    Value::Int(v.len() as i64)
 }
 /// Test-only dynamic element access on a boxed `Value`.
 pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {

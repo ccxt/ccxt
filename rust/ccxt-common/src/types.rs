@@ -2353,7 +2353,7 @@ impl IntoRaw for OHLCV {
 impl<T: FromRaw> FromRaw for Vec<T> {
     fn from_raw(v: Value) -> Self {
         // a ws cache (ArrayCache*) resolves as its marker dict; its rows live in the cache store
-        let v = crate::value::cache_entries_as_value(&v).unwrap_or(v);
+        let v = crate::value::cache_entries(&v).map(Value::Arr).unwrap_or(v);
         v.as_array().map(|rows| rows.iter().map(|r| T::from_raw(r.clone())).collect()).unwrap_or_default()
     }
 }

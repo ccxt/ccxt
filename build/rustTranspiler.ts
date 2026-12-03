@@ -12483,19 +12483,15 @@ impl std::ops::DerefMut for ${coreName} {
                 // are short functions; the imprecision is fine here.
             }
             const m = line.match(extractRe);
-            if (m) {
+            if (m && new RegExp(`\\b${m[1]}\\.store_array\\(`).test(content)) {
                 active.push({ var: m[1], book: m[2], side: m[3] as 'bids' | 'asks' });
-                // Drop the extraction — the bookmark for subsequent method calls is enough; the var itself is unused.
+                // Drop the extraction — the bookmark for subsequent store_array calls is enough; the var itself is unused.
                 continue;
             }
-            // Rewrite method calls on any active var.
+            // Rewrite store_array calls on any active var (`store` runs natively on the shared __side_id marker).
             let rewritten = line;
             for (const { var: v, book, side } of active) {
-                const sideCap = side.charAt(0).toUpperCase() + side.slice(1);
-                rewritten = rewritten.replace( new RegExp(`\\b${v}\\.store\\(`, 'g'), `${book}.store_to_${side}(`, );
                 rewritten = rewritten.replace( new RegExp(`\\b${v}\\.store_array\\(`, 'g'), `${book}.store_array_to_${side}(`, );
-                // Suppress eslint by using sideCap (unused otherwise).
-                void sideCap;
             }
             out.push(rewritten);
         }
