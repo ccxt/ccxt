@@ -1448,7 +1448,7 @@ func (this *Interactivebrokers) HandleOrderBook(client ccxt.ClientInterface, mes
 		}
 	}
 	for i := 0; i < len(rowIds); i++ {
-		var row map[string]any = ccxt.MapTyped(ladder[rowIds[i]])
+		var row, _ = ladder[rowIds[i]].(map[string]any)
 		var rawPrice *string = this.SafeString(row, "price")
 		if rawPrice == nil {
 			continue
