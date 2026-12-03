@@ -119,13 +119,16 @@ fn helperFetchOHLCVChecker(mut exchange: Value, mut skippedProperties: Value, mu
         // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if !(in_op(&skippedProperties, &Value::Str("compareDuration".into()))) {
             if i > 0 {
-                let previousBarTs: Value = get_value(&ohlcvs.as_array().and_then(|__arr| match &(Value::Int((i - 1))) { Value::Int(__n) if *__n >= 0 => __arr.get(*__n as usize), _ => None }).cloned().unwrap_or(Value::Null), &Value::Int(0));
-                let diffBetweenCurrentAndPrevious: Value = (match (&(barTs), &(previousBarTs)) { (Value::Int(__x), Value::Int(__y)) => Value::Int(__x - __y), (__a, __b) => match ((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(),
-                    Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) => Value::Float(__x - __y), _ => Value::Null } });
-                assert!(crate::test_helpers::is_true(&((diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
-                // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                let isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
-                assert!(crate::test_helpers::is_true(&(isRoundNumber)));
+                let barTsInt: Option<i64> = exchange.safe_integer(&ohlcv, Value::Int(0), &[]).as_i64();
+                let previousBarTs: Option<i64> = exchange.safe_integer(ohlcvs.as_array().and_then(|__arr| match &(Value::Int((i - 1))) { Value::Int(__n) if *__n >= 0 => __arr.get(*__n as usize), _ => None }).cloned().unwrap_or(Value::Null), Value::Int(0), &[]).as_i64();
+                assert!(crate::test_helpers::is_true(&(((barTsInt.is_some()) && (previousBarTs.is_some())))));
+                if (barTsInt.is_some()) && (previousBarTs.is_some()) {
+                    let diffBetweenCurrentAndPrevious: Value = Value::from((if let (Some(__l), Some(__r)) = (barTsInt, previousBarTs) { Some(__l - __r) } else { None }));
+                    assert!(crate::test_helpers::is_true(&((diffBetweenCurrentAndPrevious.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                    let isRoundNumber: Value = exchange.is_round_number((match ((diffBetweenCurrentAndPrevious).as_f64(), (durationMs).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
+                    assert!(crate::test_helpers::is_true(&(isRoundNumber)));
+                }
             }
         }
     }
