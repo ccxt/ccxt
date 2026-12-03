@@ -2237,14 +2237,14 @@ impl Bithumb {
                 let mut __for_first_11: bool = true;
                 while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < responsesLength } {
                 let mut response: Value = self.safe_value(&responses, Value::Int(i), &[]);
-                if self.is_dictionary(response.clone()).as_bool() == Some(true) && (self.safe_value_k(&response, "data", &[]) != Value::Null) {
+                if matches!(&response, Value::Dict(_)) && (self.safe_value_k(&response, "data", &[]) != Value::Null) {
                     response = self.safe_value_k(&response, "data", &[]);
                 }
                 let expectedMarketId: Option<String> = self.safe_string_opt(&singleMarketIds, Value::Int(i), &[]);
                 let mut tickers: crate::value::List = std::sync::Arc::new(Vec::new());
                 if let Value::Arr(__a) = response {
                     tickers = __a;
-                }  else if self.is_dictionary(response.clone()).as_bool() == Some(true) {
+                }  else if matches!(&response, Value::Dict(_)) {
                     if (self.safe_string_k(&response, "market", &[]) != Value::Null) || (self.safe_string_k(&response, "trade_date", &[]) != Value::Null) || (self.safe_string_k(&response, "trade_timestamp", &[]) != Value::Null) {
                         tickers = std::sync::Arc::new(vec![response]);
                     }  else {

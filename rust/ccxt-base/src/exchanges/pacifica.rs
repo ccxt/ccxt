@@ -5224,7 +5224,7 @@ if _try_result.is_err() {
 
     pub fn sort_json_keys(&self, value: impl Into<crate::Value>) -> Value {
         let value: Value = value.into();
-        if self.is_dictionary(value.clone()).as_bool() == Some(true) {
+        if matches!(&value, Value::Dict(_)) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
                 m

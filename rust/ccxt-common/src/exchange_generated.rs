@@ -49,14 +49,6 @@ pub trait ExchangeBase:
         })
     }
 
-    /// `isDictionary(value)` — hand-provided base method. The ast-transpiler
-    /// drops `Exchange.ts`'s `typeof value === 'object'` body, so supply it here
-    /// as a trait default reachable by every Core (used across the base +
-    /// derived exchanges).
-    fn is_dictionary(&self, value: crate::Value) -> crate::Value {
-        crate::Value::Bool(value.is_map())
-    }
-
 
     fn describe(&self) -> crate::value::Dict {
         return std::sync::Arc::new({
@@ -555,8 +547,8 @@ pub trait ExchangeBase:
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
-        let mut value: Value = self.safe_value_n(&dictionaryOrList, keys, &[defaultValue.clone()]);
-        if value.is_map() {
+        let value: Value = self.safe_value_n(&dictionaryOrList, keys, &[defaultValue.clone()]);
+        if matches!(&value, Value::Dict(_)) {
             return if let Value::Dict(__m) = value { Some(__m) } else { None }
         }
         return if let Value::Dict(__m) = defaultValue { Some(__m) } else { None }
@@ -571,8 +563,8 @@ pub trait ExchangeBase:
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
-        let mut value: Value = self.safe_value(&dictionaryOrList, key, &[defaultValue.clone()]);
-        if value.is_map() {
+        let value: Value = self.safe_value(&dictionaryOrList, key, &[defaultValue.clone()]);
+        if matches!(&value, Value::Dict(_)) {
             return value;
         }
         return defaultValue;
@@ -588,12 +580,12 @@ pub trait ExchangeBase:
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
-        let mut value: Value = self.safe_value(&dictionaryOrList, key1, &[]);
-        if value.is_map() {
+        let value: Value = self.safe_value(&dictionaryOrList, key1, &[]);
+        if matches!(&value, Value::Dict(_)) {
             return value;
         }
-        let mut value2: Value = self.safe_value(&dictionaryOrList, key2, &[]);
-        if value2.is_map() {
+        let value2: Value = self.safe_value(&dictionaryOrList, key2, &[]);
+        if matches!(&value2, Value::Dict(_)) {
             return value2;
         }
         return defaultValue;

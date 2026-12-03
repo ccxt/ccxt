@@ -5710,8 +5710,8 @@ impl Aster {
             let mut __for_first_12: bool = true;
             while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (keys.len() as i64) } {
             let key: Option<&str> = keys.get(i as usize).copied();
-            let mut value: Value = (if let (Some(__m), Some(__k)) = (values.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
-            let isObj: bool = (matches!(&value, Value::Arr(_))) || value.is_map();
+            let value: Value = (if let (Some(__m), Some(__k)) = (values.as_map(), key.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
+            let isObj: bool = (matches!(&value, Value::Arr(_))) || matches!(&value, Value::Dict(_));
             let isBool: bool = self.safe_bool(&values, Value::from(key.as_deref()), &[]) != Value::Null;
             let mut valueJsonified: Option<String> = Some("".to_string());
             if isObj || isBool {
