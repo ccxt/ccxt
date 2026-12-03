@@ -167,7 +167,7 @@ func GetCliArgValue(arg any) bool {
 	return false
 }
 
-func GetCliPositionalArg(index int) any {
+func GetCliPositionalArg(index int) *string {
 	index++
 	var filteredArgs []string
 	for _, arg := range os.Args {
@@ -176,7 +176,7 @@ func GetCliPositionalArg(index int) any {
 		}
 	}
 	if len(filteredArgs) > index {
-		return filteredArgs[index]
+		return &filteredArgs[index]
 	}
 	return nil
 }
@@ -208,15 +208,6 @@ func GetTestName(str string) string {
 func Dump(args ...any) {
 	fmt.Println(args...)
 }
-
-// // jsonStringify function to convert an object to JSON string
-// func JsonStringify(elem any) string {
-// 	bytes, err := json.Marshal(elem)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return string(bytes)
-// }
 
 // convertAscii function (stub)
 // func ConvertAscii(input any) any {

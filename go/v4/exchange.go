@@ -2838,10 +2838,10 @@ type ConcurrentListForRequests struct {
 // fetchCacheRequest is one access handed to the owner: a write carries the item and
 // the cap, a read carries a reply channel.
 type fetchCacheRequest struct {
-	item  any
+	item  map[string]any
 	limit int
 	read  bool
-	reply chan []any
+	reply chan []map[string]any
 }
 
 func NewConcurrentListForRequests() *ConcurrentListForRequests {
@@ -2852,7 +2852,7 @@ func NewConcurrentListForRequests() *ConcurrentListForRequests {
 
 // own is the only place items is read or written.
 func (list *ConcurrentListForRequests) own() {
-	items := []any{}
+	items := []map[string]any{}
 	for request := range list.requests {
 		if !request.read {
 			items = append(items, request.item)
@@ -2861,7 +2861,7 @@ func (list *ConcurrentListForRequests) own() {
 			}
 			continue
 		}
-		snapshot := make([]any, len(items))
+		snapshot := make([]map[string]any, len(items))
 		copy(snapshot, items)
 		request.reply <- snapshot
 	}
@@ -2869,20 +2869,20 @@ func (list *ConcurrentListForRequests) own() {
 
 // Add hands one item to the owner; the send returns once the owner has received it,
 // so a read issued afterwards from this goroutine sees it.
-func (list *ConcurrentListForRequests) Add(item any, limit int) {
+func (list *ConcurrentListForRequests) Add(item map[string]any, limit int) {
 	list.requests <- fetchCacheRequest{item: item, limit: limit}
 }
 
-func (list *ConcurrentListForRequests) GetAll() []any {
-	reply := make(chan []any, 1)
+func (list *ConcurrentListForRequests) GetAll() []map[string]any {
+	reply := make(chan []map[string]any, 1)
 	list.requests <- fetchCacheRequest{read: true, reply: reply}
 	return <-reply
 }
 
-func (e *BaseExchange) AddFetchCache(item any) {
+func (e *BaseExchange) AddFetchCache(item map[string]any) {
 	e.FetchHistoryCache.Add(item, e.FetchHistoryCacheSize)
 }
-func (e *BaseExchange) GetFetchCache() []any {
+func (e *BaseExchange) GetFetchCache() []map[string]any {
 	return e.FetchHistoryCache.GetAll()
 }
 

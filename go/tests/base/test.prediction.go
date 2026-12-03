@@ -85,7 +85,10 @@ func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedPropert
 		}
 		response := DetypeForComparison(r.Value)
 		AssertDictionaryResponse(exchange, method, response, exchange.Json([]any{outcome}))
-		values := ObjectValues(response)
+		values := make([]any, 0, len(r.Value))
+		for _, ticker := range r.Value {
+			values = append(values, DetypeForComparison(ticker))
+		}
 		AssertNonEmtpyArray(exchange, skippedProperties, method, values, outcome)
 		for i := 0; i < len(values); i++ {
 			TestTicker(exchange, skippedProperties, method, values[i], nil)

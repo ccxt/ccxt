@@ -243,7 +243,7 @@ type ICoreExchange interface {
 	GetLast_request_body() *string
 	GetLast_request_headers() map[string]any
 	SetFetchHistoryCacheSize(size any)
-	GetFetchCache() []any
+	GetFetchCache() []map[string]any
 	GetReturnResponseHeaders() bool
 	SetReturnResponseHeaders(val any)
 	GetHas() map[string]any

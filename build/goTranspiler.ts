@@ -2476,7 +2476,7 @@ function goChan3ListElem (t: string): string | undefined {
 // a read already boxed by goChan3StructListPass (replay): `TsToList(` / `TsFromList(` / `StructListsToLists(` right before it
 function goChan3ListBoxed (before: string): boolean {
     const names = Object.values (GO_CHAN3_STRUCT_LISTS).flatMap ((h) => [ h.to, h.from ]);
-    return new RegExp ('(?:^|[^\\w.])(?:ccxt\\.)?(?:' + names.join ('|') + '|StructListsToLists|StructListBox)\\($').test (before);
+    return new RegExp ('(?:^|[^\\w.])(?:ccxt\\.)?(?:' + names.join ('|') + '|StructListsToLists|StructListBox|StructSliceToMaps)\\($').test (before);
 }
 
 // `ch <- AsyncResult[[]T]{Value: ` of a list-of-struct T right before a read (replay)
@@ -2583,7 +2583,13 @@ function goChan3StructListPass (content: string, table: Map<string, string>): st
             if (new RegExp ('^\\t+var \\w+ ' + QT.replace (/[.[\]]/g, '\\$&') + ' = $').test (before) && /^\s*$/.test (after)) { return; }
             if (/^\s*[!=]= nil\b/.test (after) || /\bnil\s*[!=]=\s*$/.test (before)) { return; } // a nil slice is the absent result
             if (/^\.\(/.test (after)) { throw new Error ('GOCHAN3: ' + name + '.Value of ' + method + ' (' + QT + ') asserted: ' + line.trim ()); }
-            edits.push ({ 'start': at, 'end': end, 'text': q + H.to + '(' + read + ')' });
+            const assignMapSlice = /^\t+(\w+) :?= $/.exec (before);
+            const [ fs0 ] = goChan3Func (masked, at);
+            const wantsMapSlice = H.row.endsWith ('ToMap') && (
+                /^\t+var \w+ \[\]map\[string\]any = $/.test (before) ||
+                ((assignMapSlice !== null) && new RegExp ('\\n\\t+var ' + assignMapSlice[1] + ' \\[\\]map\\[string\\]any\\b').test (masked.substring (fs0, at)))
+            );
+            edits.push ({ 'start': at, 'end': end, 'text': wantsMapSlice ? (q + 'StructSliceToMaps(' + read + ', ' + q + H.row + ')') : (q + H.to + '(' + read + ')') });
         },
     });
     return edits.length ? goChan3Splice (content, edits) : content;
@@ -12786,7 +12792,6 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/(any\sfunc\sEquals.+\n.*\n.+\n.+|func Equals\(.+\n.*\n.*\n.*\})/gm, ''],
                 [/(\s+)(if IsTrue\(IsEqual\(success, true\)\) \{\s*\n[\s\S]*?)(\s+now = exchange\.Milliseconds\(\)\s*\n\s*\})/gm, '$1$2$1now = exchange.Milliseconds()$3'],
                 // apply 'getPreTranspilationRegexes' here, bcz in GO we don't have pre-transpilation regexes
-                [/exchange.JsonStringifyWithNull/g, 'JsonStringify'],
                 [/await exchange.watchOrderBook\(symbol\)/g, '((IOrderBook)(await exchange.watchOrderBook(symbol))).Copy()'],
                 [/await exchange.watchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.watchOrderBookForSymbols($1))).Copy()'],
                 // runPublicTests hands these two tests a `[]any` symbol list (CallMethod passes it through reflect)
@@ -14741,7 +14746,7 @@ function goStringPtrReaderArgs (content: string): string {
         const body = content.slice (start, (endAt < 0) ? content.length : endAt);
         const decls = body.match (new RegExp ('(?:\\bvar ' + name + ' |[(,] *' + name + ' (?![=!<>&|+/%])|\\b' + name + ' := |\\b' + name + ', \\w+ := )', 'g')) || [];
         if (decls.length !== 1) { return all; }
-        if (i === undefined) { return new RegExp ('\\bvar ' + name + ' \\*string\\b').test (body) ? head + name : all; }
+        if (i === undefined) { return new RegExp ('(?:\\bvar ' + name + '|[(,] *' + name + ') \\*string\\b').test (body) ? head + name : all; }
         const typed = new RegExp ('(?:\\bvar ' + name + '|[(,] *' + name + ') \\[\\]string\\b').test (body);
         const written = new RegExp ('\\b' + name + '\\[[^\\]\\n]*\\] (?:\\+)?= ').test (body);
         return (typed && !written) ? head + '&' + name + '[' + i + ']' : all;

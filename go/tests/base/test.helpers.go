@@ -1,7 +1,6 @@
 package base
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"reflect"
@@ -853,17 +852,6 @@ func ObjectKeys(v interface{}) []string {
 	return keys
 }
 
-func ObjectValues(v interface{}) []interface{} {
-	if mapObject, ok := v.(map[string]interface{}); ok {
-		values := make([]interface{}, 0, len(mapObject))
-		for _, value := range mapObject {
-			values = append(values, value)
-		}
-		return values
-	}
-	return nil
-}
-
 func IsArray(v interface{}) bool {
 	v = DerefScalar(v)
 	if v == nil {
@@ -882,48 +870,11 @@ func GetArg(v []interface{}, index int, def interface{}) interface{} {
 	return ccxt.GetArg(v, index, def)
 }
 
-func MapTyped(v any) map[string]any {
-	if asMap, ok := DerefScalar(v).(map[string]any); ok {
-		return asMap
-	}
-	return nil
-}
-
 func SafeStringPtr(v any) *string {
 	if s, ok := DerefScalar(v).(string); ok {
 		return &s
 	}
 	return nil
-}
-
-func TupleSlice[T any](value T, params map[string]any) []any {
-	return ccxt.TupleSlice(value, params)
-}
-
-func SafeBoolPtr(v any) *bool {
-	return ccxt.SafeBoolPtr(v)
-}
-
-func GetArgStringPtr(args []any, index int, def *string) *string {
-	return ccxt.GetArgStringPtr(args, index, def)
-}
-
-func JsonStringify(obj interface{}) string {
-	obj = DerefScalar(obj)
-	if obj == nil {
-		return ""
-	}
-	if err, ok := obj.(error); ok {
-		errorObj := struct {
-			Name string `json:"name"`
-		}{
-			Name: reflect.TypeOf(err).Name(),
-		}
-		jsonData, _ := json.Marshal(errorObj)
-		return string(jsonData)
-	}
-	jsonData, _ := json.Marshal(obj)
-	return string(jsonData)
 }
 
 func PanicOnError(msg interface{}) interface{} {
@@ -965,10 +916,6 @@ func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {
 			ch <- ccxt.AsyncResult[T]{Err: ccxt.RecoveredError(r)}
 		}
 	}
-}
-
-func callDynamically(name2 interface{}, args ...interface{}) <-chan ccxt.AsyncResult[any] {
-	panic("not implemented")
 }
 
 // StructToMap normalises a unified struct (ccxt.Ticker, ...) into its map shape so the
