@@ -257,12 +257,6 @@ func typedShims() []typedShim {
 			}
 			return nil
 		}},
-		{"SafeBoolTyp", func(m, k any) any {
-			if r := SafeBoolTyp(m, k); r != nil {
-				return *r
-			}
-			return nil
-		}},
 	}
 }
 

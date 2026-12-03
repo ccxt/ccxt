@@ -31,14 +31,6 @@ func SafeStringTyped(m any, key any) *string {
 	return nil
 }
 
-func SafeBoolTyp(m any, key any) *bool {
-	res := derefScalar(SafeBool(m, key, false))
-	if resBool, ok := res.(bool); ok {
-		return &resBool
-	}
-	return nil
-}
-
 func SafeInt64Typed(m any, key any) *int64 {
 	res := derefScalar(SafeInteger(m, key, nil))
 	if resInt, ok := res.(int64); ok {
