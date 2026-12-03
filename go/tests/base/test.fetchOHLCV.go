@@ -107,12 +107,16 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties any,
 		// we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
 		if !(InOp(skippedProperties, "compareDuration")) {
 			if i > 0 {
-				var previousBarTs any = GetValue(GetValue(ohlcvs, i-1), 0)
-				var diffBetweenCurrentAndPrevious any = Subtract(barTs, previousBarTs)
-				Assert(IsGreaterThan(diffBetweenCurrentAndPrevious, 0), Add("Difference between current bar timestamp ("+ToString(barTs)+") and previous bar timestamp ("+ToString(previousBarTs)+") should be positive", logText))
-				// ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-				var isRoundNumber any = exchange.IsRoundNumber(Float64Arg(Divide(diffBetweenCurrentAndPrevious, durationMs)))
-				Assert(isRoundNumber, Add("Difference between current bar timestamp ("+ToString(barTs)+") and previous bar timestamp ("+ToString(previousBarTs)+") is not multiplier of duration ("+strconv.FormatInt(durationMs, 10)+")", logText))
+				var barTsInt any = DerefScalar(exchange.SafeInteger(ohlcv, 0))
+				var previousBarTs any = DerefScalar(exchange.SafeInteger(GetValue(ohlcvs, i-1), 0))
+				Assert((!IsEqual(barTsInt, nil)) && (!IsEqual(previousBarTs, nil)), Add("Bar timestamp should be defined", logText))
+				if (!IsEqual(barTsInt, nil)) && (!IsEqual(previousBarTs, nil)) {
+					var diffBetweenCurrentAndPrevious any = Subtract(barTsInt, previousBarTs)
+					Assert(IsGreaterThan(diffBetweenCurrentAndPrevious, 0), Add("Difference between current bar timestamp ("+ToString(barTsInt)+") and previous bar timestamp ("+ToString(previousBarTs)+") should be positive", logText))
+					// ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+					var isRoundNumber any = exchange.IsRoundNumber(Float64Arg(Divide(diffBetweenCurrentAndPrevious, durationMs)))
+					Assert(isRoundNumber, Add("Difference between current bar timestamp ("+ToString(barTsInt)+") and previous bar timestamp ("+ToString(previousBarTs)+") is not multiplier of duration ("+strconv.FormatInt(durationMs, 10)+")", logText))
+				}
 			}
 		}
 	}
