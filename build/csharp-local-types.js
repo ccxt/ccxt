@@ -688,6 +688,7 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'parseMarginModes': 'Dictionary<string, object>', 'parseMarketToEvent': 'Dictionary<string, object>', 'parseOptionChain': 'Dictionary<string, object>',
     // parseOrderBook: one declaration in the tree, single return of an object literal, so the declaration is retyped and call sites need no Dictionary cast.
     'parseOrderBook': 'Dictionary<string, object>',
+    'parseOrderBookL3': 'Dictionary<string, object>',
     // the parse* row builders: every return path ends in safeTicker/safeOrder/safeTrade/ safePosition (a row returned unchanged), a peer builder with the same single return, a literal...
     'parseOrder': 'Dictionary<string, object>', 'parsePosition': 'Dictionary<string, object>',
     'parseTicker': 'Dictionary<string, object>', 'parseTrade': 'Dictionary<string, object>',
@@ -2125,12 +2126,10 @@ const awaitedApiTables = new Map ();
 // struct-returning core call in From<Family>(...), whose matching arm builds a List<object> or Dictionary<string, object> box (null passes through); read from the generated file o...
 const CSHARP_PREDICTION_FUNNEL_BOXES = {
     'FromTradeList': { type: 'List<object>', cast: 'List<object>' },
-    'FromPredictionTradeList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionOrderList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionEventList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionPositionList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionOrder': { type: 'Dictionary<string, object>', cast: 'Dictionary<string, object>' },
-    'FromPredictionOrderBook': { type: 'Dictionary<string, object>', cast: 'Dictionary<string, object>' },
 };
 const CSHARP_PREDICTION_EXCHANGE_FOLDER = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'cs', 'ccxt', 'exchanges', 'prediction');
 const predictionFunnelFileCache = new Map ();
@@ -17501,5 +17500,420 @@ export function installH131C05LighterTupleReturns (transpiler) {
             }
         }
         return printed;
+    };
+}
+// ---- H140-C03: concrete typed-core struct locals ----
+const H140C03_MAP_SHAPES = {
+    'CrossBorrowRates': { qual: 'ccxt.CrossBorrowRates', mapField: 'crossBorrowRates', elem: 'ccxt.CrossBorrowRate' },
+    'DepositWithdrawFees': { qual: 'ccxt.DepositWithdrawFees', mapField: 'depositWithdrawFees', elem: 'ccxt.DepositWithdrawFee' },
+    'IsolatedBorrowRates': { qual: 'ccxt.IsolatedBorrowRates', mapField: 'isolatedBorrowRates', elem: 'ccxt.IsolatedBorrowRate' },
+    'Leverages': { qual: 'ccxt.Leverages', mapField: 'leverages', elem: 'ccxt.Leverage' },
+    'OrderBooks': { qual: 'ccxt.OrderBooks', mapField: 'orderbooks', elem: 'ccxt.OrderBook' },
+};
+const H140C03_LIST_SHAPES = {
+    'List<ADL>': { qual: 'List<ccxt.ADL>', elem: 'ccxt.ADL', fields: {} },
+    'List<LedgerEntry>': { qual: 'List<ccxt.LedgerEntry>', elem: 'ccxt.LedgerEntry', fields: {} },
+    'List<DepositAddress>': {
+        qual: 'List<ccxt.DepositAddress>', elem: 'ccxt.DepositAddress', indexByKey: 'currency',
+        fields: { info: 'dict', currency: 'string', network: 'string', address: 'string', tag: 'string', note: 'string' },
+    },
+    'List<PredictionTrade>': {
+        qual: 'List<ccxt.PredictionTrade>', elem: 'ccxt.PredictionTrade',
+        fields: { id: 'string', order: 'string', info: 'dict' },
+    },
+};
+const H140C03_SINGLE_SHAPES = {
+    'Account': { qual: 'ccxt.Account', fields: { id: 'string', type: 'string', code: 'string', name: 'string', info: 'dict' } },
+    'Leverage': { qual: 'ccxt.Leverage', fields: { info: 'dict', symbol: 'string', marginMode: 'string', longLeverage: 'double', shortLeverage: 'double' } },
+    'PredictionOrderBook': { qual: 'ccxt.PredictionOrderBook', fields: {}, resetArg: true },
+};
+const H140C03_DEFERRED_SHAPES = {
+    'DepositAddress': { qual: 'ccxt.DepositAddress', allowExtend: false },
+    'TransferEntry': { qual: 'ccxt.TransferEntry', allowExtend: true },
+};
+const h140c03ScopeCache = new WeakMap ();
+function h140c03Unwrap (node) {
+    let cur = node;
+    while (cur && (cur.kind === ts.SyntaxKind.ParenthesizedExpression || cur.kind === ts.SyntaxKind.AsExpression)) { cur = cur.expression; }
+    return cur;
+}
+function h140c03AwaitedCore (csharp, expr) {
+    if (typeof csharp.csharpTypedCoreType !== 'function') { return undefined; }
+    const inner = h140c03Unwrap (expr);
+    if (inner?.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
+    const call = h140c03Unwrap (inner.expression);
+    const callee = (call?.kind === ts.SyntaxKind.CallExpression) ? call.expression : undefined;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword || callee.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const core = csharp.csharpTypedCoreType (call, callee.name.text);
+    return (typeof core === 'string' && core !== '') ? core : undefined;
+}
+function h140c03ThisCall (node, name) {
+    if (node?.kind !== ts.SyntaxKind.CallExpression) { return undefined; }
+    const callee = node.expression;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword || callee.name?.text !== name) { return undefined; }
+    return node;
+}
+function h140c03IsReturnExpr (node) {
+    let cur = node;
+    while (cur?.parent && (cur.parent.kind === ts.SyntaxKind.ParenthesizedExpression || cur.parent.kind === ts.SyntaxKind.AsExpression)) { cur = cur.parent; }
+    return (cur?.parent?.kind === ts.SyntaxKind.ReturnStatement && cur.parent.expression === cur) ? cur.parent : undefined;
+}
+function h140c03IsNullish (node) {
+    const inner = h140c03Unwrap (node);
+    return inner?.kind === ts.SyntaxKind.NullKeyword || (inner?.kind === ts.SyntaxKind.Identifier && inner.text === 'undefined');
+}
+function h140c03IsNullCompare (node) {
+    let cur = node;
+    while (cur?.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { cur = cur.parent; }
+    const p = cur?.parent;
+    if (p?.kind !== ts.SyntaxKind.BinaryExpression) { return false; }
+    const op = p.operatorToken?.kind;
+    if (op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken && op !== ts.SyntaxKind.ExclamationEqualsToken) { return false; }
+    return (p.left === cur && h140c03IsNullish (p.right)) || (p.right === cur && h140c03IsNullish (p.left));
+}
+function h140c03DeclOfInit (node) {
+    let cur = node;
+    while (cur?.parent && (cur.parent.kind === ts.SyntaxKind.ParenthesizedExpression || cur.parent.kind === ts.SyntaxKind.AsExpression)) { cur = cur.parent; }
+    return (cur?.parent?.kind === ts.SyntaxKind.VariableDeclaration && cur.parent.initializer === cur && cur.parent.name?.kind === ts.SyntaxKind.Identifier) ? cur.parent : undefined;
+}
+function h140c03IsEmptyObject (node) {
+    const inner = h140c03Unwrap (node);
+    return inner?.kind === ts.SyntaxKind.ObjectLiteralExpression && inner.properties.length === 0;
+}
+function h140c03Uses (csharp, scope, decl) {
+    const all = indexScope (csharp, scope).identifiers.get (decl.name.text) ?? [];
+    return all.filter ((u) => u !== decl.name && !isNotAUse (u) && useRefersToDeclaration (csharp, scope, decl, u) !== false);
+}
+function h140c03CollectDecls (scope) {
+    const out = [];
+    const visit = (n) => {
+        if (!n) { return; }
+        if (n !== scope && ts.isFunctionLike (n)) { return; }
+        if (n.kind === ts.SyntaxKind.VariableDeclaration && n.name?.kind === ts.SyntaxKind.Identifier) { out.push (n); }
+        n.forEachChild (visit);
+    };
+    scope.body?.forEachChild (visit);
+    return out;
+}
+function h140c03CheckNullableDerived (csharp, scope, derived, elem, tReturns) {
+    const uses = h140c03Uses (csharp, scope, derived);
+    if (uses.length === 0) { return false; }
+    for (const u of uses) {
+        if (h140c03IsNullCompare (u)) { continue; }
+        const ret = h140c03IsReturnExpr (u);
+        if (ret !== undefined) { tReturns.set (ret, { kind: 'nullableUnwrap', name: derived.name.text, elem }); continue; }
+        return false;
+    }
+    return true;
+}
+function h140c03Commit (plan, tDecls, tCalls, tReturns, tLengths) {
+    for (const [ k, v ] of tDecls) { plan.decls.set (k, v); }
+    for (const [ k, v ] of tCalls) { plan.calls.set (k, v); }
+    for (const [ k, v ] of tReturns) { plan.returns.set (k, v); }
+    for (const [ k, v ] of tLengths) { plan.lengthTypes.set (k, v); }
+}
+function h140c03AnalyzeScope (csharp, scope) {
+    if (scope === undefined || scope.kind !== ts.SyntaxKind.MethodDeclaration || scope.body === undefined) { return undefined; }
+    if (h140c03ScopeCache.has (scope)) { return h140c03ScopeCache.get (scope); }
+    const plan = { decls: new Map (), calls: new Map (), returns: new Map (), lengthTypes: new Map () };
+    const allDecls = h140c03CollectDecls (scope);
+    for (const decl of allDecls) {
+        const recvName = decl.name.text;
+        const core = (decl.initializer !== undefined) ? h140c03AwaitedCore (csharp, decl.initializer) : undefined;
+        if (core === 'Balances') {
+            const uses = h140c03Uses (csharp, scope, decl);
+            if (uses.length === 1) {
+                const u = uses[0];
+                const elem = (u.parent?.kind === ts.SyntaxKind.ElementAccessExpression && u.parent.expression === u) ? u.parent : undefined;
+                const keyNode = (elem?.argumentExpression?.kind === ts.SyntaxKind.Identifier) ? elem.argumentExpression : undefined;
+                const ret = (keyNode !== undefined) ? h140c03IsReturnExpr (elem) : undefined;
+                if (ret !== undefined) {
+                    plan.decls.set (decl, { kind: 'typedCoreInit', type: 'ccxt.Balances' });
+                    plan.returns.set (ret, { kind: 'balancesLookupReturn', recvName, keyNode });
+                }
+            }
+            continue;
+        }
+        if (core !== undefined && Object.prototype.hasOwnProperty.call (H140C03_MAP_SHAPES, core)) {
+            const shape = H140C03_MAP_SHAPES[core];
+            const uses = h140c03Uses (csharp, scope, decl);
+            if (uses.length === 0) { continue; }
+            const tDecls = new Map (), tCalls = new Map (), tReturns = new Map (), tLengths = new Map ();
+            let ok = true;
+            for (const u of uses) {
+                const call = h140c03ThisCall (u.parent, 'safeDict');
+                if (call === undefined || call.arguments[0] !== u || call.arguments.length !== 2 || call.arguments[1].kind !== ts.SyntaxKind.Identifier) { ok = false; break; }
+                const keyNode = call.arguments[1];
+                const ret = h140c03IsReturnExpr (call);
+                if (ret !== undefined) { tReturns.set (ret, { kind: 'mapLookupReturn', recvName, mapField: shape.mapField, keyNode, elem: shape.elem }); continue; }
+                const derived = h140c03DeclOfInit (call);
+                if (derived !== undefined && h140c03CheckNullableDerived (csharp, scope, derived, shape.elem, tReturns)) {
+                    tDecls.set (derived, { kind: 'mapLookupNullable', type: shape.elem + '?', recvName, mapField: shape.mapField, keyNode, elem: shape.elem });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (ok) { tDecls.set (decl, { kind: 'typedCoreInit', type: shape.qual }); h140c03Commit (plan, tDecls, tCalls, tReturns, tLengths); }
+            continue;
+        }
+        if (core !== undefined && Object.prototype.hasOwnProperty.call (H140C03_LIST_SHAPES, core)) {
+            const shape = H140C03_LIST_SHAPES[core];
+            const uses = h140c03Uses (csharp, scope, decl);
+            if (uses.length === 0) { continue; }
+            const tDecls = new Map (), tCalls = new Map (), tReturns = new Map (), tLengths = new Map ();
+            let ok = true;
+            for (const u of uses) {
+                if (u.parent?.kind === ts.SyntaxKind.PropertyAccessExpression && u.parent.expression === u && u.parent.name?.text === 'length') { continue; }
+                const safeDict = h140c03ThisCall (u.parent, 'safeDict');
+                if (safeDict !== undefined && safeDict.arguments[0] === u && (safeDict.arguments.length === 2 || (safeDict.arguments.length === 3 && h140c03IsEmptyObject (safeDict.arguments[2])))) {
+                    const idxNode = safeDict.arguments[1];
+                    const outerStr = h140c03ThisCall (safeDict.parent, 'safeString');
+                    if (outerStr !== undefined && outerStr.arguments[0] === safeDict && outerStr.arguments.length === 2 && ts.isStringLiteralLike (outerStr.arguments[1]) && shape.fields[outerStr.arguments[1].text] === 'string') {
+                        tCalls.set (outerStr, { kind: 'listElemFieldString', recvName, idxNode, field: outerStr.arguments[1].text });
+                        continue;
+                    }
+                    const ret = h140c03IsReturnExpr (safeDict);
+                    if (ret !== undefined) { tReturns.set (ret, { kind: 'listLookupReturn', recvName, idxNode, elem: shape.elem }); continue; }
+                    const derived = (safeDict.arguments.length === 2) ? h140c03DeclOfInit (safeDict) : undefined;
+                    if (derived !== undefined && h140c03CheckNullableDerived (csharp, scope, derived, shape.elem, tReturns)) {
+                        tDecls.set (derived, { kind: 'listLookupNullable', type: shape.elem + '?', recvName, idxNode, elem: shape.elem });
+                        continue;
+                    }
+                    ok = false; break;
+                }
+                const idxBy = (shape.indexByKey !== undefined) ? h140c03ThisCall (u.parent, 'indexBy') : undefined;
+                if (idxBy !== undefined && idxBy.arguments[0] === u && idxBy.arguments.length === 2 && ts.isStringLiteralLike (idxBy.arguments[1]) && idxBy.arguments[1].text === shape.indexByKey) {
+                    const mapDecl = h140c03DeclOfInit (idxBy);
+                    if (mapDecl === undefined) { ok = false; break; }
+                    const mapUses = h140c03Uses (csharp, scope, mapDecl);
+                    if (mapUses.length === 0) { ok = false; break; }
+                    let mapOk = true;
+                    for (const mu of mapUses) {
+                        const mc = h140c03ThisCall (mu.parent, 'safeDict');
+                        if (mc === undefined || mc.arguments[0] !== mu || mc.arguments.length !== 2 || mc.arguments[1].kind !== ts.SyntaxKind.Identifier) { mapOk = false; break; }
+                        const ret = h140c03IsReturnExpr (mc);
+                        if (ret !== undefined) { tReturns.set (ret, { kind: 'dictLookupReturn', recvName: mapDecl.name.text, keyNode: mc.arguments[1], elem: shape.elem }); continue; }
+                        if (h140c03IsNullCompare (mc)) { tCalls.set (mc, { kind: 'dictLookupNullable', recvName: mapDecl.name.text, keyNode: mc.arguments[1], elem: shape.elem }); continue; }
+                        mapOk = false; break;
+                    }
+                    if (!mapOk) { ok = false; break; }
+                    tDecls.set (mapDecl, { kind: 'indexByMap', type: 'Dictionary<string, ' + shape.elem + '>', recvName, keyLit: shape.indexByKey });
+                    continue;
+                }
+                if (u.parent?.kind === ts.SyntaxKind.ElementAccessExpression && u.parent.expression === u) {
+                    const elemDecl = h140c03DeclOfInit (u.parent);
+                    if (elemDecl === undefined) { ok = false; break; }
+                    const elemUses = h140c03Uses (csharp, scope, elemDecl);
+                    if (elemUses.length === 0) { ok = false; break; }
+                    let elemOk = true;
+                    for (const eu of elemUses) {
+                        const sd = h140c03ThisCall (eu.parent, 'safeDict');
+                        if (sd !== undefined && sd.arguments[0] === eu && (sd.arguments.length === 2 || sd.arguments.length === 3) && ts.isStringLiteralLike (sd.arguments[1]) && shape.fields[sd.arguments[1].text] === 'dict') {
+                            tCalls.set (sd, { kind: 'fieldDict', recvName: elemDecl.name.text, field: sd.arguments[1].text, defNode: sd.arguments[2] });
+                            continue;
+                        }
+                        const ss = h140c03ThisCall (eu.parent, 'safeString');
+                        if (ss !== undefined && ss.arguments[0] === eu && (ss.arguments.length === 2 || ss.arguments.length === 3) && ts.isStringLiteralLike (ss.arguments[1]) && shape.fields[ss.arguments[1].text] === 'string') {
+                            tCalls.set (ss, { kind: 'fieldString', recvName: elemDecl.name.text, field: ss.arguments[1].text, defNode: ss.arguments[2] });
+                            continue;
+                        }
+                        const pushCall = (eu.parent?.kind === ts.SyntaxKind.CallExpression && eu.parent.arguments.length === 1 && eu.parent.arguments[0] === eu && eu.parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && eu.parent.expression.name?.text === 'push' && eu.parent.expression.expression?.kind === ts.SyntaxKind.Identifier) ? eu.parent : undefined;
+                        if (pushCall !== undefined) {
+                            const listDecl = resolveReference (csharp, pushCall.expression.expression);
+                            const listInit = (listDecl?.kind === ts.SyntaxKind.VariableDeclaration) ? h140c03Unwrap (listDecl.initializer) : undefined;
+                            if (listInit?.kind !== ts.SyntaxKind.ArrayLiteralExpression || listInit.elements.length !== 0) { elemOk = false; break; }
+                            const listUses = h140c03Uses (csharp, scope, listDecl);
+                            let listOk = listUses.length > 0;
+                            for (const lu of listUses) {
+                                if (lu.parent === pushCall.expression) { continue; }
+                                const filt = h140c03ThisCall (lu.parent, 'filterBySinceLimit');
+                                const ret = (filt !== undefined && filt.arguments[0] === lu) ? h140c03IsReturnExpr (filt) : undefined;
+                                if (ret !== undefined) { tReturns.set (ret, { kind: 'bareCall', callNode: filt }); continue; }
+                                listOk = false; break;
+                            }
+                            if (!listOk) { elemOk = false; break; }
+                            tDecls.set (listDecl, { kind: 'emptyList', type: shape.qual });
+                            continue;
+                        }
+                        elemOk = false; break;
+                    }
+                    if (!elemOk) { ok = false; break; }
+                    tDecls.set (elemDecl, { kind: 'listElem', type: shape.elem, recvName, idxNode: u.parent.argumentExpression });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (ok) { tDecls.set (decl, { kind: 'typedCoreInit', type: shape.qual }); tLengths.set (decl, shape.qual); h140c03Commit (plan, tDecls, tCalls, tReturns, tLengths); }
+            continue;
+        }
+        if (core !== undefined && Object.prototype.hasOwnProperty.call (H140C03_SINGLE_SHAPES, core)) {
+            const shape = H140C03_SINGLE_SHAPES[core];
+            const uses = h140c03Uses (csharp, scope, decl);
+            if (uses.length === 0) { continue; }
+            const tDecls = new Map (), tCalls = new Map (), tReturns = new Map (), tLengths = new Map ();
+            let ok = true;
+            for (const u of uses) {
+                const ss = h140c03ThisCall (u.parent, 'safeString');
+                if (ss !== undefined && ss.arguments[0] === u && (ss.arguments.length === 2 || ss.arguments.length === 3) && ts.isStringLiteralLike (ss.arguments[1]) && shape.fields[ss.arguments[1].text] === 'string') {
+                    tCalls.set (ss, { kind: 'fieldString', recvName, field: ss.arguments[1].text, defNode: ss.arguments[2] });
+                    continue;
+                }
+                const sd = h140c03ThisCall (u.parent, 'safeDict');
+                if (sd !== undefined && sd.arguments[0] === u && (sd.arguments.length === 2 || sd.arguments.length === 3) && ts.isStringLiteralLike (sd.arguments[1]) && shape.fields[sd.arguments[1].text] === 'dict') {
+                    tCalls.set (sd, { kind: 'fieldDict', recvName, field: sd.arguments[1].text, defNode: sd.arguments[2] });
+                    continue;
+                }
+                const si = h140c03ThisCall (u.parent, 'safeInteger');
+                if (si !== undefined && si.arguments[0] === u && si.arguments.length === 2 && ts.isStringLiteralLike (si.arguments[1]) && shape.fields[si.arguments[1].text] === 'double') {
+                    tCalls.set (si, { kind: 'fieldDoubleAsInt64', recvName, field: si.arguments[1].text });
+                    continue;
+                }
+                if (shape.resetArg && u.parent?.kind === ts.SyntaxKind.CallExpression && u.parent.arguments.length === 1 && u.parent.arguments[0] === u && u.parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && u.parent.expression.name?.text === 'reset') {
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (ok) { tDecls.set (decl, { kind: 'typedCoreInit', type: shape.qual }); h140c03Commit (plan, tDecls, tCalls, tReturns, tLengths); }
+            continue;
+        }
+        if (decl.initializer === undefined || h140c03IsNullish (decl.initializer)) {
+            const uses = h140c03Uses (csharp, scope, decl);
+            if (uses.length === 0) { continue; }
+            const tDecls = new Map (), tCalls = new Map (), tReturns = new Map (), tLengths = new Map ();
+            let commonCore;
+            let writes = 0;
+            let ok = true;
+            for (const u of uses) {
+                if (u.parent?.kind === ts.SyntaxKind.BinaryExpression && u.parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken && u.parent.left === u) {
+                    const wc = h140c03AwaitedCore (csharp, u.parent.right);
+                    if (wc === undefined || !Object.prototype.hasOwnProperty.call (H140C03_DEFERRED_SHAPES, wc) || (commonCore !== undefined && commonCore !== wc)) { ok = false; break; }
+                    commonCore = wc;
+                    writes++;
+                    continue;
+                }
+            }
+            if (!ok || writes === 0 || commonCore === undefined) { continue; }
+            const shape = H140C03_DEFERRED_SHAPES[commonCore];
+            for (const u of uses) {
+                if (u.parent?.kind === ts.SyntaxKind.BinaryExpression && u.parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken && u.parent.left === u) { continue; }
+                const ret = h140c03IsReturnExpr (u);
+                if (ret !== undefined) { tReturns.set (ret, { kind: 'bareIdent', name: recvName }); continue; }
+                const ext = shape.allowExtend ? h140c03ThisCall (u.parent, 'extend') : undefined;
+                const extRet = (ext !== undefined && ext.arguments[0] === u && ext.arguments.length === 2) ? h140c03IsReturnExpr (ext) : undefined;
+                if (extRet !== undefined) { tReturns.set (extRet, { kind: 'bareCall', callNode: ext }); continue; }
+                ok = false; break;
+            }
+            if (ok) { tDecls.set (decl, { kind: 'defaultInit', type: shape.qual }); h140c03Commit (plan, tDecls, tCalls, tReturns, tLengths); }
+        }
+    }
+    h140c03ScopeCache.set (scope, plan);
+    return plan;
+}
+export function installH140C03TypedCoreLocals (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h140c03TypedCoreLocalsPatched) { return; }
+    csharp._h140c03TypedCoreLocalsPatched = true;
+    const getPlan = (node) => h140c03AnalyzeScope (csharp, (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (node) : enclosingFunction (node));
+    if (typeof csharp.csharpLengthReceiverType === 'function') {
+        const upstreamLen = csharp.csharpLengthReceiverType.bind (csharp);
+        csharp.csharpLengthReceiverType = (node) => {
+            const plan = getPlan (node);
+            const ref = (plan !== undefined && node?.kind === ts.SyntaxKind.Identifier) ? resolveReference (csharp, node) : undefined;
+            const hit = (ref !== undefined) ? plan.lengthTypes.get (ref) : undefined;
+            return (hit !== undefined) ? hit : upstreamLen (node);
+        };
+    }
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
+        const plan = (decl !== undefined) ? getPlan (decl) : undefined;
+        const spec = (plan !== undefined) ? plan.decls.get (decl) : undefined;
+        if (spec !== undefined) {
+            const iden = csharp.getIden (identation);
+            const name = decl.name.text;
+            let out;
+            if (spec.kind === 'typedCoreInit') {
+                out = iden + spec.type + ' ' + name + ' = ' + csharp.printNode (decl.initializer, 0).trim ();
+            } else if (spec.kind === 'defaultInit') {
+                out = iden + spec.type + ' ' + name + ' = default(' + spec.type + ')';
+            } else if (spec.kind === 'emptyList') {
+                out = iden + spec.type + ' ' + name + ' = new ' + spec.type + '() {}';
+            } else if (spec.kind === 'listElem') {
+                out = iden + spec.type + ' ' + name + ' = ' + spec.recvName + '[' + csharp.printNode (spec.idxNode, 0).trim () + ']';
+            } else if (spec.kind === 'mapLookupNullable') {
+                const k = csharp.printNode (spec.keyNode, 0).trim ();
+                out = iden + spec.type + ' ' + name + ' = (' + spec.recvName + '.' + spec.mapField + ' != null && ' + k + ' != null && ' + spec.recvName + '.' + spec.mapField + '.ContainsKey(' + k + ')) ? ' + spec.recvName + '.' + spec.mapField + '[' + k + '] : default(' + spec.elem + '?)';
+            } else if (spec.kind === 'listLookupNullable') {
+                const idx = csharp.printNode (spec.idxNode, 0).trim ();
+                out = iden + spec.type + ' ' + name + ' = (' + spec.recvName + ' != null && ' + idx + ' >= 0 && ' + idx + ' < ' + spec.recvName + '.Count) ? ' + spec.recvName + '[' + idx + '] : default(' + spec.elem + '?)';
+            } else if (spec.kind === 'indexByMap') {
+                out = iden + spec.type + ' ' + name + ' = this.indexBy(' + spec.recvName + ', ' + JSON.stringify (spec.keyLit) + ')';
+            }
+            if (out !== undefined) {
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+        }
+        return upstreamDecl (node, identation);
+    };
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        const plan = getPlan (node);
+        const spec = (plan !== undefined) ? plan.calls.get (node) : undefined;
+        if (spec !== undefined) {
+            if (spec.kind === 'fieldString') {
+                const def = (spec.defNode !== undefined) ? csharp.printNode (spec.defNode, 0).trim () : 'null';
+                return '(!string.IsNullOrEmpty(' + spec.recvName + '.' + spec.field + ') ? ' + spec.recvName + '.' + spec.field + ' : ' + def + ')';
+            }
+            if (spec.kind === 'fieldDict') {
+                return (spec.defNode !== undefined) ? '(' + spec.recvName + '.' + spec.field + ' ?? ' + csharp.printNode (spec.defNode, 0).trim () + ')' : (spec.recvName + '.' + spec.field);
+            }
+            if (spec.kind === 'fieldDoubleAsInt64') {
+                return '((' + spec.recvName + '.' + spec.field + ' != null) ? Convert.ToInt64(' + spec.recvName + '.' + spec.field + '.Value) : default(Int64?))';
+            }
+            if (spec.kind === 'listElemFieldString') {
+                const idx = csharp.printNode (spec.idxNode, 0).trim ();
+                return '((' + spec.recvName + ' != null && ' + idx + ' >= 0 && ' + idx + ' < ' + spec.recvName + '.Count && !string.IsNullOrEmpty(' + spec.recvName + '[' + idx + '].' + spec.field + ')) ? ' + spec.recvName + '[' + idx + '].' + spec.field + ' : null)';
+            }
+            if (spec.kind === 'dictLookupNullable') {
+                const k = csharp.printNode (spec.keyNode, 0).trim ();
+                return '((' + spec.recvName + ' != null && ' + k + ' != null && ' + spec.recvName + '.ContainsKey(' + k + ')) ? ' + spec.recvName + '[' + k + '] : default(' + spec.elem + '?))';
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamReturn = csharp.printReturnStatement.bind (csharp);
+    csharp.printReturnStatement = (node, identation) => {
+        const plan = getPlan (node);
+        const spec = (plan !== undefined) ? plan.returns.get (node) : undefined;
+        if (spec !== undefined) {
+            const lead = csharp.printLeadingComments (node, identation);
+            let trail = csharp.printTraillingComment (node, identation);
+            trail = trail ? ' ' + trail : trail;
+            let expr;
+            if (spec.kind === 'nullableUnwrap') {
+                expr = spec.name + ' ?? new ' + spec.elem + '(new Dictionary<string, object>() {})';
+            } else if (spec.kind === 'balancesLookupReturn') {
+                const k = csharp.printNode (spec.keyNode, 0).trim ();
+                expr = '(' + spec.recvName + '.balances != null && ' + k + ' is string ' + k + 'Key && ' + spec.recvName + '.balances.ContainsKey(' + k + 'Key)) ? ' + spec.recvName + '.balances[' + k + 'Key] : new ccxt.Balance(new Dictionary<string, object>() {})';
+            } else if (spec.kind === 'mapLookupReturn') {
+                const k = csharp.printNode (spec.keyNode, 0).trim ();
+                expr = '(' + spec.recvName + '.' + spec.mapField + ' != null && ' + k + ' != null && ' + spec.recvName + '.' + spec.mapField + '.ContainsKey(' + k + ')) ? ' + spec.recvName + '.' + spec.mapField + '[' + k + '] : new ' + spec.elem + '(new Dictionary<string, object>() {})';
+            } else if (spec.kind === 'dictLookupReturn') {
+                const k = csharp.printNode (spec.keyNode, 0).trim ();
+                expr = '(' + spec.recvName + ' != null && ' + k + ' != null && ' + spec.recvName + '.ContainsKey(' + k + ')) ? ' + spec.recvName + '[' + k + '] : new ' + spec.elem + '(new Dictionary<string, object>() {})';
+            } else if (spec.kind === 'listLookupReturn') {
+                const idx = csharp.printNode (spec.idxNode, 0).trim ();
+                expr = '(' + spec.recvName + ' != null && ' + idx + ' >= 0 && ' + idx + ' < ' + spec.recvName + '.Count) ? ' + spec.recvName + '[' + idx + '] : new ' + spec.elem + '(new Dictionary<string, object>() {})';
+            } else if (spec.kind === 'bareIdent') {
+                expr = spec.name;
+            } else if (spec.kind === 'bareCall') {
+                expr = csharp.printNode (spec.callNode, 0).trim ();
+            }
+            if (expr !== undefined) {
+                return lead + csharp.getIden (identation) + csharp.RETURN_TOKEN + ' ' + expr + csharp.LINE_TERMINATOR + trail;
+            }
+        }
+        return upstreamReturn (node, identation);
     };
 }

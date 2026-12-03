@@ -1,6 +1,6 @@
 import { Transpiler } from 'ast-transpiler';
 import { getProgramBatch } from './worker-program-batch.js';
-import { ts, csharpTypeOfValue, installCsharpAsyncCoreReturns, installCsharpCollectionReturns, installCsharpConditionOperands, installCsharpLocalTypes, installCsharpNativeArithmetic, installCsharpNumericComparisons, installCsharpNumericReturns, installCsharpParameterDeclarations, installCsharpBooleanParams, installCsharpGuardedMinMax, installCsharpDictIdentKeyReads, installCsharpNativeComparisons, installCsharpNativeIntProducts, installCsharpOrderBookSideReads, installCsharpStringParams, installCsharpParameterTypes, installCsharpReceiverTypes, installCsharpStringReceivers, installCsharpStringReturns, installCsharpDeclaredCollectionLocals, installCsharpNativeInt64Add, installCsharpNonNullConcat, installCsharpProPresenceFlags, installH105C01ProToArrayTyping, installH131C05LighterTupleReturns } from './csharp-local-types.js';
+import { ts, csharpTypeOfValue, installCsharpAsyncCoreReturns, installCsharpCollectionReturns, installCsharpConditionOperands, installCsharpLocalTypes, installCsharpNativeArithmetic, installCsharpNumericComparisons, installCsharpNumericReturns, installCsharpParameterDeclarations, installCsharpBooleanParams, installCsharpGuardedMinMax, installCsharpDictIdentKeyReads, installCsharpNativeComparisons, installCsharpNativeIntProducts, installCsharpOrderBookSideReads, installCsharpStringParams, installCsharpParameterTypes, installCsharpReceiverTypes, installCsharpStringReceivers, installCsharpStringReturns, installCsharpDeclaredCollectionLocals, installCsharpNativeInt64Add, installCsharpNonNullConcat, installCsharpProPresenceFlags, installH105C01ProToArrayTyping, installH131C05LighterTupleReturns, installH140C03TypedCoreLocals } from './csharp-local-types.js';
 import log from 'ololog'
 // task payload posted by csharpTranspiler.ts#webworkerTranspile (structured clone)
 interface CsharpWorkerTask {
@@ -113,6 +113,7 @@ export function setupCsharpPrinter (transpiler: Transpiler) {
     installCsharpProPresenceFlags (transpiler); // pro locals only ever null-tested print a bool flag
     installH105C01ProToArrayTyping (transpiler); // pro ws tuples, generic watch wrappers, and typed futures
     installH131C05LighterTupleReturns (transpiler); // lighter signAnd* value-tuple returns
+    installH140C03TypedCoreLocals (transpiler); // concrete typed-core struct locals
 }
 // bare helper calls whose hand-written C# signature returns `bool` and whose printed form IS that call: `static bool isEqual / isTrue` (Exchange.TranspileHelpers.cs), `bool inOp` ...
 const CSHARP_BOOLEAN_RETURN_CALLS = new Set ([ 'isEqual', 'isTrue', 'inOp' ]);

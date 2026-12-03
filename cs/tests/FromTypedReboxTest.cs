@@ -70,11 +70,6 @@ public partial class BaseTest
         Assert(typedFee.networks["BEP20"].withdraw?.fee == 3.0, "the typed network must retain its withdrawal fee");
         Assert(typedFee.networks["BEP20"].withdraw?.percentage == false, "the typed network must retain false percentage");
         Assert(typedFee.networks["BEP20"].deposit.HasValue && typedFee.networks["BEP20"].deposit?.fee == null, "an unknown deposit fee must remain null");
-        var restored = (Dictionary<string, object>)ccxt.BaseExchange.FromDepositWithdrawFee(typedFee);
-        var restoredNetworks = (Dictionary<string, object>)restored["networks"];
-        var restoredNetwork = (Dictionary<string, object>)restoredNetworks["BEP20"];
-        var restoredWithdrawal = (Dictionary<string, object>)restoredNetwork["withdraw"];
-        Assert((double)restoredWithdrawal["fee"] == 3.0, "production conversion must retain the nested withdrawal fee");
         var projected = (Dictionary<string, object>)testMainClass.detypeForComparison(typedFee);
         Assert(projected.ContainsKey("networks") && !projected.ContainsKey("BEP20"), "comparison must keep networks nested");
         var projectedNetworks = (Dictionary<string, object>)projected["networks"];
@@ -103,11 +98,6 @@ public partial class BaseTest
         Assert(multiNetworkFee.networks.Count == 2, "every network must be kept, got: " + multiNetworkFee.networks.Count);
         Assert(multiNetworkFee.networks["ERC20"].withdraw?.fee == 5.0, "each network must keep its own withdrawal fee");
         Assert(!multiNetworkFee.networks["ERC20"].deposit.HasValue, "an absent deposit leaf must stay absent");
-        var roundTrip = ccxt.BaseExchange.ToDepositWithdrawFee(ccxt.BaseExchange.FromDepositWithdrawFee(multiNetworkFee));
-        Assert(roundTrip.networks.Count == 2, "the round trip must keep every network");
-        Assert(roundTrip.networks["BEP20"].withdraw?.fee == 3.0 && roundTrip.networks["BEP20"].withdraw?.percentage == false, "the round trip must keep the withdrawal leaf");
-        Assert(roundTrip.networks["BEP20"].deposit.HasValue && roundTrip.networks["BEP20"].deposit?.fee == null, "the round trip must keep a present deposit leaf with an unknown fee");
-        Assert(roundTrip.networks["ERC20"].withdraw?.fee == 5.0 && !roundTrip.networks["ERC20"].deposit.HasValue, "the round trip must keep the second network as it was");
         var projectedMulti = (Dictionary<string, object>)testMainClass.detypeForComparison(multiNetworkFee);
         var projectedMultiNetworks = (Dictionary<string, object>)projectedMulti["networks"];
         Assert(projectedMultiNetworks.Count == 2 && !projectedMulti.ContainsKey("ERC20"), "comparison must keep every network nested");

@@ -68,11 +68,6 @@ public partial class BaseExchange
         return value is AllGreeks ? (AllGreeks)value : new AllGreeks(value);
     }
 
-    public static Balance ToBalance(object value)
-    {
-        return value is Balance ? (Balance)value : new Balance(value);
-    }
-
     public static Balances ToBalances(object value)
     {
         return value is Balances ? (Balances)value : new Balances(value);
@@ -489,11 +484,6 @@ public partial class BaseExchange
         return value is OrderBook ? (OrderBook)value : new OrderBook(value);
     }
 
-    public static OrderBookL3 ToOrderBookL3(object value)
-    {
-        return value is OrderBookL3 ? (OrderBookL3)value : new OrderBookL3(value);
-    }
-
     public static OrderBooks ToOrderBooks(object value)
     {
         return value is OrderBooks ? (OrderBooks)value : new OrderBooks(value);
@@ -753,74 +743,6 @@ public partial class BaseExchange
             result.Add(row is TransferEntry ? (TransferEntry)row : new TransferEntry(row));
         }
         return result;
-    }
-
-    public static object FromADL(object value)
-    {
-        if (!(value is ADL))
-        {
-            return value;
-        }
-        var typed = (ADL)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.symbol != null)
-        {
-            result["symbol"] = typed.symbol;
-        }
-        else
-        {
-            result["symbol"] = null;
-        }
-        if (typed.rank != null)
-        {
-            result["rank"] = typed.rank;
-        }
-        if (typed.rating != null)
-        {
-            result["rating"] = typed.rating;
-        }
-        if (typed.percentage != null)
-        {
-            result["percentage"] = typed.percentage;
-        }
-        if (typed.timestamp != null)
-        {
-            result["timestamp"] = typed.timestamp;
-        }
-        if (typed.datetime != null)
-        {
-            result["datetime"] = typed.datetime;
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromADL(ADL value)
-    {
-        return (Dictionary<string, object>)FromADL((object)value);
-    }
-
-    public static object FromADLList(object values)
-    {
-        if (!(values is List<ADL>))
-        {
-            return values;
-        }
-        var typed = (List<ADL>)values;
-        var result = new List<object>(typed.Count);
-        foreach (var row in typed)
-        {
-            result.Add(FromADL(row));
-        }
-        return result;
-    }
-
-    public static List<object> FromADLList(List<ADL> values)
-    {
-        return (List<object>)FromADLList((object)values);
     }
 
     public static object FromAccount(object value)
@@ -1250,34 +1172,6 @@ public partial class BaseExchange
         return (Dictionary<string, object>)FromCrossBorrowRate((object)value);
     }
 
-    public static object FromCrossBorrowRates(object value)
-    {
-        if (!(value is CrossBorrowRates))
-        {
-            return value;
-        }
-        var typed = (CrossBorrowRates)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.crossBorrowRates != null)
-        {
-            var crossBorrowRatesTarget = result;
-            foreach (var entry in typed.crossBorrowRates)
-            {
-                    crossBorrowRatesTarget[entry.Key] = FromCrossBorrowRate(entry.Value);
-            }
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromCrossBorrowRates(CrossBorrowRates value)
-    {
-        return (Dictionary<string, object>)FromCrossBorrowRates((object)value);
-    }
-
     public static object FromCurrencies(object value)
     {
         if (!(value is Currencies))
@@ -1473,26 +1367,6 @@ public partial class BaseExchange
         return (Dictionary<string, object>)FromDepositAddress((object)value);
     }
 
-    public static object FromDepositAddressList(object values)
-    {
-        if (!(values is List<DepositAddress>))
-        {
-            return values;
-        }
-        var typed = (List<DepositAddress>)values;
-        var result = new List<object>(typed.Count);
-        foreach (var row in typed)
-        {
-            result.Add(FromDepositAddress(row));
-        }
-        return result;
-    }
-
-    public static List<object> FromDepositAddressList(List<DepositAddress> values)
-    {
-        return (List<object>)FromDepositAddressList((object)values);
-    }
-
     public static object FromDepositAddresses(object value)
     {
         if (!(value is DepositAddresses))
@@ -1519,109 +1393,6 @@ public partial class BaseExchange
     public static Dictionary<string, object> FromDepositAddresses(DepositAddresses value)
     {
         return (Dictionary<string, object>)FromDepositAddresses((object)value);
-    }
-
-    public static object FromDepositWithdrawFee(object value)
-    {
-        if (!(value is DepositWithdrawFee))
-        {
-            return value;
-        }
-        var typed = (DepositWithdrawFee)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.withdraw != null)
-        {
-            result["withdraw"] = FromDepositWithdrawFeeNetwork(typed.withdraw);
-        }
-        if (typed.deposit != null)
-        {
-            result["deposit"] = FromDepositWithdrawFeeNetwork(typed.deposit);
-        }
-        if (typed.networks != null)
-        {
-            var networksTarget = new Dictionary<string, object>();
-            foreach (var entry in typed.networks)
-            {
-                    networksTarget[entry.Key] = FromDepositWithdrawFeeNetworkEntry(entry.Value);
-            }
-            result["networks"] = networksTarget;
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromDepositWithdrawFee(DepositWithdrawFee value)
-    {
-        return (Dictionary<string, object>)FromDepositWithdrawFee((object)value);
-    }
-
-    private static object FromDepositWithdrawFeeNetwork(object value)
-    {
-        if (!(value is DepositWithdrawFeeNetwork))
-        {
-            return value;
-        }
-        var typed = (DepositWithdrawFeeNetwork)value;
-        var result = new Dictionary<string, object>();
-        if (typed.fee != null)
-        {
-            result["fee"] = typed.fee;
-        }
-        if (typed.percentage != null)
-        {
-            result["percentage"] = typed.percentage;
-        }
-        return result;
-    }
-
-    private static object FromDepositWithdrawFeeNetworkEntry(object value)
-    {
-        if (!(value is DepositWithdrawFeeNetworkEntry))
-        {
-            return value;
-        }
-        var typed = (DepositWithdrawFeeNetworkEntry)value;
-        var result = new Dictionary<string, object>();
-        if (typed.deposit != null)
-        {
-            result["deposit"] = FromDepositWithdrawFeeNetwork(typed.deposit);
-        }
-        if (typed.withdraw != null)
-        {
-            result["withdraw"] = FromDepositWithdrawFeeNetwork(typed.withdraw);
-        }
-        return result;
-    }
-
-    public static object FromDepositWithdrawFees(object value)
-    {
-        if (!(value is DepositWithdrawFees))
-        {
-            return value;
-        }
-        var typed = (DepositWithdrawFees)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.depositWithdrawFees != null)
-        {
-            var depositWithdrawFeesTarget = result;
-            foreach (var entry in typed.depositWithdrawFees)
-            {
-                    depositWithdrawFeesTarget[entry.Key] = FromDepositWithdrawFee(entry.Value);
-            }
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromDepositWithdrawFees(DepositWithdrawFees value)
-    {
-        return (Dictionary<string, object>)FromDepositWithdrawFees((object)value);
     }
 
     public static object FromFee(object value)
@@ -2157,34 +1928,6 @@ public partial class BaseExchange
         return (Dictionary<string, object>)FromIsolatedBorrowRate((object)value);
     }
 
-    public static object FromIsolatedBorrowRates(object value)
-    {
-        if (!(value is IsolatedBorrowRates))
-        {
-            return value;
-        }
-        var typed = (IsolatedBorrowRates)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.isolatedBorrowRates != null)
-        {
-            var isolatedBorrowRatesTarget = result;
-            foreach (var entry in typed.isolatedBorrowRates)
-            {
-                    isolatedBorrowRatesTarget[entry.Key] = FromIsolatedBorrowRate(entry.Value);
-            }
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromIsolatedBorrowRates(IsolatedBorrowRates value)
-    {
-        return (Dictionary<string, object>)FromIsolatedBorrowRates((object)value);
-    }
-
     private static object FromLastPrice(object value)
     {
         if (!(value is LastPrice))
@@ -2352,58 +2095,6 @@ public partial class BaseExchange
         return (List<object>)FromLedgerEntryList((object)values);
     }
 
-    public static object FromLeverage(object value)
-    {
-        if (!(value is Leverage))
-        {
-            return value;
-        }
-        var typed = (Leverage)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.symbol != null)
-        {
-            result["symbol"] = typed.symbol;
-        }
-        else
-        {
-            result["symbol"] = null;
-        }
-        if (typed.marginMode != null)
-        {
-            result["marginMode"] = typed.marginMode;
-        }
-        else
-        {
-            result["marginMode"] = null;
-        }
-        if (typed.longLeverage != null)
-        {
-            result["longLeverage"] = typed.longLeverage;
-        }
-        else
-        {
-            result["longLeverage"] = null;
-        }
-        if (typed.shortLeverage != null)
-        {
-            result["shortLeverage"] = typed.shortLeverage;
-        }
-        else
-        {
-            result["shortLeverage"] = null;
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromLeverage(Leverage value)
-    {
-        return (Dictionary<string, object>)FromLeverage((object)value);
-    }
-
     public static object FromLeverageTier(object value)
     {
         if (!(value is LeverageTier))
@@ -2498,34 +2189,6 @@ public partial class BaseExchange
     public static Dictionary<string, object> FromLeverageTiers(LeverageTiers value)
     {
         return (Dictionary<string, object>)FromLeverageTiers((object)value);
-    }
-
-    public static object FromLeverages(object value)
-    {
-        if (!(value is Leverages))
-        {
-            return value;
-        }
-        var typed = (Leverages)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.leverages != null)
-        {
-            var leveragesTarget = result;
-            foreach (var entry in typed.leverages)
-            {
-                    leveragesTarget[entry.Key] = FromLeverage(entry.Value);
-            }
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromLeverages(Leverages value)
-    {
-        return (Dictionary<string, object>)FromLeverages((object)value);
     }
 
     private static object FromLimits(object value)
@@ -3930,34 +3593,6 @@ public partial class BaseExchange
         return (Dictionary<string, object>)FromOrderBookL3((object)value);
     }
 
-    public static object FromOrderBooks(object value)
-    {
-        if (!(value is OrderBooks))
-        {
-            return value;
-        }
-        var typed = (OrderBooks)value;
-        var result = new Dictionary<string, object>();
-        if (typed.info != null)
-        {
-            result["info"] = typed.info;
-        }
-        if (typed.orderbooks != null)
-        {
-            var orderbooksTarget = result;
-            foreach (var entry in typed.orderbooks)
-            {
-                    orderbooksTarget[entry.Key] = FromOrderBook(entry.Value);
-            }
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromOrderBooks(OrderBooks value)
-    {
-        return (Dictionary<string, object>)FromOrderBooks((object)value);
-    }
-
     public static object FromPosition(object value)
     {
         if (!(value is Position))
@@ -4876,80 +4511,6 @@ public partial class BaseExchange
     public static List<object> FromPredictionOrderList(List<PredictionOrder> values)
     {
         return (List<object>)FromPredictionOrderList((object)values);
-    }
-
-    public static object FromPredictionOrderBook(object value)
-    {
-        if (!(value is PredictionOrderBook))
-        {
-            return value;
-        }
-        var typed = (PredictionOrderBook)value;
-        var result = new Dictionary<string, object>();
-        if (typed.bids != null)
-        {
-            var bidsRows = new List<object>();
-            foreach (var level in typed.bids)
-            {
-                bidsRows.Add(new List<object>(level.Select(v => (object)v)));
-            }
-            result["bids"] = bidsRows;
-        }
-        if (typed.asks != null)
-        {
-            var asksRows = new List<object>();
-            foreach (var level in typed.asks)
-            {
-                asksRows.Add(new List<object>(level.Select(v => (object)v)));
-            }
-            result["asks"] = asksRows;
-        }
-        if (typed.timestamp != null)
-        {
-            result["timestamp"] = typed.timestamp;
-        }
-        else
-        {
-            result["timestamp"] = null;
-        }
-        if (typed.datetime != null)
-        {
-            result["datetime"] = typed.datetime;
-        }
-        else
-        {
-            result["datetime"] = null;
-        }
-        if (typed.nonce != null)
-        {
-            result["nonce"] = typed.nonce;
-        }
-        else
-        {
-            result["nonce"] = null;
-        }
-        if (typed.outcome != null)
-        {
-            result["outcome"] = typed.outcome;
-        }
-        else
-        {
-            result["outcome"] = null;
-        }
-        if (typed.outcomeId != null)
-        {
-            result["outcomeId"] = typed.outcomeId;
-        }
-        if (typed.market != null)
-        {
-            result["market"] = typed.market;
-        }
-        return result;
-    }
-
-    public static Dictionary<string, object> FromPredictionOrderBook(PredictionOrderBook value)
-    {
-        return (Dictionary<string, object>)FromPredictionOrderBook((object)value);
     }
 
     private static object FromPredictionOutcome(object value)
@@ -6454,10 +6015,6 @@ public partial class BaseExchange
     {
         switch (value)
         {
-            case ADL _:
-                return FromADL(value);
-            case List<ADL> _:
-                return FromADLList(value);
             case Account _:
                 return FromAccount(value);
             case List<Account> _:
@@ -6478,20 +6035,12 @@ public partial class BaseExchange
                 return FromConversionList(value);
             case CrossBorrowRate _:
                 return FromCrossBorrowRate(value);
-            case CrossBorrowRates _:
-                return FromCrossBorrowRates(value);
             case Currencies _:
                 return FromCurrencies(value);
             case DepositAddress _:
                 return FromDepositAddress(value);
-            case List<DepositAddress> _:
-                return FromDepositAddressList(value);
             case DepositAddresses _:
                 return FromDepositAddresses(value);
-            case DepositWithdrawFee _:
-                return FromDepositWithdrawFee(value);
-            case DepositWithdrawFees _:
-                return FromDepositWithdrawFees(value);
             case FundingHistory _:
                 return FromFundingHistory(value);
             case List<FundingHistory> _:
@@ -6508,24 +6057,18 @@ public partial class BaseExchange
                 return FromGreeks(value);
             case IsolatedBorrowRate _:
                 return FromIsolatedBorrowRate(value);
-            case IsolatedBorrowRates _:
-                return FromIsolatedBorrowRates(value);
             case LastPrices _:
                 return FromLastPrices(value);
             case LedgerEntry _:
                 return FromLedgerEntry(value);
             case List<LedgerEntry> _:
                 return FromLedgerEntryList(value);
-            case Leverage _:
-                return FromLeverage(value);
             case LeverageTier _:
                 return FromLeverageTier(value);
             case List<LeverageTier> _:
                 return FromLeverageTierList(value);
             case LeverageTiers _:
                 return FromLeverageTiers(value);
-            case Leverages _:
-                return FromLeverages(value);
             case Liquidation _:
                 return FromLiquidation(value);
             case List<Liquidation> _:
@@ -6564,8 +6107,6 @@ public partial class BaseExchange
                 return FromOrderBook(value);
             case OrderBookL3 _:
                 return FromOrderBookL3(value);
-            case OrderBooks _:
-                return FromOrderBooks(value);
             case Position _:
                 return FromPosition(value);
             case List<Position> _:
@@ -6582,8 +6123,6 @@ public partial class BaseExchange
                 return FromPredictionOrder(value);
             case List<PredictionOrder> _:
                 return FromPredictionOrderList(value);
-            case PredictionOrderBook _:
-                return FromPredictionOrderBook(value);
             case PredictionPosition _:
                 return FromPredictionPosition(value);
             case List<PredictionPosition> _:

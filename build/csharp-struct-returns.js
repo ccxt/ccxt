@@ -8,6 +8,7 @@ export const CSHARP_STRUCT_RETURN_TYPES = {
     'Tickers': { 'kind': 'map', 'row': 'Ticker', 'names': [ 'parseTickers' ] },
     // REST books only; ws books (ccxt.pro.OrderBook classes in this.orderbooks) are boxed at the boundary
     'OrderBook': { 'kind': 'one', 'names': [ 'parseOrderBook' ] },
+    'OrderBookL3': { 'kind': 'one', 'names': [ 'parseOrderBookL3' ] },
     'Trade': { 'kind': 'one', 'names': [ 'parseTrade', 'parseWsTrade', 'safeTrade' ] },
     'Trades': { 'kind': 'list', 'row': 'Trade', 'names': [ 'parseTrades' ] },
     'Order': { 'kind': 'one', 'names': [ 'parseOrder', 'parseWsOrder', 'safeOrder' ] },

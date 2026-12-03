@@ -135,6 +135,23 @@ public partial class BaseExchange
         return Extend(aa, bb);
     }
 
+    public TransferEntry extend(TransferEntry entry, IDictionary<string, object> updates)
+    {
+        if (updates != null)
+        {
+            if (updates.ContainsKey("info")) entry.info = Helper.GetInfo(updates);
+            if (updates.ContainsKey("id")) entry.id = SafeString(updates, "id");
+            if (updates.ContainsKey("timestamp")) entry.timestamp = SafeInteger(updates, "timestamp");
+            if (updates.ContainsKey("datetime")) entry.datetime = SafeString(updates, "datetime");
+            if (updates.ContainsKey("currency")) entry.currency = SafeString(updates, "currency");
+            if (updates.ContainsKey("amount")) entry.amount = SafeFloat(updates, "amount");
+            if (updates.ContainsKey("fromAccount")) entry.fromAccount = SafeString(updates, "fromAccount");
+            if (updates.ContainsKey("toAccount")) entry.toAccount = SafeString(updates, "toAccount");
+            if (updates.ContainsKey("status")) entry.status = SafeString(updates, "status");
+        }
+        return entry;
+    }
+
     public static Dictionary<string, object> Extend(object aa, object bb = null)
     {
 
@@ -296,6 +313,25 @@ public partial class BaseExchange
 
             }
 
+        }
+        return outDict;
+    }
+
+    public Dictionary<string, DepositAddress> indexBy(IList<DepositAddress> list, string key)
+    {
+        var outDict = new Dictionary<string, DepositAddress>();
+        if (list == null)
+            return outDict;
+        foreach (var item in list)
+        {
+            string value = key == "currency" ? item.currency
+                : key == "network" ? item.network
+                : key == "address" ? item.address
+                : key == "tag" ? item.tag
+                : key == "note" ? item.note
+                : null;
+            if (value != null)
+                outDict[value] = item;
         }
         return outDict;
     }

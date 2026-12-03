@@ -542,6 +542,18 @@ public partial class BaseExchange
             }
             return defaultValue;
         }
+        if (obj is PredictionTrade predictionTrade)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(predictionTrade.id)) return predictionTrade.id;
+                if (k == "timestamp" && predictionTrade.timestamp != null) return predictionTrade.timestamp;
+            }
+            return defaultValue;
+        }
 
         return defaultValue;
     }

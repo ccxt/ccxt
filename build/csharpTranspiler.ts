@@ -1096,12 +1096,12 @@ const SNAPSHOT_CORES: Record<string, { type: string; helper: string; predictionT
 };
 // struct families with a reverse `FromX` / `FromXList` helper (cs/ccxt/base/Exchange.TypedCores.cs, `python3 build/generateTypedCoreHelpers.py --capabilities`).
 const REVERSIBLE_FAMILIES: string[] = [
-    'ADL', 'Account', 'Balance', 'BalanceAccount', 'Balances', 'BorrowInterest', 'CancellationRequest', 'Conversion', 'CrossBorrowRate', 'CrossBorrowRates', 'Currencies', 'Currency', 'CurrencyLimits',
-    'DepositAddress', 'DepositAddresses', 'DepositWithdrawFee', 'DepositWithdrawFeeNetwork', 'DepositWithdrawFees', 'Fee', 'FundingHistory', 'FundingRate', 'FundingRateHistory', 'FundingRates', 'Greeks',
-    'IsolatedBorrowRate', 'IsolatedBorrowRates', 'LastPrice', 'LastPrices', 'LedgerEntry', 'Leverage', 'LeverageTier', 'LeverageTiers', 'Leverages', 'Limits', 'Liquidation', 'LongShortRatio', 'MarginLoan',
+    'Account', 'Balance', 'BalanceAccount', 'Balances', 'BorrowInterest', 'CancellationRequest', 'Conversion', 'CrossBorrowRate', 'Currencies', 'Currency', 'CurrencyLimits',
+    'DepositAddress', 'DepositAddresses', 'Fee', 'FundingHistory', 'FundingRate', 'FundingRateHistory', 'FundingRates', 'Greeks',
+    'IsolatedBorrowRate', 'LastPrice', 'LastPrices', 'LedgerEntry', 'LeverageTier', 'LeverageTiers', 'Limits', 'Liquidation', 'LongShortRatio', 'MarginLoan',
     'MarginMode', 'MarginModes', 'MarginModification', 'Market', 'MarketInterface', 'MarketMarginModes', 'MinMax', 'Network', 'NetworkLimits', 'OpenInterest', 'OpenInterests', 'Option', 'OptionChain',
-    'Order', 'OrderBook', 'OrderBooks', 'OrderRequest', 'Position', 'PositionModeInfo', 'Precision', 'PredictionEvent', 'PredictionFees', 'PredictionMarket', 'PredictionOpenInterest', 'PredictionOrder',
-    'PredictionOrderBook', 'PredictionOrderRequest', 'PredictionOutcome', 'PredictionPosition', 'PredictionSettlement', 'PredictionTicker', 'PredictionTickers', 'PredictionTrade', 'PredictionTradingFee',
+    'Order', 'OrderBook', 'OrderRequest', 'Position', 'PositionModeInfo', 'Precision', 'PredictionEvent', 'PredictionFees', 'PredictionMarket', 'PredictionOpenInterest', 'PredictionOrder',
+    'PredictionOrderRequest', 'PredictionOutcome', 'PredictionPosition', 'PredictionSettlement', 'PredictionTicker', 'PredictionTickers', 'PredictionTrade', 'PredictionTradingFee',
     'AllGreeks', 'Status', 'Ticker', 'Tickers', 'Trade', 'TradingFeeInterface', 'TradingFees', 'Transaction', 'TransferEntry', 'WithdrawalResponse',
 ];
 // the prediction tier (PredictionExchange : BaseExchange) is a sibling hierarchy with its own structures, so the same method name is typed differently there — no invariance conflict
@@ -1964,6 +1964,7 @@ function csharpRetMethodBindings (methodLines: string[]): Map<string, string[]> 
 }
 // whether wrapping `expr` in the helper materialising `targetType` only renames its type
 function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: string, methodLines: string[], prediction = false): boolean {
+    const h140c03 = h140C03ReturnIsTyped (expr, targetType, methodLines); if (h140c03 !== undefined) return h140c03
     const h30c03 = h30C03OutcomeReturnIsTyped (expr, targetType); if (h30c03 !== undefined) return h30c03
     const h29c03 = h29C03IDictReturnIsTyped (expr, targetType, methodLines); if (h29c03 !== undefined) return h29c03
     if (CSHARP_RET_TARGETS.indexOf (targetType) === -1) { return false }
@@ -2337,7 +2338,7 @@ class NewTranspiler {
         return 'ccxt.BaseExchange.From' + this.typedCoreHelperSuffix (csharpType);
     }
     // wraps every `await this.<typedCore>(...)` on one line in its From* helper, so a typed struct never lands in an `object` local. Occurrences already funnelled through a To*/From* ...
-    wrapTypedCoreConsumers (line: string, names: string[], predictionTier: boolean, skipReturn: boolean): string {
+    wrapTypedCoreConsumers (line: string, names: string[], predictionTier: boolean, skipReturn: boolean, concreteLocalTypes?: Map<string, string>): string {
         let out = line;
         for (const name of names) {
             const typedType = this.typedCoreType (this.pascalName (name, true), predictionTier);
@@ -2354,6 +2355,14 @@ class NewTranspiler {
                     break;
                 }
                 if (/ccxt\.BaseExchange\.(To|From)\w+\($/.test (before) || (skipReturn && /^\s*return $/.test (before))) { from = close; continue; }
+                const qualType = this.qualifyTypedCoreType (typedType);
+                const after = out.substring (close + 1).trim ();
+                if (after === ';') {
+                    const declMatch = /^\s*((?:List<ccxt\.[A-Za-z0-9_]+>|ccxt\.[A-Za-z0-9_]+)\??)\s+[A-Za-z_]\w*\s*=\s*$/.exec (before);
+                    if (declMatch !== null && declMatch[1].replace (/\?$/, '') === qualType) { from = close; continue; }
+                    const assignMatch = /^\s*([A-Za-z_]\w*)\s*=\s*$/.exec (before);
+                    if (assignMatch !== null && concreteLocalTypes?.get (assignMatch[1]) === qualType) { from = close; continue; }
+                }
                 const helper = this.typedCoreFromHelper (typedType);
                 if (csharpHelperIsIdentity (helper, typedType)) {
                     // the reverse conversion is the identity for this family (the From helper hands its own declared type back), so the consumer keeps the bare await expression
@@ -2448,6 +2457,12 @@ class NewTranspiler {
                 tailOk[j] = true;
                 j = lastLine;
             }
+            const concreteLocalTypes = new Map<string, string> ();
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                if (lines[j] === null) { continue; }
+                const cm = /^\s*((?:List<ccxt\.[A-Za-z0-9_]+>|ccxt\.[A-Za-z0-9_]+)\??)\s+([A-Za-z_]\w*)\s*=/.exec (lines[j]);
+                if (cm !== null) { concreteLocalTypes.set (cm[2], cm[1].replace (/\?$/, '')); }
+            }
             // every remaining `await this.<typedCore>(...)` in the body is a consuming site — its result lands in an `object` local or a bigger expression, where a boxed struct would read as ...
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 if (lines[j] === null || lines[j].indexOf ('await this.') === -1) { continue; }
@@ -2457,10 +2472,10 @@ class NewTranspiler {
                 if (end > j) {
                     const pad = lines[j].substring (0, lines[j].length - lines[j].trimStart ().length);
                     const joined = lines.slice (j, end + 1).map ((l, k) => (k === 0 ? l : l.trim ())).join (' ');
-                    const wrapped = this.wrapTypedCoreConsumers (joined, names, predictionTier, tailOk[j] === true);
+                    const wrapped = this.wrapTypedCoreConsumers (joined, names, predictionTier, tailOk[j] === true, concreteLocalTypes);
                     if (wrapped !== joined) { lines[j] = pad + wrapped.trim (); for (let k = j + 1; k <= end; k++) { lines[k] = null as any; } j = end; continue; }
                 }
-                lines[j] = this.wrapTypedCoreConsumers (lines[j], names, predictionTier, tailOk[j] === true);
+                lines[j] = this.wrapTypedCoreConsumers (lines[j], names, predictionTier, tailOk[j] === true, concreteLocalTypes);
             }
             this.declareOHLCVDictLocals (lines, bodyStart, bodyEnd, predictionTier);
             i = bodyEnd;
@@ -8480,4 +8495,52 @@ function h140C01RewriteTestCallDynamically (content: string): string {
     return content
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, 'await invokeExchangeDynamically(exchange, $1)')
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, 'await invokeExchangeDynamically(exchange, $1, $2)');
+}
+// ---- H140-C03: concrete struct / struct-list return identity ----
+function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
+    const trimmed = expr.trim ();
+    if (targetType === 'Dictionary<string, object>' && /^(?:this|base)\.extend\(/.test (trimmed) && csharpMatchingClose (trimmed, trimmed.indexOf ('('), '(', ')', '"') === trimmed.length - 1) {
+        const arg0 = /^(?:this|base)\.extend\(([A-Za-z_]\w*)\s*,/.exec (trimmed);
+        if (arg0 === null) { return true; }
+        const types = csharpRetMethodBindings (methodLines).get (arg0[1]);
+        if (types === undefined || !types.includes ('ccxt.TransferEntry')) { return true; }
+    }
+    if (targetType === 'Dictionary<string, object>' && /^(?:this|base)\.indexBy\(/.test (trimmed) && csharpMatchingClose (trimmed, trimmed.indexOf ('('), '(', ')', '"') === trimmed.length - 1) {
+        const arg0 = /^(?:this|base)\.indexBy\(([A-Za-z_]\w*)\s*,/.exec (trimmed);
+        if (arg0 === null) { return true; }
+        const types = csharpRetMethodBindings (methodLines).get (arg0[1]);
+        if (types === undefined || (!types.includes ('List<ccxt.DepositAddress>') && !types.includes ('IList<ccxt.DepositAddress>'))) { return true; }
+    }
+    let qual = '';
+    if (/^[A-Za-z][A-Za-z0-9]*$/.test (targetType) && targetType !== 'Int64' && targetType !== 'string' && targetType !== 'object') {
+        qual = 'ccxt.' + targetType;
+    } else if (/^List<[A-Za-z][A-Za-z0-9]*>$/.test (targetType)) {
+        const inner = targetType.slice (5, -1);
+        if (inner !== 'Int64' && inner !== 'string' && inner !== 'object') { qual = 'List<ccxt.' + inner + '>'; }
+    }
+    if (qual === '') { return undefined; }
+    const value = expr.trim ();
+    if (value === '') { return undefined; }
+    const bindings = csharpRetMethodBindings (methodLines);
+    if (CSHARP_RET_IDENTIFIER.test (value)) {
+        const types = bindings.get (value);
+        if ((types !== undefined) && (types.length === 1) && (types[0] === qual)) { return true; }
+    }
+    const nullCoalesce = /^([A-Za-z_]\w*)\s*\?\?\s*new\s+([\w.]+)\(/.exec (value);
+    if (nullCoalesce !== null && nullCoalesce[2] === qual) {
+        const types = bindings.get (nullCoalesce[1]);
+        if ((types !== undefined) && (types.length === 1) && (types[0] === qual + '?')) { return true; }
+    }
+    if (value.endsWith (': new ' + qual + '(new Dictionary<string, object>() {})')) { return true; }
+    const filtered = /^this\.filterBySinceLimit\(([A-Za-z_]\w*), /.exec (value);
+    if (filtered !== null && qual.startsWith ('List<ccxt.') && csharpMatchingClose (value, value.indexOf ('('), '(', ')', '"') === value.length - 1) {
+        const types = bindings.get (filtered[1]);
+        if ((types !== undefined) && (types.length === 1) && (types[0] === qual)) { return true; }
+    }
+    const extended = /^this\.extend\(([A-Za-z_]\w*), /.exec (value);
+    if (extended !== null && qual === 'ccxt.TransferEntry' && csharpMatchingClose (value, value.indexOf ('('), '(', ')', '"') === value.length - 1) {
+        const types = bindings.get (extended[1]);
+        if ((types !== undefined) && (types.length === 1) && (types[0] === qual)) { return true; }
+    }
+    return undefined;
 }

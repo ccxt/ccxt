@@ -10,6 +10,7 @@ public interface IOrderBook : IDictionary<string, object>
 {
     IOrderBook limit();
     void reset(object snapshot = null);
+    void reset(ccxt.PredictionOrderBook snapshot);
     IOrderBook Copy();
     public IOrderBook update(object snapshot);
     IAsks asks { get; set; }
@@ -430,6 +431,67 @@ public class OrderBook : Dictionary<string, object>, IDictionary<string, object>
     }
 
     public void reset(object snapshot = null)
+    {
+        this.RunOwnedVoid(() =>
+        {
+            this.ResetCore(snapshot);
+            this.PublishRows();
+        });
+    }
+
+    private void ResetCore(ccxt.PredictionOrderBook snapshot)
+    {
+        var askSide = this.asks as OrderBookSide;
+        askSide._index.Clear();
+        askSide.Clear();
+        askSide._dirty = true;
+        if (snapshot.asks != null)
+        {
+            for (var i = 0; i < snapshot.asks.Count; i++)
+            {
+                var level = snapshot.asks[i];
+                if (level == null) continue;
+                var row = new List<object>(level.Count);
+                for (var j = 0; j < level.Count; j++)
+                {
+                    row.Add(level[j]);
+                }
+                this.asks.storeArray(row);
+            }
+        }
+        var bidSide = this.bids as OrderBookSide;
+        bidSide._index.Clear();
+        bidSide.Clear();
+        bidSide._dirty = true;
+        if (snapshot.bids != null)
+        {
+            for (var i = 0; i < snapshot.bids.Count; i++)
+            {
+                var level = snapshot.bids[i];
+                if (level == null) continue;
+                var row = new List<object>(level.Count);
+                for (var j = 0; j < level.Count; j++)
+                {
+                    row.Add(level[j]);
+                }
+                this.bids.storeArray(row);
+            }
+        }
+        if (snapshot.nonce != null)
+        {
+            this["nonce"] = snapshot.nonce;
+        }
+        if (snapshot.timestamp != null)
+        {
+            this["timestamp"] = snapshot.timestamp;
+        }
+        this["datetime"] = Exchange.Iso8601(this["timestamp"]);
+        this["outcome"] = snapshot.outcome;
+        this["outcomeId"] = snapshot.outcomeId;
+        this["market"] = snapshot.market;
+    }
+
+    public void reset(ccxt.PredictionOrderBook snapshot)
     {
         this.RunOwnedVoid(() =>
         {

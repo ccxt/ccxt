@@ -300,9 +300,25 @@ if '--capabilities' in sys.argv:
                                          for n in sorted(structs) if not resolve(n)}}))
     raise SystemExit(0)
 
+RETIRED_TO_FAMILIES = {'Balance', 'OrderBookL3'}
+RETIRED_FROM_FAMILIES = {
+    'ADL',
+    'CrossBorrowRates',
+    'DepositWithdrawFee',
+    'DepositWithdrawFees',
+    'IsolatedBorrowRates',
+    'Leverage',
+    'Leverages',
+    'OrderBooks',
+    'PredictionOrderBook',
+}
+RETIRED_FROM_LIST_ONLY = {'DepositAddress'}
+
 emit_from = []          # ordered list of struct names to emit FromX for
 skipped = []
 for t in sorted(need):
+    if t in RETIRED_FROM_FAMILIES:
+        continue
     if resolve(t):
         emit_from.append(t)
     else:
@@ -431,6 +447,8 @@ def emit_from_list(out, t, helpers):
     emit_typed_from_list(out, t)
 
 for t in sorted(need):
+    if t in RETIRED_TO_FAMILIES:
+        continue
     if False in need[t]:
         out.append('    public static %s To%s(object value)' % (t, t))
         out.append('    {')
@@ -463,7 +481,7 @@ for t in emit_from:
     info = structs[t]
     shapes = need.get(t, ())
     has_singular = (False in shapes) or (t in struct_singular)
-    has_list = True in shapes
+    has_list = (True in shapes) and (t not in RETIRED_FROM_LIST_ONLY)
     vis = 'public' if (t in need or t in public_nested) else 'private'
     out.append('    %s static object From%s(object value)' % (vis, t))
     out.append('    {')
@@ -575,10 +593,10 @@ out.append('    {')
 out.append('        switch (value)')
 out.append('        {')
 for t in emit_from:
-    if t in need:
+    if t in need and t not in RETIRED_FROM_FAMILIES:
         out.append('            case %s _:' % t)
         out.append('                return From%s(value);' % t)
-    if True in need.get(t, ()):
+    if True in need.get(t, ()) and t not in RETIRED_FROM_LIST_ONLY and t not in RETIRED_FROM_FAMILIES:
         out.append('            case List<%s> _:' % t)
         out.append('                return From%sList(value);' % t)
 out.append('            case List<Dictionary<string, object>> typedDicts:')
