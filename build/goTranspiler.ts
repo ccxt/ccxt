@@ -6552,10 +6552,10 @@ function goAnyLocalNilSelfTest (ok: SelfTestOk): void {
 // nil-guarded compare. Every write must be proven below; parameters and unknown producers keep the helper.
 const GO_STRING_CMP_SAFE_CALLS = new Set ([
     'GetValue', 'Add', 'Subtract', 'Multiply', 'Divide', 'ParseInt', 'GetArrayLength', 'mathMin', 'mathMax', 'ToUpper', 'ToLower', 'ToString', 'Replace',
-    'JsonStringify', 'StringArg', 'Json', 'this.Json', 'this.Uuid', 'this.Milliseconds', 'this.Seconds', 'this.Extend', 'this.DeepExtend',
+    'JsonStringify', 'Json', 'this.Json', 'this.Uuid', 'this.Milliseconds', 'this.Seconds', 'this.Extend', 'this.DeepExtend',
 ]);
 // producers whose Go result is `any` or `string`, so `x := <call>` compares with a string constant
-const GO_STRING_CMP_BOX_CALLS = new Set ([ 'GetValue', 'Add', 'ToUpper', 'ToLower', 'ToString', 'Replace', 'JsonStringify', 'StringArg', 'Json', 'this.Json', 'this.Uuid', 'GetArg', 'DerefScalar' ]);
+const GO_STRING_CMP_BOX_CALLS = new Set ([ 'GetValue', 'Add', 'ToUpper', 'ToLower', 'ToString', 'Replace', 'JsonStringify', 'Json', 'this.Json', 'this.Uuid', 'GetArg', 'DerefScalar' ]);
 const GO_STRING_PTR_TUPLE_CALL = /^(?:this|base|this\.Exchange|this\.BaseExchange)\.Handle(?:MarketType|SubType|MarginMode|OptionString)AndParams2?\(/;
 const GO_STRING_CMP_PLAIN_ARG = /^(?:nil|true|false|""|-?\d+(?:\.\d+)?|map\[string\]any\{\}|\[\]any\{\})$/;
 
@@ -16182,15 +16182,10 @@ function goTypedMiscSetDefaults (content: string): string {
     return out;
 }
 
-// ParseInt of a decimal literal is that int64; StringArg of a declared `string` is the value itself;
+// ParseInt of a decimal literal is that int64;
 // SafeBool with a bool-literal default never returns nil, so EvalTruthy is its deref.
 function goTypedMiscFunc (fn: string): string {
     fn = fn.replace (/(?<![\w.])(?:ccxt\.)?ParseInt\("(\d{1,18})"\)/g, (_m: string, d: string) => 'int64(' + BigInt (d).toString () + ')');
-    fn = fn.replace (/(?<![\w.])(?:ccxt\.)?StringArg\((\w+)\)/g, (m: string, x: string) => ((goFuncDeclaredType (fn, x) === 'string') ? x : m));
-    // ClientInterface.GetUrl() is declared `string` (go/v4/exchange_client.go), so StringArg of it is the value itself
-    fn = fn.replace (/(?<![\w.])(?:ccxt\.)?StringArg\((client\.(?:\((?:ccxt\.)?ClientInterface\)\.)?GetUrl\(\))\)/g, '$1');
-    // credential fields are declared `string` on BaseExchange, so StringArg of them is the value itself
-    fn = fn.replace (new RegExp ('(?<![\\w.])(?:ccxt\\.)?StringArg\\((this\\.(?:' + gb09CredentialFields ().join ('|') + '))\\)', 'g'), '$1');
     fn = fn.replace (/(?<![\w.])(?:ccxt\.)?EvalTruthy\(this\.SafeBool\(((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*), (true|false)\)\)/g,
         (_m: string, args: string, def: string) => '*this.SafeBool(' + args + ', ' + def + ')');
     return fn;
@@ -16212,11 +16207,6 @@ function goTypedMiscSelfTest (ok: SelfTestOk): void {
     ok (f ('', '\tm := map[string]any{\"a\": ParseInt(\"08\")}\n').includes ('"a": int64(8)}'), 'literal ParseInt');
     ok (f ('', '\t_ = ParseInt(\"1.5\")\n\t_ = ParseInt(\"-1\")\n').includes ('ParseInt("1.5")'), 'non-integer literal keeps ParseInt');
     ok (f ('', '\t_ = ParseInt(\"-1\")\n').includes ('ParseInt("-1")'), 'signed literal keeps ParseInt');
-    ok (f ('side string', '\tthis.F(ccxt.StringArg(side))\n').includes ('this.F(side)'), 'string StringArg');
-    ok (f ('side any', '\tthis.F(ccxt.StringArg(side))\n').includes ('StringArg(side)'), 'any StringArg kept');
-    ok (f ('client any', '\tthis.F(ccxt.StringArg(client.(ccxt.ClientInterface).GetUrl()))\n').includes ('this.F(client.(ccxt.ClientInterface).GetUrl())'), 'GetUrl StringArg');
-    ok (f ('client any', '\tthis.F(ccxt.StringArg(client.(ccxt.ClientInterface).GetName()))\n').includes ('StringArg(client.'), 'other client call kept');
-    ok (f ('side string', '\tside := 1\n\tthis.F(StringArg(side))\n').includes ('StringArg(side)'), 'shadowed StringArg kept');
     ok (f ('', '\tif EvalTruthy(this.SafeBool(this.SafeDict(m, \"info\"), \"hip3\", false)) {\n\t}\n').includes ('if *this.SafeBool(this.SafeDict(m, "info"), "hip3", false) {'), 'defaulted SafeBool');
     ok (f ('', '\tif EvalTruthy(this.SafeBool(m, \"k\")) {\n\t}\n').includes ('EvalTruthy(this.SafeBool(m, "k"))'), 'nullable SafeBool kept');
     ok (f ('', '\tif EvalTruthy(this.SafeBool(m, \"k\", d)) {\n\t}\n').includes ('EvalTruthy('), 'non-literal default kept');

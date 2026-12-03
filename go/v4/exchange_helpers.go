@@ -63,20 +63,6 @@ func marketValueIsPlain(v any) bool {
 
 type Dict map[string]any
 
-// StringArg converts a dynamically passed required string argument; nil or any
-// other type panics (ArgumentsRequired) instead of coercing
-func StringArg(v any) string {
-	switch value := v.(type) {
-	case string:
-		return value
-	case *string:
-		if value != nil {
-			return *value
-		}
-	}
-	panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", v, v)))
-}
-
 // joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
 func joinElemStrings(v []any) []string {
 	var strSlice []string
@@ -860,7 +846,11 @@ func CallInternalMethod(methods map[string]any, itf any, name2 string, args ...a
 				if k < len(args) {
 					arg = args[k]
 				}
-				in = append(in, reflect.ValueOf(StringArg(arg)).Convert(paramType))
+				val, ok := derefScalar(arg).(string)
+				if !ok {
+					panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", arg, arg)))
+				}
+				in = append(in, reflect.ValueOf(val).Convert(paramType))
 			} else if paramType.Kind() == reflect.Bool {
 				// a required boolean parameter: no zero-value default, a wrong type panics
 				var arg any = nil

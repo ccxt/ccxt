@@ -1031,10 +1031,6 @@ func Contains(v interface{}, substr interface{}) bool {
 	return strings.Contains(s, ToString(substr))
 }
 
-func StringArg(v interface{}) string {
-	return ccxt.StringArg(v)
-}
-
 func Float64Arg(v interface{}) float64 {
 	switch value := DerefScalar(v).(type) {
 	case float64:
