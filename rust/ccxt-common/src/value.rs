@@ -377,8 +377,6 @@ impl Value {
     pub fn on_pong(&self, _args: &[Value]) -> Value {
         crate::pro::ws_client::value_on_pong(self)
     }
-    /// WS stub — transpiled `fn(...args)` over a Value-typed callable.
-    pub fn call(&self, _args: &[Value]) -> Value { Value::Null }
     /// `exchange.isDictionary(value)` — transpiled tests treat `exchange`
     /// as `Value` instead of the typed `Exchange`, so we mirror the
     /// dict-typecheck method here.
