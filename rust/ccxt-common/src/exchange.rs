@@ -2046,7 +2046,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
     } }
 
-    /// `call_method` by name taken back as a dict: the map it answered, else an empty map (as `.into_dict()`).
+    /// `call_method` by name taken back as a dict: the map it answered, else an empty map.
     fn call_method_t(&mut self, name: &'static str, args: &[&Value]) -> impl ::std::future::Future<Output = crate::value::Dict> + Send { async move {
         self.call_method_o(name, args).await.unwrap_or_default()
     } }

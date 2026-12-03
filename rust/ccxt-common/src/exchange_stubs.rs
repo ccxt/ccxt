@@ -2145,7 +2145,7 @@ impl Exchange {
     }
 
     /// Typed twins of `extend` / `deep_extend` / `omit`: the map the boxed result holds (`extend` always builds one),
-    /// else the empty map (`_o`: `None`), exactly what `.into_dict()` / `.into_opt_dict()` answered for a pass-through.
+    /// else the empty map (`_o`: `None`) for a non-dict pass-through.
     pub fn extend_t(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> crate::value::Dict {
         if let Value::Dict(m) = self.extend(a, optional_args) { m } else { crate::value::Dict::default() }
     }
@@ -2416,7 +2416,7 @@ impl Exchange {
             obj
         }
     }
-    /// Typed twin of `keysort`: the sorted map, else the empty map (what `.into_dict()` answered for a pass-through).
+    /// Typed twin of `keysort`: the sorted map, else the empty map for a non-dict pass-through.
     pub fn keysort_t(&self, obj: Value, optional_args: &[Value]) -> crate::value::Dict {
         if let Value::Dict(m) = self.keysort(obj, optional_args) { m } else { crate::value::Dict::default() }
     }

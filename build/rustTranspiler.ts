@@ -12380,7 +12380,7 @@ impl std::ops::DerefMut for ${coreName} {
                     .replace(/(: Value = )(exchange\.index_by\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/(: Value = )(exchange\.group_by\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/(: Value = )(exchange\.safe_ticker\([^;\n]*\));/g, '$1Value::Dict($2);')
-                    .replace(/(: Value = )exchange\.safe_position\((\w+)\);/g, '$1Value::Dict(exchange.safe_position($2.into_dict()));')
+                    .replace(/(: Value = )(exchange\.safe_position\([^;\n]*\));/g, '$1Value::Dict($2);')
                     .replace(/exchange\.merge_balance_account\((\w+), /g, 'exchange.merge_balance_account((if let Value::Dict(__d) = $1 { __d } else { Default::default() }), ');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);

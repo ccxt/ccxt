@@ -220,10 +220,6 @@ impl Value {
     pub fn at(&self, key: &str) -> &Value {
         self.as_map().and_then(|m| m.get(key)).unwrap_or(&NULL)
     }
-    /// The map a dict-typed local holds, moved out of the box (an empty map for a non-dict).
-    pub fn into_dict(self) -> Dict {
-        if let Value::Dict(m) = self { m } else { Arc::new(HashMap::new()) }
-    }
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
     }

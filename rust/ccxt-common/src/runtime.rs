@@ -76,7 +76,7 @@ fn precise_to_string(m: &indexmap::IndexMap<String, Value>) -> String {
 // ── comparisons ─────────────────────────────────────────────────────────────
 
 /// The dict / list a map holds under `key`, read by reference: the shared container for a dict / list
-/// value, an empty one for a missing key or any other value (what `.get(k).cloned().unwrap_or_default().into_dict()` answers).
+/// value, an empty one for a missing key or any other value.
 pub trait KeyDictRead {
     fn key_dict(&self, key: &str) -> crate::value::Dict;
     fn key_list(&self, key: &str) -> crate::value::List;
@@ -247,8 +247,7 @@ pub fn get_arg<T: std::borrow::Borrow<Value>>(args: &[T], idx: usize, default: V
     }
 }
 
-/// The optional `params` slot as a map: the dict it holds, else the empty map (what `get_arg(.., Value::Map({}))`
-/// then `.into_dict()` answered for an absent, `Null` or non-map slot).
+/// The optional `params` slot as a map: the dict it holds, else the empty map for an absent, `Null` or non-map slot.
 pub fn get_arg_dict<T: std::borrow::Borrow<Value>>(args: &[T], idx: usize) -> crate::value::Dict {
     match args.get(idx).map(std::borrow::Borrow::borrow) { Some(Value::Dict(m)) => Arc::clone(m), _ => crate::value::Dict::default() }
 }
