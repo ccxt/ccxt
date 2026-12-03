@@ -300,7 +300,18 @@ if '--capabilities' in sys.argv:
                                          for n in sorted(structs) if not resolve(n)}}))
     raise SystemExit(0)
 
-RETIRED_TO_FAMILIES = {'Balance', 'OrderBookL3'}
+RETIRED_TO_FAMILIES = {
+    'AllGreeks',
+    'Balance',
+    'CrossBorrowRates',
+    'IsolatedBorrowRate',
+    'OptionChain',
+    'OrderBookL3',
+    'OrderBooks',
+}
+RETIRED_TO_SINGULAR = {'PredictionPosition'}
+RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
+RETIRED_TYPED_FROM_LIST = {'PredictionPosition'}
 RETIRED_FROM_FAMILIES = {
     'ADL',
     'CrossBorrowRates',
@@ -444,12 +455,13 @@ def emit_from_list(out, t, helpers):
     out.append('    }')
     out.append('')
     helpers.append('From%sList' % t)
-    emit_typed_from_list(out, t)
+    if t not in RETIRED_TYPED_FROM_LIST:
+        emit_typed_from_list(out, t)
 
 for t in sorted(need):
     if t in RETIRED_TO_FAMILIES:
         continue
-    if False in need[t]:
+    if False in need[t] and t not in RETIRED_TO_SINGULAR:
         out.append('    public static %s To%s(object value)' % (t, t))
         out.append('    {')
         out.append('        return value is %s ? (%s)value : new %s(value);' % (t, t, t))
@@ -498,7 +510,7 @@ for t in emit_from:
         out.append('    }')
         out.append('')
         helpers.append('From%s' % t)
-        if has_singular:
+        if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR:
             emit_typed_from(out, t, typed_from_box(info))
         if has_list:
             emit_from_list(out, t, helpers)
@@ -579,7 +591,7 @@ for t in emit_from:
     out.append('    }')
     out.append('')
     helpers.append('From%s' % t)
-    if has_singular:
+    if has_singular and t not in RETIRED_TYPED_FROM_SINGULAR:
         emit_typed_from(out, t, typed_from_box(info))
     if has_list:
         emit_from_list(out, t, helpers)

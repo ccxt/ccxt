@@ -774,6 +774,7 @@ export const CSHARP_WS_ROW_BUILDER_RETURNS = {
     'parseOrderTrade': 'Dictionary<string, object>',
     // setTakeProfitAndStopLossParams: one declaration (base, TS `: Dict`), its only return is the `Dictionary<string, object> paramsOmitted` local (this.omit of the typed bag), so the...
     'setTakeProfitAndStopLossParams': 'Dictionary<string, object>',
+    'parseAllGreeks': 'Dictionary<string, object>', 'parseAllGreeksList': 'Dictionary<string, object>', 'parseAllGreeksDict': 'Dictionary<string, object>',
 };
 // the mapped return type a generated method name carries: the shared closed table, the ws row-builder table, or undefined to leave the printer's own decision
 function collectionReturnMethodType (name) { const mapped = CSHARP_COLLECTION_RETURN_METHODS[name]; return (mapped !== undefined) ? mapped : CSHARP_WS_ROW_BUILDER_RETURNS[name]; }
@@ -2070,7 +2071,7 @@ function typedCoreFunnelType (csharp, declaration) {
         const content = csharpFunnelFileContent (file);
         if (content === undefined) { continue; }
         const helper = csharpFunnelHelper (content, declaration.name.text, core);
-        if (helper !== undefined) { return table.get (helper); }
+        if (helper !== undefined && table.has (helper)) { return table.get (helper); }
         // identity From* (FromInt64 / FromStringValue / FromDict) add no funnel line: the awaited core's own declared Task<T> IS the box, when every same-name declaration here agrees
         const own = csharpIdentityCoreBox (content, core, table);
         if (own !== undefined) { return own; }
@@ -2078,7 +2079,7 @@ function typedCoreFunnelType (csharp, declaration) {
     // a site new to this run has no funnel line on disk yet: the typed list core's From<Family>List box
     const listCore = (typeof csharp.csharpTypedCoreType === 'function') ? csharp.csharpTypedCoreType (call, core) : undefined;
     const family = (typeof listCore === 'string' && /^List<[A-Za-z]+>$/.test (listCore)) ? listCore.slice (5, -1) : undefined;
-    return (family !== undefined && table.get ('From' + family + 'List') === 'List<object>') ? 'List<object>' : undefined;
+    return (family !== undefined && (table.get ('From' + family + 'List') === 'List<object>' || family === 'PredictionPosition')) ? 'List<object>' : undefined;
 }
 // `x = await this.<core> (...)` whose generated line is `x = ccxt.BaseExchange.From<Family>List(await this.<Core>(`: the funnel's typed overload returns a List<object>, so the wri...
 function funnelListWriteType (declaration, right) {
@@ -2127,8 +2128,6 @@ const CSHARP_PREDICTION_FUNNEL_BOXES = {
     'FromTradeList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionOrderList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionEventList': { type: 'List<object>', cast: 'List<object>' },
-    'FromPredictionPositionList': { type: 'List<object>', cast: 'List<object>' },
-    'FromPredictionOrder': { type: 'Dictionary<string, object>', cast: 'Dictionary<string, object>' },
 };
 const CSHARP_PREDICTION_EXCHANGE_FOLDER = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'cs', 'ccxt', 'exchanges', 'prediction');
 const predictionFunnelFileCache = new Map ();

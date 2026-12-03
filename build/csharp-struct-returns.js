@@ -13,6 +13,8 @@ export const CSHARP_STRUCT_RETURN_TYPES = {
     'Trades': { 'kind': 'list', 'row': 'Trade', 'names': [ 'parseTrades' ] },
     'Order': { 'kind': 'one', 'names': [ 'parseOrder', 'parseWsOrder', 'safeOrder' ] },
     'Orders': { 'kind': 'list', 'row': 'Order', 'names': [ 'parseOrders' ] },
+    'AllGreeks': { 'kind': 'one', 'names': [ 'parseAllGreeks' ] },
+    'OptionChain': { 'kind': 'one', 'names': [ 'parseOptionChain' ] },
 };
 const TYPES_FILE = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'cs', 'ccxt', 'base', 'Exchange.Types.cs');
 let structFieldsCache;

@@ -494,11 +494,6 @@ public partial class testMainClass : BaseTest
         throw new Exception("This functions shouldn't be used in C#");
     }
 
-    public static void addProxy(object exchange, object proxy)
-    {
-        exchange.GetType().GetProperty("httpProxy").SetValue(exchange, proxy);
-    }
-
     public static void exitScript(int exit = 0)
     {
         Environment.Exit(exit);
@@ -536,17 +531,6 @@ public partial class testMainClass : BaseTest
         {
             // do nothing
         }
-    }
-
-    public void add_proxy(Exchange exchange, object http_proxy)
-    {
-        exchange.proxy = http_proxy as string;
-    }
-
-    public string getTestName(object str2)
-    {
-        var str = (string)str2;
-        return "test" + char.ToUpper(str[0]) + str.Substring(1);
     }
 
     public string exceptionMessage(object exc)

@@ -63,11 +63,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public static AllGreeks ToAllGreeks(object value)
-    {
-        return value is AllGreeks ? (AllGreeks)value : new AllGreeks(value);
-    }
-
     public static Balances ToBalances(object value)
     {
         return value is Balances ? (Balances)value : new Balances(value);
@@ -119,11 +114,6 @@ public partial class BaseExchange
     public static CrossBorrowRate ToCrossBorrowRate(object value)
     {
         return value is CrossBorrowRate ? (CrossBorrowRate)value : new CrossBorrowRate(value);
-    }
-
-    public static CrossBorrowRates ToCrossBorrowRates(object value)
-    {
-        return value is CrossBorrowRates ? (CrossBorrowRates)value : new CrossBorrowRates(value);
     }
 
     public static Currencies ToCurrencies(object value)
@@ -221,11 +211,6 @@ public partial class BaseExchange
     public static Greeks ToGreeks(object value)
     {
         return value is Greeks ? (Greeks)value : new Greeks(value);
-    }
-
-    public static IsolatedBorrowRate ToIsolatedBorrowRate(object value)
-    {
-        return value is IsolatedBorrowRate ? (IsolatedBorrowRate)value : new IsolatedBorrowRate(value);
     }
 
     public static IsolatedBorrowRates ToIsolatedBorrowRates(object value)
@@ -450,11 +435,6 @@ public partial class BaseExchange
         return value is Option ? (Option)value : new Option(value);
     }
 
-    public static OptionChain ToOptionChain(object value)
-    {
-        return value is OptionChain ? (OptionChain)value : new OptionChain(value);
-    }
-
     public static Order ToOrder(object value)
     {
         return value is Order ? (Order)value : new Order(value);
@@ -482,11 +462,6 @@ public partial class BaseExchange
     public static OrderBook ToOrderBook(object value)
     {
         return value is OrderBook ? (OrderBook)value : new OrderBook(value);
-    }
-
-    public static OrderBooks ToOrderBooks(object value)
-    {
-        return value is OrderBooks ? (OrderBooks)value : new OrderBooks(value);
     }
 
     public static Position ToPosition(object value)
@@ -574,11 +549,6 @@ public partial class BaseExchange
     public static PredictionOrderBook ToPredictionOrderBook(object value)
     {
         return value is PredictionOrderBook ? (PredictionOrderBook)value : new PredictionOrderBook(value);
-    }
-
-    public static PredictionPosition ToPredictionPosition(object value)
-    {
-        return value is PredictionPosition ? (PredictionPosition)value : new PredictionPosition(value);
     }
 
     public static List<PredictionPosition> ToPredictionPositionList(object values)
@@ -2186,11 +2156,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public static Dictionary<string, object> FromLeverageTiers(LeverageTiers value)
-    {
-        return (Dictionary<string, object>)FromLeverageTiers((object)value);
-    }
-
     private static object FromLimits(object value)
     {
         if (!(value is Limits))
@@ -3044,11 +3009,6 @@ public partial class BaseExchange
             }
         }
         return result;
-    }
-
-    public static Dictionary<string, object> FromOpenInterests(OpenInterests value)
-    {
-        return (Dictionary<string, object>)FromOpenInterests((object)value);
     }
 
     public static object FromOption(object value)
@@ -4488,11 +4448,6 @@ public partial class BaseExchange
         return result;
     }
 
-    public static Dictionary<string, object> FromPredictionOrder(PredictionOrder value)
-    {
-        return (Dictionary<string, object>)FromPredictionOrder((object)value);
-    }
-
     public static object FromPredictionOrderList(object values)
     {
         if (!(values is List<PredictionOrder>))
@@ -4725,11 +4680,6 @@ public partial class BaseExchange
             result.Add(FromPredictionPosition(row));
         }
         return result;
-    }
-
-    public static List<object> FromPredictionPositionList(List<PredictionPosition> values)
-    {
-        return (List<object>)FromPredictionPositionList((object)values);
     }
 
     public static object FromPredictionSettlement(object value)
@@ -5740,11 +5690,6 @@ public partial class BaseExchange
             }
         }
         return result;
-    }
-
-    public static Dictionary<string, object> FromTradingFees(TradingFees value)
-    {
-        return (Dictionary<string, object>)FromTradingFees((object)value);
     }
 
     public static object FromTransaction(object value)

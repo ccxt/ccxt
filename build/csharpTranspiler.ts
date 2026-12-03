@@ -1789,6 +1789,7 @@ function csharpDeclaredOperandType (value: string, content: string, methodLines:
     const call = /^this\.([A-Za-z_]\w*)\(/.exec (value)
     if ((call === null) || (csharpMatchingClose (value, call[0].length - 1, '(', ')', '"') !== value.length - 1)) { return '' }
     if (call[1] === 'parseToInt') { return 'Int64?' }
+    if (call[1] === 'safeDict') { return 'IDictionary<string, object>' }
     if ((csharpOwnDeclsCache === undefined) || (csharpOwnDeclsCache.content !== content)) { csharpOwnDeclsCache = { content, decls: csharpScanDeclarations (content.split ('\n')) } }
     const types = new Set<string> ()
     for (const d of (csharpRuntimeDeclarations ().get (call[1]) ?? []).concat (csharpOwnDeclsCache.decls.get (call[1]) ?? [])) { types.add (d.ret) }
@@ -1829,7 +1830,19 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
         }
         return ''
     }
+    const nativeStruct = CSHARP_NATIVE_STRUCT_TO[name]
+    if (nativeStruct !== undefined && (operand === 'Dictionary<string, object>' || operand === 'IDictionary<string, object>')) {
+        return 'new ccxt.' + nativeStruct + '(' + value + ')'
+    }
     return ''
+}
+// single-struct To* helpers whose concrete dictionary operand can construct the struct directly
+const CSHARP_NATIVE_STRUCT_TO: Record<string, string> = {
+    'ToCrossBorrowRates': 'CrossBorrowRates',
+    'ToIsolatedBorrowRate': 'IsolatedBorrowRate',
+    'ToOptionChain': 'OptionChain',
+    'ToOrderBooks': 'OrderBooks',
+    'ToPredictionPosition': 'PredictionPosition',
 }
 // A typed-core `return` whose operand already has the dictionary type the To* funnel materialises prints bare. Proofs come from emitted declaration text only (this file, cs/ccxt/b...
 const CSHARP_RET_TARGETS = [ 'Dictionary<string, object>', 'List<Dictionary<string, object>>' ]
@@ -2354,7 +2367,7 @@ class NewTranspiler {
                     // a call spanning several lines is left alone rather than mangled; the runtime FromTyped dispatcher still de-types it if it is awaited reflectively
                     break;
                 }
-                if (/ccxt\.BaseExchange\.(To|From)\w+\($/.test (before) || (skipReturn && /^\s*return $/.test (before))) { from = close; continue; }
+                if (/ccxt\.BaseExchange\.(To|From)\w+\($/.test (before) || (skipReturn && /^\s*return $/.test (before)) || (/^\s*$/.test (before) && out.substring (close + 1).trimStart ().startsWith (';'))) { from = close; continue; }
                 const qualType = this.qualifyTypedCoreType (typedType);
                 const after = out.substring (close + 1).trim ();
                 if (after === ';') {
@@ -3154,6 +3167,7 @@ class NewTranspiler {
     // `((string)timeframe)` / `((string)timeframeVar)` is the identity once the binding is typed `string` (narrowed parameter, string local or retyped shadow), so the cast is dropped....
     dropStringTimeframeCasts (content: string): string {
         content = this.h28C05OHLCVDictContent (content);
+        content = this.h140C05TypedCoreConsumers (content);
         if (!content.includes ('(string)timeframe')) { return content; }
         const names = [ 'timeframe', 'timeframeVar' ];
         return this.csharpPublicMethodBodies (content, (bodyLines, returnType, declared) => {
@@ -4929,6 +4943,167 @@ class NewTranspiler {
         }
     }
     // ===== end h28-C05
+    // ---- H140-C05: native typed-core consumer lowering ----
+    h140C05TypedCoreConsumers (content: string): string {
+        if (!/ccxt\.BaseExchange\.From(?:LeverageTiers|OpenInterests|TradingFees|MarginModes|PredictionOrder|PredictionPositionList)\(/.test (content)) { return content; }
+        const lines = content.split ('\n');
+        const sigRe = /^(\s*)public async (?:virtual|override) Task(?:<([\w.<>, ?]+)>)? \w+\(/;
+        const containerSpecs: Record<string, { container: string; field: string; elemType: string; isList: boolean; toHelper: string }> = {
+            'FromLeverageTiers': { container: 'ccxt.LeverageTiers', field: 'tiers', elemType: 'List<ccxt.LeverageTier>', isList: true, toHelper: 'ToLeverageTierList' },
+            'FromOpenInterests': { container: 'ccxt.OpenInterests', field: 'openInterests', elemType: 'ccxt.OpenInterest', isList: false, toHelper: 'ToOpenInterest' },
+            'FromTradingFees': { container: 'ccxt.TradingFees', field: 'tradingFees', elemType: 'ccxt.TradingFeeInterface', isList: false, toHelper: 'ToTradingFeeInterface' },
+            'FromMarginModes': { container: 'ccxt.MarginModes', field: 'marginModes', elemType: 'ccxt.MarginMode', isList: false, toHelper: 'ToMarginMode' },
+        };
+        const scopeEndOf = (start: number, bodyEnd: number): number => {
+            let depth = 0;
+            for (let k = start; k < bodyEnd; k++) {
+                const text = lines[k];
+                if (text === null || text.trim ().startsWith ('//')) { continue; }
+                const masked = csharpHelperMaskLine (text);
+                for (let p = 0; p < masked.length; p++) {
+                    if (masked[p] === '{') { depth++; } else if (masked[p] === '}') { depth--; if (depth < 0) { return k; } }
+                }
+            }
+            return bodyEnd;
+        };
+        const mentionsIn = (id: string, from: number, end: number): number[] => {
+            const re = new RegExp ('\\b' + id + '\\b');
+            const hits: number[] = [];
+            for (let k = from; k < end; k++) {
+                const text = lines[k];
+                if (text === null || text.trim ().startsWith ('//')) { continue; }
+                if (re.test (csharpHelperMaskLine (text))) { hits.push (k); }
+            }
+            return hits;
+        };
+        for (let i = 0; i < lines.length; i++) {
+            const sig = sigRe.exec (lines[i]);
+            const bounds = (sig === null) ? undefined : this.methodBodyBounds (lines, i, sig[1]);
+            if (bounds === undefined) { continue; }
+            const [ bodyStart, bodyEnd ] = bounds;
+            const retType = sig[2] ?? '';
+            const body = lines.slice (Math.max (0, bodyStart - 2), bodyEnd).filter ((l) => l !== null);
+            const hasStringDecl = (name: string): boolean => body.some ((l) => new RegExp ('\\bstring\\?? ' + name + '\\b').test (l));
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const line = lines[j];
+                if (line === null || !line.includes ('ccxt.BaseExchange.From')) { continue; }
+                const cm = /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = ccxt\.BaseExchange\.(FromLeverageTiers|FromOpenInterests|FromTradingFees|FromMarginModes)\((await this\.\w+\(.*\))\);$/.exec (line);
+                if (cm !== null) {
+                    const [ , pad, r, helper, awaitExpr ] = cm;
+                    const spec = containerSpecs[helper];
+                    const end = scopeEndOf (j + 1, bodyEnd);
+                    const rHits = mentionsIn (r, j + 1, end);
+                    if (rHits.length !== 1) { continue; }
+                    if (spec.isList) {
+                        const lm = new RegExp ('^(\\s*)(?:object|I?List<object>) (\\w+) = this\\.safeList\\(' + r + ', (\\w+)(, new List<object>\\(\\) \\{\\})?\\);$').exec (lines[rHits[0]]);
+                        if (lm === null || lm[2] === r || !hasStringDecl (lm[3])) { continue; }
+                        const [ , pad2, item, key, hasDef ] = lm;
+                        const itemHits = mentionsIn (item, rHits[0] + 1, end);
+                        if (itemHits.length !== 1) { continue; }
+                        const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.' + spec.toHelper + '\\(' + item + '\\);$').exec (lines[itemHits[0]]);
+                        if (rm === null) { continue; }
+                        lines[j] = `${pad}${spec.container} ${r} = ${awaitExpr};`;
+                        lines[rHits[0]] = `${pad2}${spec.elemType} ${item} = (${r}.${spec.field} != null && ${key} != null && ${r}.${spec.field}.ContainsKey(${key})) ? ${r}.${spec.field}[${key}] : ${hasDef ? 'new ' + spec.elemType + '()' : 'null'};`;
+                        lines[itemHits[0]] = `${rm[1]}return ${item};`;
+                        continue;
+                    }
+                    const dm = new RegExp ('^(\\s*)(?:object|I?Dictionary<string, object>) (\\w+) = this\\.safeDict\\(' + r + ', (\\w+)\\);$').exec (lines[rHits[0]]);
+                    if (dm === null || dm[2] === r || !hasStringDecl (dm[3])) { continue; }
+                    const [ , pad2, item, key ] = dm;
+                    const itemHits = mentionsIn (item, rHits[0] + 1, end);
+                    const retRe = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.' + spec.toHelper + '\\(' + item + '\\);$');
+                    if (itemHits.length === 1) {
+                        const rm = retRe.exec (lines[itemHits[0]]);
+                        if (rm === null) { continue; }
+                        lines[j] = `${pad}${spec.container} ${r} = ${awaitExpr};`;
+                        lines[rHits[0]] = `${pad2}${spec.elemType} ${item} = (${r}.${spec.field} != null && ${key} != null && ${r}.${spec.field}.ContainsKey(${key})) ? ${r}.${spec.field}[${key}] : default(${spec.elemType});`;
+                        lines[itemHits[0]] = `${rm[1]}return ${item};`;
+                        continue;
+                    }
+                    if (itemHits.length === 2) {
+                        const nullCheck = new RegExp ('^\\s*if \\(\\(' + item + ' == null\\)\\)$').test (lines[itemHits[0]]);
+                        const rm = retRe.exec (lines[itemHits[1]]);
+                        if (!nullCheck || rm === null) { continue; }
+                        lines[j] = `${pad}${spec.container} ${r} = ${awaitExpr};`;
+                        lines[rHits[0]] = `${pad2}${spec.elemType}? ${item} = (${r}.${spec.field} != null && ${key} != null && ${r}.${spec.field}.ContainsKey(${key})) ? ${r}.${spec.field}[${key}] : default(${spec.elemType}?);`;
+                        lines[itemHits[1]] = `${rm[1]}return ${item}.Value;`;
+                        continue;
+                    }
+                    continue;
+                }
+                const pom = /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = (?:\(\(Dictionary<string, object>\)ccxt\.BaseExchange\.FromPredictionOrder\((await this\.\w+\(.*\))\)\)|ccxt\.BaseExchange\.FromPredictionOrder\((await this\.\w+\(.*\))\));$/.exec (line);
+                if (pom !== null && retType === 'List<ccxt.PredictionOrder>') {
+                    const pad = pom[1];
+                    const elem = pom[2];
+                    const awaitExpr = pom[3] ?? pom[4];
+                    const elemEnd = scopeEndOf (j + 1, bodyEnd);
+                    const elemHits = mentionsIn (elem, j + 1, elemEnd);
+                    if (elemHits.length !== 1) { continue; }
+                    const addM = new RegExp ('^(\\s*)(\\w+)\\.Add\\(' + elem + '\\);$').exec (lines[elemHits[0]]);
+                    if (addM === null) { continue; }
+                    const acc = addM[2];
+                    let accDeclLine = -1;
+                    let accPad = '';
+                    const accDeclRe = new RegExp ('^(\\s*)List<object> ' + acc + ' = new List<object>\\(\\) \\{\\};$');
+                    for (let k = j - 1; k > bodyStart; k--) {
+                        const am = lines[k] === null ? null : accDeclRe.exec (lines[k]);
+                        if (am !== null) { accDeclLine = k; accPad = am[1]; break; }
+                    }
+                    if (accDeclLine < 0) { continue; }
+                    const accEnd = scopeEndOf (accDeclLine + 1, bodyEnd);
+                    const accHits = mentionsIn (acc, accDeclLine + 1, accEnd);
+                    if (accHits.length !== 2 || accHits[0] !== elemHits[0]) { continue; }
+                    const retM = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToPredictionOrderList\\(' + acc + '\\);$').exec (lines[accHits[1]]);
+                    if (retM === null) { continue; }
+                    lines[accDeclLine] = `${accPad}List<ccxt.PredictionOrder> ${acc} = new List<ccxt.PredictionOrder>() {};`;
+                    lines[j] = `${pad}ccxt.PredictionOrder ${elem} = ${awaitExpr};`;
+                    lines[accHits[1]] = `${retM[1]}return ${acc};`;
+                    continue;
+                }
+                const ppm = /^(\s*)(?:object|I?List<object>) (\w+) = ccxt\.BaseExchange\.FromPredictionPositionList\((await this\.\w+\(.*\))\);$/.exec (line);
+                if (ppm !== null) {
+                    const [ , pad, pos, awaitExpr ] = ppm;
+                    const end = scopeEndOf (j + 1, bodyEnd);
+                    const posHits = mentionsIn (pos, j + 1, end);
+                    if (posHits.length === 1) {
+                        const rm = new RegExp ('^(\\s*)return (?:ccxt\\.BaseExchange\\.ToPredictionPosition|new ccxt\\.PredictionPosition)\\(this\\.safeDict\\(' + pos + ', 0\\)\\);$').exec (lines[posHits[0]]);
+                        if (rm === null) { continue; }
+                        lines[j] = `${pad}List<ccxt.PredictionPosition> ${pos} = ${awaitExpr};`;
+                        lines[posHits[0]] = `${rm[1]}return (${pos} != null && ${pos}.Count > 0) ? ${pos}[0] : default(ccxt.PredictionPosition);`;
+                        continue;
+                    }
+                    if (posHits.length === 2) {
+                        const lenM = new RegExp ('^(\\s*)int (\\w+) = \\(' + pos + '\\?\\.Count \\?\\? 0\\);$').exec (lines[posHits[0]]);
+                        const rowM = new RegExp ('^(\\s*)(?:object|I?Dictionary<string, object>) (\\w+) = this\\.safeDict\\(' + pos + ', (\\w+)\\);$').exec (lines[posHits[1]]);
+                        if (lenM === null || rowM === null) { continue; }
+                        const [ , , lenVar ] = lenM;
+                        const [ , rowPad, rowVar, idxVar ] = rowM;
+                        const forLine = lines[posHits[0] + 1];
+                        if (forLine === null || !new RegExp ('^\\s*for \\(int ' + idxVar + ' = 0; ' + idxVar + ' < ' + lenVar + '; ' + idxVar + '\\+\\+\\)$').test (forLine)) { continue; }
+                        const rowEnd = scopeEndOf (posHits[1] + 1, end);
+                        const rowHits = mentionsIn (rowVar, posHits[1] + 1, rowEnd);
+                        const rowEdits: [ number, string ][] = [];
+                        let rowOk = rowHits.length > 0;
+                        const rowNameRe = new RegExp ('\\b' + rowVar + '\\b');
+                        for (const rk of rowHits) {
+                            const rewritten = lines[rk]
+                                .replace (new RegExp ('this\\.safeString\\(' + rowVar + ', "id"\\)', 'g'), `${rowVar}.id`)
+                                .replace (new RegExp ('this\\.safeNumber\\(' + rowVar + ', "contracts", 0\\)', 'g'), `(${rowVar}.contracts ?? 0)`);
+                            const stripped = rewritten.replace (new RegExp ('\\b' + rowVar + '\\.(id|contracts)\\b', 'g'), '');
+                            if (rewritten === lines[rk] || rowNameRe.test (csharpHelperMaskLine (stripped))) { rowOk = false; break; }
+                            rowEdits.push ([ rk, rewritten ]);
+                        }
+                        if (!rowOk) { continue; }
+                        lines[j] = `${pad}List<ccxt.PredictionPosition> ${pos} = ${awaitExpr};`;
+                        lines[posHits[1]] = `${rowPad}ccxt.PredictionPosition ${rowVar} = ${pos}[${idxVar}];`;
+                        for (const [ rk, rewritten ] of rowEdits) { lines[rk] = rewritten; }
+                    }
+                }
+            }
+            i = bodyEnd;
+        }
+        return lines.join ('\n');
+    }
 }
 // ral-84c3 snippet checks: a row element local is typed only when a literal-key write makes a use native
 function rowWriteElementSnippetChecks84c3 (): string[] {
