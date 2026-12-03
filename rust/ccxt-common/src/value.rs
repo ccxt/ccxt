@@ -37,7 +37,7 @@ use crate::exchange_generated::ExchangeBase;
 /// borrow their `&'static str` (`Value::Str("lit".into())`, zero allocation)
 /// while runtime-built strings stay owned. `clone()` on a borrowed literal
 /// is a pointer copy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub enum Value {
     Null,
     Bool(bool),
@@ -46,6 +46,23 @@ pub enum Value {
     Str(Cow<'static, str>),
     Dict(Arc<HashMap<String, Value>>),
     Arr(Arc<Vec<Value>>),
+}
+
+/// Strict JS `===` on `Value`: `Int` and `Float` are the same JS `number` type.
+impl PartialEq for Value {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Value::Null, Value::Null) => true,
+            (Value::Bool(a), Value::Bool(b)) => a == b,
+            (Value::Int(a), Value::Int(b)) => a == b,
+            (Value::Float(a), Value::Float(b)) => a == b,
+            (Value::Int(a), Value::Float(b)) | (Value::Float(b), Value::Int(a)) => (*a as f64) == *b,
+            (Value::Str(a), Value::Str(b)) => a == b,
+            (Value::Dict(a), Value::Dict(b)) => a == b,
+            (Value::Arr(a), Value::Arr(b)) => a == b,
+            _ => false,
+        }
+    }
 }
 
 impl Default for Value {
