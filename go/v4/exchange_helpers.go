@@ -15,9 +15,9 @@ import (
 // goroutine (the markets book owner or the ws dispatch loop), and no writer anywhere
 // takes a helper lock, so a read-side mutex was never a synchronization edge.
 
-// MarketTyped normalizes market rows so every top-level value reads plain (no typed pointer
+// CurrencyTyped normalizes currency rows so every top-level value reads plain (no typed pointer
 // or typed-nil container). A row still holding such a value is copied, never written in place.
-func MarketTyped(v any) map[string]any {
+func CurrencyTyped(v any) map[string]any {
 	var row map[string]any
 	if asMap, ok := derefScalar(v).(map[string]any); ok {
 		row = asMap

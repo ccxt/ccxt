@@ -258,7 +258,7 @@ const GO_CHAN_CALL_TYPES: { [callee: string]: string } = Object.fromEntries ([
     ...goChanRows ([ 'OHLCV', 'Trades', 'Orders', 'OHLCVs', 'Positions', 'Transactions', 'LedgerEntries', 'DepositAddresses', 'TransferEntries', 'OpenInterests', 'Conversions',
         'Liquidations', 'BorrowInterests', 'FundingHistories', 'FundingRateHistories', 'LeverageTiers', 'MarginModifications', 'LongShortRatios', 'ADLs', 'Accounts',
         'PredictionOrders', 'PredictionTrades', 'PredictionPositions', 'PredictionEvents', 'PredictionSettlements', 'MapSlice', 'StringSlice', 'MarketInterfaces' ], GO_LIST, '', 'ToList'),
-    [ 'MapTyped', GO_MAP ], [ 'MarketTyped', GO_MAP ], [ 'ListTyped', GO_LIST ],
+    [ 'MapTyped', GO_MAP ], [ 'ListTyped', GO_LIST ],
     // printer-retyped by provenReturnFamilies (goProvenMapCollectionMethods for the balance parsers)
     ...goChanBoth (goChanRows ([ 'ParseCurrencies', 'ParseBalanceCustom', 'ParseUtaBalance', 'ParseBalanceByType', 'ParseBalanceForSingleCurrency', 'ParseCustomBalance',
         'ParseSwapBalance', 'ParseSpotBalance', 'CustomParseBalance', 'ParseFundingBalance', 'ParseTradingBalance', 'ParseBalanceList', 'ParseMarginLoan',
@@ -9547,7 +9547,6 @@ export function collapseRedundantNilChecks (content: string): string {
 
 // Methods whose generated Go signature already returns map[string]any: MapTyped around their call is
 // the identity and a `.(map[string]any)` assertion on it does not compile, so both are dropped.
-const GO_MARKET_ROW_METHODS = [ 'Market', 'SafeMarket' ];
 const GO_MAP_RETURNING_METHODS = [ 'Market', 'MarketOrNull', 'Currency', 'SafeCurrency', 'SafeMarket', 'Account', 'ParseOrderBook',
     'SafeOrder', 'SafeTicker', 'SafeLedgerEntry', 'ParseOrder', 'ParseTicker', 'ParseTransaction', 'ParseTransfer', 'ParseLedgerEntry',
     'SafeMarketStructure', 'SafeCurrencyStructure', 'SafeOpenInterest', 'ParseCurrency', 'ParseOpenInterest',
@@ -9624,7 +9623,7 @@ function dropNoOpMapTyped (content: string): string {
     const callee = new RegExp ('^(?:this\\.(?:DerivedExchange\\.|Exchange\\.)?(?:' + GO_MAP_RETURNING_METHODS.join ('|') + ')|(?:ccxt\\.)?(?:' + GO_PROVEN_STRUCT_TO_MAP_CALLS.join ('|') + '))\\(');
     let out = '';
     let cursor = 0;
-    const wrapper = /\b(?:ccxt\.)?(?:MapTyped|MarketTyped)\(|\bthis\.(?:DerivedExchange\.|Exchange\.)?(?:Currency|SafeCurrency|SafeMarket)\(/g;
+    const wrapper = /\b(?:ccxt\.)?MapTyped\(|\bthis\.(?:DerivedExchange\.|Exchange\.)?(?:Currency|SafeCurrency|SafeMarket)\(/g;
     for (let m = wrapper.exec (content); m !== null; m = wrapper.exec (content)) {
         if (m.index < cursor) { continue; }
         const open = m.index + m[0].length - 1;
@@ -9636,9 +9635,7 @@ function dropNoOpMapTyped (content: string): string {
         }
         const inner = content.substring (open + 1, end);
         const innerOpen = inner.indexOf ('(');
-        // a MarketTyped wrap is the identity only on a base method that already answers a plain row; MapTyped keeps its wider table
-        const rowWrap = /^(?:ccxt\.)?MarketTyped\($/.test (m[0]);
-        const innerIsCall = (rowWrap ? GO_PLAIN_ROW_CALL : callee).test (inner);
+        const innerIsCall = callee.test (inner);
         if (!innerIsCall || (goMatchingCloseText (inner, innerOpen, '()') !== inner.length - 1)) { continue; }
         out += content.substring (cursor, m.index) + dropNoOpMapTyped (inner);
         cursor = end + 1;
@@ -11409,9 +11406,6 @@ ${constStatements.join('\n')}
             // Symbols is a typed []string field on BaseExchange; TS `this.symbols = []` transpiles
             // to an untyped []any{} literal which cannot be assigned to the typed field.
             [/this\.Symbols = \[\]any\{\}/g, 'this.Symbols = []string{}'],
-            [/(\breturn )DerefScalar\(marketValues\[i\]\)/g, '$1MarketTyped(marketValues[i])'],
-            // setMarkets indexes each parsed row pointer-free (markets_by_id keeps the row itself)
-            [/\bvalues = append\(values, market\)/g, 'values = append(values, MarketTyped(market))'],
             // ParseToInt delegates to the hand-written int64 ParseInt and never returns nil
             [/func\s+\(this \*BaseExchange\)\s+ParseToInt\(number any\)\s+any\s*\{/g, 'func (this *BaseExchange) ParseToInt(number any) int64 {'],
             // Fix setMarketsFromExchange parameter type (base methods now hang off *BaseExchange)
@@ -12151,7 +12145,7 @@ ${caseStatements.join('\n')}
      * `wrap`, must hold for every function-level return expression.
      */
     retypeGoMapMethod (content: string, receiver: string, method: string, accept: (expr: string) => boolean | undefined, wrap: boolean, goType = 'map[string]any'): string {
-        const typed = (goType === '[]any') ? 'ListTyped(' : (goType === '[]string') ? 'StringSliceFromList(' : ((GO_MARKET_ROW_METHODS.indexOf (method) >= 0) ? 'MarketTyped(' : 'MapTyped(');
+        const typed = (goType === '[]any') ? 'ListTyped(' : (goType === '[]string') ? 'StringSliceFromList(' : 'MapTyped(';
         const headRegex = new RegExp ('func\\s+\\(this \\*' + receiver + '\\)\\s+' + method + '\\(([^)]*)\\)\\s+any\\s*\\{', 'g');
         let out = '';
         let cursor = 0;
@@ -12203,14 +12197,16 @@ ${caseStatements.join('\n')}
             [ 'BaseExchange', 'Account', (expr: string) => expr.indexOf ('map[string]any{') === 0, false ],
             [ 'BaseExchange', 'ParseOrderBook', (expr: string) => expr.indexOf ('map[string]any{') === 0, false ],
             [ 'BaseExchange', 'ParseOrderBookL3', (expr: string) => expr.indexOf ('map[string]any{') === 0, false ],
-            // every return path is a map: the argument is defaulted and the option-market producer is wrapped
+            // every return path is already a concrete map[string]any or nil
             [ 'BaseExchange', 'Market',
-              (expr: string) => (expr.indexOf ('GetValue(') === 0) || (expr === 'markets[*symbol]') || (expr === 'market') || (expr === 'marketsList[0]') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0),
-              true ],
+              (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0),
+              false ],
             // TS returns a dictionary on every path (currency panics, the safe forms build a structure)
             [ 'BaseExchange', 'Currency', (expr: string) => (expr === 'currencies[*code]') || (expr === 'currenciesById[*code]'), false ],
             [ 'BaseExchange', 'SafeCurrency', (expr: string) => (expr === 'currency') || (expr === 'this.CurrenciesByIdMap[*currencyId]') || (expr.indexOf ('this.SafeCurrencyStructure(') === 0), false ],
-            [ 'BaseExchange', 'SafeMarket', (expr: string) => expr.length > 0, true ],
+            [ 'BaseExchange', 'SafeMarket',
+              (expr: string) => (expr === 'firstMarket') || (expr === 'currentMarket') || (expr === 'result') || (expr === 'market') || (expr === 'emptyMarket') || (expr === 'nil'),
+              false ],
             [ 'BaseExchange', 'MarketOrNull', (expr: string) => (expr === 'nil') || /^this\.DerivedExchange\.Market\(&?symbol\)$/.test (expr), true ],
         ];
         for (let i = 0; i < rows.length; i++) { content = this.retypeGoMapMethod (content, rows[i][0], rows[i][1], rows[i][2], rows[i][3]); }
@@ -12218,15 +12214,21 @@ ${caseStatements.join('\n')}
     }
 
     // Venue overrides of the map accessors shadow the base method, so they get the same
-    // `map[string]any` shape (every function-level return through MapTyped; fail closed).
+    // `map[string]any` shape (fail closed).
     coerceTypedMapAccessorOverrides (content: string): string {
-        const rows: [string, string][] = [[ 'Ndax', 'ParseOrderBook' ], [ 'Binance', 'Market' ], [ 'Hyperliquid', 'Market' ],];
-        for (let i = 0; i < rows.length; i++) { content = this.retypeGoMapMethod (content, rows[i][0], rows[i][1], undefined, true); }
+        content = this.retypeGoMapMethod (content, 'Ndax', 'ParseOrderBook', undefined, true);
+        const marketReturn = (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || /^(?:this\.CreateExpiredOptionMarket|(?:this\.Exchange|base)\.(?:Market|SafeMarket))\(/.test (expr);
+        content = this.retypeGoMapMethod (content, 'Binance', 'Market', marketReturn, false);
+        content = this.retypeGoMapMethod (content, 'Hyperliquid', 'Market', marketReturn, false);
         // every exchange override of a base map accessor carries the base's map signature
         const overrides = content.match (/func\s+\(this \*\w+\)\s+(?:Currency|SafeCurrency|SafeMarket)\(/g) || [];
         for (let i = 0; i < overrides.length; i++) {
             const parts = /\*(\w+)\)\s+(\w+)\(/.exec (overrides[i]);
-            content = this.retypeGoMapMethod (content, parts[1], parts[2], undefined, true);
+            if (parts[2] === 'SafeMarket') {
+                content = this.retypeGoMapMethod (content, parts[1], parts[2], marketReturn, false);
+            } else {
+                content = this.retypeGoMapMethod (content, parts[1], parts[2], undefined, true);
+            }
         }
         return content;
     }
@@ -14056,7 +14058,7 @@ function goTypedShapeHelpersSelfTest (ok: SelfTestOk): void {
 // Helpers that derefScalar their first argument before any use: GetValue's own deref is redundant,
 // and a Go map read answers nil for a missing key / nil map exactly like getValue.
 function goDerefAtEntryFuncs (): string[] {
-    return ('Add Subtract Multiply Divide Mod IsEqual IsGreaterThan IsLessThan IsGreaterThanOrEqual IsLessThanOrEqual EvalTruthy IsString IsArray IsBool IsNumber IsInteger IsDictionary IsNil InOp GetIndexOf StartsWith EndsWith Contains IndexOf Split Join Replace Slice Trim ToString ToLower ToUpper ParseInt ParseFloat MathFloor MathCeil MathRound MathAbs GetArrayLength GetLength ObjectKeys ObjectValues JsonStringify ListTyped MapTyped SafeStringPtr SafeBoolPtr GetValue MarketTyped').split (' ');
+    return ('Add Subtract Multiply Divide Mod IsEqual IsGreaterThan IsLessThan IsGreaterThanOrEqual IsLessThanOrEqual EvalTruthy IsString IsArray IsBool IsNumber IsInteger IsDictionary IsNil InOp GetIndexOf StartsWith EndsWith Contains IndexOf Split Join Replace Slice Trim ToString ToLower ToUpper ParseInt ParseFloat MathFloor MathCeil MathRound MathAbs GetArrayLength GetLength ObjectKeys ObjectValues JsonStringify ListTyped MapTyped SafeStringPtr SafeBoolPtr GetValue').split (' ');
 }
 function goDerefAtEntryMethods (): string[] {
     return [ ...'SafeString SafeStringLower SafeStringUpper SafeInteger SafeFloat SafeNumber SafeBool SafeTimestamp SafeValue SafeIntegerProduct'.split (' ').flatMap ((m) => [ m, m + '2' ]), 'NumberToString', 'ParseNumber', 'Sum' ];

@@ -216,7 +216,7 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 	switch a := derefScalar(aa).(type) {
 	case map[string]any:
 		for key, value := range a {
-			outDict[key] = value
+			outDict[key] = derefScalar(value)
 		}
 	case map[string]func(...any) error:
 		for key, value := range a {
@@ -229,7 +229,7 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 		switch b := derefScalar(bb[0]).(type) {
 		case map[string]any:
 			for key, value := range b {
-				outDict[key] = value
+				outDict[key] = derefScalar(value)
 			}
 		case map[string]func(...any) error:
 			for key, value := range b {
@@ -280,7 +280,7 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 				// } else {
 				// 	outObj.(map[string]any)[k] = v1
 				// }
-				outObj.(map[string]any)[k] = v2 // always take v2
+				outObj.(map[string]any)[k] = derefScalar(v2) // always take v2
 			}
 		}
 	}
