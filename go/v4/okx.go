@@ -4808,7 +4808,7 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 		paramsSwapOrFuture = paramsPositionSide
 	}
 	var usesHedged bool = isSwapOrFuture && (positionSide == nil)
-	hedged, paramsHedgedOption := this.HandleOptionBoolAndParamsNullable(paramsSwapOrFuture, "createOrder", "hedged")
+	hedged, paramsHedgedOption := this.HandleOptionBoolAndParamsNullable(paramsSwapOrFuture, "createOrder", "hedged", nil)
 	var paramsHedged map[string]any = paramsSwapOrFuture
 	if usesHedged {
 		paramsHedged = paramsHedgedOption

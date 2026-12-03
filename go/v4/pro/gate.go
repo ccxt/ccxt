@@ -2472,7 +2472,8 @@ func (this *Gate) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	})
 	var isTrigger bool = false
 	var isTriggerPtr *bool = nil
-	isTriggerPtr, query = this.HandleParamBool2(query, "trigger", "stop", false)
+	argBool := false
+	isTriggerPtr, query = this.HandleParamBool2(query, "trigger", "stop", &argBool)
 	isTrigger = false
 	if isTriggerPtr != nil {
 		isTrigger = *isTriggerPtr

@@ -7843,7 +7843,7 @@ func (this *Gate) PrepareOrdersByStatusRequest(status *string, optionalArgs ...a
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	trigger, paramsTrigger := this.HandleParamBool2(params, "trigger", "stop")
+	trigger, paramsTrigger := this.HandleParamBool2(params, "trigger", "stop", nil)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchOrdersByStatus", market, paramsTrigger)
 	var spot bool = (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin")
 	var request map[string]any = map[string]any{}

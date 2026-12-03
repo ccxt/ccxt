@@ -1257,7 +1257,7 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	}
 	var paginate bool = false
 	var maxLimit int = 500
-	paginateOption, paramsPaginate := this.HandleOptionBoolAndParamsNullable(params, "fetchOHLCV", "paginate", paginate)
+	paginateOption, paramsPaginate := this.HandleOptionBoolAndParamsNullable(params, "fetchOHLCV", "paginate", &paginate)
 	if paginateOption != nil && *paginateOption {
 
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, maxLimit)

@@ -2364,7 +2364,7 @@ func (this *Toobit) CreateContractOrderRequest(symbol string, typeVar string, si
 	if market.Id != nil {
 		request["symbol"] = *market.Id
 	}
-	reduceOnly, paramsReduceOnly := this.HandleParamBool(params, "reduceOnly")
+	reduceOnly, paramsReduceOnly := this.HandleParamBool(params, "reduceOnly", nil)
 	if side == "buy" {
 		if reduceOnly != nil && *reduceOnly == true {
 			request["side"] = "BUY_CLOSE"

@@ -6357,11 +6357,11 @@ func (this *Bitget) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 		}
 	}
 	var market map[string]any = nil
-	var stockDefault any = nil
+	var stockDefault *bool = nil
 	if symbols != nil {
 		var symbol *string = this.SafeString(symbols, 0)
 		market = this.Market(symbol)
-		stockDefault = (*this.SafeBool(market, "stock", false))
+		stockDefault = this.SafeBool(market, "stock", false)
 	}
 	var response map[string]any = nil
 	var request map[string]any = map[string]any{}
@@ -8804,7 +8804,8 @@ func (this *Bitget) CreateUtaOrderRequest(symbol *string, typeVar *string, side 
 	}
 	var reduceOnly *bool = this.SafeBool(paramsProductType, "reduceOnly", false)
 	var hedged *bool = nil
-	hedged, paramsProductType = this.HandleParamBool(paramsProductType, "hedged", false)
+	argBool := false
+	hedged, paramsProductType = this.HandleParamBool(paramsProductType, "hedged", &argBool)
 	if reduceOnly != nil && *reduceOnly {
 		if (hedged != nil && *hedged == true) || isStopLossOrTakeProfitTrigger {
 			var reduceOnlyPosSide string = "short"
@@ -8850,13 +8851,14 @@ func (this *Bitget) CreateOrderRequest(symbol *string, typeVar *string, side *st
 	}
 	var hedged any = nil
 	var hedgedPtr *bool = nil
-	hedgedPtr, paramsMarketType = this.HandleParamBool(paramsMarketType, "hedged", false)
+	argBool := false
+	hedgedPtr, paramsMarketType = this.HandleParamBool(paramsMarketType, "hedged", &argBool)
 	if hedgedPtr != nil {
 		hedged = *hedgedPtr
 	}
 	// backward compatibility for `oneWayMode`
 	var oneWayMode *bool = nil
-	oneWayMode, paramsMarketType = this.HandleParamBool(paramsMarketType, "oneWayMode")
+	oneWayMode, paramsMarketType = this.HandleParamBool(paramsMarketType, "oneWayMode", nil)
 	if oneWayMode != nil {
 		hedged = !(oneWayMode != nil && *oneWayMode)
 	}

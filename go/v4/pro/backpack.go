@@ -86,7 +86,7 @@ func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], me
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var stockPtr *bool = nil
-	stockPtr, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock")
+	stockPtr, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock", nil)
 	stock := func() any {
 		if stockPtr != nil {
 			return *stockPtr

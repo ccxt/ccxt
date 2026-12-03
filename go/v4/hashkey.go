@@ -3402,7 +3402,8 @@ func (this *Hashkey) CreateSwapOrderRequest(symbol *string, typeVar string, side
 		request["price"] = this.PriceToPrecision(symbol, price)
 		request["priceType"] = "INPUT"
 	}
-	reduceOnly, paramsReduceOnly := this.HandleParamBool(params, "reduceOnly", false)
+	argBool := false
+	reduceOnly, paramsReduceOnly := this.HandleParamBool(params, "reduceOnly", &argBool)
 	var suffix string = "_OPEN"
 	if reduceOnly != nil && *reduceOnly == true {
 		suffix = "_CLOSE"
@@ -4102,7 +4103,7 @@ func (this *Hashkey) fetchOpenSwapOrdersBody(ch chan AsyncResult[[]Order], optio
 		"symbol": market["id"],
 	}
 	var isTrigger bool = false
-	isTriggerTrigger, paramsTrigger := this.HandleOptionBoolAndParams2Nullable(paramsMethodName, methodNameOption, "stop", "trigger", isTrigger)
+	isTriggerTrigger, paramsTrigger := this.HandleOptionBoolAndParams2Nullable(paramsMethodName, methodNameOption, "stop", "trigger", &isTrigger)
 	if isTriggerTrigger != nil && *isTriggerTrigger {
 		request["type"] = "STOP"
 	} else {
@@ -4259,9 +4260,7 @@ func (this *Hashkey) CheckTypeParam(methodName string, params map[string]any) {
 		panic(BadRequest(this.Id + " " + methodName + " () type parameter can not be \"" + *paramsType + "\". It should define the type of the market (\"spot\" or \"swap\"). To define the type of an order use the trigger parameter (true for trigger orders)"))
 	}
 }
-func (this *Hashkey) HandleTriggerOptionAndParams(params any, methodName any, optionalArgs ...any) []any {
-	var defaultValue *bool = GetArgBoolPtr(optionalArgs, 0, nil)
-	_ = defaultValue
+func (this *Hashkey) HandleTriggerOptionAndParams(params any, methodName any, defaultValue *bool) []any {
 	var isTriggerStopPtr *bool = nil
 	isTriggerStopPtr, paramsStop := this.HandleOptionBoolAndParams2Nullable(params, methodName, "stop", "trigger", defaultValue)
 	isTriggerStop := func() any {

@@ -2113,7 +2113,7 @@ func (this *Kucoin) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ..
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchStatus", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchStatus", "uta", &uta)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchStatus", nil, paramsUta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
@@ -2915,7 +2915,7 @@ func (this *Kucoin) HandleHfAndParams(optionalArgs ...any) (bool, map[string]any
 	if migrated != nil && *migrated {
 		hf = true
 	}
-	hfParam, paramsOmitted := this.HandleParamBool(params, "hf")
+	hfParam, paramsOmitted := this.HandleParamBool(params, "hf", nil)
 	if hfParam != nil {
 		hf = (hfParam != nil && *hfParam == true)
 	}
@@ -2942,7 +2942,7 @@ func (this *Kucoin) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var uta any = false
+	var uta bool = false
 	if this.CheckRequiredCredentials(false) {
 
 		r := <-this.IsUTAEnabledAsync()
@@ -2951,7 +2951,7 @@ func (this *Kucoin) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 		}
 		uta = r.Value
 	}
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchCurrencies", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchCurrencies", "uta", &uta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
 
@@ -3097,7 +3097,7 @@ func (this *Kucoin) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalAr
 		panic(r.Err)
 	}
 	var uta bool = r.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchAccounts", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchAccounts", "uta", &uta)
 	var response map[string]any = nil
 	var data []any = []any{}
 	if utaOption != nil && *utaOption {
@@ -3736,7 +3736,7 @@ func (this *Kucoin) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	var request map[string]any = map[string]any{}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true)
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTickers", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTickers", "uta", &uta)
 	var tradeType *string = this.SafeString(paramsUta, "tradeType")
 	var firstMarket map[string]any = nil
 	if symbolsNormalized != nil {
@@ -3968,7 +3968,7 @@ func (this *Kucoin) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 		"symbol": market["id"],
 	}
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTicker", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTicker", "uta", &uta)
 	var response map[string]any = nil
 	var result map[string]any = nil
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchTicker", market, paramsUta)
@@ -5051,7 +5051,7 @@ func (this *Kucoin) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	}
 	var isAuthenticated bool = this.CheckRequiredCredentials(false)
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchOrderBook", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchOrderBook", "uta", &uta)
 	var response map[string]any = nil
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchOrderBook", market, paramsUta)
 	if utaOption != nil && *utaOption {
@@ -5266,7 +5266,7 @@ func (this *Kucoin) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "createOrder", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "createOrder", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.CreateUtaOrderAsync(symbol, typeVar, side, amount, price, paramsUta)
@@ -5809,7 +5809,8 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 	}
 	var reduceOnly *bool = this.SafeBool(paramsOmitted, "reduceOnly", false)
 	var hedged *bool = nil
-	hedged, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", false)
+	argBool := false
+	hedged, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", &argBool)
 	if reduceOnly != nil && *reduceOnly {
 		request["reduceOnly"] = reduceOnly
 		if hedged != nil && *hedged == true {
@@ -6007,7 +6008,8 @@ func (this *Kucoin) CreateUtaOrderRequest(symbol string, typeVar string, side st
 			var reduceOnly *bool = this.SafeBool(paramsOmitted, "reduceOnly", false)
 			var hedged bool = false
 			var hedgedPtr *bool = nil
-			hedgedPtr, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", false)
+			argBool := false
+			hedgedPtr, paramsOmitted = this.HandleParamBool(paramsOmitted, "hedged", &argBool)
 			hedged = false
 			if hedgedPtr != nil {
 				hedged = *hedgedPtr
@@ -6639,7 +6641,7 @@ func (this *Kucoin) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "cancelOrder", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "cancelOrder", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.CancelUtaOrderAsync(id, symbol, paramsUta)
@@ -7111,7 +7113,7 @@ func (this *Kucoin) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "cancelAllOrders", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "cancelAllOrders", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.CancelAllUtaOrdersAsync(symbol, paramsUta)
@@ -7379,7 +7381,7 @@ func (this *Kucoin) cancelAllUtaOrdersBody(ch chan AsyncResult[[]Order], optiona
 		tradeType = "FUTURES"
 	}
 	var trigger bool = false
-	triggerOption, paramsTrigger := this.HandleParamBool(params, "trigger", trigger)
+	triggerOption, paramsTrigger := this.HandleParamBool(params, "trigger", &trigger)
 	var orderFilter string = "NORMAL"
 	if triggerOption != nil && *triggerOption == true {
 		orderFilter = "ADVANCED"
@@ -9888,7 +9890,7 @@ func (this *Kucoin) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	//     request['pageSize'] = limit;
 	// }
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTrades", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTrades", "uta", &uta)
 	var response map[string]any = nil
 	var trades []any = nil
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("fetchTrades", market, paramsUta)
@@ -10377,7 +10379,7 @@ func (this *Kucoin) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface]
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTradingFee", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchTradingFee", "uta", &uta)
 	var request map[string]any = map[string]any{}
 	var response map[string]any = nil
 	var entry map[string]any = nil
@@ -11282,7 +11284,7 @@ func (this *Kucoin) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchBalance", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchBalance", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.FetchUtaBalanceAsync(paramsUta)
@@ -11787,7 +11789,7 @@ func (this *Kucoin) transferBody(ch chan AsyncResult[TransferEntry], code string
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "transfer", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "transfer", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.TransferUtaAsync(code, amount, fromAccount, toAccount, paramsUta)
@@ -13838,7 +13840,7 @@ func (this *Kucoin) setContractLeverageBody(ch chan AsyncResult[Leverage], lever
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(paramsMarginMode, "setLeverage", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(paramsMarginMode, "setLeverage", "uta", &uta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
 		request["accountMode"] = "unified"
@@ -13938,7 +13940,7 @@ func (this *Kucoin) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbo
 		"symbol": market["id"],
 	}
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchFundingRate", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchFundingRate", "uta", &uta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
 		//
@@ -14177,7 +14179,7 @@ func (this *Kucoin) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 	}
 	var until *int64 = this.SafeInteger(params, "until")
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchFundingRateHistory", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchFundingRateHistory", "uta", &uta)
 	var paramsOmitted map[string]any = this.OmitDict(paramsUta, "until")
 	var start *int64 = since
 	var end any = until
@@ -14472,7 +14474,7 @@ func (this *Kucoin) fetchPositionBody(ch chan AsyncResult[Position], symbol stri
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchPosition", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchPosition", "uta", &uta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
 		request["accountMode"] = "unified"
@@ -14618,7 +14620,7 @@ func (this *Kucoin) fetchPositionsBody(ch chan AsyncResult[[]Position], optional
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchPositions", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchPositions", "uta", &uta)
 	var response map[string]any = nil
 	if utaOption != nil && *utaOption {
 
@@ -15768,7 +15770,7 @@ func (this *Kucoin) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageT
 		panic(BadRequest(this.Id + " fetchMarketLeverageTiers() supports contract markets only"))
 	}
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchMarketLeverageTiers", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "fetchMarketLeverageTiers", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r1 := <-this.FetchLeverageTiersAsync([]any{symbol}, paramsUta)
@@ -16123,7 +16125,7 @@ func (this *Kucoin) fetchOpenInterestHistoryBody(ch chan AsyncResult[[]OpenInter
 	var market map[string]any = this.Market(&symbol)
 	var maxLimit int = 200
 	var paginate bool = false
-	paginateOption, paramsPaginate := this.HandleOptionBoolAndParamsNullable(params, "fetchOpenInterestHistory", "paginate", paginate)
+	paginateOption, paramsPaginate := this.HandleOptionBoolAndParamsNullable(params, "fetchOpenInterestHistory", "paginate", &paginate)
 	if paginateOption != nil && *paginateOption {
 
 		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOpenInterestHistory", symbol, since, limit, timeframe, paramsPaginate, maxLimit)

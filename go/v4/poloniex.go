@@ -5013,7 +5013,8 @@ func (this *Poloniex) setLeverageBody(ch chan AsyncResult[map[string]any], lever
 	if marginMode == nil {
 		panic(ArgumentsRequired(this.Id + " setLeverage() requires a marginMode parameter \"cross\" or \"isolated\""))
 	}
-	hedged, paramsHedged := this.HandleParamBool(paramsMarginMode, "hedged", false)
+	argBool := false
+	hedged, paramsHedged := this.HandleParamBool(paramsMarginMode, "hedged", &argBool)
 	if hedged != nil && *hedged == true {
 		if this.SafeString(paramsHedged, "posSide") == nil {
 			panic(ArgumentsRequired(this.Id + " setLeverage() requires a posSide parameter for hedged mode: \"LONG\" or \"SHORT\""))

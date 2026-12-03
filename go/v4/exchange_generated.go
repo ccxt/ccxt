@@ -4958,9 +4958,7 @@ func (this *BaseExchange) HandleParamInteger2(params map[string]any, paramName1 
 	}
 	return value, paramsOmitted
 }
-func (this *BaseExchange) HandleParamBool(params map[string]any, paramName any, optionalArgs ...any) (*bool, map[string]any) {
-	var defaultValue *bool = GetArgBoolPtr(optionalArgs, 0, nil)
-	_ = defaultValue
+func (this *BaseExchange) HandleParamBool(params map[string]any, paramName any, defaultValue *bool) (*bool, map[string]any) {
 	var value *bool = this.SafeBool(params, paramName, defaultValue)
 	var paramsOmitted map[string]any = params
 	if value != nil {
@@ -4968,9 +4966,7 @@ func (this *BaseExchange) HandleParamBool(params map[string]any, paramName any, 
 	}
 	return value, paramsOmitted
 }
-func (this *BaseExchange) HandleParamBool2(params map[string]any, paramName1 any, paramName2 any, optionalArgs ...any) (*bool, map[string]any) {
-	var defaultValue *bool = GetArgBoolPtr(optionalArgs, 0, nil)
-	_ = defaultValue
+func (this *BaseExchange) HandleParamBool2(params map[string]any, paramName1 any, paramName2 any, defaultValue *bool) (*bool, map[string]any) {
 	var value *bool = this.SafeBool2(params, paramName1, paramName2, defaultValue)
 	var paramsOmitted map[string]any = params
 	if value != nil {
@@ -8077,7 +8073,7 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 	_ = removeRepeated
 	maxCallsPaginationCalls, paramsPaginationCalls := this.HandleOptionIntegerAndParams(params, method, "paginationCalls", 10)
 	maxRetriesOption, paramsMaxRetries := this.HandleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", 3)
-	removeRepeatedOption, paramsRemoveRepeated := this.HandleOptionBoolAndParamsNullable(paramsMaxRetries, method, "removeRepeated", removeRepeated)
+	removeRepeatedOption, paramsRemoveRepeated := this.HandleOptionBoolAndParamsNullable(paramsMaxRetries, method, "removeRepeated", &removeRepeated)
 	paginationDirection, paramsPaginationDirection := this.HandleOptionStringAndParams(paramsRemoveRepeated, method, "paginationDirection", "backward")
 	var paginationTimestamp *int64 = nil
 	var result []any = []any{}

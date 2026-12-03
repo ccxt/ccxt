@@ -7268,7 +7268,8 @@ func (this *Bybit) fetchOrderBody(ch chan AsyncResult[Order], id string, optiona
 		"orderId":  id,
 		"category": marketType,
 	}
-	isTrigger, paramsTrigger := this.HandleParamBool2(paramsValue, "trigger", "stop", false)
+	argBool := false
+	isTrigger, paramsTrigger := this.HandleParamBool2(paramsValue, "trigger", "stop", &argBool)
 	if isTrigger != nil && *isTrigger == true {
 		request["orderFilter"] = "StopOrder"
 	}

@@ -2750,7 +2750,7 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 		paramsAddress = paramsPublicAddress
 	}
 	var enableUnifiedMarginOptionPtr *bool = nil
-	enableUnifiedMarginOptionPtr, paramsEnableUnifiedMargin := this.HandleOptionBoolAndParamsNullable(paramsAddress, method, "enableUnifiedMargin")
+	enableUnifiedMarginOptionPtr, paramsEnableUnifiedMargin := this.HandleOptionBoolAndParamsNullable(paramsAddress, method, "enableUnifiedMargin", nil)
 	enableUnifiedMarginOption := func() any {
 		if enableUnifiedMarginOptionPtr != nil {
 			return *enableUnifiedMarginOptionPtr

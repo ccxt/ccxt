@@ -1519,7 +1519,7 @@ func (this *Kucoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	var market map[string]any = this.Market(&symbol)
 	var symbolValue string = *this.SafeString(market, "symbol", "")
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "unWatchOHLCV", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "unWatchOHLCV", "uta", &uta)
 	var period *string = this.SafeString(this.Timeframes, timeframe, timeframe)
 	var symbolAndTimeframe []any = []any{symbolValue, timeframe}
 	var subscription map[string]any = map[string]any{
@@ -1742,7 +1742,7 @@ func (this *Kucoin) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchTrades", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchTrades", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r := <-this.LoadMarketsAsync()
@@ -1960,7 +1960,7 @@ func (this *Kucoin) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var uta bool = false
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchTrades", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchTrades", "uta", &uta)
 	if utaOption != nil && *utaOption {
 
 		r := <-this.LoadMarketsAsync()
@@ -2880,7 +2880,7 @@ func (this *Kucoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		panic(r1.Err)
 	}
 	var utaEnabled bool = r1.Value
-	uta, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchOrders", "uta", utaEnabled)
+	uta, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchOrders", "uta", &utaEnabled)
 	var market map[string]any = nil
 	if symbol != nil {
 		market = this.Market(symbol)
@@ -3393,7 +3393,7 @@ func (this *Kucoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 		panic(r1.Err)
 	}
 	var utaEnabled bool = r1.Value
-	uta, paramsUta := this.HandleOptionBoolAndParamsNullable(paramsMarketType, "watchMyTrades", "uta", utaEnabled)
+	uta, paramsUta := this.HandleOptionBoolAndParamsNullable(paramsMarketType, "watchMyTrades", "uta", &utaEnabled)
 	var trades any = nil
 	if uta != nil && *uta {
 		var paramsExtended map[string]any = this.Extend(paramsUta, map[string]any{
@@ -3650,7 +3650,7 @@ func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchBalance", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchBalance", "uta", &uta)
 	var defaultType string = "spot"
 	if utaOption != nil && *utaOption {
 		defaultType = "unified"
@@ -4066,7 +4066,7 @@ func (this *Kucoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 		panic(r1.Err)
 	}
 	var uta bool = r1.Value
-	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchPositions", "uta", uta)
+	utaOption, paramsUta := this.HandleOptionBoolAndParamsNullable(params, "watchPositions", "uta", &uta)
 	var tradeType string = "TRADE"
 	if utaOption != nil && *utaOption {
 		tradeType = "UNIFIED"
