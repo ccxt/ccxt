@@ -28,7 +28,7 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
         assert ('networksById' in exchange.options, 'exchange.options["networksById"] is not set');
         assert (exchange.isDictionary (exchange.options['networksById']), 'exchange.options["networksById"] is not a dict');
         //
-        const networkCodes = Object.keys (exchange.options['networks']);
+        const networkCodes = Object.keys (networks);
         // 3) ensure that the same network-id is not assigned to multiple networkCodes
         const collectedNetworkIds: string[] = [];
         for (let i = 0; i < networkCodes.length; i++) {

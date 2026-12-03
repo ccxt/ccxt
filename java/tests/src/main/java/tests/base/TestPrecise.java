@@ -55,7 +55,7 @@ public class TestPrecise extends BaseTest
             Assert(TestHelpers.isEqual(Precise.stringMul(y, a), "6969690000000000000"));
             Assert(TestHelpers.isEqual(Precise.stringMul(a, y), "6969690000000000000"));
             Assert(TestHelpers.isEqual(Precise.stringDiv(y, a), "696.969"));
-            Assert(TestHelpers.isEqual(Precise.stringDiv(y, a, TestHelpers.opNeg(1)), "690"));
+            Assert(TestHelpers.isEqual(Precise.stringDiv(y, a, -1), "690"));
             Assert(TestHelpers.isEqual(Precise.stringDiv(y, a, 0), "696"));
             Assert(TestHelpers.isEqual(Precise.stringDiv(y, a, 1), "696.9"));
             Assert(TestHelpers.isEqual(Precise.stringDiv(y, a, 2), "696.96"));

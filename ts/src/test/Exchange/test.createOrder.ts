@@ -41,7 +41,9 @@ async function testCreateOrder (exchange: any, skippedProperties: any, symbol: s
     assert (initialQuoteBalance !== undefined, logPrefix + ' - testing account not have balance of' + market['quote'] + ' in fetchBalance() which is required to test');
     tcoDebug (exchange, symbol, 'fetched balance for ' + symbol + ' : ' +  initialBaseBalance.toString () + ' ' + market['base'] + '/' + initialQuoteBalance  + ' ' + market['quote']);
 
-    const [ bestBid, bestAsk ] = await testSharedMethods.fetchBestBidAsk (exchange, 'createOrder', symbol);
+    const bestBidAsk = await testSharedMethods.fetchBestBidAsk (exchange, 'createOrder', symbol);
+    const bestBid = exchange.safeNumber (bestBidAsk, 0, 0);
+    const bestAsk = exchange.safeNumber (bestBidAsk, 1, 0);
 
     // **************** [Scenario 1 - START] **************** //
     tcoDebug (exchange, symbol, '### SCENARIO 1 ###');
@@ -247,7 +249,7 @@ function tcoGetMinimumAmountForLimitPrice (exchange: any, market: Dict, price: n
     const minimumCost = tcoMininumCost (exchange, market);
     let finalAmount = minimumAmount;
     if (minimumCost !== undefined) {
-        if (finalAmount * price < minimumCost) {
+        if (minimumAmount * price < minimumCost) {
             finalAmount = minimumCost / price;
         }
     }

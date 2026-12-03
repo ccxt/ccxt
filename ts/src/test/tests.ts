@@ -225,7 +225,7 @@ class testMainClass {
             localSettings = ioFileRead (keysLocal);
         }
         const allSettings = exchange.deepExtend (globalSettings, localSettings);
-        const exchangeSettings = exchange.safeValue (allSettings, exchangeId, {});
+        const exchangeSettings = exchange.safeDict (allSettings, exchangeId, {});
         if (exchangeSettings !== undefined) {
             const settingKeys = Object.keys (exchangeSettings);
             for (let i = 0; i < settingKeys.length; i++) {
@@ -268,7 +268,7 @@ class testMainClass {
         this.checkedPublicTests = {};
     }
 
-    addPadding (message: string, size: any) {
+    addPadding (message: string, size: number) {
         // has to be transpilable
         let res = '';
         const messageLength = message.length; // avoid php transpilation issue
@@ -1414,7 +1414,7 @@ class testMainClass {
         exchange.returnResponseHeaders = true;
         const ticker = await exchange.fetchTicker ('BTC/USDT');
         const info = ticker["info"];
-        const headers = info["responseHeaders"];
+        const headers = exchange.safeDict (info, "responseHeaders", {});
         const headersKeys = Object.keys (headers);
         assert (headersKeys.length > 0, 'Response headers should not be empty');
         const headerValues = Object.values (headers);
@@ -2022,10 +2022,11 @@ class testMainClass {
             dump ('[INFO] STATIC REQUEST TEST:', method, ':', data['description']);
         }
         try {
+            const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
-                await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (data['input']));
+                await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
             } else {
-                callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (data['input']));
+                callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
             }
         } catch (e) {
             if (!(e instanceof InvalidProxySettings)) {
@@ -2079,12 +2080,13 @@ class testMainClass {
             dump ('[INFO] STATIC RESPONSE TEST:', method, ':', data['description']);
         }
         try {
+            const inputArgs = exchange.safeList (data, 'input');
             if (!isSync ()) {
-                const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (data['input']));
+                const unifiedResult = await callExchangeMethodDynamically (exchange, method, this.sanitizeDataInput (inputArgs));
                 this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResult, expectedResult);
                 this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
             } else {
-                const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (data['input']));
+                const unifiedResultSync = callExchangeMethodDynamicallySync (exchange, method, this.sanitizeDataInput (inputArgs));
                 this.assertStaticResponseOutput (mockedExchange, skipKeys, unifiedResultSync, expectedResult);
                 this.assertStaticIsolatedPositions (mockedExchange, method, expectedResult);
             }
@@ -2222,7 +2224,7 @@ class testMainClass {
         }
         try {
             const messages = exchange.safeList (data, 'messages', []);
-            const input = this.sanitizeDataInput (data['input']);
+            const input = this.sanitizeDataInput (exchange.safeList (data, 'input'));
             const expectedResults = exchange.safeList (data, 'parsedResponses');
             if (expectedResults !== undefined) {
                 // 'parsedResponses' asserts one result per successive watch
@@ -2480,11 +2482,11 @@ class testMainClass {
         }
         // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
         exchange.extendExchangeOptions (globalOptions);
-        const methods = exchange.safeValue (exchangeData, 'methods', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
                 const result = results[j];
                 const oldExchangeOptions = exchange.options; // snapshot options;
@@ -2556,14 +2558,14 @@ class testMainClass {
             // c# to string requirement
             exchange.walletAddress = (walletAddress as string).toString ();
         }
-        const methods = exchange.safeValue (exchangeData, 'methods', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const options = exchange.safeValue (exchangeData, 'options', {});
         // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
         exchange.extendExchangeOptions (options);
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
                 const result = results[j];
                 const description = exchange.safeValue (result, 'description');
@@ -2617,11 +2619,11 @@ class testMainClass {
             return 1;
         }
         let sum = 0;
-        const methods = exchangeData['methods'];
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             const resultsLength = results.length;
             sum = exchange.sum (sum, resultsLength);
         }
@@ -2929,7 +2931,7 @@ class testMainClass {
         } catch (e) {
             createOrdersRequest = this.urlencodedToDict (exchange.last_request_body);
         }
-        const batchOrders = createOrdersRequest['batchOrders'];
+        const batchOrders = exchange.safeList (createOrdersRequest, 'batchOrders', []);
         for (let i = 0; i < batchOrders.length; i++) {
             const current = batchOrders[i];
             const currentClientOrderId = current['newClientOrderId'];

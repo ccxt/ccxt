@@ -5,7 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.regex.Pattern;
 
@@ -92,7 +91,7 @@ public class TestHelpers {
         }
     }
 
-    public static boolean isGreaterThan(Object a, Object b) {
+    private static boolean compareGreaterThan(Object a, Object b) {
         if (a != null && b == null) return true;
         if (a == null || b == null) return false;
         a = normalizeIntIfNeeded(a);
@@ -168,16 +167,12 @@ public class TestHelpers {
         }
     }
 
-    public static boolean isLessThan(Object a, Object b) {
-        return !isGreaterThan(a, b) && !isEqual(a, b);
-    }
-
     public static boolean isGreaterThanOrEqual(Object a, Object b) {
-        return isGreaterThan(a, b) || isEqual(a, b);
+        return compareGreaterThan(a, b) || isEqual(a, b);
     }
 
     public static boolean isLessThanOrEqual(Object a, Object b) {
-        return isLessThan(a, b) || isEqual(a, b);
+        return !compareGreaterThan(a, b) || isEqual(a, b);
     }
 
     public static Object add(Object a, Object b) {
@@ -203,21 +198,6 @@ public class TestHelpers {
         return a + String.valueOf(b);
     }
 
-    public static Object subtract(Object a, Object b) {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a instanceof Long && b instanceof Long) {
-            return ((Long) a) - ((Long) b);
-        } else if (a instanceof Integer && b instanceof Integer) {
-            return ((Integer) a) - ((Integer) b);
-        } else if (a instanceof Double || b instanceof Double) {
-            return toDouble(a) - toDouble(b);
-        } else {
-            return null;
-        }
-    }
-
-
     public static int getArrayLength(Object value) {
         if (value == null) return 0;
         if (value instanceof List<?>) {
@@ -229,28 +209,6 @@ public class TestHelpers {
         } else {
             return 0;
         }
-    }
-
-    public static CompletableFuture<List<Object>> promiseAll(Object promisesObj) {
-        List<?> promises = (List<?>) promisesObj;
-        List<CompletableFuture<Object>> futures = new ArrayList<>();
-        for (Object p : promises) {
-            if (p instanceof CompletableFuture) {
-                futures.add((CompletableFuture<Object>) p);
-            }
-        }
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
-                .thenApply(v -> {
-                    List<Object> out = new ArrayList<>(futures.size());
-                    for (CompletableFuture<Object> f : futures) {
-                        try {
-                            out.add(f.get());
-                        } catch (InterruptedException | ExecutionException e) {
-                            throw new RuntimeException(e);
-                        }
-                    }
-                    return out;
-                });
     }
 
     public static boolean inOp(Object obj, Object key) {
@@ -274,18 +232,6 @@ public class TestHelpers {
         if (target instanceof Map<?, ?> m) return new ArrayList<>(m.values());
         return new ArrayList<>();
     }
-
-    public static Object opNeg(Object value) {
-        if (value == null) return null;
-        if (value instanceof Byte v) return (byte) -v;
-        if (value instanceof Short v) return (short) -v;
-        if (value instanceof Integer v) return -v;
-        if (value instanceof Long v) return -v;
-        if (value instanceof Float v) return -v;
-        if (value instanceof Double v) return -v;
-        return null;
-    }
-
 
     public static Object callDynamically(Object obj, Object methodName, Object[] args) {
         if (args == null) args = new Object[]{};

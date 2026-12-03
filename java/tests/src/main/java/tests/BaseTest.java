@@ -124,28 +124,12 @@ public class BaseTest {
         return isEqual(a, b);
     }
 
-    public static CompletableFuture<List<Object>> promiseAll(Object a) {
-        return TestHelpers.promiseAll(a);
-    }
-
     public static Object getValue(Object a, Object b) {
         return TestHelpers.GetValue(a, b);
     }
 
     public static boolean inOp(Object a, Object b) {
         return TestHelpers.inOp(a, b);
-    }
-
-    public static Object getArrayLength(Object a) {
-        return TestHelpers.getArrayLength(a);
-    }
-
-    public static boolean isLessThan(Object a, Object b) {
-        return TestHelpers.isLessThan(a, b);
-    }
-
-    public static boolean isGreaterThan(Object a, Object b) {
-        return TestHelpers.isGreaterThan(a, b);
     }
 
     public static boolean isGreaterThanOrEqual(Object a, Object b) {
@@ -158,10 +142,6 @@ public class BaseTest {
 
     public static Object add(Object a, Object b) {
         return TestHelpers.add(a, b);
-    }
-
-    public static Object subtract(Object a, Object b) {
-        return TestHelpers.subtract(a, b);
     }
 
     public static boolean isEqual(Object a, Object b) {
@@ -456,7 +436,7 @@ public class BaseTest {
         }
     }
 
-    public static Object getWsSentMessages(Object exchange2, Object url) {
+    public static List<Object> getWsSentMessages(Object exchange2, Object url) {
         // the frames the exchange sent over the mocked transport, already parsed
         var exchange = (BaseExchange) exchange2;
         var client = exchange.client(url);

@@ -133,13 +133,15 @@ function assertTimestamp (exchange: Exchange, skippedProperties: object, method:
     if (ts !== undefined) {
         assert (typeof ts === 'number', 'timestamp is not numeric' + logText);
         assert (Number.isInteger (ts), 'timestamp should be an integer' + logText);
+        const tsInt = exchange.parseToInt (ts);
         const minTs = 1230940800000; // 03 Jan 2009 - first block
         const maxTs = 2147483648000; // 19 Jan 2038 - max int
-        assert (ts > minTs, 'timestamp is impossible to be before ' + minTs.toString () + ' (03.01.2009)' + logText); // 03 Jan 2009 - first block
-        assert (ts < maxTs, 'timestamp more than ' + maxTs.toString () + ' (19.01.2038)' + logText); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+        assert (tsInt > minTs, 'timestamp is impossible to be before ' + minTs.toString () + ' (03.01.2009)' + logText); // 03 Jan 2009 - first block
+        assert (tsInt < maxTs, 'timestamp more than ' + maxTs.toString () + ' (19.01.2038)' + logText); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
         if (nowToCheck !== undefined) {
             const maxMsOffset = 60000; // 1 min
-            assert (ts < nowToCheck + maxMsOffset, 'returned item timestamp (' + exchange.iso8601 (ts) + ') is ahead of the current time (' + exchange.iso8601 (nowToCheck) + ')' + logText);
+            const nowInt = exchange.parseToInt (nowToCheck);
+            assert (tsInt < nowInt + maxMsOffset, 'returned item timestamp (' + exchange.iso8601 (ts) + ') is ahead of the current time (' + exchange.iso8601 (nowToCheck) + ')' + logText);
         }
     }
 }
@@ -164,15 +166,17 @@ function assertTimestampAndDatetime (exchange: Exchange, skippedProperties: obje
             //    assert (dt === exchange.iso8601 (entry['timestamp']))
             // so, we have to compare with millisecond accururacy
             const dtParsed = exchange.parse8601 (dt);
-            const tsMs = (entry as Dict)['timestamp'];
+            const tsMs = exchange.safeInteger (entry, 'timestamp');
             if (dtParsed === undefined) {
                 assert (false, 'datetime is not parseable: ' + dt + logText);
             }
-            const diff = Math.abs (dtParsed - tsMs);
-            if (diff >= 500) { // tolerate up to 500ms skew // TODO: dont know if this is a proper solution
-                const dtParsedString = exchange.iso8601 (dtParsed);
-                const dtEntryString = exchange.iso8601 (tsMs);
-                assert (false, 'datetime is not iso8601 of timestamp:' + dtParsedString + '(string) != ' + dtEntryString + '(from ts)' + logText);
+            if (tsMs !== undefined) {
+                const diff = Math.abs (dtParsed - tsMs);
+                if (diff >= 500) { // tolerate up to 500ms skew // TODO: dont know if this is a proper solution
+                    const dtParsedString = exchange.iso8601 (dtParsed);
+                    const dtEntryString = exchange.iso8601 (tsMs);
+                    assert (false, 'datetime is not iso8601 of timestamp:' + dtParsedString + '(string) != ' + dtEntryString + '(from ts)' + logText);
+                }
             }
         }
     }
@@ -337,7 +341,7 @@ function assertFeeStructure (exchange: Exchange, skippedProperties: object, meth
     const keyString = stringValue (key);
     if (Number.isInteger (key)) {
         assert (Array.isArray (entry), 'fee container is expected to be an array' + logText);
-        assert (key as number < entry.length, 'fee key ' + keyString + ' was expected to be present in entry' + logText);
+        assert (exchange.parseToInt (key) < entry.length, 'fee key ' + keyString + ' was expected to be present in entry' + logText);
     } else {
         assert (exchange.isDictionary (entry), 'fee container is expected to be a dict' + logText);
         assert (key in entry, 'fee key "' + key + '" was expected to be present in entry' + logText);

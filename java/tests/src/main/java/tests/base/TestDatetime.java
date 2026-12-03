@@ -19,7 +19,7 @@ public class TestDatetime extends BaseTest
             Assert(TestHelpers.isEqual(exchange.iso8601(514862627559L), "1986-04-26T01:23:47.559Z"));
             Assert(TestHelpers.isEqual(exchange.iso8601(514862627062L), "1986-04-26T01:23:47.062Z"));
             Assert(TestHelpers.isEqual(exchange.iso8601(1), "1970-01-01T00:00:00.001Z"));
-            Assert(TestHelpers.isEqual(exchange.iso8601(TestHelpers.opNeg(1)), null));
+            Assert(TestHelpers.isEqual(exchange.iso8601(-1), null));
             // Assert (exchange.iso8601 () === undefined);
             // todo: Assert (exchange.iso8601 () === undefined);
             Assert(TestHelpers.isEqual(exchange.iso8601(null), null));

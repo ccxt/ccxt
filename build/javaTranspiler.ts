@@ -74,7 +74,7 @@ import { installJavaParamTypesPreScan } from './java-local-types.js';
 import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-local-types.js';
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
-import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals } from './java-local-types.js';
+import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1077,6 +1077,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaR93j2ListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads,
     installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals,
     installJavaH131J03TestTypes,
+    installJavaH131J04TestTyping,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
@@ -2481,6 +2482,7 @@ class NewTranspiler {
             if (!isWs) {
                 // late-bind awaited unified-method calls: the exchange param is BaseExchange (common tier base) but fetchTicker/createOrder/… live on the concrete tiers, so `(exchange.fetchX(args...
                 contentIndentend = contentIndentend.replace(/\(exchange\.(\w+)\((.*)\)\)\.join\(\)/g, (match: string, name: string, callArgs: string) => {
+                    if (name === 'fetchCurrencies') return match;
                     const argsArray = callArgs.trim() === '' ? 'new Object[]{}' : `new Object[]{${callArgs}}`;
                     return `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(exchange, "${name}", ${argsArray})).join()`;
                 });
@@ -2498,6 +2500,7 @@ class NewTranspiler {
                 contentIndentend = this.regexAll(contentIndentend, [
                     [/public void /g, 'public static void '], // make tests static
                     [/public (java\.util\.concurrent\.CompletableFuture<[^()\n]+>) /g, 'public static $1 '], // make tests static
+                    [/public ((?:java\.util\.)?List<Object>) /g, 'public static $1 '],
                     [/public Object /g, 'public static Object ']
                 ])
                 java = [ ...fileHeaders, contentIndentend, '}' ].join('\n');
@@ -4382,7 +4385,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(newMap|isTrue|isGreaterThan|isLessThan|isGreaterThanOrEqual|isLessThanOrEqual|add|subtract|getArrayLength|promiseAll|inOp|objectKeys|objectValues|opNeg|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
+    const re = /\bHelpers\.(newMap|isTrue|isGreaterThanOrEqual|isLessThanOrEqual|add|getArrayLength|inOp|objectKeys|objectValues|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');

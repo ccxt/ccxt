@@ -14,9 +14,12 @@ function testBalance (exchange: Exchange, skippedProperties: object, method: str
     testSharedMethods.assertStructure (exchange, skippedProperties, method, entry, format);
     const logText = testSharedMethods.logTemplate (exchange, method, entry);
     //
-    const codesTotal = Object.keys ((entry as Dict)['total']);
-    const codesFree = Object.keys ((entry as Dict)['free']);
-    const codesUsed = Object.keys ((entry as Dict)['used']);
+    const totalDict = exchange.safeDict (entry, 'total', {});
+    const freeDict = exchange.safeDict (entry, 'free', {});
+    const usedDict = exchange.safeDict (entry, 'used', {});
+    const codesTotal = Object.keys (totalDict);
+    const codesFree = Object.keys (freeDict);
+    const codesUsed = Object.keys (usedDict);
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, codesTotal, 'total');
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, codesFree, 'free');
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, codesUsed, 'used');
