@@ -13,8 +13,8 @@ func TestWatchBidsAsksAsync(exchange ccxt.ICoreExchange, skippedProperties any, 
 func testWatchBidsAsksBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var withoutSymbol any = TestWatchBidsAsksHelperAsync(exchange, skippedProperties, nil)
-	var withSymbol any = TestWatchBidsAsksHelperAsync(exchange, skippedProperties, []any{symbol})
+	var withoutSymbol any = TestWatchBidsAsksHelperAsync(exchange, skippedProperties, nil, map[string]any{})
+	var withSymbol any = TestWatchBidsAsksHelperAsync(exchange, skippedProperties, []any{symbol}, map[string]any{})
 
 	r := <-promiseAll([]any{withSymbol, withoutSymbol})
 	if r.Err != nil {
@@ -22,16 +22,14 @@ func testWatchBidsAsksBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	}
 	return nil
 }
-func TestWatchBidsAsksHelperAsync(exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func TestWatchBidsAsksHelperAsync(exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, argParams map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchBidsAsksHelperBody(ch, exchange, skippedProperties, argSymbols, optionalArgs...)
+	go testWatchBidsAsksHelperBody(ch, exchange, skippedProperties, argSymbols, argParams)
 	return ch
 }
-func testWatchBidsAsksHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) any {
+func testWatchBidsAsksHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, argParams map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var argParams map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = argParams
 	var method string = "watchBidsAsks"
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 15000
@@ -52,14 +50,15 @@ func testWatchBidsAsksHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.IC
 						}
 						ret_ = func() any {
 							// catch block:
+							eErr, _ := e.(*ccxt.Error)
 							// for some exchanges, multi symbol methods might require symbols array to be present, so
 							// so, if method throws "arguments-required" exception, we don't fail test, but just skip silently,
 							// because tests will make a second call of this method with symbols array
-							if (IsInstance(e, ArgumentsRequired)) && ((argSymbols == nil) || (GetArrayLength(argSymbols) == 0)) {
+							if (eErr != nil && ccxt.ArgumentsRequiredFamily[eErr.Type]) && ((argSymbols == nil) || (GetArrayLength(argSymbols) == 0)) {
 								// todo: provide random symbols to try
 								// return false;
 								shouldReturn = true
-							} else if !EvalTruthy(IsTemporaryFailure(e)) {
+							} else if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false
@@ -89,7 +88,8 @@ func testWatchBidsAsksHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.IC
 			return nil
 		}
 		if success {
-			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
+			dictVal, isDict := response.(map[string]any)
+			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
 			var values []any = ObjectValues(response)
 			var checkedSymbol any = nil
 			if (argSymbols != nil) && (GetArrayLength(argSymbols) == 1) {

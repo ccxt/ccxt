@@ -47,7 +47,8 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false
@@ -77,10 +78,12 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 		now = exchange.Milliseconds()
 		if (success) && (!IsEqual(response, nil)) {
 			var AssertionMessage any = Add(Add(Add(exchange.GetId()+" "+method+" "+symbol+" ", chosenTimeframeKey), " | "), exchange.Json(response))
-			Assert(exchange.IsDictionary(response), Add("Response must be a dictionary. ", AssertionMessage))
+			dictVal, isDict := response.(map[string]any)
+			Assert((isDict && dictVal != nil), Add("Response must be a dictionary. ", AssertionMessage))
 			Assert(InOp(response, symbol), Add("Response should contain the symbol as key. ", AssertionMessage))
 			var symbolObjRaw any = GetValue(response, symbol)
-			Assert(exchange.IsDictionary(symbolObjRaw), Add("Response.Symbol should be a dictionary. ", AssertionMessage))
+			dictVal2, isDict2 := symbolObjRaw.(map[string]any)
+			Assert((isDict2 && dictVal2 != nil), Add("Response.Symbol should be a dictionary. ", AssertionMessage))
 			var symbolObj map[string]any = exchange.Extend(symbolObjRaw, map[string]any{})
 			Assert(InOp(symbolObj, chosenTimeframeKey), Add("Response.symbol should contain the timeframe key. ", AssertionMessage))
 			var ohlcvs any = GetValue(symbolObj, chosenTimeframeKey)

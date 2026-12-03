@@ -29,7 +29,8 @@ func testWatchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							now = exchange.Milliseconds()
@@ -64,7 +65,7 @@ func testWatchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
 			now = exchange.Milliseconds()
 			for i := 0; i < GetArrayLength(response); i++ {
-				TestOrder(exchange, skippedProperties, method, GetValue(response, i), symbol, now)
+				TestOrder(exchange, skippedProperties, method, exchange.SafeValue(response, i), symbol, now)
 			}
 			AssertTimestampOrder(exchange, method, symbol, response)
 		}

@@ -92,16 +92,16 @@ func TestParse8601() {
 	// a negative offset is a zone like any other
 	Assert(IsEqual(exchange.Parse8601("1986-04-26T01:23:47.559-04:00"), 514877027559))
 	Assert(IsEqual(exchange.Parse8601("1986-04-26T01:23:47.559+00:00"), 514862627559))
-	Assert(IsEqual(exchange.Parse8601("1977-13-13T00:00:00.000Z"), nil))
-	Assert(IsEqual(exchange.Parse8601("1986-04-26T25:71:47.000Z"), nil))
-	Assert(IsEqual(exchange.Parse8601("3333"), nil))
-	Assert(IsEqual(exchange.Parse8601("Sr90"), nil))
-	Assert(IsEqual(exchange.Parse8601(""), nil))
+	Assert((exchange.Parse8601("1977-13-13T00:00:00.000Z") == nil))
+	Assert((exchange.Parse8601("1986-04-26T25:71:47.000Z") == nil))
+	Assert((exchange.Parse8601("3333") == nil))
+	Assert((exchange.Parse8601("Sr90") == nil))
+	Assert((exchange.Parse8601("") == nil))
 	// assert (exchange.parse8601 () === undefined);
 	// todo: assert (exchange.parse8601 () === undefined);
-	Assert(IsEqual(exchange.Parse8601(nil), nil))
-	Assert(IsEqual(exchange.Parse8601(map[string]any{}), nil))
-	Assert(IsEqual(exchange.Parse8601(33), nil))
+	Assert((exchange.Parse8601(nil) == nil))
+	Assert((exchange.Parse8601(map[string]any{}) == nil))
+	Assert((exchange.Parse8601(33) == nil))
 }
 func TestParseDate() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)

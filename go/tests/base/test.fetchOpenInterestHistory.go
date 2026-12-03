@@ -19,12 +19,12 @@ func testFetchOpenInterestHistoryBody(ch chan ccxt.AsyncResult[any], exchange cc
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var openInterestHistory any = nil
+	var openInterestHistory []any = nil
 	if r.Value != nil {
 		openInterestHistory = ccxt.OpenInterestsToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, openInterestHistory, symbol)
-	for i := 0; i < GetArrayLength(openInterestHistory); i++ {
+	for i := 0; i < len(openInterestHistory); i++ {
 		TestOpenInterest(exchange, skippedProperties, method, GetValue(openInterestHistory, i))
 	}
 

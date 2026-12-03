@@ -17,7 +17,7 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 15000
 	for now < ends {
-		var response any = nil
+		var response []any = nil
 		var success bool = true
 
 		{
@@ -29,7 +29,8 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							now = exchange.Milliseconds()
@@ -50,7 +51,7 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 				} else {
 					response = ccxt.PositionsToList(r.Value)
 				}
-				if IsEqual(response, nil) {
+				if response == nil {
 					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
 				return nil
@@ -58,20 +59,20 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 
 		}
 		if success {
-			if IsEqual(response, nil) {
+			if response == nil {
 				panic(Error(exchange.GetId() + " watch returned undefined response"))
 			}
 			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
 			now = exchange.Milliseconds()
-			for i := 0; i < GetArrayLength(response); i++ {
-				TestPosition(exchange, skippedProperties, method, GetValue(response, i), nil, now)
+			for i := 0; i < len(response); i++ {
+				TestPosition(exchange, skippedProperties, method, exchange.SafeValue(response, i), nil, now)
 			}
 			AssertTimestampOrder(exchange, method, symbol, response)
 		}
 		//
 		// Test with specific symbol
 		//
-		var positionsForSymbols any = nil
+		var positionsForSymbols []any = nil
 		var success2 bool = true
 
 		{
@@ -83,7 +84,8 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							now = exchange.Milliseconds()
@@ -109,12 +111,12 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 
 		}
 		if success2 {
-			Assert(IsArray(positionsForSymbols), exchange.GetId()+" "+method+" must return an array, returned "+exchange.Json(positionsForSymbols))
+			Assert((positionsForSymbols != nil), exchange.GetId()+" "+method+" must return an array, returned "+exchange.Json(positionsForSymbols))
 			// max theoretical 4 positions: two for one-way-mode and two for two-way mode
-			Assert((GetArrayLength(positionsForSymbols) <= 4), exchange.GetId()+" "+method+" positions length for particular symbol should be less than 4, returned "+exchange.Json(positionsForSymbols))
+			Assert((len(positionsForSymbols) <= 4), exchange.GetId()+" "+method+" positions length for particular symbol should be less than 4, returned "+exchange.Json(positionsForSymbols))
 			now = exchange.Milliseconds()
-			for i := 0; i < GetArrayLength(positionsForSymbols); i++ {
-				TestPosition(exchange, skippedProperties, method, GetValue(positionsForSymbols, i), symbol, now)
+			for i := 0; i < len(positionsForSymbols); i++ {
+				TestPosition(exchange, skippedProperties, method, DerefScalar(positionsForSymbols[i]), symbol, now)
 			}
 			AssertTimestampOrder(exchange, method, symbol, positionsForSymbols)
 		}

@@ -32,7 +32,8 @@ func testWatchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false

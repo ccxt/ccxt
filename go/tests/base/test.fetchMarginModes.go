@@ -27,7 +27,7 @@ func testFetchMarginModesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	var marginModeKeys []string = ObjectKeys(marginModes)
 	AssertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol)
 	for i := 0; i < len(marginModeKeys); i++ {
-		var marginMode any = GetValue(marginModes, marginModeKeys[i])
+		var marginMode any = exchange.SafeValue(marginModes, marginModeKeys[i])
 		AssertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol)
 		TestMarginMode(exchange, skippedProperties, method, marginMode)
 	}

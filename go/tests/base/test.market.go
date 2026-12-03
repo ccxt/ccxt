@@ -242,12 +242,13 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties any, method any, 
 		}
 	}
 	// check limits
-	var limitsKeys []string = ObjectKeys(GetValue(market, "limits"))
+	var limits any = exchange.SafeDict(market, "limits", map[string]any{})
+	var limitsKeys []string = ObjectKeys(limits)
 	var limitsKeysLength int = len(limitsKeys)
 	Assert((limitsKeysLength >= 3), Add("limits should have \"amount\", \"price\" and \"cost\" keys at least", logText))
 	for i := 0; i < len(limitsKeys); i++ {
 		var key string = limitsKeys[i]
-		var limitEntry any = GetValue(GetValue(market, "limits"), key)
+		var limitEntry any = GetValue(limits, key)
 		if isInactiveMarket {
 			continue
 		} // check limits

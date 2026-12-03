@@ -19,11 +19,11 @@ func testFetchLedgerEntryBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var items any = nil
+	var items []any = nil
 	if r.Value != nil {
 		items = ccxt.LedgerEntriesToList(r.Value)
 	}
-	var length int = GetArrayLength(items)
+	var length int = len(items)
 	AssertNonEmtpyArray(exchange, skippedProperties, method, items, code)
 	if length > 0 {
 		var firstItem map[string]any = MapTyped(GetValue(items, 0))

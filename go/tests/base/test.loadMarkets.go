@@ -23,8 +23,8 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	if r.Value != nil {
 		markets = r.Value
 	}
-	Assert(exchange.IsDictionary(exchange.GetMarkets()), ".markets is not a dict")
-	Assert(IsArray(exchange.GetSymbols()), ".symbols is not an array")
+	Assert((exchange.GetMarkets() != nil), ".markets is not a dict")
+	Assert((exchange.GetSymbols() != nil), ".symbols is not an array")
 	var symbolsLength int = GetArrayLength(exchange.GetSymbols())
 	Assert(!IsEqual(exchange.GetMarkets(), nil), ".markets is undefined")
 	var marketKeys []string = ObjectKeys(exchange.GetMarkets())
@@ -32,18 +32,30 @@ func testLoadMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	Assert((symbolsLength > 0), ".symbols count <= 0 (less than or equal to zero)")
 	Assert((marketKeysLength > 0), ".markets objects keys length <= 0 (less than or equal to zero)")
 	Assert((symbolsLength == marketKeysLength), "number of .symbols is not equal to the number of .markets")
-	var marketValues []any = ObjectValues(markets)
+	var marketsDict map[string]any = exchange.Extend(markets, map[string]any{})
+	var marketValues []any = nil
+	if marketsDict != nil {
+		marketValues = make([]any, 0, len(marketsDict))
+		for _, objectValue := range marketsDict {
+			marketValues = append(marketValues, objectValue)
+		}
+	}
 	for i := 0; i < len(marketValues); i++ {
-		TestMarket(exchange, skippedProperties, method, marketValues[i])
+		TestMarket(exchange, skippedProperties, method, func() any {
+			if i >= 0 && i < len(marketValues) {
+				return DerefScalar(marketValues[i])
+			}
+			return nil
+		}())
 	}
 	// market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
 	var marketTypes []string = []string{"spot", "swap", "future", "option", "index"}
 	var collectedTypes []any = []any{}
 	var allMarkets []any = ObjectValues(exchange.GetMarkets())
 	for i := 0; i < len(allMarkets); i++ {
-		var market map[string]any = MapTyped(DerefScalar(allMarkets[i]))
-		if !EvalTruthy(exchange.InArray(market["type"], collectedTypes)) {
-			collectedTypes = append(collectedTypes, market["type"])
+		var market any = exchange.SafeDict(allMarkets, i, map[string]any{})
+		if !EvalTruthy(exchange.InArray(GetValue(market, "type"), collectedTypes)) {
+			collectedTypes = append(collectedTypes, GetValue(market, "type"))
 		}
 	}
 	for i := 0; i < len(marketTypes); i++ {

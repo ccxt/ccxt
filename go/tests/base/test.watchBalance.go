@@ -29,7 +29,8 @@ func testWatchBalanceBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							now = exchange.Milliseconds()

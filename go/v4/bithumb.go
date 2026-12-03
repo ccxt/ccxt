@@ -1309,14 +1309,14 @@ func (this *Bithumb) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 		var responsesLength int = len(responses)
 		for i := 0; i < responsesLength; i++ {
 			var response any = this.SafeValue(responses, i)
-			if this.IsDictionary(response) && (this.SafeValue(response, "data") != nil) {
+			if dictVal, isDict := response.(map[string]any); (isDict && dictVal != nil) && (this.SafeValue(response, "data") != nil) {
 				response = this.SafeValue(response, "data")
 			}
 			var expectedMarketId *string = this.SafeString(singleMarketIds, i)
 			var tickers []any = []any{}
 			if responseList, isArr := response.([]any); isArr {
 				tickers = responseList
-			} else if this.IsDictionary(response) {
+			} else if dictVal2, isDict2 := response.(map[string]any); isDict2 && dictVal2 != nil {
 				if (this.SafeString(response, "market") != nil) || (this.SafeString(response, "trade_date") != nil) || (this.SafeString(response, "trade_timestamp") != nil) {
 					tickers = []any{response}
 				} else {

@@ -24,7 +24,7 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 	var allReceived bool = false
 	// keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
 	for (now < ends) && !allReceived {
-		var response any = nil
+		var response []any = nil
 		var success bool = true
 
 		{
@@ -36,7 +36,8 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false
@@ -60,11 +61,11 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 
 		}
 		now = exchange.Milliseconds()
-		if (success) && (!IsEqual(response, nil)) {
-			Assert(IsArray(response), logText+"must return an array. "+exchange.Json(response))
-			for i := 0; i < GetArrayLength(response); i++ {
-				var trade any = GetValue(response, i)
-				var symbol *string = SafeStringPtr(GetValue(trade, "symbol"))
+		if (success) && (response != nil) {
+			Assert((response != nil), logText+"must return an array. "+exchange.Json(response))
+			for i := 0; i < len(response); i++ {
+				var trade any = response[i]
+				var symbol any = GetValue(trade, "symbol")
 				Assert((symbol != nil), logText+"returned a trade without a symbol "+exchange.Json(trade))
 				TestTrade(exchange, skippedProperties, method, trade, symbol, now, true)
 				AssertInArray(exchange, skippedProperties, method, trade, "symbol", symbols)

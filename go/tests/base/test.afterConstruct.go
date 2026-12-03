@@ -34,20 +34,22 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 			return
 		}
 		// 1) ensure 'networks' dictionary exists in options
-		Assert(exchange.IsDictionary(networks), "exchange.options[\"networks\"] is not a dict")
+		dictVal, isDict := networks.(map[string]any)
+		Assert((isDict && dictVal != nil), "exchange.options[\"networks\"] is not a dict")
 		if networksMap, _ := networks.(map[string]any); len(networksMap) == 0 {
 			return
 		}
 		// 2) ensure 'networksById' dictionary exists in options
 		Assert(InOp(exchange.GetOptions(), "networksById"), "exchange.options[\"networksById\"] is not set")
-		Assert(exchange.IsDictionary(GetValue(exchange.GetOptions(), "networksById")), "exchange.options[\"networksById\"] is not a dict")
+		dictVal2, isDict2 := GetValue(exchange.GetOptions(), "networksById").(map[string]any)
+		Assert((isDict2 && dictVal2 != nil), "exchange.options[\"networksById\"] is not a dict")
 		//
 		var networkCodes []string = ObjectKeys(networks)
 		// 3) ensure that the same network-id is not assigned to multiple networkCodes
 		var collectedNetworkIds []any = []any{}
 		for i := 0; i < len(networkCodes); i++ {
 			var networkCode string = networkCodes[i]
-			var networkId any = GetValue(GetValue(exchange.GetOptions(), "networks"), networkCode)
+			var networkId any = GetValue(networks, networkCode)
 			if !EvalTruthy(exchange.InArray(networkCode, allowedUnifiedAliases)) {
 				Assert(!EvalTruthy(exchange.InArray(networkId, collectedNetworkIds)), Add(Add("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"", networkId), "\""))
 			}
@@ -63,7 +65,7 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 		// 5) test networkCodeToId & networkIdToCode
 		for i := 0; i < len(networkCodes); i++ {
 			var networkCode string = networkCodes[i]
-			var networkId any = GetValue(GetValue(exchange.GetOptions(), "networks"), networkCode)
+			var networkId any = GetValue(networks, networkCode)
 			// check networkCodeToId
 			var networkIdConverted *string = exchange.NetworkCodeToId(&networkCode)
 			Assert(IsEqual(networkId, networkIdConverted), Add(Add(Add(Add(Add(Add("exchange.GetnetworkCodeToId() (\""+networkCode+"\")=\"", networkIdConverted), "\" does not match exchange.options[\"networks\"][\""), networkCode), "\"]=\""), networkId), "\""))
@@ -72,7 +74,7 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 			Assert(InOp(networksById, networkId), Add(Add("exchange.options[\"networksById\"] does not contain networkId \"", networkId), "\""))
 			// ensure networkCode matches for networksById (however, it only works if one mapping is set)
 			if !EvalTruthy(exchange.InArray(networkCode, allowedUnifiedAliases)) {
-				Assert(IsEqual(GetValue(GetValue(exchange.GetOptions(), "networksById"), networkId), networkCode), Add(Add(Add(Add(Add(Add("exchange.options[\"networksById\"][\"", networkId), "\"] value is not expected \""), networkCode), "\", but: \""), GetValue(GetValue(exchange.GetOptions(), "networksById"), networkId)), "\""))
+				Assert(IsEqual(GetValue(networksById, networkId), networkCode), Add(Add(Add(Add(Add(Add("exchange.options[\"networksById\"][\"", networkId), "\"] value is not expected \""), networkCode), "\", but: \""), GetValue(networksById, networkId)), "\""))
 				// check networkIdToCode conversion back
 				var networkCodeConverted *string = exchange.NetworkIdToCode(networkIdConverted)
 				Assert((networkCodeConverted != nil && *networkCodeConverted == networkCode), Add(Add(Add(Add(Add(Add("exchange.GetnetworkIdToCode() (\"", networkId), "\")=\""), networkCodeConverted), "\" does not match key \""), networkCode), "\" of exchange.options[\"networks\"]"))

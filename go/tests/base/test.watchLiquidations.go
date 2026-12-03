@@ -50,7 +50,8 @@ func testWatchLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICor
 						}
 						ret_ = func() any {
 							// catch block:
-							if !(IsInstance(e, NetworkError)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !(eErr != nil && ccxt.NetworkErrorFamily[eErr.Type]) {
 								panic(e)
 							}
 							now = time.Now().UnixMilli()

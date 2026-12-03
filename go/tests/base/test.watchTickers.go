@@ -13,8 +13,8 @@ func TestWatchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties any, s
 func testWatchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var withoutSymbol any = TestWatchTickersHelperAsync(exchange, skippedProperties, nil)
-	var withSymbol any = TestWatchTickersHelperAsync(exchange, skippedProperties, []any{symbol})
+	var withoutSymbol any = TestWatchTickersHelperAsync(exchange, skippedProperties, nil, map[string]any{})
+	var withSymbol any = TestWatchTickersHelperAsync(exchange, skippedProperties, []any{symbol}, map[string]any{})
 
 	r := <-promiseAll([]any{withSymbol, withoutSymbol})
 	if r.Err != nil {
@@ -22,16 +22,14 @@ func testWatchTickersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 	}
 	return nil
 }
-func TestWatchTickersHelperAsync(exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func TestWatchTickersHelperAsync(exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, argParams map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go testWatchTickersHelperBody(ch, exchange, skippedProperties, argSymbols, optionalArgs...)
+	go testWatchTickersHelperBody(ch, exchange, skippedProperties, argSymbols, argParams)
 	return ch
 }
-func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, optionalArgs ...any) any {
+func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, argSymbols any, argParams map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var argParams map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = argParams
 	var method string = "watchTickers"
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 15000
@@ -52,16 +50,17 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 						}
 						ret_ = func() any {
 							// catch block:
+							eErr, _ := e.(*ccxt.Error)
 							// for some exchanges, specifically watchTickers method not subscribe
 							// to "all tickers" itself, and it requires symbols to be set
 							// so, in such case, if it's arguments-required exception, we don't
 							// mark tests as failed, but just skip them
-							if (IsInstance(e, ArgumentsRequired)) && ((argSymbols == nil) || (GetArrayLength(argSymbols) == 0)) {
+							if (eErr != nil && ccxt.ArgumentsRequiredFamily[eErr.Type]) && ((argSymbols == nil) || (GetArrayLength(argSymbols) == 0)) {
 								// todo: provide random symbols to try
 								// return;
 								// return false;
 								shouldReturn = true
-							} else if !EvalTruthy(IsTemporaryFailure(e)) {
+							} else if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false
@@ -91,7 +90,8 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 			return nil
 		}
 		if success {
-			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
+			dictVal, isDict := response.(map[string]any)
+			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
 			var values []any = ObjectValues(response)
 			var checkedSymbol any = nil
 			if (argSymbols != nil) && (GetArrayLength(argSymbols) == 1) {
@@ -110,7 +110,7 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 								}
 								ret_ = func() any {
 									// catch block:
-									var ohlcv any = nil
+									var ohlcv []any = nil
 									var tickerSymbol *string = SafeStringPtr(GetValue(ticker, "symbol"))
 									if (tickerSymbol != nil) && EvalTruthy(TickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
 

@@ -19,7 +19,7 @@ func testFetchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var trades any = nil
+	var trades []any = nil
 	if r.Value != nil {
 		trades = ccxt.TradesToList(r.Value)
 	}
@@ -29,20 +29,20 @@ func testFetchTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	//
 	var now int64 = exchange.Milliseconds()
 	var isPublicTrade bool = true
-	for i := 0; i < GetArrayLength(trades); i++ {
+	for i := 0; i < len(trades); i++ {
 		TestTrade(exchange, skippedProperties, method, GetValue(trades, i), symbol, now, isPublicTrade)
 	}
 	//
 	// test if both sides are being returned
 	//
 	var minTradesForBothSidesCheck int = 99
-	if !(InOp(skippedProperties, "requireBothSides")) && (GetArrayLength(trades) > minTradesForBothSidesCheck) {
+	if !(InOp(skippedProperties, "requireBothSides")) && (len(trades) > minTradesForBothSidesCheck) {
 		//
 		//  Check whether both "buy" and "sell" are returned from trades, when there are enough trades
 		//  for a one-sided result to be an implausible coincidence (see minTradesForBothSidesCheck)
 		//
 		var grouped map[string]any = exchange.GroupBy(trades, "side")
-		var msg *string = SafeStringPtr(Add("Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", LogTemplate(exchange, method, trades)))
+		var msg any = Add("Both sides of trades are not being returned, instead only one side is being returned. If this error happens consistently, then it might be an implementation issue", LogTemplate(exchange, method, trades))
 		Assert((func() bool { _, ok := grouped["buy"]; return ok }()), msg)
 		Assert((func() bool { _, ok := grouped["sell"]; return ok }()), msg)
 	}
@@ -86,7 +86,7 @@ func helperTestFetchTradesSideSequenceBody(ch chan ccxt.AsyncResult[any], exchan
 	var lastSide any = nil
 	var lastTrade any = nil
 	for i := 0; i < GetArrayLength(trades); i++ {
-		var trade any = GetValue(trades, i)
+		var trade any = exchange.SafeDict(trades, i, map[string]any{})
 		var ts any = GetValue(trade, "timestamp")
 		var price any = DerefScalar(exchange.SafeString(trade, "price"))
 		var side any = GetValue(trade, "side")

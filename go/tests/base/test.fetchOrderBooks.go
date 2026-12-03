@@ -14,9 +14,14 @@ func testFetchOrderBooksBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "fetchOrderBooks"
-	var symbols any = exchange.GetSymbols()
-	Assert(!IsEqual(symbols, nil), exchange.GetId()+" "+method+" requires exchange.Getsymbols() to be loaded")
-	var symbol *string = SafeStringPtr(GetValue(symbols, 0))
+	var symbols []string = exchange.GetSymbols()
+	Assert((symbols != nil), exchange.GetId()+" "+method+" requires exchange.Getsymbols() to be loaded")
+	var symbol any
+	if 0 >= 0 && 0 < len(symbols) {
+		symbol = symbols[0]
+	} else {
+		symbol = nil
+	}
 
 	r := <-exchange.FetchOrderBooksAsync([]any{symbol})
 	if r.Err != nil {
@@ -31,7 +36,7 @@ func testFetchOrderBooksBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	Assert((len(orderBookKeys) > 0), exchange.GetId()+" "+method+" returned 0 length data")
 	for i := 0; i < len(orderBookKeys); i++ {
 		var symbolInner string = orderBookKeys[i]
-		TestOrderBook(exchange, skippedProperties, method, GetValue(orderBooks, symbolInner), symbolInner)
+		TestOrderBook(exchange, skippedProperties, method, exchange.SafeValue(orderBooks, symbolInner), symbolInner)
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}

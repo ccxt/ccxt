@@ -24,14 +24,14 @@ func testFetchMyLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.IC
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var items any = nil
+	var items []any = nil
 	if r.Value != nil {
 		items = ccxt.LiquidationsToList(r.Value)
 	}
-	Assert(IsArray(items), exchange.GetId()+" "+method+" "+code+" must return an array. "+exchange.Json(items))
+	Assert((items != nil), exchange.GetId()+" "+method+" "+code+" must return an array. "+exchange.Json(items))
 	// const now = exchange.Getmilliseconds() ();
-	for i := 0; i < GetArrayLength(items); i++ {
-		TestLiquidation(exchange, skippedProperties, method, GetValue(items, i), code)
+	for i := 0; i < len(items); i++ {
+		TestLiquidation(exchange, skippedProperties, method, items[i], code)
 	}
 	AssertTimestampOrder(exchange, method, code, items)
 

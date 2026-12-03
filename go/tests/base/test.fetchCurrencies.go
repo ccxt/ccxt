@@ -64,7 +64,7 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 		}
 		// check at least X% of currencies are active
 		var inactiveCurrenciesPercentage float64 = (float64(numInactiveCurrencies) / float64(currenciesLength)) * 100
-		Assert(skipActive || (maxInactiveCurrenciesPercentage != nil && !(inactiveCurrenciesPercentage >= float64(*maxInactiveCurrenciesPercentage))), "Percentage of inactive currencies is too high at "+ToString(inactiveCurrenciesPercentage)+"% that is more than the allowed maximum of "+strconv.FormatInt(*maxInactiveCurrenciesPercentage, 10)+"%")
+		Assert(skipActive || (maxInactiveCurrenciesPercentage != nil && !(inactiveCurrenciesPercentage >= float64(*maxInactiveCurrenciesPercentage))), "Percentage of inactive currencies is too high at "+strconv.FormatFloat(inactiveCurrenciesPercentage, 'f', -1, 64)+"% that is more than the allowed maximum of "+strconv.FormatInt(*maxInactiveCurrenciesPercentage, 10)+"%")
 		DetectCurrencyConflicts(exchange, currencies)
 	}
 
@@ -77,13 +77,13 @@ func DetectCurrencyConflicts(exchange ccxt.ICoreExchange, currencyValues any) an
 	var keys []string = ObjectKeys(currencyValues)
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var currency map[string]any = MapTyped(GetValue(currencyValues, key))
-		var code any = currency["code"]
+		var currency any = exchange.SafeDict(currencyValues, key, map[string]any{})
+		var code any = GetValue(currency, "code")
 		if !(InOp(ids, code)) {
-			AddElementToObject(ids, code, currency["id"])
+			AddElementToObject(ids, code, GetValue(currency, "id"))
 		} else {
-			var isDifferent bool = !IsEqual(GetValue(ids, code), currency["id"])
-			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchCurrencies() has different ids for the same code: ", code), " "), GetValue(ids, code)), " "), currency["id"]))
+			var isDifferent bool = !IsEqual(GetValue(ids, code), GetValue(currency, "id"))
+			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchCurrencies() has different ids for the same code: ", code), " "), GetValue(ids, code)), " "), GetValue(currency, "id")))
 		}
 	}
 	return true

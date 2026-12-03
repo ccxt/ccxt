@@ -35,8 +35,9 @@ func testWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange cc
 						}
 						ret_ = func() any {
 							// catch block:
+							eErr, _ := e.(*ccxt.Error)
 							// interim workaround for InvalidNonce raised by the c# runtime
-							if !EvalTruthy(IsTemporaryFailure(e)) && !(IsInstance(e, InvalidNonce)) {
+							if !IsTemporaryFailure(eErr) && !(eErr != nil && ccxt.InvalidNonceFamily[eErr.Type]) {
 								panic(e)
 							}
 							succeeded = false

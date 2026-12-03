@@ -19,12 +19,12 @@ func testFetchAccountsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var accounts any = nil
+	var accounts []any = nil
 	if r.Value != nil {
 		accounts = ccxt.AccountsToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, accounts)
-	for i := 0; i < GetArrayLength(accounts); i++ {
+	for i := 0; i < len(accounts); i++ {
 		TestAccount(exchange, skippedProperties, method, GetValue(accounts, i))
 	}
 

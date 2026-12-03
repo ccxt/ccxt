@@ -37,7 +37,8 @@ func testWatchOrderBookBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) && !(IsInstance(e, InvalidNonce)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) && !(eErr != nil && ccxt.InvalidNonceFamily[eErr.Type]) {
 								panic(e)
 							}
 							success = false

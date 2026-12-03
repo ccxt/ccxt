@@ -19,12 +19,12 @@ func testFetchFundingRateHistoryBody(ch chan ccxt.AsyncResult[any], exchange ccx
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var fundingRatesHistory any = nil
+	var fundingRatesHistory []any = nil
 	if r.Value != nil {
 		fundingRatesHistory = ccxt.FundingRateHistoriesToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol)
-	for i := 0; i < GetArrayLength(fundingRatesHistory); i++ {
+	for i := 0; i < len(fundingRatesHistory); i++ {
 		TestFundingRateHistory(exchange, skippedProperties, method, GetValue(fundingRatesHistory, i), symbol)
 	}
 	AssertTimestampOrder(exchange, method, symbol, fundingRatesHistory)

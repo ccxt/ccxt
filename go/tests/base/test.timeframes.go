@@ -11,8 +11,8 @@ func TestRoundTimeframe() {
 	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
 	}, map[string]any{}, exchange)
-	var testDate any = exchange.Parse8601("2019-08-12 13:22:08")
-	if IsEqual(testDate, nil) {
+	var testDate *int64 = exchange.Parse8601("2019-08-12 13:22:08")
+	if testDate == nil {
 		return
 	}
 	Assert(IsEqual(exchange.RoundTimeframe("5m", testDate, ccxt.ROUND_DOWN), exchange.Parse8601("2019-08-12 13:20:00")))
@@ -24,8 +24,8 @@ func TestRoundTimeframe() {
 	Assert(IsEqual(exchange.RoundTimeframe("30m", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-12 13:30:00")))
 	Assert(IsEqual(exchange.RoundTimeframe("1h", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-12 14:00:00")))
 	Assert(IsEqual(exchange.RoundTimeframe("1d", testDate, ccxt.ROUND_UP), exchange.Parse8601("2019-08-13 00:00:00")))
-	var calendarDate any = exchange.Parse8601("2026-09-02T00:00:00Z")
-	if IsEqual(calendarDate, nil) {
+	var calendarDate *int64 = exchange.Parse8601("2026-09-02T00:00:00Z")
+	if calendarDate == nil {
 		return
 	}
 	Assert(IsEqual(exchange.RoundTimeframe("1w", calendarDate, ccxt.ROUND_DOWN), exchange.Parse8601("2026-08-31T00:00:00Z")))
@@ -38,8 +38,8 @@ func TestRoundTimeframe() {
 	Assert(IsEqual(exchange.RoundTimeframe("3M", calendarDate, ccxt.ROUND_DOWN), exchange.Parse8601("2026-07-01T00:00:00Z")))
 	Assert(IsEqual(exchange.RoundTimeframe("2w", calendarDate, ccxt.ROUND_UP), exchange.Parse8601("2026-09-14T00:00:00Z")))
 	Assert(IsEqual(exchange.RoundTimeframe("3M", calendarDate, ccxt.ROUND_UP), exchange.Parse8601("2026-10-01T00:00:00Z")))
-	var preEpochDate any = exchange.Parse8601("1960-06-15T00:00:00Z")
-	if IsEqual(preEpochDate, nil) {
+	var preEpochDate *int64 = exchange.Parse8601("1960-06-15T00:00:00Z")
+	if preEpochDate == nil {
 		return
 	}
 	Assert(IsEqual(exchange.RoundTimeframe("2w", preEpochDate, ccxt.ROUND_DOWN), exchange.Parse8601("1960-06-06T00:00:00Z")))

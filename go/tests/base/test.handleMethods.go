@@ -82,11 +82,9 @@ func HelperTestHandleTypedOptions() {
 	Assert(uta)
 	absent, params3 := exchange.HandleOptionStringAndParams(map[string]any{}, "fetchX", "absentKey", "fallback")
 	Assert((absent != nil && *absent == "fallback"))
-	fromParamsparams4Variable := ccxt.TupleSlice(exchange.HandleOptionStringAndParams(map[string]any{
+	fromParams, params4 := exchange.HandleOptionStringAndParams(map[string]any{
 		"absentKey": "p",
-	}, "fetchX", "absentKey", "fallback"))
-	var fromParams *string = SafeStringPtr(GetValue(fromParamsparams4Variable, 0))
-	params4 := GetValue(fromParamsparams4Variable, 1)
+	}, "fetchX", "absentKey", "fallback")
 	Assert((fromParams != nil && *fromParams == "p"))
 	Assert(!(InOp(params4, "absentKey")))
 	// "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws

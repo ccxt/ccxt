@@ -19,13 +19,13 @@ func testFetchOpenOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders any = nil
+	var orders []any = nil
 	if r.Value != nil {
 		orders = ccxt.OrdersToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
 	var now int64 = exchange.Milliseconds()
-	for i := 0; i < GetArrayLength(orders); i++ {
+	for i := 0; i < len(orders); i++ {
 		var order any = GetValue(orders, i)
 		TestOrder(exchange, skippedProperties, method, order, symbol, now)
 		AssertInArray(exchange, skippedProperties, method, order, "status", []any{"open"})

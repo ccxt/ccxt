@@ -26,7 +26,7 @@ func TestOrderBook(exchange ccxt.ICoreExchange, skippedProperties any, method an
 	AssertSymbol(exchange, skippedProperties, method, orderbook, "symbol", symbol)
 	var logText any = LogTemplate(exchange, method, orderbook)
 	// todo: check non-emtpy arrays for bids/asks for toptier exchanges
-	var bids any = GetValue(orderbook, "bids")
+	var bids any = exchange.SafeList(orderbook, "bids", []any{})
 	var bidsLength int = GetArrayLength(bids)
 	for i := 0; i < bidsLength; i++ {
 		var currentBidString any = DerefScalar(exchange.SafeString(GetValue(bids, i), 0))
@@ -43,7 +43,7 @@ func TestOrderBook(exchange ccxt.ICoreExchange, skippedProperties any, method an
 			AssertGreater(exchange, skippedProperties, method, GetValue(bids, i), 1, "0")
 		}
 	}
-	var asks any = GetValue(orderbook, "asks")
+	var asks any = exchange.SafeList(orderbook, "asks", []any{})
 	var asksLength int = GetArrayLength(asks)
 	for i := 0; i < asksLength; i++ {
 		var currentAskString any = DerefScalar(exchange.SafeString(GetValue(asks, i), 0))

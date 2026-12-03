@@ -19,13 +19,13 @@ func testFetchMyTradesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var trades any = nil
+	var trades []any = nil
 	if r.Value != nil {
 		trades = ccxt.TradesToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol)
 	var now int64 = exchange.Milliseconds()
-	for i := 0; i < GetArrayLength(trades); i++ {
+	for i := 0; i < len(trades); i++ {
 		TestTrade(exchange, skippedProperties, method, GetValue(trades, i), symbol, now, false)
 	}
 	AssertTimestampOrder(exchange, method, symbol, trades)

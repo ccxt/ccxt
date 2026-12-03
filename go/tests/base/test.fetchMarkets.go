@@ -19,7 +19,7 @@ func testFetchMarketsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExch
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var markets any = nil
+	var markets []any = nil
 	if r.Value != nil {
 		markets = ccxt.MarketInterfacesToList(r.Value)
 	}
@@ -38,13 +38,13 @@ func DetectMarketConflicts(exchange ccxt.ICoreExchange, marketValues any) any {
 	// detect if there are markets with different ids for the same symbol
 	var ids map[string]any = map[string]any{}
 	for i := 0; i < GetArrayLength(marketValues); i++ {
-		var market map[string]any = MapTyped(GetValue(marketValues, i))
-		var symbol any = market["symbol"]
+		var market any = exchange.SafeDict(marketValues, i, map[string]any{})
+		var symbol any = GetValue(market, "symbol")
 		if !(InOp(ids, symbol)) {
-			AddElementToObject(ids, symbol, market["id"])
+			AddElementToObject(ids, symbol, GetValue(market, "id"))
 		} else {
-			var isDifferent bool = !IsEqual(GetValue(ids, symbol), market["id"])
-			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchMarkets() has different ids for the same symbol: ", symbol), " "), GetValue(ids, symbol)), " "), market["id"]))
+			var isDifferent bool = !IsEqual(GetValue(ids, symbol), GetValue(market, "id"))
+			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchMarkets() has different ids for the same symbol: ", symbol), " "), GetValue(ids, symbol)), " "), GetValue(market, "id")))
 		}
 	}
 	return true

@@ -3506,7 +3506,7 @@ func (this *Whitebit) ParseBalance(response map[string]any) map[string]any {
 		var id string = balanceKeys[i]
 		var code *string = this.SafeCurrencyCode(&id)
 		var balance any = this.SafeValue(response, id)
-		if (balance != nil) && this.IsDictionary(balance) {
+		if dictVal, isDict := balance.(map[string]any); (balance != nil) && (isDict && dictVal != nil) {
 			var account map[string]any = this.Account()
 			account["free"] = this.SafeString2(balance, "available", "main_balance")
 			account["used"] = this.SafeString(balance, "freeze")

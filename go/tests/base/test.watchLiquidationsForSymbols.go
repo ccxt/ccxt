@@ -48,7 +48,8 @@ func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange
 						}
 						ret_ = func() any {
 							// catch block:
-							if !(IsInstance(e, NetworkError)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !(eErr != nil && ccxt.NetworkErrorFamily[eErr.Type]) {
 								panic(e)
 							}
 							now = time.Now().UnixMilli()
@@ -62,7 +63,7 @@ func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var rValueBox any = nil
+				var rValueBox []any = nil
 				if r.Value != nil {
 					rValueBox = ccxt.LiquidationsToList(r.Value)
 				}

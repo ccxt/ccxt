@@ -19,12 +19,12 @@ func testFetchMarketLeverageTiersBody(ch chan ccxt.AsyncResult[any], exchange cc
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var tiers any = nil
+	var tiers []any = nil
 	if r.Value != nil {
 		tiers = ccxt.LeverageTiersToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol)
-	for j := 0; j < GetArrayLength(tiers); j++ {
+	for j := 0; j < len(tiers); j++ {
 		TestLeverageTier(exchange, skippedProperties, method, GetValue(tiers, j))
 	}
 

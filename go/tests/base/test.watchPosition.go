@@ -29,7 +29,8 @@ func testWatchPositionBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							now = exchange.Milliseconds()
@@ -55,7 +56,8 @@ func testWatchPositionBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExc
 
 		}
 		if (success) && (!IsEqual(response, nil)) {
-			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
+			dictVal, isDict := response.(map[string]any)
+			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
 			now = exchange.Milliseconds()
 			TestPosition(exchange, skippedProperties, method, response, symbol, now)
 		}

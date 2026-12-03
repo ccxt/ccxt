@@ -979,7 +979,8 @@ func (this *Bitrue) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promisesRaw []any = []any{}
+	var spotPromises []any = []any{}
+	var contractPromises []any = []any{}
 	var types []any = nil
 	var defaultTypes []any = []any{"spot", "linear", "inverse"}
 	var fetchMarketsOptions, _ = this.Options["fetchMarkets"].(map[string]any)
@@ -998,36 +999,42 @@ func (this *Bitrue) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	for i := 0; i < len(types); i++ {
 		var marketType string = *this.SafeString(types, i, "")
 		if marketType == "spot" {
-			promisesRaw = append(promisesRaw, this.SpotV1PublicGetExchangeInfo(params))
+			spotPromises = append(spotPromises, this.SpotV1PublicGetExchangeInfo(params))
 		} else if marketType == "linear" {
-			promisesRaw = append(promisesRaw, this.FapiV1PublicGetContracts(params))
+			contractPromises = append(contractPromises, this.FapiV1PublicGetContracts(params))
 		} else if marketType == "inverse" {
-			promisesRaw = append(promisesRaw, this.DapiV1PublicGetContracts(params))
+			contractPromises = append(contractPromises, this.DapiV1PublicGetContracts(params))
 		} else {
 			panic(ExchangeError(this.Id + " fetchMarkets() this.options fetchMarkets \"" + marketType + "\" is not a supported market type"))
 		}
 	}
 
-	r := <-promiseAll(promisesRaw)
+	r := <-promiseAll(spotPromises)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promises []any = r.Value
+	var spotResponses []any = r.Value
+
+	r1 := <-promiseAll(contractPromises)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var contractResponses []any = r1.Value
 	var futureMarkets []any
-	if 1 < len(promises) {
-		futureMarkets, _ = promises[1].([]any)
+	if 0 < len(contractResponses) {
+		futureMarkets, _ = contractResponses[0].([]any)
 	}
 	if futureMarkets == nil {
 		futureMarkets = []any{}
 	}
 	var deliveryMarkets []any
-	if 2 < len(promises) {
-		deliveryMarkets, _ = promises[2].([]any)
+	if 1 < len(contractResponses) {
+		deliveryMarkets, _ = contractResponses[1].([]any)
 	}
 	if deliveryMarkets == nil {
 		deliveryMarkets = []any{}
 	}
-	var markets []any = this.ArrayConcat(this.SafeList(this.SafeDict(promises, 0), "symbols", []any{}), futureMarkets)
+	var markets []any = this.ArrayConcat(this.SafeList(this.SafeDict(spotResponses, 0), "symbols", []any{}), futureMarkets)
 	markets = this.ArrayConcat(markets, deliveryMarkets)
 	//
 	// spot
@@ -1095,9 +1102,9 @@ func (this *Bitrue) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	//
 	if *this.SafeBool(this.Options, "adjustForTimeDifference", false) {
 
-		r1 := <-this.LoadTimeDifferenceAsync()
-		if r1.Err != nil {
-			panic(r1.Err)
+		r2 := <-this.LoadTimeDifferenceAsync()
+		if r2.Err != nil {
+			panic(r2.Err)
 		}
 	}
 
@@ -1167,7 +1174,7 @@ func (this *Bitrue) ParseMarket(market any) map[string]any {
 		minCost = this.SafeNumber(market, "minOrderMoney")
 	}
 	var isSpot bool = (typeVar == "spot")
-	var literal99741 map[string]any = map[string]any{
+	var literal99941 map[string]any = map[string]any{
 		"id":             id,
 		"lowercaseId":    lowercaseId,
 		"symbol":         symbol,
@@ -1218,12 +1225,12 @@ func (this *Bitrue) ParseMarket(market any) map[string]any {
 		"info":    market,
 	}
 	if settle != nil {
-		literal99741["settle"] = *settle
+		literal99941["settle"] = *settle
 	}
 	if settleId != nil {
-		literal99741["settleId"] = *settleId
+		literal99941["settleId"] = *settleId
 	}
-	return this.SafeMarketStructure(literal99741)
+	return this.SafeMarketStructure(literal99941)
 }
 func (this *Bitrue) ParseBalance(response any) map[string]any {
 	//
@@ -1514,7 +1521,7 @@ func (this *Bitrue) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 	} else {
 		percentage = this.SafeString(ticker, "priceChangePercent")
 	}
-	var literal134632 map[string]any = map[string]any{
+	var literal134832 map[string]any = map[string]any{
 		"symbol":        symbol,
 		"timestamp":     timestamp,
 		"datetime":      this.Iso8601(timestamp),
@@ -1537,9 +1544,9 @@ func (this *Bitrue) ParseTicker(ticker map[string]any, optionalArgs ...any) Tick
 		"info":          ticker,
 	}
 	if percentage != nil {
-		literal134632["percentage"] = *percentage
+		literal134832["percentage"] = *percentage
 	}
-	return this.SafeTicker(literal134632, market)
+	return this.SafeTicker(literal134832, market)
 }
 
 /**
@@ -3781,7 +3788,7 @@ func (this *Bitrue) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		toAccount = this.SafeString(accountSplit, 1)
 	}
 	var timestamp *int64 = this.SafeInteger(transfer, "ctime")
-	var literal305715 map[string]any = map[string]any{
+	var literal305915 map[string]any = map[string]any{
 		"info":        transfer,
 		"id":          nil,
 		"timestamp":   timestamp,
@@ -3793,12 +3800,12 @@ func (this *Bitrue) ParseTransfer(transfer map[string]any, optionalArgs ...any) 
 		"status":      "ok",
 	}
 	if fromAccount != nil {
-		literal305715["fromAccount"] = *fromAccount
+		literal305915["fromAccount"] = *fromAccount
 	}
 	if toAccount != nil {
-		literal305715["toAccount"] = *toAccount
+		literal305915["toAccount"] = *toAccount
 	}
-	return TransferEntryFromMap(literal305715)
+	return TransferEntryFromMap(literal305915)
 }
 
 /**

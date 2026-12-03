@@ -35,7 +35,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	var method string = "unWatchPositions"
 	exchange.SetSandboxMode(true)
 	// First, we need to subscribe to positions to test the unsubscribe functionality
-	var positionsSubscription any = nil
+	var positionsSubscription []any = nil
 
 	{
 		func() (ret_ any) {
@@ -46,7 +46,8 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
 
@@ -91,7 +92,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify that we have a subscription
-	Assert(IsArray(positionsSubscription), exchange.GetId()+" "+method+" requires a valid positions subscription to test unsubscribe")
+	Assert((positionsSubscription != nil), exchange.GetId()+" "+method+" requires a valid positions subscription to test unsubscribe")
 	// Assert unWatchPositions for one symbol is not supported
 	var errorResponse any = nil
 
@@ -136,7 +137,8 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
 						panic(e)
@@ -161,7 +163,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 	// Verify the response for unwatching all positions
 	Assert(!IsEqual(responseAll, nil), exchange.GetId()+" "+method+" must return a response when unwatching all positions, returned "+exchange.Json(responseAll))
 	// Test that we can resubscribe after unwatching (to ensure cleanup was proper)
-	var resubscribeResponse any = nil
+	var resubscribeResponse []any = nil
 
 	{
 		func() (ret_ any) {
@@ -172,7 +174,8 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 					}
 					ret_ = func() any {
 						// catch block:
-						if !EvalTruthy(IsTemporaryFailure(e)) {
+						eErr, _ := e.(*ccxt.Error)
+						if !IsTemporaryFailure(eErr) {
 							panic(e)
 						}
 						panic(Error(exchange.GetId() + " " + method + " failed to resubscribe after unwatch, indicating potential cleanup issues"))
@@ -210,7 +213,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify resubscription works
-	Assert(IsArray(resubscribeResponse), exchange.GetId()+" "+method+" must allow resubscription after unwatch, returned "+exchange.Json(resubscribeResponse))
+	Assert((resubscribeResponse != nil), exchange.GetId()+" "+method+" must allow resubscription after unwatch, returned "+exchange.Json(resubscribeResponse))
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil

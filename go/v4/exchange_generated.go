@@ -417,7 +417,7 @@ func (this *BaseExchange) SafeDictN(dictionaryOrList any, keys any, optionalArgs
 	defaultValue := GetArg(optionalArgs, 0, nil)
 	_ = defaultValue
 	var value any = this.SafeValueN(dictionaryOrList, keys, defaultValue)
-	if this.IsDictionary(value) {
+	if dictVal, isDict := value.(map[string]any); isDict && dictVal != nil {
 		return value
 	}
 	return defaultValue
@@ -432,7 +432,7 @@ func (this *BaseExchange) SafeDict(dictionaryOrList any, key any, optionalArgs .
 	defaultValue := GetArg(optionalArgs, 0, nil)
 	_ = defaultValue
 	var value any = this.SafeValue(dictionaryOrList, key, defaultValue)
-	if this.IsDictionary(value) {
+	if dictVal, isDict := value.(map[string]any); isDict && dictVal != nil {
 		return value
 	}
 	return defaultValue
@@ -447,11 +447,11 @@ func (this *BaseExchange) SafeDict2(dictionaryOrList any, key1 any, key2 any, op
 	defaultValue := GetArg(optionalArgs, 0, nil)
 	_ = defaultValue
 	var value any = this.SafeValue(dictionaryOrList, key1)
-	if this.IsDictionary(value) {
+	if dictVal, isDict := value.(map[string]any); isDict && dictVal != nil {
 		return value
 	}
 	var value2 any = this.SafeValue(dictionaryOrList, key2)
-	if this.IsDictionary(value2) {
+	if dictVal2, isDict2 := value2.(map[string]any); isDict2 && dictVal2 != nil {
 		return value2
 	}
 	return defaultValue

@@ -5312,7 +5312,7 @@ func (this *Pacifica) CalculateRateLimiterCost(api []string, method string, path
 	return costNumber
 }
 func (this *Pacifica) SortJsonKeys(value any) any {
-	if this.IsDictionary(value) {
+	if dictVal, isDict := value.(map[string]any); isDict && dictVal != nil {
 		var result map[string]any = map[string]any{}
 		var valueCopy map[string]any = this.Extend(map[string]any{}, value)
 		var keys []string = nil

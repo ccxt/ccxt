@@ -32,7 +32,8 @@ func testWatchTickerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 						}
 						ret_ = func() any {
 							// catch block:
-							if !EvalTruthy(IsTemporaryFailure(e)) {
+							eErr, _ := e.(*ccxt.Error)
+							if !IsTemporaryFailure(eErr) {
 								panic(e)
 							}
 							success = false
@@ -57,7 +58,8 @@ func testWatchTickerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 		now = exchange.Milliseconds()
 		if (success) && (!IsEqual(response, nil)) {
-			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
+			dictVal, isDict := response.(map[string]any)
+			Assert((isDict && dictVal != nil), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
 			TestTicker(exchange, skippedProperties, method, response, symbol)
 			if (now - startTime) > int64(maxIdleTime) {
 				idle = true

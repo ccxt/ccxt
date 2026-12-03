@@ -32,7 +32,7 @@ func testFetchLeverageTiersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 	var tierKeys []string = ObjectKeys(tiers)
 	AssertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol)
 	for i := 0; i < len(tierKeys); i++ {
-		var tiersForSymbol any = GetValue(tiers, tierKeys[i])
+		var tiersForSymbol any = exchange.SafeList(tiers, tierKeys[i], []any{})
 		AssertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol)
 		for j := 0; j < GetArrayLength(tiersForSymbol); j++ {
 			TestLeverageTier(exchange, skippedProperties, method, GetValue(tiersForSymbol, j))

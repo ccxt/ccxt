@@ -19,12 +19,12 @@ func testFetchTransfersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var transfers any = nil
+	var transfers []any = nil
 	if r.Value != nil {
 		transfers = ccxt.TransferEntriesToList(r.Value)
 	}
 	AssertNonEmtpyArray(exchange, skippedProperties, method, transfers, code)
-	for i := 0; i < GetArrayLength(transfers); i++ {
+	for i := 0; i < len(transfers); i++ {
 		TestTransfer(exchange, skippedProperties, method, GetValue(transfers, i), code)
 	}
 	AssertTimestampOrder(exchange, method, code, transfers)
