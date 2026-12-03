@@ -64,8 +64,9 @@ func (this *Gate) DescribeData() map[string]any {
 			"watchMyLiquidations":             true,
 			"watchMyLiquidationsForSymbols":   true,
 			"watchPositions":                  true,
-			"unWatchTicker":                   false,
-			"unWatchTickers":                  false,
+			"unWatchTicker":                   true,
+			"unWatchTickers":                  true,
+			"unWatchBidsAsks":                 true,
 			"unWatchOHLCV":                    true,
 			"unWatchOHLCVForSymbols":          false,
 			"unWatchOrderBook":                true,
@@ -564,11 +565,11 @@ func (this *Gate) fetchOpenOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes37215 []any = ccxt.OrdersToList(r.Value)
-	if retRes37215 == nil {
+	var retRes37315 []any = ccxt.OrdersToList(r.Value)
+	if retRes37315 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes37215)}
+		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes37315)}
 	}
 	return nil
 }
@@ -605,11 +606,11 @@ func (this *Gate) fetchClosedOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes38715 []any = ccxt.OrdersToList(r.Value)
-	if retRes38715 == nil {
+	var retRes38815 []any = ccxt.OrdersToList(r.Value)
+	if retRes38815 == nil {
 		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: nil}
 	} else {
-		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes38715)}
+		ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(retRes38815)}
 	}
 	return nil
 }
@@ -1178,6 +1179,83 @@ func (this *Gate) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: r.Value}
 	return nil
 }
+
+/**
+ * @method
+ * @name gate#unWatchTicker
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+ * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+ * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+ * @description unWatches a price ticker
+ * @param {string} symbol unified symbol of the market to unwatch the ticker for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchTickerAsync(symbol string, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickerBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Gate) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.UnWatchTickersAsync([]any{symbol}, params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name gate#unWatchTickers
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+ * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+ * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+ * @description unWatches the price tickers of a list of markets
+ * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchTickersAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchTickersBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Gate) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	symbols := ccxt.GetArg(optionalArgs, 0, nil)
+	_ = symbols
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+
+	r := <-this.UnSubscribeTickersAndBidsAsksAsync(symbols, "watchTickers", "ticker", "ticker", this.Extend(map[string]any{
+		"method": "tickers",
+	}, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	retRes84215 := r.Value
+	var resolved bool
+	switch resolvedBox := retRes84215.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
+	return nil
+}
 func (this *Gate) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
 	//
 	//    {
@@ -1231,6 +1309,52 @@ func (this *Gate) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		panic(r.Err)
 	}
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: r.Value}
+	return nil
+}
+
+/**
+ * @method
+ * @name gate#unWatchBidsAsks
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+ * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+ * @description unWatches best bid & ask for symbols
+ * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchBidsAsksAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+	ch := make(chan ccxt.AsyncResult[bool], 1)
+	go this.unWatchBidsAsksBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Gate) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	symbols := ccxt.GetArg(optionalArgs, 0, nil)
+	_ = symbols
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+
+	r := <-this.UnSubscribeTickersAndBidsAsksAsync(symbols, "watchBidsAsks", "bidask", "bidsasks", this.Extend(map[string]any{
+		"method": "book_ticker",
+	}, params))
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	retRes89315 := r.Value
+	var resolved bool
+	switch resolvedBox := retRes89315.(type) {
+	case bool:
+		resolved = resolvedBox
+	case []any:
+		resolved = len(resolvedBox) > 0
+	case map[string]any:
+		resolved = true
+	case nil:
+	default:
+		panic(ccxt.ExchangeError("resolved value is not bool"))
+	}
+	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
 func (this *Gate) HandleBidAsk(client ccxt.ClientInterface, message map[string]any) {
@@ -1320,6 +1444,59 @@ func (this *Gate) subscribeWatchTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsNormalized)}
 	return nil
 }
+
+/**
+ * @ignore
+ * @method
+ * @name gate#unSubscribeTickersAndBidsAsks
+ * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+ * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+ * @param {string} callerMethodName the watch method whose options hold the channel name
+ * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+ * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnSubscribeTickersAndBidsAsksAsync(symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go this.unSubscribeTickersAndBidsAsksBody(ch, symbols, callerMethodName, prefix, topic, optionalArgs...)
+	return ch
+}
+func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[any], symbols any, callerMethodName string, prefix string, topic string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if this.Markets == nil {
+
+		r := <-this.LoadMarketsAsync()
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var market map[string]any = this.Market(&symbolsNormalized[0])
+	var messageType string = this.GetTypeByMarket(market)
+	var marketIds []string = this.MarketIds(symbolsNormalized)
+	channelName, paramsMethod := this.HandleOptionStringAndParams(params, callerMethodName, "method", "")
+	var url string = this.GetUrlByMarket(market)
+	var channel string = messageType + "." + *channelName
+	var subMessageHashes []string = []string{}
+	var messageHashes []string = []string{}
+	for i := 0; i < len(symbolsNormalized); i++ {
+		var symbol string = symbolsNormalized[i]
+		subMessageHashes = append(subMessageHashes, prefix+":"+symbol)
+		messageHashes = append(messageHashes, "unsubscribe:"+prefix+":"+symbol)
+	}
+
+	r1 := <-this.UnSubscribePublicMultipleAsync(&url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
+	return nil
+}
 func (this *Gate) HandleTickerAndBidAsk(objectName string, client ccxt.ClientInterface, message map[string]any) {
 	var channel *string = this.SafeString(message, "channel")
 	var parts []string = strings.Split(*channel, ".")
@@ -1345,11 +1522,11 @@ func (this *Gate) HandleTickerAndBidAsk(objectName string, client ccxt.ClientInt
 	for i := 0; i < len(results); i++ {
 		var marketId *string = this.SafeString(results[i], "s")
 		var market map[string]any = this.SafeMarket(marketId, nil, "_", marketType)
-		resultsDict93249, _ := results[i].(map[string]any)
-		if resultsDict93249 == nil {
-			resultsDict93249 = map[string]any{}
+		resultsDict101149, _ := results[i].(map[string]any)
+		if resultsDict101149 == nil {
+			resultsDict101149 = map[string]any{}
 		}
-		var parsedItem map[string]any = ccxt.TickerToMap(this.ParseTicker(resultsDict93249, market))
+		var parsedItem map[string]any = ccxt.TickerToMap(this.ParseTicker(resultsDict101149, market))
 		var symbol *string = nil
 		if s, ok := parsedItem["symbol"].(string); ok {
 			symbol = &s
@@ -1446,11 +1623,11 @@ func (this *Gate) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
-	var symbolsNormalizedElem98636 *string = nil
+	var symbolsNormalizedElem106536 *string = nil
 	if 0 >= 0 && 0 < len(symbolsNormalized) {
-		symbolsNormalizedElem98636 = &symbolsNormalized[0]
+		symbolsNormalizedElem106536 = &symbolsNormalized[0]
 	}
-	var market map[string]any = this.Market(symbolsNormalizedElem98636)
+	var market map[string]any = this.Market(symbolsNormalizedElem106536)
 	var messageType string = this.GetTypeByMarket(market)
 	var channel string = messageType + ".trades"
 	var messageHashes []string = []string{}
@@ -1509,11 +1686,11 @@ func (this *Gate) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
-	var symbolsNormalizedElem101936 *string = nil
+	var symbolsNormalizedElem109836 *string = nil
 	if 0 >= 0 && 0 < len(symbolsNormalized) {
-		symbolsNormalizedElem101936 = &symbolsNormalized[0]
+		symbolsNormalizedElem109836 = &symbolsNormalized[0]
 	}
-	var market map[string]any = this.Market(symbolsNormalizedElem101936)
+	var market map[string]any = this.Market(symbolsNormalizedElem109836)
 	var messageType string = this.GetTypeByMarket(market)
 	var channel string = messageType + ".trades"
 	var subMessageHashes []string = []string{}
@@ -3949,6 +4126,56 @@ func (this *Gate) WatchTickers(options ...ccxt.WatchTickersOptions) (ccxt.Ticker
 
 /**
  * @method
+ * @name gate#unWatchTicker
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+ * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+ * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+ * @description unWatches a price ticker
+ * @param {string} symbol unified symbol of the market to unwatch the ticker for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchTicker(symbol string, options ...ccxt.UnWatchTickerOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickerOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickerAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
+ * @name gate#unWatchTickers
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+ * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+ * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+ * @description unWatches the price tickers of a list of markets
+ * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchTickers(options ...ccxt.UnWatchTickersOptions) (any, error) {
+
+	opts := ccxt.UnWatchTickersOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchTickersAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
+}
+
+/**
+ * @method
  * @name gate#watchBidsAsks
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
  * @see https://www.gate.io/docs/developers/apiv4/ws/en/#order-book-channel
@@ -3971,6 +4198,30 @@ func (this *Gate) WatchBidsAsks(options ...ccxt.WatchBidsAsksOptions) (ccxt.Tick
 	}
 	var res ccxt.Tickers = ccxt.Tickers{Tickers: r.Value}
 	return res, nil
+}
+
+/**
+ * @method
+ * @name gate#unWatchBidsAsks
+ * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+ * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+ * @description unWatches best bid & ask for symbols
+ * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {any} status of the unwatch request
+ */
+func (this *Gate) UnWatchBidsAsks(options ...ccxt.UnWatchBidsAsksOptions) (any, error) {
+
+	opts := ccxt.UnWatchBidsAsksOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.UnWatchBidsAsksAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return nil, r.Err
+	}
+	return r.Value, nil
 }
 
 /**

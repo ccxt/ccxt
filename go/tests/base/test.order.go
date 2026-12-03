@@ -59,9 +59,10 @@ func TestOrder(exchange ccxt.ICoreExchange, skippedProperties any, method any, e
 			"datetime":  true,
 			"side":      true,
 		})
-		if GetValue(entry, "trades") != nil {
-			for i := 0; i < GetArrayLength(GetValue(entry, "trades")); i++ {
-				TestTrade(exchange, skippedNew, method, GetValue(GetValue(entry, "trades"), i), symbol, now, false)
+		var trades any = exchange.SafeList(entry, "trades")
+		if !IsEqual(trades, nil) {
+			for i := 0; i < GetArrayLength(trades); i++ {
+				TestTrade(exchange, skippedNew, method, GetValue(trades, i), symbol, now, false)
 			}
 		}
 	}

@@ -3691,7 +3691,7 @@ func (this *Extended) CreateOrderSettlementData(isBuy bool, amountString *string
 		"salt":               nonce,
 	}
 	var msgHash string = this.GetExtendedOrderMsgHash(settlement)
-	var sig any = JsonParse(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
 	var r string = this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0"))
 	var s string = this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0"))
 	settlement["r"] = r
@@ -3725,7 +3725,7 @@ func (this *Extended) CreateWithdrawalSettlementData(address string, amountStrin
 		"salt": nonce,
 	}
 	var msgHash string = this.GetExtendedWithdrawalMsgHash(settlement, *starkKey)
-	var sig any = JsonParse(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
 	settlement["signature"] = map[string]any{
 		"r": this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0")),
 		"s": this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0")),
@@ -3758,7 +3758,7 @@ func (this *Extended) CreateTransferSettlementData(amountString *string, currenc
 		"senderPublicKey":     fromL2Key,
 	}
 	var msgHash string = this.GetExtendedTransferMsgHash(settlement)
-	var sig any = JsonParse(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
+	var sig any = this.ParseJson(this.ExtendedStarknetSign(msgHash, this.PrivateKey))
 	settlement["signature"] = map[string]any{
 		"r": this.GetExtendedSignatureHex(*this.SafeString(sig, 0, "0")),
 		"s": this.GetExtendedSignatureHex(*this.SafeString(sig, 1, "0")),

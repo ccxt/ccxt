@@ -44,7 +44,7 @@ func DetectMarketConflicts(exchange ccxt.ICoreExchange, marketValues any) any {
 			AddElementToObject(ids, symbol, market["id"])
 		} else {
 			var isDifferent bool = !IsEqual(GetValue(ids, symbol), market["id"])
-			Assert(!isDifferent, Add(Add(Add(Add(Add(Add(exchange.GetId(), " fetchMarkets() has different ids for the same symbol: "), symbol), " "), GetValue(ids, symbol)), " "), market["id"]))
+			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchMarkets() has different ids for the same symbol: ", symbol), " "), GetValue(ids, symbol)), " "), market["id"]))
 		}
 	}
 	return true

@@ -91,7 +91,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify that we have a subscription
-	Assert(IsArray(positionsSubscription), Add(Add(Add(exchange.GetId(), " "), method), " requires a valid positions subscription to test unsubscribe"))
+	Assert(IsArray(positionsSubscription), exchange.GetId()+" "+method+" requires a valid positions subscription to test unsubscribe")
 	// Assert unWatchPositions for one symbol is not supported
 	var errorResponse any = nil
 
@@ -123,7 +123,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 		}
 
 	}
-	Assert(!IsEqual(errorResponse, nil), Add(Add(Add(Add(exchange.GetId(), " "), method), " must throw an error when unwatching a specific symbol, returned "), exchange.Json(errorResponse)))
+	Assert(!IsEqual(errorResponse, nil), exchange.GetId()+" "+method+" must throw an error when unwatching a specific symbol, returned "+exchange.Json(errorResponse))
 	// Test unwatching all positions (without specific symbols)
 	var responseAll any = nil
 
@@ -159,7 +159,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify the response for unwatching all positions
-	Assert(!IsEqual(responseAll, nil), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return a response when unwatching all positions, returned "), exchange.Json(responseAll)))
+	Assert(!IsEqual(responseAll, nil), exchange.GetId()+" "+method+" must return a response when unwatching all positions, returned "+exchange.Json(responseAll))
 	// Test that we can resubscribe after unwatching (to ensure cleanup was proper)
 	var resubscribeResponse any = nil
 
@@ -175,7 +175,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 						if !EvalTruthy(IsTemporaryFailure(e)) {
 							panic(e)
 						}
-						panic(Error(Add(Add(Add(exchange.GetId(), " "), method), " failed to resubscribe after unwatch, indicating potential cleanup issues")))
+						panic(Error(exchange.GetId() + " " + method + " failed to resubscribe after unwatch, indicating potential cleanup issues"))
 
 					}()
 				}
@@ -210,7 +210,7 @@ func testUnWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICore
 
 	}
 	// Verify resubscription works
-	Assert(IsArray(resubscribeResponse), Add(Add(Add(Add(exchange.GetId(), " "), method), " must allow resubscription after unwatch, returned "), exchange.Json(resubscribeResponse)))
+	Assert(IsArray(resubscribeResponse), exchange.GetId()+" "+method+" must allow resubscription after unwatch, returned "+exchange.Json(resubscribeResponse))
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil

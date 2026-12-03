@@ -2437,15 +2437,15 @@ func (this *Okx) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr155826 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             *base + "-" + quote + "-" + *expiry + "-" + strike + "-" + optionType,
 		"symbol":         *base + "/" + quote + ":" + *base + "-" + *expiry + "-" + strike + "-" + optionType,
-		"base":           base,
+		"base":           nil,
 		"quote":          quote,
-		"settle":         base,
-		"baseId":         base,
+		"settle":         nil,
+		"baseId":         nil,
 		"quoteId":        quote,
-		"settleId":       base,
+		"settleId":       nil,
 		"active":         false,
 		"type":           "option",
 		"linear":         nil,
@@ -2456,11 +2456,11 @@ func (this *Okx) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"option":         true,
 		"margin":         false,
 		"contract":       true,
-		"contractSize":   this.ParseNumber("1"),
-		"expiry":         timestamp,
-		"expiryDatetime": datetime,
+		"contractSize":   nil,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr155826,
-		"strike":         this.ParseNumber(strike),
+		"strike":         nil,
 		"precision": map[string]any{
 			"amount": nil,
 			"price":  nil,
@@ -2481,6 +2481,31 @@ func (this *Okx) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if base != nil {
+		expiredMarket["base"] = *base
+	}
+	if base != nil {
+		expiredMarket["settle"] = *base
+	}
+	if base != nil {
+		expiredMarket["baseId"] = *base
+	}
+	if base != nil {
+		expiredMarket["settleId"] = *base
+	}
+	if ptrVal := this.ParseNumber("1"); ptrVal != nil {
+		expiredMarket["contractSize"] = *ptrVal
+	}
+	if timestamp != nil {
+		expiredMarket["expiry"] = *timestamp
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if ptrVal := this.ParseNumber(strike); ptrVal != nil {
+		expiredMarket["strike"] = *ptrVal
+	}
+	return expiredMarket
 }
 func (this *Okx) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2509,7 +2534,7 @@ func (this *Okx) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if isOption && (marketId != nil) && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }

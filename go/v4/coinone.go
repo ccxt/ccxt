@@ -1844,7 +1844,7 @@ func (this *Coinone) HandleErrors(code int64, reason string, url string, method 
 	var errorCode *string = this.SafeString(response, "error_code")
 	if (errorCode != nil) && (errorCode == nil || *errorCode != "0") {
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions, errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

@@ -15,10 +15,10 @@ func HelperTestInitThrottler() {
 	// todo: assert (exchange.MAX_VALUE !== undefined);
 	var tokenBucket any = ExchangeProp(exchange, "tokenBucket") // trick for uncamelcase transpilation
 	Assert(!IsEqual(tokenBucket, nil))
-	var rateLimit any = ExchangeProp(exchange, "rateLimit")
+	var rateLimit float64 = exchange.RateLimit
 	Assert(IsEqual(rateLimit, 10.8))
 	Assert(IsEqual(GetValue(tokenBucket, "delay"), 0.001))
-	Assert(IsEqual(GetValue(tokenBucket, "refillRate"), Divide(1, rateLimit)))
+	Assert(IsEqual(GetValue(tokenBucket, "refillRate"), 1/rateLimit))
 	// fix decimal/integer issues across langs
 	Assert(exchange.InArray(GetValue(tokenBucket, "capacity"), []any{1, 1}))
 	var cost any = exchange.ParseToNumeric(exchange.SafeString2(tokenBucket, "cost", "defaultCost")) // python sync, todo fix

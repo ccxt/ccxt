@@ -57,7 +57,7 @@ func testWatchTickerBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 		now = exchange.Milliseconds()
 		if (success) && (!IsEqual(response, nil)) {
-			Assert(exchange.IsDictionary(response), Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), method), " "), symbol), " must return a dictionary. "), exchange.Json(response)))
+			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+symbol+" must return a dictionary. "+exchange.Json(response))
 			TestTicker(exchange, skippedProperties, method, response, symbol)
 			if (now - startTime) > int64(maxIdleTime) {
 				idle = true

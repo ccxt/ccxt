@@ -91,7 +91,7 @@ func testWatchTickersHelperBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICo
 			return nil
 		}
 		if success {
-			Assert(exchange.IsDictionary(response), Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), method), " "), exchange.Json(argSymbols)), " must return a dictionary. "), exchange.Json(response)))
+			Assert(exchange.IsDictionary(response), exchange.GetId()+" "+method+" "+exchange.Json(argSymbols)+" must return a dictionary. "+exchange.Json(response))
 			var values []any = ObjectValues(response)
 			var checkedSymbol any = nil
 			if (argSymbols != nil) && (GetArrayLength(argSymbols) == 1) {

@@ -23,7 +23,7 @@ func testFetchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 	if r.Value != nil {
 		orders = ccxt.OrdersToList(r.Value)
 	}
-	Assert(IsArray(orders), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return an array, returned "), exchange.Json(orders)))
+	Assert(IsArray(orders), exchange.GetId()+" "+method+" must return an array, returned "+exchange.Json(orders))
 	AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol)
 	var now int64 = exchange.Milliseconds()
 	for i := 0; i < GetArrayLength(orders); i++ {

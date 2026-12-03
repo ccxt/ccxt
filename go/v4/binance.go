@@ -4321,12 +4321,12 @@ func (this *Binance) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr287226 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             *base + "-" + *expiry + "-" + strikeAsString + "-" + optionType,
 		"symbol":         *base + "/" + settle + ":" + settle + "-" + *expiry + "-" + strikeAsString + "-" + optionType,
-		"base":           base,
+		"base":           nil,
 		"quote":          settle,
-		"baseId":         base,
+		"baseId":         nil,
 		"quoteId":        settle,
 		"active":         nil,
 		"type":           "option",
@@ -4339,10 +4339,10 @@ func (this *Binance) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"margin":         false,
 		"contract":       true,
 		"contractSize":   nil,
-		"expiry":         timestamp,
-		"expiryDatetime": datetime,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr287226,
-		"strike":         strike,
+		"strike":         nil,
 		"settle":         settle,
 		"settleId":       settle,
 		"precision": map[string]any{
@@ -4365,6 +4365,22 @@ func (this *Binance) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if base != nil {
+		expiredMarket["base"] = *base
+	}
+	if base != nil {
+		expiredMarket["baseId"] = *base
+	}
+	if timestamp != nil {
+		expiredMarket["expiry"] = *timestamp
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if strike != nil {
+		expiredMarket["strike"] = *strike
+	}
+	return expiredMarket
 }
 func (this *Binance) Market(symbol *string) map[string]any {
 	if symbol == nil {
@@ -4382,7 +4398,7 @@ func (this *Binance) Market(symbol *string) map[string]any {
 	var isLegacyLinear bool = isLegacy && !isLegacyInverse
 	if symbol != nil {
 		if _, ok := this.Markets[*symbol]; ok {
-			var market any = this.Markets[*symbol]
+			var market, _ = this.Markets[*symbol].(map[string]any)
 			// begin diff
 			if isLegacy && (*this.SafeBool(market, "spot", false)) {
 				var settle *string = this.SafeString(market, "base", "")
@@ -4391,10 +4407,11 @@ func (this *Binance) Market(symbol *string) map[string]any {
 				}
 				var legacySymbol string = *this.SafeString(market, "symbol", "") + ":" + *settle
 				if _, ok := this.Markets[legacySymbol]; (this.Markets != nil) && ok {
-					return MarketTyped(this.Markets[legacySymbol])
+					var foundMarket, _ = this.Markets[legacySymbol].(map[string]any)
+					return foundMarket
 				}
 			} else {
-				return MarketTyped(market)
+				return market
 			}
 		} else if _, ok := this.Markets_by_id[*symbol]; ok {
 			var markets, _ = this.Markets_by_id[*symbol].([]any)
@@ -4412,15 +4429,16 @@ func (this *Binance) Market(symbol *string) map[string]any {
 			}
 			// end diff
 			for i := 0; i < len(markets); i++ {
-				var market any = markets[i]
+				var market, _ = markets[i].(map[string]any)
 				if *this.SafeBool(market, defaultType, false) {
-					return MarketTyped(market)
+					return market
 				}
 			}
 			if 0 >= 0 && 0 < len(markets) {
-				return MarketTyped(markets[0])
+				var firstMarket, _ = markets[0].(map[string]any)
+				return firstMarket
 			}
-			return MarketTyped(nil)
+			return nil
 		} else if (strings.Index(*symbol, "/") > -1) && (strings.Index(*symbol, ":") < 0) {
 			if isLegacy {
 				// support legacy symbols
@@ -4437,11 +4455,12 @@ func (this *Binance) Market(symbol *string) map[string]any {
 				}
 				var futuresSymbol string = *symbol + ":" + *settle
 				if _, ok := this.Markets[futuresSymbol]; (this.Markets != nil) && ok {
-					return MarketTyped(this.Markets[futuresSymbol])
+					var foundMarket, _ = this.Markets[futuresSymbol].(map[string]any)
+					return foundMarket
 				}
 			}
 		} else if (strings.Index(*symbol, "-C") > -1) || (strings.Index(*symbol, "-P") > -1) {
-			return MarketTyped(this.CreateExpiredOptionMarket(*symbol))
+			return this.CreateExpiredOptionMarket(*symbol)
 		}
 	}
 	panic(BadSymbol(this.Id + " does not have market symbol " + *symbol))
@@ -4462,7 +4481,7 @@ func (this *Binance) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }
@@ -17693,7 +17712,7 @@ func (this *Binance) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersResolved,
 	}
 }
-func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) map[string]any {
+func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) map[string]func(...any) error {
 	// the only callers pass handleErrors' url, which is a non-nullable string everywhere
 	var marketType *string = nil
 	var hostname string = "binance.com"
@@ -17717,16 +17736,14 @@ func (this *Binance) GetExceptionsByUrl(url string, exactOrBroad string) map[str
 		marketType = &marketTypeStr5
 	}
 	if marketType != nil {
-		var exceptionsForMarketType map[string]any
-		if marketType != nil {
-			exceptionsForMarketType, _ = this.Exceptions[*marketType].(map[string]any)
-		}
-		if res, ok := exceptionsForMarketType[exactOrBroad].(map[string]any); ok {
+		var exceptionsForMarketType map[string]map[string]func(...any) error = this.ExceptionsBySection[*marketType]
+		var res map[string]func(...any) error = exceptionsForMarketType[exactOrBroad]
+		if res != nil {
 			return res
 		}
-		return map[string]any{}
+		return map[string]func(...any) error{}
 	}
-	return map[string]any{}
+	return map[string]func(...any) error{}
 }
 func (this *Binance) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if (code == 418) || (code == 429) {
@@ -17801,7 +17818,7 @@ func (this *Binance) HandleErrors(code int64, reason string, url string, method 
 						}
 					}()
 					// try block:
-					responseParsed = JsonParse(messageNew)
+					responseParsed = this.ParseJson(messageNew)
 					return nil
 				}(this)
 

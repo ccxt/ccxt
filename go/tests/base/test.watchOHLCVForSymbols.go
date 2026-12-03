@@ -17,7 +17,7 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 15000
 	var timeframeKeys []string = ObjectKeys(exchange.GetTimeframes())
-	Assert((len(timeframeKeys) > 0), Add(Add(Add(exchange.GetId(), " "), method), " - no timeframes found"))
+	Assert((len(timeframeKeys) > 0), exchange.GetId()+" "+method+" - no timeframes found")
 	// prefer 1m timeframe if available, otherwise return the first one
 	var chosenTimeframeKey any = "1m"
 	if !EvalTruthy(exchange.InArray(chosenTimeframeKey, timeframeKeys)) {
@@ -68,7 +68,7 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 				response = (UnWrapType(rValueBox))
 				PanicOnError(response)
 				if IsEqual(response, nil) {
-					panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
 				return nil
 			}()
@@ -76,11 +76,12 @@ func testWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.I
 		}
 		now = exchange.Milliseconds()
 		if (success) && (!IsEqual(response, nil)) {
-			var AssertionMessage any = Add(Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), method), " "), symbol), " "), chosenTimeframeKey), " | "), exchange.Json(response))
+			var AssertionMessage any = Add(Add(Add(exchange.GetId()+" "+method+" "+symbol+" ", chosenTimeframeKey), " | "), exchange.Json(response))
 			Assert(exchange.IsDictionary(response), Add("Response must be a dictionary. ", AssertionMessage))
 			Assert(InOp(response, symbol), Add("Response should contain the symbol as key. ", AssertionMessage))
-			var symbolObj any = GetValue(response, symbol)
-			Assert(exchange.IsDictionary(symbolObj), Add("Response.Symbol should be a dictionary. ", AssertionMessage))
+			var symbolObjRaw any = GetValue(response, symbol)
+			Assert(exchange.IsDictionary(symbolObjRaw), Add("Response.Symbol should be a dictionary. ", AssertionMessage))
+			var symbolObj map[string]any = exchange.Extend(symbolObjRaw, map[string]any{})
 			Assert(InOp(symbolObj, chosenTimeframeKey), Add("Response.symbol should contain the timeframe key. ", AssertionMessage))
 			var ohlcvs any = GetValue(symbolObj, chosenTimeframeKey)
 			Assert(IsArray(ohlcvs), Add("Response.symbol.timeframe should be an array. ", AssertionMessage))

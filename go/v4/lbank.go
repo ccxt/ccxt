@@ -4402,7 +4402,7 @@ func (this *Lbank) HandleErrors(code int64, reason string, url string, method st
 			"10701": "invalid asset code",
 			"10702": "not allowed deposit",
 		}, errorCode, this.Json(response))
-		this.ThrowExactlyMatchedException(map[string]any{
+		this.ThrowExactlyMatchedException(map[string]func(...any) error{
 			"10001": BadRequest,
 			"10002": AuthenticationError,
 			"10003": BadRequest,

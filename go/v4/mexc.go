@@ -81,7 +81,7 @@ func (this *Mexc) Describe() map[string]any {
 			"fetchFundingIntervals":          false,
 			"fetchFundingRate":               true,
 			"fetchFundingRateHistory":        true,
-			"fetchFundingRates":              false,
+			"fetchFundingRates":              true,
 			"fetchIndexOHLCV":                true,
 			"fetchIsolatedBorrowRate":        false,
 			"fetchIsolatedBorrowRates":       false,
@@ -503,6 +503,9 @@ func (this *Mexc) Describe() map[string]any {
 							"cost": 2,
 						},
 						"fair_price/{symbol}": map[string]any{
+							"cost": 2,
+						},
+						"funding_rate": map[string]any{
 							"cost": 2,
 						},
 						"funding_rate/{symbol}": map[string]any{
@@ -1887,7 +1890,7 @@ func (this *Mexc) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		var settle *string = this.SafeCurrencyCode(settleId)
 		var state *string = this.SafeString(market, "state")
 		var isLinear bool = (quote == settle || (quote != nil && settle != nil && *quote == *settle))
-		var literal145325 map[string]any = map[string]any{
+		var literal145425 map[string]any = map[string]any{
 			"id":             id,
 			"symbol":         nil,
 			"base":           base,
@@ -1939,9 +1942,9 @@ func (this *Mexc) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			"info":    market,
 		}
 		if base != nil && quote != nil && settle != nil {
-			literal145325["symbol"] = *base + "/" + *quote + ":" + *settle
+			literal145425["symbol"] = *base + "/" + *quote + ":" + *settle
 		}
-		result = append(result, literal145325)
+		result = append(result, literal145425)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
@@ -2339,7 +2342,7 @@ func (this *Mexc) ParseTrade(trade any, optionalArgs ...any) Trade {
 	if (id == nil) && (*this.SafeBool(this.Options, "useCcxtTradeId", true)) {
 		id = this.CreateCcxtTradeId(timestamp, side, amountString, priceString, takerOrMaker)
 	}
-	var literal182631 map[string]any = map[string]any{
+	var literal182731 map[string]any = map[string]any{
 		"id":           nil,
 		"order":        nil,
 		"timestamp":    timestamp,
@@ -2355,24 +2358,24 @@ func (this *Mexc) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"info":         trade,
 	}
 	if id != nil {
-		literal182631["id"] = *id
+		literal182731["id"] = *id
 	}
 	if orderId != nil {
-		literal182631["order"] = *orderId
+		literal182731["order"] = *orderId
 	}
 	if symbol != nil {
-		literal182631["symbol"] = *symbol
+		literal182731["symbol"] = *symbol
 	}
 	if priceString != nil {
-		literal182631["price"] = *priceString
+		literal182731["price"] = *priceString
 	}
 	if amountString != nil {
-		literal182631["amount"] = *amountString
+		literal182731["amount"] = *amountString
 	}
 	if costString != nil {
-		literal182631["cost"] = *costString
+		literal182731["cost"] = *costString
 	}
-	return this.SafeTrade(literal182631, marketResolved)
+	return this.SafeTrade(literal182731, marketResolved)
 }
 
 /**
@@ -2429,11 +2432,11 @@ func (this *Mexc) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes186819 []any = r1.Value
-		if retRes186819 == nil {
+		var retRes186919 []any = r1.Value
+		if retRes186919 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes186819)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes186919)}
 		}
 		return nil
 	}
@@ -2612,11 +2615,11 @@ func (this *Mexc) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optio
 	if symbols != nil {
 		var length int = len(symbols)
 		isSingularMarket = (length == 1)
-		var symbolsElem200534 *string = nil
+		var symbolsElem200634 *string = nil
 		if 0 >= 0 && 0 < len(symbols) {
-			symbolsElem200534 = &symbols[0]
+			symbolsElem200634 = &symbols[0]
 		}
-		market = this.Market(symbolsElem200534)
+		market = this.Market(symbolsElem200634)
 	}
 	marketType, query := this.HandleMarketTypeAndParams("fetchTickers", market, params)
 	var tickers any = nil
@@ -2865,7 +2868,7 @@ func (this *Mexc) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 		changePcnt = this.SafeString(ticker, "priceChangePercent")
 		changePcnt = Precise.StringMul(changePcnt, "100")
 	}
-	var literal226232 map[string]any = map[string]any{
+	var literal226332 map[string]any = map[string]any{
 		"symbol":        marketResolved["symbol"],
 		"timestamp":     timestamp,
 		"datetime":      this.Iso8601(timestamp),
@@ -2887,39 +2890,39 @@ func (this *Mexc) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker
 		"info":          ticker,
 	}
 	if open != nil {
-		literal226232["open"] = *open
+		literal226332["open"] = *open
 	}
 	if high != nil {
-		literal226232["high"] = *high
+		literal226332["high"] = *high
 	}
 	if low != nil {
-		literal226232["low"] = *low
+		literal226332["low"] = *low
 	}
 	if bid != nil {
-		literal226232["bid"] = *bid
+		literal226332["bid"] = *bid
 	}
 	if bidVolume != nil {
-		literal226232["bidVolume"] = *bidVolume
+		literal226332["bidVolume"] = *bidVolume
 	}
 	if ask != nil {
-		literal226232["ask"] = *ask
+		literal226332["ask"] = *ask
 	}
 	if askVolume != nil {
-		literal226232["askVolume"] = *askVolume
+		literal226332["askVolume"] = *askVolume
 	}
 	if prevClose != nil {
-		literal226232["previousClose"] = *prevClose
+		literal226332["previousClose"] = *prevClose
 	}
 	if changeValue != nil {
-		literal226232["change"] = *changeValue
+		literal226332["change"] = *changeValue
 	}
 	if changePcnt != nil {
-		literal226232["percentage"] = *changePcnt
+		literal226332["percentage"] = *changePcnt
 	}
 	if baseVolume != nil {
-		literal226232["baseVolume"] = *baseVolume
+		literal226332["baseVolume"] = *baseVolume
 	}
-	return this.SafeTicker(literal226232, marketResolved)
+	return this.SafeTicker(literal226332, marketResolved)
 }
 
 /**
@@ -2955,11 +2958,11 @@ func (this *Mexc) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], opti
 	if symbols != nil {
 		var length int = len(symbols)
 		isSingularMarket = (length == 1)
-		var symbolsElem230334 *string = nil
+		var symbolsElem230434 *string = nil
 		if 0 >= 0 && 0 < len(symbols) {
-			symbolsElem230334 = &symbols[0]
+			symbolsElem230434 = &symbols[0]
 		}
-		market = this.Market(symbolsElem230334)
+		market = this.Market(symbolsElem230434)
 	}
 	marketType, query := this.HandleMarketTypeAndParams("fetchBidsAsks", market, params)
 	var tickers any = nil
@@ -4233,12 +4236,12 @@ func (this *Mexc) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes326815Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes326815 []any = retRes326815Recv
-	if retRes326815 == nil {
+	retRes326915Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes326915 []any = retRes326915Recv
+	if retRes326915 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes326815)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes326915)}
 	}
 	return nil
 }
@@ -4277,12 +4280,12 @@ func (this *Mexc) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optional
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes328515Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes328515 []any = retRes328515Recv
-	if retRes328515 == nil {
+	retRes328615Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes328615 []any = retRes328615Recv
+	if retRes328615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes328515)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes328615)}
 	}
 	return nil
 }
@@ -4324,11 +4327,11 @@ func (this *Mexc) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state int
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes330219 []any = OrdersToList(r1.Value)
-		if retRes330219 == nil {
+		var retRes330319 []any = OrdersToList(r1.Value)
+		if retRes330319 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes330219)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes330319)}
 		}
 		return nil
 	}
@@ -4400,14 +4403,14 @@ func (this *Mexc) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 			}
 			var marginRows []any = marginRowsRecv.Value
 
-			var marginRowsDict335140 map[string]any
+			var marginRowsDict335240 map[string]any
 			if len(marginRows) > 0 {
-				marginRowsDict335140, _ = marginRows[0].(map[string]any)
+				marginRowsDict335240, _ = marginRows[0].(map[string]any)
 			}
-			if marginRowsDict335140 == nil {
-				marginRowsDict335140 = map[string]any{}
+			if marginRowsDict335240 == nil {
+				marginRowsDict335240 = map[string]any{}
 			}
-			ch <- AsyncResult[Order]{Value: this.ParseOrder(marginRowsDict335140, market)}
+			ch <- AsyncResult[Order]{Value: this.ParseOrder(marginRowsDict335240, market)}
 			return nil
 		} else {
 
@@ -5731,11 +5734,11 @@ func (this *Mexc) reduceMarginBody(ch chan AsyncResult[map[string]any], symbol s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes445815 map[string]any = r.Value
-	if retRes445815 == nil {
+	var retRes445915 map[string]any = r.Value
+	if retRes445915 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes445815}
+		ch <- AsyncResult[map[string]any]{Value: retRes445915}
 	}
 	return nil
 }
@@ -5765,11 +5768,11 @@ func (this *Mexc) addMarginBody(ch chan AsyncResult[map[string]any], symbol stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes447215 map[string]any = r.Value
-	if retRes447215 == nil {
+	var retRes447315 map[string]any = r.Value
+	if retRes447315 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes447215}
+		ch <- AsyncResult[map[string]any]{Value: retRes447315}
 	}
 	return nil
 }
@@ -6075,6 +6078,71 @@ func (this *Mexc) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 	}
 
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(result, market)}
+	return nil
+}
+
+/**
+ * @method
+ * @name mexc#fetchFundingRates
+ * @description fetch the current funding rates of multiple swap markets
+ * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+ * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+ */
+func (this *Mexc) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
+	ch := make(chan AsyncResult[map[string]FundingRate], 1)
+	go this.fetchFundingRatesBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Mexc) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
+	_ = symbols
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	if this.Markets == nil {
+
+		r := <-this.LoadMarketsAsync()
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap")
+
+	r1 := <-this.ContractPublicGetFundingRate(params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+	//
+	//     {
+	//         "success": true,
+	//         "code": 0,
+	//         "data": [
+	//             {
+	//                 "symbol": "BTC_USDT",
+	//                 "fundingRate": 0.0001,
+	//                 "maxFundingRate": 0.0018,
+	//                 "minFundingRate": -0.0018,
+	//                 "collectCycle": 8,
+	//                 "nextSettleTime": 1796227200000,
+	//                 "timestamp": 1796216384081,
+	//                 "idxPrice": 60007.2,
+	//                 "fairPrice": 59983.7,
+	//                 "fundingType": 0
+	//             }
+	//         ]
+	//     }
+	//
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+
+	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(data, symbolsNormalized))}
 	return nil
 }
 
@@ -8485,16 +8553,16 @@ func (this *Mexc) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	}
-	var literal649815 map[string]any = map[string]any{
+	var literal653815 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": requestHeaders,
 	}
 	if requestBody != nil {
-		literal649815["body"] = *requestBody
+		literal653815["body"] = *requestBody
 	}
-	return literal649815
+	return literal653815
 }
 func (this *Mexc) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
@@ -9386,6 +9454,30 @@ func (this *Mexc) FetchFundingRate(symbol string, options ...FetchFundingRateOpt
 		return FundingRate{}, r.Err
 	}
 	var res FundingRate = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name mexc#fetchFundingRates
+ * @description fetch the current funding rates of multiple swap markets
+ * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+ * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+ */
+func (this *Mexc) FetchFundingRates(options ...FetchFundingRatesOptions) (FundingRates, error) {
+
+	opts := FetchFundingRatesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchFundingRatesAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return FundingRates{}, r.Err
+	}
+	var res FundingRates = FundingRates{FundingRates: r.Value}
 	return res, nil
 }
 

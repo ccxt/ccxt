@@ -6517,7 +6517,7 @@ func (this *Digifinex) HandleErrors(code int64, reason string, url string, metho
 		"20042":  "Current trading pair does not support API trading",
 		"400002": "Invalid Parameter",
 	}, codeError, feedback)
-	this.ThrowExactlyMatchedException(this.Exceptions, codeError, message)
+	this.ThrowExactlyMatchedException(this.ExceptionsFlat, codeError, message)
 	panic(ExchangeError(message))
 }
 

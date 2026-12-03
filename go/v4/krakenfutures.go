@@ -687,6 +687,7 @@ func (this *Krakenfutures) fetchMarketsBody(ch chan AsyncResult[[]MarketInterfac
 		})
 	}
 	this.Currencies = this.DeepExtend(currencies, this.Currencies)
+	this.RefreshCurrenciesViews()
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 	return nil
@@ -2674,7 +2675,7 @@ func (this *Krakenfutures) VerifyOrderActionSuccess(status *string, method strin
 	_ = omit
 	if status != nil {
 		if !this.InArray(status, omit) {
-			this.ThrowExactlyMatchedException(map[string]any{
+			this.ThrowExactlyMatchedException(map[string]func(...any) error{
 				"invalidOrderType":           InvalidOrder,
 				"invalidSide":                InvalidOrder,
 				"invalidSize":                InvalidOrder,

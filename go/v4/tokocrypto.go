@@ -3479,7 +3479,7 @@ func (this *Tokocrypto) HandleErrors(code int64, reason string, url string, meth
 						}
 					}()
 					// try block:
-					responseParsed = JsonParse(messageInner)
+					responseParsed = this.ParseJson(messageInner)
 					return nil
 				}(this)
 

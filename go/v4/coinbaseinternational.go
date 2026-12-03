@@ -848,8 +848,7 @@ func (this *Coinbaseinternational) ParseMarket(market any) map[string]any {
 	var isPerpetual bool = (settlementPeriod != nil && *settlementPeriod == "perpetual")
 	var isFuture bool = !isPerpetual && (strings.Index(kind, "future") >= 0)
 	var isOption bool = (strings.Index(kind, "option") >= 0)
-	var comboPosition int = strings.Index(kind, "combo")
-	var isComboMarket bool = (comboPosition >= 0)
+	var isComboMarket bool = (strings.Index(kind, "combo") >= 0)
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
 	var settle *string = this.SafeCurrencyCode(settleId)
@@ -892,7 +891,14 @@ func (this *Coinbaseinternational) ParseMarket(market any) map[string]any {
 	} else {
 		marketSettleId = settleId
 	}
-	var minTradeAmount *float64 = this.SafeNumber(market, "min_trade_amount")
+	// min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+	// while ccxt's unified amount of a contract market is a number of contracts
+	var minTradeAmountString *string = this.SafeString(market, "min_trade_amount")
+	var contractSizeString *string = this.SafeString(market, "contract_size")
+	if !isSpot && (minTradeAmountString != nil) && (contractSizeString != nil) {
+		minTradeAmountString = Precise.StringDiv(minTradeAmountString, contractSizeString)
+	}
+	var minTradeAmount *float64 = this.ParseNumber(minTradeAmountString)
 	var tickSize *float64 = this.SafeNumber(market, "tick_size")
 	var isFutureOrOption bool = isFuture || isOption
 	var expiry *int64
@@ -1180,11 +1186,11 @@ func (this *Coinbaseinternational) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], 
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes84619 []any = r1.Value
-		if retRes84619 == nil {
+		var retRes85219 []any = r1.Value
+		if retRes85219 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes84619)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes85219)}
 		}
 		return nil
 	}
@@ -1282,7 +1288,7 @@ func (this *Coinbaseinternational) ParseOHLCV(ohlcv any, optionalArgs ...any) OH
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Coinbaseinternational) FetchFundingRateHistoryAsync(optionalArgs ...any) <-chan AsyncResult[[]FundingRateHistory] {
@@ -1301,14 +1307,10 @@ func (this *Coinbaseinternational) fetchFundingRateHistoryBody(ch chan AsyncResu
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	var paramsResolved any = this.HandleRouteAndParams("fetchFundingRateHistory", params)
-	var paramsPaginate any = paramsResolved
-	if this.IsNativeDeribitCredentials() {
-		paginate, paramsFinal := this.HandleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false)
-		if paginate {
-			panic(NotSupported(this.Id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until"))
-		}
-		paramsPaginate = paramsFinal
+	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchFundingRateHistory", params)
+	paginate, paramsPaginate := this.HandleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false)
+	if paginate {
+		panic(NotSupported(this.Id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until"))
 	}
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchFundingRateHistory() requires a symbol argument"))
@@ -1341,10 +1343,7 @@ func (this *Coinbaseinternational) fetchFundingRateHistoryBody(ch chan AsyncResu
 	if until != nil {
 		request["end_timestamp"] = until
 	}
-	var paramsOmitted any = paramsPaginate
-	if (until != nil) || this.IsNativeDeribitCredentials() {
-		paramsOmitted = this.Omit(paramsPaginate, "until")
-	}
+	var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, "until")
 
 	r1 := <-this.PublicGetGetFundingRateHistory(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -2409,7 +2408,7 @@ func (this *Coinbaseinternational) ParsePosition(position map[string]any, option
 		notional = this.SafeString(position, "size_currency")
 	}
 	var contractsString *string = Precise.StringDiv(amount, this.SafeString(marketResolved, "contractSize"))
-	var literal184134 map[string]any = map[string]any{
+	var literal184034 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          nil,
 		"symbol":                      marketResolved["symbol"],
@@ -2435,9 +2434,9 @@ func (this *Coinbaseinternational) ParsePosition(position map[string]any, option
 		"percentage":                  nil,
 	}
 	if side != nil {
-		literal184134["side"] = *side
+		literal184034["side"] = *side
 	}
-	return this.SafePosition(literal184134)
+	return this.SafePosition(literal184034)
 }
 
 /**
@@ -2716,11 +2715,11 @@ func (this *Coinbaseinternational) fetchWithdrawalsBody(ch chan AsyncResult[[]Tr
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes204415 []any = TransactionsToList(r1.Value)
-	if retRes204415 == nil {
+	var retRes204315 []any = TransactionsToList(r1.Value)
+	if retRes204315 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes204415)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes204315)}
 	}
 	return nil
 }
@@ -2771,11 +2770,11 @@ func (this *Coinbaseinternational) fetchDepositsBody(ch chan AsyncResult[[]Trans
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes206715 []any = TransactionsToList(r1.Value)
-	if retRes206715 == nil {
+	var retRes206615 []any = TransactionsToList(r1.Value)
+	if retRes206615 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes206715)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes206615)}
 	}
 	return nil
 }
@@ -2853,17 +2852,18 @@ func (this *Coinbaseinternational) ParseTransaction(transaction map[string]any, 
  * @ignore
  * @method
  * @name coinbaseinternational#getOrderAmount
- * @description converts unified native Deribit contract quantities to exchange amount units
+ * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+ * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
  * @param {object} market unified market
  * @param {float} amount unified order quantity
  * @returns {string} precision-formatted exchange order amount
  */
 func (this *Coinbaseinternational) GetOrderAmount(market map[string]any, amount any) *string {
-	var exchangeAmount *string = this.NumberToString(amount)
-	if this.IsNativeDeribitCredentials() && (*this.SafeBool(market, "contract", false)) {
-		exchangeAmount = Precise.StringMul(exchangeAmount, this.SafeString(market, "contractSize"))
+	var amountString *string = this.AmountToPrecision(this.SafeString(market, "symbol"), amount)
+	if *this.SafeBool(market, "contract", false) {
+		return Precise.StringMul(amountString, this.SafeString(market, "contractSize"))
 	}
-	return this.AmountToPrecision(this.SafeString(market, "symbol"), exchangeAmount)
+	return amountString
 }
 
 /**
@@ -2877,7 +2877,7 @@ func (this *Coinbaseinternational) GetOrderAmount(market map[string]any, amount 
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2911,18 +2911,15 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var triggerPrice *float64 = this.SafeNumberN(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price"})
+	var triggerPrice *float64 = this.SafeNumberN(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price", "trigger_price"})
 	if false {
 		panic(ArgumentsRequired(this.Id + " createOrder() requires a side argument"))
 	}
-	if this.IsNativeDeribitCredentials() {
-		triggerPrice = this.SafeNumberN(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price", "trigger_price"})
-		if (side != "buy") && (side != "sell") {
-			panic(ArgumentsRequired(this.Id + " createOrder() requires a buy or sell side argument"))
-		}
-		if (this.SafeNumber(paramsResolved, "stopLossPrice") != nil) || (this.SafeNumber(paramsResolved, "takeProfitPrice") != nil) {
-			panic(NotSupported(this.Id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice"))
-		}
+	if (side != "buy") && (side != "sell") {
+		panic(ArgumentsRequired(this.Id + " createOrder() requires a buy or sell side argument"))
+	}
+	if (this.SafeNumber(paramsResolved, "stopLossPrice") != nil) || (this.SafeNumber(paramsResolved, "takeProfitPrice") != nil) {
+		panic(NotSupported(this.Id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice"))
 	}
 	var request map[string]any = map[string]any{
 		"instrument_name": market["id"],
@@ -2935,27 +2932,20 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 		} else {
 			request["type"] = "stop_market"
 		}
-		request["trigger_price"] = triggerPrice
-		if this.IsNativeDeribitCredentials() {
-			request["trigger"] = this.SafeString(paramsResolved, "trigger", "last_price")
-		}
+		request["trigger_price"] = this.NumberToString(triggerPrice)
+		request["trigger"] = this.SafeString(paramsResolved, "trigger", "last_price")
 	}
 	if typeVar == "limit" {
 		if price == nil {
 			panic(InvalidOrder(this.Id + " createOrder() requires a price parameter for a limit order types"))
 		}
-		request["price"] = *price
-		if this.IsNativeDeribitCredentials() {
-			request["price"] = this.PriceToPrecision(&symbol, price)
-		}
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	var postOnly *bool = this.SafeBool2(paramsResolved, "postOnly", "post_only")
 	var timeInForce *string = this.SafeString2(paramsResolved, "tif", "timeInForce")
-	if this.IsNativeDeribitCredentials() {
-		var reduceOnly *bool = this.SafeBool2(paramsResolved, "reduceOnly", "reduce_only")
-		if reduceOnly != nil {
-			request["reduce_only"] = reduceOnly
-		}
+	var reduceOnly *bool = this.SafeBool2(paramsResolved, "reduceOnly", "reduce_only")
+	if reduceOnly != nil {
+		request["reduce_only"] = reduceOnly
 	}
 	if postOnly != nil {
 		request["post_only"] = postOnly
@@ -2979,7 +2969,7 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 			request["label"] = *brokerId + "-" + this.Uuid22()
 		}
 	}
-	if this.IsNativeDeribitCredentials() && ((timeInForce != nil && *timeInForce == "PO") || (postOnly != nil && *postOnly == true)) {
+	if (timeInForce != nil && *timeInForce == "PO") || (postOnly != nil && *postOnly == true) {
 		if typeVar == "market" {
 			panic(InvalidOrder(this.Id + " createOrder() cannot create post-only market orders"))
 		}
@@ -2987,10 +2977,7 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 		request["reject_post_only"] = true
 		request["time_in_force"] = "good_til_cancelled"
 	}
-	var paramsOrder map[string]any = this.OmitDict(paramsResolved, []any{"clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price"})
-	if this.IsNativeDeribitCredentials() {
-		paramsOrder = this.OmitDict(paramsOrder, []any{"reduceOnly", "reduce_only"})
-	}
+	var paramsOrder map[string]any = this.OmitDict(paramsResolved, []any{"clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"})
 
 	r1 := <-this.AuthenticateV2Async()
 	if r1.Err != nil {
@@ -3163,7 +3150,7 @@ func (this *Coinbaseinternational) ParseOrder(order map[string]any, optionalArgs
 	var lastUpdateTimestamp *int64 = this.SafeInteger(order, "last_update_timestamp")
 	var filled *float64 = this.SafeNumber(order, "filled_amount")
 	var amount *float64 = this.SafeNumber(order, "amount")
-	if this.IsNativeDeribitCredentials() && (*this.SafeBool(marketResolved, "contract", false)) {
+	if *this.SafeBool(marketResolved, "contract", false) {
 		var contractSize *string = this.SafeString(marketResolved, "contractSize")
 		amount = this.ParseNumber(this.SafeString(order, "contracts", Precise.StringDiv(this.SafeString(order, "amount"), contractSize)))
 		filled = this.ParseNumber(Precise.StringDiv(this.SafeString(order, "filled_amount"), contractSize))
@@ -3180,27 +3167,19 @@ func (this *Coinbaseinternational) ParseOrder(order map[string]any, optionalArgs
 	var cost *float64 = nil
 	if (filledString != nil) && (averageString != nil) {
 		cost = this.ParseNumber(Precise.StringMul(filledString, averageString))
-		if this.IsNativeDeribitCredentials() && (*this.SafeBool(marketResolved, "inverse", false)) && (!(*this.SafeBool(marketResolved, "option", false))) {
+		if (*this.SafeBool(marketResolved, "inverse", false)) && (!(*this.SafeBool(marketResolved, "option", false))) {
 			cost = this.ParseNumber(Precise.StringDiv(filledString, averageString))
 		}
 	}
-	var lastTradeTimestamp *int64 = lastUpdateTimestamp
-	var nativeLastUpdateTimestamp *int64 = nil
-	var orderType *string = this.SafeStringLower(order, "order_type")
-	var reduceOnly bool = false
-	var fee map[string]any = map[string]any{}
-	if this.IsNativeDeribitCredentials() {
-		lastTradeTimestamp = nil
-		if (filled != nil) && (*filled > 0) {
-			lastTradeTimestamp = lastUpdateTimestamp
-		}
-		nativeLastUpdateTimestamp = lastUpdateTimestamp
-		orderType = this.SafeStringLower2(order, "original_order_type", "order_type")
-		reduceOnly = *this.SafeBool(order, "reduce_only", false)
-		fee = map[string]any{
-			"cost":     this.SafeNumber(order, "commission"),
-			"currency": this.SafeString(marketResolved, "settle", this.SafeString(marketResolved, "quote")),
-		}
+	var lastTradeTimestamp *int64 = nil
+	if (filled != nil) && (*filled > 0) {
+		lastTradeTimestamp = lastUpdateTimestamp
+	}
+	var orderType *string = this.SafeStringLower2(order, "original_order_type", "order_type")
+	var reduceOnly *bool = this.SafeBool(order, "reduce_only", false)
+	var fee map[string]any = map[string]any{
+		"cost":     this.SafeNumber(order, "commission"),
+		"currency": this.SafeString(marketResolved, "settle", this.SafeString(marketResolved, "quote")),
 	}
 	return this.SafeOrder(map[string]any{
 		"info":                order,
@@ -3209,7 +3188,7 @@ func (this *Coinbaseinternational) ParseOrder(order map[string]any, optionalArgs
 		"timestamp":           timestamp,
 		"datetime":            this.Iso8601(timestamp),
 		"lastTradeTimestamp":  lastTradeTimestamp,
-		"lastUpdateTimestamp": nativeLastUpdateTimestamp,
+		"lastUpdateTimestamp": lastUpdateTimestamp,
 		"symbol":              marketResolved["symbol"],
 		"type":                this.ParseOrderType(orderType),
 		"timeInForce":         this.ParseTimeInForce(this.SafeString(order, "time_in_force")),
@@ -3431,7 +3410,7 @@ func (this *Coinbaseinternational) cancelAllOrdersBody(ch chan AsyncResult[[]Ord
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -3453,8 +3432,8 @@ func (this *Coinbaseinternational) editOrderBody(ch chan AsyncResult[Order], id 
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var paramsResolved map[string]any = this.HandleRouteAndParams("editOrder", params)
-	if this.IsNativeDeribitCredentials() && (amount == nil) && (this.SafeNumber(paramsResolved, "contracts") == nil) {
-		panic(ArgumentsRequired(this.Id + " editOrder() requires amount or params.contracts on Deribit"))
+	if (amount == nil) && (this.SafeNumber(paramsResolved, "contracts") == nil) {
+		panic(ArgumentsRequired(this.Id + " editOrder() requires amount or params.contracts"))
 	}
 	if this.Markets == nil {
 
@@ -3475,7 +3454,7 @@ func (this *Coinbaseinternational) editOrderBody(ch chan AsyncResult[Order], id 
 	}
 	var triggerPrice *float64 = this.SafeNumberN(paramsResolved, []any{"stopPrice", "stop_price", "triggerPrice"})
 	if triggerPrice != nil {
-		request["trigger_price"] = triggerPrice
+		request["trigger_price"] = this.NumberToString(triggerPrice)
 	}
 	var paramsOrder map[string]any = this.OmitDict(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price"})
 
@@ -3654,7 +3633,7 @@ func (this *Coinbaseinternational) fetchOrderBody(ch chan AsyncResult[Order], id
  * @param {int} [limit] the maximum number of open order structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
- * @param {boolean} [params.paginate] native Deribit pagination is not supported
+ * @param {boolean} [params.paginate] pagination is not supported
  * @param {int} [params.offset] offset
  * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3675,15 +3654,10 @@ func (this *Coinbaseinternational) fetchOpenOrdersBody(ch chan AsyncResult[[]Ord
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	var paramsResolved any = this.HandleRouteAndParams("fetchOpenOrders", params)
-	paginate, paramsFinal := this.HandleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false)
-	var nativeDeribit bool = this.IsNativeDeribitCredentials()
-	if nativeDeribit && paginate {
+	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchOpenOrders", params)
+	paginate, paramsPaginate := this.HandleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false)
+	if paginate {
 		panic(NotSupported(this.Id + " fetchOpenOrders() does not support pagination"))
-	}
-	var paramsPaginate any = paramsResolved
-	if nativeDeribit {
-		paramsPaginate = paramsFinal
 	}
 	if this.Markets == nil {
 
@@ -3698,9 +3672,6 @@ func (this *Coinbaseinternational) fetchOpenOrdersBody(ch chan AsyncResult[[]Ord
 	var market map[string]any = this.Market(symbol)
 	var request map[string]any = map[string]any{
 		"instrument_name": market["id"],
-	}
-	if !this.IsNativeDeribitCredentials() && (limit != nil) {
-		request["count"] = *limit
 	}
 
 	r1 := <-this.AuthenticateV2Async()
@@ -3757,6 +3728,7 @@ func (this *Coinbaseinternational) fetchOpenOrdersBody(ch chan AsyncResult[[]Ord
  * @name coinbaseinternational#fetchMyTrades
  * @description fetch all trades made by the user
  * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+ * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @param {string} symbol unified market symbol of the trades
@@ -3765,8 +3737,8 @@ func (this *Coinbaseinternational) fetchOpenOrdersBody(ch chan AsyncResult[[]Ord
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
- * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {int} [params.until] latest time in ms to fetch trades for
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Coinbaseinternational) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
@@ -3785,15 +3757,10 @@ func (this *Coinbaseinternational) fetchMyTradesBody(ch chan AsyncResult[[]Trade
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	var paramsResolved any = this.HandleRouteAndParams("fetchMyTrades", params)
-	paginate, paramsFinal := this.HandleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false)
-	var nativeDeribit bool = this.IsNativeDeribitCredentials()
-	if nativeDeribit && paginate {
+	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchMyTrades", params)
+	paginate, paramsPaginate := this.HandleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false)
+	if paginate {
 		panic(NotSupported(this.Id + " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters"))
-	}
-	var paramsPaginate any = paramsResolved
-	if nativeDeribit {
-		paramsPaginate = paramsFinal
 	}
 	if this.Markets == nil {
 
@@ -3814,17 +3781,14 @@ func (this *Coinbaseinternational) fetchMyTradesBody(ch chan AsyncResult[[]Trade
 		request["count"] = *limit
 	}
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
-	var paramsOmitted any = paramsPaginate
-	if this.IsNativeDeribitCredentials() {
-		paramsOmitted = this.Omit(paramsPaginate, "until")
-	}
+	var paramsOmitted map[string]any = this.OmitDict(paramsPaginate, "until")
 
 	r1 := <-this.AuthenticateV2Async()
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var response map[string]any = nil
-	if this.IsNativeDeribitCredentials() && ((since != nil) || (until != nil)) {
+	if (since != nil) || (until != nil) {
 		if since != nil {
 			request["start_timestamp"] = since
 		} else {
@@ -3835,9 +3799,7 @@ func (this *Coinbaseinternational) fetchMyTradesBody(ch chan AsyncResult[[]Trade
 		} else {
 			request["end_timestamp"] = this.Milliseconds()
 		}
-		if this.IsNativeDeribitCredentials() {
-			delete(request, "include_old")
-		}
+		delete(request, "include_old")
 
 		r2 := <-this.PrivateGetGetUserTradesByInstrumentAndTime(this.Extend(request, paramsOmitted))
 		if r2.Err != nil {
@@ -3974,14 +3936,14 @@ func (this *Coinbaseinternational) ParseTrade(trade any, optionalArgs ...any) Tr
 	var price *float64 = this.SafeNumber(trade, "price")
 	var amount *float64 = this.SafeNumber(trade, "amount")
 	var amountString *string = this.SafeString(trade, "amount")
-	if this.IsNativeDeribitCredentials() && (*this.SafeBool(marketResolved, "contract", false)) {
+	if *this.SafeBool(marketResolved, "contract", false) {
 		amount = this.ParseNumber(this.SafeString(trade, "contracts", Precise.StringDiv(amountString, this.SafeString(marketResolved, "contractSize"))))
 	}
 	var priceString *string = this.SafeString(trade, "price")
 	var cost *float64 = nil
 	if (amountString != nil) && (priceString != nil) {
 		cost = this.ParseNumber(Precise.StringMul(amountString, priceString))
-		if this.IsNativeDeribitCredentials() && (*this.SafeBool(marketResolved, "inverse", false)) && (!(*this.SafeBool(marketResolved, "option", false))) {
+		if (*this.SafeBool(marketResolved, "inverse", false)) && (!(*this.SafeBool(marketResolved, "option", false))) {
 			cost = this.ParseNumber(Precise.StringDiv(amountString, priceString))
 		}
 	}
@@ -3991,15 +3953,12 @@ func (this *Coinbaseinternational) ParseTrade(trade any, optionalArgs ...any) Tr
 		"cost":     this.SafeNumber(trade, "fee"),
 		"currency": feeCurrency,
 	}
-	var takerOrMaker *string = nil
-	if this.IsNativeDeribitCredentials() {
-		var liquidities map[string]any = map[string]any{
-			"M": "maker",
-			"T": "taker",
-		}
-		takerOrMaker = this.SafeString(liquidities, this.SafeString(trade, "liquidity"))
+	var liquidities map[string]any = map[string]any{
+		"M": "maker",
+		"T": "taker",
 	}
-	var literal304331 map[string]any = map[string]any{
+	var takerOrMaker *string = this.SafeString(liquidities, this.SafeString(trade, "liquidity"))
+	return this.SafeTrade(map[string]any{
 		"info":         trade,
 		"id":           this.SafeString(trade, "trade_id"),
 		"order":        this.SafeString(trade, "order_id"),
@@ -4008,16 +3967,12 @@ func (this *Coinbaseinternational) ParseTrade(trade any, optionalArgs ...any) Tr
 		"symbol":       marketResolved["symbol"],
 		"type":         this.SafeString(trade, "order_type"),
 		"side":         this.SafeString(trade, "direction"),
-		"takerOrMaker": nil,
+		"takerOrMaker": takerOrMaker,
 		"price":        price,
 		"amount":       amount,
 		"cost":         cost,
 		"fee":          fee,
-	}
-	if takerOrMaker != nil {
-		literal304331["takerOrMaker"] = *takerOrMaker
-	}
-	return this.SafeTrade(literal304331, marketResolved)
+	}, marketResolved)
 }
 
 /**
@@ -4673,7 +4628,7 @@ func (this *Coinbaseinternational) FetchOHLCV(symbol string, options ...FetchOHL
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
 func (this *Coinbaseinternational) FetchFundingRateHistory(options ...FetchFundingRateHistoryOptions) ([]FundingRateHistory, error) {
@@ -4977,7 +4932,7 @@ func (this *Coinbaseinternational) FetchDeposits(options ...FetchDepositsOptions
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -5070,7 +5025,7 @@ func (this *Coinbaseinternational) CancelAllOrders(options ...CancelAllOrdersOpt
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -5130,7 +5085,7 @@ func (this *Coinbaseinternational) FetchOrder(id string, options ...FetchOrderOp
  * @param {int} [limit] the maximum number of open order structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
- * @param {boolean} [params.paginate] native Deribit pagination is not supported
+ * @param {boolean} [params.paginate] pagination is not supported
  * @param {int} [params.offset] offset
  * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -5155,6 +5110,7 @@ func (this *Coinbaseinternational) FetchOpenOrders(options ...FetchOpenOrdersOpt
  * @name coinbaseinternational#fetchMyTrades
  * @description fetch all trades made by the user
  * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+ * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @param {string} symbol unified market symbol of the trades
@@ -5163,8 +5119,8 @@ func (this *Coinbaseinternational) FetchOpenOrders(options ...FetchOpenOrdersOpt
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
- * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {int} [params.until] latest time in ms to fetch trades for
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
 func (this *Coinbaseinternational) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, error) {

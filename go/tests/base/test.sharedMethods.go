@@ -9,7 +9,7 @@ import "strconv"
 
 func LogTemplate(exchange ccxt.ICoreExchange, method any, entry any) any {
 	// there are cases when exchange is undefined (eg. base tests)
-	var id any
+	var id string
 	if !IsEqual(exchange, nil) {
 		id = exchange.GetId()
 	} else {
@@ -27,7 +27,7 @@ func LogTemplate(exchange ccxt.ICoreExchange, method any, entry any) any {
 	} else {
 		entryString = ""
 	}
-	return Add(Add(Add(Add(Add(Add(" <<< ", id), " "), methodString), " ::: "), entryString), " >>> ")
+	return Add(Add(Add(Add(" <<< "+id+" ", methodString), " ::: "), entryString), " >>> ")
 }
 func IsTemporaryFailure(e any) any {
 	return (IsInstance(e, OperationFailed)) && (!(IsInstance(e, OnMaintenance)))
@@ -98,13 +98,14 @@ func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties any, method 
 		}
 	} else {
 		Assert(exchange.IsDictionary(entry), Add("entry is not a dict", logText))
+		var entryDict map[string]any = exchange.Extend(entry, map[string]any{})
 		var keys []string = ObjectKeys(format)
 		for i := 0; i < len(keys); i++ {
 			var key string = keys[i]
 			if InOp(skippedProperties, key) {
 				continue
 			}
-			Assert(InOp(entry, key), Add(Add(Add("\"", StringValue(key)), "\" key is missing from structure"), logText))
+			Assert(func() bool { _, ok := entryDict[key]; return ok }(), Add(Add(Add("\"", StringValue(key)), "\" key is missing from structure"), logText))
 			var emptyAllowedForThisKey bool = (emptyAllowedFor == nil) || EvalTruthy(exchange.InArray(key, emptyAllowedFor))
 			var value any = GetValue(entry, key)
 			// check when:
@@ -142,7 +143,8 @@ func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method 
 	}
 	var isDateTimeObject bool = IsString(keyNameOrIndex)
 	if isDateTimeObject {
-		Assert((InOp(entry, keyNameOrIndex)), Add(Add(Add("timestamp key \"", keyNameOrIndex), "\" is missing from structure"), logText))
+		var entryDict map[string]any = exchange.Extend(entry, map[string]any{})
+		Assert((InOp(entryDict, keyNameOrIndex)), Add(Add(Add("timestamp key \"", keyNameOrIndex), "\" is missing from structure"), logText))
 	} else {
 		// if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
 		Assert(!(GetValue(entry, keyNameOrIndex) == nil), Add(Add(Add("timestamp index ", StringValue(keyNameOrIndex)), " is undefined"), logText))
@@ -152,13 +154,15 @@ func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method 
 	if ts != nil {
 		Assert(IsNumber(ts), Add("timestamp is not numeric", logText))
 		Assert(IsInt(ts), Add("timestamp should be an integer", logText))
-		var minTs int = 1230940800000                                                                                               // 03 Jan 2009 - first block
-		var maxTs int = 2147483648000                                                                                               // 19 Jan 2038 - max int
-		Assert(IsGreaterThan(ts, minTs), Add("timestamp is impossible to be before "+strconv.Itoa(minTs)+" (03.01.2009)", logText)) // 03 Jan 2009 - first block
-		Assert(IsLessThan(ts, maxTs), Add("timestamp more than "+strconv.Itoa(maxTs)+" (19.01.2038)", logText))                     // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+		var tsInt any = exchange.ParseToInt(ts)
+		var minTs int = 1230940800000                                                                                                  // 03 Jan 2009 - first block
+		var maxTs int = 2147483648000                                                                                                  // 19 Jan 2038 - max int
+		Assert(IsGreaterThan(tsInt, minTs), Add("timestamp is impossible to be before "+strconv.Itoa(minTs)+" (03.01.2009)", logText)) // 03 Jan 2009 - first block
+		Assert(IsLessThan(tsInt, maxTs), Add("timestamp more than "+strconv.Itoa(maxTs)+" (19.01.2038)", logText))                     // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
 		if nowToCheck != nil {
 			var maxMsOffset int = 60000 // 1 min
-			Assert(IsLessThan(ts, Add(nowToCheck, maxMsOffset)), Add(Add(Add(Add(Add("returned item timestamp (", exchange.Iso8601(ts)), ") is ahead of the current time ("), exchange.Iso8601(nowToCheck)), ")"), logText))
+			var nowInt any = exchange.ParseToInt(nowToCheck)
+			Assert(IsLessThan(tsInt, Add(nowInt, maxMsOffset)), Add(Add(Add(Add(Add("returned item timestamp (", exchange.Iso8601(ts)), ") is ahead of the current time ("), exchange.Iso8601(nowToCheck)), ")"), logText))
 		}
 	}
 }
@@ -179,24 +183,27 @@ func AssertTimestampAndDatetime(exchange ccxt.ICoreExchange, skippedProperties a
 	// only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
 	if isDateTimeObject {
 		// we also test 'datetime' here because it's certain sibling of 'timestamp'
-		Assert((InOp(entry, "datetime")), Add("\"datetime\" key is missing from structure", logText))
-		var dt any = GetValue(entry, "datetime")
-		Assert((dt != nil) || (allowNull == true), Add("timestamp is null", logText))
-		if dt != nil {
+		var entryDict map[string]any = exchange.Extend(entry, map[string]any{})
+		Assert((func() bool { _, ok := entryDict["datetime"]; return ok }()), Add("\"datetime\" key is missing from structure", logText))
+		var dt any = entryDict["datetime"]
+		Assert(!IsEqual(dt, nil) || (allowNull == true), Add("timestamp is null", logText))
+		if !IsEqual(dt, nil) {
 			Assert(IsString(dt), Add("\"datetime\" key does not have a string value", logText))
 			// there are exceptional cases, like getting microsecond-targeted string '2022-08-08T22:03:19.014680Z', so parsed unified timestamp, which carries only 13 digits (millisecond precision) can not be stringified back to microsecond accuracy, causing the bellow Assertion to fail
 			//    Assert (dt === exchange.Getiso8601() (entry['timestamp']))
 			// so, we have to compare with millisecond accururacy
 			var dtParsed any = exchange.Parse8601(dt)
-			var tsMs any = GetValue(entry, "timestamp")
+			var tsMs *int64 = exchange.SafeInteger(entry, "timestamp")
 			if IsEqual(dtParsed, nil) {
 				Assert(false, Add(Add("datetime is not parseable: ", dt), logText))
 			}
-			var diff any = mathAbs(Subtract(dtParsed, tsMs))
-			if IsGreaterThanOrEqual(diff, 500) {
-				var dtParsedString any = exchange.Iso8601(dtParsed)
-				var dtEntryString any = exchange.Iso8601(tsMs)
-				Assert(false, Add(Add(Add(Add(Add("datetime is not iso8601 of timestamp:", dtParsedString), "(string) != "), dtEntryString), "(from ts)"), logText))
+			if tsMs != nil {
+				var diff any = mathAbs(Subtract(dtParsed, tsMs))
+				if IsGreaterThanOrEqual(diff, 500) {
+					var dtParsedString any = exchange.Iso8601(dtParsed)
+					var dtEntryString any = exchange.Iso8601(tsMs)
+					Assert(false, Add(Add(Add(Add(Add("datetime is not iso8601 of timestamp:", dtParsedString), "(string) != "), dtEntryString), "(from ts)"), logText))
+				}
 			}
 		}
 	}
@@ -372,15 +379,17 @@ func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties any, meth
 	var keyString any = StringValue(key)
 	if IsInt(key) {
 		Assert(IsArray(entry), Add("fee container is expected to be an array", logText))
-		Assert(IsLessThan(key, GetArrayLength(entry)), Add(Add(Add("fee key ", keyString), " was expected to be present in entry"), logText))
+		Assert(IsLessThan(exchange.ParseToInt(key), GetArrayLength(entry)), Add(Add(Add("fee key ", keyString), " was expected to be present in entry"), logText))
 	} else {
 		Assert(exchange.IsDictionary(entry), Add("fee container is expected to be a dict", logText))
-		Assert(InOp(entry, key), Add(Add(Add("fee key \"", key), "\" was expected to be present in entry"), logText))
+		var entryDict map[string]any = exchange.Extend(entry, map[string]any{})
+		Assert(InOp(entryDict, key), Add(Add(Add("fee key \"", key), "\" was expected to be present in entry"), logText))
 	}
-	var feeObject any = exchange.SafeValue(entry, key)
-	Assert(!IsEqual(feeObject, nil) || (allowNull == true), Add("fee object is null", logText))
+	var feeValue any = exchange.SafeValue(entry, key)
+	Assert(!IsEqual(feeValue, nil) || (allowNull == true), Add("fee object is null", logText))
 	// todo: remove undefined check to make stricter
-	if !IsEqual(feeObject, nil) {
+	if !IsEqual(feeValue, nil) {
+		var feeObject any = exchange.SafeDict(entry, key, map[string]any{})
 		Assert(InOp(feeObject, "cost"), Add(Add(keyString, " fee object should contain \"cost\" key"), logText))
 		if GetValue(feeObject, "cost") == nil {
 			return // todo: remove undefined check to make stricter
@@ -411,7 +420,7 @@ func AssertTimestampOrder(exchange ccxt.ICoreExchange, method any, codeOrSymbol 
 				} else {
 					comparison = (IsGreaterThanOrEqual(currentTs, nextTs))
 				}
-				Assert(comparison, Add(Add(Add(Add(Add(Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), method), " "), StringValue(codeOrSymbol)), " must return a "), ascendingOrDescending), " sorted array of items by timestamp, but "), ToString(currentTs)), " is opposite with its next "), ToString(nextTs)), " "), exchange.Json(items)))
+				Assert(comparison, Add(Add(Add(Add(Add(Add(Add(Add(Add(Add(Add(exchange.GetId()+" ", method), " "), StringValue(codeOrSymbol)), " must return a "), ascendingOrDescending), " sorted array of items by timestamp, but "), ToString(currentTs)), " is opposite with its next "), ToString(nextTs)), " "), exchange.Json(items)))
 			}
 		}
 	}
@@ -747,7 +756,7 @@ func AssertDictionaryResponse(exchange ccxt.ICoreExchange, method any, response 
 	if hint != nil {
 		hintText = " " + *hint
 	}
-	Assert(EvalTruthy(exchange.IsDictionary(response)) || isEmptyArrayResponse, Add(Add(Add(Add(Add(exchange.GetId(), " "), method), hintText), " must return a dict. "), exchange.Json(response)))
+	Assert(EvalTruthy(exchange.IsDictionary(response)) || isEmptyArrayResponse, Add(Add(Add(Add(exchange.GetId()+" ", method), hintText), " must return a dict. "), exchange.Json(response)))
 }
 func AssertNonEmtpyArray(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, optionalArgs ...any) {
 	var hint *string = GetArgStringPtr(optionalArgs, 0, nil)

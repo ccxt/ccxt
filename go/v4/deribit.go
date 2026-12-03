@@ -840,7 +840,7 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr58726 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             baseResolved + "-" + *idDate + ("-" + strike + "-" + optionType),
 		"symbol":         splitBase + "/" + quote + ":" + settle + "-" + *expiry + ("-" + strike + "-" + optionType),
 		"base":           baseResolved,
@@ -860,10 +860,10 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"margin":         false,
 		"contract":       true,
 		"contractSize":   nil,
-		"expiry":         this.Parse8601(datetime),
-		"expiryDatetime": datetime,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr58726,
-		"strike":         this.ParseNumber(strike),
+		"strike":         nil,
 		"precision": map[string]any{
 			"amount": nil,
 			"price":  nil,
@@ -884,6 +884,16 @@ func (this *Deribit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if ptrVal := this.Parse8601(datetime); ptrVal != nil {
+		expiredMarket["expiry"] = *ptrVal
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if ptrVal := this.ParseNumber(strike); ptrVal != nil {
+		expiredMarket["strike"] = *ptrVal
+	}
+	return expiredMarket
 }
 func (this *Deribit) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -901,7 +911,7 @@ func (this *Deribit) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if (marketId != nil) && isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }
@@ -5571,7 +5581,7 @@ func (this *Deribit) HandleErrors(code int64, reason string, url string, method 
 	if error != nil {
 		var errorCode *string = this.SafeString(error, "code")
 		var feedback string = this.Id + " " + body
-		this.ThrowExactlyMatchedException(this.Exceptions, errorCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, errorCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

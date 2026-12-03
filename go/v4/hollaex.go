@@ -47,6 +47,7 @@ func (this *Hollaex) Describe() map[string]any {
 			"fetchBorrowRateHistories":       false,
 			"fetchBorrowRateHistory":         false,
 			"fetchClosedOrders":              true,
+			"fetchConvertQuote":              true,
 			"fetchCrossBorrowRate":           false,
 			"fetchCrossBorrowRates":          false,
 			"fetchCurrencies":                true,
@@ -80,6 +81,7 @@ func (this *Hollaex) Describe() map[string]any {
 			"fetchPositions":                 false,
 			"fetchPositionsRisk":             false,
 			"fetchPremiumIndexOHLCV":         false,
+			"fetchStatus":                    true,
 			"fetchTicker":                    true,
 			"fetchTickers":                   true,
 			"fetchTrades":                    true,
@@ -357,6 +359,51 @@ func (this *Hollaex) Describe() map[string]any {
 			},
 		},
 	})
+}
+
+/**
+ * @method
+ * @name hollaex#fetchStatus
+ * @description the latest known information on the availability of the exchange API
+ * @see https://apidocs.hollaex.com/#health
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+ */
+func (this *Hollaex) FetchStatusAsync(optionalArgs ...any) <-chan AsyncResult[Status] {
+	ch := make(chan AsyncResult[Status], 1)
+	go this.fetchStatusBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.PublicGetHealth(params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Raw
+
+	//
+	//     {
+	//         "name": "HollaEx",
+	//         "version": "2.21.6",
+	//         "host": "https://api.hollaex.com",
+	//         "domain": "https://pro.hollaex.com",
+	//         "basePath": "/v2",
+	//         "uptime": 245160
+	//     }
+	//
+	ch <- AsyncResult[Status]{Value: StatusFromMap(map[string]any{
+		"status":  "ok",
+		"updated": nil,
+		"eta":     nil,
+		"url":     nil,
+		"info":    response,
+	})}
+	return nil
 }
 
 /**
@@ -1264,11 +1311,11 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes95419 []any = r1.Value
-		if retRes95419 == nil {
+		var retRes98519 []any = r1.Value
+		if retRes98519 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes95419)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98519)}
 		}
 		return nil
 	}
@@ -1351,6 +1398,87 @@ func (this *Hollaex) ParseBalance(response map[string]any) map[string]any {
 		}
 	}
 	return this.SafeBalance(result).(map[string]any)
+}
+
+/**
+ * @method
+ * @name hollaex#fetchConvertQuote
+ * @description fetch a quote for converting from one currency to another
+ * @see https://apidocs.hollaex.com/#convert-quote
+ * @param {string} fromCode the currency that you want to sell and convert from
+ * @param {string} toCode the currency that you want to buy and convert into
+ * @param {float} [amount] how much you want to trade in units of the from currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+ * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+ */
+func (this *Hollaex) FetchConvertQuoteAsync(fromCode string, toCode string, optionalArgs ...any) <-chan AsyncResult[Conversion] {
+	ch := make(chan AsyncResult[Conversion], 1)
+	go this.fetchConvertQuoteBody(ch, fromCode, toCode, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromCode string, toCode string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
+	_ = amount
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+
+	r := <-this.LoadMarketsAsync()
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var fromCurrency map[string]any = this.Currency(&fromCode)
+	var toCurrency map[string]any = this.Currency(&toCode)
+	var request map[string]any = map[string]any{
+		"spending_currency":  fromCurrency["id"],
+		"receiving_currency": toCurrency["id"],
+	}
+	if amount != nil {
+		request["spending_amount"] = this.NumberToString(amount)
+	}
+
+	r1 := <-this.PublicGetQuickTrade(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+
+	//
+	//     {
+	//         "spending_currency": "eth",
+	//         "receiving_currency": "xrp",
+	//         "spending_amount": 0.1,
+	//         "receiving_amount": 175.82,
+	//         "quote_amount": 175.82,
+	//         "expiry": "2026-12-02T12:40:35.873Z",
+	//         "source": "chain"
+	//     }
+	//
+	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(response, fromCurrency, toCurrency)}
+	return nil
+}
+func (this *Hollaex) ParseConversion(conversion any, optionalArgs ...any) Conversion {
+	var fromCurrency map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = fromCurrency
+	var toCurrency map[string]any = GetArgMap(optionalArgs, 1, nil)
+	_ = toCurrency
+	var timestamp *int64 = this.Parse8601(this.SafeString(conversion, "expiry"))
+	var fromCoin *string = this.SafeString(conversion, "spending_currency")
+	var toCoin *string = this.SafeString(conversion, "receiving_currency")
+	return ConversionFromMap(map[string]any{
+		"info":         conversion,
+		"timestamp":    timestamp,
+		"datetime":     this.Iso8601(timestamp),
+		"id":           nil,
+		"fromCurrency": this.SafeCurrencyCode(fromCoin, fromCurrency),
+		"fromAmount":   this.SafeNumber(conversion, "spending_amount"),
+		"toCurrency":   this.SafeCurrencyCode(toCoin, toCurrency),
+		"toAmount":     this.SafeNumber(conversion, "receiving_amount"),
+		"price":        nil,
+		"fee":          nil,
+	})
 }
 
 /**
@@ -1503,11 +1631,11 @@ func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes111915 []any = OrdersToList(r.Value)
-	if retRes111915 == nil {
+	var retRes120615 []any = OrdersToList(r.Value)
+	if retRes120615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes111915)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes120615)}
 	}
 	return nil
 }
@@ -1547,11 +1675,11 @@ func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes113715 []any = OrdersToList(r.Value)
-	if retRes113715 == nil {
+	var retRes122415 []any = OrdersToList(r.Value)
+	if retRes122415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes113715)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes122415)}
 	}
 	return nil
 }
@@ -2871,6 +2999,23 @@ func (this *Hollaex) Init(userConfig map[string]any) {
 
 /**
  * @method
+ * @name hollaex#fetchStatus
+ * @description the latest known information on the availability of the exchange API
+ * @see https://apidocs.hollaex.com/#health
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+ */
+func (this *Hollaex) FetchStatus(params ...any) (Status, error) {
+	r := <-this.FetchStatusAsync(params...)
+	if r.Err != nil {
+		return Status{}, r.Err
+	}
+	var res Status = r.Value
+	return res, nil
+}
+
+/**
+ * @method
  * @name hollaex#fetchMarkets
  * @description retrieves data on all markets for hollaex
  * @see https://apidocs.hollaex.com/#constants
@@ -3069,6 +3214,33 @@ func (this *Hollaex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]
 		return nil, r.Err
 	}
 	var res []OHLCV = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hollaex#fetchConvertQuote
+ * @description fetch a quote for converting from one currency to another
+ * @see https://apidocs.hollaex.com/#convert-quote
+ * @param {string} fromCode the currency that you want to sell and convert from
+ * @param {string} toCode the currency that you want to buy and convert into
+ * @param {float} [amount] how much you want to trade in units of the from currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+ * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+ */
+func (this *Hollaex) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
+
+	opts := FetchConvertQuoteOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchConvertQuoteAsync(fromCode, toCode, opts.Amount, opts.Params)
+	if r.Err != nil {
+		return Conversion{}, r.Err
+	}
+	var res Conversion = r.Value
 	return res, nil
 }
 

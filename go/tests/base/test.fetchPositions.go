@@ -40,9 +40,9 @@ func testFetchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	if r1.Value != nil {
 		positionsForSymbol = ccxt.PositionsToList(r1.Value)
 	}
-	Assert(IsArray(positionsForSymbol), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return an array, returned "), exchange.Json(positionsForSymbol)))
+	Assert(IsArray(positionsForSymbol), exchange.GetId()+" "+method+" must return an array, returned "+exchange.Json(positionsForSymbol))
 	var positionsForSymbolLength int = GetArrayLength(positionsForSymbol)
-	Assert((positionsForSymbolLength <= 4), Add(Add(Add(Add(exchange.GetId(), " "), method), " positions length for particular symbol should be less than 4, returned "), exchange.Json(positionsForSymbol)))
+	Assert((positionsForSymbolLength <= 4), exchange.GetId()+" "+method+" positions length for particular symbol should be less than 4, returned "+exchange.Json(positionsForSymbol))
 	for i := 0; i < GetArrayLength(positionsForSymbol); i++ {
 		TestPosition(exchange, skippedProperties, method, GetValue(positionsForSymbol, i), symbol, now)
 	}

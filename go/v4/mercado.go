@@ -973,12 +973,11 @@ func (this *Mercado) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	// the order fee is charged in the base currency on buys and in the quote currency on sells
 	var feeCurrency any = nil
 	if side != nil {
-		feeCurrency = func() any {
-			if side != nil && *side == "buy" {
-				return marketResolved["base"]
-			}
-			return marketResolved["quote"]
-		}()
+		if side != nil && *side == "buy" {
+			feeCurrency = marketResolved["base"]
+		} else {
+			feeCurrency = marketResolved["quote"]
+		}
 	}
 	var fee map[string]any = map[string]any{
 		"cost":     this.SafeString(order, "fee"),

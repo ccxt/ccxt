@@ -3078,7 +3078,7 @@ func (this *Ndax) ParseDepositAddress(depositAddress map[string]any, optionalArg
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var depositInfoString string = *this.SafeString(depositAddress, "DepositInfo", "[]")
-	var depositInfo, _ = JsonParse(depositInfoString).([]any)
+	var depositInfo, _ = this.ParseJson(depositInfoString).([]any)
 	var depositInfoLength int = len(depositInfo)
 	var lastString string = *this.SafeString(depositInfo, depositInfoLength-1, "")
 	var parts []string = strings.Split(lastString, "?memo=")
@@ -3215,7 +3215,7 @@ func (this *Ndax) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optional
 	//
 	if _, isStr := response.(string); isStr {
 
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(this.ToArray(JsonParse(response)), currency, since, limit))}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(this.ToArray(this.ParseJson(response)), currency, since, limit))}
 		return nil
 	}
 
@@ -3582,7 +3582,7 @@ func (this *Ndax) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 	if template == nil {
 		panic(ExchangeError(this.Id + " withdraw() could not find a withdraw template for " + currency["code"].(string)))
 	}
-	var withdrawTemplate map[string]any = this.Extend(map[string]any{}, JsonParse(template))
+	var withdrawTemplate map[string]any = this.Extend(map[string]any{}, this.ParseJson(template))
 	withdrawTemplate["ExternalAddress"] = address
 	if tagWithdrawTag != nil {
 		if _, ok := withdrawTemplate["Memo"]; ok {

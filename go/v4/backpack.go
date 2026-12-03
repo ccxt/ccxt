@@ -895,7 +895,7 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		if r1.Value == nil {
 			securities = nil
 		} else {
-			securities = r1.Value
+			securities = MapSliceToList(r1.Value)
 		}
 	}
 	var securityById map[string]any = this.IndexBy(securities, "asset")
@@ -1271,12 +1271,12 @@ func (this *Backpack) HandleStockParams(methodName string, params any, optionalA
  * @param {object} [params] extra exchange-specific parameters
  * @returns {object[]} security metadata, not account holdings or proof of equity ownership
  */
-func (this *Backpack) FetchSecuritiesAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Backpack) FetchSecuritiesAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
 	go this.fetchSecuritiesBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -1289,7 +1289,7 @@ func (this *Backpack) fetchSecuritiesBody(ch chan AsyncResult[[]any], optionalAr
 	var response []any = responseRecv.Value
 	this.Options["securities"] = response
 
-	ch <- AsyncResult[[]any]{Value: response}
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(response)}
 	return nil
 }
 
@@ -2914,7 +2914,7 @@ func (this *Backpack) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 			if r2.Value == nil {
 				securities = nil
 			} else {
-				securities = r2.Value
+				securities = MapSliceToList(r2.Value)
 			}
 		}
 		var securityIds map[string]any = this.IndexBy(securities, "asset")
@@ -4836,7 +4836,7 @@ func (this *Backpack) FetchSecurities(params ...any) ([]map[string]any, error) {
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []map[string]any = r.Value
 	return res, nil
 }
 

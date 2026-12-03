@@ -379,7 +379,9 @@ func (this *BaseExchange) CleanRestData() {
 	this.Symbols = []string{}
 	this.Codes = nil
 	this.Currencies = map[string]any{}
+	this.RefreshCurrenciesViews()
 	this.Currencies_by_id = nil
+	this.RefreshCurrenciesViews()
 	this.PublishBaseCurrencies(nil)
 	this.PublishQuoteCurrencies(nil)
 	this.handOffRequestBook(requestBookOp{kind: requestBookReset})
@@ -2398,7 +2400,7 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 	// we insert spot markets first
 	var marketValues []any = this.SortBy(this.ToArray(markets), "spot", true, true)
 	for i := 0; i < len(marketValues); i++ {
-		var value map[string]any = MarketTyped(marketValues[i])
+		var value, _ = marketValues[i].(map[string]any)
 		if value == nil {
 			value = map[string]any{}
 		}
@@ -2437,7 +2439,7 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 		} else {
 			market["subType"] = nil
 		}
-		values = append(values, MarketTyped(market))
+		values = append(values, market)
 	}
 	this.Markets = this.IndexBy(values, "symbol")
 	this.Markets_by_id = marketsById
@@ -2472,6 +2474,7 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 	if numCurrencies > 0 {
 		// currencies is always undefined when called in constructor but not when called from loadMarkets
 		this.Currencies = this.DeepExtend(this.Currencies, currencies)
+		this.RefreshCurrenciesViews()
 	} else {
 		var baseCurrencies []any = []any{}
 		var quoteCurrencies []any = []any{}
@@ -2545,8 +2548,10 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 			resultingCurrencies = append(resultingCurrencies, highestPrecisionCurrency)
 		}
 		this.Currencies = this.DeepExtend(this.Currencies, this.IndexBy(this.SortBy(resultingCurrencies, "code"), "code"))
+		this.RefreshCurrenciesViews()
 	}
 	this.Currencies_by_id = this.IndexBy(this.Currencies, "id")
+	this.RefreshCurrenciesViews()
 	var currenciesSortedByCode map[string]any = this.Keysort(this.Currencies)
 	this.Codes = nil
 	if currenciesSortedByCode != nil {
@@ -2575,7 +2580,9 @@ func (this *BaseExchange) SetMarketsFromExchange(sourceExchange *BaseExchange) a
 	this.Symbols = sourceExchange.Symbols
 	this.Ids = sourceExchange.Ids
 	this.Currencies = sourceExchange.Currencies
+	this.RefreshCurrenciesViews()
 	this.Currencies_by_id = sourceExchange.Currencies_by_id
+	this.RefreshCurrenciesViews()
 	this.PublishBaseCurrencies(sourceExchange.BaseCurrenciesTable())
 	this.PublishQuoteCurrencies(sourceExchange.QuoteCurrenciesTable())
 	this.Codes = sourceExchange.Codes
@@ -5283,15 +5290,9 @@ func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], optio
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(resolved1)}
 	return nil
 }
-func (this *BaseExchange) BuildOHLCVC(trades []any, optionalArgs ...any) [][]any {
+func (this *BaseExchange) BuildOHLCVC(trades []any, timeframe string, since int64, limit int64) [][]any {
 	// given a sorted arrays of trades (recent last) and a timeframe builds an array of OHLCV candles
 	// note, default limit value (2147483647) is max int32 value
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
-	_ = timeframe
-	var since int64 = GetArgInt64(optionalArgs, 1, 0)
-	_ = since
-	var limit int64 = GetArgInt64(optionalArgs, 2, 2147483647)
-	_ = limit
 	var ms int64 = this.ParseTimeframe(timeframe) * 1000
 	var ohlcvs [][]any = [][]any{}
 	var i_timestamp int = 0
@@ -5490,15 +5491,15 @@ func (this *BaseExchange) ParseOrderBookBidAskL3(bidask any, optionalArgs ...any
 func (this *BaseExchange) SafeCurrency(optionalArgs ...any) map[string]any {
 	var currencyId *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = currencyId
-	currency := GetArg(optionalArgs, 1, nil)
+	var currency map[string]any = GetArgMap(optionalArgs, 1, nil)
 	_ = currency
 	if (currencyId == nil) && (currency != nil) {
-		return CurrencyTyped(currency)
+		return currency
 	}
-	if (currencyId != nil) && (this.Currencies_by_id != nil) {
-		if _, ok := this.Currencies_by_id[*currencyId]; ok {
-			if this.Currencies_by_id[*currencyId] != nil {
-				return CurrencyTyped(this.Currencies_by_id[*currencyId])
+	if (currencyId != nil) && (this.CurrenciesByIdMap != nil) {
+		if _, ok := this.CurrenciesByIdMap[*currencyId]; ok {
+			if this.CurrenciesByIdMap[*currencyId] != nil {
+				return this.CurrenciesByIdMap[*currencyId]
 			}
 		}
 	}
@@ -5516,7 +5517,7 @@ func (this *BaseExchange) SafeCurrency(optionalArgs ...any) map[string]any {
 func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = marketId
-	market := GetArg(optionalArgs, 1, nil)
+	var market map[string]any = GetArgMap(optionalArgs, 1, nil)
 	_ = market
 	var delimiter *string = GetArgStringPtr(optionalArgs, 2, nil)
 	_ = delimiter
@@ -5527,7 +5528,11 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 			var markets, _ = this.Markets_by_id[*marketId].([]any)
 			var numMarkets int = len(markets)
 			if numMarkets == 1 {
-				return MarketTyped(markets[0])
+				if 0 >= 0 && 0 < len(markets) {
+					var firstMarket, _ = markets[0].(map[string]any)
+					return firstMarket
+				}
+				return nil
 			} else {
 				if (marketType == nil) && (market == nil) {
 					panic(ArgumentsRequired(this.Id + " safeMarket() requires a fourth argument for " + *marketId + " to disambiguate between different markets with the same market id"))
@@ -5539,9 +5544,9 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 					marketTypeResolved = marketType
 				}
 				for i := 0; i < len(markets); i++ {
-					var currentMarket any = markets[i]
+					var currentMarket, _ = markets[i].(map[string]any)
 					if this.SafeBool(currentMarket, marketTypeResolved, false) != nil && *this.SafeBool(currentMarket, marketTypeResolved, false) {
-						return MarketTyped(currentMarket)
+						return currentMarket
 					}
 				}
 			}
@@ -5562,23 +5567,31 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 				var base *string = this.DerivedExchange.SafeCurrencyCode(baseId)
 
 				var quote *string = this.DerivedExchange.SafeCurrencyCode(quoteId)
-				result["baseId"] = baseId
-				result["quoteId"] = quoteId
+				if baseId != nil {
+					result["baseId"] = *baseId
+				} else {
+					result["baseId"] = nil
+				}
+				if quoteId != nil {
+					result["quoteId"] = *quoteId
+				} else {
+					result["quoteId"] = nil
+				}
 				if base != nil {
-					result["base"] = base
+					result["base"] = *base
 				}
 				if quote != nil {
-					result["quote"] = quote
+					result["quote"] = *quote
 				}
 				if (base != nil) && (quote != nil) {
 					result["symbol"] = *base + "/" + *quote
 				}
 			}
-			return MarketTyped(result)
+			return result
 		}
 	}
 	if market != nil {
-		return MarketTyped(market)
+		return market
 	}
 	var emptyMarket map[string]any = this.SafeMarketStructure(map[string]any{
 		"symbol":   marketId,
@@ -5587,7 +5600,7 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 	if emptyMarket == nil {
 		panic(ExchangeError(this.Id + " safeMarket() failed to build market structure"))
 	}
-	return MarketTyped(emptyMarket)
+	return emptyMarket
 }
 func (this *BaseExchange) MarketOrNull(optionalArgs ...any) map[string]any {
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5938,21 +5951,21 @@ func (this *BaseExchange) HandleOption(methodName any, optionName any, optionalA
 	var res []any = TupleSlice(this.HandleOptionAndParams(map[string]any{}, methodName, optionName, defaultValue))
 	return this.SafeValue(res, 0)
 }
-func (this *BaseExchange) ThrowExactlyMatchedException(exact map[string]any, string *string, message any) {
+func (this *BaseExchange) ThrowExactlyMatchedException(exact map[string]func(...any) error, string *string, message any) {
 	if string == nil {
 		return
 	}
 	if _, ok := exact[*string]; ok {
-		ThrowDynamicException(exact[*string], message)
+		panic(exact[*string](message))
 	}
 }
-func (this *BaseExchange) ThrowBroadlyMatchedException(broad map[string]any, string *string, message any) {
+func (this *BaseExchange) ThrowBroadlyMatchedException(broad map[string]func(...any) error, string *string, message any) {
 	broadKey := this.FindBroadlyMatchedKey(broad, string)
 	if broadKey != nil {
-		ThrowDynamicException(broad[*broadKey], message)
+		panic(broad[*broadKey](message))
 	}
 }
-func (this *BaseExchange) FindBroadlyMatchedKey(broad map[string]any, errorString *string) *string {
+func (this *BaseExchange) FindBroadlyMatchedKey(broad map[string]func(...any) error, errorString *string) *string {
 	// a helper for matching error strings exactly vs broadly
 	var broadDict map[string]any = this.Extend(map[string]any{}, broad)
 	var keys []string = nil
@@ -6718,12 +6731,12 @@ func (this *BaseExchange) Currency(code *string) map[string]any {
 	if numCurrencies == 0 {
 		panic(ExchangeError(this.Id + " currencies not loaded"))
 	}
-	var currencies map[string]any = this.Currencies
-	var currenciesById map[string]any = this.Currencies_by_id
+	var currencies map[string]map[string]any = this.CurrenciesMap
+	var currenciesById map[string]map[string]any = this.CurrenciesByIdMap
 	if _, ok := currencies[*code]; ok {
-		return CurrencyTyped(currencies[*code])
+		return currencies[*code]
 	} else if _, ok := currenciesById[*code]; (currenciesById != nil) && ok {
-		return CurrencyTyped(currenciesById[*code])
+		return currenciesById[*code]
 	}
 	panic(ExchangeError(this.Id + " does not have currency code " + *code))
 }
@@ -6737,22 +6750,24 @@ func (this *BaseExchange) Market(symbol *string) map[string]any {
 	}
 	var marketsById map[string]any = this.Markets_by_id
 	if _, ok := markets[*symbol]; ok {
-		return MarketTyped(markets[*symbol])
+		var foundMarket, _ = markets[*symbol].(map[string]any)
+		return foundMarket
 	} else if _, ok := marketsById[*symbol]; (marketsById != nil) && ok {
 		var marketsList, _ = marketsById[*symbol].([]any)
 		var defaultType *string = this.SafeString2(this.Options, "defaultType", "defaultSubType", "spot")
 		for i := 0; i < len(marketsList); i++ {
-			var market any = marketsList[i]
+			var market, _ = marketsList[i].(map[string]any)
 			if this.SafeBool(market, defaultType, false) != nil && *this.SafeBool(market, defaultType, false) {
-				return MarketTyped(market)
+				return market
 			}
 		}
 		if 0 >= 0 && 0 < len(marketsList) {
-			return MarketTyped(marketsList[0])
+			var firstMarket, _ = marketsList[0].(map[string]any)
+			return firstMarket
 		}
-		return MarketTyped(nil)
+		return nil
 	} else if (strings.HasSuffix(*symbol, "-C")) || (strings.HasSuffix(*symbol, "-P")) || (strings.HasPrefix(*symbol, "C-")) || (strings.HasPrefix(*symbol, "P-")) {
-		return MarketTyped(this.DerivedExchange.CreateExpiredOptionMarket(*symbol))
+		return this.DerivedExchange.CreateExpiredOptionMarket(*symbol)
 	}
 	panic(BadSymbol(this.Id + " does not have market symbol " + *symbol))
 }

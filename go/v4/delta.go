@@ -537,7 +537,7 @@ func (this *Delta) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if (marketId != nil) && isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }

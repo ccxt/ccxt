@@ -1608,7 +1608,7 @@ func (this *BaseExchange) FetchTransactions(options ...FetchTransactionsOptions)
 	var res []Transaction = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...FetchPaginatedCallDynamicOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...FetchPaginatedCallDynamicOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallDynamicOptionsStruct{}
 
@@ -1619,10 +1619,10 @@ func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...Fe
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options ...FetchPaginatedCallDeterministicOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options ...FetchPaginatedCallDeterministicOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallDeterministicOptionsStruct{}
 
@@ -1633,10 +1633,10 @@ func (this *BaseExchange) FetchPaginatedCallDeterministic(method string, options
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...FetchPaginatedCallCursorOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...FetchPaginatedCallCursorOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallCursorOptionsStruct{}
 
@@ -1647,10 +1647,10 @@ func (this *BaseExchange) FetchPaginatedCallCursor(method string, options ...Fet
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
-func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options ...FetchPaginatedCallIncrementalOptions) ([]map[string]any, error) {
+func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options ...FetchPaginatedCallIncrementalOptions) ([]any, error) {
 
 	opts := FetchPaginatedCallIncrementalOptionsStruct{}
 
@@ -1661,7 +1661,7 @@ func (this *BaseExchange) FetchPaginatedCallIncremental(method string, options .
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []any = r.Value
 	return res, nil
 }
 func (this *BaseExchange) FetchTransfer(id string, options ...FetchTransferOptions) (TransferEntry, error) {

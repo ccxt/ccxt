@@ -42,7 +42,7 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 		Assert(InOp(exchange.GetOptions(), "networksById"), "exchange.options[\"networksById\"] is not set")
 		Assert(exchange.IsDictionary(GetValue(exchange.GetOptions(), "networksById")), "exchange.options[\"networksById\"] is not a dict")
 		//
-		var networkCodes []string = ObjectKeys(GetValue(exchange.GetOptions(), "networks"))
+		var networkCodes []string = ObjectKeys(networks)
 		// 3) ensure that the same network-id is not assigned to multiple networkCodes
 		var collectedNetworkIds []any = []any{}
 		for i := 0; i < len(networkCodes); i++ {
@@ -68,12 +68,13 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 			var networkIdConverted *string = exchange.NetworkCodeToId(&networkCode)
 			Assert(IsEqual(networkId, networkIdConverted), Add(Add(Add(Add(Add(Add("exchange.GetnetworkCodeToId() (\""+networkCode+"\")=\"", networkIdConverted), "\" does not match exchange.options[\"networks\"][\""), networkCode), "\"]=\""), networkId), "\""))
 			// ensure it exists in networksById
-			Assert(InOp(GetValue(exchange.GetOptions(), "networksById"), networkId), Add(Add("exchange.options[\"networksById\"] does not contain networkId \"", networkId), "\""))
+			var networksById any = exchange.SafeDict(exchange.GetOptions(), "networksById", map[string]any{})
+			Assert(InOp(networksById, networkId), Add(Add("exchange.options[\"networksById\"] does not contain networkId \"", networkId), "\""))
 			// ensure networkCode matches for networksById (however, it only works if one mapping is set)
 			if !EvalTruthy(exchange.InArray(networkCode, allowedUnifiedAliases)) {
 				Assert(IsEqual(GetValue(GetValue(exchange.GetOptions(), "networksById"), networkId), networkCode), Add(Add(Add(Add(Add(Add("exchange.options[\"networksById\"][\"", networkId), "\"] value is not expected \""), networkCode), "\", but: \""), GetValue(GetValue(exchange.GetOptions(), "networksById"), networkId)), "\""))
 				// check networkIdToCode conversion back
-				var networkCodeConverted *string = exchange.NetworkIdToCode(networkId)
+				var networkCodeConverted *string = exchange.NetworkIdToCode(networkIdConverted)
 				Assert((networkCodeConverted != nil && *networkCodeConverted == networkCode), Add(Add(Add(Add(Add(Add("exchange.GetnetworkIdToCode() (\"", networkId), "\")=\""), networkCodeConverted), "\" does not match key \""), networkCode), "\" of exchange.options[\"networks\"]"))
 			}
 		}

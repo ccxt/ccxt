@@ -9387,6 +9387,7 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 				currencies = r1.Value
 			}
 			this.Currencies = this.DeepExtend(this.Currencies, currencies)
+			this.RefreshCurrenciesViews()
 			var targetNetwork map[string]any
 			if m1, ok1 := currency["networks"].(map[string]any); ok1 {
 				if networkCode != nil {

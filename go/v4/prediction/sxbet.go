@@ -3260,7 +3260,7 @@ func (this *Sxbet) HandleTextMessage(client ccxt.ClientInterface, message string
 	for i := 0; i < linesLength; i++ {
 		var line string = lines[i]
 		if len(line) > 0 {
-			this.HandleCentrifugoFrame(client, this.Extend(map[string]any{}, ccxt.JsonParse(line)))
+			this.HandleCentrifugoFrame(client, this.Extend(map[string]any{}, this.ParseJson(line)))
 		}
 	}
 }

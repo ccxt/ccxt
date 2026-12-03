@@ -20,9 +20,9 @@ func testFeaturesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange
 	for i := 0; i < len(keys); i++ {
 		AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes)
 		var marketType string = keys[i]
-		var value any = GetValue(features, marketType)
+		var value any = exchange.SafeDict(features, marketType)
 		// Assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
-		if value == nil {
+		if IsEqual(value, nil) {
 			continue
 		}
 		if marketType == "spot" {
@@ -32,9 +32,9 @@ func testFeaturesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange
 			for j := 0; j < len(subKeys); j++ {
 				var subKey string = subKeys[j]
 				AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes)
-				var subValue any = GetValue(value, subKey)
+				var subValue any = exchange.SafeDict(value, subKey)
 				// sometimes it might not be available for exchange, eg. future>inverse)
-				if subValue != nil {
+				if !IsEqual(subValue, nil) {
 					TestFeaturesInner(exchange, skippedProperties, subValue)
 				}
 			}

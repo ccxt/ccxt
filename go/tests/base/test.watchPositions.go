@@ -51,7 +51,7 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 					response = ccxt.PositionsToList(r.Value)
 				}
 				if IsEqual(response, nil) {
-					panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
 				return nil
 			}()
@@ -59,7 +59,7 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 		}
 		if success {
 			if IsEqual(response, nil) {
-				panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+				panic(Error(exchange.GetId() + " watch returned undefined response"))
 			}
 			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
 			now = exchange.Milliseconds()
@@ -109,9 +109,9 @@ func testWatchPositionsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 
 		}
 		if success2 {
-			Assert(IsArray(positionsForSymbols), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return an array, returned "), exchange.Json(positionsForSymbols)))
+			Assert(IsArray(positionsForSymbols), exchange.GetId()+" "+method+" must return an array, returned "+exchange.Json(positionsForSymbols))
 			// max theoretical 4 positions: two for one-way-mode and two for two-way mode
-			Assert((GetArrayLength(positionsForSymbols) <= 4), Add(Add(Add(Add(exchange.GetId(), " "), method), " positions length for particular symbol should be less than 4, returned "), exchange.Json(positionsForSymbols)))
+			Assert((GetArrayLength(positionsForSymbols) <= 4), exchange.GetId()+" "+method+" positions length for particular symbol should be less than 4, returned "+exchange.Json(positionsForSymbols))
 			now = exchange.Milliseconds()
 			for i := 0; i < GetArrayLength(positionsForSymbols); i++ {
 				TestPosition(exchange, skippedProperties, method, GetValue(positionsForSymbols, i), symbol, now)

@@ -124,7 +124,7 @@ func (this *Hyperliquid) Describe() map[string]any {
 			"defaultType":          "prediction",
 			"loadAllOutcomes":      true,
 			"sandboxMode":          false,
-			"outcomeQuoteCurrency": "USDH",
+			"outcomeQuoteCurrency": "USDC",
 			"defaultSlippage":      0.05,
 			"zeroAddress":          "0x0000000000000000000000000000000000000000",
 			"builderFee":           true,
@@ -557,12 +557,13 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 	// Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
 	var yesLabel *string = this.SafeStringUpper(this.SafeDict(sideSpecs, 0, map[string]any{}), "name", "YES")
 	var noLabel *string = this.SafeStringUpper(this.SafeDict(sideSpecs, 1, map[string]any{}), "name", "NO")
-	var quoteCurrency *string = this.SafeString(this.Options, "outcomeQuoteCurrency", "USDH")
-	var szDecimals int = 4 // outcomes use 4 decimal places
+	var quoteCurrency *string = this.SafeString(outcomeInfo, "quoteToken", this.SafeString(this.Options, "outcomeQuoteCurrency", "USDC"))
+	var szDecimals string = "4" // outcomes use 4 decimal places
 	var active bool = true
+	// outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
 	var outcomePrecision map[string]any = map[string]any{
-		"amount": this.ParseNumber(this.ParsePrecision(this.NumberToString(szDecimals))),
-		"price":  0.0001,
+		"amount": this.ParseNumber(this.ParsePrecision(&szDecimals)),
+		"price":  this.ParseNumber("0.00001"),
 	}
 	var outcomes []any = []any{map[string]any{
 		"id":        this.OutcomeCoin(yesEncoding),
@@ -646,8 +647,8 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 				"max": nil,
 			},
 			"price": map[string]any{
-				"min": 0.0001,
-				"max": 0.9999,
+				"min": this.ParseNumber("0.00001"),
+				"max": this.ParseNumber("0.99999"),
 			},
 			"cost": map[string]any{
 				"min": this.ParseNumber("1"),
@@ -2678,7 +2679,7 @@ func (this *Hyperliquid) ParseEvent(raw map[string]any) map[string]any {
 	} else {
 		endValue = firstExpiry
 	}
-	var literal202128 map[string]any = map[string]any{
+	var literal202228 map[string]any = map[string]any{
 		"id":               parentSymbol,
 		"slug":             parentSymbol,
 		"event":            parentSymbol,
@@ -2697,9 +2698,9 @@ func (this *Hyperliquid) ParseEvent(raw map[string]any) map[string]any {
 		"info":             raw,
 	}
 	if expiryDatetime != nil {
-		literal202128["endDatetime"] = *expiryDatetime
+		literal202228["endDatetime"] = *expiryDatetime
 	}
-	return this.Extend(literal202128)
+	return this.Extend(literal202228)
 }
 func (this *Hyperliquid) AmountToPrecision(outcome *string, amount any) *string {
 	var market map[string]any = this.Market(outcome)
@@ -2717,8 +2718,8 @@ func (this *Hyperliquid) AmountToPrecision(outcome *string, amount any) *string 
 }
 func (this *Hyperliquid) PriceToPrecision(outcome *string, price any) *string {
 	var market map[string]any = this.Market(outcome)
-	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "price", 0.0001)
-	var decimals int = 4
+	var prec *float64 = this.SafeNumber(this.SafeDict(market, "precision", map[string]any{}), "price", 0.00001)
+	var decimals int = 5
 	if prec == nil {
 		panic(ccxt.ExchangeError(this.Id + " priceToPrecision() missing prec"))
 	}
@@ -2851,12 +2852,12 @@ func (this *Hyperliquid) approveBuilderFeeBody(ch chan ccxt.AsyncResult[map[stri
 	defer ccxt.ReturnPanicError(ch)
 	var nonce int64 = this.IncrementingNonce()
 	var isSandboxMode *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var ternaryStr217832 string = "Mainnet"
+	var ternaryStr217932 string = "Mainnet"
 	if isSandboxMode != nil && *isSandboxMode {
-		ternaryStr217832 = "Testnet"
+		ternaryStr217932 = "Testnet"
 	}
 	var payload map[string]any = map[string]any{
-		"hyperliquidChain": ternaryStr217832,
+		"hyperliquidChain": ternaryStr217932,
 		"maxFeeRate":       maxFeeRate,
 		"builder":          builder,
 		"nonce":            nonce,
@@ -2995,16 +2996,16 @@ func (this *Hyperliquid) Sign(path string, optionalArgs ...any) map[string]any {
 		jsonText := this.Json(params)
 		bodyValue = &jsonText
 	}
-	var literal226615 map[string]any = map[string]any{
+	var literal226715 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if bodyValue != nil {
-		literal226615["body"] = *bodyValue
+		literal226715["body"] = *bodyValue
 	}
-	return literal226615
+	return literal226715
 }
 func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
@@ -3529,6 +3530,7 @@ func (this *Hyperliquid) CreateMarketSellOrderWithCost(outcome string, cost floa
  * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+ * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
 func (this *Hyperliquid) CreateOrders(orders []ccxt.PredictionOrderRequest, params map[string]any) ([]ccxt.PredictionOrder, error) {

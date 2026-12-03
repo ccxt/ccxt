@@ -2087,13 +2087,13 @@ func (this *Gate) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr133226 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             *base + "_" + quote + "-" + "20" + *expiry + "-" + strike + "-" + optionType,
 		"symbol":         *base + "/" + quote + ":" + settle + "-" + *expiry + "-" + strike + "-" + optionType,
-		"base":           base,
+		"base":           nil,
 		"quote":          quote,
 		"settle":         settle,
-		"baseId":         base,
+		"baseId":         nil,
 		"quoteId":        quote,
 		"settleId":       settle,
 		"active":         false,
@@ -2106,11 +2106,11 @@ func (this *Gate) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"option":         true,
 		"margin":         false,
 		"contract":       true,
-		"contractSize":   this.ParseNumber("1"),
-		"expiry":         timestamp,
-		"expiryDatetime": datetime,
+		"contractSize":   nil,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr133226,
-		"strike":         this.ParseNumber(strike),
+		"strike":         nil,
 		"precision": map[string]any{
 			"amount": this.ParseNumber("1"),
 			"price":  nil,
@@ -2131,6 +2131,25 @@ func (this *Gate) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if base != nil {
+		expiredMarket["base"] = *base
+	}
+	if base != nil {
+		expiredMarket["baseId"] = *base
+	}
+	if ptrVal := this.ParseNumber("1"); ptrVal != nil {
+		expiredMarket["contractSize"] = *ptrVal
+	}
+	if timestamp != nil {
+		expiredMarket["expiry"] = *timestamp
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if ptrVal := this.ParseNumber(strike); ptrVal != nil {
+		expiredMarket["strike"] = *ptrVal
+	}
+	return expiredMarket
 }
 func (this *Gate) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2148,7 +2167,7 @@ func (this *Gate) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if (marketId != nil) && isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }

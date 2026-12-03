@@ -2512,7 +2512,7 @@ func (this *Kraken) HandleErrorMessage(client ccxt.ClientInterface, message map[
 	if errorMessage != nil {
 		var requestId *string = this.SafeString2(message, "reqid", "req_id")
 		if requestId != nil {
-			var broad map[string]any = this.ExceptionsWsBroad
+			var broad map[string]func(...any) error = this.ExceptionsWsBroad
 
 			{
 				func(this *Kraken) (ret_ any) {

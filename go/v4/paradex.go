@@ -1245,15 +1245,15 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr93026 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             base + "-" + quote + "-" + *idDate + idTail,
 		"symbol":         base + "/" + quote + ":" + *settle + "-" + *expiryDate + symbolTail,
 		"base":           base,
 		"quote":          quote,
-		"settle":         settle,
+		"settle":         nil,
 		"baseId":         base,
 		"quoteId":        quote,
-		"settleId":       settle,
+		"settleId":       nil,
 		"active":         active,
 		"type":           "option",
 		"subType":        "linear",
@@ -1265,11 +1265,11 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"option":         true,
 		"margin":         false,
 		"contract":       true,
-		"contractSize":   this.ParseNumber("1"),
-		"expiry":         timestamp,
-		"expiryDatetime": datetime,
+		"contractSize":   nil,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr93026,
-		"strike":         this.ParseNumber(strike),
+		"strike":         nil,
 		"precision": map[string]any{
 			"amount": nil,
 			"price":  nil,
@@ -1290,6 +1290,25 @@ func (this *Paradex) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if settle != nil {
+		expiredMarket["settle"] = *settle
+	}
+	if settle != nil {
+		expiredMarket["settleId"] = *settle
+	}
+	if ptrVal := this.ParseNumber("1"); ptrVal != nil {
+		expiredMarket["contractSize"] = *ptrVal
+	}
+	if timestamp != nil {
+		expiredMarket["expiry"] = *timestamp
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if ptrVal := this.ParseNumber(strike); ptrVal != nil {
+		expiredMarket["strike"] = *ptrVal
+	}
+	return expiredMarket
 }
 func (this *Paradex) SafeMarket(optionalArgs ...any) map[string]any {
 	// a dated option id has five parts, BTC-USD-29MAY26-80000-C
@@ -1311,7 +1330,7 @@ func (this *Paradex) SafeMarket(optionalArgs ...any) map[string]any {
 			var marketIdParts []string = strings.Split(*marketId, "-")
 			var marketIdPartsLength int = len(marketIdParts)
 			if marketIdPartsLength == 5 {
-				return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+				return this.CreateExpiredOptionMarket(*marketId)
 			}
 		}
 	}

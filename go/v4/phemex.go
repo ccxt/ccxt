@@ -1513,13 +1513,7 @@ func (this *Phemex) ParseCurrency(rawCurrency any) map[string]any {
 		"type":       "crypto",
 	})
 }
-func (this *Phemex) CustomParseBidAsk(bidask any, optionalArgs ...any) []any {
-	var priceKey int64 = GetArgInt64(optionalArgs, 0, 0)
-	_ = priceKey
-	var amountKey int64 = GetArgInt64(optionalArgs, 1, 1)
-	_ = amountKey
-	var market map[string]any = GetArgMap(optionalArgs, 2, nil)
-	_ = market
+func (this *Phemex) CustomParseBidAsk(bidask any, priceKey int64, amountKey int64, market map[string]any) []any {
 	if market == nil {
 		panic(ArgumentsRequired(this.Id + " customParseBidAsk() requires a market argument"))
 	}
@@ -1532,19 +1526,7 @@ func (this *Phemex) CustomParseBidAsk(bidask any, optionalArgs ...any) []any {
 	}
 	return []any{this.ParseNumber(this.FromEp(this.SafeString(bidask, priceKey), market)), this.ParseNumber(amount)}
 }
-func (this *Phemex) CustomParseOrderBook(orderbook map[string]any, symbol *string, optionalArgs ...any) map[string]any {
-	var timestamp *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = timestamp
-	var bidsKey string = GetArgString(optionalArgs, 1, "bids")
-	_ = bidsKey
-	var asksKey string = GetArgString(optionalArgs, 2, "asks")
-	_ = asksKey
-	var priceKey int64 = GetArgInt64(optionalArgs, 3, 0)
-	_ = priceKey
-	var amountKey int64 = GetArgInt64(optionalArgs, 4, 1)
-	_ = amountKey
-	var market map[string]any = GetArgMap(optionalArgs, 5, nil)
-	_ = market
+func (this *Phemex) CustomParseOrderBook(orderbook map[string]any, symbol *string, timestamp *int64, bidsKey string, asksKey string, priceKey int64, amountKey int64, market map[string]any) map[string]any {
 	var result map[string]any = map[string]any{
 		"symbol":    symbol,
 		"timestamp": timestamp,

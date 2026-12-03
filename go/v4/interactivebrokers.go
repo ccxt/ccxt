@@ -2109,12 +2109,12 @@ func (this *Interactivebrokers) IbkrDisambiguateContractSymbols(markets []any) [
 	}
 	return result
 }
-func (this *Interactivebrokers) FetchSecWithDetailsAsync(plainEntries map[string]any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Interactivebrokers) FetchSecWithDetailsAsync(plainEntries map[string]any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
 	go this.fetchSecWithDetailsBody(ch, plainEntries)
 	return ch
 }
-func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]any], plainEntries map[string]any) any {
+func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]map[string]any], plainEntries map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var detailIds []string = nil
@@ -2128,7 +2128,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]an
 	var numDetails int = len(detailIds)
 	if numDetails == 0 {
 
-		ch <- AsyncResult[[]any]{Value: entries}
+		ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(entries)}
 		return nil
 	}
 	var chunkSize int = 330 // above this number, response becomes unreliable
@@ -2180,7 +2180,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]an
 		}
 	}
 
-	ch <- AsyncResult[[]any]{Value: entries}
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(entries)}
 	return nil
 }
 func (this *Interactivebrokers) FetchForexMarketsAsync(optionalArgs ...any) <-chan AsyncResult[any] {
@@ -2238,7 +2238,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var detailMarkets []any = r1.Value
+	var detailMarkets []any = MapSliceToList(r1.Value)
 
 	ch <- AsyncResult[any]{Value: this.ParseMarkets(detailMarkets)}
 	return nil
@@ -2296,7 +2296,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var detailMarkets []any = r1.Value
+	var detailMarkets []any = MapSliceToList(r1.Value)
 
 	ch <- AsyncResult[any]{Value: this.ParseMarkets(detailMarkets)}
 	return nil
@@ -2474,7 +2474,7 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var details []any = r2.Value
+	var details []any = MapSliceToList(r2.Value)
 	// generic tickers (e.g. SOL, XRP, ADA, XLM) are queried by bare symbol, so trsrv/futures can return
 	// unrelated contracts listed on other venues (e.g. EUREX), only the crypto futures venues are kept
 	var allowedVenues []string = []string{"CME", "CFE", "COINDERIV"}
@@ -2554,7 +2554,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var detailMarkets []any = r1.Value
+	var detailMarkets []any = MapSliceToList(r1.Value)
 	// keep the order of options.fetchMarkets.cfdExchanges, the first exchange wins the plain symbol on collisions
 	var result []any = []any{}
 	var detailMarketsLength int = len(detailMarkets)
@@ -2920,7 +2920,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	var detailMarkets []any = r3.Value
+	var detailMarkets []any = MapSliceToList(r3.Value)
 	var markets []any = this.ParseMarkets(detailMarkets)
 	// bonds sharing the issuer, coupon and maturity (e.g. a bill and a strip) are told apart by the conid, e.g. US-T-270215-265342934.SMART/USD
 	var seen map[string]any = map[string]any{}
@@ -2990,7 +2990,7 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var markets []any = r1.Value
+	var markets []any = MapSliceToList(r1.Value)
 
 	ch <- AsyncResult[any]{Value: this.ParseMarkets(markets)}
 	return nil
@@ -4323,7 +4323,7 @@ func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var portfolioAccounts []any = r.Value
+	var portfolioAccounts []any = MapSliceToList(r.Value)
 	var accountsById map[string]any = this.IndexBy(portfolioAccounts, "accountId")
 	var accountIds []string = nil
 	if accountsById != nil {
@@ -4491,12 +4491,12 @@ func (this *Interactivebrokers) fetchServiceAccountsBody(ch chan AsyncResult[any
  * @param {string} [params.method] 'privateGetPortfolioAccounts' (default) or 'privateGetPortfolioSubaccounts'
  * @returns {object[]} the raw response from the exchange
  */
-func (this *Interactivebrokers) FetchPortfolioAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Interactivebrokers) FetchPortfolioAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
 	go this.fetchPortfolioAccountsBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -4515,7 +4515,7 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
 		}
 		var subaccounts []any = subaccountsRecv.Value
 
-		ch <- AsyncResult[[]any]{Value: subaccounts}
+		ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(subaccounts)}
 		return nil
 	}
 
@@ -4561,7 +4561,7 @@ func (this *Interactivebrokers) fetchPortfolioAccountsBody(ch chan AsyncResult[[
 	//        }
 	//    ]
 	//
-	ch <- AsyncResult[[]any]{Value: response}
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(response)}
 	return nil
 }
 
@@ -6724,7 +6724,7 @@ func (this *Interactivebrokers) FetchSecWithDetails(plainEntries map[string]any)
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []map[string]any = r.Value
 	return res, nil
 }
 func (this *Interactivebrokers) FetchForexMarkets(params ...any) ([]MarketInterface, error) {
@@ -7046,7 +7046,7 @@ func (this *Interactivebrokers) FetchPortfolioAccounts(params ...any) ([]map[str
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	var res []map[string]any = NewMapArray(r.Value)
+	var res []map[string]any = r.Value
 	return res, nil
 }
 

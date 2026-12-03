@@ -4402,10 +4402,10 @@ func (this *Bithumb) HandleErrors(code int64, reason string, url string, method 
 			feedback = &feedbackValue
 		}
 		if errorName != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions, errorName, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsFlat, errorName, feedback)
 		}
 		if message != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions, message, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsFlat, message, feedback)
 		}
 		panic(ExchangeError(feedback))
 	}
@@ -4427,8 +4427,8 @@ func (this *Bithumb) HandleErrors(code int64, reason string, url string, method 
 			feedbackValue := this.Id + " " + *message
 			feedback = &feedbackValue
 		}
-		this.ThrowExactlyMatchedException(this.Exceptions, status, feedback)
-		this.ThrowExactlyMatchedException(this.Exceptions, message, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, status, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsFlat, message, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil

@@ -4568,11 +4568,7 @@ func (this *Grvt) DefaultSignature() map[string]any {
 		"chain_id":   ternaryStr332124,
 	}
 }
-func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, optionalArgs ...any) (map[string]any, map[string]any) {
-	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	var multiplier int64 = GetArgInt64(optionalArgs, 1, 1)
-	_ = multiplier
+func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, params map[string]any, multiplier int64) (map[string]any, map[string]any) {
 	var until *int64 = this.SafeInteger2(params, "until", "till")
 	if until != nil {
 		request[key] = this.NumberToString(this.ParseToInt(*until * multiplier))

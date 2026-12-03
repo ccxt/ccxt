@@ -27,7 +27,7 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	}
 	// todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
 	var numInactiveCurrencies int = 0
-	var maxInactiveCurrenciesPercentage any = DerefScalar(exchange.SafeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50)) // no more than X% currencies should be inactive
+	var maxInactiveCurrenciesPercentage *int64 = exchange.SafeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50) // no more than X% currencies should be inactive
 	var requiredActiveCurrencies []any = []any{"BTC", "ETH", "USDT", "USDC"}
 	var features any = exchange.GetFeatures()
 	var featuresSpot any = exchange.SafeDict(features, "spot", map[string]any{})
@@ -39,7 +39,7 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 		var currenciesLength int = len(values)
 		// ensure exchange returns enough length of currencies
 		var skipAmount bool = (InOp(skippedProperties, "amountOfCurrencies"))
-		Assert(skipAmount || (currenciesLength > 5), Add(Add(Add(Add(exchange.GetId(), " "), method), " must return at least several currencies, but it returned "), strconv.Itoa(currenciesLength)))
+		Assert(skipAmount || (currenciesLength > 5), exchange.GetId()+" "+method+" must return at least several currencies, but it returned "+strconv.Itoa(currenciesLength))
 		// allow skipped exchanges
 		var skipActive bool = (InOp(skippedProperties, "activeCurrenciesQuota"))
 		var skipMajorCurrencyCheck bool = (InOp(skippedProperties, "activeMajorCurrencies"))
@@ -63,8 +63,8 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 			}
 		}
 		// check at least X% of currencies are active
-		var inactiveCurrenciesPercentage any = Multiply((Divide(numInactiveCurrencies, currenciesLength)), 100)
-		Assert(skipActive || (IsLessThan(inactiveCurrenciesPercentage, maxInactiveCurrenciesPercentage)), "Percentage of inactive currencies is too high at "+ToString(inactiveCurrenciesPercentage)+"% that is more than the allowed maximum of "+ToString(maxInactiveCurrenciesPercentage)+"%")
+		var inactiveCurrenciesPercentage float64 = (float64(numInactiveCurrencies) / float64(currenciesLength)) * 100
+		Assert(skipActive || (maxInactiveCurrenciesPercentage != nil && !(inactiveCurrenciesPercentage >= float64(*maxInactiveCurrenciesPercentage))), "Percentage of inactive currencies is too high at "+ToString(inactiveCurrenciesPercentage)+"% that is more than the allowed maximum of "+strconv.FormatInt(*maxInactiveCurrenciesPercentage, 10)+"%")
 		DetectCurrencyConflicts(exchange, currencies)
 	}
 
@@ -83,7 +83,7 @@ func DetectCurrencyConflicts(exchange ccxt.ICoreExchange, currencyValues any) an
 			AddElementToObject(ids, code, currency["id"])
 		} else {
 			var isDifferent bool = !IsEqual(GetValue(ids, code), currency["id"])
-			Assert(!isDifferent, Add(Add(Add(Add(Add(Add(exchange.GetId(), " fetchCurrencies() has different ids for the same code: "), code), " "), GetValue(ids, code)), " "), currency["id"]))
+			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchCurrencies() has different ids for the same code: ", code), " "), GetValue(ids, code)), " "), currency["id"]))
 		}
 	}
 	return true

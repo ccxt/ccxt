@@ -16,7 +16,7 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "watchTradesForSymbols"
-	var logText any = Add(Add(Add(Add(Add(exchange.GetId(), " "), method), " [symbols: "), exchange.Json(symbols)), "] ")
+	var logText string = exchange.GetId() + " " + method + " [symbols: " + exchange.Json(symbols) + "] "
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 30000
 	var symbolsLength int = len(symbols)
@@ -61,11 +61,11 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 		}
 		now = exchange.Milliseconds()
 		if (success) && (!IsEqual(response, nil)) {
-			Assert(IsArray(response), Add(Add(logText, "must return an array. "), exchange.Json(response)))
+			Assert(IsArray(response), logText+"must return an array. "+exchange.Json(response))
 			for i := 0; i < GetArrayLength(response); i++ {
 				var trade any = GetValue(response, i)
 				var symbol *string = SafeStringPtr(GetValue(trade, "symbol"))
-				Assert((symbol != nil), Add(Add(logText, "returned a trade without a symbol "), exchange.Json(trade)))
+				Assert((symbol != nil), logText+"returned a trade without a symbol "+exchange.Json(trade))
 				TestTrade(exchange, skippedProperties, method, trade, symbol, now, true)
 				AssertInArray(exchange, skippedProperties, method, trade, "symbol", symbols)
 				if !EvalTruthy(exchange.InArray(symbol, returnedSymbols)) {
@@ -79,10 +79,10 @@ func testWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.
 		}
 	}
 	var receivedLength int = len(returnedSymbols)
-	Assert((receivedLength > 0), Add(logText, "did not receive trades for any symbol"))
+	Assert((receivedLength > 0), logText+"did not receive trades for any symbol")
 	if !allReceived {
 		// an illiquid symbol may not trade inside the window, that is the market and not a bug
-		fmt.Println(Add(Add(logText, "warning: only received part of symbols before the deadline: "), exchange.Json(returnedSymbols)))
+		fmt.Println(logText + "warning: only received part of symbols before the deadline: " + exchange.Json(returnedSymbols))
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}

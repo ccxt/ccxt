@@ -2793,7 +2793,7 @@ func (this *Bitso) HandleErrors(code int64, reason string, url string, method st
 				panic(ExchangeError(feedback))
 			}
 			var codeError *string = this.SafeString(error, "code")
-			this.ThrowExactlyMatchedException(this.Exceptions, codeError, feedback)
+			this.ThrowExactlyMatchedException(this.ExceptionsFlat, codeError, feedback)
 			panic(ExchangeError(feedback))
 		}
 	}

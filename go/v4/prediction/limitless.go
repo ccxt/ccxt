@@ -3036,7 +3036,7 @@ func (this *Limitless) approveBody(ch chan ccxt.AsyncResult[map[string]any], opt
 	}
 	var txHash *string = r.Value
 
-	r1 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHash)
+	r1 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHash, 60000)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}

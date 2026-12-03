@@ -1211,7 +1211,7 @@ func (this *Btcbox) HandleErrors(code int64, reason string, url string, method s
 	}
 	var codeError *string = this.SafeString(response, "code")
 	var feedback string = this.Id + " " + body
-	this.ThrowExactlyMatchedException(this.Exceptions, codeError, feedback)
+	this.ThrowExactlyMatchedException(this.ExceptionsFlat, codeError, feedback)
 	panic(ExchangeError(feedback))
 }
 func (this *Btcbox) RequestAsync(path string, optionalArgs ...any) <-chan AsyncResult[any] {
@@ -1242,7 +1242,7 @@ func (this *Btcbox) requestBody(ch chan AsyncResult[any], path string, optionalA
 		if !this.IsJsonEncodedObject(strippedResponse) {
 			panic(ExchangeError(this.Id + " " + strippedResponse))
 		}
-		response = JsonParse(strippedResponse)
+		response = this.ParseJson(strippedResponse)
 	}
 
 	ch <- AsyncResult[any]{Value: response}

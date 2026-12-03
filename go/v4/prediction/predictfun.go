@@ -3579,7 +3579,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 			}
 			var approvalHash *string = r1.Value
 
-			r2 := <-this.WaitForTransactionReceiptAsync(rpcUrl, approvalHash)
+			r2 := <-this.WaitForTransactionReceiptAsync(rpcUrl, approvalHash, 60000)
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
@@ -3625,7 +3625,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 	}
 	var txHash *string = r3.Value
 
-	r4 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHash)
+	r4 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHash, 60000)
 	if r4.Err != nil {
 		panic(r4.Err)
 	}

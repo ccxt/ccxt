@@ -50,9 +50,10 @@ func TestTrade(exchange ccxt.ICoreExchange, skippedProperties any, method any, e
 	AssertFeeStructure(exchange, skippedProperties, method, entry, "fee")
 	if !(InOp(skippedProperties, "fees")) {
 		// todo: remove undefined check and probably non-empty array check later
-		if GetValue(entry, "fees") != nil {
-			for i := 0; i < GetArrayLength(GetValue(entry, "fees")); i++ {
-				AssertFeeStructure(exchange, skippedProperties, method, GetValue(entry, "fees"), i)
+		var fees any = exchange.SafeList(entry, "fees")
+		if !IsEqual(fees, nil) {
+			for i := 0; i < GetArrayLength(fees); i++ {
+				AssertFeeStructure(exchange, skippedProperties, method, fees, i)
 			}
 		}
 	}

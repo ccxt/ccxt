@@ -3090,18 +3090,14 @@ func (this *Coinbaseinternational) fetchPositionsWsBody(ch chan ccxt.AsyncResult
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @returns {object} the exchange response
  */
-func (this *Coinbaseinternational) SetHeartbeatAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Coinbaseinternational) SetHeartbeatAsync(interval int64, params map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.setHeartbeatBody(ch, optionalArgs...)
+	go this.setHeartbeatBody(ch, interval, params)
 	return ch
 }
-func (this *Coinbaseinternational) setHeartbeatBody(ch chan ccxt.AsyncResult[any], optionalArgs ...any) any {
+func (this *Coinbaseinternational) setHeartbeatBody(ch chan ccxt.AsyncResult[any], interval int64, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var interval int64 = ccxt.GetArgInt64(optionalArgs, 0, 30)
-	_ = interval
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	var paramsResolved map[string]any = this.HandleRouteAndParams("setHeartbeat", params)
 	var request map[string]any = this.Extend(map[string]any{
 		"interval": interval,

@@ -688,7 +688,11 @@ func (this *PredictionExchange) SetMarkets(markets any, optionalArgs ...any) map
 	for i := 0; i < len(marketsList); i++ {
 		var row any = marketsList[i]
 		var copy map[string]any = this.Extend(map[string]any{}, row)
-		copy["symbol"] = this.SafeString2(row, "market", "symbol")
+		if ptrVal := this.SafeString2(row, "market", "symbol"); ptrVal != nil {
+			copy["symbol"] = *ptrVal
+		} else {
+			copy["symbol"] = nil
+		}
 		aliased = append(aliased, copy)
 	}
 	var stored map[string]any = this.BaseExchange.SetMarkets(aliased, currencies)
@@ -2512,16 +2516,14 @@ func (this *PredictionExchange) sendEvmTransactionBody(ch chan AsyncResult[*stri
 	ch <- AsyncResult[*string]{Value: resolved}
 	return nil
 }
-func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash *string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *PredictionExchange) WaitForTransactionReceiptAsync(rpcUrl any, txHash *string, timeout int64) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.waitForTransactionReceiptBody(ch, rpcUrl, txHash, optionalArgs...)
+	go this.waitForTransactionReceiptBody(ch, rpcUrl, txHash, timeout)
 	return ch
 }
-func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash *string, optionalArgs ...any) any {
+func (this *PredictionExchange) waitForTransactionReceiptBody(ch chan AsyncResult[map[string]any], rpcUrl any, txHash *string, timeout int64) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeout int64 = GetArgInt64(optionalArgs, 0, 60000)
-	_ = timeout
 	if txHash == nil {
 		panic(ArgumentsRequired(this.Id + " waitForTransactionReceipt() requires a txHash argument"))
 	}

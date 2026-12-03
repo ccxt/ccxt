@@ -17,7 +17,7 @@ func testWatchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchan
 	var now int64 = exchange.Milliseconds()
 	var ends int64 = now + 15000
 	var timeframeKeys []string = ObjectKeys(exchange.GetTimeframes())
-	Assert((len(timeframeKeys) > 0), Add(Add(Add(exchange.GetId(), " "), method), " - no timeframes found"))
+	Assert((len(timeframeKeys) > 0), exchange.GetId()+" "+method+" - no timeframes found")
 	// prefer 1m timeframe if available, otherwise return the first one
 	var chosenTimeframeKey any = "1m"
 	if !EvalTruthy(exchange.InArray(chosenTimeframeKey, timeframeKeys)) {
@@ -67,7 +67,7 @@ func testWatchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchan
 					response = ccxt.OHLCVsToList(r.Value)
 				}
 				if IsEqual(response, nil) {
-					panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
 				return nil
 			}()

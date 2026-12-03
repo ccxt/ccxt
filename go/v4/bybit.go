@@ -2561,13 +2561,13 @@ func (this *Bybit) CreateExpiredOptionMarket(symbol string) map[string]any {
 	if optionType == "C" {
 		ternaryStr166626 = "call"
 	}
-	return map[string]any{
+	var expiredMarket map[string]any = map[string]any{
 		"id":             *baseName + "-" + *convertedExpireDate + "-" + strike + "-" + optionType,
 		"symbol":         *baseName + "/" + quote + ":" + quote + "-" + *expiry + "-" + strike + "-" + optionType,
-		"base":           baseName,
+		"base":           nil,
 		"quote":          quote,
 		"settle":         quote,
-		"baseId":         baseName,
+		"baseId":         nil,
 		"quoteId":        quote,
 		"settleId":       quote,
 		"active":         false,
@@ -2581,11 +2581,11 @@ func (this *Bybit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		"option":         true,
 		"margin":         false,
 		"contract":       true,
-		"contractSize":   this.ParseNumber("1"),
-		"expiry":         this.Parse8601(datetime),
-		"expiryDatetime": datetime,
+		"contractSize":   nil,
+		"expiry":         nil,
+		"expiryDatetime": nil,
 		"optionType":     ternaryStr166626,
-		"strike":         this.ParseNumber(strike),
+		"strike":         nil,
 		"precision": map[string]any{
 			"amount": amountPrecision,
 			"price":  pricePrecision,
@@ -2606,6 +2606,25 @@ func (this *Bybit) CreateExpiredOptionMarket(symbol string) map[string]any {
 		},
 		"info": nil,
 	}
+	if baseName != nil {
+		expiredMarket["base"] = *baseName
+	}
+	if baseName != nil {
+		expiredMarket["baseId"] = *baseName
+	}
+	if ptrVal := this.ParseNumber("1"); ptrVal != nil {
+		expiredMarket["contractSize"] = *ptrVal
+	}
+	if ptrVal := this.Parse8601(datetime); ptrVal != nil {
+		expiredMarket["expiry"] = *ptrVal
+	}
+	if datetime != nil {
+		expiredMarket["expiryDatetime"] = *datetime
+	}
+	if ptrVal := this.ParseNumber(strike); ptrVal != nil {
+		expiredMarket["strike"] = *ptrVal
+	}
+	return expiredMarket
 }
 func (this *Bybit) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketId *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -2623,7 +2642,7 @@ func (this *Bybit) SafeMarket(optionalArgs ...any) map[string]any {
 	}
 	if isOption && ((this.Markets_by_id == nil) || !marketIdKnown) {
 		// handle expired option contracts
-		return MarketTyped(this.CreateExpiredOptionMarket(*marketId))
+		return this.CreateExpiredOptionMarket(*marketId)
 	}
 	return this.Exchange.SafeMarket(marketId, market, delimiter, marketType)
 }

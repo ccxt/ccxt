@@ -51,7 +51,7 @@ func testWatchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 					response = ccxt.OrdersToList(r.Value)
 				}
 				if IsEqual(response, nil) {
-					panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+					panic(Error(exchange.GetId() + " watch returned undefined response"))
 				}
 				return nil
 			}()
@@ -59,7 +59,7 @@ func testWatchOrdersBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		}
 		if success {
 			if IsEqual(response, nil) {
-				panic(Error(Add(exchange.GetId(), " watch returned undefined response")))
+				panic(Error(exchange.GetId() + " watch returned undefined response"))
 			}
 			AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol)
 			now = exchange.Milliseconds()

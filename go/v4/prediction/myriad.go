@@ -1123,7 +1123,7 @@ func (this *Myriad) ensureErc20AllowanceBody(ch chan ccxt.AsyncResult[bool], rpc
 	}
 	var approveHash *string = r1.Value
 
-	r2 := <-this.WaitForTransactionReceiptAsync(rpcUrl, approveHash)
+	r2 := <-this.WaitForTransactionReceiptAsync(rpcUrl, approveHash, 60000)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1594,7 +1594,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	if txHashParam != nil {
 		if !(skipWaitForReceipt != nil && *skipWaitForReceipt) {
 
-			r3 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHashParam)
+			r3 := <-this.WaitForTransactionReceiptAsync(rpcUrl, txHashParam, 60000)
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
@@ -1611,7 +1611,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var sentHash *string = r4.Value
 	if !(skipWaitForReceipt != nil && *skipWaitForReceipt) {
 
-		r5 := <-this.WaitForTransactionReceiptAsync(rpcUrl, sentHash)
+		r5 := <-this.WaitForTransactionReceiptAsync(rpcUrl, sentHash, 60000)
 		if r5.Err != nil {
 			panic(r5.Err)
 		}
@@ -4605,7 +4605,7 @@ func (this *Myriad) HandleTextMessage(client ccxt.ClientInterface, message strin
 	for i := 0; i < linesLength; i++ {
 		var line string = lines[i]
 		if line != "" {
-			this.HandleCentrifugoFrame(client, this.Extend(map[string]any{}, ccxt.JsonParse(line)))
+			this.HandleCentrifugoFrame(client, this.Extend(map[string]any{}, this.ParseJson(line)))
 		}
 	}
 }

@@ -231,9 +231,7 @@ func (this *Binance) RequestId(url string) int64 {
 func (this *Binance) IsSpotUrl(client ccxt.ClientInterface) bool {
 	return (strings.Index(client.GetUrl(), "/stream") > -1) || (strings.Index(client.GetUrl(), "demo-stream") > -1)
 }
-func (this *Binance) Stream(typeVar string, subscriptionHash *string, optionalArgs ...any) string {
-	var numSubscriptions int64 = ccxt.GetArgInt64(optionalArgs, 0, 1)
-	_ = numSubscriptions
+func (this *Binance) Stream(typeVar string, subscriptionHash *string, numSubscriptions int) string {
 	var streamBySubscriptionsHash map[string]any
 	streamBySubscriptionsHash, _ = this.Options["streamBySubscriptionsHash"].(map[string]any)
 	if streamBySubscriptionsHash == nil {
@@ -261,7 +259,7 @@ func (this *Binance) Stream(typeVar string, subscriptionHash *string, optionalAr
 			this.Options["numSubscriptionsByStream"] = this.CreateSafeDictionary()
 		}
 		var subscriptionsByStream int64 = *this.SafeInteger(this.Options["numSubscriptionsByStream"], stream, 0)
-		var newNumSubscriptions int64 = subscriptionsByStream + numSubscriptions
+		var newNumSubscriptions int64 = subscriptionsByStream + int64(numSubscriptions)
 		var subscriptionLimitByStream int64 = *this.SafeInteger(this.Options["subscriptionLimitByStream"], typeVar, 200)
 		if newNumSubscriptions > subscriptionLimitByStream {
 			panic(ccxt.BadRequest(this.Id + " reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows."))
@@ -2361,7 +2359,7 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 		subscribeHashes = append(subscribeHashes, "ohlcv::"+*this.SafeString(market, "symbol", "")+"::"+*timeframeString)
 	}
 	argStr := "multipleOHLCV"
-	var url string = this.GetWsUrl(*wsUrlType, this.GetFutureWsCategory(klineType)) + "/" + this.Stream(*wsUrlType, &argStr)
+	var url string = this.GetWsUrl(*wsUrlType, this.GetFutureWsCategory(klineType)) + "/" + this.Stream(*wsUrlType, &argStr, 1)
 	var requestId int64 = this.RequestId(url)
 	var request map[string]any = map[string]any{
 		"method": "SUBSCRIBE",
@@ -2478,7 +2476,7 @@ func (this *Binance) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 		messageHashes = append(messageHashes, "unsubscribe::ohlcv::"+*this.SafeString(market, "symbol", "")+"::"+*timeframeString)
 	}
 	argStr := "multipleOHLCV"
-	var url string = this.GetWsUrl(*wsUrlType, this.GetFutureWsCategory(klineType)) + "/" + this.Stream(*wsUrlType, &argStr)
+	var url string = this.GetWsUrl(*wsUrlType, this.GetFutureWsCategory(klineType)) + "/" + this.Stream(*wsUrlType, &argStr, 1)
 	var requestId int64 = this.RequestId(url)
 	var request map[string]any = map[string]any{
 		"method": "UNSUBSCRIBE",
@@ -3506,7 +3504,7 @@ func (this *Binance) watchMultiTickerHelperBody(ch chan ccxt.AsyncResult[any], m
 		streamHash = *channel + "::" + strings.Join(symbolsNormalized, ",")
 	}
 	streamHashStr := streamHash
-	var url string = this.GetWsUrl(rawMarketType, this.GetFutureWsCategory(*channel)) + "/" + this.Stream(rawMarketType, &streamHashStr)
+	var url string = this.GetWsUrl(rawMarketType, this.GetFutureWsCategory(*channel)) + "/" + this.Stream(rawMarketType, &streamHashStr, 1)
 	var requestId int64 = this.RequestId(url)
 	var ternaryStr256722 string = "SUBSCRIBE"
 	if isUnsubscribe == true {

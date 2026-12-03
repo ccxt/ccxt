@@ -12329,7 +12329,7 @@ func (this *Kucoin) ParseLedgerEntry(item map[string]any, optionalArgs ...any) L
 					}
 				}()
 				// try block:
-				var parsed any = JsonParse(context)
+				var parsed any = this.ParseJson(context)
 				var orderId *string = this.SafeString(parsed, "orderId")
 				var tradeId *string = this.SafeString(parsed, "tradeId")
 				// transactions only have an orderId but for trades we wish to use tradeId

@@ -1034,14 +1034,14 @@ func (this *Coinsph) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 		var amountLimits, _ = limits["LOT_SIZE"].(map[string]any)
 		var priceLimits, _ = limits["PRICE_FILTER"].(map[string]any)
 		var costLimits, _ = limits["NOTIONAL"].(map[string]any)
-		result = append(result, map[string]any{
-			"id":             id,
+		var marketRow map[string]any = map[string]any{
+			"id":             nil,
 			"symbol":         *base + "/" + *quote,
-			"base":           base,
-			"quote":          quote,
+			"base":           nil,
+			"quote":          nil,
 			"settle":         nil,
-			"baseId":         baseId,
-			"quoteId":        quoteId,
+			"baseId":         nil,
+			"quoteId":        nil,
 			"settleId":       nil,
 			"type":           "spot",
 			"spot":           true,
@@ -1084,7 +1084,23 @@ func (this *Coinsph) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 			},
 			"created": nil,
 			"info":    market,
-		})
+		}
+		if id != nil {
+			marketRow["id"] = *id
+		}
+		if base != nil {
+			marketRow["base"] = *base
+		}
+		if quote != nil {
+			marketRow["quote"] = *quote
+		}
+		if baseId != nil {
+			marketRow["baseId"] = *baseId
+		}
+		if quoteId != nil {
+			marketRow["quoteId"] = *quoteId
+		}
+		result = append(result, marketRow)
 	}
 	this.SetMarkets(result)
 

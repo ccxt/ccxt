@@ -736,7 +736,7 @@ func (this *Ndax) HandleMessage(client ccxt.ClientInterface, message map[string]
 	if payload == nil {
 		return
 	}
-	message["o"] = ccxt.JsonParse(payload)
+	message["o"] = this.ParseJson(payload)
 	var methods map[string]any = map[string]any{
 		"SubscribeLevel2":       this.HandleSubscriptionStatus,
 		"SubscribeLevel1":       this.HandleTicker,

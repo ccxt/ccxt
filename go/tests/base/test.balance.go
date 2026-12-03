@@ -15,9 +15,12 @@ func TestBalance(exchange ccxt.ICoreExchange, skippedProperties any, method any,
 	AssertStructure(exchange, skippedProperties, method, entry, format)
 	var logText any = LogTemplate(exchange, method, entry)
 	//
-	var codesTotal []string = ObjectKeys(GetValue(entry, "total"))
-	var codesFree []string = ObjectKeys(GetValue(entry, "free"))
-	var codesUsed []string = ObjectKeys(GetValue(entry, "used"))
+	var totalDict any = exchange.SafeDict(entry, "total", map[string]any{})
+	var freeDict any = exchange.SafeDict(entry, "free", map[string]any{})
+	var usedDict any = exchange.SafeDict(entry, "used", map[string]any{})
+	var codesTotal []string = ObjectKeys(totalDict)
+	var codesFree []string = ObjectKeys(freeDict)
+	var codesUsed []string = ObjectKeys(usedDict)
 	AssertNonEmtpyArray(exchange, skippedProperties, method, codesTotal, "total")
 	AssertNonEmtpyArray(exchange, skippedProperties, method, codesFree, "free")
 	AssertNonEmtpyArray(exchange, skippedProperties, method, codesUsed, "used")
@@ -30,9 +33,9 @@ func TestBalance(exchange ccxt.ICoreExchange, skippedProperties any, method any,
 	for i := 0; i < GetArrayLength(allCodes); i++ {
 		var code any = GetValue(allCodes, i)
 		// AssertCurrencyCode (exchange, skippedProperties, method, entry, code);
-		Assert(InOp(GetValue(entry, "total"), code), Add(Add(Add("code ", code), " not in total"), logText))
-		Assert(InOp(GetValue(entry, "free"), code), Add(Add(Add("code ", code), " not in free"), logText))
-		Assert(InOp(GetValue(entry, "used"), code), Add(Add(Add("code ", code), " not in used"), logText))
+		Assert(InOp(totalDict, code), Add(Add(Add("code ", code), " not in total"), logText))
+		Assert(InOp(freeDict, code), Add(Add(Add("code ", code), " not in free"), logText))
+		Assert(InOp(usedDict, code), Add(Add(Add("code ", code), " not in used"), logText))
 		var total any = DerefScalar(exchange.SafeString(GetValue(entry, "total"), code))
 		var free any = DerefScalar(exchange.SafeString(GetValue(entry, "free"), code))
 		var used any = DerefScalar(exchange.SafeString(GetValue(entry, "used"), code))

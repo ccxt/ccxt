@@ -122,7 +122,7 @@ func FetchTickersAmountsTest(exchange ccxt.ICoreExchange, skippedProperties any,
 		var notInactiveSymbolsLength int = GetArrayLength(nonInactiveMarkets)
 		var obtainedTickersLength int = len(tickersValues)
 		var minRatio float64 = 0.99 // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-		Assert((float64(obtainedTickersLength) >= float64(notInactiveSymbolsLength)*minRatio), Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), "fetchTickers"), " must return tickers for all active markets. but returned: "), strconv.Itoa(obtainedTickersLength)), " tickers, "), strconv.Itoa(notInactiveSymbolsLength)), " active markets"))
+		Assert((float64(obtainedTickersLength) >= float64(notInactiveSymbolsLength)*minRatio), exchange.GetId()+" "+"fetchTickers"+" must return tickers for all active markets. but returned: "+strconv.Itoa(obtainedTickersLength)+" tickers, "+strconv.Itoa(notInactiveSymbolsLength)+" active markets")
 		//
 		// ensure tickers length is less than markets length
 		//
@@ -132,6 +132,6 @@ func FetchTickersAmountsTest(exchange ccxt.ICoreExchange, skippedProperties any,
 		}
 		allMarketsMap, _ := allMarkets.(map[string]any)
 		var allMarketsLength int = len(allMarketsMap)
-		Assert((obtainedTickersLength <= allMarketsLength), Add(Add(Add(Add(Add(Add(Add(exchange.GetId(), " "), "fetchTickers"), " must return <= than all markets, but returned: "), strconv.Itoa(obtainedTickersLength)), " tickers, "), strconv.Itoa(allMarketsLength)), " markets"))
+		Assert((obtainedTickersLength <= allMarketsLength), exchange.GetId()+" "+"fetchTickers"+" must return <= than all markets, but returned: "+strconv.Itoa(obtainedTickersLength)+" tickers, "+strconv.Itoa(allMarketsLength)+" markets")
 	}
 }
