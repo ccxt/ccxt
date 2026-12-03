@@ -1407,7 +1407,7 @@ class phemex(Exchange, ImplicitAPI):
             if (until is not None) or (since is not None):
                 candleDuration = self.parse_timeframe(timeframe)
                 if since is not None:
-                    fromSeconds = int(round(since / 1000))
+                    fromSeconds = self.parse_to_int(int(round(since / 1000)))
                     sinceSeconds = fromSeconds
                     request['from'] = fromSeconds
                     if until is not None:
@@ -1419,7 +1419,7 @@ class phemex(Exchange, ImplicitAPI):
                         request['to'] = now if (to > now) else to
                 elif until is not None:
                     # when 'to' is defined since is mandatory
-                    untilSeconds = int(round(until / 1000))
+                    untilSeconds = self.parse_to_int(int(round(until / 1000)))
                     sinceSeconds = untilSeconds - (maxLimit * candleDuration)
                     request['from'] = sinceSeconds
                     request['to'] = untilSeconds

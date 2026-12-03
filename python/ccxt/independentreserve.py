@@ -722,7 +722,7 @@ class independentreserve(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'Data', [])
         return self.parse_orders(data, market, since, limitResolved)
 
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = 50, params: dict = {}) -> list[Trade]:
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
         :param str symbol: unified market symbol
@@ -734,9 +734,7 @@ class independentreserve(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         pageIndex = self.safe_integer(params, 'pageIndex', 1)
-        limitResolved = limit
-        if limitResolved is None:
-            limitResolved = 50
+        limitResolved = 50 if (limit is None) else limit
         request = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved,
