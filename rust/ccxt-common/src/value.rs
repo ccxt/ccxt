@@ -540,6 +540,11 @@ impl KeyRead for &HashMap<String, Value> {
         if key == "cache" {
             if let Some(id) = book_id_of(m) { return book_cache_handle(id); }
         }
+        if key == "hashmap" && m.contains_key("__cacheKind") {
+            if let Some(id) = cache_id_of_m(m) {
+                return with_cache_cell(id, |c| c.get("hashmap").cloned().unwrap_or(Value::Null));
+            }
+        }
         if let Some(v) = m.get(key) {
             if !matches!(v, Value::Null) {
                 return v.clone();

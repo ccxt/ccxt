@@ -13945,6 +13945,8 @@ function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exc
                 out += `${obj}.prop(&Value::Str("${field}".into()))`;
             } else if (mode === 'exchange' && obj === 'exchange' && exchangeFields.has(field)) {
                 out += `exchange.${field}()`;
+            } else if (field === 'hashmap') {
+                out += `ccxt::value::KeyRead::key_read(&${obj}, "hashmap")`;
             } else {
                 out += `${obj}.as_map().and_then(|__m| __m.get("${field}")).cloned().unwrap_or(Value::Null)`;
             }
