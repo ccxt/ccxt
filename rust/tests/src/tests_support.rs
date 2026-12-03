@@ -95,15 +95,10 @@ pub mod shared {
         crate::test_helpers::in_op(&markets, symbol)
     }
 
-    /// `testSharedMethods.isTemporaryFailure(e)` — the WS method tests treat a
-    /// transient network/exchange failure as retryable rather than a hard fail.
-    /// Mirrors TS `(e instanceof OperationFailed) && !(e instanceof
-    /// OnMaintenance)`; panic payloads stringify as `[Kind] message`, so
-    /// `is_instance` walks the error hierarchy.
-    pub fn is_temporary_failure(e: Value) -> Value {
-        let op_failed = crate::test_helpers::is_instance(&e, &Value::Str("OperationFailed".into()));
-        let on_maint = crate::test_helpers::is_instance(&e, &Value::Str("OnMaintenance".into()));
-        Value::Bool(op_failed && !on_maint)
+    /// `testSharedMethods.isTemporaryFailure(e)` — treats transient
+    /// OperationFailed errors (excluding OnMaintenance) as retryable.
+    pub fn is_temporary_failure(e: ccxt::error::CaughtError) -> Value {
+        Value::Bool(e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance"))
     }
 
     pub trait AsValue { fn as_value(&self) -> Value; }

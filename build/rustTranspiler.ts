@@ -12261,7 +12261,8 @@ impl std::ops::DerefMut for ${coreName} {
                     [/^(\s*)fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub fn $2('],
                     [/^(\s*)async fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub async fn $2('],
                     // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route test-only helpers to `crate::test_helpers`, the rest to `ccxt::runtime`.
-                    [/\bcrate::runtime::(is_true|parse_float|starts_with|contains|split|in_op|is_equal)\b/g, 'crate::test_helpers::$1'],
+                    [/\bcrate::runtime::(is_true|starts_with|in_op|is_equal)\b/g, 'crate::test_helpers::$1'],
+                    [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
                     [/\bcrate::runtime\b/g,           'ccxt::runtime'],
                     [/\bcrate::precise\b/g,           'ccxt::precise'],
                     // `new ccxt.Exchange({...})` → `ccxt::Exchange::new(...)`.
@@ -12335,7 +12336,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};',
+                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12436,7 +12437,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, parse_float, starts_with, contains, split, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, object_keys, get_array_length, get_value, get_value_mut, add_element_to_object};', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12604,6 +12605,7 @@ impl std::ops::DerefMut for ${coreName} {
         content = this.regexAll(content, [
             [/^(\s*)fn (test[A-Za-z0-9_]*)\(/gm, '$1pub fn $2('],
             [/^(\s*)async fn (test[A-Za-z0-9_]*)\(/gm, '$1pub async fn $2('],
+            [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
             [/\bcrate::runtime\b/g,         'ccxt::runtime'],
             [/\bcrate::precise\b/g,         'ccxt::precise'],
             [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
@@ -12834,6 +12836,7 @@ impl std::ops::DerefMut for ${coreName} {
             // ── tests.rs-specific mechanical rewrites ───────────────
             content = this.regexAll(content, [
                 // The `tests.rs` file lives in the `ccxt_tests` crate, not `ccxt` — retarget bare `crate::` paths emitted by the per-exchange pipeline at the `ccxt` crate.
+                [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
                 [/\bcrate::runtime\b/g,         'ccxt::runtime'],
                 [/\bcrate::precise\b/g,         'ccxt::precise'],
                 // The transpiled `new()` emits the lowercase class name (`testMainClass`) as the struct literal even though the struct is declared `TestMainClass`.

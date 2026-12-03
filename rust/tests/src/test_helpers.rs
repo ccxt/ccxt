@@ -152,7 +152,8 @@ pub fn exitScript(code: Value) {
     std::process::exit(c);
 }
 
-pub fn exceptionMessage(exc: Value) -> Value {
+pub fn exceptionMessage(exc: impl Into<Value>) -> Value {
+    let exc: Value = exc.into();
     Value::Str(match &exc {
         Value::Str(s) => s.clone(),
         other => ccxt::runtime::stringify_param(other).into(),
@@ -168,7 +169,7 @@ pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
 
 /// `getRootException(e)` — TS unwraps nested `.cause` chains; the Rust
 /// catch binding is already the rendered error, so return it as-is.
-pub fn getRootException(e: Value) -> Value { e }
+pub fn getRootException<T>(e: T) -> T { e }
 
 // ── assertions ──────────────────────────────────────────────────────────────
 
@@ -193,16 +194,7 @@ impl IsTruthy for &bool     { fn truthy(&self) -> bool { **self } }
 
 pub fn is_true<T: IsTruthy + ?Sized>(v: &T) -> bool { v.truthy() }
 
-/// Test-only `parse_float` / `starts_with` / `contains` / `split` moved out of `ccxt::runtime`.
-pub fn parse_float(v: &Value) -> Value {
-    match v {
-        Value::Float(_) => v.clone(),
-        Value::Int(n)   => Value::Float(*n as f64),
-        Value::Str(s)   => s.trim().parse::<f64>().map(Value::Float).unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
-}
-
+/// Test-only `starts_with` / `is_equal` moved out of `ccxt::runtime`.
 pub fn starts_with(haystack: &Value, prefix: &Value) -> bool {
     match (haystack, prefix) {
         (Value::Str(h), Value::Str(p)) => h.starts_with(p.as_ref()),
@@ -228,23 +220,6 @@ pub fn is_equal(a: &Value, b: &Value) -> bool {
         (Value::Int(x), Value::Int(y))   => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
         _ => matches!((num(a), num(b)), (Some(x), Some(y)) if x == y),
-    }
-}
-
-pub fn contains(haystack: &Value, needle: &Value) -> bool {
-    match (haystack, needle) {
-        (Value::Str(h), Value::Str(n)) => h.contains(n.as_ref()),
-        (Value::Arr(a), n)             => a.iter().any(|el| is_equal(el, n)),
-        _ => false,
-    }
-}
-
-pub fn split(s: &Value, delim: &Value) -> Value {
-    match (s, delim) {
-        (Value::Str(s), Value::Str(d)) => {
-            Value::Array(s.split(d.as_ref()).map(|p| Value::Str(p.to_string().into())).collect())
-        }
-        _ => Value::Array(vec![]),
     }
 }
 
@@ -844,41 +819,8 @@ pub fn add_element_to_object(obj: &mut impl TestAddTarget, key: impl ccxt::value
     let val = val.into();
     key.with_key(|k| obj.add_element(k, val));
 }
-pub fn object_values(v: &Value) -> Value {
-    match v {
-        Value::Dict(m) => Value::Array(
-            m.iter().filter(|(k, _)| k.as_str() != "__ws_subs_url" && k.as_str() != "__ws_sub_ref")
-                .map(|(_, val)| val.clone()).collect()),
-        _ => Value::Array(vec![]),
-    }
-}
-
 pub fn println_val(v: &Value) {
     println!("{v}");
-}
-
-pub fn replace_str(s: &Value, old: &Value, new_val: &Value) -> Value {
-    match (s, old, new_val) {
-        (Value::Str(s), Value::Str(o), Value::Str(n)) => Value::Str(s.replace(o.as_ref(), n.as_ref()).into()),
-        _ => s.clone(),
-    }
-}
-
-pub fn replace_all_str(s: &Value, old: &Value, new_val: &Value) -> Value {
-    let (Value::Str(sv), Value::Str(ov), Value::Str(nv)) = (s, old, new_val) else {
-        return s.clone();
-    };
-    Value::Str(sv.replace(ov.as_ref(), nv.as_ref()).into())
-}
-
-/// Test-only `e instanceof <Class>` helper for transpiled tests.
-pub fn is_instance(value: &Value, class: &Value) -> bool {
-    match (value, class) {
-        (Value::Str(s), Value::Str(c)) => {
-            ccxt::error::CaughtError::from_panic(Box::new(s.to_string())).is_instance_of(c)
-        }
-        _ => false,
-    }
 }
 
 /// Test-only `arr.push(v)` helper for transpiled tests.
@@ -886,12 +828,4 @@ pub fn append_to_array(arr: &mut Value, v: Value) {
     if let Value::Arr(a) = arr {
         std::sync::Arc::make_mut(a).push(v);
     }
-}
-
-pub fn date_now() -> Value {
-    let ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-    Value::Int(ms)
 }
