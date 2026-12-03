@@ -776,21 +776,11 @@ func (this *Bingx) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	if marketType != nil && *marketType == "swap" {
 		request["reqType"] = "sub"
 	}
-	var subscriptionArgs map[string]any = map[string]any{}
-	if *this.SafeBool(market, "inverse", false) {
-		subscriptionArgs = map[string]any{
-			"id":          uuid,
-			"unsubscribe": false,
-			"count":       limit,
-			"params":      paramsSubType,
-		}
-	} else {
-		subscriptionArgs = map[string]any{
-			"id":          uuid,
-			"unsubscribe": false,
-			"level":       limit,
-			"params":      paramsSubType,
-		}
+	var subscriptionArgs map[string]any = map[string]any{
+		"id":          uuid,
+		"unsubscribe": false,
+		"limit":       limit,
+		"params":      paramsSubType,
 	}
 
 	r1 := <-this.Watch(url, messageHash, this.DeepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs)
