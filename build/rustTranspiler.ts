@@ -6062,16 +6062,6 @@ function lendStringReaderDefaultsOnce(content: string): string {
     for (const [a, b, t] of edits) { if (a < last) continue; out += content.slice(last, a) + t; last = b; }
     return out + content.slice(last);
 }
-// `price_to_precision` (base and venue overrides) takes its value as `impl ScalarArg` so callers lend it (row in RUST_SCALAR_LENT_FNS); the body boxes it once, as the old `price.i...
-function lendPriceToPrecisionValue(content: string): string {
-    return content.replace(/(\bfn price_to_precision\(&self, (?:symbol: Option<&str>|mut outcome: Value), price: )impl Into<crate::Value>(\) -> Option<String> \{\n\s*let mut price: Value = )price\.into\(\);/g,
-        '$1impl crate::value::ScalarArg$2Value::from(crate::value::ScalarArg::scalar(&price));');
-}
-// The value slot of `amount|cost_to_precision` (base, venue and prediction bodies) takes `impl ScalarArg`, so callers lend `&x` (RUST_SCALAR_LENT_FNS); the body boxes it once into...
-function lendPrecisionValueSlot(content: string): string {
-    const head = /(\n\s*(?:pub )?fn (?:amount|cost)_to_precision\(&self, (?:mut )?\w+: [^,()]+, )(\w+): impl Into<crate::Value>(\) -> Option<String> \{\n\s*let mut )(\w+)(: Value = )\w+\.into\(\);/g;
-    return content.replace(head, (all, pre, x, mid, y, ty) => y !== x ? all : `${pre}${x}: impl crate::value::ScalarArg${mid}${x}${ty}crate::value::ScalarArg::scalar(&${x}).to_value();`);
-}
 // `CacheStore::put(.., h.clone()); client.resolve(Value::from(&h), ..);` with no later `h` in the fn: take the resolve value first (the same marker share it already made), move `h...
 function moveCacheHandleIntoStoreBeforeResolve(content: string): string {
     const lines = content.split ('\n');
@@ -8112,8 +8102,6 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     lendThrowMatchedArgs,
     lendReaderDefaults,
     lendStringReaderDefaults,
-    lendPriceToPrecisionValue,
-    lendPrecisionValueSlot,
     moveCacheHandleIntoStoreBeforeResolve,
     lendDataHandlerMessage,
     lendCallDynamicArgs,
@@ -8230,7 +8218,7 @@ export class RustTranspilerBuilder {
     constructor() {
         this.setupTranspiler();
     }
-    setupTranspiler() { this.transpiler = new Transpiler(this.getTranspilerConfig()); this.transpiler.setVerboseMode(false); (this.transpiler.rustTranspiler as any).rustNonNumericInIsDict = true; }
+    setupTranspiler() { this.transpiler = new Transpiler(this.getTranspilerConfig()); this.transpiler.setVerboseMode(false); (this.transpiler.rustTranspiler as any).rustNonNumericInIsDict = true; (this.transpiler.rustTranspiler as any).rustScalarPrecisionSlot = true; }
     getTranspilerConfig() {
         return {
             verbose: false,

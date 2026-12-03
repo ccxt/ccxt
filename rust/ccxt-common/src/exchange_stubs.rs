@@ -3431,12 +3431,17 @@ impl Exchange {
     /// — faithful port of `_decimalToPrecision` from `functions/number.ts`.
     pub fn decimal_to_precision(
         &self,
-        n: Value,
+        n: impl crate::value::ScalarArg,
         rounding: Value,
         precision: Value,
         optional_args: &[Value],
     ) -> Value {
-        let n_s = stringify_param(&n);
+        let n_s = match n.scalar() {
+            ScalarRef::Null => stringify_param(&Value::Null),
+            ScalarRef::Num(v) => stringify_param(&v),
+            ScalarRef::Str(s) => s.to_string(),
+            ScalarRef::Other(v) => stringify_param(v),
+        };
         let prec_f: f64 = match &precision {
             Value::Int(i) => *i as f64,
             Value::Float(f) => *f,

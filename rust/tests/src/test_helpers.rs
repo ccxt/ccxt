@@ -661,7 +661,7 @@ pub trait ExchangeOps {
     fn get_ccxt_version(&self) -> Value;
     fn safeString(&self, d: Value, key: Value, optional_args: &[Value]) -> Value;
     fn exception_message(&self, e: Value) -> Value;
-    fn decimal_to_precision(&self, n: Value, rounding: Value, precision: Value, optional_args: &[Value]) -> Value;
+    fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, optional_args: &[Value]) -> Value;
     /// Offline tests don't really wait — `sleep` is a no-op so retry
     /// loops resolve instantly.
     fn sleep(&self, ms: Value) -> impl std::future::Future<Output = Value>;
@@ -746,7 +746,7 @@ impl ExchangeOps for Value {
         with_base(|e| e.safe_string(d, key, o))
     }
     fn exception_message(&self, e: Value) -> Value { exceptionMessage(e) }
-    fn decimal_to_precision(&self, n: Value, rounding: Value, precision: Value, o: &[Value]) -> Value {
+    fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, o: &[Value]) -> Value {
         with_base(|e| e.decimal_to_precision(n, rounding, precision, o))
     }
     async fn sleep(&self, _ms: Value) -> Value { Value::Null }
