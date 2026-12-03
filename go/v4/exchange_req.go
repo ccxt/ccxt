@@ -304,7 +304,6 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 			requestBody = &bodyStr
 		}
 		handleErrorResult := this.DerivedExchange.HandleErrors(int64(resp.StatusCode), statusText, urlStr, methodStr, responseHeaders, string(respBody), result, requestHeaders, requestBody)
-		PanicOnError(handleErrorResult)
 
 		if handleErrorResult == nil {
 			this.HandleHttpStatusCode(resp.StatusCode, statusText, urlStr, methodStr, string(respBody))

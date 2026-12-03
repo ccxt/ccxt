@@ -1,7 +1,6 @@
 package ccxt
 
 import (
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -196,27 +195,18 @@ func expectPanic(t *testing.T, want error, fn func()) {
 	fn()
 }
 
-func TestPanicOnErrorOutcomes(t *testing.T) {
-	original := OrderNotFound("gone")
-	expectPanic(t, original, func() { PanicOnError(AsyncResult[any]{Err: original}) })
-	expectPanic(t, original, func() { PanicOnError(EndpointResult[[]any]{Err: original}) })
-	expectPanic(t, original, func() { PanicOnError(original) })
-	expectPanic(t, original, func() { PanicOnError([]any{1, []any{"ok", original}, errors.New("later")}) })
-	if v := PanicOnError(AsyncResult[any]{Value: "v"}); v != "v" {
-		t.Fatalf("AsyncResult value not returned: %v", v)
-	}
-	if v := PanicOnError(EndpointResult[[]any]{Raw: "raw"}); v != "raw" {
-		t.Fatalf("EndpointResult raw not returned: %v", v)
-	}
-	if v := PanicOnError("plain"); v != "plain" {
-		t.Fatalf("plain value not returned: %v", v)
-	}
-}
-
 func TestEndpointResultChecked(t *testing.T) {
 	original := BadRequest("no")
+	expectPanic(t, original, func() { AsyncResult[string]{Err: original}.Checked() })
+	if v := (AsyncResult[string]{Value: "v"}).Checked(); v != "v" {
+		t.Fatalf("AsyncResult Checked value = %q", v)
+	}
 	expectPanic(t, original, func() { EndpointResult[string]{Err: original}.Checked() })
 	if v := (EndpointResult[string]{Value: "ok"}).Checked(); v != "ok" {
 		t.Fatalf("Checked value = %q", v)
+	}
+	expectPanic(t, original, func() { EndpointResult[[]any]{Err: original}.CheckedRaw() })
+	if v := (EndpointResult[[]any]{Raw: "raw"}).CheckedRaw(); v != "raw" {
+		t.Fatalf("CheckedRaw value = %v", v)
 	}
 }

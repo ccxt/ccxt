@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"sync"
 )
 
@@ -453,41 +452,6 @@ func PromiseAllTyped[T any, R TypedOutcome[T]](tasks ...<-chan R) <-chan AsyncRe
 	return ch
 }
 
-// PanicOnError re-panics when msg carries a failure, and otherwise returns msg (an UntypedOutcome
-// returns its value as any) so a typed receive can convert it in the same frame.
-func PanicOnError(msg any) any {
-	if outcome, ok := msg.(UntypedOutcome); ok {
-		if err := outcome.Failure(); err != nil {
-			panic(err)
-		}
-		return outcome.Untyped()
-	}
-	if err := failureOf(msg); err != nil {
-		panic(err)
-	}
-	return msg
-}
-
-// failureOf is the error msg carries: an error value, a legacy "panic:" string, or the
-// first such element (index order, nested []any included) of a []any; nil otherwise.
-func failureOf(msg any) error {
-	switch v := msg.(type) {
-	case error:
-		return v
-	case string:
-		if strings.HasPrefix(v, "panic:") {
-			return RecoveredError(v)
-		}
-	case []any:
-		for _, item := range v {
-			if err := failureOf(item); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // RecoveredError turns a recovered panic value into the error an async result carries:
 // errors pass through unchanged, legacy "panic:" strings are parsed, anything else keeps its message.
 func RecoveredError(r any) error {
@@ -533,6 +497,14 @@ func (r AsyncResult[T]) Typed() T {
 	return r.Value
 }
 
+// Checked panics with the carried error, else returns the carried value.
+func (r AsyncResult[T]) Checked() T {
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	return r.Value
+}
+
 // MapPair is the async result of a (value, params) pair method: V the value, P the params.
 type MapPair[T any] struct {
 	V T
@@ -568,6 +540,14 @@ func (r EndpointResult[T]) Checked() T {
 		panic(r.Err)
 	}
 	return r.Value
+}
+
+// CheckedRaw panics with the carried error, else returns the raw response.
+func (r EndpointResult[T]) CheckedRaw() any {
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	return r.Raw
 }
 
 func endpointValue[T any](raw any) T {

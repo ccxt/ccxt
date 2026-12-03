@@ -227,7 +227,6 @@ func (this *BaseExchange) MarketSymbols(symbolsArg any, typeVarArg any, allowEmp
 	for _, symbolIn := range symbols {
 		s := symbolIn
 		market := this.DerivedExchange.Market(&s)
-		PanicOnError(market)
 		if sameTypeOnly && (marketType != nil) {
 			if derefScalar(market["type"]) != any(*marketType) {
 				otherType := this.SafeString(market, "type", "undefined")
