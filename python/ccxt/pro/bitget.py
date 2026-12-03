@@ -923,7 +923,7 @@ class bitget(ccxt.async_support.bitget):
         market = self.safe_market(marketId, None, None, marketType)
         symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook:' + symbol
-        data = self.safe_value(message, 'data')
+        data = self.safe_list(message, 'data')
         # tokenized stock snapshots arrive as a plain dict instead of a list
         rawOrderBook = self.safe_dict(data, 0, self.safe_dict(message, 'data'))
         if rawOrderBook is None:

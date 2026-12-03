@@ -5253,7 +5253,6 @@ class htx(Exchange, ImplicitAPI):
         #         "ts": :1682658283024
         #     }
         #
-        data = None
         result = None
         if self.safe_bool(market, 'spot', False):
             return self.safe_order({
