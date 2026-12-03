@@ -547,6 +547,11 @@ impl Mexc {
         self.call_method(Value::Str("contract_public_get_fair_price_symbol".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `contractPublicGetFundingRate` implicit endpoint.
+    pub async fn contract_public_get_funding_rate(&mut self, optional_args: &[Value]) -> Value {
+        self.call_method(Value::Str("contract_public_get_funding_rate".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `contractPublicGetFundingRateSymbol` implicit endpoint.
     pub async fn contract_public_get_funding_rate_symbol(&mut self, optional_args: &[Value]) -> Value {
         self.call_method(Value::Str("contract_public_get_funding_rate_symbol".into()), optional_args).await
