@@ -2206,19 +2206,6 @@ pub(crate) fn book_set_meta(target: &mut Value, k: &str, v: Value) {
     }
 }
 
-// ─── Value method API exposed to the transpiled tests ─────────────────────
-
-impl Value {
-    /// `book.limit()` — trim both sides to `_depth`. Returns a clone
-    /// of `self` so transpiled `return book.limit();` lines still
-    /// match the `-> Value` signature.
-    pub fn limit(&mut self) -> Value {
-        book_limit(self);
-        self.clone()
-    }
-
-}
-
 #[cfg(test)]
 mod as_text_tests {
     use super::*;
