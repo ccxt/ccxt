@@ -8859,7 +8859,7 @@
                             "timestamp": 1796126169610,
                             "datetime": "2026-12-01T11:56:09.610Z",
                             "lastTradeTimestamp": null,
-                            "lastUpdateTimestamp": null,
+                            "lastUpdateTimestamp": 1796126172000,
                             "status": "open",
                             "symbol": "BTC/BRL",
                             "type": "limit",

@@ -1093,6 +1093,9 @@ export default class foxbit extends foxbitRest {
                 order['datetime'] = this.iso8601 (order['timestamp']);
             }
             order['type'] = this.safeString (previous, 'type', order['type']);
+            if ((currentUpdate === undefined) && (previousUpdate !== undefined)) {
+                order['lastUpdateTimestamp'] = previousUpdate;
+            }
         }
         cachedOrders.append (order);
         client.resolve (cachedOrders, 'orders');
