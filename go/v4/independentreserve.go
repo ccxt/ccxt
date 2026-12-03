@@ -1080,7 +1080,7 @@ func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	_ = symbol
 	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
 	_ = since
-	var limit int64 = GetArgInt64(optionalArgs, 2, 50)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
@@ -1092,9 +1092,11 @@ func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 		}
 	}
 	var pageIndex *int64 = this.SafeInteger(params, "pageIndex", 1)
-	var limitResolved any = limit
-	if limitResolved == nil {
+	var limitResolved int64
+	if limit == nil {
 		limitResolved = 50
+	} else {
+		limitResolved = *limit
 	}
 	var request map[string]any = map[string]any{
 		"pageIndex": pageIndex,

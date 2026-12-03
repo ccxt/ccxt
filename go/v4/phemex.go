@@ -1818,7 +1818,7 @@ func (this *Phemex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		if (until != nil) || (since != nil) {
 			var candleDuration int64 = this.ParseTimeframe(timeframe)
 			if since != nil {
-				var fromSeconds float64 = math.Round(float64(*since) / 1000)
+				var fromSeconds int64 = this.ParseToInt(math.Round(float64(*since) / 1000))
 				sinceSeconds = fromSeconds
 				request["from"] = fromSeconds
 				if until != nil {
@@ -1835,8 +1835,8 @@ func (this *Phemex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 				}
 			} else if until != nil {
 				// when 'to' is defined since is mandatory
-				var untilSeconds float64 = math.Round(float64(*until) / 1000)
-				sinceSeconds = (untilSeconds - float64((int64(maxLimit) * candleDuration)))
+				var untilSeconds int64 = this.ParseToInt(math.Round(float64(*until) / 1000))
+				sinceSeconds = untilSeconds - (int64(maxLimit) * candleDuration)
 				request["from"] = sinceSeconds
 				request["to"] = untilSeconds
 			}
