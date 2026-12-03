@@ -114,6 +114,23 @@ public partial class BaseExchange
         return null;
     }
 
+    public List<T> sortBy2<T>(IList<T> array, object key1, object key2, object desc2 = null)
+    {
+        desc2 ??= false;
+        var desc = (bool)desc2;
+        if (key1 is string k1 && key2 is string k2)
+        {
+            var orderByResult = array
+                .OrderBy(s => s is IDictionary<string, object> d1 ? (d1.TryGetValue(k1, out var v1) ? v1 : null) : SafeValue(s, k1), sortKeyComparer)
+                .ThenBy(s => s is IDictionary<string, object> d2 ? (d2.TryGetValue(k2, out var v2) ? v2 : null) : SafeValue(s, k2), sortKeyComparer)
+                .ToList();
+            if (desc)
+                orderByResult.Reverse();
+            return orderByResult;
+        }
+        return null;
+    }
+
     public List<object> filterBy(object aa, object key, object value)
     {
         // var targetA = (List<object>)aa;

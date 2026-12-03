@@ -70,7 +70,7 @@ RAWDICT = re.compile(ASSIGN + r'Exchange\.SafeValue\(\w+, "(?P<k>[^"]+)"\) != nu
 NEST_CK = re.compile(ASSIGN + r'(?P<v>\w+)\.ContainsKey\("(?P<k>[^"]+)"\) \? new (?P<t>\w+)\((?P=v)\["(?P=k)"\]\) : null;$')
 NEST_SV = re.compile(ASSIGN + r'Exchange\.SafeValue\(\w+, "(?P<k>[^"]+)"\) != null \? new (?P<t>\w+)\(Exchange\.SafeValue\(\w+, "(?P=k)"\)\) : null;$')
 NEST_AS = re.compile(ASSIGN + r'\((?P<v>\w+) as IDictionary<string, object>\)\.ContainsKey\("(?P<k>[^"]+)"\) \? new (?P<t>\w+)\(\((?P=v) as IDictionary<string, object>\)\["(?P=k)"\]\) : null;$')
-LIST_ST = re.compile(ASSIGN + r'(?P<v>\w+)\.ContainsKey\("(?P<k>[^"]+)"\)(?: && (?P=v)\["(?P=k)"\] != null)? \? \(\(IEnumerable<object>\)(?P=v)\["(?P=k)"\]\)\.Select\(x => new (?P<t>\w+)\(x\)\)(?:\.ToList\(\))? : null;$')
+LIST_ST = re.compile(ASSIGN + r'(?P<v>\w+)\.ContainsKey\("(?P<k>[^"]+)"\)(?: && (?P=v)\["(?P=k)"\] != null)? \? \(?(?:(?P=v)\["(?P=k)"\] is List<\w+> \w+ \? \w+ : )?\(\(IEnumerable<object>\)(?P=v)\["(?P=k)"\]\)\.Select\(x => new (?P<t>\w+)\(x\)\)(?:\.ToList\(\))?\)? : null;$')
 LIST_SV = re.compile(ASSIGN + r'Exchange\.SafeValue\(\w+, "(?P<k>[^"]+)"\) != null \? \(\(IEnumerable<object>\)Exchange\.SafeValue\(\w+, "(?P=k)"\)\)\.Select\(x => new (?P<t>\w+)\(x\)\)\.ToList\(\) : null;$')
 LIST_STR = re.compile(ASSIGN + r'(?P<v>\w+)\.ContainsKey\("(?P<k>[^"]+)"\)(?: && (?P=v)\["(?P=k)"\] != null)? \? \(\(IEnumerable<object>\)(?P=v)\["(?P=k)"\]\)\.Select\(x => \(string\)x\)\.ToList\(\) : null;$')
 ALIAS = re.compile(r'^var \w+ = \(I?Dictionary<string, object>\)\w+;$')
@@ -305,12 +305,15 @@ RETIRED_TO_FAMILIES = {
     'AllGreeks',
     'Balance',
     'BorrowInterest',
+    'Conversion',
     'CrossBorrowRates',
     'DepositAddresses',
     'DepositWithdrawFee',
+    'DepositWithdrawFees',
     'IsolatedBorrowRate',
     'IsolatedBorrowRates',
     'LeverageTiers',
+    'LongShortRatio',
     'MarginMode',
     'OpenInterests',
     'OptionChain',
@@ -338,18 +341,19 @@ RETIRED_TO_SINGULAR = {
     'MarketInterface',
     'Option',
     'PredictionEvent',
+    'PredictionOrder',
     'PredictionPosition',
     'PredictionTicker',
 }
 RETIRED_TO_LIST_ONLY = {
     'ADL',
-    'Conversion',
+    'DepositAddress',
     'LeverageTier',
-    'LongShortRatio',
     'MarginModification',
     'OpenInterest',
     'PredictionEvent',
     'PredictionPosition',
+    'PredictionTrade',
 }
 RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
 RETIRED_TYPED_FROM_LIST = {'PredictionOrder', 'PredictionPosition', 'Transaction'}

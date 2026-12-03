@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h141C05AfterTuple (csharpTupleReturns (content, path), path) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -1043,7 +1043,7 @@ const TYPED_CORES: Record<string, string> = {
     'fetchUtaOrdersByStatus': 'List<Order>',
     'fetchVolatilityHistory': 'List<Dictionary<string, object>>',
     'fetchWallet': 'Dictionary<string, object>',
-    'fetchWithdrawAddresses': 'List<Dictionary<string, object>>',
+    'fetchWithdrawAddresses': 'List<DepositAddress>',
     'fetchWithdrawal': 'Transaction',
     'fetchWithdrawals': 'List<Transaction>',
     'fetchWithdrawalsWs': 'List<Transaction>',
@@ -3969,7 +3969,7 @@ class NewTranspiler {
         if (/\b(?:IList|IReadOnlyList)<object>\s+\w+\s*=\s*$/.test (before)) { return true; }
         const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
         if (assigned) { return lists.get (assigned[1]) === 'IList<object>' || lists.get (assigned[1]) === 'IReadOnlyList<object>'; }
-        return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.(?:ToTransactionList|ToDepositAddressList))\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
+        return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.ToTransactionList)\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
             // single-signature base slots: filterByValueSinceLimit<T>(IList<T>) infers T = object, parseOpenInterests(IList<object>)
             || /\bthis\.(?:filterByValueSinceLimit|parseOpenInterests)\($/.test (before);
     }
@@ -4529,12 +4529,12 @@ class NewTranspiler {
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
             const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            fs.writeFileSync (csharpExchangeBase, h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase));
+            fs.writeFileSync (csharpExchangeBase, h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
                 const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
                 const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
+                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
                 log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
             }
         }
@@ -4566,7 +4566,7 @@ class NewTranspiler {
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
             // method wrappers retired: PascalCase cores on PredictionExchange are the public API
             const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            fs.writeFileSync (predictionBase, h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase));
+            fs.writeFileSync (predictionBase, h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase));
             this._predictionBaseWritten = true;
             log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
         }
@@ -9833,6 +9833,294 @@ function h141C05AfterTuple (content: string, path: string): string {
             const structName = h141C05SingleStructTo (tm[2]);
             if (structName === undefined) { continue; }
             const lowered = h141C05IsConcreteDictExpr (tm[3], tm[2], bindings);
+            if (lowered !== undefined) {
+                lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
+            }
+        }
+    }
+    return lines.join ('\n');
+}
+// ---- H142-C03: concrete typing for ToDepositAddressList, ToPredictionTradeList, ToPredictionOrder, ToConversion, ToDepositWithdrawFees ----
+function h142C03SingleStructTo (name: string): string | undefined {
+    switch (name) {
+        case 'ToConversion': return 'Conversion';
+        case 'ToDepositWithdrawFees': return 'DepositWithdrawFees';
+        case 'ToPredictionOrder': return 'PredictionOrder';
+        default: return undefined;
+    }
+}
+function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+    const v = expr.trim ();
+    if (v.startsWith ('new Dictionary<string, object>()')) {
+        const brace = v.indexOf ('{');
+        if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
+    }
+    const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
+    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+        const fn = callM[1];
+        if (fn === 'parseConversion' || fn === 'parseDepositWithdrawFees' || fn === 'parsePredictionOrder' || fn === 'safePredictionOrder' || fn === 'parseTradeTx') {
+            return v;
+        }
+    }
+    if (helperName === 'ToDepositWithdrawFees') {
+        const awaitM = /^await this\.(FetchPublicDepositWithdrawFees|FetchPrivateDepositWithdrawFees)\(/.exec (v);
+        if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
+    }
+    if (/^[A-Za-z_]\w*$/.test (v)) {
+        const types = bindings.get (v);
+        if (types !== undefined && types.length === 1) {
+            const t = types[0];
+            if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return v; }
+        }
+    }
+    return undefined;
+}
+function h142C03RetypeBaseFiles (content: string, path: string): string {
+    if (path.endsWith ('Exchange.BaseMethods.cs')) {
+        const lines = content.split ('\n');
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].startsWith ('    public virtual object parseDepositAddresses(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual object parseDepositAddresses(', 'public virtual List<ccxt.DepositAddress> parseDepositAddresses(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('IList<object> result = new List<object>() {};', 'List<ccxt.DepositAddress> result = new List<ccxt.DepositAddress>() {};')
+                            .replace ('result.Add(address);', 'result.Add(new ccxt.DepositAddress(address));')
+                            .replace ('result = this.toArray(this.filterByArray(result, "currency", codes, false));', 'result = this.filterByArrayPositions(result, "currency", codes);')
+                            .replace ('result = new List<object>(this.indexBy(result, "currency").Values);', 'result = new List<ccxt.DepositAddress>(this.indexBy(result, "currency").Values);');
+                    }
+                }
+            } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallIncremental<T>(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        if (lines[j].trim () === 'object response = FromTyped(typedResponse);') {
+                            lines.splice (j, 1);
+                            bounds[1]--;
+                            j--;
+                            continue;
+                        }
+                        lines[j] = lines[j]
+                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
+                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);');
+                    }
+                }
+            }
+        }
+        return lines.join ('\n');
+    }
+    if (path.endsWith ('PredictionExchange.cs')) {
+        const lines = content.split ('\n');
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].startsWith ('    public virtual IList<object> parsePredictionTrades(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual IList<object> parsePredictionTrades(', 'public virtual List<ccxt.PredictionTrade> parsePredictionTrades(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('List<object> results = new List<object>() {};', 'List<ccxt.PredictionTrade> results = new List<ccxt.PredictionTrade>() {};')
+                            .replace ('results.Add(trade);', 'results.Add(new ccxt.PredictionTrade(trade));')
+                            .replace ('return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));', 'return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);');
+                    }
+                }
+            } else if (lines[i].startsWith ('    public virtual Dictionary<string, object> safePredictionOrder(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('IList<object> trades = this.parsePredictionTrades(rawTrades, outcomeObj);', 'List<ccxt.PredictionTrade> trades = this.parsePredictionTrades(rawTrades, outcomeObj);')
+                            .replace ('IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));', 'ccxt.PredictionTrade trade = trades[i];')
+                            .replace ('string? tradeAmount = this.safeString(trade, "amount");', 'string? tradeAmount = this.numberToString(trade.amount);')
+                            .replace ('string? tradeCost = this.safeString(trade, "cost");', 'string? tradeCost = this.numberToString(trade.cost);')
+                            .replace ('side = this.safeString(trade, "side");', 'side = trade.side;')
+                            .replace ('Int64? tradeTimestamp = this.safeInteger(trade, "timestamp");', 'Int64? tradeTimestamp = trade.timestamp;')
+                            .replace ('IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");', 'ccxt.Fee? tradeFee = trade.fee;')
+                            .replace ('feeList.Add(tradeFee);', 'feeList.Add(new Dictionary<string, object>() { { "cost", tradeFee.Value.cost }, { "currency", tradeFee.Value.currency }, { "rate", tradeFee.Value.rate } });');
+                    }
+                }
+            }
+        }
+        return lines.join ('\n');
+    }
+    return content;
+}
+function h142C03AfterTuple (content: string, path: string): string {
+    content = h142C03RetypeBaseFiles (content, path);
+    if (!content.includes ('ccxt.BaseExchange.') && !content.includes ('parseDepositAddresses(') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
+    const lines = content.split ('\n');
+    const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> \w+\(/;
+    for (let i = 0; i < lines.length; i++) {
+        const sig = sigRe.exec (lines[i]);
+        if (sig === null) { continue; }
+        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        if (bounds === undefined) { continue; }
+        let [ bodyStart, bodyEnd ] = bounds;
+        const retType = sig[2];
+        // 1. Typed fetchPaginatedCallIncremental consumers
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCallIncremental\(.*)\);$/.exec (lines[j]);
+            if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
+                lines[j] = `${pm[1]}${pm[2]};`;
+                continue;
+            }
+            const dm = /^(\s*)IList<object> (\w+) = (await this\.fetchPaginatedCallIncremental\(.*\));$/.exec (lines[j]);
+            if (dm !== null && retType === 'List<ccxt.Order>' && j + 1 < bodyEnd) {
+                const rm = new RegExp ('^(\\s*return )ccxt\\.BaseExchange\\.ToOrderList\\((this\\.filterBySymbolSinceLimit\\(' + dm[2] + ',.+\\))\\);$').exec (lines[j + 1]);
+                if (rm !== null) {
+                    lines[j] = `${dm[1]}List<ccxt.Order> ${dm[2]} = ${dm[3]};`;
+                    lines[j + 1] = `${rm[1]}${rm[2]};`;
+                }
+            }
+        }
+        // 2. Typed parseDepositAddresses consumers + coinone FetchDepositAddresses
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const dm = /^(\s*return )ccxt\.BaseExchange\.ToDepositAddressList\((this\.parseDepositAddresses\(.*)\);$/.exec (lines[j]);
+            if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+                lines[j] = `${dm[1]}${dm[2]};`;
+                continue;
+            }
+            const castM = /^(\s*)List<object> (\w+) = \(\(List<object>\)(this\.parseDepositAddresses\(.*)$/.exec (lines[j]);
+            if (castM !== null) {
+                const [ , pad, v, callHead ] = castM;
+                let endL = -1;
+                let depth = 0;
+                for (let k = j; k < bodyEnd; k++) {
+                    const seg = (k === j) ? callHead : lines[k];
+                    const masked = csharpHelperMaskLine (seg);
+                    for (let p = 0; p < masked.length; p++) {
+                        if (masked[p] === '(') { depth++; }
+                        else if (masked[p] === ')') { depth--; }
+                    }
+                    if (depth === -1 && lines[k].endsWith (')));')) { endL = k; break; }
+                    if (depth === -1 && lines[k].endsWith ('))' + ';')) { endL = k; break; }
+                }
+                if (endL >= j) {
+                    lines[j] = `${pad}List<ccxt.DepositAddress> ${v} = ${callHead}`;
+                    lines[endL] = lines[endL].slice (0, -2) + ';';
+                    if (retType === 'ccxt.DepositAddresses') {
+                        for (let k = endL + 1; k < bodyEnd; k++) {
+                            const rm = new RegExp ('^(\\s*return )new ccxt\\.DepositAddresses\\((this\\.indexBy\\(' + v + ', "network"\\))\\);$').exec (lines[k]);
+                            if (rm !== null) {
+                                lines[k] = `${rm[1]}new ccxt.DepositAddresses { depositAddresses = ${rm[2]} };`;
+                                break;
+                            }
+                        }
+                    } else if (retType === 'List<ccxt.DepositAddress>') {
+                        for (let k = endL + 1; k < bodyEnd; k++) {
+                            lines[k] = lines[k]
+                                .replace (/List<(?:object|Dictionary<string, object>)> addresses = new List<(?:object|Dictionary<string, object>)>\(\) \{\};/, 'List<ccxt.DepositAddress> addresses = new List<ccxt.DepositAddress>() {};')
+                                .replace (`Dictionary<string, object> address = ((Dictionary<string, object>)${v}[i]);`, `ccxt.DepositAddress address = ${v}[i];`)
+                                .replace ('this.safeString(address, "note")', 'address.note')
+                                .replace ('this.safeString(address, "network")', 'address.network')
+                                .replace ('return ccxt.BaseExchange.ToDepositAddressList(addresses);', 'return addresses;');
+                        }
+                    }
+                }
+                continue;
+            }
+            // digifinex FetchDepositAddress: indexBy(parseDepositAddresses(...), "currency")
+            const idxM = /^(\s*)Dictionary<string, object> (\w+) = (this\.indexBy\(this\.parseDepositAddresses\(.*\), "currency"\));$/.exec (lines[j]);
+            if (idxM !== null && retType === 'ccxt.DepositAddress' && j + 2 < bodyEnd) {
+                const [ , pad, dictVar, callExpr ] = idxM;
+                const sdM = new RegExp ('^\\s*IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + dictVar + ', (\\w+)\\);$').exec (lines[j + 1]);
+                if (sdM !== null && lines[j + 2].trim () === `if ((${sdM[1]} == null))`) {
+                    lines[j] = `${pad}Dictionary<string, ccxt.DepositAddress> ${dictVar} = ${callExpr};`;
+                    lines[j + 1] = `${pad}if ((${sdM[2]} == null) || !${dictVar}.ContainsKey(${sdM[2]}))`;
+                    lines.splice (j + 2, 1);
+                    bodyEnd--;
+                    for (let k = j + 2; k < bodyEnd; k++) {
+                        if (lines[k].trim () === `return ccxt.BaseExchange.ToDepositAddress(${sdM[1]});`) {
+                            lines[k] = lines[k].replace (`ccxt.BaseExchange.ToDepositAddress(${sdM[1]})`, `${dictVar}[${sdM[2]}]`);
+                            break;
+                        }
+                    }
+                }
+                continue;
+            }
+        }
+        if (retType === 'List<ccxt.DepositAddress>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                if (lines[j].trim () !== 'Dictionary<string, object> result = new Dictionary<string, object>() {};') { continue; }
+                let retIdx = -1;
+                for (let k = j + 1; k < bodyEnd; k++) {
+                    if (lines[k].trim () === 'return ccxt.BaseExchange.ToDepositAddressList((result == null ? null : new List<object>(result.Values)));') { retIdx = k; break; }
+                }
+                if (retIdx > j) {
+                    lines[j] = lines[j].replace ('Dictionary<string, object> result = new Dictionary<string, object>() {};', 'Dictionary<string, ccxt.DepositAddress> result = new Dictionary<string, ccxt.DepositAddress>() {};');
+                    for (let k = j + 1; k < retIdx; k++) {
+                        lines[k] = lines[k]
+                            .replace ('this.safeString(this.safeValue(result, code), "address", value)', '((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].address)) ? result[code].address : value)')
+                            .replace ('this.safeString(this.safeValue(result, code), "tag")', '((code != null && result.ContainsKey(code) && !string.IsNullOrEmpty(result[code].tag)) ? result[code].tag : null)')
+                            .replace ('result[(string)code] = depositAddress;', 'result[(string)code] = new ccxt.DepositAddress(depositAddress);');
+                    }
+                    lines[retIdx] = lines[retIdx].replace ('ccxt.BaseExchange.ToDepositAddressList((result == null ? null : new List<object>(result.Values)))', 'new List<ccxt.DepositAddress>(result.Values)');
+                }
+            }
+        }
+        // 3. ToPredictionTradeList consumers (parsePredictionTrades + kalshi/myriad/sxbet accumulators)
+        if (retType === 'List<ccxt.PredictionTrade>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const dm = /^(\s*return )ccxt\.BaseExchange\.ToPredictionTradeList\((this\.parsePredictionTrades\(.*)\);$/.exec (lines[j]);
+                if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+                    lines[j] = `${dm[1]}${dm[2]};`;
+                    continue;
+                }
+                const pm = /^(\s*)IList<object> (\w+) = (this\.parsePredictionTrades\(.*\));$/.exec (lines[j]);
+                if (pm !== null && j + 1 < bodyEnd) {
+                    const rm = new RegExp ('^(\\s*return )ccxt\\.BaseExchange\\.ToPredictionTradeList\\((this\\.filterByOutcomeSinceLimit\\(' + pm[2] + ',.+\\))\\);$').exec (lines[j + 1]);
+                    if (rm !== null) {
+                        lines[j] = `${pm[1]}List<ccxt.PredictionTrade> ${pm[2]} = ${pm[3]};`;
+                        lines[j + 1] = `${rm[1]}${rm[2]};`;
+                        continue;
+                    }
+                }
+                const accM = /^(\s*)List<(?:object|Dictionary<string, object>)> (\w+) = new List<(?:object|Dictionary<string, object>)>\(\) \{\};$/.exec (lines[j]);
+                if (accM !== null) {
+                    const [ , pad, acc ] = accM;
+                    let addLine = -1;
+                    let addExpr = '';
+                    let retLine = -1;
+                    let resultAcc = '';
+                    for (let k = j + 1; k < bodyEnd; k++) {
+                        const am = new RegExp ('^(\\s*)' + acc + '\\.Add\\((this\\.(?:parseMyTrade|orderToTrade|parseSxbetV3PublicTrade|parseSxbetV3Fill)\\(.+\\))\\);$').exec (lines[k]);
+                        if (am !== null && addLine < 0) { addLine = k; addExpr = am[2]; continue; }
+                        const rmDirect = new RegExp ('^(\\s*return )ccxt\\.BaseExchange\\.ToPredictionTradeList\\((this\\.filterByValueSinceLimit\\(' + acc + ',.+\\))\\);$').exec (lines[k]);
+                        if (rmDirect !== null) { retLine = k; break; }
+                        const resM = /^(\s*)List<(?:object|Dictionary<string, object>)> (\w+) = new List<(?:object|Dictionary<string, object>)>\(\) \{\};$/.exec (lines[k]);
+                        if (resM !== null && addLine > 0 && resultAcc === '') { resultAcc = resM[2]; continue; }
+                        if (resultAcc !== '') {
+                            const rmRes = new RegExp ('^(\\s*return )ccxt\\.BaseExchange\\.ToPredictionTradeList\\((this\\.filterBySinceLimit\\(' + resultAcc + ',.+\\))\\);$').exec (lines[k]);
+                            if (rmRes !== null) { retLine = k; break; }
+                        }
+                    }
+                    if (addLine > 0 && retLine > 0) {
+                        lines[j] = `${pad}List<ccxt.PredictionTrade> ${acc} = new List<ccxt.PredictionTrade>() {};`;
+                        lines[addLine] = lines[addLine].replace (`${acc}.Add(${addExpr});`, `${acc}.Add(new ccxt.PredictionTrade(${addExpr}));`);
+                        if (resultAcc !== '') {
+                            for (let k = addLine + 1; k < retLine; k++) {
+                                lines[k] = lines[k]
+                                    .replace (`List<object> ${resultAcc} = new List<object>() {};`, `List<ccxt.PredictionTrade> ${resultAcc} = new List<ccxt.PredictionTrade>() {};`)
+                                    .replace (`Dictionary<string, object> trade = ((Dictionary<string, object>)${acc}[i]);`, `ccxt.PredictionTrade trade = ${acc}[i];`)
+                                    .replace ('this.safeString(trade, "outcome")', 'trade.outcome');
+                            }
+                            lines[retLine] = lines[retLine].replace (/ccxt\.BaseExchange\.ToPredictionTradeList\((this\.filterBySinceLimit\(.+\))\);$/, '$1;');
+                        } else {
+                            lines[retLine] = lines[retLine].replace (/ccxt\.BaseExchange\.ToPredictionTradeList\((this\.filterByValueSinceLimit\(.+\))\);$/, '$1;');
+                        }
+                    }
+                }
+            }
+        }
+        // 4. Single-struct To* lowering for ToConversion, ToDepositWithdrawFees, ToPredictionOrder
+        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
+            if (tm === null) { continue; }
+            const structName = h142C03SingleStructTo (tm[2]);
+            if (structName === undefined) { continue; }
+            const lowered = h142C03IsConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
             }
