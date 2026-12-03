@@ -65,7 +65,7 @@ fn test_value_basics() -> Result<(), String> {
     let s = Value::str("hi");
     let i = Value::int(42);
     let f = Value::Float(1.5);
-    let b = Value::bool(true);
+    let b = Value::Bool(true);
     let n = Value::Null;
     assert_true!(matches!(s, Value::Str(_)) && s.as_str()  == Some("hi"), "Value::Str");
     assert_true!(matches!(i, Value::Int(_)) && i.as_i64() == Some(42), "Value::Int");
@@ -85,7 +85,7 @@ fn test_safe_helpers() -> Result<(), String> {
     m.insert("name".to_string(),    Value::str("BTC/USDT"));
     m.insert("price".to_string(),   Value::str("65000.5"));
     m.insert("count".to_string(),   Value::int(7));
-    m.insert("flag".to_string(),    Value::bool(true));
+    m.insert("flag".to_string(),    Value::Bool(true));
     m.insert("nested".to_string(),  Value::int(123));
     let v = Value::Map(m);
 

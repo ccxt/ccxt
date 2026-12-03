@@ -175,10 +175,6 @@ impl Value {
         Value::Int(n)
     }
 
-    pub fn bool(b: bool) -> Self {
-        Value::Bool(b)
-    }
-
     pub fn map(m: HashMap<String, Value>) -> Self {
         Value::Map(m)
     }
