@@ -3416,9 +3416,6 @@ function rustTypedListAndOmitBranches (content: string): string {
         head.lastIndex = last;
     }
     out += content.slice (last);
-    // `(Value::from(vec![a, ..])).to_str_vec()` is each element's Display text: `vec![a.to_string(), ..]`
-    out = out.replace (/\(Value::from\(vec!\[((?:[A-Za-z_]\w*(?:\.clone\(\))?|Value::from\([A-Za-z_]\w*\))(?:, (?:[A-Za-z_]\w*(?:\.clone\(\))?|Value::from\([A-Za-z_]\w*\)))*)?\]\)\)\.to_str_vec\(\)/g,
-        (_s, items: string | undefined) => (items === undefined ? 'Vec::<String>::new()' : `vec![${items.split (', ').map ((e) => `${e.replace (/\.clone\(\)$/, '')}.to_string()`).join (', ')}]`));
     const branch = /\(if \(([^{}\n]*)\) \{ self(\.parent)?\.omit\((&([A-Za-z_]\w*)|([A-Za-z_]\w*)\.clone\(\)), (Value::Str\("(?:[^"\\]|\\.)*"\.(?:into|to_string)\(\)\)), &\[\]\) \} else \{ (?:\4|\5)(?:\.clone\(\))? \}\)\.into_dict\(\)/g;
     return out.replace (branch, (_s, c: string, parent: string | undefined, _arg: string, a: string, b: string, k: string) => `self${parent ?? ''}.omit_t(&${a ?? b}, if (${c}) { ${k} } else { Value::Null }, &[])`);
 }
@@ -6763,14 +6760,12 @@ function singleCopySymbolListArgs(content: string): string {
     };
     const el = '(?:Value::from\\(([A-Za-z_]\\w*)\\.clone\\(\\)\\)|([A-Za-z_]\\w*)\\.clone\\(\\))';
     const one = new RegExp('\\(Value::from\\(vec!\\[' + el + '\\]\\)\\)\\.to_opt_str_vec\\(\\)', 'g');
-    const pair = new RegExp('\\(Value::from\\(vec!\\[Value::from\\(vec!\\[' + el + ', ' + el + '\\]\\)\\]\\)\\)\\.to_str_vec_vec\\(\\)', 'g');
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (line.indexOf('.clone()]') < 0 && line.indexOf('.clone())]') < 0) { continue; }
         const ok = (n: string) => declType(i, n) !== undefined;
         lines[i] = line
-            .replace(one, (all, a, b) => { const n = a ?? b; return ok(n) ? 'Some(vec![' + n + '.to_string()])' : all; })
-            .replace(pair, (all, a1, b1, a2, b2) => { const n1 = a1 ?? b1; const n2 = a2 ?? b2; return ok(n1) && ok(n2) ? 'vec![vec![' + n1 + '.to_string(), ' + n2 + '.to_string()]]' : all; });
+            .replace(one, (all, a, b) => { const n = a ?? b; return ok(n) ? 'Some(vec![' + n + '.to_string()])' : all; });
     }
     return lines.join('\n');
 }

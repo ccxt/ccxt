@@ -227,25 +227,13 @@ impl Value {
     pub fn as_array(&self) -> Option<&Vec<Value>> {
         if let Value::Arr(a) = self { Some(&**a) } else { None }
     }
-    /// Display text of each array element (empty for a non-array); the `Vec<String>` dispatch bridge.
-    pub fn to_str_vec(&self) -> Vec<String> {
-        match self {
-            Value::Arr(a) => a.iter().map(Value::to_string).collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// Rows of [`Value::to_str_vec`]: the `Vec<Vec<String>>` (`symbolsAndTimeframes`) typed-argument bridge.
-    pub fn to_str_vec_vec(&self) -> Vec<Vec<String>> {
-        match self {
-            Value::Arr(a) => a.iter().map(Value::to_str_vec).collect(),
-            _ => Vec::new(),
-        }
-    }
-
-    /// `None` for `Null`, else [`Value::to_str_vec`]: the `Option<Vec<String>>` typed-argument bridge.
+    /// `None` for `Null`, else display text of each array element (empty for a non-array).
     pub fn to_opt_str_vec(&self) -> Option<Vec<String>> {
-        if self.is_null() { None } else { Some(self.to_str_vec()) }
+        match self {
+            Value::Null => None,
+            Value::Arr(a) => Some(a.iter().map(Value::to_string).collect()),
+            _ => Some(Vec::new()),
+        }
     }
 
     /// Length of array, map, or string; 0 for everything else.
