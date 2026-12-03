@@ -412,15 +412,13 @@ public partial class testMainClass
         return finalSkips;
     }
 
-    public async virtual Task<object> testSafe(object methodName, BaseExchange exchange, object args = null, bool? isPublic = null)
+    public async virtual Task<object> testSafe(object methodName, BaseExchange exchange, object args, bool? isPublic)
     {
         // `testSafe` method does not throw an exception, instead mutes it. The reason we
         // mute the thrown exceptions here is because we don't want to stop the whole
         // tests queue if any single test-method fails. Instead, they are echoed with
         // formatted message "[TEST_FAILURE] ..." and that output is then regex-matched by
         // run-tests.js, so the exceptions are still printed out to console from there.
-        args ??= new List<object>();
-        isPublic ??= false;
         Int64 maxRetries = 3;
         object argsStringified = exchange.json(args); // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
         for (int i = 0; i < maxRetries; i++)
@@ -1772,11 +1770,11 @@ public partial class testMainClass
         {
             return true;
         }
-        if ((value is System.Collections.IList hxList79941 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((value is System.Collections.IList hxList79944 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList79941.Count; i++)
+            for (int i = 0; i < hxList79944.Count; i++)
             {
-                if (!isTrue(this.isVacantValue(exchange, hxList79941[i])))
+                if (!isTrue(this.isVacantValue(exchange, hxList79944[i])))
                 {
                     return false;
                 }
@@ -2202,12 +2200,12 @@ public partial class testMainClass
     {
         if ((isEqual(method, "fetchPosition")) || (isEqual(method, "fetchPositions")) || (isEqual(method, "fetchPositionsForSymbol")) || (isEqual(method, "fetchPositionsRisk")))
         {
-            if ((output is System.Collections.IList hxList101673 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((output is System.Collections.IList hxList101676 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                int outputLength = hxList101673.Count;
+                int outputLength = hxList101676.Count;
                 for (int i = 0; i < outputLength; i++)
                 {
-                    this.assertStaticIsolatedPosition(exchange, (i < hxList101673.Count ? hxList101673[i] : null));
+                    this.assertStaticIsolatedPosition(exchange, (i < hxList101676.Count ? hxList101676[i] : null));
                 }
             } else if (isTrue(exchange.isDictionary(output)))
             {
