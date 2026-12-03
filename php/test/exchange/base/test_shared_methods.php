@@ -702,7 +702,7 @@ function ticker_exception_needs_ohlcv($ex, $exchange, $ticker) {
     // in the per-lane callers - this tells them whether the probe is needed
     $e_message = $exchange->exception_message($ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (mb_strpos($e_message, 'percentage should be above') !== false || mb_strpos($e_message, 'percentage should be below') !== false) {
-        $symbol = $ticker['symbol'];
+        $symbol = $exchange->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             if (($exchange->markets !== null) && (is_array($exchange->markets) && array_key_exists($symbol, $exchange->markets))) {
                 if ($exchange->feature_value($symbol, 'fetchOHLCV') !== null) {
