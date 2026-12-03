@@ -1060,7 +1060,7 @@ impl Bitfinex {
                     let delta2: Option<f64> = self.safe_number(&rawDelta, Value::Int(2), &[]).as_f64();
                     let size: Option<f64> = (if ((delta2.is_some()) && (delta2.is_some() && delta2 < Some(0.0))) { (if let Some(__v) = delta2 { Some(-__v) } else { None }) } else { delta2 });
                     let side: String = (if ((delta2.is_some()) && (delta2.is_some() && delta2 < Some(0.0))) { "asks".to_string() } else { "bids".to_string() });
-                    let mut bookside: Value = orderbook.book_field(side.as_str());
+                    let mut bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field(side.as_str()));
                     let idString: Option<String> = self.safe_string_opt(&rawDelta, Value::Int(0), &[]);
                     let price: Option<f64> = self.safe_float(&rawDelta, Value::Int(1), &[]).as_f64();
                     bookside.store_array(Value::from(vec![Value::from(price), Value::from(size), idString.map(Value::from).unwrap_or(Value::Null)]));
@@ -1081,7 +1081,7 @@ impl Bitfinex {
                     let price: Option<f64> = self.safe_number(&delta, Value::Int(0), &[]).as_f64();
                     let size: Option<f64> = (if ((deltaAmount.is_some() && deltaAmount < Some(0.0))) { (if let Some(__v) = deltaAmount { Some(-__v) } else { None }) } else { deltaAmount });
                     let side: String = (if ((deltaAmount.is_some() && deltaAmount < Some(0.0))) { "asks".to_string() } else { "bids".to_string() });
-                    let mut bookside: Value = orderbook.book_field(side.as_str());
+                    let mut bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbook.book_field(side.as_str()));
                     bookside.store_array(Value::from(vec![Value::from(price), Value::from(size), Value::from(counter)]));
                 }
                 }
@@ -1097,7 +1097,7 @@ impl Bitfinex {
                 let deltas2: Option<f64> = self.safe_number(&deltas, Value::Int(2), &[]).as_f64();
                 let size: Option<f64> = (if ((deltas2.is_some()) && (deltas2.is_some() && deltas2 < Some(0.0))) { (if let Some(__v) = deltas2 { Some(-__v) } else { None }) } else { deltas2 });
                 let side: String = (if ((deltas2.is_some()) && (deltas2.is_some() && deltas2 < Some(0.0))) { "asks".to_string() } else { "bids".to_string() });
-                let mut bookside: Value = orderbookItem.book_field(side.as_str());
+                let mut bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbookItem.book_field(side.as_str()));
                 // price = 0 means that you have to remove the order from your book
                 let amount: Value = (if crate::precise::Precise::stringGt(&price, &Value::Str("0".into())).as_bool() == Some(true) { Value::from(size) } else { Value::Str("0".into()) });
                 let idString: Option<String> = self.safe_string_opt(&deltas, Value::Int(0), &[]);
@@ -1108,7 +1108,7 @@ impl Bitfinex {
                 let price: Option<String> = self.safe_string_opt(&deltas, Value::Int(0), &[]);
                 let size: Option<String> = (if crate::precise::Precise::stringLt(&amount, &Value::Str("0".into())).as_bool() == Some(true) { crate::precise::Precise::stringNeg(&amount).as_str().map(str::to_owned) } else { amount.clone() });
                 let side: String = (if crate::precise::Precise::stringLt(&amount, &Value::Str("0".into())).as_bool() == Some(true) { "asks".to_string() } else { "bids".to_string() });
-                let mut bookside: Value = orderbookItem.book_field(side.as_str());
+                let mut bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(orderbookItem.book_field(side.as_str()));
                 bookside.store_array(Value::from(vec![self.parse_number(price.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(size.map(Value::from).unwrap_or(Value::Null), &[]), self.parse_number(counter.map(Value::from).unwrap_or(Value::Null), &[])]));
             }
             client.resolve(Value::from(&orderbook), messageHash.as_str());

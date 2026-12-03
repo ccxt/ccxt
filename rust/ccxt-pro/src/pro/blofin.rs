@@ -62,7 +62,7 @@ impl crate::exchange_generated::ExchangeBase for Blofin {
                 "authenticate" => self.authenticate(&args[..].iter().collect::<Vec<_>>()).await,
                 "get_subscription_request" => crate::Value::Dict(self.get_subscription_request(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-                "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
+                "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "parse_ws_balance" => Value::Dict(self.parse_ws_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ws_bid_ask" => Value::Dict(self.parse_ws_bid_ask(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_order" => Value::Dict(self.parse_ws_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -111,7 +111,7 @@ impl Blofin {
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_orders" => { self.handle_orders(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_positions" => { self.handle_positions(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_text_message" => { self.handle_text_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_unsubscription" => { self.handle_unsubscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -519,8 +519,8 @@ impl Blofin {
         }  else {
             let asks: crate::value::List = self.safe_list_k_t(&data, "asks");
             let bids: crate::value::List = self.safe_list_k_t(&data, "bids");
-            self.handle_deltas_with_keys(orderbook.book_field("asks"), Value::Arr(asks), &[]);
-            self.handle_deltas_with_keys(orderbook.book_field("bids"), Value::Arr(bids), &[]);
+            self.handle_deltas_with_keys(crate::pro::order_book::Side::of(orderbook.book_field("asks")), &asks, &[]);
+            self.handle_deltas_with_keys(crate::pro::order_book::Side::of(orderbook.book_field("bids")), &bids, &[]);
             orderbook.set_book_meta("timestamp", Value::from(timestamp));
             orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         }
@@ -804,12 +804,12 @@ impl Blofin {
         let result: Value = self.watch_multiple_wrapper(true, "candle", "watchOHLCVForSymbols", &[&symbolsAndTimeframes, &Value::Dict(params)]).await;
         let symbol: String = self.safe_string(&result, Value::Int(0), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         let timeframe: String = self.safe_string(&result, Value::Int(1), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-        let mut candles: Value = self.safe_value(&result, Value::Int(2), &[]);
+        let mut candles: Option<crate::pro::cache::Cache> = self.safe_value(&result, Value::Int(2), &[]).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(Some(symbol.as_str()), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(Value::from(symbol), Value::from(timeframe), Value::Arr(filtered));
         Value::Null
         }).await?))
@@ -1075,7 +1075,7 @@ impl Blofin {
         if (trigger == Some(true)) {
             channel = "orders-algo".to_string();
         }
-        let mut orders: Value = self.watch_multiple_wrapper(false, channel.as_str(), "watchOrdersForSymbols", &[&symbols, &Value::Dict(paramsOmitted)]).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch_multiple_wrapper(false, channel.as_str(), "watchOrdersForSymbols", &[&symbols, &Value::Dict(paramsOmitted)]).await.into();
         // every symbol shares one orders cache, so filter by the requested symbols and count
         // per symbol only when exactly one is requested
         let mut requestedSymbols: Value = Value::Null;
@@ -1090,7 +1090,7 @@ impl Blofin {
                 countSymbol = unifiedSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().get(0).and_then(Value::as_str).map(str::to_owned);
             }
         }
-        let mut newest: Value = orders.clone();
+        let mut newest: Value = Value::from(&orders);
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             if (countSymbol.is_some()) {
@@ -1103,7 +1103,7 @@ impl Blofin {
                     // another watcher already took the count, and a limit of 0 would return the whole cache
                     newest = Value::from(vec![]);
                 }  else {
-                    newest = Value::Arr(self.filter_by_since_limit(orders, None, newCount.as_i64(), &[Value::Str("timestamp".into()), Value::Bool(true)]));
+                    newest = Value::Arr(self.filter_by_since_limit(&orders, None, newCount.as_i64(), &[Value::Str("timestamp".into()), Value::Bool(true)]));
                 }
             }
         }
@@ -1505,7 +1505,7 @@ impl Blofin {
 });
 }
 
-    pub fn handle_text_message(&self, mut client: Value, message: &str) {
+    pub fn handle_text_message(&self, client: &crate::pro::ws_client::ClientHandle, message: &str) {
         if (message == "pong") {
             client.set_last_pong(self.milliseconds());
         }

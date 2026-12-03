@@ -71,7 +71,7 @@ impl crate::exchange_generated::ExchangeBase for Apex {
                 "parse_ws_ohlcv" => Value::Arr(self.parse_ws_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_ws_trade" => Value::Dict(self.parse_ws_trade(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "ping" => self.ping(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null))),
-                "pong" => { self.pong(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
+                "pong" => { self.pong(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
                 "watch_my_trades" => crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_ohlcv" => crate::types::IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_ohlcv_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(|r| r.as_array().into_iter().flatten().map(ToString::to_string).collect()).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -829,12 +829,12 @@ impl Apex {
         let symboltimeframestoredVariable: Vec<Value> = self.watch_topics(url.as_deref().unwrap_or_default(), &messageHashes, Value::from(rawHashes), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
         let symbol: Value = symboltimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
         let timeframe: Value = symboltimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut stored: Value = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
+        let mut stored: Option<crate::pro::cache::Cache> = symboltimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(symbol.as_str(), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
         Value::Null
         }).await?))
@@ -934,12 +934,12 @@ impl Apex {
         }
         let url: Option<String> = self.get_ws_private_url();
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
-        let mut trades: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Value::from(vec![Value::Str("myTrades".into())]), &[&Value::Dict(params)]).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], Value::from(vec![Value::Str("myTrades".into())]), &[&Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1026,12 +1026,12 @@ impl Apex {
         let url: Option<String> = self.get_ws_private_url();
         self.authenticate(url.as_deref().unwrap_or_default(), &[]).await;
         let topics: crate::value::List = std::sync::Arc::new(vec![Value::Str("orders".into())]);
-        let mut orders: Value = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &topics, &[&Value::Dict(params)]).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch_topics(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &topics, &[&Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1466,13 +1466,14 @@ impl Apex {
     Value::Null
 }
 
-    pub async fn pong(&mut self, mut client: Value, mut message: Value) {
+    pub async fn pong(&mut self, client: &Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         //     {"op": "ping", "args": ["1761069137485"]}
         //
         let timeStamp: i64 = self.milliseconds();
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            client.send(&[Value::Map({
+            __ch.send(&[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("args".to_string(), Value::from(vec![Value::Str(format!("{}", timeStamp).into())]));
                     m.insert("op".to_string(), Value::Str("pong".into()));
@@ -1481,7 +1482,7 @@ impl Apex {
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             let error = Value::from(crate::exchange_errors::network_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " handlePing failed with error ").into()), self.exception_message(e, &[]))));
-            client.reset(error);
+            __ch.reset(error);
         }
 }
 

@@ -618,12 +618,12 @@ impl Nado {
         });
         let __ws_arg_0 = self.extend(Value::Map(request), &[&params]);
         let result: Value = self.watch_public(Some("latest_candlestick"), Some(&market), messageHash.as_str(), &[__ws_arg_0]).await;
-        let mut stored: Value = result.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null);
+        let mut stored: Option<crate::pro::cache::Cache> = result.as_array().and_then(|__arr| __arr.get(2)).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(Some((market).symbol.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -680,12 +680,12 @@ impl Nado {
         let resultSymbolresultTimeframestoredVariable: Vec<Value> = self.watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, Value::from(subscriptionParams), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
         let resultSymbol: Value = resultSymbolresultTimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
         let resultTimeframe: Value = resultSymbolresultTimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut stored: Value = resultSymbolresultTimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
+        let mut stored: Option<crate::pro::cache::Cache> = resultSymbolresultTimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = stored.get_limit(resultSymbol.as_str(), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&stored, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(resultSymbol, resultTimeframe, Value::Arr(filtered));
         Value::Null
         }).await?))
@@ -2505,9 +2505,9 @@ impl Nado {
         if !(self.orderbooks.has(&symbol)) {
             return;
         }
-        let mut orderbook: Value = Value::from(self.orderbooks.at(&symbol));
+        let mut orderbook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&symbol);
         let messageHash: String = format!("{}{}", "orderbook:", symbol.as_deref().unwrap_or("null"));
-        let maxTimestamp: Option<String> = self.safe_string_k_opt(&orderbook, "maxTimestamp", &[]);
+        let maxTimestamp: Option<String> = self.safe_string_k_opt(Value::from(&orderbook), "maxTimestamp", &[]);
         let lastMaxTimestamp: Option<String> = (match __pro_message.get("last_max_timestamp") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (maxTimestamp.is_some()) && (lastMaxTimestamp.is_some()) && (maxTimestamp != lastMaxTimestamp) {
             let subscriptions: Vec<Value> = __ch.subscription_keys();
@@ -2530,19 +2530,19 @@ impl Nado {
             }
             CacheStore::forget(&mut self.orderbooks, &symbol);
             let error: crate::ExchangeError = crate::exchange_errors::invalid_nonce(format!("{}{}", self.id, " watchOrderBook received invalid nonce"));
-            client.reject(error, messageHash.as_str());
+            __ch.reject(error, messageHash.as_str());
             return;
         }
         let asks: crate::value::List = __pro_message.key_list("asks");
         let bids: crate::value::List = __pro_message.key_list("bids");
-        self.handle_deltas(crate::pro::order_book::Side::of(orderbook.as_map().and_then(|__m| __m.get("asks")).cloned().unwrap_or(Value::Null)), &asks);
-        self.handle_deltas(crate::pro::order_book::Side::of(orderbook.as_map().and_then(|__m| __m.get("bids")).cloned().unwrap_or(Value::Null)), &bids);
+        self.handle_deltas(crate::pro::order_book::Side::of(orderbook.book_field("asks")), &asks);
+        self.handle_deltas(crate::pro::order_book::Side::of(orderbook.book_field("bids")), &bids);
         let timestamp: Option<i64> = self.parse_ws_timestamp(Value::from(message), Value::Str("max_timestamp".into())).as_i64();
         orderbook.set_book_meta("symbol", symbol.map(Value::from).unwrap_or(Value::Null));
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         orderbook.set_book_meta("maxTimestamp", (match __pro_message.get("max_timestamp").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }));
-        client.resolve(orderbook, messageHash.as_str());
+        client.resolve(Value::from(&orderbook), messageHash.as_str());
 }
 
     pub fn handle_execute_response(&self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
@@ -2744,7 +2744,7 @@ impl Nado {
             let executeSubscription: bool = self.safe_value(&__ch.subscriptions, Value::from(executeHash.as_str()), &[]) != Value::Null;
             if (executeSubscription) {
                 __ch.remove_subscription(executeHash.as_str());
-                client.reject(feedback, executeHash.as_str());
+                __ch.reject(feedback, executeHash.as_str());
                 return true;
             }
         }
@@ -2752,9 +2752,9 @@ impl Nado {
         if (subscription.is_some()) {
             let subscribeHash: Option<String> = self.safe_string_k_opt(&subscription, "subscribeHash", &[]);
             __ch.remove_subscription(&(Value::Str(format!("{}{}", "subscription:", id).into())));
-            client.reject(feedback, subscribeHash.as_deref());
+            __ch.reject(feedback, subscribeHash.as_deref());
         }  else {
-            client.reject(feedback, None);
+            __ch.reject(feedback, None);
         }
         return true;
 }

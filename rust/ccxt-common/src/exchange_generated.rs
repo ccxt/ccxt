@@ -696,12 +696,10 @@ pub trait ExchangeBase:
         panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id, " handleBookDelta not supported yet")));
 }
 
-    fn handle_deltas_with_keys(&self, mut bookSide: Value, mut deltas: Value, optional_args: &[Value]) {
+    fn handle_deltas_with_keys(&self, mut bookSide: crate::pro::order_book::Side, deltas: &[crate::Value], optional_args: &[Value]) {
         let priceKey = get_arg(optional_args, 0, Value::Int(0));
         let amountKey = get_arg(optional_args, 1, Value::Int(1));
         let countOrIdKey = get_arg(optional_args, 2, Value::Int(2));
-        let __deltas_empty = Vec::new();
-        let deltas = deltas.as_array().unwrap_or(&__deltas_empty);
         {
                         let mut i: i64 = 0;
             let mut __for_first_74: bool = true;
@@ -3114,7 +3112,7 @@ pub trait ExchangeBase:
     Value::Null
 }
 
-    fn get_describe_for_extended_ws_exchange(&self, mut currentRestInstance: Value, mut parentRestInstance: Value, mut wsBaseDescribe: Value) -> Value {
+    fn get_describe_for_extended_ws_exchange(&self, currentRestInstance: &impl crate::exchange_generated::ExchangeBase, parentRestInstance: &impl crate::exchange_generated::ExchangeBase, mut wsBaseDescribe: Value) -> Value {
         let extendedRestDescribe: crate::value::Dict = self.deep_extend_t(parentRestInstance.describe(), &[currentRestInstance.describe()]);
         let superWithRestDescribe: Value = self.deep_extend(extendedRestDescribe, &[wsBaseDescribe]);
         return superWithRestDescribe;
@@ -10371,7 +10369,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                 }
                 if (__ch.has_future(&subHash)) {
                     let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), subHash));
-                    client.reject(error, &subHash);
+                    __ch.reject(error, &subHash);
                 }
             }  else {
                 let clientSubscriptions: Vec<Value> = __ch.subscription_keys();
@@ -10393,7 +10391,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     let future: Value = clientFutures.get(i as usize).cloned().unwrap_or(Value::Null);
                     if (future.as_str().zip(subHash.as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
                         let error: crate::ExchangeError = crate::exchange_errors::unsubscribe_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), future));
-                        client.reject(error, &future);
+                        __ch.reject(error, &future);
                     }
                 }
                 }
@@ -11940,11 +11938,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
     let m = indexmap::IndexMap::new();
     m
 }));
-        let mut orderbook: Value = crate::types::IntoRaw::into_raw(self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), params).await);
+        let orderbook: Value = crate::types::IntoRaw::into_raw(self.fetch_order_book(symbol.as_str().unwrap_or_default(), limit.as_i64(), params).await);
         return self.extend(orderbook.clone(), &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("asks".to_string(), self.sort_by(self.aggregate(orderbook.book_field("asks")), Value::Int(0), &[]));
-        m.insert("bids".to_string(), self.sort_by(self.aggregate(orderbook.book_field("bids")), Value::Int(0), &[Value::Bool(true)]));
+        m.insert("asks".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook, "asks")), Value::Int(0), &[]));
+        m.insert("bids".to_string(), self.sort_by(self.aggregate(crate::value::KeyRead::key_read(&orderbook, "bids")), Value::Int(0), &[Value::Bool(true)]));
     m
 })]);
 
@@ -13611,7 +13609,6 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "force_string" => self.force_string(args.get(0).cloned().unwrap_or(crate::Value::Null)),
             "get_cache_index" => self.get_cache_index(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
             "get_default_options" => self.get_default_options(),
-            "get_describe_for_extended_ws_exchange" => self.get_describe_for_extended_ws_exchange(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)),
             "get_list_from_array_index" => crate::Value::Arr(self.get_list_from_array_index(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
             "get_list_from_object_values" => crate::Value::Arr(self.get_list_from_object_values(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null))),
             "get_market_from_symbols" => crate::types::IntoRaw::into_raw(self.get_market_from_symbols(args.get(0).and_then(Value::as_array))),

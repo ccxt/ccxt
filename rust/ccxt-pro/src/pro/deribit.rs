@@ -770,8 +770,8 @@ impl Deribit {
             m
         });
         let request: crate::value::Dict = self.deep_extend_t(Value::Map(message), &[&paramsOmitted]);
-        let trades: Value = self.watch(url.as_deref(), &channel[..], &request, &channel[..], &request).await;
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, symbolResolved.as_deref(), since, limit, &[Value::Bool(true)]));
+        let trades: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &channel[..], &request, &channel[..], &request).await.into();
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limit, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1083,12 +1083,12 @@ impl Deribit {
             m
         });
         let request: Value = self.deep_extend(Value::Map(message), &[&paramsOmitted]);
-        let mut orders: Value = self.watch(url.as_deref(), &channel[..], request.clone(), &channel[..], request).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &channel[..], request.clone(), &channel[..], request).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1218,12 +1218,12 @@ impl Deribit {
         let symboltimeframecandlesVariable: Vec<Value> = self.watch_multiple_wrapper("chart.trades", None, &[&symbolsAndTimeframes, &Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
         let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
         let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut candles: Value = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null);
+        let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_str(), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(symbol, timeframe, Value::Arr(filtered));
         Value::Null
         }).await?))

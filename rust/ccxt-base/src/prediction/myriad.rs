@@ -475,7 +475,7 @@ impl crate::exchange_generated::ExchangeBase for Myriad {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
-                "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
+                "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "hex_to_decimal_string" => crate::Value::from(self.hex_to_decimal_string(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "order_to_trade" => Value::Dict(self.order_to_trade(args.get(0).and_then(crate::Value::as_map).unwrap_or(&Default::default()))),
                 "parse_amm_event_to_order" => self.parse_amm_event_to_order(&match args.get(0) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref()),
@@ -4334,9 +4334,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub async fn pong(&mut self, mut client: Value, optional_args: &[Value]) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let message = get_arg(optional_args, 0, Value::Null);
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
-        client.send(&[Value::Str("{}".into())]);
+        __ch.send(&[Value::Str("{}".into())]);
 }
 
     pub async fn subscribe_myriad_channel(&mut self, messageHash: &str, channel: &str, optional_args: &[&Value]) -> Value {
@@ -4363,7 +4364,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub fn handle_text_message(&mut self, mut client: Value, message: &str) {
+    pub fn handle_text_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &str) {
         let lines: Vec<Value> = Value::Array(if let Some(__s) = Some(message) { __s.split("\n").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
         let linesLength: i64 = lines.len() as i64;
         {
@@ -4376,7 +4377,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     let m = indexmap::IndexMap::new();
                     m
                 }), &[crate::serde_json::from_str::<crate::serde_json::Value>(line.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)]);
-                self.handle_centrifugo_frame(client.clone(), __ws_arg_49);
+                self.handle_centrifugo_frame(client, __ws_arg_49);
             }
         }
         }
@@ -4385,16 +4386,16 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         // Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the
         // base JSON.parse and arrives here as a raw string, a single command arrives already parsed
-        self.handle_centrifugo_frame(client.as_value(), Value::from(message));
+        self.handle_centrifugo_frame(client, Value::from(message));
 }
 
-    pub fn handle_centrifugo_frame(&mut self, mut client: Value, mut msg: Value) {
+    pub fn handle_centrifugo_frame(&mut self, client: &crate::pro::ws_client::ClientHandle, mut msg: Value) {
         let __msg_empty = indexmap::IndexMap::new();
         let msg = msg.as_map().unwrap_or(&__msg_empty);
         let mut keys: Vec<Value> = Value::Array(msg.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let keysLength: i64 = keys.len() as i64;
         if (keysLength == 0) {
-            self.spawn(&[Value::Null, client]);
+            self.spawn(&[Value::Null, client.as_value()]);
             return;
         }
         let connectReply: Option<crate::value::Dict> = self.safe_dict_k_o(&msg, "connect");
@@ -4501,7 +4502,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         CacheStore::put(&mut self.orderbooks, &Value::from(sym), orderbook);
 }
 
-    pub fn handle_order_book(&self, mut client: Value, data: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_book(&self, client: &crate::pro::ws_client::ClientHandle, data: &indexmap::IndexMap<String, Value>) {
         let networkId: Option<String> = (match data.get("networkId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let marketId: Option<String> = (match data.get("marketId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let ts: Option<i64> = (match data.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
@@ -4630,7 +4631,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         return None;
 }
 
-    pub fn handle_trades(&mut self, mut client: Value, data: &crate::value::Dict) {
+    pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, data: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &data;
         let networkId: Option<String> = (match __pro_message.get("networkId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let marketId: Option<String> = (match __pro_message.get("marketId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
@@ -4890,7 +4891,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn handle_ticker(&mut self, mut client: Value, data: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, data: &indexmap::IndexMap<String, Value>) {
         let networkId: Option<String> = (match data.get("networkId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let marketId: Option<String> = (match data.get("marketId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let ts: Option<i64> = (match data.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
@@ -4986,7 +4987,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn handle_order(&mut self, mut client: Value, data: &crate::value::Dict) {
+    pub fn handle_order(&mut self, client: &crate::pro::ws_client::ClientHandle, data: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &data;
         if (self.orders.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "ordersLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
@@ -5121,7 +5122,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("positionBalances".into(), Value::Map(balances)); }
 }
 
-    pub fn handle_position(&mut self, mut client: Value, data: &crate::value::Dict) {
+    pub fn handle_position(&mut self, client: &crate::pro::ws_client::ClientHandle, data: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &data;
         if (self.positions.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "positionsLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);

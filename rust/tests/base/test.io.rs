@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -24,5 +24,5 @@ pub fn testIo() {
     assert!(crate::test_helpers::is_true(&(exchange.write_file(Value::from(filePath.as_str()), fileContent.clone()))));
     assert!(crate::test_helpers::is_true(&(exchange.exists_file(Value::from(filePath.as_str())))));
     let readContent: Value = exchange.read_file(Value::from(filePath));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&readContent, &fileContent)))));
+    assert!(crate::test_helpers::is_true(&((readContent == fileContent))));
 }

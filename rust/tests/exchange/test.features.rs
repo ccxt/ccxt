@@ -11,7 +11,7 @@ use super::*;
 pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> Value {
     let marketTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
     let subTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into())]);
-    let features: Value = get_value(&exchange, &Value::Str("features".into()));
+    let mut features: Value = exchange.features();
     let keys: Value = Value::Array(features.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: Value = Value::Int(0);
@@ -152,7 +152,7 @@ pub fn testFeaturesInner(mut exchange: Value, mut skippedProperties: Value, mut 
         m
     });
     let featureKeys: Value = Value::Array(featureObj.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
-    let allMethods: Value = Value::Array(get_value(&exchange, &Value::Str("has".into())).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
+    let allMethods: Value = Value::Array(exchange.has().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
                 let mut i: Value = Value::Int(0);
         let mut __for_first_2: bool = true;

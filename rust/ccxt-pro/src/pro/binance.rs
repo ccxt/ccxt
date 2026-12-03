@@ -85,7 +85,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "get_stock_unified_symbol" => crate::Value::from(self.get_stock_unified_symbol(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "get_stock_ws_url" => self.get_stock_ws_url(&args[..].iter().collect::<Vec<_>>()),
                 "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
-                "handle_order_book_message" => self.handle_order_book_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).unwrap_or(&crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null)),
+                "handle_order_book_message" => self.handle_order_book_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).unwrap_or(&crate::Value::Null), &mut <Option<crate::pro::order_book::Book>>::from(args.get(2).cloned().unwrap_or(crate::Value::Null))),
                 "handle_subscription_status" => self.handle_subscription_status(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
                 "is_spot_url" => self.is_spot_url(args.get(0).unwrap_or(&crate::Value::Null)),
                 "keep_alive_listen_key" => { self.keep_alive_listen_key(&args[..]).await; crate::Value::Null },
@@ -191,7 +191,7 @@ impl Binance {
             "handle_options_order_update" => { self.handle_options_order_update(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order_book" => { self.handle_order_book(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_order_book_message" => { self.handle_order_book_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_order_book_message" => { self.handle_order_book_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null), &mut <Option<crate::pro::order_book::Book>>::from(args.get(2).copied().cloned().unwrap_or(crate::Value::Null))); },
             "handle_order_book_subscription" => { self.handle_order_book_subscription(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order_update" => { self.handle_order_update(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order_ws" => { self.handle_order_ws(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -1548,7 +1548,7 @@ impl Binance {
                 if (snapshotNonce.is_none()) {
                     // every comparison against an undefined nonce is false, only pu === undefined matches
                     if (type_var.as_deref() == Some("linear")) && (pu.is_none()) {
-                        self.handle_order_book_message(client, &Value::from(&messageItem), Value::from(&orderbook));
+                        self.handle_order_book_message(client, &Value::from(&messageItem), &mut orderbook);
                     }
                     continue;
                 }
@@ -1559,7 +1559,7 @@ impl Binance {
                     }
                     // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
                     if ((U.is_some() && snapshotNonce.is_some() && U <= snapshotNonce)) && ((u.is_some() && snapshotNonce.is_some() && u >= snapshotNonce)) || (pu == snapshotNonce) {
-                        self.handle_order_book_message(client, &Value::from(&messageItem), Value::from(&orderbook));
+                        self.handle_order_book_message(client, &Value::from(&messageItem), &mut orderbook);
                     }
                 }  else {
                     // 4. Drop any event where u is <= lastUpdateId in the snapshot
@@ -1568,7 +1568,7 @@ impl Binance {
                     }
                     // 5. The first processed event should have U <= lastUpdateId+1 AND u >= lastUpdateId+1
                     if (matches!((((if let Some(__l) = U { Some(__l - 1) } else { None })), snapshotNonce), (Some(__l), Some(__r)) if (__l as f64) <= (__r as f64))) && (matches!((((if let Some(__l) = u { Some(__l - 1) } else { None })), snapshotNonce), (Some(__l), Some(__r)) if (__l as f64) >= (__r as f64))) {
-                        self.handle_order_book_message(client, &Value::Dict(messageItem), Value::from(&orderbook));
+                        self.handle_order_book_message(client, &Value::Dict(messageItem), &mut orderbook);
                     }
                 }
             }
@@ -1596,7 +1596,7 @@ impl Binance {
         }
 }
 
-    pub fn handle_order_book_message(&self, client: &Value, message: &Value, mut orderbook: Value) -> Value {
+    pub fn handle_order_book_message(&self, client: &Value, message: &Value, orderbook: &mut Option<crate::pro::order_book::Book>) -> Value {
         let __message_empty = indexmap::IndexMap::new();
         let message = message.as_map().unwrap_or(&__message_empty);
         let u: Option<i64> = (match message.get("u") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
@@ -1606,7 +1606,7 @@ impl Binance {
         let timestamp: Option<i64> = (match message.get("E") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
         orderbook.set_book_meta("timestamp", Value::from(timestamp));
         orderbook.set_book_meta("datetime", self.iso8601(timestamp));
-        return orderbook;
+        return Value::from(&*orderbook);
 
     Value::Null
 }
@@ -1680,7 +1680,7 @@ impl Binance {
                             conditional = Some(((if let Some(__l) = U { Some(__l - 1) } else { None })) == nonce);
                         }
                         if (conditional == Some(true)) {
-                            self.handle_order_book_message(&client, &message, Value::from(&orderbook));
+                            self.handle_order_book_message(&client, &message, &mut orderbook);
                             let newNonce: i64 = self.safe_integer_k(Value::from(&orderbook), "nonce", &[Value::Int(0)]).as_i64().unwrap_or(0);
                             if (nonce.is_some() && nonce < Some(newNonce)) {
                                 client.resolve(Value::from(&orderbook), messageHash.as_str());
@@ -1699,7 +1699,7 @@ impl Binance {
                         // 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
                         // 6. While listening to the stream, each new event's pu should be equal to the previous event's u, otherwise initialize the process from step 3
                         if ((U.is_some() && nonce.is_some() && U <= nonce)) || (pu == nonce) {
-                            self.handle_order_book_message(&client, &message, Value::from(&orderbook));
+                            self.handle_order_book_message(&client, &message, &mut orderbook);
                             let newNonce: i64 = self.safe_integer_k(Value::from(&orderbook), "nonce", &[Value::Int(0)]).as_i64().unwrap_or(0);
                             if (nonce.is_some() && nonce <= Some(newNonce)) {
                                 client.resolve(Value::from(&orderbook), messageHash.as_str());
@@ -1720,7 +1720,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
                 if (__ch.has_subscription(messageHash.as_str())) {
                     __ch.remove_subscription(messageHash.as_str());
                 }
-                client.reject(e, messageHash.as_str());
+                __ch.reject(e, messageHash.as_str());
              } }
         }
 }
@@ -2427,12 +2427,12 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
             let stockSymbolstockTimeframestockCandlesVariable: Vec<Value> = stockRes.as_array().cloned().unwrap_or_default();
             let stockSymbol: Value = stockSymbolstockTimeframestockCandlesVariable.get(0).cloned().unwrap_or(Value::Null);
             let stockTimeframe: Value = stockSymbolstockTimeframestockCandlesVariable.get(1).cloned().unwrap_or(Value::Null);
-            let mut stockCandles: Value = stockSymbolstockTimeframestockCandlesVariable.get(2).cloned().unwrap_or(Value::Null);
+            let mut stockCandles: Option<crate::pro::cache::Cache> = stockSymbolstockTimeframestockCandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
             let mut stockLimit: Option<i64> = limit;
             if self.newUpdates.as_bool() == Some(true) {
                 stockLimit = stockCandles.get_limit(stockSymbol.as_str(), limit);
             }
-            let stockFiltered: crate::value::List = self.filter_by_since_limit(stockCandles, since, stockLimit, &[Value::Int(0), Value::Bool(true)]);
+            let stockFiltered: crate::value::List = self.filter_by_since_limit(&stockCandles, since, stockLimit, &[Value::Int(0), Value::Bool(true)]);
             return self.create_ohlcv_object(stockSymbol, stockTimeframe, Value::Arr(stockFiltered));
         }
         let klineTypeparamsChannelVariable = self.handle_param_string2(&paramsStock, Value::Str("channel".into()), Value::Str("name".into()), &[Value::Str("kline".into())]);
@@ -2506,12 +2506,12 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         let symboltimeframecandlesVariable: Vec<Value> = res.as_array().cloned().unwrap_or_default();
         let symbol: Value = symboltimeframecandlesVariable.get(0).cloned().unwrap_or(Value::Null);
         let timeframe: Value = symboltimeframecandlesVariable.get(1).cloned().unwrap_or(Value::Null);
-        let mut candles: Value = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null);
+        let mut candles: Option<crate::pro::cache::Cache> = symboltimeframecandlesVariable.get(2).cloned().unwrap_or(Value::Null).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = candles.get_limit(symbol.as_str(), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&candles, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(symbol.clone(), timeframe, Value::Arr(filtered));
         Value::Null
         }).await?))
@@ -5875,12 +5875,12 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
                 m
             });
             let __ws_arg_37 = self.extend(Value::Map(stockRequest), &[&stockQuery]);
-            let mut stockOrders: Value = self.watch(stockUrl.as_deref(), &stockMessageHash[..], __ws_arg_37, &stockMessageHash[..], Value::Map(stockSubscribe)).await;
+            let mut stockOrders: Option<crate::pro::cache::Cache> = self.watch(stockUrl.as_deref(), &stockMessageHash[..], __ws_arg_37, &stockMessageHash[..], Value::Map(stockSubscribe)).await.into();
             let mut stockLimit: Option<i64> = limit;
             if self.newUpdates.as_bool() == Some(true) {
                 stockLimit = stockOrders.get_limit(symbol.as_str(), limit);
             }
-            return Value::Arr(self.filter_by_symbol_since_limit(stockOrders, symbol.as_str(), since, stockLimit, &[Value::Bool(true)]));
+            return Value::Arr(self.filter_by_symbol_since_limit(&stockOrders, symbol.as_str(), since, stockLimit, &[Value::Bool(true)]));
         }
         let mut messageHash: String = "orders".to_string();
         let mut market: Option<crate::types::Market> = None;
@@ -5932,12 +5932,12 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         self.set_balance_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
         self.set_positions_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[Value::Null, isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
-        let mut orders: Value = self.watch(url.as_deref(), messageHash.as_str(), Value::Null, type_var.as_deref(), Value::Null).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), Value::Null, type_var.as_deref(), Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -7166,12 +7166,12 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(url.as_deref()));
         self.set_balance_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
         self.set_positions_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[Value::Null, isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
-        let mut trades: Value = self.watch(url.as_deref(), messageHash.as_str(), Value::Null, type_var.as_deref(), Value::Null).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), Value::Null, type_var.as_deref(), Value::Null).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }

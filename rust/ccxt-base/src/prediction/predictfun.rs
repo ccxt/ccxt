@@ -3950,7 +3950,7 @@ impl Predictfun {
             // its list is a snapshot of that moment - a narrowed watcher that joined later is known
             // only to the client. read the live waiters now, or those later callers would never be
             // rejected and, with the subscription gone below, never retried or torn down either
-            messageHashes = self.wallet_event_message_hashes(client.clone(), None);
+            messageHashes = self.wallet_event_message_hashes(client, None);
         }
         let messageHashesLength: i64 = messageHashes.len() as i64;
         if (messageHashesLength == 0) {
@@ -3960,7 +3960,7 @@ impl Predictfun {
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < messageHashesLength } {
-            client.reject(error.clone(), &self.safe_string(&messageHashes, Value::Int(i), &[Value::Str("".into())]));
+            __ch.reject(error.clone(), &self.safe_string(&messageHashes, Value::Int(i), &[Value::Str("".into())]));
         }
         }
 }
@@ -4868,6 +4868,7 @@ impl Predictfun {
  * @param {object} message the raw probe
  */
     pub async fn pong(&mut self, mut client: Value, mut message: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __message_empty = indexmap::IndexMap::new();
         let message = message.as_map().unwrap_or(&__message_empty);
         // the server probes every fifteen seconds and drops the connection on the next probe unless
@@ -4879,11 +4880,11 @@ impl Predictfun {
             m
         });
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            client.send(&[Value::Map(reply)]);
+            __ch.send(&[Value::Map(reply)]);
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             let error = Value::from(crate::exchange_errors::network_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " pong failed - ").into()), self.exception_message(e, &[]))));
-            client.reset(error);
+            __ch.reset(error);
         }
 }
 

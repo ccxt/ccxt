@@ -16,12 +16,12 @@ pub fn testOHLCV(mut exchange: Value, mut skippedProperties: Value, mut method: 
     let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
     //
     assert!(crate::test_helpers::is_true(&((Value::Int(entry.len() as i64).as_f64().unwrap_or(f64::NAN) >= Value::Int(6).as_f64().unwrap_or(f64::NAN)))));
-    if !(in_op(&skippedProperties, &Value::Str("roundTimestamp".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("roundTimestamp"))) {
         crate::tests_support::shared::assert_round_minute_timestamp(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Int(0)]);
     }
     let high: Option<String> = exchange.safe_string_opt(&entry, Value::Int(2), &[]);
     let low: Option<String> = exchange.safe_string_opt(&entry, Value::Int(3), &[]);
-    if (in_op(&skippedProperties, &Value::Str("compareOHLCV".into()))) {
+    if (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareOHLCV"))) {
         return;
     }
     crate::tests_support::shared::assert_less_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("1".into()), Value::from(high.as_deref()).clone()]);

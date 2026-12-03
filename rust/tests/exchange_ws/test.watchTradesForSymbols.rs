@@ -10,7 +10,7 @@ use super::*;
 
 pub async fn testWatchTradesForSymbols(mut exchange: Value, mut skippedProperties: Value, mut symbols: Value) -> Value {
     let method: Value = Value::Str("watchTradesForSymbols".into());
-    let logText: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " ").into()), method).into()), " [symbols: ").into()), exchange.json(symbols.clone())).into()), "] ");
+    let logText: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), " [symbols: ").into()), exchange.json(symbols.clone())).into()), "] ");
     let mut now: Value = Value::Int(exchange.milliseconds());
     let ends: Value = (match (&(now), &(Value::Int(30000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
     let symbolsLength: i64 = symbols.len() as i64;
@@ -55,7 +55,7 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
     assert!(crate::test_helpers::is_true(&((receivedLength > 0))));
     if !allReceived {
         // an illiquid symbol may not trade inside the window, that is the market and not a bug
-        println_val(&Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(Value::from(returnedSymbols))).into()));
+        println!("{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", logText, "warning: only received part of symbols before the deadline: ").into()), exchange.json(Value::from(returnedSymbols))).into()));
     }
     return Value::Bool(true);
 

@@ -1299,7 +1299,7 @@ impl Coinbaseexchange {
                 let side: Option<String> = self.safe_string_opt(&sides, key.map(Value::from).unwrap_or(Value::Null), &[]);
                 let price: Option<f64> = self.safe_number(&change, Value::Int(1), &[]).as_f64();
                 let amount: Option<f64> = self.safe_number(&change, Value::Int(2), &[]).as_f64();
-                let mut bookside: Value = self.safe_value(Value::from(&orderbook), side.map(Value::from).unwrap_or(Value::Null), &[]);
+                let mut bookside: crate::pro::order_book::Side = crate::pro::order_book::Side::of(self.safe_value(Value::from(&orderbook), side.map(Value::from).unwrap_or(Value::Null), &[]));
                 bookside.store(price, amount);
             }
             }

@@ -758,7 +758,7 @@ impl Bit2me {
             __ch.remove_subscription(&messageHash);
         }
         if (error != Value::Null) {
-            client.reject(error, &messageHash);
+            __ch.reject(error, &messageHash);
         }  else {
             client.resolve(result, &messageHash);
         }
@@ -1148,7 +1148,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             });
             let messageHash: Option<String> = self.safe_string_opt(&hashes, Value::from(name.as_deref()), &[]);
             if (messageHash.is_some()) {
-                client.reject(exception.clone(), messageHash.as_deref());
+                __ch.reject(exception.clone(), messageHash.as_deref());
                 if (name.as_deref() == Some("my-orders")) || (name.as_deref() == Some("my-trades")) {
                     // the private channels are account-wide, a symbol-scoped watchOrders / watchMyTrades waits on orders:SYMBOL / myTrades:SYMBOL
                     let scopedPrefix: String = format!("{}{}", messageHash.as_deref().unwrap_or("null"), ":");
@@ -1159,7 +1159,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                         while { if !__for_first_4 { i += 1; } __for_first_4 = false; i < (pendingHashes.len() as i64) } {
                         let pendingHash: Value = pendingHashes.get(i as usize).cloned().unwrap_or(Value::Null);
                         if (pendingHash.as_str().zip(Some(scopedPrefix.as_str())).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
-                            client.reject(exception.clone(), &pendingHash);
+                            __ch.reject(exception.clone(), &pendingHash);
                         }
                     }
                     }

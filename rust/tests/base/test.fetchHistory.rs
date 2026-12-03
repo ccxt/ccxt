@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -16,7 +16,7 @@ pub async fn testFetchHistoryBase() -> Value {
             m.insert("enableRateLimit".to_string(), Value::Bool(false));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())), &Value::Int(2))))));
+    assert!(crate::test_helpers::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("fetchHistoryCacheSize".into())).as_f64() == Some(2.0)))));
     let trueAssertion: Value = Value::Bool(exchange.parse_number(Value::Null, &[]) == Value::Null);
     let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
         exchange.fetch2(Value::Str("sample1".into()), &[]).await;

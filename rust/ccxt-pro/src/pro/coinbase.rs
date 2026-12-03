@@ -1388,7 +1388,7 @@ impl Coinbase {
             let side: Option<String> = self.safe_string_opt(self.options.get("sides").cloned().unwrap_or(Value::Null), sideId.map(Value::from).unwrap_or(Value::Null), &[]);
             let price: Option<f64> = self.safe_number_k(&trade, "price_level", &[]).as_f64();
             let amount: Option<f64> = self.safe_number_k(&trade, "new_quantity", &[]).as_f64();
-            let mut orderbookSide: Value = self.safe_value(&orderbook, side.map(Value::from).unwrap_or(Value::Null), &[]);
+            let mut orderbookSide: crate::pro::order_book::Side = crate::pro::order_book::Side::of(self.safe_value(&orderbook, side.map(Value::from).unwrap_or(Value::Null), &[]));
             orderbookSide.store(price, amount);
         }
         }

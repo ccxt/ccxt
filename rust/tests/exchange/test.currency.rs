@@ -21,8 +21,8 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
     // todo: remove fee from empty
     let mut emptyAllowedFor: Vec<Value> = vec![Value::Str("name".into()), Value::Str("fee".into())];
     // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-    let isNative: bool = (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null) != Value::Null) && (get_value(&exchange, &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_bool() != Some(false)) && (get_value(&exchange,
-        &Value::Str("has".into())).as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_str() != Some("emulated"));
+    let isNative: bool = (exchange.has().as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null) != Value::Null) && (exchange.has().as_map().and_then(|__m| __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_bool() != Some(false)) && (exchange.has().as_map().and_then(|__m|
+        __m.get("fetchCurrencies")).cloned().unwrap_or(Value::Null).as_str() != Some("emulated"));
     let currencyType: Option<String> = exchange.safe_string_opt(&entry, Value::Str("type".into()), &[]);
     if isNative {
         if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("info".into(), Value::Map({
@@ -57,10 +57,10 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         if let Value::Dict(__d) = &mut format { std::sync::Arc::make_mut(__d).insert("type".into(), Value::Str("crypto".into())); }; // crypto, fiat, leverage, other
         crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("type".into()), Value::from(vec![Value::Str("fiat".into()), Value::Str("crypto".into()), Value::Str("leveraged".into()), Value::Str("other".into()), Value::Null]).clone()]); // todo: remove undefined
         // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-        if (currencyType.as_deref() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("depositForNonCrypto".into()))) {
+        if (currencyType.as_deref() != Some("crypto")) && (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("depositForNonCrypto"))) {
             emptyAllowedFor.push(Value::Str("deposit".into()));
         }
-        if (currencyType.as_deref() != Some("crypto")) && (in_op(&skippedProperties, &Value::Str("withdrawForNonCrypto".into()))) {
+        if (currencyType.as_deref() != Some("crypto")) && (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("withdrawForNonCrypto"))) {
             emptyAllowedFor.push(Value::Str("withdraw".into()));
         }
         if (currencyType.as_deref() == Some("leveraged")) || (currencyType.as_deref() == Some("other")) {
@@ -83,7 +83,7 @@ pub fn testCurrency(mut exchange: Value, mut skippedProperties: Value, mut metho
         crate::tests_support::shared::assert_unified_network_code(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), networkKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).clone()]);
     }
     }
-    if (networkKeysLength == 0) && (in_op(&skippedProperties, &Value::Str("skipCurrenciesWithoutNetworks".into()))) {
+    if (networkKeysLength == 0) && (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("skipCurrenciesWithoutNetworks"))) {
         return;
     }
     let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -103,7 +103,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
     //
     crate::tests_support::shared::check_precision_accuracy(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("precision".into())]);
     crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into()), Value::Str("0".into())]);
-    if !(in_op(&skippedProperties, &Value::Str("limits".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("limits"))) {
         let limits: Value = exchange.safe_value(&entry, Value::Str("limits".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m

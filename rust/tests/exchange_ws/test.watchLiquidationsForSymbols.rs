@@ -12,14 +12,14 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedPro
     let method: Value = Value::Str("watchLiquidationsForSymbols".into());
     // we have to skip some exchanges here due to the frequency of trading
     let skippedExchanges: Value = Value::from(vec![]);
-    if exchange.in_array(get_value(&exchange, &Value::Str("id".into())), skippedExchanges) {
-        let m1: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " ").into()), method).into()), "() test skipped").into()));
-        println_val(&m1);
+    if exchange.in_array(exchange.id(), skippedExchanges) {
+        let m1: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() test skipped").into()));
+        println!("{}", m1);
         return Value::Bool(false);
     }
-    if (get_value(&get_value(&exchange, &Value::Str("has".into())), &method) == Value::Null) || (get_value(&get_value(&exchange, &Value::Str("has".into())), &method).as_bool() == Some(false)) {
-        let m2: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " does not support ").into()), method).into()), "() method").into()));
-        println_val(&m2);
+    if (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null) == Value::Null) || (exchange.has().as_map().and_then(|__m| method.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(false)) {
+        let m2: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " does not support ").into()), method).into()), "() method").into()));
+        println!("{}", m2);
         return Value::Bool(false);
     }
     let mut response: Value = Value::Null;
@@ -31,8 +31,8 @@ pub async fn testWatchLiquidationsForSymbols(mut exchange: Value, mut skippedPro
             now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
             let isArray: Value = Value::Bool(matches!(&response, Value::Arr(_)));
             assert!(crate::test_helpers::is_true(&(isArray)));
-            let m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " ").into()), method).into()), "() returned ").into()), Value::Int(response.len() as i64)).into()), " liquidations").into()));
-            println_val(&m3);
+            let m3: Value = (Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", exchange.id(), " ").into()), method).into()), "() returned ").into()), Value::Int(response.len() as i64)).into()), " liquidations").into()));
+            println!("{}", m3);
             {
                                 let mut i: i64 = 0;
                 let mut __for_first_0: bool = true;

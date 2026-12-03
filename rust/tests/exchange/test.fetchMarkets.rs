@@ -44,8 +44,8 @@ fn detectMarketConflicts(mut exchange: Value, mut marketValues: Value) -> Value 
         if !(ids.as_map().is_some_and(|__m| symbol.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
             if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&symbol), market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
-            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)));
-            assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&isDifferent)))));
+            let isDifferent: bool = (ids.as_map().and_then(|__m| symbol.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) != market.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
+            assert!(crate::test_helpers::is_true(&((!isDifferent))));
         }
     }
     }

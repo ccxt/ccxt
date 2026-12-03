@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -123,16 +123,16 @@ pub fn testClone() {
         m
     });
     let mut simpleClone: Value = exchange.clone(simpleOrig.clone());
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&simpleClone, &Value::Str("x".into())), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&((get_value(&simpleClone, &Value::Str("y".into())).as_str() == Some("hello")))));
-    assert!(crate::test_helpers::is_true(&((get_value(&simpleClone, &Value::Str("z".into())) == Value::Null))));
+    assert!(crate::test_helpers::is_true(&((simpleClone.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&((simpleClone.as_map().and_then(|__m| __m.get("y")).cloned().unwrap_or(Value::Null).as_str() == Some("hello")))));
+    assert!(crate::test_helpers::is_true(&((simpleClone.as_map().and_then(|__m| __m.get("z")).cloned().unwrap_or(Value::Null) == Value::Null))));
     if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("x".to_string(), Value::Int(999)); }
     if let Value::Dict(__d) = &mut simpleClone { std::sync::Arc::make_mut(__d).insert("y".to_string(), Value::Str("mutated".into())); }
     assert!(crate::test_helpers::is_true(&((simpleOrig.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
     assert!(crate::test_helpers::is_true(&((simpleOrig.as_map().and_then(|__m| __m.get("y")).cloned().unwrap_or(Value::Null).as_str() == Some("hello")))));
     // mutating the original must not affect an already-taken clone
     if let Value::Dict(__d) = &mut simpleOrig { std::sync::Arc::make_mut(__d).insert("x".into(), Value::Int(42)); }
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&simpleClone, &Value::Str("x".into())), &Value::Int(999))))));
+    assert!(crate::test_helpers::is_true(&((simpleClone.as_map().and_then(|__m| __m.get("x")).cloned().unwrap_or(Value::Null).as_f64() == Some(999.0)))));
     // -------------------------------------------------------------------------
     // --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
     let mut nestedOrig: Value = Value::Map({
@@ -150,9 +150,9 @@ pub fn testClone() {
     // top-level scalar: independent
     if let Value::Dict(__d) = &mut nestedClone { std::sync::Arc::make_mut(__d).insert("top".to_string(), Value::Str("cloned".into())); }
     assert!(crate::test_helpers::is_true(&((nestedOrig.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("original")))));
-    assert!(crate::test_helpers::is_true(&((get_value(&nestedClone, &Value::Str("top".into())).as_str() == Some("cloned")))));
+    assert!(crate::test_helpers::is_true(&((nestedClone.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("cloned")))));
     if let Value::Dict(__d) = &mut nestedOrig { std::sync::Arc::make_mut(__d).insert("top".into(), Value::Str("changed_orig".into())); }
-    assert!(crate::test_helpers::is_true(&((get_value(&nestedClone, &Value::Str("top".into())).as_str() == Some("cloned")))));
+    assert!(crate::test_helpers::is_true(&((nestedClone.as_map().and_then(|__m| __m.get("top")).cloned().unwrap_or(Value::Null).as_str() == Some("cloned")))));
     // -------------------------------------------------------------------------
     // --- test C: cloning an empty object ---
     let mut emptyClone: Value = exchange.clone(Value::Map({
@@ -162,7 +162,7 @@ pub fn testClone() {
     assert!(crate::test_helpers::is_true(&((Value::Int(Value::Array(emptyClone.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64).as_f64() == Some(0.0)))));
     if let Value::Dict(__d) = &mut emptyClone { std::sync::Arc::make_mut(__d).insert("newKey".to_string(), Value::Str("injected".into())); }
     // confirm the operation didn't throw and the value was set
-    assert!(crate::test_helpers::is_true(&((get_value(&emptyClone, &Value::Str("newKey".into())).as_str() == Some("injected")))));
+    assert!(crate::test_helpers::is_true(&((emptyClone.as_map().and_then(|__m| __m.get("newKey")).cloned().unwrap_or(Value::Null).as_str() == Some("injected")))));
     // -------------------------------------------------------------------------
     // --- test D: cloning an object with undefined values preserves those keys ---
     let withUndef: Value = Value::Map({
@@ -172,10 +172,10 @@ pub fn testClone() {
         m
     });
     let mut undefClone: Value = exchange.clone(withUndef.clone());
-    assert!(crate::test_helpers::is_true(&((in_op(&undefClone, &Value::Str("present".into()))))));
-    assert!(crate::test_helpers::is_true(&((get_value(&undefClone, &Value::Str("present".into())).as_str() == Some("yes")))));
-    assert!(crate::test_helpers::is_true(&((in_op(&undefClone, &Value::Str("absent".into()))))));
-    assert!(crate::test_helpers::is_true(&((get_value(&undefClone, &Value::Str("absent".into())) == Value::Null))));
+    assert!(crate::test_helpers::is_true(&((matches!(&undefClone, Value::Dict(__d) if __d.contains_key("present"))))));
+    assert!(crate::test_helpers::is_true(&((undefClone.as_map().and_then(|__m| __m.get("present")).cloned().unwrap_or(Value::Null).as_str() == Some("yes")))));
+    assert!(crate::test_helpers::is_true(&((matches!(&undefClone, Value::Dict(__d) if __d.contains_key("absent"))))));
+    assert!(crate::test_helpers::is_true(&((undefClone.as_map().and_then(|__m| __m.get("absent")).cloned().unwrap_or(Value::Null) == Value::Null))));
     // mutate clone – original untouched
     if let Value::Dict(__d) = &mut undefClone { std::sync::Arc::make_mut(__d).insert("present".to_string(), Value::Str("no".into())); }
     assert!(crate::test_helpers::is_true(&((withUndef.as_map().and_then(|__m| __m.get("present")).cloned().unwrap_or(Value::Null).as_str() == Some("yes")))));
@@ -196,10 +196,10 @@ pub fn testClone() {
     assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&masterOrig, Value::Dict(__d) if __d.contains_key("d"))))))));
     // second independent clone from the still-pristine original
     let mut clone2: Value = exchange.clone(masterOrig.clone());
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&clone2, &Value::Str("a".into())), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(in_op(&clone2, &Value::Str("d".into()))))))));
+    assert!(crate::test_helpers::is_true(&((clone2.as_map().and_then(|__m| __m.get("a")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&clone2, Value::Dict(__d) if __d.contains_key("d"))))))));
     // mutate clone2 differently
     if let Value::Dict(__d) = &mut clone2 { std::sync::Arc::make_mut(__d).insert("b".to_string(), Value::Int(200)); }
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&clone1, &Value::Str("b".into())), &Value::Int(2))))));
+    assert!(crate::test_helpers::is_true(&((clone1.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)))));
     assert!(crate::test_helpers::is_true(&((masterOrig.as_map().and_then(|__m| __m.get("b")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)))));
 }

@@ -13,7 +13,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // books where bid==ask and a stale `last` far from the median are normal — skip the
     // crypto-oriented price-relationship checks for them. the PredictionTicker type also
     // omits vwap/previousClose entirely, so their presence must not be asserted
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));
@@ -69,19 +69,19 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     let isFetchTickerCalled: bool = method.as_str() == Some("fetchTicker");
     let symbolForMarket: Value = (if (symbol != Value::Null) { symbol.clone() } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
     if (symbolForMarket != Value::Null) {
-        if (get_value(&exchange, &Value::Str("markets".into())) != Value::Null) && is_true(&(crate::tests_support::shared::market_exists(&exchange, &symbolForMarket))) {
+        if (exchange.markets() != Value::Null) && (crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
             market = exchange.market(symbolForMarket);
         }  else {
             isUnrecognizedSymbol = true;
         }
     }
     // temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
-    if !(in_op(&skippedProperties, &Value::Str("checkInactiveMarkets".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("checkInactiveMarkets"))) {
         if (market != Value::Null) && (market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() == Some(false)) {
             return;
         }
     }
-    if (in_op(&skippedProperties, &Value::Str("skipNonActiveMarkets".into()))) {
+    if (matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("skipNonActiveMarkets"))) {
         if (market == Value::Null) || (market.as_map().and_then(|__m| __m.get("active")).cloned().unwrap_or(Value::Null).as_bool() != Some(true)) {
             return;
         }
@@ -89,7 +89,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // only check "above zero" values if exchange is not supposed to have exotic index markets
     let isStandardMarket: Value = (Value::Bool((market != Value::Null) && is_true(&exchange.in_array(market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null), Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())])))));
     let valuesShouldBePositive: Value = isStandardMarket; // || (market === undefined) atm, no check for index markets
-    if valuesShouldBePositive.as_bool() == Some(true) && !(in_op(&skippedProperties, &Value::Str("positiveValues".into()))) {
+    if valuesShouldBePositive.as_bool() == Some(true) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("positiveValues"))) {
         crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("open".into()), Value::Str("0".into())]);
         crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("high".into()), Value::Str("0".into())]);
         crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("low".into()), Value::Str("0".into())]);
@@ -120,7 +120,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     let low: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("low".into()), &[]));
     let open: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("open".into()), &[]));
     let close: Option<String> = exchange.omit_zero(exchange.safe_string(&entry, Value::Str("close".into()), &[]));
-    if !(in_op(&skippedProperties, &Value::Str("compareQuoteVolumeBaseVolume".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareQuoteVolumeBaseVolume"))) {
         // assert!(crate::test_helpers::is_true(&(baseVolumeDefined === quoteVolumeDefined))); // No, exchanges might not report both values
         // skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
         // volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
@@ -169,7 +169,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // percentage is `(change/open) * 100`
     let changeString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("change".into()), &[]);
     let percentageString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("percentage".into()), &[]);
-    if (changeString.is_some()) && (open.is_some()) && (close.is_some()) && !(in_op(&skippedProperties, &Value::Str("compareChange".into()))) {
+    if (changeString.is_some()) && (open.is_some()) && (close.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareChange"))) {
         // the window is the larger of two roundings: float residue on a change
         // safeTicker derived, which needs a part per million of the price, and an
         // exchange's own rounding, which its reported decimals reveal
@@ -192,7 +192,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
         let difference: Option<String> = ccxt::precise::Precise::stringAbs(&ccxt::precise::Precise::stringSub(&changeString, &ccxt::precise::Precise::stringSub(&close, &open))).as_str().map(str::to_owned);
         assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringLe(&difference, &changeWindow))));
     }
-    if (changeString.is_some()) && (percentageString.is_some()) && (open.is_some()) && !(in_op(&skippedProperties, &Value::Str("comparePercentage".into()))) {
+    if (changeString.is_some()) && (percentageString.is_some()) && (open.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("comparePercentage"))) {
         let derived: Option<String> = ccxt::precise::Precise::stringMul(&ccxt::precise::Precise::stringDiv(&changeString, &open), &Value::Str("100".into())).as_str().map(str::to_owned);
         // exchanges round the percentage, so allow one part in fifty of the derived
         // value plus a floor for moves near zero. a ratio where a percentage
@@ -203,7 +203,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
         assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringLe(&gap, &allowed))));
     }
     // open and close should be between High & Low
-    if (high.is_some()) && (low.is_some()) && !(in_op(&skippedProperties, &Value::Str("compareOHLC".into()))) {
+    if (high.is_some()) && (low.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("compareOHLC"))) {
         if (open.is_some()) {
             assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringGe(&open, &low))));
             assert!(crate::test_helpers::is_true(&(ccxt::precise::Precise::stringLe(&open, &high))));
@@ -233,13 +233,13 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     }
     let askString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("ask".into()), &[]);
     let bidString: Option<String> = exchange.safe_string_opt(&entry, Value::Str("bid".into()), &[]);
-    if (askString.is_some()) && (bidString.is_some()) && !(in_op(&skippedProperties, &Value::Str("spread".into()))) {
+    if (askString.is_some()) && (bidString.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("spread"))) {
         // greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
         crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("ask".into()), exchange.safe_string(&entry, Value::Str("bid".into()), &[]).clone()]);
     }
     // last price should be within 1% of the bid/ask median price, but let's check only targeted fetchTicker (where tests use major pair like BTC/USDT) to ensure the precision
     let allowedPercentageVariation: String = "0.01".to_string();
-    if isFetchTickerCalled && (lastString.is_some()) && (bidString.is_some()) && (askString.is_some()) && !(in_op(&skippedProperties, &Value::Str("lastBetweenBidAsk".into()))) {
+    if isFetchTickerCalled && (lastString.is_some()) && (bidString.is_some()) && (askString.is_some()) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("lastBetweenBidAsk"))) {
         let medianPrice: Option<String> = ccxt::precise::Precise::stringDiv(&ccxt::precise::Precise::stringAdd(&bidString, &askString), &Value::Str("2".into())).as_str().map(str::to_owned);
         let medianLow: Option<String> = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringSub(&Value::Str("1".into()), &allowedPercentageVariation)).as_str().map(str::to_owned);
         let medianHigh: Option<String> = ccxt::precise::Precise::stringMul(&medianPrice, &ccxt::precise::Precise::stringAdd(&Value::Str("1".into()), &allowedPercentageVariation)).as_str().map(str::to_owned);
@@ -255,7 +255,7 @@ pub fn testTicker(mut exchange: Value, mut skippedProperties: Value, mut method:
     // intrinsic). the floors stay: a long option cannot lose more than its
     // premium, so percentage >= -100 and change >= -open hold for options too
     let isOptionMarket: bool = exchange.safe_bool(&market, Value::Str("option".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
-    if !(in_op(&skippedProperties, &Value::Str("maxIncrease".into()))) && !isUnrecognizedSymbol {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("maxIncrease"))) && !isUnrecognizedSymbol {
         //
         // percentage
         //

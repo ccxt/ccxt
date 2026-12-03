@@ -154,7 +154,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         let mut __for_first_0: bool = true;
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (checkedTypes.len() as i64) } {
         let type_var: Value = checkedTypes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        if is_equal(&get_value(&market, &type_var), &Value::Bool(true)) {
+        if (market.as_map().and_then(|__m| type_var.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(true)) {
             assert!(crate::test_helpers::is_true(&((type_var.as_str() == market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str()))));
         }
     }
@@ -167,7 +167,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (checkedSubTypes.len() as i64) } {
             let subType: Value = checkedSubTypes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            if is_equal(&get_value(&market, &subType), &Value::Bool(true)) {
+            if (market.as_map().and_then(|__m| subType.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null).as_bool() == Some(true)) {
                 assert!(crate::test_helpers::is_true(&((subType.as_str() == market.as_map().and_then(|__m| __m.get("subType")).cloned().unwrap_or(Value::Null).as_str()))));
             }
         }
@@ -205,11 +205,11 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
             assert!(crate::test_helpers::is_true(&((linear.as_bool() != inverse.as_bool()))));
         }
         // contract size should be defined
-        assert!(crate::test_helpers::is_true(&(((in_op(&skippedProperties, &Value::Str("contractSize".into()))) || (contractSize.is_some())))));
+        assert!(crate::test_helpers::is_true(&(((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("contractSize"))) || (contractSize.is_some())))));
         // contract size should be above zero
-        assert!(crate::test_helpers::is_true(&(Value::Bool((in_op(&skippedProperties, &Value::Str("contractSize".into()))) || is_true(&ccxt::precise::Precise::stringGt(&contractSize, &Value::Str("0".into())))))));
+        assert!(crate::test_helpers::is_true(&(Value::Bool((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("contractSize"))) || is_true(&ccxt::precise::Precise::stringGt(&contractSize, &Value::Str("0".into())))))));
         // settle should be defined
-        assert!(crate::test_helpers::is_true(&(((in_op(&skippedProperties, &Value::Str("settle".into()))) || ((market.as_map().and_then(|__m| __m.get("settle")).cloned().unwrap_or(Value::Null) != Value::Null) && (market.as_map().and_then(|__m| __m.get("settleId")).cloned().unwrap_or(Value::Null) != Value::Null))))));
+        assert!(crate::test_helpers::is_true(&(((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("settle"))) || ((market.as_map().and_then(|__m| __m.get("settle")).cloned().unwrap_or(Value::Null) != Value::Null) && (market.as_map().and_then(|__m| __m.get("settleId")).cloned().unwrap_or(Value::Null) != Value::Null))))));
     }  else if (contract.as_bool() != Some(true)) {
         // linear & inverse needs to be undefined
         assert!(crate::test_helpers::is_true(&(((linear == Value::Null) && (inverse == Value::Null) && (quanto == Value::Null)))));
@@ -237,10 +237,10 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("expiry".into()), Value::Str("0".into())]);
         if (option.as_bool() == Some(true)) {
             // strike should be defined
-            assert!(crate::test_helpers::is_true(&(((in_op(&skippedProperties, &Value::Str("strike".into()))) || (market.as_map().and_then(|__m| __m.get("strike")).cloned().unwrap_or(Value::Null) != Value::Null)))));
+            assert!(crate::test_helpers::is_true(&(((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("strike"))) || (market.as_map().and_then(|__m| __m.get("strike")).cloned().unwrap_or(Value::Null) != Value::Null)))));
             crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("strike".into()), Value::Str("0".into())]);
             // optionType should be defined
-            assert!(crate::test_helpers::is_true(&(((in_op(&skippedProperties, &Value::Str("optionType".into()))) || (market.as_map().and_then(|__m| __m.get("optionType")).cloned().unwrap_or(Value::Null) != Value::Null)))));
+            assert!(crate::test_helpers::is_true(&(((matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("optionType"))) || (market.as_map().and_then(|__m| __m.get("optionType")).cloned().unwrap_or(Value::Null) != Value::Null)))));
             crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("optionType".into()), Value::from(vec![Value::Str("put".into()), Value::Str("call".into())])]);
         }  else {
             // if not option, then strike and optionType should be undefined
@@ -268,7 +268,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         if isNonSpot && isPrice && isExclusivePair && isTickSize5 {
             continue;
         }
-        if !(in_op(&skippedProperties, &Value::Str("precision".into()))) {
+        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("precision"))) {
             crate::tests_support::shared::check_precision_accuracy(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.as_map().and_then(|__m| __m.get("precision")).cloned().unwrap_or(Value::Null).clone(), priceOrAmountKey.clone()]);
         }
     }
@@ -290,7 +290,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
         if isInactiveMarket {
             continue;
         } // check limits
-        if !(in_op(&skippedProperties, &Value::Str("limits".into()))) {
+        if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("limits"))) {
             // min >= 0
             crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), limitEntry.clone(), Value::Str("min".into()), Value::Str("0".into())]);
             // max >= 0
@@ -313,7 +313,7 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     // check ts
     crate::tests_support::shared::assert_timestamp(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Null, Value::Str("created".into())]);
     // margin modes
-    if !(in_op(&skippedProperties, &Value::Str("marginModes".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("marginModes"))) {
         let marginModes: Value = exchange.safe_dict(&market, Value::Str("marginModes".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m

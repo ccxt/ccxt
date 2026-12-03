@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -112,13 +112,14 @@ fn helperTestNetworkAliases() {
                 let mut i: i64 = 0;
         let mut __for_first_0: bool = true;
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (keys.len() as i64) } {
-        assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_string(exchange.prop(&&Value::Str("networkAliases".into())), keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[]),
-            &aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null))))));
+        assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_string(exchange.prop(&Value::Str("networkAliases".into())), keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null),
+            &[]) == aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null)))));
         // unified codes are never aliases themselves
-        assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(in_op(&exchange.prop(&&Value::Str("networkAliases".into())), &aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null))))))));
+        assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!((&exchange.prop(&Value::Str("networkAliases".into())), &aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null)),
+            (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))))));
     }
     }
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&exchange.prop(&&Value::Str("networkAliases".into())), Value::Dict(__d) if __d.contains_key("BTC"))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&exchange.prop(&Value::Str("networkAliases".into())), Value::Dict(__d) if __d.contains_key("BTC"))))))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::from(exchange.network_id_to_code(Some("ETH"), None)).as_str() == Some("ERC20")))));
 }
 pub fn testNetworkMethods() {

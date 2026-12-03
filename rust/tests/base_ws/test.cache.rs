@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use ccxt::pro::*;
 
 fn equals(a: Value, b: Value) -> Value {
@@ -830,8 +830,8 @@ pub fn testWsCache() {
             m.insert("contracts".to_string(), Value::Int(3));
         m
     })); // create short position
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(0)), &Value::Str("symbol".into())), &symbol)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(1)), &Value::Str("symbol".into())), &symbol2)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol2))));
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol2.clone());
@@ -839,9 +839,9 @@ pub fn testWsCache() {
             m.insert("contracts".to_string(), Value::Int(4));
         m
     })); // update first position
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(0)), &Value::Str("contracts".into())), &Value::Int(1)) && is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(0)), &Value::Str("symbol".into())), &symbol)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(1)), &Value::Str("contracts".into())), &Value::Int(3)) && is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(1)), &Value::Str("symbol".into())), &symbol3)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(2)), &Value::Str("contracts".into())), &Value::Int(4)) && is_equal(&get_value(&get_value(&Value::from(&cacheSymbolSide4), &Value::Int(2)), &Value::Str("symbol".into())), &symbol2)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool((cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)) && (cacheSymbolSide4.row(0).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool((cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)) && (cacheSymbolSide4.row(1).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol3)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool((cacheSymbolSide4.row(2).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)) && (cacheSymbolSide4.row(2).as_map().and_then(|__m| __m.get("symbol")).cloned().unwrap_or(Value::Null) == symbol2)))));
     let arrayLength: i64 = Value::Int(cacheSymbolSide4.size()).as_i64().unwrap_or_default();
     assert!(crate::test_helpers::is_true(&(Value::Bool(arrayLength == 3))));
     // ----------------------------------------------------------------------------
@@ -941,8 +941,8 @@ pub fn testWsCache() {
     }));
     let reappendedBySideLength: i64 = Value::Int(cacheClearBySide.size()).as_i64().unwrap_or_default();
     assert!(crate::test_helpers::is_true(&(Value::Bool(reappendedBySideLength == 2))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheClearBySide), &Value::Int(0)), &Value::Str("contracts".into())), &Value::Int(3))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheClearBySide), &Value::Int(1)), &Value::Str("contracts".into())), &Value::Int(4))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheClearBySide.row(0).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(3.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheClearBySide.row(1).as_map().and_then(|__m| __m.get("contracts")).cloned().unwrap_or(Value::Null).as_f64() == Some(4.0)))));
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
     let mut cacheUnbounded: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(0));
@@ -986,9 +986,9 @@ pub fn testWsCache() {
         m
     }));
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cachePartial.size()).as_f64() == Some(1.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&get_value(&Value::from(&cachePartial), &Value::Int(0)), &Value::Str("status".into())).as_str() == Some("closed")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cachePartial), &Value::Int(0)), &Value::Str("amount".into())), &Value::Int(5))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cachePartial), &Value::Int(0)), &Value::Str("fee".into())), &Value::Int(7))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cachePartial.row(0).as_map().and_then(|__m| __m.get("status")).cloned().unwrap_or(Value::Null).as_str() == Some("closed")))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cachePartial.row(0).as_map().and_then(|__m| __m.get("amount")).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cachePartial.row(0).as_map().and_then(|__m| __m.get("fee")).cloned().unwrap_or(Value::Null).as_f64() == Some(7.0)))));
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
     // them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
@@ -1008,8 +1008,8 @@ pub fn testWsCache() {
         m
     }));
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheColliding.size()).as_f64() == Some(2.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheColliding), &Value::Int(0)), &Value::Str("i".into())), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheColliding), &Value::Int(1)), &Value::Str("i".into())), &Value::Int(2))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheColliding.row(0).as_map().and_then(|__m| __m.get("i")).cloned().unwrap_or(Value::Null).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheColliding.row(1).as_map().and_then(|__m| __m.get("i")).cloned().unwrap_or(Value::Null).as_f64() == Some(2.0)))));
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
     // out the wrong row, so assert the positional contents and not just the count
@@ -1137,8 +1137,8 @@ pub fn testWsCache() {
         m
     }));
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheNumericId.size()).as_f64() == Some(1.0)))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&get_value(&Value::from(&cacheNumericId), &Value::Int(0)), &Value::Str("status".into())).as_str() == Some("closed")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&Value::from(&cacheNumericId), &Value::Int(0)), &Value::Str("amount".into())), &Value::Int(5))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheNumericId.row(0).as_map().and_then(|__m| __m.get("status")).cloned().unwrap_or(Value::Null).as_str() == Some("closed")))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(cacheNumericId.row(0).as_map().and_then(|__m| __m.get("amount")).cloned().unwrap_or(Value::Null).as_f64() == Some(5.0)))));
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived
     // symbols used to leak one empty object per symbol into the hashmap forever,

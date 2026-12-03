@@ -15,7 +15,7 @@ pub async fn testFetchCurrencies(mut exchange: Value, mut skippedProperties: Val
     let mut numInactiveCurrencies: Value = Value::Int(0);
     let maxInactiveCurrenciesPercentage: i64 = exchange.safe_integer(&skippedProperties, Value::Str("maxInactiveCurrenciesPercentage".into()), &[Value::Int(50)]).as_i64().unwrap_or(50); // no more than X% currencies should be inactive
     let requiredActiveCurrencies: Value = Value::from(vec![Value::Str("BTC".into()), Value::Str("ETH".into()), Value::Str("USDT".into()), Value::Str("USDC".into())]);
-    let features: Value = get_value(&exchange, &Value::Str("features".into()));
+    let mut features: Value = exchange.features();
     let featuresSpot: Value = exchange.safe_dict(&features, Value::Str("spot".into()), &[Value::Map({
         let m = indexmap::IndexMap::new();
         m
@@ -25,16 +25,16 @@ pub async fn testFetchCurrencies(mut exchange: Value, mut skippedProperties: Val
         m
     })]);
     let isFetchCurrenciesPrivate: Value = exchange.safe_value(&fetchCurrencies, Value::Str("private".into()), &[Value::Bool(false)]);
-    if !is_equal(&isFetchCurrenciesPrivate, &Value::Bool(true)) {
+    if (isFetchCurrenciesPrivate.as_bool() != Some(true)) {
         let mut values: Value = Value::Array(if let Some(__m) = currencies.as_map() { __m.values().cloned().collect() } else { Vec::new() });
         crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone()]);
         let currenciesLength: Value = Value::Int(values.len() as i64);
         // ensure exchange returns enough length of currencies
-        let skipAmount: Value = (Value::Bool(in_op(&skippedProperties, &Value::Str("amountOfCurrencies".into()))));
+        let skipAmount: Value = (Value::Bool(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("amountOfCurrencies"))));
         assert!(crate::test_helpers::is_true(&(Value::Bool(is_true(&skipAmount) || currenciesLength.as_f64().unwrap_or(f64::NAN) > Value::Int(5).as_f64().unwrap_or(f64::NAN)))));
         // allow skipped exchanges
-        let skipActive: Value = (Value::Bool(in_op(&skippedProperties, &Value::Str("activeCurrenciesQuota".into()))));
-        let skipMajorCurrencyCheck: bool = in_op(&skippedProperties, &Value::Str("activeMajorCurrencies".into()));
+        let skipActive: Value = (Value::Bool(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("activeCurrenciesQuota"))));
+        let skipMajorCurrencyCheck: bool = matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("activeMajorCurrencies"));
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
@@ -50,7 +50,7 @@ pub async fn testFetchCurrencies(mut exchange: Value, mut skippedProperties: Val
             let code: Option<String> = exchange.safe_string_opt(&currency, Value::Str("code".into()), &[]);
             let withdraw: Option<bool> = exchange.safe_bool(&currency, Value::Str("withdraw".into()), &[]).as_bool();
             let deposit: Option<bool> = exchange.safe_bool(&currency, Value::Str("deposit".into()), &[]).as_bool();
-            let isMicaCompliant: bool = exchange.safe_bool(get_value(&exchange, &Value::Str("options".into())), Value::Str("mica".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
+            let isMicaCompliant: bool = exchange.safe_bool(exchange.options(), Value::Str("mica".into()), &[Value::Bool(false)]).as_bool().unwrap_or(false);
             let skipUsdtForMica: bool = (isMicaCompliant && (code.as_deref() == Some("USDT")));
             if exchange.in_array(Value::from(code.as_deref()), requiredActiveCurrencies.clone()) && !skipMajorCurrencyCheck && (!skipUsdtForMica) {
                 assert!(crate::test_helpers::is_true(&(((withdraw == Some(true)) && (deposit == Some(true))))));
@@ -87,8 +87,8 @@ fn detectCurrencyConflicts(mut exchange: Value, mut currencyValues: Value) -> Va
         if !(ids.as_map().is_some_and(|__m| code.as_str().is_some_and(|__k| __m.contains_key(__k)))) {
             if let Value::Dict(__d) = &mut ids { std::sync::Arc::make_mut(__d).insert(ccxt::runtime::stringify_param(&code), currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)); }
         }  else {
-            let isDifferent: Value = Value::Bool(!is_equal(&ids.as_map().and_then(|__m| code.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), &currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null)));
-            assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&isDifferent)))));
+            let isDifferent: bool = (ids.as_map().and_then(|__m| code.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) != currency.as_map().and_then(|__m| __m.get("id")).cloned().unwrap_or(Value::Null));
+            assert!(crate::test_helpers::is_true(&((!isDifferent))));
         }
     }
     }

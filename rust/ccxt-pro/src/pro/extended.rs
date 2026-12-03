@@ -1044,17 +1044,17 @@ impl Extended {
         if ((query.chars().count() as i64)) > 0 {
             url.push_str(&format!("{}{}", "?", query));
         }
-        let mut trades: Value = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
-                m.insert("limit".to_string(), Value::from(limit));
-            m
-        })).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
+        m.insert("limit".to_string(), Value::from(limit));
+    m
+})).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(Some(symbolValue.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1173,21 +1173,21 @@ impl Extended {
         let query: String = self.urlencode(__ws_arg_3, &[]);
         let url: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.safe_string(self.urls.get("api").cloned().unwrap_or(Value::Null), Value::Str("ws".into()), &[Value::Str("".into())]), Value::Str("/candles/".into())).into()),
             Value::from((market).id.as_deref().unwrap_or(""))).into()), "/").into()), Value::from(candleType.as_deref())).into()), "?").into()), query);
-        let mut ohlcv: Value = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
-            let mut m = indexmap::IndexMap::new();
-                m.insert("name".to_string(), Value::Str("ohlcv".into()));
-                m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
-                m.insert("timeframe".to_string(), timeframe);
-                m.insert("candleType".to_string(), candleType.map(Value::from).unwrap_or(Value::Null));
-                m.insert("limit".to_string(), Value::from(limit));
-                m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
-            m
-        })).await;
+        let mut ohlcv: Option<crate::pro::cache::Cache> = self.watch(url.as_str(), &messageHash[..], Value::Null, &messageHash[..], Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("name".to_string(), Value::Str("ohlcv".into()));
+        m.insert("symbol".to_string(), Value::from(symbolValue.as_str()));
+        m.insert("timeframe".to_string(), timeframe);
+        m.insert("candleType".to_string(), candleType.map(Value::from).unwrap_or(Value::Null));
+        m.insert("limit".to_string(), Value::from(limit));
+        m.insert("messageHash".to_string(), Value::from(messageHash.as_str()));
+    m
+})).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
         Value::Null
         }).await?))
     }

@@ -407,7 +407,7 @@ impl Kucoin {
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
             let urls: crate::value::Dict = self.safe_dict_k_t(&self.options, "urls");
-            let mut future: Value = self.safe_value(&urls, &connectId, &[]);
+            let mut future: crate::pro::ws_client::Flight = crate::pro::ws_client::Flight::from_value(&self.safe_value(&urls, &connectId, &[]));
             future.reject(e, None);
             { let __be_tmp = self.omit(&urls, connectId, &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("urls".into(), __be_tmp); } }
          } }
@@ -1356,7 +1356,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let utaparamsUtaVariable = self.handle_option_bool_and_params(params, Value::Str("watchOHLCV".into()), Value::Str("uta".into()), &[Value::Bool(false)]);
         let uta: bool = utaparamsUtaVariable.0 == Some(true);
         let paramsUta: crate::value::Dict = utaparamsUtaVariable.1;
-        let mut ohlcv: Value = Value::Null;
+        let mut ohlcv: Option<crate::pro::cache::Cache> = None;
         if uta {
             let channel: String = "kline".to_string();
             messageHash = format!("{}{}", "uta:", messageHash);
@@ -1366,7 +1366,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m
             });
             let __ws_arg_0 = self.extend(Value::Map(extendedParams), &[&paramsUta]);
-            ohlcv = self.subscribe_public_uta(messageHash.as_str(), channel.as_str(), symbolValue.as_str(), &[&__ws_arg_0]).await;
+            ohlcv = self.subscribe_public_uta(messageHash.as_str(), channel.as_str(), symbolValue.as_str(), &[&__ws_arg_0]).await.into();
         }  else {
             let isFuturesMethod: bool = (market).contract;
             let url: Option<String> = self.negotiate(false, &[&Value::Bool(isFuturesMethod)]).await.as_str().map(str::to_owned);
@@ -1375,13 +1375,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 channelName = "/contractMarket/limitCandle:".to_string();
             }
             let topic: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", channelName, Value::from((market).id.as_deref().unwrap_or(""))).into()), "_").into()), period.as_deref().unwrap_or("null"));
-            ohlcv = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_str(), &[Value::Dict(paramsUta)]).await;
+            ohlcv = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_str(), &[Value::Dict(paramsUta)]).await.into();
         }
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(Some(symbolValue.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -2640,7 +2640,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         if (symbolResolved.is_some()) {
             messageHash = format!("{}{}", Value::Str(format!("{}{}", messageHash, ":").into()), symbolResolved.as_deref().unwrap_or("null"));
         }
-        let mut orders: Value = Value::Null;
+        let mut orders: Option<crate::pro::cache::Cache> = None;
         if uta {
             let paramsExtended: crate::value::Dict = self.extend_t(&paramsUta, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -2652,7 +2652,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (symbolResolved.is_none()) {
                 channel.push_str("All");
             }
-            orders = self.subscribe_private_uta(&[Value::from(messageHash.as_str())], messageHash.as_str(), channel.as_str(), symbolResolved.as_deref(), &[&Value::Dict(paramsExtended)]).await;
+            orders = self.subscribe_private_uta(&[Value::from(messageHash.as_str())], messageHash.as_str(), channel.as_str(), symbolResolved.as_deref(), &[&Value::Dict(paramsExtended)]).await.into();
         }  else {
             let trigger: Option<bool> = self.safe_bool2_opt(Value::from(&paramsUta), Value::Str("stop".into()), Value::Str("trigger".into()), &[]);
             let paramsOmitted: crate::value::Dict = self.omit_t(&paramsUta, &["stop", "trigger"], &[]);
@@ -2678,13 +2678,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 m
             });
             let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsMarketType]);
-            orders = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_str(), &[__ws_arg_2]).await;
+            orders = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_str(), &[__ws_arg_2]).await.into();
         }
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -3109,7 +3109,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let utaparamsUtaVariable = self.handle_option_bool_and_params(&paramsMarketType, Value::Str("watchMyTrades".into()), Value::Str("uta".into()), &[Value::Bool(utaEnabled)]);
         let uta: bool = utaparamsUtaVariable.0 == Some(true);
         let paramsUta: crate::value::Dict = utaparamsUtaVariable.1;
-        let mut trades: Value = Value::Null;
+        let mut trades: Option<crate::pro::cache::Cache> = None;
         if uta {
             let paramsExtended: crate::value::Dict = self.extend_t(&paramsUta, &[Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -3118,7 +3118,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             })]);
             messageHash = format!("{}{}", "uta:", messageHash);
             let channel: String = "execution.lite".to_string();
-            trades = self.subscribe_private_uta(&[Value::from(messageHash.as_str())], channel.as_str(), channel.as_str(), None, &[&Value::Dict(paramsExtended)]).await;
+            trades = self.subscribe_private_uta(&[Value::from(messageHash.as_str())], channel.as_str(), channel.as_str(), None, &[&Value::Dict(paramsExtended)]).await.into();
         }  else {
             let url: Option<String> = self.negotiate(true, &[&Value::Bool(isFuturesMethod)]).await.as_str().map(str::to_owned);
             let mut defaultTopic: String = "/spotMarket/tradeOrders".to_string();
@@ -3142,13 +3142,13 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 messageHash.push_str(suffix.as_deref().unwrap_or("null"));
             }
             let __ws_arg_3 = self.extend(Value::Map(request), &[&paramsTopic]);
-            trades = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_deref().unwrap_or_default(), &[__ws_arg_3]).await;
+            trades = self.subscribe(url.as_deref().unwrap_or_default(), messageHash.as_str(), topic.as_deref().unwrap_or_default(), &[__ws_arg_3]).await.into();
         }
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }

@@ -95,7 +95,7 @@ impl Polymarket {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
             "authenticate" => crate::exchange_stubs::enqueue_spawn("authenticate", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "handle_ack" => { self.handle_ack(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_ack" => { self.handle_ack(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_bid_ask" => { self.handle_bid_ask(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_my_trades" => { self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -388,7 +388,8 @@ impl Polymarket {
         let data: crate::value::Dict = message.key_dict("data");
         let timestamp: Option<i64> = (match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
         let mut snapshot: Value = Value::Dict(self.parse_order_book(&data, Value::from(symbol.as_str()), &[Value::from(timestamp), Value::Str("b".into()), Value::Str("a".into())]));
-        snapshot.set_book_meta("nonce", (match message.get("sq") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }));
+        if let Value::Dict(__d) = &mut snapshot { std::sync::Arc::make_mut(__d).insert("nonce".into(), (match message.get("sq") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
+            Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null })); }
         if !(self.orderbooks.has(&symbol)) {
             let ob: crate::pro::order_book::Book = self.order_book(&[snapshot.clone()]);
             CacheStore::put(&mut self.orderbooks, &symbol, ob);
@@ -1516,8 +1517,8 @@ impl Polymarket {
         client.resolve(Value::Dict(self.balance.clone()), "balance");
 }
 
-    pub fn handle_ack(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
-        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
+    pub fn handle_ack(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         //
         // subscribe or unsubscribe acknowledgement
         //
@@ -1550,7 +1551,7 @@ impl Polymarket {
                             }
                         }  else {
                             let authError: crate::ExchangeError = crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " authentication failed ").into()), json_stringify(&data)));
-                            client.reject(authError, "authenticated");
+                            __ch.reject(authError, "authenticated");
                             if (__ch.has_subscription("authenticated")) {
                                 __ch.remove_subscription("authenticated");
                             }
@@ -1559,7 +1560,7 @@ impl Polymarket {
                     }
                 }
             }
-            client.set_last_pong((match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64),
+            __ch.set_last_pong((match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64),
                 _ => Value::Int(self.milliseconds()) } }, _ => Value::Int(self.milliseconds()) }));
             return;
         }
@@ -1596,7 +1597,7 @@ impl Polymarket {
                 let mut __for_first_12: bool = true;
                 while { if !__for_first_12 { i += 1; } __for_first_12 = false; i < (messageHashes.len() as i64) } {
                 let messageHash: Value = messageHashes.get(i as usize).cloned().unwrap_or(Value::Null);
-                client.reject(error.clone(), &messageHash);
+                __ch.reject(error.clone(), &messageHash);
                 // clearing the awaited hash lets a later call resend, and a
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
@@ -1645,7 +1646,7 @@ impl Polymarket {
                 while { if !__for_first_13 { i += 1; } __for_first_13 = false; i < (messageHashes.len() as i64) } {
                 let unsubHash: Option<String> = self.safe_string_opt(&messageHashes, Value::Int(i), &[]);
                 let __ws_arg_1 = self.safe_string(&subMessageHashes, Value::Int(i), &[]);
-                self.clean_unsubscription(&client, __ws_arg_1, unsubHash.map(Value::from).unwrap_or(Value::Null), &[]);
+                self.clean_unsubscription(client, __ws_arg_1, unsubHash.map(Value::from).unwrap_or(Value::Null), &[]);
             }
             }
         }
@@ -1655,7 +1656,7 @@ impl Polymarket {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         let ch: Option<String> = (match __pro_message.get("ch") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (ch.is_none()) {
-            self.handle_ack(client.as_value(), message);
+            self.handle_ack(&client.as_value(), message);
             return;
         }
         let parts: crate::value::List = crate::value::List::new(if let Some(__s) = ch.as_deref() { __s.split("::").map(Value::from).collect() } else { Vec::new() });

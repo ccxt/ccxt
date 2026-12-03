@@ -10,7 +10,7 @@ use super::*;
 
 pub async fn testFetchOrderBooks(mut exchange: Value, mut skippedProperties: Value) -> Value {
     let method: Value = Value::Str("fetchOrderBooks".into());
-    let symbols: Value = get_value(&exchange, &Value::Str("symbols".into()));
+    let mut symbols: Value = exchange.symbols();
     assert!(crate::test_helpers::is_true(&((symbols != Value::Null))));
     let symbol: Option<String> = symbols.as_array().and_then(|__arr| __arr.get(0)).and_then(Value::as_str).map(str::to_owned);
     let orderBooks: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_order_books", vec![Value::from(vec![symbol.map(Value::from).unwrap_or(Value::Null)])]).await;

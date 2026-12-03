@@ -314,8 +314,8 @@ impl crate::exchange_generated::ExchangeBase for Sxbet {
                 "filter_raw_markets_by_fixture" => crate::Value::Arr(self.filter_raw_markets_by_fixture(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default())),
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
-                "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
-                "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
+                "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
+                "handle_text_message" => { self.handle_text_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "hex_to_int" => self.hex_to_int(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()),
                 "load_sx_obv3_metadata" => crate::Value::Dict(self.load_sx_obv3_metadata().await),
                 "matches_event_query" => self.matches_event_query(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()),
@@ -3202,8 +3202,9 @@ impl Sxbet {
 }
 
     pub async fn pong(&mut self, mut client: Value) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
-        client.send(&[Value::Str("{}".into())]);
+        __ch.send(&[Value::Str("{}".into())]);
 }
 
     pub async fn subscribe_sxbet_channel(&mut self, messageHash: &str, channel: &str) -> Value {
@@ -3227,7 +3228,7 @@ impl Sxbet {
     Value::Null
 }
 
-    pub fn handle_text_message(&mut self, mut client: Value, message: &str) {
+    pub fn handle_text_message(&mut self, client: &mut crate::pro::ws_client::ClientHandle, message: &str) {
         let lines: Vec<Value> = Value::Array(if let Some(__s) = Some(message) { __s.split("\n").map(Value::from).collect() } else { Vec::new() }).as_array().cloned().unwrap_or_default();
         let linesLength: i64 = lines.len() as i64;
         {
@@ -3240,26 +3241,25 @@ impl Sxbet {
                     let m = indexmap::IndexMap::new();
                     m
                 }), &[crate::serde_json::from_str::<crate::serde_json::Value>(line.as_deref().unwrap_or("")).map(Value::from).unwrap_or(Value::Null)]);
-                self.handle_centrifugo_frame(client.clone(), __ws_arg_20);
+                self.handle_centrifugo_frame(client, __ws_arg_20);
             }
         }
         }
 }
 
-    pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
+    pub fn handle_message(&mut self, client: &mut crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         // Centrifugo packs several commands per frame joined by newlines; a multi-command frame fails the
         // base JSON.parse and arrives here in raw-string form, a single command arrives already parsed
-        self.handle_centrifugo_frame(client.as_value(), Value::from(message));
+        self.handle_centrifugo_frame(client, Value::from(message));
 }
 
-    pub fn handle_centrifugo_frame(&mut self, mut client: Value, mut msg: Value) {
-        let mut __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
+    pub fn handle_centrifugo_frame(&mut self, client: &mut crate::pro::ws_client::ClientHandle, mut msg: Value) {
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = msg.as_map().unwrap_or(&__pro_message_empty);
         let mut keys: Vec<Value> = Value::Array(__pro_message.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         let keysLength: i64 = keys.len() as i64;
         if (keysLength == 0) {
-            self.spawn(&[Value::Null, client]);
+            self.spawn(&[Value::Null, client.as_value()]);
             return;
         }
         let requestIdString: Option<String> = (match __pro_message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
@@ -3278,8 +3278,8 @@ impl Sxbet {
                 if (subscription.as_deref() == Some("connect")) {
                     { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("wsConnected".into(), Value::Bool(false)); }
                 }
-                if (subscription.is_some()) && (__ch.has_subscription((&subscription).as_deref())) {
-                    __ch.remove_subscription(subscription.as_deref());
+                if (subscription.is_some()) && (client.has_subscription((&subscription).as_deref())) {
+                    client.remove_subscription(subscription.as_deref());
                 }
                 { let __be_tmp = self.omit(&pendingRequests, Value::from(requestIdString.as_deref()), &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("wsPendingRequests".into(), __be_tmp); } }
                 client.reject(error, failedHash.as_deref());
@@ -3471,7 +3471,7 @@ impl Sxbet {
         return std::sync::Arc::new(refreshed);
 }
 
-    pub fn handle_order_book(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
+    pub fn handle_order_book(&mut self, client: &mut crate::pro::ws_client::ClientHandle, rows: impl Into<crate::Value>) {
         let mut rows: Value = rows.into();
         let __rows_empty = Vec::new();
         let rows = rows.as_array().unwrap_or(&__rows_empty);
@@ -3571,7 +3571,7 @@ impl Sxbet {
         }).await?))
     }
 
-    pub fn handle_ticker(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
+    pub fn handle_ticker(&mut self, client: &mut crate::pro::ws_client::ClientHandle, rows: impl Into<crate::Value>) {
         let mut rows: Value = rows.into();
         let __rows_empty = Vec::new();
         let rows = rows.as_array().unwrap_or(&__rows_empty);
@@ -3715,7 +3715,7 @@ impl Sxbet {
     Default::default()
 }
 
-    pub fn handle_trades(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
+    pub fn handle_trades(&mut self, client: &mut crate::pro::ws_client::ClientHandle, rows: impl Into<crate::Value>) {
         let mut rows: Value = rows.into();
         let __rows_empty = Vec::new();
         let rows = rows.as_array().unwrap_or(&__rows_empty);
@@ -3791,7 +3791,7 @@ impl Sxbet {
         }).await?))
     }
 
-    pub fn handle_my_trade(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
+    pub fn handle_my_trade(&mut self, client: &mut crate::pro::ws_client::ClientHandle, rows: impl Into<crate::Value>) {
         let mut rows: Value = rows.into();
         let __rows_empty = Vec::new();
         let rows = rows.as_array().unwrap_or(&__rows_empty);
@@ -3862,7 +3862,7 @@ impl Sxbet {
         }).await?))
     }
 
-    pub fn handle_order(&mut self, mut client: Value, rows: impl Into<crate::Value>) {
+    pub fn handle_order(&mut self, client: &mut crate::pro::ws_client::ClientHandle, rows: impl Into<crate::Value>) {
         let mut rows: Value = rows.into();
         let __rows_empty = Vec::new();
         let rows = rows.as_array().unwrap_or(&__rows_empty);

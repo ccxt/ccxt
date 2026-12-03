@@ -61,7 +61,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
             match method {
                 "handle_error_message" => crate::Value::from(self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
-                "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
+                "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "ibkr_cancel_history" => self.ibkr_cancel_history(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await,
                 "ibkr_connect" => self.ibkr_connect().await,
                 "ibkr_keep_alive_session" => self.ibkr_keep_alive_session(args.get(0).cloned().unwrap_or(crate::Value::Null)).await,
@@ -107,7 +107,7 @@ impl Interactivebrokers {
             "handle_order_book" => { self.handle_order_book(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_orders" => { self.handle_orders(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_session_status" => { self.handle_session_status(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_text_message" => { self.handle_text_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_text_message" => { self.handle_text_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "ibkr_cancel_history" => crate::exchange_stubs::enqueue_spawn("ibkr_cancel_history", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ibkr_connect" => crate::exchange_stubs::enqueue_spawn("ibkr_connect", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -390,7 +390,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             if (request.is_some()) && (request.as_deref().unwrap_or_default().starts_with("smd+")) && !(matches!(request.as_deref(), Some(__k) if sent.contains_key(__k))) {
                 sent.insert(request.as_deref().unwrap_or("null").to_string(), Value::Bool(true));
                 let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-                    client.send(&[request.map(Value::from).unwrap_or(Value::Null)]);
+                    __ch.send(&[request.map(Value::from).unwrap_or(Value::Null)]);
                  #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
                     // the connection is gone, the client reconnects on the next watch call
@@ -434,7 +434,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]));
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            client.send(&[request]);
+            __ch.send(&[request]);
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);
             __ch.remove_subscription(&Value::from(subscribeHash));
@@ -457,6 +457,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {boolean} true
  */
     pub async fn ibkr_unsubscribe(&mut self, client: &Value, subHashes: &[crate::Value], mut request: Value, optional_args: &[Value]) -> Value {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let subscription = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -473,7 +474,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         self.clean_cache(subscription);
         if (request != Value::Null) {
             // the connection is open, the callers get the client from ibkrConnect ()
-            client.send(&[request]);
+            __ch.send(&[request]);
         }
         return Value::Bool(true);
 
@@ -510,7 +511,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         // the connection is open, the callers get the client from ibkrConnect ()
         let emptyArgs: String = "{}".to_string(); // a separate literal, the php transpiler turns '+{}' into '+array()'
-        client.send(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "umd+", Value::from(marketId)).into()), "+").into()), emptyArgs).into())]);
+        __ch.send(&[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "umd+", Value::from(marketId)).into()), "+").into()), emptyArgs).into())]);
         return Value::Null;
 
     Value::Null
@@ -907,12 +908,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     m
 })]).await;
         }
-        let mut ohlcv: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut ohlcv: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         let mut resultLimit: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             resultLimit = ohlcv.get_limit(Some(unifiedSymbol.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(ohlcv, since, resultLimit, &[Value::Int(0), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&ohlcv, since, resultLimit, &[Value::Int(0), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1118,7 +1119,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @returns {undefined}
  */
     pub async fn ibkr_cancel_history(&mut self, client: &Value, mut serverId: Value) -> Value {
-        client.send(&[Value::Str(format!("{}{}", "umh+", serverId).into())]);
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+        __ch.send(&[Value::Str(format!("{}{}", "umh+", serverId).into())]);
         return Value::Null;
 
     Value::Null
@@ -1512,12 +1514,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         m.insert("rawOrders".to_string(), Value::Map(rawOrders));
     m
 })]).await;
-        let mut orders: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut orders: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         let mut resultLimit: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             resultLimit = orders.get_limit(unifiedSymbol.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, unifiedSymbol.as_deref(), since, resultLimit, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, unifiedSymbol.as_deref(), since, resultLimit, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1694,12 +1696,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             m
         });
         self.ibkr_subscribe(&client.as_value(), "str", Value::Str(format!("{}{}", Value::Str("str+".into()), json_stringify(&Value::Map(requestParams))).into()), &[Value::Map(subscription)]).await;
-        let mut trades: Value = crate::exchange_stubs::ws_await_flight(&future).await;
+        let mut trades: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&future).await.into();
         let mut resultLimit: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             resultLimit = trades.get_limit(unifiedSymbol.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, unifiedSymbol.as_deref(), since, resultLimit, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, unifiedSymbol.as_deref(), since, resultLimit, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1985,7 +1987,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 self.parent.ibkr_gateway_on_session_lost();
             }
             let error: crate::ExchangeError = crate::exchange_errors::authentication_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " the brokerage session is not authenticated ").into()), json_stringify(message)));
-            client.reject(error, None);
+            __ch.reject(error, None);
         }
 }
 
@@ -2015,7 +2017,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub fn handle_text_message(&self, mut client: Value, message: &str) {
+    pub fn handle_text_message(&self, client: &crate::pro::ws_client::ClientHandle, message: &str) {
         // plain text frames carry no data, but like every message they prove the connection is alive
         client.set_last_pong(self.milliseconds());
 }
@@ -2029,7 +2031,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     { "topic": "system", "success": "username" }
         //     { "topic": "system", "hb": 1702334859712 }
         //
-        client.set_last_pong(self.milliseconds());
+        __ch.set_last_pong(self.milliseconds());
         if self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(&client), message) {
             return;
         }

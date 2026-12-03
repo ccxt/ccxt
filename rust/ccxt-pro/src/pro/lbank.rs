@@ -1374,15 +1374,16 @@ if _try_result.is_err() {
 }
 
     pub async fn handle_ping(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) -> Value {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         //
         //  { ping: 'a13a939c-5f25-4e06-9981-93cb3b890707', action: 'ping' }
         //
         // lbank closes the socket if this app-level ping is unanswered within a minute, but does not
         // reliably answer RFC 6455 ping frames; treat the inbound ping as a pong so keepAlive doesn't tear down a healthy socket
-        client.set_last_pong(self.milliseconds());
+        __ch.set_last_pong(self.milliseconds());
         let pingId: Option<String> = (match message.get("ping") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            client.send(&[Value::Map({
+            __ch.send(&[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("action".to_string(), Value::Str("pong".into()));
                     m.insert("pong".to_string(), pingId.map(Value::from).unwrap_or(Value::Null));

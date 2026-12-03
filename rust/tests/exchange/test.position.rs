@@ -12,7 +12,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
     // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
     // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
     // leverage / margin / mark-price / liquidation / pnl fields that don't apply
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));
@@ -131,7 +131,7 @@ pub fn testPosition(mut exchange: Value, mut skippedProperties: Value, mut metho
         if hasEntryMargin && hasEntryPrice && hasLiqPrice && hasContracts && hasContractSize && hasMm {
             let symbolForMarket: Value = (if (symbol != Value::Null) { symbol } else { exchange.safe_string(&entry, Value::Str("symbol".into()), &[]) });
             let mut market: Value = Value::Null;
-            if (symbolForMarket != Value::Null) && (get_value(&exchange, &Value::Str("markets".into())) != Value::Null) && is_true(&(crate::tests_support::shared::market_exists(&exchange, &symbolForMarket))) {
+            if (symbolForMarket != Value::Null) && (exchange.markets() != Value::Null) && (crate::tests_support::shared::market_exists(&exchange, &symbolForMarket)) {
                 market = exchange.market(symbolForMarket);
             }
             let isInverse: bool = (market != Value::Null) && is_true(&exchange.safe_bool(&market, Value::Str("inverse".into()), &[Value::Bool(false)]));

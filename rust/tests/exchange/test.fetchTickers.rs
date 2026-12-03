@@ -12,7 +12,7 @@ pub async fn testFetchTickers(mut exchange: Value, mut skippedProperties: Value,
     // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
     // is impractical and the "every active market has a ticker" check doesn't apply — test
     // fetchTickers by the outcome handle instead
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
+    if matches!(exchange.safe_bool(exchange.has(), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
         let predictionResult: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol.clone()]), &[]).await;
         return Value::from(vec![predictionResult]);
     }
@@ -68,7 +68,7 @@ fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mu
         m
     })]);
     let tickersValues: Value = Value::Array(if let Some(__m) = tickersDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
-    if !(in_op(&skippedProperties, &Value::Str("checkActiveSymbols".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("checkActiveSymbols"))) {
         //
         // ensure all "active" symbols have tickers
         //
@@ -80,7 +80,7 @@ fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mu
         //
         // ensure tickers length is less than markets length
         //
-        let allMarkets: Value = get_value(&exchange, &Value::Str("markets".into()));
+        let allMarkets: Value = exchange.markets();
         if (allMarkets == Value::Null) {
             return;
         }

@@ -62,9 +62,9 @@ pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (allCodes.len() as i64) } {
         let code: Value = allCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
         // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert!(crate::test_helpers::is_true(&((in_op(&totalDict, &code)))));
-        assert!(crate::test_helpers::is_true(&((in_op(&freeDict, &code)))));
-        assert!(crate::test_helpers::is_true(&((in_op(&usedDict, &code)))));
+        assert!(crate::test_helpers::is_true(&((matches!((&totalDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))));
+        assert!(crate::test_helpers::is_true(&((matches!((&freeDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))));
+        assert!(crate::test_helpers::is_true(&((matches!((&usedDict, &code), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))))));
         let total: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), &code, &[]);
         let free: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), &code, &[]);
         let used: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), code, &[]);

@@ -4,7 +4,7 @@
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
 use ccxt::runtime::*;
-use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};
+use crate::test_helpers::{is_true};
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
@@ -167,34 +167,34 @@ pub fn testSafeValue() {
     });
     let compareList: Value = Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
     // safeValue
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value(&inputDict, Value::Str("i".into()), &[]), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value(&inputDict, Value::Str("f".into()), &[]), &Value::Float(0.123))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value(&inputDict, Value::Str("bool".into()), &[]), &Value::Bool(true))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputDict, Value::Str("i".into()), &[]).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputDict, Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputDict, Value::Str("bool".into()), &[]).as_bool() == Some(true)))));
     assert!(crate::test_helpers::is_true(&(equals(exchange.safe_value(&inputDict, Value::Str("list".into()), &[]), compareList.clone()))));
     let mut dictObject: Value = exchange.safe_value(&inputDict, Value::Str("dict".into()), &[]);
     assert!(crate::test_helpers::is_true(&(equals(dictObject, compareDict.clone()))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputDict, Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value(&inputDict, Value::Str("strNumber".into()), &[]), &Value::Str("3".into()))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputDict, Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&inputList, Value::Int(0), &[]).as_str() == Some("Hi")))));
     // safeValue2
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]), &Value::Float(0.123))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("bool".into()), &[]), &Value::Bool(true))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("i".into()), &[]).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("f".into()), &[]).as_f64() == Some(0.123)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("bool".into()), &[]).as_bool() == Some(true)))));
     assert!(crate::test_helpers::is_true(&(equals(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("list".into()), &[]), compareList.clone()))));
     dictObject = exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("dict".into()), &[]);
     assert!(crate::test_helpers::is_true(&(equals(dictObject, compareDict.clone()))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("str".into()), &[]).as_str() == Some("heLlo")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]), &Value::Str("3".into()))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputDict, Value::Str("a".into()), Value::Str("strNumber".into()), &[]).as_str() == Some("3")))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value2(&inputList, Value::Int(2), Value::Int(0), &[]).as_str() == Some("Hi")))));
     // safeValueN
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]), &Value::Int(1))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]), &Value::Float(0.123))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]), &Value::Bool(true))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("i".into())]), &[]).as_f64() == Some(1.0)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("f".into())]), &[]).as_f64() == Some(0.123)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("bool".into())]), &[]).as_bool() == Some(true)))));
     assert!(crate::test_helpers::is_true(&(equals(exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("list".into())]), &[]), compareList))));
     dictObject = exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("dict".into())]), &[]);
     assert!(crate::test_helpers::is_true(&(equals(dictObject, compareDict))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(&inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("str".into())]), &[]).as_str() == Some("heLlo")))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&exchange.safe_value_n(inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]), &Value::Str("3".into()))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(inputDict, Value::from(vec![Value::Str("a".into()), Value::Str("b".into()), Value::Str("strNumber".into())]), &[]).as_str() == Some("3")))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value_n(inputList, Value::from(vec![Value::Int(3), Value::Int(2), Value::Int(0)]), &[]).as_str() == Some("Hi")))));
 }
 pub fn testSafeDict() {
@@ -454,7 +454,7 @@ pub fn testCacheSafeCalls() {
     }));
     // init array cache tests
     // Test cache types - ArrayCache
-    let mut arrayCache = ArrayCache::new(Value::Int(100));
+    let mut arrayCache: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(100));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
@@ -462,15 +462,15 @@ pub fn testCacheSafeCalls() {
             m.insert("price".to_string(), Value::Int(50000));
         m
     }));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(arrayCache.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(arrayCache.size()).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheByTimestamp
-    let mut arrayCacheByTimestamp = ArrayCacheByTimestamp::new(Value::Int(100));
+    let mut arrayCacheByTimestamp: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Int(100));
     arrayCacheByTimestamp.append(Value::from(vec![Value::Int(1000), Value::Int(50000), Value::Int(1), Value::Int(2), Value::Int(3)]));
-    let arrayCacheByTimestampData: Value = exchange.safe_value(arrayCacheByTimestamp.clone(), Value::Str("Data".into()), &[]);
-    let cacheByTimestampData: Value = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData } else { arrayCacheByTimestamp.clone() });
+    let arrayCacheByTimestampData: Value = exchange.safe_value(Value::from(&arrayCacheByTimestamp), Value::Str("Data".into()), &[]);
+    let cacheByTimestampData: Value = (if (arrayCacheByTimestampData != Value::Null) { arrayCacheByTimestampData } else { Value::from(&arrayCacheByTimestamp) });
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheByTimestampData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheBySymbolById
-    let mut arrayCacheBySymbolById = ArrayCacheBySymbolById::new(Value::Int(100));
+    let mut arrayCacheBySymbolById: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Int(100));
     arrayCacheBySymbolById.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
@@ -479,14 +479,14 @@ pub fn testCacheSafeCalls() {
         m
     }));
     // Use direct property access for object attributes
-    let arrayCacheBySymbolByIdHashmap: Value = get_value(&arrayCacheBySymbolById, &Value::Str("hashmap".into()));
+    let arrayCacheBySymbolByIdHashmap: Value = Value::Dict(arrayCacheBySymbolById.hashmap());
     assert!(crate::test_helpers::is_true(&(Value::Bool(arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null) != Value::Null))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(get_value(&arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null), &Value::Str("order2".into())) != Value::Null))));
-    let arrayCacheBySymbolByIdData: Value = exchange.safe_value(arrayCacheBySymbolById.clone(), Value::Str("Data".into()), &[]);
-    let cacheBySymbolByIdData: Value = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData } else { arrayCacheBySymbolById.clone() });
+    assert!(crate::test_helpers::is_true(&(Value::Bool(arrayCacheBySymbolByIdHashmap.as_map().and_then(|__m| __m.get("ETH/USDT")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("order2")).cloned().unwrap_or(Value::Null) != Value::Null))));
+    let arrayCacheBySymbolByIdData: Value = exchange.safe_value(Value::from(&arrayCacheBySymbolById), Value::Str("Data".into()), &[]);
+    let cacheBySymbolByIdData: Value = (if (arrayCacheBySymbolByIdData != Value::Null) { arrayCacheBySymbolByIdData } else { Value::from(&arrayCacheBySymbolById) });
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheBySymbolByIdData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test cache types - ArrayCacheBySymbolBySide
-    let mut arrayCacheBySymbolBySide = ArrayCacheBySymbolBySide::new(Value::Null);
+    let mut arrayCacheBySymbolBySide: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
     arrayCacheBySymbolBySide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), Value::Str("BNB/USDT".into()));
@@ -495,57 +495,57 @@ pub fn testCacheSafeCalls() {
         m
     }));
     // Use direct property access for object attributes
-    let arrayCacheBySymbolBySideHashmap: Value = get_value(&arrayCacheBySymbolBySide, &Value::Str("hashmap".into()));
+    let arrayCacheBySymbolBySideHashmap: Value = Value::Dict(arrayCacheBySymbolBySide.hashmap());
     assert!(crate::test_helpers::is_true(&(Value::Bool(arrayCacheBySymbolBySideHashmap.as_map().and_then(|__m| __m.get("BNB/USDT")).cloned().unwrap_or(Value::Null) != Value::Null))));
-    let arrayCacheBySymbolBySideData: Value = exchange.safe_value(arrayCacheBySymbolBySide.clone(), Value::Str("Data".into()), &[]);
-    let cacheBySymbolBySideData: Value = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData } else { arrayCacheBySymbolBySide.clone() });
+    let arrayCacheBySymbolBySideData: Value = exchange.safe_value(Value::from(&arrayCacheBySymbolBySide), Value::Str("Data".into()), &[]);
+    let cacheBySymbolBySideData: Value = (if (arrayCacheBySymbolBySideData != Value::Null) { arrayCacheBySymbolBySideData } else { Value::from(&arrayCacheBySymbolBySide) });
     assert!(crate::test_helpers::is_true(&(Value::Bool(Value::Int(cacheBySymbolBySideData.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)))));
     // Test map[string]map[string]interface{} (ArrayCache.hashmap)
     // Use direct property access for object attributes
-    let arrayCacheHashmapDirect: Value = get_value(&arrayCache, &Value::Str("hashmap".into()));
+    let arrayCacheHashmapDirect: Value = Value::Dict(arrayCache.hashmap());
     let nestedMap: Value = arrayCacheHashmapDirect;
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&nestedMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
     // Test map[string]*ArrayCache (Trades structure)
     let tradesMap: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("BTC/USDT".to_string(), arrayCache);
-            m.insert("ETH/USDT".to_string(), arrayCacheBySymbolById);
+            m.insert("BTC/USDT".to_string(), Value::from(&arrayCache));
+            m.insert("ETH/USDT".to_string(), Value::from(&arrayCacheBySymbolById));
         m
     });
     let stored: Value = exchange.safe_value(&tradesMap, Value::Str("BTC/USDT".into()), &[]);
     assert!(crate::test_helpers::is_true(&(Value::Bool(stored != Value::Null))));
     // Use direct property access for hashmap (object attribute)
-    let retrievedArrayCacheHashmap: Value = get_value(&stored, &Value::Str("hashmap".into()));
+    let retrievedArrayCacheHashmap: Value = ccxt::value::KeyRead::key_read(&stored, "hashmap");
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheHashmap != Value::Null))));
     let retrievedArrayCacheBySymbolById: Value = exchange.safe_value(&tradesMap, Value::Str("ETH/USDT".into()), &[]);
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheBySymbolById != Value::Null))));
     // Use direct property access for hashmap (object attribute)
-    let retrievedArrayCacheBySymbolByIdHashmap: Value = get_value(&retrievedArrayCacheBySymbolById, &Value::Str("hashmap".into()));
+    let retrievedArrayCacheBySymbolByIdHashmap: Value = ccxt::value::KeyRead::key_read(&retrievedArrayCacheBySymbolById, "hashmap");
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheBySymbolByIdHashmap != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&tradesMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
     // Test map[string]*ArrayCacheByTimestamp (Ohlcvs inner structure)
     let ohlcvInnerMap: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("1m".to_string(), arrayCacheByTimestamp);
-            m.insert("5m".to_string(), ArrayCacheByTimestamp::new(Value::Int(100)));
+            m.insert("1m".to_string(), Value::from(&arrayCacheByTimestamp));
+            m.insert("5m".to_string(), Value::from(ArrayCacheByTimestamp::new(Value::Int(100))));
         m
     });
     let retrievedArrayCacheByTimestamp: Value = exchange.safe_value(&ohlcvInnerMap, Value::Str("1m".into()), &[]);
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheByTimestamp != Value::Null))));
     // Use direct property access for object attributes
-    let retrievedArrayCacheByTimestampHashmap: Value = get_value(&retrievedArrayCacheByTimestamp, &Value::Str("hashmap".into()));
+    let retrievedArrayCacheByTimestampHashmap: Value = ccxt::value::KeyRead::key_read(&retrievedArrayCacheByTimestamp, "hashmap");
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheByTimestampHashmap != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&ohlcvInnerMap, Value::Str("5m".into()), &[]) != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&ohlcvInnerMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
     // Test map[string]*ArrayCacheBySymbolBySide
     let cacheBySideMap: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("BTC/USDT".to_string(), arrayCacheBySymbolBySide);
+            m.insert("BTC/USDT".to_string(), Value::from(&arrayCacheBySymbolBySide));
         m
     });
     let retrievedArrayCacheBySymbolBySide: Value = exchange.safe_value(&cacheBySideMap, Value::Str("BTC/USDT".into()), &[]);
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheBySymbolBySide != Value::Null))));
-    let retrievedArrayCacheBySymbolBySideHashmap: Value = get_value(&retrievedArrayCacheBySymbolBySide, &Value::Str("hashmap".into()));
+    let retrievedArrayCacheBySymbolBySideHashmap: Value = ccxt::value::KeyRead::key_read(&retrievedArrayCacheBySymbolBySide, "hashmap");
     assert!(crate::test_helpers::is_true(&(Value::Bool(retrievedArrayCacheBySymbolBySideHashmap != Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&cacheBySideMap, Value::Str("NONEXISTENT".into()), &[]) == Value::Null))));
 }

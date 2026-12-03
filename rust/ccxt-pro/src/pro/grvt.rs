@@ -932,8 +932,8 @@ impl Grvt {
         }  else {
             let asks: crate::value::List = self.safe_list_k_t(&data, "asks");
             let bids: crate::value::List = self.safe_list_k_t(&data, "bids");
-            self.handle_deltas_with_keys(orderbook.book_field("asks"), Value::Arr(asks), &[Value::Str("price".into()), Value::Str("size".into())]);
-            self.handle_deltas_with_keys(orderbook.book_field("bids"), Value::Arr(bids), &[Value::Str("price".into()), Value::Str("size".into())]);
+            self.handle_deltas_with_keys(crate::pro::order_book::Side::of(orderbook.book_field("asks")), &asks, &[Value::Str("price".into()), Value::Str("size".into())]);
+            self.handle_deltas_with_keys(crate::pro::order_book::Side::of(orderbook.book_field("bids")), &bids, &[Value::Str("price".into()), Value::Str("size".into())]);
             orderbook.set_book_meta("timestamp", Value::from(timestamp));
             orderbook.set_book_meta("datetime", self.iso8601(timestamp));
         }

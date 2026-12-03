@@ -1429,12 +1429,12 @@ impl Hitbtc {
         m.insert("future".to_string(), Value::Str("futures_subscribe".into()));
     m
 })]).as_str().map(str::to_owned);
-        let mut orders: Value = self.subscribe_private(name.as_deref().unwrap_or_default(), symbol.as_str(), &[Value::Dict(paramsMarketType)]).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.subscribe_private(name.as_deref().unwrap_or_default(), symbol.as_str(), &[Value::Dict(paramsMarketType)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbol.as_str(), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(orders, since, limitResolved, &[Value::Str("timestamp".into())]));
+        return Value::Arr(self.filter_by_since_limit(&orders, since, limitResolved, &[Value::Str("timestamp".into())]));
         Value::Null
         }).await?))
     }
@@ -2207,12 +2207,12 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let id: Option<String> = (match message.get("id") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
                 if e.is_instance_of("AuthenticationError") {
                     let messageHash: String = "authenticated".to_string();
-                    client.reject(e.clone(), messageHash.as_str());
+                    __ch.reject(e.clone(), messageHash.as_str());
                     if (__ch.has_subscription(messageHash.as_str())) {
                         __ch.remove_subscription(messageHash.as_str());
                     }
                 }  else {
-                    client.reject(e.clone(), id.as_deref()); // trade requests use the request id as the message hash
+                    __ch.reject(e.clone(), id.as_deref()); // trade requests use the request id as the message hash
                 }
                 // subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
                 // authentication errors included: a private channel the api key has no access to is refused with 1003
@@ -2225,7 +2225,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                     let subscriptionHash: Option<String> = subscriptionHashes.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     let subscriptionId: Option<String> = self.safe_string_k_opt(__ch.get_subscription(subscriptionHash.as_deref()), "id", &[]);
                     if (subscriptionId.is_some()) && (subscriptionId == id) {
-                        client.reject(e.clone(), subscriptionHash.as_deref());
+                        __ch.reject(e.clone(), subscriptionHash.as_deref());
                         __ch.remove_subscription(subscriptionHash.as_deref()); // so a retry sends the subscribe request again
                     }
                 }

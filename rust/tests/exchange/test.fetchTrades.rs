@@ -28,7 +28,7 @@ pub async fn testFetchTrades(mut exchange: Value, mut skippedProperties: Value, 
     // test if both sides are being returned
     //
     let minTradesForBothSidesCheck: i64 = 99;
-    if !(in_op(&skippedProperties, &Value::Str("requireBothSides".into()))) && Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) > (minTradesForBothSidesCheck as f64) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("requireBothSides"))) && Value::Int(trades.len() as i64).as_f64().unwrap_or(f64::NAN) > (minTradesForBothSidesCheck as f64) {
         //
         //  Check whether both "buy" and "sell" are returned from trades, when there are enough trades
         //  for a one-sided result to be an implausible coincidence (see minTradesForBothSidesCheck)
@@ -38,10 +38,10 @@ pub async fn testFetchTrades(mut exchange: Value, mut skippedProperties: Value, 
         assert!(crate::test_helpers::is_true(&((matches!(&grouped, Value::Dict(__d) if __d.contains_key("buy"))))));
         assert!(crate::test_helpers::is_true(&((matches!(&grouped, Value::Dict(__d) if __d.contains_key("sell"))))));
     }
-    if !(in_op(&skippedProperties, &Value::Str("timestampSort".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("timestampSort"))) {
         crate::tests_support::shared::assert_timestamp_order(exchange.clone(), &[method.clone(), symbol.clone(), trades.clone()]);
     }
-    if !(in_op(&skippedProperties, &Value::Str("side".into()))) && !(in_op(&skippedProperties, &Value::Str("sideSequence".into()))) {
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("side"))) && !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("sideSequence"))) {
         helperTestFetchTradesSideSequence(exchange.clone(), skippedProperties, symbol, method, trades).await;
     }
     return Value::Bool(true);
@@ -78,9 +78,9 @@ async fn helperTestFetchTradesSideSequence(mut exchange: Value, mut skippedPrope
         let price: Value = exchange.safe_string(&trade, Value::Str("price".into()), &[]);
         let side: Value = trade.as_map().and_then(|__m| __m.get("side")).cloned().unwrap_or(Value::Null);
         //
-        let isSameTs: bool = is_equal(&ts, &lastTs);
+        let isSameTs: bool = ts == lastTs;
         let isSamePrice: bool = ccxt::precise::Precise::stringEq(&price, &lastPrice).as_bool().unwrap_or(false);
-        let isSameSide: bool = is_equal(&side, &lastSide);
+        let isSameSide: bool = side == lastSide;
         // we are only interested in trades that have: same timestamp, same side, but different(!) price
         if isSameTs && isSameSide && !isSamePrice {
             let pair: Value = Value::Map({

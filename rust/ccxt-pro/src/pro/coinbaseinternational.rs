@@ -1644,12 +1644,12 @@ impl Coinbaseinternational {
         let resolved: Value = self.subscribe(Value::Arr(channels.clone()), &channels, &[Value::Bool(false), Value::Dict(paramsResolved)]).await;
         let symbol: Option<String> = self.safe_string_opt(&resolved, Value::Int(0), &[]);
         let timeframe: Option<String> = self.safe_string_opt(&resolved, Value::Int(1), &[]);
-        let mut ohlcv: Value = self.safe_value(&resolved, Value::Int(2), &[]);
+        let mut ohlcv: Option<crate::pro::cache::Cache> = self.safe_value(&resolved, Value::Int(2), &[]).into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = ohlcv.get_limit(symbol.as_deref(), limit);
         }
-        let filtered: crate::value::List = self.filter_by_since_limit(ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
+        let filtered: crate::value::List = self.filter_by_since_limit(&ohlcv, since, limitResolved, &[Value::Int(0), Value::Bool(true)]);
         return self.create_ohlcv_object(symbol.map(Value::from).unwrap_or(Value::Null), timeframe.map(Value::from).unwrap_or(Value::Null), Value::Arr(filtered));
         Value::Null
         }).await?))
@@ -2275,16 +2275,17 @@ impl Coinbaseinternational {
                 // allow the next authenticate () call to retry
                 __ch.remove_subscription(messageHash.as_deref());
             }
-            client.reject(e, messageHash.as_deref());
+            __ch.reject(e, messageHash.as_deref());
         } }
         return true;
 }
 
     pub async fn handle_heartbeat(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) -> Value {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
         let params: crate::value::Dict = message.key_dict("params");
         let data: Option<String> = self.safe_string_k_opt(&params, "data", &[]);
         if (data.as_deref() == Some("test_request")) {
-            client.send(&[Value::Map({
+            __ch.send(&[Value::Map({
                 let mut m = indexmap::IndexMap::new();
                     m.insert("jsonrpc".to_string(), Value::Str("2.0".into()));
                     m.insert("id".to_string(), Value::Int(self.request_id()));
@@ -2301,6 +2302,7 @@ impl Coinbaseinternational {
 }
 
     pub fn handle_message(&mut self, mut client: Value, message: &crate::value::Dict) {
+        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         if (Value::Bool(self.handle_error_message(&client, message)).as_bool() == Some(true)) {
             return;
@@ -2346,7 +2348,7 @@ impl Coinbaseinternational {
         if (requestId.is_some()) {
             let result: crate::value::Dict = __pro_message.key_dict("result");
             if (self.safe_string_k(&result, "version", &[]) != Value::Null) {
-                client.set_last_pong(self.milliseconds());
+                __ch.set_last_pong(self.milliseconds());
             }
             let authRequestId: Option<String> = self.safe_string_k_opt(&self.options, "wsAuthRequestId", &[]);
             if (requestId == authRequestId) {

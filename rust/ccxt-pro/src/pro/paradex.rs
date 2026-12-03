@@ -715,7 +715,7 @@ if _try_result.is_err() {
         let pendingId: Option<String> = self.safe_string_k_opt(&unsubscription, "id", &[]);
         if ((pendingId.as_deref() == requestId.as_str())) {
             let error: crate::ExchangeError = crate::exchange_errors::request_timeout(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), unsubHash).into()), " was not acknowledged"));
-            client.reject(error, &unsubHash);
+            __ch.reject(error, &unsubHash);
             // the subscriptions are forgotten, so that the next watch subscribes them again
             self.clean_unsubscribed(client, unsubHash.as_str().unwrap_or_default(), &unsubscription);
         }
@@ -926,12 +926,12 @@ if _try_result.is_err() {
             m
         });
         let __ws_arg_5 = self.deep_extend(Value::Map(request), &[params]);
-        let mut trades: Value = self.watch(url.as_deref(), &messageHash[..], __ws_arg_5, &messageHash[..], Value::Map(subscription)).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), &messageHash[..], __ws_arg_5, &messageHash[..], Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbol.as_str(), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&trades, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1087,12 +1087,12 @@ if _try_result.is_err() {
         let channel: String = format!("{}{}", "trades.", marketId);
         let messageHash: String = format!("{}{}", "liquidations:", (market).symbol);
         let url: Option<String> = self.get_ws_url().as_str().map(str::to_owned);
-        let mut liquidations: Value = self.subscribe_channels(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &[Value::from(channel)], &[&Value::Dict(params)]).await;
+        let mut liquidations: Option<crate::pro::cache::Cache> = self.subscribe_channels(url.as_deref().unwrap_or_default(), &[Value::from(messageHash)], &[Value::from(channel)], &[&Value::Dict(params)]).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = liquidations.get_limit(Some((market).symbol.as_str()), limit);
         }
-        return Value::Arr(self.filter_by_since_limit(liquidations, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
+        return Value::Arr(self.filter_by_since_limit(&liquidations, since, limitResolved, &[Value::Str("timestamp".into()), Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -1172,15 +1172,15 @@ if _try_result.is_err() {
                 let m = indexmap::IndexMap::new();
                 m
             })]).as_map().cloned().unwrap_or_default();
-            let mut liquidations: Value = self.safe_value(&caches, Value::from(symbol.as_deref()), &[]);
-            if (liquidations == Value::Null) {
-                liquidations = Value::from(ArrayCache::new(self.safe_integer_k(&self.options, "liquidationsLimit", &[Value::Int(1000)])));
-                caches.insert(symbol.as_deref().unwrap_or("null").to_string(), liquidations.clone());
+            let mut liquidations: Option<crate::pro::cache::Cache> = self.safe_value(&caches, Value::from(symbol.as_deref()), &[]).into();
+            if (liquidations.is_none()) {
+                liquidations = Some(ArrayCache::new(self.safe_integer_k(&self.options, "liquidationsLimit", &[Value::Int(1000)])));
+                caches.insert(symbol.as_deref().unwrap_or("null").to_string(), Value::from(&liquidations));
                 { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("liquidationsBySymbol".into(), Value::Map(caches)); }
             }
             liquidations.append(Value::Dict(liquidation));
             if (symbol.is_some()) {
-                client.resolve(liquidations, &(Value::Str(format!("{}{}", "liquidations:", symbol.as_deref().unwrap_or("null")).into())));
+                client.resolve(Value::from(&liquidations), &(Value::Str(format!("{}{}", "liquidations:", symbol.as_deref().unwrap_or("null")).into())));
             }
         }
         // an SBE frame names its market but not the subscription it was sent for,
@@ -1556,8 +1556,8 @@ if _try_result.is_err() {
         m.insert("messageHashes".to_string(), Value::from(vec![messageHash]));
     m
 }));
-        client.send(&[unsubscribe]);
-        client.send(&[subscribe]);
+        __ch.send(&[unsubscribe]);
+        __ch.send(&[subscribe]);
         return Value::Bool(true);
 
     Value::Null
@@ -2179,12 +2179,12 @@ if _try_result.is_err() {
             m
         });
         let __ws_arg_9 = self.deep_extend(Value::Map(request), &[params]);
-        let mut orders: Value = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_9, channel.as_str(), Value::Map(subscription)).await;
+        let mut orders: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_9, channel.as_str(), Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = orders.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&orders, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -2280,12 +2280,12 @@ if _try_result.is_err() {
             m
         });
         let __ws_arg_10 = self.deep_extend(Value::Map(request), &[params]);
-        let mut trades: Value = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_10, channel.as_str(), Value::Map(subscription)).await;
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch(url.as_deref(), messageHash.as_str(), __ws_arg_10, channel.as_str(), Value::Map(subscription)).await.into();
         let mut limitResolved: Option<i64> = limit;
         if self.newUpdates.as_bool() == Some(true) {
             limitResolved = trades.get_limit(symbolResolved.as_deref(), limit);
         }
-        return Value::Arr(self.filter_by_symbol_since_limit(trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
+        return Value::Arr(self.filter_by_symbol_since_limit(&trades, symbolResolved.as_deref(), since, limitResolved, &[Value::Bool(true)]));
         Value::Null
         }).await?))
     }
@@ -3658,7 +3658,7 @@ if _try_result.is_err() {
                                                         let mut j: i64 = 0;
                             let mut __for_first_37: bool = true;
                             while { if !__for_first_37 { j += 1; } __for_first_37 = false; j < (messageHashes.len() as i64) } {
-                            client.reject(e.clone(), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
+                            __ch.reject(e.clone(), &messageHashes.get(j as usize).cloned().unwrap_or(Value::Null));
                         }
                         }
                     }
@@ -3671,7 +3671,7 @@ if _try_result.is_err() {
                 if (__ch.has_subscription("authenticated")) {
                     __ch.remove_subscription("authenticated");
                 }
-                client.reject(e, None);
+                __ch.reject(e, None);
             }
         } }
         return false;
