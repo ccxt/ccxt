@@ -3155,7 +3155,24 @@ func (this *Woofipro) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 			panic(r.Err)
 		}
 	}
-	var clientOrderIds []string = this.SafeListNStrings(params, []any{"clOrdIDs", "clientOrderIds", "client_order_ids"})
+	var clientOrderIds []string
+	for _, k := range []string{"clOrdIDs", "clientOrderIds", "client_order_ids"} {
+		if v, ok := params[k]; ok && v != nil && v != "" {
+			if s, ok := v.([]string); ok {
+				clientOrderIds = s
+			} else if raw, ok := v.([]any); ok {
+				clientOrderIds = make([]string, 0, len(raw))
+				for _, elem := range raw {
+					if str, ok := elem.(string); ok {
+						clientOrderIds = append(clientOrderIds, str)
+					} else if sp, ok := elem.(*string); ok && sp != nil {
+						clientOrderIds = append(clientOrderIds, *sp)
+					}
+				}
+			}
+			break
+		}
+	}
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"clOrdIDs", "clientOrderIds", "client_order_ids"})
 	var request map[string]any = map[string]any{}
 	var response map[string]any = nil
