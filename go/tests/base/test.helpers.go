@@ -1023,14 +1023,6 @@ func GetArgStringPtr(args []any, index int, def *string) *string {
 	return ccxt.GetArgStringPtr(args, index, def)
 }
 
-func promiseAll(tasksInterface interface{}) <-chan ccxt.AsyncResult[[]any] {
-	return ccxt.PromiseAll(tasksInterface)
-}
-
-func PromiseAllTyped[T any, R ccxt.TypedOutcome[T]](tasks ...<-chan R) <-chan ccxt.AsyncResult[[]T] {
-	return ccxt.PromiseAllTyped[T, R](tasks...)
-}
-
 func JsonStringify(obj interface{}) string {
 	obj = DerefScalar(obj)
 	if obj == nil {

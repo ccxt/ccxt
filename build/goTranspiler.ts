@@ -9886,6 +9886,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     // struct rows and their key loops are typed only by the struct-returns and late index passes above
     content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
     content = path.endsWith ('.go') ? goLateNativeSafeMapTypedReads (path, goLateNativeSafeListTypedReads (path, goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content))))))) : content;
+    content = path.endsWith ('.go') ? h141g02PromiseAllPass (path, content) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -12961,6 +12962,7 @@ async function runMain () {
             [ 'safe dict map containers: ', goSafeDictMapZeroSelfTest, true ],
             [ 'safe list typed zero: ', goSafeListTypedZeroSelfTest, true ],
             [ 'safe map typed zero: ', goSafeMapTypedZeroSelfTest, true ],
+            [ 'h141g02 promiseAll typed: ', h141g02PromiseAllSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -21465,4 +21467,602 @@ function goSafeMapTypedZeroSelfTest (ok: SelfTestOk): void {
     ok (!codeJoin.includes ('SafeMapTyped') && codeJoin.includes ('var code *string = nil') && codeJoin.includes ('balance, _ = balances[*code].(map[string]any)'), 'typed *string join key: ' + codeJoin);
     const safeDictLocal = f ('func (this *X) f(message map[string]any) {\n\tvar data any = this.SafeDict(message, "data")\n\tvar balances map[string]any = ccxt.SafeMapTyped(data, "balances")\n\t_ = balances\n}\n');
     ok (!safeDictLocal.includes ('SafeMapTyped') && safeDictLocal.includes ('var data, _ = message["data"].(map[string]any)') && safeDictLocal.includes ('var balances, _ = data["balances"].(map[string]any)'), 'typed SafeDict local: ' + safeDictLocal);
+}
+
+// ---- H141-G02: typed PromiseAll & direct heterogeneous channels ----
+interface H141ChanInfo { carrier: 'AsyncResult' | 'EndpointResult', elem: string, full: string }
+
+function h141g02ApiStubs (): { byRecv: Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }>, byName: Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> } {
+    const cached = (h141g02ApiStubs as any).cache;
+    if (cached !== undefined) { return cached; }
+    const dir = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'go', 'v4');
+    const byRecv = new Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> ();
+    const byNameRaw = new Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string } | null> ();
+    const sig = /^func \(this \*(\w+)\) (\w+)\(args \.\.\.any\) <-chan (?:ccxt\.)?(EndpointResult|AsyncResult)\[(.+)\] \{$/gm;
+    for (const [ scope, d ] of [ [ 'v4', dir ], [ 'pred', path.join (dir, 'prediction') ] ] as const) {
+        if (!fs.existsSync (d)) { continue; }
+        for (const f of fs.readdirSync (d).filter ((x) => x.endsWith ('_api.go'))) {
+            const text = fs.readFileSync (path.join (d, f), 'utf8');
+            for (let m = sig.exec (text); m !== null; m = sig.exec (text)) {
+                const info = { 'carrier': m[3] as 'AsyncResult' | 'EndpointResult', 'elem': m[4].trim () };
+                byRecv.set (scope + ':' + m[1] + '.' + m[2], info);
+                const nk = scope + ':' + m[2];
+                const prev = byNameRaw.get (nk);
+                if (prev === undefined) { byNameRaw.set (nk, info); } else if ((prev !== null) && ((prev.carrier !== info.carrier) || (prev.elem !== info.elem))) { byNameRaw.set (nk, null); }
+            }
+        }
+    }
+    const byName = new Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> ();
+    for (const [ k, v ] of byNameRaw) { if (v !== null) { byName.set (k, v); } }
+    const res = { byRecv, byName };
+    (h141g02ApiStubs as any).cache = res;
+    return res;
+}
+
+function h141g02ScanSigsInto (text: string, out: Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }>) {
+    const sig = /^func (?:\(this \*(\w+)\) )?(\w+)\([^\n]*\) <-chan (?:ccxt\.)?(EndpointResult|AsyncResult)\[(.+)\] \{/gm;
+    for (let m = sig.exec (text); m !== null; m = sig.exec (text)) {
+        const recv = m[1] ?? '';
+        const method = m[2];
+        const info = { 'carrier': m[3] as 'AsyncResult' | 'EndpointResult', 'elem': m[4].trim () };
+        out.set (recv + '.' + method, info);
+        if (!out.has ('*.' + method)) { out.set ('*.' + method, info); }
+    }
+}
+
+function h141g02BaseSigs (): Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> {
+    const cached = (h141g02BaseSigs as any).cache;
+    if (cached !== undefined) { return cached; }
+    const root = path.join (path.dirname (fileURLToPath (import.meta.url)), '..');
+    const out = new Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> ();
+    for (const rel of [ 'go/v4/exchange.go', 'go/v4/exchange_generated.go', 'go/v4/exchange_prediction.go', 'go/tests/base/test.helpers.go', 'go/tests/base/utils.go' ]) {
+        const full = path.join (root, rel);
+        if (fs.existsSync (full)) { h141g02ScanSigsInto (fs.readFileSync (full, 'utf8'), out); }
+    }
+    (h141g02BaseSigs as any).cache = out;
+    return out;
+}
+
+function h141g02BraceBlocks (maskedLines: string[]): { open: number, close: number, depth: number }[] {
+    const blocks: { open: number, close: number, depth: number }[] = [];
+    const stack: { open: number, close: number, depth: number }[] = [];
+    for (let li = 0; li < maskedLines.length; li++) {
+        const line = maskedLines[li];
+        for (let ci = 0; ci < line.length; ci++) {
+            const ch = line[ci];
+            if (ch === '{') {
+                const blk = { 'open': li, 'close': maskedLines.length - 1, 'depth': stack.length + 1 };
+                blocks.push (blk);
+                stack.push (blk);
+            } else if (ch === '}') {
+                const closed = stack.pop ();
+                if (closed !== undefined) { closed.close = li; }
+            }
+        }
+    }
+    return blocks;
+}
+
+function h141g02QualElem (elem: string, q: string): string {
+    const t = elem.trim ();
+    if (/^(?:any|bool|int|int64|float64|string|\*string|\[\]any|\[\]string|map\[string\]any|\[\]\[\]any)$/.test (t)) { return t; }
+    if (t.startsWith ('[]')) { return '[]' + h141g02QualElem (t.slice (2), q); }
+    if (t.startsWith ('map[string]')) { return 'map[string]' + h141g02QualElem (t.slice (11), q); }
+    if (t.startsWith ('ccxt.')) { return (q === '') ? t.slice (5) : t; }
+    return q + t;
+}
+
+function h141g02ResolveChan (rawExpr: string, receiver: string, fileSigs: Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }>, q: string, isPred: boolean): { info: H141ChanInfo, expr: string } | undefined {
+    let expr = rawExpr.trim ();
+    if (/^<-this\.DerivedExchange\.SignInAsync\(/.test (expr)) { expr = expr.slice (2); }
+    const masked = goMaskGoCode (expr);
+    const m = /^(?:this\.DerivedExchange\.|this\.Exchange\.|this\.BaseExchange\.|this\.base\.|this\.|ccxt\.)?(\w+)\(/.exec (masked);
+    if (m === null) { return undefined; }
+    const open = m[0].length - 1;
+    if (goChanClose (masked, open) !== masked.length) { return undefined; }
+    const method = m[1];
+    const scope = isPred ? 'pred' : 'v4';
+    const stubs = h141g02ApiStubs ();
+    const baseSigs = h141g02BaseSigs ();
+    let found = fileSigs.get (receiver + '.' + method) ?? fileSigs.get ('.' + method)
+        ?? stubs.byRecv.get (scope + ':' + receiver + '.' + method)
+        ?? stubs.byName.get (scope + ':' + method)
+        ?? (isPred ? undefined : stubs.byName.get ('v4:' + method))
+        ?? baseSigs.get (receiver + '.' + method)
+        ?? baseSigs.get ('.' + method)
+        ?? baseSigs.get ('BaseExchange.' + method)
+        ?? baseSigs.get ('PredictionExchange.' + method)
+        ?? baseSigs.get ('*.' + method);
+    if ((found === undefined) && method.endsWith ('Async')) {
+        const t = goChan3Lookup (goChan3Table (), receiver, method.slice (0, -5));
+        if (t !== undefined) { found = { 'carrier': 'AsyncResult', 'elem': t }; }
+    }
+    if (found === undefined) { return undefined; }
+    const elem = h141g02QualElem (found.elem, q);
+    return { 'info': { 'carrier': found.carrier, elem, 'full': q + found.carrier + '[' + elem + ']' }, expr };
+}
+
+function h141g02SplitTopLevel (masked: string, content: string, open: number, close: number): { start: number, end: number, text: string }[] {
+    const out: { start: number, end: number, text: string }[] = [];
+    let depth = 0;
+    let s = open + 1;
+    for (let i = open + 1; i < close - 1; i++) {
+        const c = masked[i];
+        if ((c === '(') || (c === '{') || (c === '[')) { depth++; } else if ((c === ')') || (c === '}') || (c === ']')) { depth--; } else if ((c === ',') && (depth === 0)) {
+            const raw = content.substring (s, i);
+            if (raw.trim ().length > 0) { out.push ({ 'start': s, 'end': i, 'text': raw.trim () }); }
+            s = i + 1;
+        }
+    }
+    const tail = content.substring (s, close - 1);
+    if (tail.trim ().length > 0) { out.push ({ 'start': s, 'end': close - 1, 'text': tail.trim () }); }
+    return out;
+}
+
+function h141g02LineOfOffset (text: string, offset: number): number {
+    let line = 0;
+    for (let i = 0; i < offset; i++) { if (text.charCodeAt (i) === 10) { line++; } }
+    return line;
+}
+
+function h141g02LineOffsets (lines: string[]): number[] {
+    const off: number[] = [];
+    let pos = 0;
+    for (const l of lines) { off.push (pos); pos += l.length + 1; }
+    return off;
+}
+
+function h141g02EscapeRx (s: string): string { return s.replace (/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function h141g02RewriteTypedSliceReads (fnText: string, v: string, elem: string, startOffset: number, endOffset: number, q = ''): string {
+    const before = fnText.slice (0, startOffset);
+    let seg = fnText.slice (startOffset, endOffset);
+    const after = fnText.slice (endOffset);
+    const vEsc = h141g02EscapeRx (v);
+    const tEsc = h141g02EscapeRx (elem);
+    // 1) `if x, ok := V[IDX].(T); ok {` (including ok1, ok2) -> `if x := V[IDX]; x != nil {`
+    seg = seg.replace (new RegExp ('if (\\w+), (ok\\d*) := ' + vEsc + '\\[([^\\]\\n]+)\\]\\.\\(' + tEsc + '\\); \\2 \\{', 'g'), 'if $1 := ' + v + '[$3]; $1 != nil {');
+    // 2) `var x, _ = V[IDX].(T)` -> `var x T = V[IDX]`
+    seg = seg.replace (new RegExp ('var (\\w+), _ = ' + vEsc + '\\[([^\\]\\n]+)\\]\\.\\(' + tEsc + '\\)', 'g'), 'var $1 ' + elem + ' = ' + v + '[$2]');
+    // 3) `x, _ = V[IDX].(T)` -> `x = V[IDX]`
+    seg = seg.replace (new RegExp ('(\\w+), _ = ' + vEsc + '\\[([^\\]\\n]+)\\]\\.\\(' + tEsc + '\\)', 'g'), '$1 = ' + v + '[$2]');
+    // 4) destructured short vars `X := V[IDX]` now have concrete type T -> drop `if Y, ok := X.(T); ok {` assertions
+    const shortVars = new Set<string> ();
+    const shortRe = new RegExp ('\\t(\\w+) := ' + vEsc + '\\[[^\\]\\n]+\\](?=\\s*(?://.*)?\\n|$)', 'g');
+    for (let sm = shortRe.exec (seg); sm !== null; sm = shortRe.exec (seg)) { shortVars.add (sm[1]); }
+    for (const sv of shortVars) {
+        const svEsc = h141g02EscapeRx (sv);
+        seg = seg.replace (new RegExp ('if (\\w+), (ok\\d*) := ' + svEsc + '\\.\\(' + tEsc + '\\); \\2 \\{', 'g'), 'if $1 := ' + sv + '; $1 != nil {');
+        seg = seg.replace (new RegExp ('(\\w+), _ = ' + svEsc + '\\.\\(' + tEsc + '\\)', 'g'), '$1 = ' + sv);
+    }
+    // 5) `DST = this.ArraysConcat(V)` when elem is `[]any` -> native flatten loop
+    if (elem === '[]any') {
+        const rowVar = goFreshName (fnText, 'row');
+        seg = seg.replace (new RegExp ('^(\\t+)(\\w+) = this\\.ArraysConcat\\(' + vEsc + '\\)$', 'gm'), '$1$2 = []any{}\n$1for _, ' + rowVar + ' := range ' + v + ' {\n$1\t$2 = append($2, ' + rowVar + '...)\n$1}');
+    }
+    // 6) `x, _ = V[IDX].([]any)` when elem is `[]map[string]any` -> MapSliceToList(V[IDX])
+    if (elem === '[]map[string]any') {
+        seg = seg.replace (new RegExp ('(\\w+), _ = ' + vEsc + '\\[([^\\]\\n]+)\\]\\.\\(\\[\\]any\\)', 'g'), '$1 = ' + q + 'MapSliceToList(' + v + '[$2])');
+    }
+    return before + seg + after;
+}
+
+function h141g02PromiseAllOne (fn: string, fileSigs: Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }>, receiver: string, q: string, isPred: boolean): string | undefined {
+    const masked = goMaskGoCode (fn);
+    const callRe = /^(\t+)(r\d*) := <-(?:ccxt\.)?[pP]romiseAll\(/gm;
+    const cm = callRe.exec (masked);
+    if (cm === null) { return undefined; }
+    const ind = cm[1];
+    const rName = cm[2];
+    const openParen = cm.index + cm[0].length - 1;
+    const closeParen = goChanClose (masked, openParen);
+    if (closeParen < 0) { return undefined; }
+    const callLineEnd = masked.indexOf ('\n', closeParen);
+    if (callLineEnd < 0) { return undefined; }
+    const trailingComment = fn.substring (closeParen, callLineEnd);
+    const rawArg = fn.substring (openParen + 1, closeParen - 1).trim ();
+    const maskedArg = masked.substring (openParen + 1, closeParen - 1).trim ();
+    // verify standard `if rN.Err != nil { panic(rN.Err) }` immediately follows
+    const afterCall = masked.substring (callLineEnd + 1);
+    const errHead = new RegExp ('^' + ind + 'if ' + rName + '\\.Err != nil \\{\\n' + ind + '\\tpanic\\(' + rName + '\\.Err\\)\\n' + ind + '\\}\\n').exec (afterCall);
+    if (errHead === null) { return undefined; }
+    const afterErrOffset = callLineEnd + 1 + errHead[0].length;
+    const fnLines = fn.split ('\n');
+    const maskedLines = masked.split ('\n');
+    const lineOff = h141g02LineOffsets (fnLines);
+    const blocks = h141g02BraceBlocks (maskedLines);
+    const callLine = h141g02LineOfOffset (fn, cm.index);
+    // Resolve once-used local `var id any = <call>` inside fn before callOffset
+    const localEdits: Edit[] = [];
+    const seenLocals = new Set<string> ();
+    const resolveElem = (rawElem: string, beforeOffset: number): { info: H141ChanInfo, expr: string, localVar?: string } | undefined => {
+        const trimmed = rawElem.trim ();
+        if (/^\w+$/.test (trimmed)) {
+            const declRe = new RegExp ('\\n(\\t+)var ' + trimmed + ' any = ([^\\n]+)(?=\\n)', 'g');
+            const decls = [ ...masked.substring (0, beforeOffset).matchAll (declRe) ];
+            const uses = masked.match (new RegExp ('(?<![\\w.])' + trimmed + '(?!\\w)', 'g')) || [];
+            if ((decls.length !== 1) || (uses.length !== 2)) { return undefined; }
+            const dStart = (decls[0].index as number) + 1;
+            const dInd = decls[0][1];
+            const rhsStart = dStart + dInd.length + ('var ' + trimmed + ' any = ').length;
+            const rhsEnd = dStart + decls[0][0].length - 1;
+            const rhsRaw = fn.substring (rhsStart, rhsEnd).trim ();
+            const resolved = h141g02ResolveChan (rhsRaw, receiver, fileSigs, q, isPred);
+            if (resolved === undefined) { return undefined; }
+            if (!seenLocals.has (trimmed)) {
+                seenLocals.add (trimmed);
+                localEdits.push ({ 'start': dStart, 'end': rhsEnd, 'text': dInd + 'var ' + trimmed + ' <-chan ' + resolved.info.full + ' = ' + resolved.expr });
+            }
+            return { 'info': resolved.info, 'expr': trimmed, 'localVar': trimmed };
+        }
+        const resolved = h141g02ResolveChan (trimmed, receiver, fileSigs, q, isPred);
+        return (resolved === undefined) ? undefined : { 'info': resolved.info, 'expr': resolved.expr };
+    };
+
+    interface SlotInfo { info: H141ChanInfo, expr: string, localVar?: string, conditional: boolean, stmtStart?: number, stmtEnd?: number, stmtInd?: string }
+    const slots: SlotInfo[] = [];
+    let isVarArg = false;
+    let pName = '';
+    let pDeclStart = -1;
+    let pDeclEnd = -1;
+    let pDeclInd = '';
+    let pDeclLitOpen = -1;
+    let pDeclLitClose = -1;
+    let pHasLoopOrReassign = false;
+    let pHasLenUse = false;
+    const pReassigns: { start: number, end: number, litOpen: number, litClose: number }[] = [];
+
+    if (maskedArg.startsWith ('[]any{')) {
+        const litOpen = openParen + 1 + masked.substring (openParen + 1, closeParen - 1).indexOf ('{');
+        const litClose = goChanClose (masked, litOpen);
+        if (litClose < 0) { return undefined; }
+        const parts = h141g02SplitTopLevel (masked, fn, litOpen, litClose);
+        if (parts.length === 0) { return undefined; }
+        for (const pt of parts) {
+            const r = resolveElem (pt.text, cm.index);
+            if (r === undefined) { return undefined; }
+            slots.push ({ ...r, 'conditional': false });
+        }
+    } else if (/^\w+$/.test (maskedArg)) {
+        isVarArg = true;
+        pName = maskedArg;
+        // find innermost enclosing block of callLine that declares `var P []any = `
+        const encBlocks = blocks.filter ((b: any) => (b.open < callLine) && (callLine <= b.close)).sort ((a: any, b: any) => b.open - a.open);
+        let declBlock: any = undefined;
+        let declLine = -1;
+        const pDeclRx = new RegExp ('^(\\t+)var ' + pName + ' \\[\\]any = \\[\\]any\\{');
+        for (const blk of encBlocks) {
+            for (let li = callLine - 1; li > blk.open; li--) {
+                if (pDeclRx.test (maskedLines[li])) { declBlock = blk; declLine = li; break; }
+            }
+            if (declLine >= 0) { break; }
+        }
+        if ((declBlock === undefined) || (declLine < 0)) { return undefined; }
+        pDeclStart = lineOff[declLine];
+        pDeclInd = (pDeclRx.exec (maskedLines[declLine]) as RegExpExecArray)[1];
+        pDeclLitOpen = masked.indexOf ('{', pDeclStart);
+        pDeclLitClose = goChanClose (masked, pDeclLitOpen);
+        if (pDeclLitClose < 0) { return undefined; }
+        pDeclEnd = masked.indexOf ('\n', pDeclLitClose - 1);
+        if (pDeclEnd < 0) { pDeclEnd = fn.length; }
+        // check P is not used after callLine in declBlock
+        const blockEndOffset = (declBlock.close < lineOff.length) ? (lineOff[declBlock.close] + fnLines[declBlock.close].length) : fn.length;
+        if (new RegExp ('(?<![\\w.])' + pName + '(?!\\w)').test (masked.substring (callLineEnd + 1, blockEndOffset))) { return undefined; }
+        // parse initial literal elements
+        const initParts = h141g02SplitTopLevel (masked, fn, pDeclLitOpen, pDeclLitClose);
+        for (const pt of initParts) {
+            const r = resolveElem (pt.text, pDeclStart);
+            if (r === undefined) { return undefined; }
+            slots.push ({ ...r, 'conditional': false });
+        }
+        // scan all occurrences of P between pDeclEnd and cm.index
+        const pEsc = h141g02EscapeRx (pName);
+        const appRe = new RegExp ('^(\\t+)' + pEsc + ' = append\\(' + pEsc + ', ', 'gm');
+        const reasRe = new RegExp ('^(\\t+)' + pEsc + ' = \\[\\]any\\{', 'gm');
+        const midMask = masked.substring (pDeclEnd, cm.index);
+        let accountedUses = 0;
+        // appends
+        for (let am = appRe.exec (midMask); am !== null; am = appRe.exec (midMask)) {
+            const absStart = pDeclEnd + am.index;
+            const appOpen = absStart + am[1].length + pName.length + ' = append'.length;
+            const appClose = goChanClose (masked, appOpen);
+            if (appClose < 0) { return undefined; }
+            const argStart = absStart + am[0].length;
+            const argText = fn.substring (argStart, appClose - 1);
+            const r = resolveElem (argText, absStart);
+            if (r === undefined) { return undefined; }
+            const appLine = h141g02LineOfOffset (fn, absStart);
+            const appBlocks = blocks.filter ((b: any) => (b.open < appLine) && (appLine <= b.close) && (b.open > declBlock.open));
+            const inFor = appBlocks.some ((b: any) => /^\t*for\b/.test (maskedLines[b.open]));
+            if (inFor) { pHasLoopOrReassign = true; }
+            const stmtEnd = masked.indexOf ('\n', appClose - 1);
+            slots.push ({ ...r, 'conditional': appBlocks.length > 0, 'stmtStart': absStart, 'stmtEnd': (stmtEnd < 0) ? appClose : stmtEnd, 'stmtInd': am[1] });
+            accountedUses += 2;
+        }
+        // reassignments `P = []any{...}`
+        for (let rm = reasRe.exec (midMask); rm !== null; rm = reasRe.exec (midMask)) {
+            pHasLoopOrReassign = true;
+            const absStart = pDeclEnd + rm.index;
+            const rOpen = masked.indexOf ('{', absStart);
+            const rClose = goChanClose (masked, rOpen);
+            if (rClose < 0) { return undefined; }
+            const rParts = h141g02SplitTopLevel (masked, fn, rOpen, rClose);
+            for (const pt of rParts) {
+                const r = resolveElem (pt.text, absStart);
+                if (r === undefined) { return undefined; }
+                slots.push ({ ...r, 'conditional': true });
+            }
+            pReassigns.push ({ 'start': absStart, 'end': rClose, 'litOpen': rOpen, 'litClose': rClose });
+            accountedUses += 1;
+        }
+        // len(P) reads
+        const lenMatches = midMask.match (new RegExp ('(?<![\\w.])len\\(' + pEsc + '\\)', 'g')) || [];
+        if (lenMatches.length > 0) { pHasLenUse = true; accountedUses += lenMatches.length; }
+        const totalMidUses = (midMask.match (new RegExp ('(?<![\\w.])' + pEsc + '(?!\\w)', 'g')) || []).length;
+        if ((slots.length === 0) || (totalMidUses !== accountedUses)) { return undefined; }
+    } else {
+        return undefined;
+    }
+
+    const uniqueFulls = new Set (slots.map ((s) => s.info.full));
+    // inspect result binding right after errHead
+    const afterErrMasked = masked.substring (afterErrOffset);
+    const varBind = new RegExp ('^' + ind + '(?:var (\\w+) \\[\\]any = |(\\w+) := )' + rName + '\\.Value(?:[^\\n]*)\\n').exec (afterErrMasked);
+    const assignBind = (varBind === null) ? new RegExp ('^' + ind + '(\\w+) = ' + rName + '\\.Value(?:[^\\n]*)\\n').exec (afterErrMasked) : null;
+    const isDiscard = (varBind === null) && (assignBind === null);
+    if (isDiscard && new RegExp ('(?<![\\w.])' + rName + '(?!\\w)').test (afterErrMasked)) { return undefined; }
+
+    // ===== CASE A: HOMOGENEOUS =====
+    if (uniqueFulls.size === 1) {
+        const info = slots[0].info;
+        // 1-element inline discard -> direct receive
+        if (!isVarArg && (slots.length === 1) && isDiscard) {
+            const edits: Edit[] = [ ...localEdits, { 'start': cm.index, 'end': closeParen, 'text': ind + rName + ' := <-' + slots[0].expr } ];
+            return goChan3Splice (fn, edits);
+        }
+        const edits: Edit[] = [ ...localEdits ];
+        if (isVarArg) {
+            const initRaw = fn.substring (pDeclLitOpen + 1, pDeclLitClose - 1);
+            const emptyInit = (initRaw.trim () === '');
+            edits.push ({ 'start': pDeclStart, 'end': pDeclLitClose, 'text': emptyInit ? (pDeclInd + 'var ' + pName + ' []<-chan ' + info.full) : (pDeclInd + 'var ' + pName + ' []<-chan ' + info.full + ' = []<-chan ' + info.full + '{' + initRaw + '}') });
+            for (const ra of pReassigns) {
+                const rInner = fn.substring (ra.litOpen + 1, ra.litClose - 1);
+                const eqIdx = fn.indexOf ('=', ra.start);
+                edits.push ({ 'start': eqIdx + 2, 'end': ra.litClose, 'text': '[]<-chan ' + info.full + '{' + rInner + '}' });
+            }
+            edits.push ({ 'start': cm.index, 'end': closeParen, 'text': ind + rName + ' := <-' + q + 'PromiseAllTyped[' + info.elem + ', ' + info.full + '](' + pName + '...)' });
+        } else {
+            edits.push ({ 'start': cm.index, 'end': closeParen, 'text': ind + rName + ' := <-' + q + 'PromiseAllTyped[' + info.elem + ', ' + info.full + '](' + slots.map ((s) => s.expr).join (', ') + ')' });
+        }
+        // if DISCARD or elem === 'any', no result consumer changes needed
+        if (isDiscard || (info.elem === 'any')) { return goChan3Splice (fn, edits); }
+        // check []Struct (e.g., []MarketInterface), excluding map[string]any/string whose GO_CHAN3_STRUCT_LISTS row is synthetic
+        const structListBase = info.elem.startsWith ('[]') ? info.elem.slice (2).replace (/^ccxt\./, '') : '';
+        const structListHelper = ((structListBase !== '') && (structListBase !== 'map[string]any') && (structListBase !== 'string')) ? GO_CHAN3_STRUCT_LISTS[structListBase] : undefined;
+        if (structListHelper !== undefined) {
+            if (varBind === null) { return undefined; }
+            const v = varBind[1] ?? varBind[2];
+            const vBindEnd = afterErrOffset + varBind[0].length;
+            const vBlock = blocks.filter ((b: any) => (b.open < callLine) && (callLine <= b.close)).sort ((a: any, b: any) => b.open - a.open)[0];
+            const vBlockEnd = (vBlock !== undefined && vBlock.close < lineOff.length) ? (lineOff[vBlock.close] + fnLines[vBlock.close].length) : fn.length;
+            const rest = masked.substring (vBindEnd, vBlockEnd);
+            // direct ArraysConcat return (gate.go:2239): flatten [][]Struct straight into []Struct
+            const directRetRe = new RegExp ('^\\s*ch <- ' + h141g02EscapeRx (q) + 'AsyncResult\\[' + h141g02EscapeRx (info.elem) + '\\]\\{Value: ' + h141g02EscapeRx (q) + structListHelper.from + '\\(this\\.ArraysConcat\\(' + h141g02EscapeRx (v) + '\\)\\)\\}\\n');
+            const directRet = directRetRe.exec (rest);
+            const vUses = (rest.match (new RegExp ('(?<![\\w.])' + h141g02EscapeRx (v) + '(?!\\w)', 'g')) || []).length;
+            if ((directRet !== null) && (vUses === 1)) {
+                const rowVar = goFreshName (fn, 'row');
+                edits.push ({ 'start': afterErrOffset, 'end': vBindEnd + directRet[0].length, 'text': ind + 'var ' + v + ' ' + info.elem + ' = ' + info.elem + '{}\n' + ind + 'for _, ' + rowVar + ' := range ' + rName + '.Value {\n' + ind + '\t' + v + ' = append(' + v + ', ' + rowVar + '...)\n' + ind + '}\n' + ind + 'ch <- ' + q + 'AsyncResult[' + info.elem + ']{Value: ' + v + '}\n' });
+                return goChan3Splice (fn, edits);
+            }
+            edits.push ({ 'start': afterErrOffset, 'end': vBindEnd, 'text': ind + 'var ' + v + ' [][]any = ' + q + 'StructListsToLists(' + rName + '.Value, ' + q + structListHelper.row + ')\n' });
+            const spliced = goChan3Splice (fn, edits);
+            const delta = spliced.length - fn.length;
+            return h141g02RewriteTypedSliceReads (spliced, v, '[]any', vBindEnd + delta, vBlockEnd + delta);
+        }
+        // elem is map[string]any, []any, or []map[string]any
+        if ((info.elem !== 'map[string]any') && (info.elem !== '[]any') && (info.elem !== '[]map[string]any')) { return undefined; }
+        if (varBind !== null) {
+            const v = varBind[1] ?? varBind[2];
+            const vBindEnd = afterErrOffset + varBind[0].length;
+            const rawBindLine = fn.substring (afterErrOffset, vBindEnd);
+            const vBlock = blocks.filter ((b: any) => (b.open < callLine) && (callLine <= b.close)).sort ((a: any, b: any) => b.open - a.open)[0];
+            const vBlockEnd = (vBlock !== undefined && vBlock.close < lineOff.length) ? (lineOff[vBlock.close] + fnLines[vBlock.close].length) : fn.length;
+            const typedBindLine = (varBind[1] !== undefined)
+                ? rawBindLine.replace ('var ' + v + ' []any = ', 'var ' + v + ' []' + info.elem + ' = ')
+                : rawBindLine.replace (v + ' := ', 'var ' + v + ' []' + info.elem + ' = ');
+            edits.push ({ 'start': afterErrOffset, 'end': vBindEnd, 'text': typedBindLine });
+            const spliced = goChan3Splice (fn, edits);
+            const delta = spliced.length - fn.length;
+            return h141g02RewriteTypedSliceReads (spliced, v, info.elem, vBindEnd + delta, vBlockEnd + delta, q);
+        }
+        if (assignBind !== null) {
+            // outer-declared `var V []any = nil` (coinbase.go:2198)
+            const v = assignBind[1];
+            const encBlocks = blocks.filter ((b: any) => (b.open < callLine) && (callLine <= b.close)).sort ((a: any, b: any) => b.open - a.open);
+            let outerDeclLine = -1;
+            let outerBlock: any = undefined;
+            const vDeclRx = new RegExp ('^(\\t+)var ' + h141g02EscapeRx (v) + ' \\[\\]any = nil$');
+            for (const blk of encBlocks) {
+                for (let li = callLine - 1; li > blk.open; li--) {
+                    if (vDeclRx.test (maskedLines[li])) { outerDeclLine = li; outerBlock = blk; break; }
+                }
+                if (outerDeclLine >= 0) { break; }
+            }
+            if ((outerDeclLine < 0) || (outerBlock === undefined)) { return undefined; }
+            const declOff = lineOff[outerDeclLine];
+            const declEnd = declOff + fnLines[outerDeclLine].length;
+            edits.push ({ 'start': declOff, 'end': declEnd, 'text': fnLines[outerDeclLine].replace ('var ' + v + ' []any = nil', 'var ' + v + ' []' + info.elem + ' = nil') });
+            const outerEnd = (outerBlock.close < lineOff.length) ? (lineOff[outerBlock.close] + fnLines[outerBlock.close].length) : fn.length;
+            const emptyRe = new RegExp ('^(\\t+)' + h141g02EscapeRx (v) + ' = \\[\\]any\\{\\}$', 'gm');
+            const outerMasked = masked.substring (declEnd, outerEnd);
+            for (let em = emptyRe.exec (outerMasked); em !== null; em = emptyRe.exec (outerMasked)) {
+                edits.push ({ 'start': declEnd + em.index, 'end': declEnd + em.index + em[0].length, 'text': em[1] + v + ' = []' + info.elem + '{}' });
+            }
+            const spliced = goChan3Splice (fn, edits);
+            const delta = spliced.length - fn.length;
+            return h141g02RewriteTypedSliceReads (spliced, v, info.elem, declEnd + delta, outerEnd + delta);
+        }
+        return undefined;
+    }
+
+    // ===== CASE B: HETEROGENEOUS FIXED / CONDITIONAL SLOTS =====
+    if (pHasLoopOrReassign || pHasLenUse) { return undefined; }
+    const taken = new Set<string> ();
+    const taskVars: string[] = [];
+    const resVars: string[] = [];
+    for (let i = 0; i < slots.length; i++) {
+        taskVars.push (slots[i].localVar ?? goFreshName (fn, 'task', taken));
+        resVars.push ((i === 0) ? (taken.add (rName), rName) : goFreshName (fn, 'r', taken));
+    }
+    const edits: Edit[] = [ ...localEdits ];
+    const preRecvLines: string[] = [];
+    if (isVarArg) {
+        const declLines: string[] = [];
+        for (let i = 0; i < slots.length; i++) {
+            const sl = slots[i];
+            if ((sl.stmtStart === undefined) && (sl.localVar === undefined)) {
+                declLines.push (pDeclInd + 'var ' + taskVars[i] + ' <-chan ' + sl.info.full + ' = ' + sl.expr);
+            } else if (sl.conditional) {
+                declLines.push (pDeclInd + 'var ' + taskVars[i] + ' <-chan ' + sl.info.full);
+            }
+        }
+        const declReplaceEnd = (declLines.length === 0) ? (pDeclEnd + 1) : pDeclEnd;
+        edits.push ({ 'start': pDeclStart, 'end': declReplaceEnd, 'text': declLines.join ('\n') });
+        for (let i = 0; i < slots.length; i++) {
+            const sl = slots[i];
+            if (sl.stmtStart === undefined) { continue; }
+            const rep = sl.conditional ? ((sl.stmtInd as string) + taskVars[i] + ' = ' + sl.expr) : ((sl.stmtInd as string) + 'var ' + taskVars[i] + ' <-chan ' + sl.info.full + ' = ' + sl.expr);
+            edits.push ({ 'start': sl.stmtStart, 'end': sl.stmtEnd as number, 'text': rep });
+        }
+    } else {
+        for (let i = 0; i < slots.length; i++) {
+            if (slots[i].localVar === undefined) {
+                preRecvLines.push (ind + 'var ' + taskVars[i] + ' <-chan ' + slots[i].info.full + ' = ' + slots[i].expr);
+            }
+        }
+    }
+    const recvLines: string[] = [ ...preRecvLines ];
+    for (let i = 0; i < slots.length; i++) {
+        if (slots[i].conditional) {
+            recvLines.push (ind + 'var ' + resVars[i] + ' ' + slots[i].info.full);
+            recvLines.push (ind + 'if ' + taskVars[i] + ' != nil {');
+            recvLines.push (ind + '\t' + resVars[i] + ' = <-' + taskVars[i]);
+            recvLines.push (ind + '}');
+        } else {
+            recvLines.push (ind + resVars[i] + ' := <-' + taskVars[i]);
+        }
+    }
+    for (let i = 0; i < slots.length; i++) {
+        recvLines.push (ind + 'if ' + resVars[i] + '.Err != nil {');
+        recvLines.push (ind + '\tpanic(' + resVars[i] + '.Err)');
+        recvLines.push (ind + '}');
+    }
+    edits.push ({ 'start': cm.index, 'end': afterErrOffset, 'text': recvLines.join ('\n') + '\n' });
+    if (isDiscard) { return goChan3Splice (fn, edits); }
+    if (varBind === null) { return undefined; }
+    const v = varBind[1] ?? varBind[2];
+    const vBindEnd = afterErrOffset + varBind[0].length;
+    const vBlock = blocks.filter ((b: any) => (b.open < callLine) && (callLine <= b.close)).sort ((a: any, b: any) => b.open - a.open)[0];
+    const vBlockEnd = (vBlock !== undefined && vBlock.close < lineOff.length) ? (lineOff[vBlock.close] + fnLines[vBlock.close].length) : fn.length;
+    const restMask = masked.substring (vBindEnd, vBlockEnd);
+    // Check if every use of V reads only unconditional constant slots
+    let firstCond = slots.findIndex ((s) => s.conditional);
+    if (firstCond < 0) { firstCond = slots.length; }
+    const vEsc = h141g02EscapeRx (v);
+    const testElim = (seg: string): string | undefined => {
+        let out = seg;
+        for (let i = 0; i < firstCond; i++) {
+            const t = slots[i].info.elem;
+            const rv = resVars[i] + '.Value';
+            const tEsc = h141g02EscapeRx (t);
+            // `if i < len(V) { X, _ = V[i].(T) }` -> `X = rv`
+            out = out.replace (new RegExp ('^(\\t+)if ' + i + ' < len\\(' + vEsc + '\\) \\{\\n\\1\\t(\\w+), _ = ' + vEsc + '\\[' + i + '\\]\\.\\(' + tEsc + '\\)\\n\\1\\}$', 'gm'), '$1$2 = ' + rv);
+            // `X := V[i]` -> `var X T = rv`
+            out = out.replace (new RegExp ('^(\\t+)(\\w+) := ' + vEsc + '\\[' + i + '\\]$', 'gm'), '$1var $2 ' + t + ' = ' + rv);
+            // `var X any = V[i]` -> `var X T = rv`
+            out = out.replace (new RegExp ('^(\\t+)var (\\w+) any = ' + vEsc + '\\[' + i + '\\]$', 'gm'), '$1var $2 ' + t + ' = ' + rv);
+            if (t === '[]any') {
+                out = out.replace (new RegExp ('this\\.SafeListMapsTyped\\(' + vEsc + ', ' + i + '\\)', 'g'), q + 'MapSliceFromList(' + rv + ')');
+                out = out.replace (new RegExp ('this\\.SafeList\\(' + vEsc + ', ' + i + '(?:, \\[\\]any\\{\\})?\\)', 'g'), rv);
+            }
+            out = out.replace (new RegExp ('(?<![\\w.])' + vEsc + '\\[' + i + '\\](?!\\w)', 'g'), rv);
+        }
+        const leftMask = goMaskGoCode (out);
+        return new RegExp ('(?<![\\w.])' + vEsc + '(?!\\w)').test (leftMask) ? undefined : out;
+    };
+    const elimRest = testElim (fn.substring (vBindEnd, vBlockEnd));
+    if (elimRest !== undefined) {
+        edits.push ({ 'start': afterErrOffset, 'end': vBindEnd, 'text': '' });
+        edits.push ({ 'start': vBindEnd, 'end': vBlockEnd, 'text': elimRest });
+        return goChan3Splice (fn, edits);
+    }
+    // Otherwise (conditional dynamic-index sites like interactivebrokers:1713, kucoin:2274): assemble []any from typed results
+    const boxVal = (i: number): string => {
+        const elem = slots[i].info.elem;
+        const sb = elem.startsWith ('[]') ? elem.slice (2).replace (/^ccxt\./, '') : '';
+        const sh = (sb !== '') ? GO_CHAN3_STRUCT_LISTS[sb] : undefined;
+        return (sh !== undefined) ? (q + sh.to + '(' + resVars[i] + '.Value)') : (resVars[i] + '.Value');
+    };
+    const buildLines: string[] = [ ind + 'var ' + v + ' []any = []any{}' ];
+    for (let i = 0; i < slots.length; i++) {
+        if (slots[i].conditional) {
+            buildLines.push (ind + 'if ' + taskVars[i] + ' != nil {');
+            buildLines.push (ind + '\t' + v + ' = append(' + v + ', ' + boxVal (i) + ')');
+            buildLines.push (ind + '}');
+        } else {
+            buildLines.push (ind + v + ' = append(' + v + ', ' + boxVal (i) + ')');
+        }
+    }
+    edits.push ({ 'start': afterErrOffset, 'end': vBindEnd, 'text': buildLines.join ('\n') + '\n' });
+    return goChan3Splice (fn, edits);
+}
+
+function h141g02PromiseAllPass (filePath: string, content: string): string {
+    if (!/<-(?:ccxt\.)?[pP]romiseAll\(/.test (content)) { return content; }
+    const q = goChanQual (content);
+    const isPred = /[\\/]prediction[\\/]/.test (filePath) || /^package ccxtprediction\s*$/m.test (content);
+    const fileSigs = new Map<string, { carrier: 'AsyncResult' | 'EndpointResult', elem: string }> ();
+    h141g02ScanSigsInto (content, fileSigs);
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    const fnStartRe = /^func (?:\(this \*(\w+)\) )?\w+\(/gm;
+    for (let fm = fnStartRe.exec (masked); fm !== null; fm = fnStartRe.exec (masked)) {
+        const fs0 = fm.index;
+        const openBrace = masked.indexOf ('{', fs0);
+        if (openBrace < 0) { continue; }
+        const fe0 = goChanClose (masked, openBrace);
+        if (fe0 < 0) { continue; }
+        const origFn = content.substring (fs0, fe0);
+        if (!/<-(?:ccxt\.)?[pP]romiseAll\(/.test (origFn)) { continue; }
+        const receiver = fm[1] ?? '';
+        let cur = origFn;
+        for (let guard = 0; guard < 16; guard++) {
+            const next = h141g02PromiseAllOne (cur, fileSigs, receiver, q, isPred);
+            if (next === undefined) { break; }
+            cur = next;
+        }
+        if (cur !== origFn) { edits.push ({ 'start': fs0, 'end': fe0, 'text': cur }); }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+function h141g02PromiseAllSelfTest (ok: SelfTestOk): void {
+    const hdr = 'package ccxt\n' + GO_CONTRIBUTING_HEADER () + '\n\n';
+    const sigs = 'func (this *X) EpMap(args ...any) <-chan EndpointResult[map[string]any] { return nil }\n'
+        + 'func (this *X) EpList(args ...any) <-chan EndpointResult[[]any] { return nil }\n'
+        + 'func (this *X) CoreAny() <-chan AsyncResult[any] { return nil }\n'
+        + 'func (this *X) CoreMkts() <-chan AsyncResult[[]MarketInterface] { return nil }\n';
+    // 1) homogeneous append loop -> PromiseAllTyped[map[string]any, EndpointResult[map[string]any]] + assertion dropped
+    const hom = h141g02PromiseAllPass ('go/v4/x.go', hdr + sigs + 'func (this *X) f(n int) {\n\tvar promises []any = []any{}\n\tfor i := 0; i < n; i++ {\n\t\tpromises = append(promises, this.EpMap())\n\t}\n\tr := <-promiseAll(promises)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar res []any = r.Value\n\tvar d map[string]any\n\tif 0 < len(res) {\n\t\td, _ = res[0].(map[string]any)\n\t}\n\t_ = d\n}\n');
+    ok (!hom.includes ('promiseAll') && hom.includes ('var promises []<-chan EndpointResult[map[string]any]') && hom.includes ('PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)') && hom.includes ('d = res[0]'), 'homogeneous append loop: ' + hom);
+    // 2) heterogeneous fixed slots -> direct typed channels, concurrent launch, ordered receive, zero []any box
+    const het = h141g02PromiseAllPass ('go/v4/x.go', hdr + sigs + 'func (this *X) f() {\n\tvar promises []any = []any{this.EpMap(), this.EpList()}\n\tr := <-promiseAll(promises)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar res []any = r.Value\n\tvar a map[string]any\n\tif 0 < len(res) {\n\t\ta, _ = res[0].(map[string]any)\n\t}\n\tvar b []any\n\tif 1 < len(res) {\n\t\tb, _ = res[1].([]any)\n\t}\n\t_, _ = a, b\n}\n');
+    ok (!het.includes ('promiseAll') && het.includes ('var task <-chan EndpointResult[map[string]any] = this.EpMap()') && het.includes ('var task1 <-chan EndpointResult[[]any] = this.EpList()') && het.includes ('a = r.Value') && het.includes ('b = r1.Value'), 'heterogeneous fixed slots: ' + het);
+    // 3) heterogeneous conditional append + dynamic index -> typed channels + boxed struct list
+    const cond = h141g02PromiseAllPass ('go/v4/x.go', hdr + sigs + 'func (this *X) f(flag bool) {\n\tvar promises []any = []any{}\n\tpromises = append(promises, this.EpMap())\n\tif flag {\n\t\tpromises = append(promises, this.CoreMkts())\n\t}\n\tr := <-promiseAll(promises)\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar res []any = r.Value\n\t_ = this.SafeList(res, 1)\n}\n');
+    ok (!cond.includes ('promiseAll') && cond.includes ('var task1 <-chan AsyncResult[[]MarketInterface]') && cond.includes ('MarketInterfacesToList(r1.Value)'), 'heterogeneous conditional slots: ' + cond);
+    // 4) negative: unresolved unknown task leaves promiseAll untouched
+    const negSrc = hdr + 'func (this *X) f(x any) {\n\tr := <-promiseAll([]any{x})\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n}\n';
+    ok (h141g02PromiseAllPass ('go/v4/x.go', negSrc) === negSrc, 'negative unresolved task untouched');
 }

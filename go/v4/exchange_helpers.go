@@ -3,7 +3,6 @@ package ccxt
 import (
 	"fmt"
 	"math"
-	"reflect"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -28,26 +27,6 @@ func joinElemStrings(v []any) []string {
 		}
 	}
 	return strSlice
-}
-
-// joinListValue is the []string read from a list box: nil only where the box itself is nil,
-// the elements of a []any / []string as strings, and an empty slice for every other kind
-func joinListValue(value any) []string {
-	if value == nil {
-		return nil
-	}
-	switch v := derefScalar(value).(type) {
-	case []string:
-		if v == nil {
-			return []string{}
-		}
-		return v
-	case []any:
-		if s := joinElemStrings(v); s != nil {
-			return s
-		}
-	}
-	return []string{}
 }
 
 // derefScalar reproduces untyped-nil semantics for a maybe-undefined value that
@@ -428,56 +407,6 @@ func GetArgFloat64Ptr(args []any, index int, def *float64) *float64 {
 	return def
 }
 
-type Task func() any
-
-func PromiseAll(tasksInterface any) <-chan AsyncResult[[]any] {
-	return promiseAll(tasksInterface)
-}
-
-// promiseAll awaits every task; the first failing task by index fails the whole call.
-func promiseAll(tasksInterface any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		tasks, ok := tasksInterface.([]any)
-		if !ok {
-			ch <- AsyncResult[[]any]{} // not a slice of tasks: nil, as before
-			return
-		}
-
-		results := make([]any, len(tasks))
-		failures := make([]error, len(tasks))
-		var wg sync.WaitGroup
-		wg.Add(len(tasks))
-
-		for i, task := range tasks {
-			go func(i int, task any) {
-				defer wg.Done()
-				defer func() {
-					if r := recover(); r != nil && r != "break" {
-						failures[i] = RecoveredError(r)
-					}
-				}()
-				results[i], failures[i] = awaitOutcome(task)
-			}(i, task)
-		}
-
-		wg.Wait()
-		for _, err := range failures {
-			if err != nil {
-				ch <- AsyncResult[[]any]{Err: err}
-				return
-			}
-		}
-		ch <- AsyncResult[[]any]{Value: results}
-	}()
-
-	return ch
-}
-
 // UntypedOutcome is one async result as reflective consumers see it: its value as any and its failure.
 type UntypedOutcome interface {
 	Untyped() any
@@ -523,46 +452,6 @@ func PromiseAllTyped[T any, R TypedOutcome[T]](tasks ...<-chan R) <-chan AsyncRe
 		ch <- AsyncResult[[]T]{Value: results}
 	}()
 	return ch
-}
-
-var untypedOutcomeType = reflect.TypeOf((*UntypedOutcome)(nil)).Elem()
-
-// awaitOutcome receives one result from an async core channel or a *Future; anything else reads nil.
-func awaitOutcome(task any) (any, error) {
-	switch typedTask := task.(type) {
-	case <-chan AsyncResult[any]:
-		r := <-typedTask
-		return r.Value, r.Err
-	case chan AsyncResult[any]:
-		r := <-typedTask
-		return r.Value, r.Err
-	case *Future:
-		r := <-typedTask.Await()
-		return r.Value, r.Err
-	case AsyncResult[any]:
-		// an already-received task (`<-core()` inside the list literal) keeps its error
-		return typedTask.Value, typedTask.Err
-	}
-	if outcome, ok := receiveOutcome(task); ok && outcome != nil {
-		// promiseAll results are read by untyped (TS-shaped) code — SafeList, ArrayConcat — which
-		// does not recognise typed struct lists such as []MarketInterface, so box them as []any
-		return DynamicValue(outcome.Untyped()), outcome.Failure()
-	}
-	return nil, nil
-}
-
-// receiveOutcome receives once from a channel whose element implements UntypedOutcome;
-// ok is false when task is not such a channel, outcome is nil when it was closed empty.
-func receiveOutcome(task any) (UntypedOutcome, bool) {
-	rv := reflect.ValueOf(task)
-	if !rv.IsValid() || rv.Kind() != reflect.Chan || rv.IsNil() || rv.Type().ChanDir()&reflect.RecvDir == 0 || !rv.Type().Elem().Implements(untypedOutcomeType) {
-		return nil, false
-	}
-	v, received := rv.Recv()
-	if !received {
-		return nil, true
-	}
-	return v.Interface().(UntypedOutcome), true
 }
 
 // PanicOnError re-panics when msg carries a failure, and otherwise returns msg (an UntypedOutcome

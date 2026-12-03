@@ -141,15 +141,19 @@ func failedTask(err error, delay time.Duration) <-chan AsyncResult[any] {
 }
 
 func TestPromiseAllValues(t *testing.T) {
-	typed := make(chan EndpointResult[map[string]any], 1)
-	typed <- EndpointResult[map[string]any]{Raw: "raw"}
-	close(typed)
 	fut := NewFuture()
 	fut.Resolve("future")
-	r := <-PromiseAll([]any{resolvedTask(1), (<-chan EndpointResult[map[string]any])(typed), fut})
+	r := <-PromiseAllTyped[any, AsyncResult[any]](resolvedTask(1), fut.Await())
 	values := r.Value
-	if r.Err != nil || len(values) != 3 || values[0] != 1 || values[1] != "raw" || values[2] != "future" {
+	if r.Err != nil || len(values) != 2 || values[0] != 1 || values[1] != "future" {
 		t.Fatalf("unexpected result %#v", r)
+	}
+	typed := make(chan EndpointResult[map[string]any], 1)
+	typed <- EndpointResult[map[string]any]{Value: map[string]any{"ok": true}}
+	close(typed)
+	rt := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](typed)
+	if rt.Err != nil || len(rt.Value) != 1 || rt.Value[0]["ok"] != true {
+		t.Fatalf("unexpected typed result %#v", rt)
 	}
 }
 
@@ -157,7 +161,7 @@ func TestPromiseAllFirstFailureByIndex(t *testing.T) {
 	first := NetworkError("first")
 	second := ExchangeError("second")
 	// the index-1 task fails later than the index-2 one; index order still wins
-	r := <-PromiseAll([]any{resolvedTask(1), failedTask(first, 50*time.Millisecond), failedTask(second, 0)})
+	r := <-PromiseAllTyped[any, AsyncResult[any]](resolvedTask(1), failedTask(first, 50*time.Millisecond), failedTask(second, 0))
 	if r.Err != first {
 		t.Fatalf("expected the first failure by index, got %#v", r.Err)
 	}

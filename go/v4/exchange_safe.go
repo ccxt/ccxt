@@ -25,6 +25,17 @@ func getValueFromList(list any, keys []any, defVal any) any {
 				}
 			}
 		}
+	case []map[string]any:
+		for _, key := range keys {
+			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
+				if keyInt >= 0 && keyInt < len(l) {
+					if l[keyInt] == nil {
+						return nil
+					}
+					return l[keyInt]
+				}
+			}
+		}
 	case []any:
 		for _, key := range keys {
 			if keyInt, err := strconv.Atoi(fmt.Sprintf("%v", key)); err == nil {
@@ -160,6 +171,8 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 	case []any:
 		return getValueFromList(v, keys, defVal)
 	case [][]any:
+		return getValueFromList(v, keys, defVal)
+	case []map[string]any:
 		return getValueFromList(v, keys, defVal)
 	case ListCache:
 		return getValueFromList([]any(v), keys, defVal)
@@ -1180,8 +1193,20 @@ func (this *BaseExchange) SafeStringList(dictionaryOrList any, keys []any) []str
 	if value == nil {
 		return nil
 	}
+	switch v := derefScalar(value).(type) {
+	case []string:
+		if v == nil {
+			return []string{}
+		}
+		return v
+	case []any:
+		if s := joinElemStrings(v); s != nil {
+			return s
+		}
+		return []string{}
+	}
 	if isListValue(value) {
-		return joinListValue(value)
+		return []string{}
 	}
 	if s, ok := SafeStringN([]any{value}, []any{0}, nil).(string); ok {
 		return []string{s}
