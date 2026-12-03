@@ -9847,7 +9847,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
     content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
-    content = path.endsWith ('.go') ? goTypeSafeDictMapContainers (content) : content;
+    content = path.endsWith ('.go') ? goTypeSafeListContainers (path, goTypeSafeDictMapContainers (content)) : content;
     content = path.endsWith ('.go') ? goLateTypedListRowReads (goLateTypedMapRowReads (content)) : content;  // SafeMapTyped / SafeListTyped on a map local the passes above typed
     content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, content) : content;  // SafeDictMap on containers typed by the passes above
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
@@ -9858,7 +9858,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goMapTypedOfMapLocal (goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content))))) : content;
     // struct rows and their key loops are typed only by the struct-returns and late index passes above
     content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
-    content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content))))) : content;
+    content = path.endsWith ('.go') ? goLateNativeSafeListTypedReads (path, goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content)))))) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -11450,7 +11450,7 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))), 'PredictionExchange', stringReturns));
+            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports)))), 'PredictionExchange', stringReturns));
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
@@ -12805,6 +12805,7 @@ async function runMain () {
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
             [ 'late typed list row reads: ', goLateTypedListRowReadsCheck ],
             [ 'safe dict map containers: ', goSafeDictMapZeroSelfTest, true ],
+            [ 'safe list typed zero: ', goSafeListTypedZeroSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -20613,4 +20614,312 @@ function goSafeDictMapZeroSelfTest (ok: SelfTestOk): void {
     ok (!chain.includes ('SafeDictMap') && chain.includes ('var m3 map[string]any') && chain.includes ('var m2 map[string]any'), 'map join chain: ' + chain);
     const anyParam = f ('func (this *X) ParseTrade(trade any) {\n\tvar fee map[string]any = this.SafeDictMap(trade, "feeMaker", map[string]any{})\n\t_ = fee\n}\n');
     ok (!anyParam.includes ('SafeDictMap') && anyParam.includes ('if tradeMap, ok := trade.(map[string]any); ok {'), 'any param non-numeric literal key: ' + anyParam);
+}
+
+// ---- H108: type remaining SafeListTyped containers and lower all SafeListTyped reads natively ----
+function goTypeSafeListContainers (filePath: string, content: string): string {
+    if (!content.includes ('SafeListTyped(') && !content.includes ('ParseOutcomeMarket(') && !content.includes ('HandleUnSubscription(') && !content.includes ('ParseLiquidationRow(') && !content.includes ('this.MarketIds(') && !content.includes ('UnWatchTopicsAsync(') && !content.includes ('UnWatchPublicMultipleAsync(') && !content.includes ('UnSubscribeAsync(')) {
+        return content;
+    }
+    // 1) Pure-map helper return: prediction/hyperliquid ParseOutcomeMarket always returns map[string]any
+    if (content.includes ('func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeKey string, outcomeId any, optionalArgs ...any) any {')) {
+        content = content.replace (
+            'func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeKey string, outcomeId any, optionalArgs ...any) any {',
+            'func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeKey string, outcomeId any, optionalArgs ...any) map[string]any {'
+        );
+        content = content.replace (
+            '\treturn this.Omit(marketRow, "symbol")\n}',
+            '\treturn this.OmitDict(marketRow, "symbol")\n}'
+        );
+        content = content.replace (
+            '\t\tvar market any = this.ParseOutcomeMarket(',
+            '\t\tvar market map[string]any = this.ParseOutcomeMarket('
+        );
+    }
+    // 2) pro/htx HandleUnSubscription: single caller already passes subscription map[string]any (matches binance/bingx/bullish/deepcoin/predictfun)
+    if (content.includes ('func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription any) {')) {
+        content = content.replace (
+            'func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription any) {',
+            'func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {'
+        );
+    }
+    // 3) bitfinex ParseLiquidationRow: single caller passes a slice row from liquidationRows []any
+    if (content.includes ('func (this *Bitfinex) ParseLiquidationRow(liquidation any, optionalArgs ...any) Liquidation {')) {
+        content = content.replace (
+            'func (this *Bitfinex) ParseLiquidationRow(liquidation any, optionalArgs ...any) Liquidation {',
+            'func (this *Bitfinex) ParseLiquidationRow(liquidation []any, optionalArgs ...any) Liquidation {'
+        );
+        content = content.replace (
+            '\t\tliquidationsParsed = append(liquidationsParsed, LiquidationToMap(this.ParseLiquidationRow(this.SafeList(liquidationRows, i, []any{}), market)))',
+            '\t\tvar liquidationRow, _ = liquidationRows[i].([]any)\n\t\tliquidationsParsed = append(liquidationsParsed, LiquidationToMap(this.ParseLiquidationRow(liquidationRow, market)))'
+        );
+    }
+    // 4) Normalize []string subscription "symbols" entries in pro/ files to []any so CleanCache reads []any consistently
+    if (/[\\/]pro[\\/][^\\/]+\.go$/.test (filePath)) {
+        content = content.replace (/("symbols":\s+)this\.MarketIds\(symbols\),/g, '$1ccxt.StringSliceToList(this.MarketIds(symbols)),');
+        if (content.includes ('UnWatchTopicsAsync(') || content.includes ('UnWatchPublicMultipleAsync(') || content.includes ('UnSubscribeAsync(')) {
+            content = goStringHelperFilePass (filePath, content, /(?:UnWatchTopicsAsync|UnWatchPublicMultipleAsync|UnSubscribeAsync)\(/, (part) => part, (fn) => {
+                const maskedFunc = goMaskGoCode (fn);
+                const lines = fn.split ('\n');
+                const header = lines[0];
+                let changed = false;
+                for (let k = 1; k < lines.length; k++) {
+                    const m1 = /^(\t+r\d* := <-this\.UnWatchTopicsAsync\(url, "[^"]+", )(\w+)(, [^\n]+\))$/.exec (lines[k]);
+                    if ((m1 !== null) && (h105g03GoDeclType (maskedFunc, header, lines, m1[2]) === '[]string')) {
+                        lines[k] = m1[1] + 'ccxt.StringSliceToList(' + m1[2] + ')' + m1[3];
+                        changed = true;
+                        continue;
+                    }
+                    const m2 = /^(\t+r\d* := <-this\.UnWatchPublicMultipleAsync\("[^"]+", )(\w+)(, [^\n]+\))$/.exec (lines[k]);
+                    if ((m2 !== null) && (h105g03GoDeclType (maskedFunc, header, lines, m2[2]) === '[]string')) {
+                        lines[k] = m2[1] + 'ccxt.StringSliceToList(' + m2[2] + ')' + m2[3];
+                        changed = true;
+                        continue;
+                    }
+                    const m3 = /^(\t+r\d* := <-this\.UnSubscribeAsync\([^\n]+, nil, )(\w+)(, params\))$/.exec (lines[k]);
+                    if ((m3 !== null) && (h105g03GoDeclType (maskedFunc, header, lines, m3[2]) === '[]string')) {
+                        lines[k] = m3[1] + 'ccxt.StringSliceToList(' + m3[2] + ')' + m3[3];
+                        changed = true;
+                    }
+                }
+                return changed ? lines.join ('\n') : fn;
+            });
+        }
+    }
+    // 5) Per-function local map typing before SafeListTyped lowering (kucoin crossData/isolatedData, limitless raw)
+    if (content.includes ('SafeListTyped(')) {
+        content = goStringHelperFilePass (filePath, content, /\bSafeListTyped\(/, (part) => part, (fn) => {
+            let cur = fn;
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const lines = cur.split ('\n');
+            const edits: Edit[] = [];
+            // 5a) Two-branch map join: `var x any; if cond { x = this.SafeDict(this.SafeDict(arr, idx, map[string]any{}), "k", map[string]any{}) } else { x = map[string]any{} }`
+            const nestedJoin = /^(\t+)var (\w+) any\n\1if ([^\n]+) \{\n\1\t\2 = this\.SafeDict\(this\.SafeDict\((\w+), (\w+), map\[string\]any\{\}\), "([^"\\\n]+)", map\[string\]any\{\}\)\n\1\} else \{\n\1\t\2 = map\[string\]any\{\}\n\1\}$/gm;
+            for (let m = nestedJoin.exec (cur); m !== null; m = nestedJoin.exec (cur)) {
+                const [ ind, name, cond, arr, idx, key ] = [ m[1], m[2], m[3], m[4], m[5], m[6] ];
+                if (/^\d+$/.test (key)) { continue; }
+                if ((h105g03GoDeclType (masked, header, lines, arr) !== '[]any') || (h105g03GoDeclType (masked, header, lines, idx) !== 'int')) { continue; }
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                const rowTmp = h105g03GoFreshName (masked, name + 'Row');
+                edits.push ({
+                    'start': m.index,
+                    'end': m.index + m[0].length,
+                    'text': ind + 'var ' + name + ' map[string]any\n'
+                        + ind + 'if ' + cond + ' {\n'
+                        + ind + '\tif (' + idx + ' >= 0) && (' + idx + ' < len(' + arr + ')) {\n'
+                        + ind + '\t\tif ' + rowTmp + ', ok := ' + arr + '[' + idx + '].(map[string]any); ok {\n'
+                        + ind + '\t\t\t' + name + ', _ = ' + rowTmp + '["' + key + '"].(map[string]any)\n'
+                        + ind + '\t\t}\n'
+                        + ind + '\t}\n'
+                        + ind + '\tif ' + name + ' == nil {\n'
+                        + ind + '\t\t' + name + ' = map[string]any{}\n'
+                        + ind + '\t}\n'
+                        + ind + '} else {\n'
+                        + ind + '\t' + name + ' = map[string]any{}\n'
+                        + ind + '}',
+                });
+            }
+            // 5b) Two-branch map join: `var x any; if cond { x = this.SafeDict(arr, idx, map[string]any{}) } else { x = map[string]any{} }`
+            const flatJoin = /^(\t+)var (\w+) any\n\1if ([^\n]+) \{\n\1\t\2 = this\.SafeDict\((\w+), (\w+), map\[string\]any\{\}\)\n\1\} else \{\n\1\t\2 = map\[string\]any\{\}\n\1\}$/gm;
+            for (let m = flatJoin.exec (cur); m !== null; m = flatJoin.exec (cur)) {
+                const [ ind, name, cond, arr, idx ] = [ m[1], m[2], m[3], m[4], m[5] ];
+                if ((h105g03GoDeclType (masked, header, lines, arr) !== '[]any') || (h105g03GoDeclType (masked, header, lines, idx) !== 'int')) { continue; }
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                edits.push ({
+                    'start': m.index,
+                    'end': m.index + m[0].length,
+                    'text': ind + 'var ' + name + ' map[string]any\n'
+                        + ind + 'if ' + cond + ' {\n'
+                        + ind + '\tif (' + idx + ' >= 0) && (' + idx + ' < len(' + arr + ')) {\n'
+                        + ind + '\t\t' + name + ', _ = ' + arr + '[' + idx + '].(map[string]any)\n'
+                        + ind + '\t}\n'
+                        + ind + '\tif ' + name + ' == nil {\n'
+                        + ind + '\t\t' + name + ' = map[string]any{}\n'
+                        + ind + '\t}\n'
+                        + ind + '} else {\n'
+                        + ind + '\t' + name + ' = map[string]any{}\n'
+                        + ind + '}',
+                });
+            }
+            // 5c) `var raw any = ticker; if cond { raw = this.SafeDict(ticker, "k", map[string]any{}) }` where ticker is map[string]any
+            const overrideMap = /^(\t+)var (\w+) any = (\w+)\n\1if ([^\n]+) \{\n\1\t\2 = this\.SafeDict\(\3, "([^"\\\n]+)", map\[string\]any\{\}\)\n\1\}$/gm;
+            for (let m = overrideMap.exec (cur); m !== null; m = overrideMap.exec (cur)) {
+                const [ ind, name, src, cond, key ] = [ m[1], m[2], m[3], m[4], m[5] ];
+                if (/^\d+$/.test (key)) { continue; }
+                if (h105g03GoDeclType (masked, header, lines, src) !== 'map[string]any') { continue; }
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                edits.push ({
+                    'start': m.index,
+                    'end': m.index + m[0].length,
+                    'text': ind + 'var ' + name + ' map[string]any = ' + src + '\n'
+                        + ind + 'if ' + cond + ' {\n'
+                        + ind + '\t' + name + ', _ = ' + src + '["' + key + '"].(map[string]any)\n'
+                        + ind + '\tif ' + name + ' == nil {\n'
+                        + ind + '\t\t' + name + ' = map[string]any{}\n'
+                        + ind + '\t}\n'
+                        + ind + '}',
+                });
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+            return cur;
+        });
+    }
+    return content;
+}
+
+function goLateNativeSafeListTypedReads (filePath: string, content: string): string {
+    if (!/\bSafeListTyped\(/.test (content)) { return content; }
+    return goStringHelperFilePass (filePath, content, /\bSafeListTyped\(/, (part) => part, (fn) => {
+        const maskedFunc = goMaskGoCode (fn);
+        const lines = fn.split ('\n');
+        const masked = maskedFunc.split ('\n');
+        const header = lines[0];
+        const out: string[] = [];
+        let changed = false;
+        for (let k = 0; k < lines.length; k++) {
+            const m = /^(\t+)var (\w+) \[\]any = (?:ccxt\.)?SafeListTyped\(([^,\n]+), ([^\n)]+)\)((?: \/\/[^\n]*)?)$/.exec (lines[k]);
+            if (m === null) { out.push (lines[k]); continue; }
+            const [ ind, dst, recv, key, comment ] = [ m[1], m[2], m[3].trim (), m[4].trim (), m[5] ];
+            if (dst === recv) { out.push (lines[k]); continue; }
+            const recvType = h105g03GoDeclType (maskedFunc, header, lines, recv);
+            const rawMapExpr = h105g03GoRawEndpointMapValue (lines, masked, header, k, recv);
+            const ind1 = ind + '\t';
+            const ind2 = ind + '\t\t';
+            // Non-numeric string literal key
+            if (/^"[^"\\\n]+"$/.test (key) && !/^"\d+"$/.test (key)) {
+                if (recvType === 'map[string]any') {
+                    out.push (ind + 'var ' + dst + ', _ = ' + recv + '[' + key + '].([]any)' + comment);
+                    changed = true;
+                    continue;
+                }
+                if (rawMapExpr !== undefined) {
+                    out.push (ind + 'var ' + dst + ', _ = ' + rawMapExpr + '[' + key + '].([]any)' + comment);
+                    changed = true;
+                    continue;
+                }
+                if (/^[A-Za-z_]\w*$/.test (recv)) {
+                    const mapTmp = h105g03GoFreshName (maskedFunc, recv + 'Map');
+                    out.push (
+                        ind + 'var ' + dst + ' []any' + comment,
+                        ind + 'if ' + mapTmp + ', ok := ' + recv + '.(map[string]any); ok {',
+                        ind1 + dst + ', _ = ' + mapTmp + '[' + key + '].([]any)',
+                        ind + '}'
+                    );
+                    changed = true;
+                    continue;
+                }
+            }
+            // Non-negative integer literal key
+            if (/^\d+$/.test (key)) {
+                if (recvType === '[]any') {
+                    out.push (
+                        ind + 'var ' + dst + ' []any' + comment,
+                        ind + 'if ' + key + ' < len(' + recv + ') {',
+                        ind1 + dst + ', _ = ' + recv + '[' + key + '].([]any)',
+                        ind + '}'
+                    );
+                    changed = true;
+                    continue;
+                }
+                if (/^[A-Za-z_]\w*$/.test (recv)) {
+                    const listTmp = h105g03GoFreshName (maskedFunc, recv + 'List');
+                    out.push (
+                        ind + 'var ' + dst + ' []any' + comment,
+                        ind + 'if ' + listTmp + ', ok := ' + recv + '.([]any); ok && ' + key + ' < len(' + listTmp + ') {',
+                        ind1 + dst + ', _ = ' + listTmp + '[' + key + '].([]any)',
+                        ind + '}'
+                    );
+                    changed = true;
+                    continue;
+                }
+            }
+            // Indexed []string key `arr[idx]`
+            const idxKeyM = /^(\w+)\[[^\]]+\]$/.exec (key);
+            if ((idxKeyM !== null) && (h105g03GoDeclType (maskedFunc, header, lines, idxKeyM[1]) === '[]string')) {
+                if (recvType === 'map[string]any') {
+                    out.push (ind + 'var ' + dst + ', _ = ' + recv + '[' + key + '].([]any)' + comment);
+                    changed = true;
+                    continue;
+                }
+                if (/^[A-Za-z_]\w*$/.test (recv)) {
+                    const mapTmp = h105g03GoFreshName (maskedFunc, recv + 'Map');
+                    out.push (
+                        ind + 'var ' + dst + ' []any' + comment,
+                        ind + 'if ' + mapTmp + ', ok := ' + recv + '.(map[string]any); ok {',
+                        ind1 + dst + ', _ = ' + mapTmp + '[' + key + '].([]any)',
+                        ind + '}'
+                    );
+                    changed = true;
+                    continue;
+                }
+            }
+            // `any` identifier key (e.g. interactivebrokers fxCurrency, including sibling-loop redeclarations)
+            if (/^[A-Za-z_]\w*$/.test (key) && /^[A-Za-z_]\w*$/.test (recv)) {
+                let keyType = h105g03GoDeclType (maskedFunc, header, lines, key);
+                if (keyType === undefined) {
+                    const kEsc = goAccessEscape (key);
+                    const declRe = new RegExp ('^(' + ind + ')var ' + kEsc + ' (any|string)\\b');
+                    for (let j = k - 1; j >= 1; j--) {
+                        const dm = declRe.exec (lines[j]);
+                        if (dm !== null) { keyType = dm[2]; break; }
+                        if ((lines[j].trim () !== '') && !lines[j].startsWith (ind)) { break; }
+                    }
+                }
+                if (keyType === 'any') {
+                const mapTmp = h105g03GoFreshName (maskedFunc, recv + 'Map');
+                const keyTmp = h105g03GoFreshName (maskedFunc, key + 'Str');
+                out.push (
+                    ind + 'var ' + dst + ' []any' + comment,
+                    ind + 'if ' + mapTmp + ', ok := ' + recv + '.(map[string]any); ok {',
+                    ind1 + 'if ' + keyTmp + ', ok := ' + key + '.(string); ok {',
+                    ind2 + dst + ', _ = ' + mapTmp + '[' + keyTmp + '].([]any)',
+                    ind1 + '}',
+                    ind + '}'
+                );
+                changed = true;
+                continue;
+                }
+            }
+            // pro/deribit watchMultipleWrapperBody: symbolsArray is [][]any when isOHLCV is true
+            if (header.includes ('watchMultipleWrapperBody(') && (recv === 'symbolsArray') && (h105g03GoDeclType (maskedFunc, header, lines, key) === 'int')) {
+                const pairsTmp = h105g03GoFreshName (maskedFunc, 'symbolsArrayPairs');
+                out.push (
+                    ind + 'var ' + dst + ' []any' + comment,
+                    ind + 'if ' + pairsTmp + ', ok := ' + recv + '.([][]any); ok && (' + key + ' >= 0) && (' + key + ' < len(' + pairsTmp + ')) {',
+                    ind1 + dst + ' = ' + pairsTmp + '[' + key + ']',
+                    ind + '}'
+                );
+                changed = true;
+                continue;
+            }
+            out.push (lines[k]);
+        }
+        return changed ? out.join ('\n') : fn;
+    });
+}
+
+function goSafeListTypedZeroSelfTest (ok: SelfTestOk): void {
+    const f = (body: string, filePath = 'go/v4/x.go') => goLateNativeSafeListTypedReads (filePath, goTypeSafeListContainers (filePath, 'package ccxt\n' + GO_CONTRIBUTING_HEADER () + '\n\n' + body));
+    const p = f ('func (this *X) ParseMarket(market any) {\n\tvar filters []any = SafeListTyped(market, "filters")\n\t_ = filters\n}\n');
+    ok (!p.includes ('SafeListTyped') && p.includes ('if marketMap, ok := market.(map[string]any); ok {'), 'any param literal key: ' + p);
+    const idx = f ('func (this *X) f(response any) {\n\tvar ctxs []any = SafeListTyped(response, 1)\n\t_ = ctxs\n}\n');
+    ok (!idx.includes ('SafeListTyped') && idx.includes ('if responseList, ok := response.([]any); ok && 1 < len(responseList) {'), 'any slice int literal key: ' + idx);
+    const slKey = f ('func (this *X) f(response any, symbols []string) {\n\tfor i := 0; i < len(symbols); i++ {\n\t\tvar cs []any = SafeListTyped(response, symbols[i])\n\t\t_ = cs\n\t}\n}\n');
+    ok (!slKey.includes ('SafeListTyped') && slKey.includes ('cs, _ = responseMap[symbols[i]].([]any)'), 'indexed string slice key: ' + slKey);
+    const anyKey = f ('func (this *X) f(resp any, k any) {\n\tvar ps []any = SafeListTyped(resp, k)\n\t_ = ps\n}\n');
+    ok (!anyKey.includes ('SafeListTyped') && anyKey.includes ('if kStr, ok := k.(string); ok {'), 'any key comma-ok string: ' + anyKey);
+    const typedJoin = f ('func (this *X) f(ticker map[string]any) {\n\tvar raw any = ticker\n\tif _, ok := ticker["market"]; ok {\n\t\traw = this.SafeDict(ticker, "market", map[string]any{})\n\t}\n\tvar prices []any = ccxt.SafeListTyped(raw, "prices")\n\t_ = prices\n}\n');
+    ok (!typedJoin.includes ('SafeListTyped') && typedJoin.includes ('var raw map[string]any = ticker') && typedJoin.includes ('var prices, _ = raw["prices"].([]any)'), 'typed override map local: ' + typedJoin);
+    const subNorm = f ('func (this *X) f(symbols []string) {\n\tvar sub map[string]any = map[string]any{\n\t\t"symbols": this.MarketIds(symbols),\n\t}\n\t_ = sub\n}\n', 'go/v4/pro/hitbtc.go');
+    ok (subNorm.includes ('"symbols": ccxt.StringSliceToList(this.MarketIds(symbols)),'), 'pro MarketIds subscription symbols normalized: ' + subNorm);
 }

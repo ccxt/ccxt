@@ -1119,10 +1119,10 @@ func (this *BaseExchange) SafeListNStrings(dictionaryOrList any, keys any) []str
 	return joinListValue(this.SafeListN(dictionaryOrList, keys))
 }
 
-// SafeListMapsTyped is SafeListTyped read as map rows: nil when the member is absent or not a
+// SafeListMapsTyped reads a free-form list member as map rows: nil when the member is absent or not a
 // list, else one entry per element, the element's map or a nil map for any other element.
 func (this *BaseExchange) SafeListMapsTyped(m any, key any) []map[string]any {
-	list := SafeListTyped(m, key)
+	list := listValueToTypedSlice(SafeValue(m, key, nil))
 	if list == nil {
 		return nil
 	}

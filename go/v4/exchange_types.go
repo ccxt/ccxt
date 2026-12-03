@@ -67,35 +67,6 @@ func SafeMapTyped(m any, key any) map[string]any {
 	return nil
 }
 
-// SafeListTyped reads a free-form list member (TS `Array`) for a local declared `[]any`: the
-// member SafeList returns, with every array kind IsArray admits handed back as a []any of the
-// same length and elements, and nil when the member is absent or not array-like.
-func SafeListTyped(m any, key any) []any {
-	res := derefScalar(SafeValue(m, key, nil))
-	if res == nil {
-		return nil
-	}
-	if asSlice, ok := res.([]any); ok {
-		return asSlice
-	}
-	if slicePtr, ok := res.(*[]any); ok {
-		if slicePtr == nil {
-			return nil
-		}
-		return *slicePtr
-	}
-	if obs, ok := res.(IOrderBookSide); ok {
-		asSlice, _ := castToSlice(obs.GetData())
-		return asSlice
-	}
-	if cache, ok := res.(IArrayCache); ok {
-		asSlice, _ := castToSlice(cache.ToArray())
-		return asSlice
-	}
-	asSlice, _ := castToSlice(res)
-	return asSlice
-}
-
 // SafeList2Typed mirrors SafeList2's admit-set for a local declared []any: the first member
 // key1/key2 holds that is neither nil nor a non-array, the caller's default otherwise.
 func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
@@ -119,8 +90,7 @@ func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
 }
 
 // listValueToTypedSlice converts the array kinds IsArray admits ([]any, *[]any, IOrderBookSide,
-// IArrayCache and every other slice reflect finds) into a []any of the same length and elements,
-// exactly as SafeListTyped does.
+// IArrayCache and every other slice reflect finds) into a []any of the same length and elements.
 func listValueToTypedSlice(value any) []any {
 	res := derefScalar(value)
 	if res == nil {
