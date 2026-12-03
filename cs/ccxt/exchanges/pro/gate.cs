@@ -54,8 +54,9 @@ public partial class gate : ccxt.gate
                 { "watchMyLiquidations", true },
                 { "watchMyLiquidationsForSymbols", true },
                 { "watchPositions", true },
-                { "unWatchTicker", false },
-                { "unWatchTickers", false },
+                { "unWatchTicker", true },
+                { "unWatchTickers", true },
+                { "unWatchBidsAsks", true },
                 { "unWatchOHLCV", true },
                 { "unWatchOHLCVForSymbols", false },
                 { "unWatchOrderBook", true },
@@ -912,6 +913,42 @@ public partial class gate : ccxt.gate
         return ccxt.BaseExchange.ToTickers(await this.subscribeWatchTickersAndBidsAsks(symbols, "watchTickers", this.extend(new Dictionary<string, object>() {             { "method", "tickers" },         }, parameters)));
     }
 
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTickers(new List<object>() {symbol}, parameters);
+    }
+
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unSubscribeTickersAndBidsAsks(symbols, "watchTickers", "ticker", "ticker", this.extend(new Dictionary<string, object>() {
+            { "method", "tickers" },
+        }, parameters));
+    }
+
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
     {
         //
@@ -950,6 +987,24 @@ public partial class gate : ccxt.gate
     {
         parameters ??= new Dictionary<string, object>();
         return ccxt.BaseExchange.ToTickers(await this.subscribeWatchTickersAndBidsAsks(symbols, "watchBidsAsks", this.extend(new Dictionary<string, object>() {             { "method", "book_ticker" },         }, parameters)));
+    }
+
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unSubscribeTickersAndBidsAsks(symbols, "watchBidsAsks", "bidask", "bidsasks", this.extend(new Dictionary<string, object>() {
+            { "method", "book_ticker" },
+        }, parameters));
     }
 
     public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
@@ -1025,6 +1080,46 @@ public partial class gate : ccxt.gate
             return this.filterByArray(this.tickers, "symbol", symbolsNormalized, true);
         }
         return this.filterByArray(this.bidsasks, "symbol", symbolsNormalized, true);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */
+    public async virtual Task<object> unSubscribeTickersAndBidsAsks(object symbols, string callerMethodName, string prefix, string topic, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols), null, false);
+        Dictionary<string, object> market = this.market((symbolsNormalized != null && 0 < symbolsNormalized.Count ? symbolsNormalized[0] : null));
+        string messageType = this.getTypeByMarket(market);
+        IList<object> marketIds = this.marketIds(symbolsNormalized);
+        (string?, IDictionary<string, object>) channelNameparamsMethodVariable = this.handleOptionStringAndParams(parameters, callerMethodName, "method", "");
+        string? channelName = channelNameparamsMethodVariable.Item1;
+        IDictionary<string, object> paramsMethod = (channelNameparamsMethodVariable.Item2);
+        string? url = this.getUrlByMarket(market);
+        string channel = ((messageType + ".") + channelName);
+        List<object> subMessageHashes = new List<object>() {};
+        List<object> messageHashes = new List<object>() {};
+        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+        {
+            string? symbol = ((string)symbolsNormalized[i]);
+            subMessageHashes.Add(((prefix + ":") + symbol));
+            messageHashes.Add(((("unsubscribe:" + prefix) + ":") + symbol));
+        }
+        return await this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
     }
 
     public virtual void handleTickerAndBidAsk(string objectName, WebSocketClient client, object message)
@@ -2752,7 +2847,7 @@ public partial class gate : ccxt.gate
         return await this.watchMultiple(url, messageHashes, message, messageHashes);
     }
 
-    public async virtual Task<object> unSubscribePublicMultiple(object url, string topic, IList<object> symbols, IList<object> messageHashes, object subMessageHashes, object payload, object channel, IDictionary<string, object> parameters = null)
+    public async virtual Task<object> unSubscribePublicMultiple(object url, object topic, IList<object> symbols, IList<object> messageHashes, object subMessageHashes, object payload, object channel, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64 requestId = this.requestId();

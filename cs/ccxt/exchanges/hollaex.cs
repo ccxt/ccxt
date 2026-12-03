@@ -38,6 +38,7 @@ public partial class hollaex : Exchange
                 { "fetchBorrowRateHistories", false },
                 { "fetchBorrowRateHistory", false },
                 { "fetchClosedOrders", true },
+                { "fetchConvertQuote", true },
                 { "fetchCrossBorrowRate", false },
                 { "fetchCrossBorrowRates", false },
                 { "fetchCurrencies", true },
@@ -1143,6 +1144,66 @@ public partial class hollaex : Exchange
             }
         }
         return this.safeBalance(result);
+    }
+
+    /**
+     * @method
+     * @name hollaex#fetchConvertQuote
+     * @description fetch a quote for converting from one currency to another
+     * @see https://apidocs.hollaex.com/#convert-quote
+     * @param {string} fromCode the currency that you want to sell and convert from
+     * @param {string} toCode the currency that you want to buy and convert into
+     * @param {float} [amount] how much you want to trade in units of the from currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+     */
+    public async override Task<ccxt.Conversion> FetchConvertQuote(object fromCode, object toCode, double? amount = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> fromCurrency = this.currency(((string)fromCode));
+        Dictionary<string, object> toCurrency = this.currency(((string)toCode));
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "spending_currency", (fromCurrency != null && fromCurrency.ContainsKey("id") ? fromCurrency["id"] : null) },
+            { "receiving_currency", (toCurrency != null && toCurrency.ContainsKey("id") ? toCurrency["id"] : null) },
+        };
+        if ((amount != null))
+        {
+            request["spending_amount"] = this.numberToString(amount);
+        }
+        Dictionary<string, object> response = await this.publicGetQuickTrade(this.extend(request, parameters));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return ccxt.BaseExchange.ToConversion(this.parseConversion(response, fromCurrency, toCurrency));
+    }
+
+    public override object parseConversion(object conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
+    {
+        Int64? timestamp = this.parse8601(this.safeString(conversion, "expiry"));
+        string? fromCoin = this.safeString(conversion, "spending_currency");
+        string? toCoin = this.safeString(conversion, "receiving_currency");
+        return new Dictionary<string, object>() {
+            { "info", conversion },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "id", null },
+            { "fromCurrency", this.safeCurrencyCode(fromCoin, fromCurrency) },
+            { "fromAmount", this.safeNumber(conversion, "spending_amount") },
+            { "toCurrency", this.safeCurrencyCode(toCoin, toCurrency) },
+            { "toAmount", this.safeNumber(conversion, "receiving_amount") },
+            { "price", null },
+            { "fee", null },
+        };
     }
 
     /**

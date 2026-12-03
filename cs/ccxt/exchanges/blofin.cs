@@ -973,8 +973,10 @@ public partial class blofin : Exchange
         string? last = this.safeString(ticker, "last");
         string? open = this.safeString(ticker, "open24h");
         bool? spot = this.safeBool(marketResolved, "spot", false);
+        bool? linear = this.safeBool(marketResolved, "linear", false);
         string? quoteVolume = spot == true ? this.safeString(ticker, "volCurrency24h") : null;
-        string? baseVolume = this.safeString(ticker, "vol24h");
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        string? baseVolume = linear == true ? this.safeString(ticker, "volCurrency24h") : this.safeString(ticker, "vol24h");
         string? high = this.safeString(ticker, "high24h");
         string? low = this.safeString(ticker, "low24h");
         return this.safeTicker(new Dictionary<string, object>() {
