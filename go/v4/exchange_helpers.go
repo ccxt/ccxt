@@ -2,7 +2,6 @@ package ccxt
 
 import (
 	"fmt"
-	"math"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -601,55 +600,4 @@ func EndpointTyped[T any](in <-chan AsyncResult[any]) <-chan EndpointResult[T] {
 		}
 	}()
 	return out
-}
-
-func HandleDelta(bookside any, delta any) any {
-	if bookside == nil {
-		return nil
-	}
-
-	// Cast bookside to *OrderBookSide
-	orderbookSide, ok := bookside.(*OrderBookSide)
-	if !ok {
-		return bookside
-	}
-
-	// Cast delta to []any
-	deltaSlice, ok := delta.([]any)
-	if !ok || len(deltaSlice) < 2 {
-		return bookside
-	}
-
-	// Extract price and size from delta
-	price := math.NaN()
-	if f, err := ToSafeFloat(derefScalar(deltaSlice[0])); err == nil {
-		price = f
-	}
-	size := math.NaN()
-	if f, err := ToSafeFloat(derefScalar(deltaSlice[1])); err == nil {
-		size = f
-	}
-
-	// Create a new entry [price, size]
-	entry := []any{price, size}
-
-	// Store the entry in the OrderBookSide
-	orderbookSide.StoreArray(entry)
-
-	return orderbookSide
-}
-
-func HandleDeltas(bookside any, deltas any) any {
-	// Cast deltas to []any
-	deltasSlice, ok := deltas.([]any)
-	if !ok {
-		return bookside
-	}
-
-	// Process each delta
-	for _, delta := range deltasSlice {
-		bookside = HandleDelta(bookside, delta)
-	}
-
-	return bookside
 }
