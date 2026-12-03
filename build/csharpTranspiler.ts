@@ -4803,6 +4803,7 @@ class NewTranspiler {
                 ]);
             }
             contentIndentend = this.regexAll (contentIndentend, regexes)
+            contentIndentend = h140C01RewriteTestCallDynamically (contentIndentend);
             // narrowed core parameters (`string code`, `string timeframe`) also need an explicit cast in tests: REST tests route only the awaited `await exchange.X(` calls through invokeExcha...
             if (isWs) {
                 // must run last: it matches the PascalCase names the printer produced
@@ -8472,4 +8473,11 @@ function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
         break;
     }
     return lines.join ('\n');
+}
+// ---- H140-C01: route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically
+function h140C01RewriteTestCallDynamically (content: string): string {
+    if (!content.includes ('callDynamically(exchange, ')) { return content; }
+    return content
+        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, 'await invokeExchangeDynamically(exchange, $1)')
+        .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, 'await invokeExchangeDynamically(exchange, $1, $2)');
 }

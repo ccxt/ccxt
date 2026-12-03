@@ -45,23 +45,15 @@ public partial class BaseExchange
     {
         var method = BaseExchange.ResolveMethod(instance.GetType(), methodName);
         var paramsLength = method.GetParameters().Count();
+        var args = parameters;
         if (parameters.Count() < paramsLength)
         {
-            var appendedMissingArgs = new object[paramsLength];
+            args = new object[paramsLength];
             for (int i = 0; i < paramsLength; i++)
             {
-                if (i < parameters.Count())
-                {
-                    appendedMissingArgs[i] = parameters[i];
-                }
-                else
-                {
-                    appendedMissingArgs[i] = null;
-                }
+                args[i] = (i < parameters.Count()) ? parameters[i] : null;
             }
-            return method.Invoke(instance, BaseExchange.coerceArgs(method, appendedMissingArgs));
-
         }
-        return method.Invoke(instance, BaseExchange.coerceArgs(method, parameters));
+        return method.Invoke(instance, BaseExchange.coerceArgs(method, args));
     }
 }
