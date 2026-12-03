@@ -607,7 +607,7 @@ impl Hyperliquid {
         m.insert("defaultType".to_string(), Value::Str("prediction".into()));
         m.insert("loadAllOutcomes".to_string(), Value::Bool(true));
         m.insert("sandboxMode".to_string(), Value::Bool(false));
-        m.insert("outcomeQuoteCurrency".to_string(), Value::Str("USDH".into()));
+        m.insert("outcomeQuoteCurrency".to_string(), Value::Str("USDC".into()));
         m.insert("defaultSlippage".to_string(), Value::Float(0.05));
         m.insert("zeroAddress".to_string(), Value::Str("0x0000000000000000000000000000000000000000".into()));
         m.insert("builderFee".to_string(), Value::Bool(true));
@@ -1092,13 +1092,14 @@ impl Hyperliquid {
     let m = indexmap::IndexMap::new();
     m
 })]), Value::Str("name".into()), &[Value::Str("NO".into())]).as_str().unwrap_or("NO").to_string();
-        let quoteCurrency: String = self.safe_string_k(&self.options, "outcomeQuoteCurrency", &[Value::Str("USDH".into())]).as_str().unwrap_or("USDH").to_string();
-        let szDecimals: i64 = 4; // outcomes use 4 decimal places
+        let quoteCurrency: Option<String> = self.safe_string_k_opt(&outcomeInfo, "quoteToken", &[&self.safe_string_k(&self.options, "outcomeQuoteCurrency", &[Value::Str("USDC".into())])]);
+        let szDecimals: String = "4".to_string(); // outcomes use 4 decimal places
         let active: bool = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         let outcomePrecision: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
-                m.insert("amount".to_string(), self.parse_number(self.parse_precision(&[Value::from(self.number_to_string(Value::from(szDecimals)))]), &[]));
-                m.insert("price".to_string(), Value::Float(0.0001));
+                m.insert("amount".to_string(), self.parse_number(self.parse_precision(&[Value::from(szDecimals)]), &[]));
+                m.insert("price".to_string(), self.parse_number(Value::Str("0.00001".into()), &[]));
             m
         });
         let outcomes: crate::value::List = std::sync::Arc::new(vec![Value::Map({
@@ -1153,10 +1154,10 @@ impl Hyperliquid {
         m.insert("id".to_string(), outcomeKey.clone());
         m.insert("market".to_string(), parentSymbol.clone());
         m.insert("base".to_string(), self.safe_string(Value::Array(if let Some(__s) = parentSymbol.as_str() { __s.split("/").map(Value::from).collect() } else { Vec::new() }), Value::Int(0), &[]));
-        m.insert("quote".to_string(), Value::from(quoteCurrency.as_str()));
+        m.insert("quote".to_string(), Value::from(quoteCurrency.as_deref()));
         m.insert("settle".to_string(), Value::Null);
         m.insert("baseId".to_string(), outcomeKey);
-        m.insert("quoteId".to_string(), Value::from(quoteCurrency.as_str()));
+        m.insert("quoteId".to_string(), Value::from(quoteCurrency.as_deref()));
         m.insert("settleId".to_string(), Value::Null);
         m.insert("type".to_string(), Value::Str("prediction".into()));
         m.insert("marketType".to_string(), Value::Str("binary".into()));
@@ -1198,8 +1199,8 @@ impl Hyperliquid {
 }));
         m.insert("price".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("min".to_string(), Value::Float(0.0001));
-        m.insert("max".to_string(), Value::Float(0.9999));
+        m.insert("min".to_string(), self.parse_number(Value::Str("0.00001".into()), &[]));
+        m.insert("max".to_string(), self.parse_number(Value::Str("0.99999".into()), &[]));
     m
 }));
         m.insert("cost".to_string(), Value::Map({
@@ -2796,7 +2797,6 @@ impl Hyperliquid {
 }
 
     pub fn amount_to_precision(&self, mut outcome: Value, amount: impl crate::value::ScalarArg) -> Option<String> {
-        let amount: Value = crate::value::ScalarArg::scalar(&amount).to_value();
         let mut market: crate::types::Market = (match self.market(outcome.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let prec: Option<f64> = self.safe_number(self.safe_dict_k(&market, "precision", &[Value::Map({
     let m = indexmap::IndexMap::new();
@@ -2810,24 +2810,23 @@ impl Hyperliquid {
         if prec > Some(0.0) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(amount, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&amount, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
 }
 
     pub fn price_to_precision(&self, mut outcome: Value, price: impl crate::value::ScalarArg) -> Option<String> {
-        let price: Value = Value::from(crate::value::ScalarArg::scalar(&price));
         let mut market: crate::types::Market = (match self.market(outcome.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let prec: Option<f64> = self.safe_number(self.safe_dict_k(&market, "precision", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
-})]), Value::Str("price".into()), &[Value::Float(0.0001)]).as_f64();
-        let mut decimals: i64 = 4;
+})]), Value::Str("price".into()), &[Value::Float(0.00001)]).as_f64();
+        let mut decimals: i64 = 5;
         if (prec.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " priceToPrecision() missing prec")));
         }
         if prec > Some(0.0) {
             decimals = self.precision_from_string(Value::from(self.number_to_string(Value::from(prec))));
         }
-        return self.decimal_to_precision(price, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&price, Value::Int(1), Value::from(decimals), &[Value::Int(2), self.paddingMode.clone()]).as_str().map(str::to_owned);
 }
 
     pub fn hash_message(&self, mut message: Value) -> Option<String> {

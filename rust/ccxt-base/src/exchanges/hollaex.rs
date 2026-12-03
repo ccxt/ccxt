@@ -499,6 +499,28 @@ impl crate::exchange::DerivedExchange for Hollaex {
 
     None
 }
+    fn parse_conversion(&self, conversion: impl Into<crate::Value>, fromCurrency: Option<&crate::types::Currency>, toCurrency: Option<&crate::types::Currency>) -> Value {
+        let conversion: Value = conversion.into();
+        let timestamp: Option<i64> = self.parse8601(self.safe_string_k(&conversion, "expiry", &[]));
+        let fromCoin: Option<String> = self.safe_string_k_opt(&conversion, "spending_currency", &[]);
+        let toCoin: Option<String> = self.safe_string_k_opt(&conversion, "receiving_currency", &[]);
+        return Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("info".to_string(), conversion.clone());
+        m.insert("timestamp".to_string(), Value::from(timestamp));
+        m.insert("datetime".to_string(), self.iso8601(timestamp));
+        m.insert("id".to_string(), Value::Null);
+        m.insert("fromCurrency".to_string(), self.safe_currency_code(fromCoin.as_deref(), fromCurrency).map(Value::from).unwrap_or(Value::Null));
+        m.insert("fromAmount".to_string(), self.safe_number_k(&conversion, "spending_amount", &[]));
+        m.insert("toCurrency".to_string(), self.safe_currency_code(toCoin.as_deref(), toCurrency).map(Value::from).unwrap_or(Value::Null));
+        m.insert("toAmount".to_string(), self.safe_number_k(conversion, "receiving_amount", &[]));
+        m.insert("price".to_string(), Value::Null);
+        m.insert("fee".to_string(), Value::Null);
+    m
+});
+
+    Value::Null
+}
     fn parse_deposit_withdraw_fee(&self, fee: impl Into<crate::Value>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> {
         let fee: Value = fee.into();
         //
@@ -670,6 +692,7 @@ impl crate::exchange_generated::ExchangeBase for Hollaex {
                     args.get(3).and_then(crate::Value::as_f64).unwrap_or_default(), args.get(4).and_then(crate::Value::as_f64), args.get(5).cloned().unwrap_or_default()).await),
                 "fetch_balance" => crate::types::IntoRaw::into_raw(self.fetch_balance(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_closed_orders" => crate::types::IntoRaw::into_raw(self.fetch_closed_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
+                "fetch_convert_quote" => crate::types::IntoRaw::into_raw(self.fetch_convert_quote(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_f64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_currencies" => crate::types::IntoRaw::into_raw(self.fetch_currencies(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_deposit_addresses" => crate::types::IntoRaw::into_raw(self.fetch_deposit_addresses(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_deposit_withdraw_fees" => crate::types::IntoRaw::into_raw(self.fetch_deposit_withdraw_fees(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
@@ -683,6 +706,7 @@ impl crate::exchange_generated::ExchangeBase for Hollaex {
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_books" => crate::types::IntoRaw::into_raw(self.fetch_order_books(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_orders" => crate::types::IntoRaw::into_raw(self.fetch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
+                "fetch_status" => crate::types::IntoRaw::into_raw(self.fetch_status(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_ticker" => crate::types::IntoRaw::into_raw(self.fetch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_tickers" => crate::types::IntoRaw::into_raw(self.fetch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_trades" => crate::types::IntoRaw::into_raw(self.fetch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -692,6 +716,7 @@ impl crate::exchange_generated::ExchangeBase for Hollaex {
                 "handle_errors" => self.handle_errors(args.get(0).and_then(crate::Value::as_i64).unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(3).and_then(crate::Value::as_text).as_deref().unwrap_or_default(),
                     args.get(4).and_then(crate::Value::as_map).unwrap_or(&Default::default()), args.get(5).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(6).cloned().unwrap_or(crate::Value::Null), args.get(7).and_then(crate::Value::as_map), args.get(8).and_then(crate::Value::as_text).as_deref()).map_or(crate::Value::Null, crate::Value::Bool),
                 "parse_balance" => Value::Dict(self.parse_balance(args.get(0).cloned().unwrap_or(crate::Value::Null))),
+                "parse_conversion" => self.parse_conversion(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(2).cloned().unwrap_or_default()).as_ref()),
                 "parse_currency" => Value::Dict(self.parse_currency(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_deposit_address" => Value::Dict(self.parse_deposit_address(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_deposit_withdraw_fee" => Value::Dict(self.parse_deposit_withdraw_fee(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Currency> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -754,6 +779,7 @@ impl Hollaex {
         m.insert("fetchBorrowRateHistories".to_string(), Value::Bool(false));
         m.insert("fetchBorrowRateHistory".to_string(), Value::Bool(false));
         m.insert("fetchClosedOrders".to_string(), Value::Bool(true));
+        m.insert("fetchConvertQuote".to_string(), Value::Bool(true));
         m.insert("fetchCrossBorrowRate".to_string(), Value::Bool(false));
         m.insert("fetchCrossBorrowRates".to_string(), Value::Bool(false));
         m.insert("fetchCurrencies".to_string(), Value::Bool(true));
@@ -787,6 +813,7 @@ impl Hollaex {
         m.insert("fetchPositions".to_string(), Value::Bool(false));
         m.insert("fetchPositionsRisk".to_string(), Value::Bool(false));
         m.insert("fetchPremiumIndexOHLCV".to_string(), Value::Bool(false));
+        m.insert("fetchStatus".to_string(), Value::Bool(true));
         m.insert("fetchTicker".to_string(), Value::Bool(true));
         m.insert("fetchTickers".to_string(), Value::Bool(true));
         m.insert("fetchTrades".to_string(), Value::Bool(true));
@@ -1193,6 +1220,38 @@ impl Hollaex {
     m
 })]);
 }
+
+/*
+ * @method
+ * @name hollaex#fetchStatus
+ * @description the latest known information on the availability of the exchange API
+ * @see https://apidocs.hollaex.com/#health
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+ */
+    pub async fn fetch_status(&mut self, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Status> {
+        let __args: Vec<Value> = vec![params.into().into_value()];
+        let mut __it = __args.into_iter();
+        let __optional_args: Vec<Value> = __it.collect();
+        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
+        let optional_args: &[Value] = &__optional_args;
+        let params = get_arg(optional_args, 0, Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}));
+        let response: crate::value::Dict = self.public_get_health(&[&params]).await.unwrap_or_default();
+        return Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("status".to_string(), Value::Str("ok".into()));
+        m.insert("updated".to_string(), Value::Null);
+        m.insert("eta".to_string(), Value::Null);
+        m.insert("url".to_string(), Value::Null);
+        m.insert("info".to_string(), Value::Dict(response));
+    m
+});
+        Value::Null
+        }).await?))
+    }
 
 /*
  * @method
@@ -1839,6 +1898,47 @@ impl Hollaex {
 
 /*
  * @method
+ * @name hollaex#fetchConvertQuote
+ * @description fetch a quote for converting from one currency to another
+ * @see https://apidocs.hollaex.com/#convert-quote
+ * @param {string} fromCode the currency that you want to sell and convert from
+ * @param {string} toCode the currency that you want to buy and convert into
+ * @param {float} [amount] how much you want to trade in units of the from currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+ * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+ */
+    pub async fn fetch_convert_quote(&mut self, fromCode: &str, toCode: &str, amount: Option<f64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::Conversion> {
+        let __args: Vec<Value> = vec![Value::from(fromCode), Value::from(toCode), Value::from(amount), params.into().into_value()];
+        let mut __it = __args.into_iter();
+        let fromCode = __it.next().unwrap_or_default();
+        let toCode = __it.next().unwrap_or_default();
+        let __optional_args: Vec<Value> = __it.collect();
+        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
+        let optional_args: &[Value] = &__optional_args;
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
+        let fromCurrency: crate::types::Currency = self.currency(fromCode.as_str());
+        let toCurrency: crate::types::Currency = self.currency(toCode.as_str());
+        let mut request: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("spending_currency".to_string(), crate::value::KeyRead::key_read(&&fromCurrency, "id"));
+                m.insert("receiving_currency".to_string(), crate::value::KeyRead::key_read(&&toCurrency, "id"));
+            m
+        });
+        if (amount.is_some()) {
+            request.insert("spending_amount".into(), Value::from(self.number_to_string(amount)));
+        }
+        let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.public_get_quick_trade(&[&__ws_arg_5]).await.unwrap_or_default();
+        return <Self as crate::exchange::DerivedExchange>::parse_conversion(self, &response, Some(&fromCurrency), Some(&toCurrency));
+        Value::Null
+        }).await?))
+    }
+
+
+/*
+ * @method
  * @name hollaex#fetchBalance
  * @description query for balance and get the amount of funds available for trading or funds locked in orders
  * @see https://apidocs.hollaex.com/#get-balance
@@ -1891,8 +1991,8 @@ impl Hollaex {
                 m.insert("order_id".to_string(), id);
             m
         });
-        let __ws_arg_5 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_order(&[&__ws_arg_5]).await.unwrap_or_default();
+        let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_order(&[&__ws_arg_6]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), None).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -1924,8 +2024,8 @@ impl Hollaex {
                 m.insert("open".to_string(), Value::Bool(true));
             m
         });
-        let __ws_arg_6 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_orders(symbol.as_str(), since, limit, __ws_arg_6).await);
+        let __ws_arg_7 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_orders(symbol.as_str(), since, limit, __ws_arg_7).await);
         Value::Null
         }).await?))
     }
@@ -1956,8 +2056,8 @@ impl Hollaex {
                 m.insert("open".to_string(), Value::Bool(false));
             m
         });
-        let __ws_arg_7 = self.extend(Value::Map(request), &[&params]);
-        return crate::types::IntoRaw::into_raw(self.fetch_orders(symbol.as_str(), since, limit, __ws_arg_7).await);
+        let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
+        return crate::types::IntoRaw::into_raw(self.fetch_orders(symbol.as_str(), since, limit, __ws_arg_8).await);
         Value::Null
         }).await?))
     }
@@ -1989,8 +2089,8 @@ impl Hollaex {
                 m.insert("order_id".to_string(), id.clone());
             m
         });
-        let __ws_arg_8 = self.extend(Value::Map(request), &[&params]);
-        let response: Option<crate::value::Dict> = self.private_get_order(&[&__ws_arg_8]).await;
+        let __ws_arg_9 = self.extend(Value::Map(request), &[&params]);
+        let response: Option<crate::value::Dict> = self.private_get_order(&[&__ws_arg_9]).await;
         //             {
         //                 "id": "string",
         //                 "side": "sell",
@@ -2016,11 +2116,11 @@ impl Hollaex {
         if (response.is_none()) {
             panic!("{}", crate::exchange_errors::order_not_found(format!("{}{}", Value::Str(format!("{}{}", self.id, " fetchOrder() could not find order id ").into()), id)));
         }
-        let __ws_arg_9 = self.extend(Value::Map({
+        let __ws_arg_10 = self.extend(Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }), &[&response]);
-        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_9).as_ref(), None);
+        return <Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_10).as_ref(), None);
         None
         }).await?))
     }
@@ -2064,8 +2164,8 @@ impl Hollaex {
         if (limit.is_some()) {
             request.insert("limit".into(), Value::from(limit)); // default 50, max 100
         }
-        let __ws_arg_10 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.call_method_t("private_get_orders", &[&__ws_arg_10]).await;
+        let __ws_arg_11 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.call_method_t("private_get_orders", &[&__ws_arg_11]).await;
         //
         //     {
         //         "count": 1,
@@ -2174,8 +2274,8 @@ impl Hollaex {
 }));
         }
         let paramsOmitted: crate::value::Dict = self.omit_t(params, &["postOnly", "timeInForce", "stopPrice", "triggerPrice", "stop"], &[]);
-        let __ws_arg_11 = self.extend(Value::Map(request), &[&paramsOmitted]);
-        let response: crate::value::Dict = self.private_post_order(&[&__ws_arg_11]).await.unwrap_or_default();
+        let __ws_arg_12 = self.extend(Value::Map(request), &[&paramsOmitted]);
+        let response: crate::value::Dict = self.private_post_order(&[&__ws_arg_12]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), Some(&market));
         None
         }).await?))
@@ -2208,8 +2308,8 @@ impl Hollaex {
                 m.insert("order_id".to_string(), id);
             m
         });
-        let __ws_arg_12 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_delete_order(&[&__ws_arg_12]).await.unwrap_or_default();
+        let __ws_arg_13 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_delete_order(&[&__ws_arg_13]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_order(self, Some(&response), None);
         None
         }).await?))
@@ -2245,8 +2345,8 @@ impl Hollaex {
         let mut market: Option<crate::types::Market> = None;
         market = Some(match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         request.insert("symbol".into(), crate::value::KeyRead::key_read(&&market, "id"));
-        let __ws_arg_13 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::List = self.private_delete_order_all(&[&__ws_arg_13]).await.unwrap_or_default();
+        let __ws_arg_14 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::List = self.private_delete_order_all(&[&__ws_arg_14]).await.unwrap_or_default();
         return Value::Arr(self.parse_orders(&response, market.as_ref(), &[]));
         Value::Null
         }).await?))
@@ -2291,8 +2391,8 @@ impl Hollaex {
         if (since.is_some()) {
             request.insert("start_date".into(), self.iso8601(&Value::from(since)));
         }
-        let __ws_arg_14 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_user_trades(&[&__ws_arg_14]).await.unwrap_or_default();
+        let __ws_arg_15 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_user_trades(&[&__ws_arg_15]).await.unwrap_or_default();
         //
         //     {
         //         "count": 1,
@@ -2432,8 +2532,8 @@ impl Hollaex {
         if (since.is_some()) {
             request.insert("start_date".into(), self.iso8601(&Value::from(since)));
         }
-        let __ws_arg_15 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_user_deposits(&[&__ws_arg_15]).await.unwrap_or_default();
+        let __ws_arg_16 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_user_deposits(&[&__ws_arg_16]).await.unwrap_or_default();
         //
         //     {
         //         "count": 1,
@@ -2495,8 +2595,8 @@ impl Hollaex {
             currency = Some(self.currency(code.as_str()));
             request.insert("currency".into(), crate::value::KeyRead::key_read(&&currency, "id"));
         }
-        let __ws_arg_16 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_user_withdrawals(&[&__ws_arg_16]).await.unwrap_or_default();
+        let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_user_withdrawals(&[&__ws_arg_17]).await.unwrap_or_default();
         //
         //     {
         //         "count": 1,
@@ -2566,8 +2666,8 @@ impl Hollaex {
         if (since.is_some()) {
             request.insert("start_date".into(), self.iso8601(&Value::from(since)));
         }
-        let __ws_arg_17 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_user_withdrawals(&[&__ws_arg_17]).await.unwrap_or_default();
+        let __ws_arg_18 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_user_withdrawals(&[&__ws_arg_18]).await.unwrap_or_default();
         //
         //     {
         //         "count": 1,
@@ -2647,8 +2747,8 @@ impl Hollaex {
                 m.insert("network".to_string(), self.network_code_to_id(network.as_deref(), code.as_text().as_deref()));
             m
         });
-        let __ws_arg_18 = self.extend(Value::Map(request), &[self.omit(&paramsWithdrawTag, Value::Str("network".into()), &[])]);
-        let response: crate::value::Dict = self.private_post_user_withdrawal(&[&__ws_arg_18]).await.unwrap_or_default();
+        let __ws_arg_19 = self.extend(Value::Map(request), &[self.omit(&paramsWithdrawTag, Value::Str("network".into()), &[])]);
+        let response: crate::value::Dict = self.private_post_user_withdrawal(&[&__ws_arg_19]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))

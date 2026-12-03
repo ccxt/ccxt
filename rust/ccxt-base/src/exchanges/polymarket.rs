@@ -3937,8 +3937,7 @@ impl Polymarket {
 }
 
     pub fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {
-        let price: Value = Value::from(crate::value::ScalarArg::scalar(&price));
-        let priceString: Option<String> = self.number_to_string(price);
+        let priceString: Option<String> = self.number_to_string(&price);
         if (priceString.is_none()) {
             return None;
         }
@@ -3960,8 +3959,7 @@ impl Polymarket {
 }
 
     pub fn amount_to_precision(&self, symbol: Option<&str>, amount: impl crate::value::ScalarArg) -> Option<String> {
-        let amount: Value = crate::value::ScalarArg::scalar(&amount).to_value();
-        let amountString: Option<String> = self.number_to_string(amount);
+        let amountString: Option<String> = self.number_to_string(&amount);
         if (amountString.is_none()) {
             return None;
         }

@@ -2957,7 +2957,7 @@ impl Sxbet {
             while { if !__for_first_30 { i += 1; } __for_first_30 = false; i < outcomesLength } {
             let outcomeObj: Option<crate::types::Market> = self.outcome((outcomesList.get(i as usize).cloned().unwrap_or(Value::Null)).as_str());
             let marketHash: String = self.safe_string_k(crate::value::KeyRead::key_read(&&outcomeObj, "info"), "marketHash", &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
-            let raw: Option<crate::value::Dict> = (if let Some(__d) = rowsByHash.as_map() { __d.get(marketHash.as_str()).and_then(Value::as_dict) } else { None });
+            let raw: Option<crate::value::Dict> = (if let Some(__d) = rowsByHash.as_map() { if let Some(Value::Dict(__m)) = __d.get(marketHash.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             if (raw.is_none()) {
                 continue;
             }

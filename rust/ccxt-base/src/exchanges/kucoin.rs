@@ -11415,7 +11415,7 @@ impl Kucoin {
             //
             let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             let dataList: crate::value::List = self.safe_list_k_t(&data, "list");
-            entry = dataList.get(0).and_then(Value::as_dict);
+            entry = (if let Some(Value::Dict(__m)) = dataList.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         }  else if (market).spot {
             request.insert("symbols".into(), Value::from((market).id.as_deref()));
             let __ws_arg_101 = self.extend(Value::Map(request), &[&paramsUta]);
@@ -11433,7 +11433,7 @@ impl Kucoin {
             //     }
             //
             let data: crate::value::List = self.safe_list_k_t(&response, "data");
-            entry = data.get(0).and_then(Value::as_dict);
+            entry = (if let Some(Value::Dict(__m)) = data.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         }  else {
             request.insert("symbol".into(), Value::from((market).id.as_deref()));
             let __ws_arg_102 = self.extend(Value::Map(request), &[&paramsUta]);

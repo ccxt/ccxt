@@ -1704,7 +1704,7 @@ impl Lbank {
                                 let mut j: i64 = 0;
                 let mut __for_first_0: bool = true;
                 while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (chains.len() as i64) } {
-                let mut networkEntry: Option<crate::value::Dict> = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).and_then(Value::as_dict);
+                let mut networkEntry: Option<crate::value::Dict> = (if let Value::Arr(__l) = &chains { if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 let mut networkId: Option<String> = self.safe_string_k_opt(&networkEntry, "chain", &[]);
                 if (networkId.is_none()) {
                     networkId = self.safe_string_k_opt(&networkEntry, "assetCode", &[]); // use type as fallback if networkId is not present

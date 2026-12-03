@@ -1608,9 +1608,8 @@ impl Bithumb {
 }
 
     pub fn amount_to_precision(&self, symbol: Option<&str>, amount: impl crate::value::ScalarArg) -> Option<String> {
-        let amount: Value = crate::value::ScalarArg::scalar(&amount).to_value();
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        return self.decimal_to_precision(amount, Value::Int(crate::runtime::TRUNCATE), self.safe_integer_k(crate::value::KeyRead::key_read(&&market, "precision"), "amount", &[]), &[Value::Int(crate::runtime::DECIMAL_PLACES)]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), self.safe_integer_k(crate::value::KeyRead::key_read(&&market, "precision"), "amount", &[]), &[Value::Int(crate::runtime::DECIMAL_PLACES)]).as_str().map(str::to_owned);
 }
 
     pub fn get_gen2_market_id(&self, market: Option<&crate::types::Market>) -> Option<String> {
@@ -2237,14 +2236,14 @@ impl Bithumb {
                 let mut __for_first_11: bool = true;
                 while { if !__for_first_11 { i += 1; } __for_first_11 = false; i < responsesLength } {
                 let mut response: Value = self.safe_value(&responses, Value::Int(i), &[]);
-                if matches!(&response, Value::Dict(_)) && (self.safe_value_k(&response, "data", &[]) != Value::Null) {
+                if (matches!(&response, Value::Dict(_))) && (self.safe_value_k(&response, "data", &[]) != Value::Null) {
                     response = self.safe_value_k(&response, "data", &[]);
                 }
                 let expectedMarketId: Option<String> = self.safe_string_opt(&singleMarketIds, Value::Int(i), &[]);
                 let mut tickers: crate::value::List = std::sync::Arc::new(Vec::new());
                 if let Value::Arr(__a) = response {
                     tickers = __a;
-                }  else if matches!(&response, Value::Dict(_)) {
+                }  else if (matches!(&response, Value::Dict(_))) {
                     if (self.safe_string_k(&response, "market", &[]) != Value::Null) || (self.safe_string_k(&response, "trade_date", &[]) != Value::Null) || (self.safe_string_k(&response, "trade_timestamp", &[]) != Value::Null) {
                         tickers = std::sync::Arc::new(vec![response]);
                     }  else {

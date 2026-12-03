@@ -3313,7 +3313,7 @@ impl Ndax {
         //     }
         //
         let templateTypes: crate::value::List = self.safe_list_k_t(&withdrawTemplateTypesResponse, "TemplateTypes");
-        let firstTemplateType: Option<crate::value::Dict> = templateTypes.get(0).and_then(Value::as_dict);
+        let firstTemplateType: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = templateTypes.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (firstTemplateType.is_none()) {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " withdraw() could not find a withdraw template type for ").into()), crate::value::KeyRead::key_read(&&currency, "code"))));
         }

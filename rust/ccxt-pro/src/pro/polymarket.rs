@@ -1559,8 +1559,8 @@ impl Polymarket {
                     }
                 }
             }
-            crate::set_value(&mut client, &Value::Str("lastPong".into()), (match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n),
-                Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Int(self.milliseconds()) } }, _ => Value::Int(self.milliseconds()) }));
+            client.set_last_pong((match message.get("ts") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64),
+                _ => Value::Int(self.milliseconds()) } }, _ => Value::Int(self.milliseconds()) }));
             return;
         }
         if (id.is_none()) {

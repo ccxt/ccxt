@@ -47,10 +47,14 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         if success && (response != Value::Null) {
             let assertionMessage: String = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " ").into()), method).into()), " ").into()), symbol).into()),
                 " ").into()), chosenTimeframeKey).into()), " | ").into()), exchange.json(response.clone()));
-            assert!(crate::test_helpers::is_true(&(exchange.is_dictionary(response.clone()))));
+            assert!(crate::test_helpers::is_true(&((matches!(&response, Value::Dict(_))))));
             assert!(crate::test_helpers::is_true(&((in_op(&response, &symbol)))));
-            let symbolObj: Value = get_value(&response, &symbol);
-            assert!(crate::test_helpers::is_true(&(exchange.is_dictionary(symbolObj.clone()))));
+            let symbolObjRaw: Value = get_value(&response, &symbol);
+            assert!(crate::test_helpers::is_true(&((matches!(&symbolObjRaw, Value::Dict(_))))));
+            let symbolObj: Value = exchange.extend(symbolObjRaw, &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
             assert!(crate::test_helpers::is_true(&((in_op(&symbolObj, &chosenTimeframeKey)))));
             let ohlcvs: Value = get_value(&symbolObj, &chosenTimeframeKey);
             assert!(crate::test_helpers::is_true(&((matches!(&ohlcvs, Value::Arr(_))))));

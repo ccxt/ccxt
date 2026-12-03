@@ -548,7 +548,7 @@ pub trait ExchangeBase:
          * @returns {object | undefined}
          */
         let value: Value = self.safe_value_n(&dictionaryOrList, keys, &[defaultValue.clone()]);
-        if matches!(&value, Value::Dict(_)) {
+        if (matches!(&value, Value::Dict(_))) {
             return if let Value::Dict(__m) = value { Some(__m) } else { None }
         }
         return if let Value::Dict(__m) = defaultValue { Some(__m) } else { None }
@@ -564,7 +564,7 @@ pub trait ExchangeBase:
          * @returns {object | undefined}
          */
         let value: Value = self.safe_value(&dictionaryOrList, key, &[defaultValue.clone()]);
-        if matches!(&value, Value::Dict(_)) {
+        if (matches!(&value, Value::Dict(_))) {
             return value;
         }
         return defaultValue;
@@ -581,11 +581,11 @@ pub trait ExchangeBase:
          * @returns {object | undefined}
          */
         let value: Value = self.safe_value(&dictionaryOrList, key1, &[]);
-        if matches!(&value, Value::Dict(_)) {
+        if (matches!(&value, Value::Dict(_))) {
             return value;
         }
         let value2: Value = self.safe_value(&dictionaryOrList, key2, &[]);
-        if matches!(&value2, Value::Dict(_)) {
+        if (matches!(&value2, Value::Dict(_))) {
             return value2;
         }
         return defaultValue;
@@ -2598,7 +2598,7 @@ pub trait ExchangeBase:
         if !(matches!((&methodDict, parentKey.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
             return defaultValue;
         }
-        let mut dictionary: Option<crate::value::Dict> = (if let Some(__d) = methodDict.as_map() { __d.get(parentKey.as_deref().unwrap_or("null")).and_then(Value::as_dict) } else { None });
+        let mut dictionary: Option<crate::value::Dict> = (if let Some(__d) = methodDict.as_map() { if let Some(Value::Dict(__m)) = __d.get(parentKey.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         if (dictionary.is_none()) {
             return (if let (Some(__m), Some(__k)) = (methodDict.as_map(), parentKey.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
         }
@@ -3222,7 +3222,7 @@ pub trait ExchangeBase:
             // we parse trades as strings here!
             // i don't think this is needed anymore
             // (this as any).number = String;
-            let mut firstTrade: Option<crate::value::Dict> = (if let Some(Value::Arr(__l)) = orderDict.get("trades") { __l.get(0).and_then(Value::as_dict) } else { None });
+            let mut firstTrade: Option<crate::value::Dict> = (if let Some(Value::Arr(__l)) = orderDict.get("trades") { if let Some(Value::Dict(__m)) = __l.get(0) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             // parse trades if they haven't already been parsed
             let tradesAreParsed: bool = (firstTrade.is_some()) && (matches!(firstTrade.as_deref(), Some(__d) if __d.contains_key("info"))) && (matches!(firstTrade.as_deref(), Some(__d) if __d.contains_key("id")));
             if !tradesAreParsed {
@@ -5586,7 +5586,7 @@ pub trait ExchangeBase:
         if (code == Value::Null) {
             return code;
         }
-        let currencyById: Option<crate::value::Dict> = self.currencies.get(code.as_str().unwrap_or("null")).and_then(Value::as_dict);
+        let currencyById: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = self.currencies.get(code.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (currencyById.is_some()) {
             return crate::value::KeyRead::key_read(&&currencyById, "id");
         }
@@ -7766,17 +7766,15 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     fn cost_to_precision(&self, symbol: Option<&str>, cost: impl crate::value::ScalarArg) -> Option<String> {
-        let cost: Value = crate::value::ScalarArg::scalar(&cost).to_value();
-        if (cost == Value::Null) {
+        if (matches!(crate::value::ScalarArg::scalar(&cost), crate::value::ScalarRef::Null)) {
             return None;
         }
         let mut market: crate::types::Market = (match <Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        return self.decimal_to_precision(cost, Value::Int(crate::runtime::TRUNCATE), self.safe_string2(crate::value::KeyRead::key_read(&&market, "precision"), Value::Str("cost".into()), Value::Str("price".into()), &[]), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_string2(crate::value::KeyRead::key_read(&&market, "precision"), Value::Str("cost".into()), Value::Str("price".into()), &[]), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
 }
 
     fn price_to_precision(&self, symbol: Option<&str>, price: impl crate::value::ScalarArg) -> Option<String> {
-        let price: Value = Value::from(crate::value::ScalarArg::scalar(&price));
-        if (price == Value::Null) {
+        if (matches!(crate::value::ScalarArg::scalar(&price), crate::value::ScalarRef::Null)) {
             return None;
         }
         let mut market: crate::types::Market = (match <Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -7785,7 +7783,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let result: Option<String> = self.decimal_to_precision(price, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        let result: Option<String> = self.decimal_to_precision(&price, Value::Int(crate::runtime::ROUND), precision.get("price").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let pricePrecision: Option<String> = self.number_to_string(precision.get("price").cloned().unwrap_or(Value::Null));
             if (pricePrecision.is_none()) {
@@ -7797,8 +7795,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     fn amount_to_precision(&self, symbol: Option<&str>, amount: impl crate::value::ScalarArg) -> Option<String> {
-        let amount: Value = crate::value::ScalarArg::scalar(&amount).to_value();
-        if (amount == Value::Null) {
+        if (matches!(crate::value::ScalarArg::scalar(&amount), crate::value::ScalarRef::Null)) {
             return None;
         }
         let mut market: crate::types::Market = (match <Self as crate::exchange_generated::ExchangeBase>::market(self, symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
@@ -7807,7 +7804,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             let m = indexmap::IndexMap::new();
             m
         })]).as_map().cloned().unwrap_or_default();
-        let result: Option<String> = self.decimal_to_precision(amount, Value::Int(crate::runtime::TRUNCATE), precision.get("amount").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
+        let result: Option<String> = self.decimal_to_precision(&amount, Value::Int(crate::runtime::TRUNCATE), precision.get("amount").cloned().unwrap_or(Value::Null), &[self.precisionMode.clone(), self.paddingMode.clone()]).as_str().map(str::to_owned);
         if (result.as_deref() == Some("0")) {
             let amountPrecision: Option<String> = self.number_to_string(precision.get("amount").cloned().unwrap_or(Value::Null));
             if (amountPrecision.is_none()) {
@@ -9661,7 +9658,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 } }
 
     fn sort_cursor_paginated_result(&self, mut result: Value) -> Value {
-        let mut first: Option<crate::value::Dict> = result.as_array().map(Vec::as_slice).unwrap_or_default().get(0).and_then(Value::as_dict);
+        let mut first: Option<crate::value::Dict> = (if let Value::Arr(__l) = &result { if let Some(Value::Dict(__m)) = __l.get(0) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         if (first.is_some()) {
             if (matches!(first.as_deref(), Some(__d) if __d.contains_key("timestamp"))) {
                 return self.sort_by(&result, Value::Str("timestamp".into()), &[Value::Bool(true)]);
@@ -13826,7 +13823,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "un_watch_mark_prices" => crate::types::IntoRaw::into_raw(self.un_watch_mark_prices(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
             "un_watch_my_trades" => crate::types::IntoRaw::into_raw(self.un_watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
             "un_watch_ohlcv" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-            "un_watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec_vec(), args.get(1).cloned().unwrap_or_default()).await),
+            "un_watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.un_watch_ohlcv_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(|r| r.as_array().into_iter().flatten().map(ToString::to_string).collect()).collect(), args.get(1).cloned().unwrap_or_default()).await),
             "un_watch_order_book" => crate::types::IntoRaw::into_raw(self.un_watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
             "un_watch_order_book_for_symbols" => crate::types::IntoRaw::into_raw(self.un_watch_order_book_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).cloned().unwrap_or_default()).await),
             "un_watch_orders" => crate::types::IntoRaw::into_raw(self.un_watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or_default()).await),
@@ -13850,7 +13847,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "watch_my_trades" => crate::types::IntoRaw::into_raw(self.watch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "watch_my_trades_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_my_trades_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "watch_ohlcv" => crate::types::IntoRaw::into_raw(self.watch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
-            "watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_ohlcv_for_symbols(args.get(0).cloned().unwrap_or_default().to_str_vec_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
+            "watch_ohlcv_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_ohlcv_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(|r| r.as_array().into_iter().flatten().map(ToString::to_string).collect()).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
             "watch_order_book" => crate::types::IntoRaw::into_raw(self.watch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
             "watch_order_book_for_symbols" => crate::types::IntoRaw::into_raw(self.watch_order_book_for_symbols(args.get(0).and_then(crate::Value::as_array).into_iter().flatten().map(crate::Value::to_string).collect(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
             "watch_orders" => crate::types::IntoRaw::into_raw(self.watch_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),

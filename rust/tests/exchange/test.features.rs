@@ -19,7 +19,7 @@ pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> 
         while { if !__for_first_1 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_1 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(keys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
         crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), keys.clone(), i.clone(), marketTypes.clone()]);
         let marketType: Value = keys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
-        let value: Value = features.as_map().and_then(|__m| marketType.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
+        let value: Value = exchange.safe_dict(&features, marketType.clone(), &[]);
         // assert!(crate::test_helpers::is_true(&(value !== undefined)));
         if (value == Value::Null) {
             continue;
@@ -34,7 +34,7 @@ pub async fn testFeatures(mut exchange: Value, mut skippedProperties: Value) -> 
                 while { if !__for_first_0 { if let Value::Int(n) = &mut j { *n += 1; } } __for_first_0 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(subKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
                 let subKey: Value = subKeys.as_array().and_then(|__arr| match &j { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null);
                 crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), Value::Str("features".into()), subKeys.clone(), j.clone(), subTypes.clone()]);
-                let subValue: Value = value.as_map().and_then(|__m| subKey.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
+                let subValue: Value = exchange.safe_dict(&value, subKey, &[]);
                 // sometimes it might not be available for exchange, eg. future>inverse)
                 if (subValue != Value::Null) {
                     testFeaturesInner(exchange.clone(), skippedProperties.clone(), subValue);

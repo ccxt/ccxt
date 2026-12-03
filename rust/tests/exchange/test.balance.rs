@@ -32,9 +32,21 @@ pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method
     crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format]);
     let logText: Value = crate::tests_support::shared::log_template(exchange.clone(), method.clone(), entry.clone());
     //
-    let codesTotal: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null));
-    let codesFree: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null));
-    let codesUsed: Value = object_keys(&entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null));
+    let totalDict: Value = exchange.safe_dict(&entry, Value::Str("total".into()), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let freeDict: Value = exchange.safe_dict(&entry, Value::Str("free".into()), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let usedDict: Value = exchange.safe_dict(&entry, Value::Str("used".into()), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let codesTotal: Value = object_keys(&totalDict);
+    let codesFree: Value = object_keys(&freeDict);
+    let codesUsed: Value = object_keys(&usedDict);
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesTotal.clone(), Value::Str("total".into())]);
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), codesFree.clone(), Value::Str("free".into())]);
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method, codesUsed.clone(), Value::Str("used".into())]);
@@ -50,9 +62,9 @@ pub fn testBalance(mut exchange: Value, mut skippedProperties: Value, mut method
         while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (allCodes.len() as i64) } {
         let code: Value = allCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
         // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert!(crate::test_helpers::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), &code)))));
-        assert!(crate::test_helpers::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), &code)))));
-        assert!(crate::test_helpers::is_true(&((in_op(&entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), &code)))));
+        assert!(crate::test_helpers::is_true(&((in_op(&totalDict, &code)))));
+        assert!(crate::test_helpers::is_true(&((in_op(&freeDict, &code)))));
+        assert!(crate::test_helpers::is_true(&((in_op(&usedDict, &code)))));
         let total: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("total")).cloned().unwrap_or(Value::Null), &code, &[]);
         let free: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("free")).cloned().unwrap_or(Value::Null), &code, &[]);
         let used: Option<String> = exchange.safe_string_opt(entry.as_map().and_then(|__m| __m.get("used")).cloned().unwrap_or(Value::Null), code, &[]);

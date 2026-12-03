@@ -2598,15 +2598,15 @@ if _try_result.is_err() {
             return;
         }
         if (msgType.as_deref() == Some("market.depth.diff")) {
-            self.handle_order_book(client.as_value(), message);
+            self.handle_order_book(client, message);
         }  else if (msgType.as_deref() == Some("market.last.price")) {
-            self.handle_ticker(client.as_value(), message);
+            self.handle_ticker(client, message);
         }  else if (msgType.as_deref() == Some("market.last.trade")) {
-            self.handle_trades(client.as_value(), message);
+            self.handle_trades(client, message);
         }  else if (msgType.as_deref() == Some("trade.order.update")) {
-            self.handle_order(client.as_value(), message);
+            self.handle_order(client, message);
         }  else if (msgType.as_deref() == Some("trade.record.new")) {
-            self.handle_my_trade(client.as_value(), message);
+            self.handle_my_trade(client, message);
         }
 }
 
@@ -2710,7 +2710,7 @@ if _try_result.is_err() {
         CacheStore::put(&mut self.orderbooks, &Value::from(sym), orderbook);
 }
 
-    pub fn handle_order_book(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_book(&self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "marketId": 2764,
@@ -2772,7 +2772,7 @@ if _try_result.is_err() {
         }).await?))
     }
 
-    pub fn handle_ticker(&mut self, mut client: Value, message: &crate::value::Dict) {
+    pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {
@@ -2847,7 +2847,7 @@ if _try_result.is_err() {
         }).await?))
     }
 
-    pub fn handle_trades(&mut self, mut client: Value, message: &crate::value::Dict) {
+    pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {
@@ -2966,7 +2966,7 @@ if _try_result.is_err() {
         return None;
 }
 
-    pub fn handle_order(&mut self, mut client: Value, message: &crate::value::Dict) {
+    pub fn handle_order(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {
@@ -3076,7 +3076,7 @@ if _try_result.is_err() {
         }).await?))
     }
 
-    pub fn handle_my_trade(&mut self, mut client: Value, message: &crate::value::Dict) {
+    pub fn handle_my_trade(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     {

@@ -11,7 +11,7 @@ use super::*;
 pub async fn testLoadMarkets(mut exchange: Value, mut skippedProperties: Value) -> Value {
     let method: Value = Value::Str("loadMarkets".into());
     let markets: Value = crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
-    assert!(crate::test_helpers::is_true(&(exchange.is_dictionary(get_value(&exchange, &Value::Str("markets".into()))))));
+    assert!(crate::test_helpers::is_true(&((matches!(&get_value(&exchange, &Value::Str("markets".into())), Value::Dict(_))))));
     assert!(crate::test_helpers::is_true(&((matches!(&get_value(&exchange, &Value::Str("symbols".into())), Value::Arr(_))))));
     let symbolsLength: i64 = get_value(&exchange, &Value::Str("symbols".into())).len() as i64;
     assert!(crate::test_helpers::is_true(&((get_value(&exchange, &Value::Str("markets".into())) != Value::Null))));

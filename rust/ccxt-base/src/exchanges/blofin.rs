@@ -75,8 +75,10 @@ impl crate::exchange::DerivedExchange for Blofin {
         let last: Option<String> = self.safe_string_k_opt(ticker, "last", &[]);
         let open: Option<String> = self.safe_string_k_opt(ticker, "open24h", &[]);
         let spot: bool = self.safe_bool_k_opt(&marketResolved, "spot", &[Value::Bool(false)]).unwrap_or(false);
+        let linear: bool = self.safe_bool_k_opt(&marketResolved, "linear", &[Value::Bool(false)]).unwrap_or(false);
         let quoteVolume: Option<String> = (if spot { self.safe_string_k_opt(ticker, "volCurrency24h", &[]) } else { None });
-        let baseVolume: Option<String> = self.safe_string_k_opt(ticker, "vol24h", &[]);
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        let baseVolume: Option<String> = (if linear { self.safe_string_k_opt(ticker, "volCurrency24h", &[]) } else { self.safe_string_k_opt(ticker, "vol24h", &[]) });
         let high: Option<String> = self.safe_string_k_opt(ticker, "high24h", &[]);
         let low: Option<String> = self.safe_string_k_opt(ticker, "low24h", &[]);
         return Some(self.safe_ticker(Value::Map({
@@ -992,7 +994,7 @@ impl crate::exchange::DerivedExchange for Blofin {
                         let mut i: i64 = 0;
             let mut __for_first_13: bool = true;
             while { if !__for_first_13 { i += 1; } __for_first_13 = false; (i as f64) < Value::Int(info.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let mut tier: Option<crate::value::Dict> = info.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
+            let mut tier: Option<crate::value::Dict> = (if let Value::Arr(__l) = &info { if let Some(Value::Dict(__m)) = __l.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             let marketId: Option<String> = self.safe_string_k_opt(&tier, "symbol", &[]);
             tiers.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -3819,7 +3821,7 @@ impl Blofin {
                                 let mut j: i64 = 0;
                 let mut __for_first_4: bool = true;
                 while { if !__for_first_4 { j += 1; } __for_first_4 = false; j < chainsLength } {
-                let mut chain: Option<crate::value::Dict> = chains.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).and_then(Value::as_dict);
+                let mut chain: Option<crate::value::Dict> = (if let Value::Arr(__l) = &chains { if let Some(Value::Dict(__m)) = __l.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 let networkId: Option<String> = self.safe_string_k_opt(&chain, "chain", &[]);
                 let networkCode: Value = self.chain_id_to_network_code(networkId.as_deref()).map(Value::from).unwrap_or(Value::Null);
                 if (networkCode == Value::Null) {

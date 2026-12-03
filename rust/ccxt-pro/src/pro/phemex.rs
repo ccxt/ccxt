@@ -96,14 +96,14 @@ impl Phemex {
             "custom_handle_deltas" => { self.custom_handle_deltas(crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[2.min(args.len())..].iter().copied().cloned().collect::<Vec<_>>()); },
             "from_en" => { self.from_en(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_authenticate" => { self.handle_authenticate(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_balance" => { self.handle_balance(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
+            "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null), args.get(2).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
             "handle_message" => { self.handle_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_my_trades" => { self.handle_my_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_ohlcv" => { self.handle_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order_book" => { self.handle_order_book(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_orders" => { self.handle_orders(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_trades" => { self.handle_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_my_trades" => { self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_orders" => { self.handle_orders(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_trades" => { self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_un_subscription" => { self.handle_un_subscription(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "parse_perpetual_ticker" => { self.parse_perpetual_ticker(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref()); },
             "parse_swap_ticker" => { self.parse_swap_ticker(&match args.get(0).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }, <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).copied().cloned().unwrap_or_default()).as_ref()); },
@@ -334,7 +334,7 @@ impl Phemex {
     Value::Null
 }
 
-    pub fn handle_ticker(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -485,7 +485,7 @@ impl Phemex {
         }).await?))
     }
 
-    pub fn handle_balance(&mut self, client: &Value, message: impl Into<crate::Value>, type_var: &str) {
+    pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, message: impl Into<crate::Value>, type_var: &str) {
         let message: Value = message.into();
         // spot
         //    [
@@ -567,7 +567,7 @@ impl Phemex {
         client.resolve(Value::Dict(self.balance.clone()), messageHash.as_str());
 }
 
-    pub fn handle_trades(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "sequence": 1795484727,
@@ -617,7 +617,7 @@ impl Phemex {
         client.resolve(Value::from(&stored), messageHash.as_str());
 }
 
-    pub fn handle_ohlcv(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_ohlcv(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "kline": [
@@ -1145,7 +1145,7 @@ impl Phemex {
         }
 }
 
-    pub fn handle_order_book(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_book(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         //
         //     {
@@ -1300,7 +1300,7 @@ impl Phemex {
         }).await?))
     }
 
-    pub fn handle_my_trades(&self, client: &Value, message: impl Into<crate::Value>) {
+    pub fn handle_my_trades(&self, client: &crate::pro::ws_client::ClientHandle, message: impl Into<crate::Value>) {
         let mut message: Value = message.into();
         let __message_empty = Vec::new();
         let message = message.as_array().unwrap_or(&__message_empty);
@@ -1517,7 +1517,7 @@ impl Phemex {
         }).await?))
     }
 
-    pub fn handle_orders(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_orders(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         let __pro_message: &indexmap::IndexMap<String, Value> = message;
         // spot update
         // {
@@ -2056,20 +2056,20 @@ impl Phemex {
         }
         let methodName: String = (match __pro_message.get("method").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
         if (__pro_message.contains_key("market24h")) || (__pro_message.contains_key("spot_market24h")) || (methodName.contains("perp_market24h_pack_p")) {
-            self.handle_ticker(&client, message);
+            self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
             return;
         }  else if (__pro_message.contains_key("trades")) || (__pro_message.contains_key("trades_p")) {
-            self.handle_trades(&client, message);
+            self.handle_trades(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
             return;
         }  else if (__pro_message.contains_key("kline")) || (__pro_message.contains_key("kline_p")) {
-            self.handle_ohlcv(client.clone(), message);
+            self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
             return;
         }  else if (__pro_message.contains_key("book")) || (__pro_message.contains_key("orderbook_p")) {
-            self.handle_order_book(client.clone(), message);
+            self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
             return;
         }
         if (__pro_message.contains_key("orders")) || (__pro_message.contains_key("orders_p")) {
-            self.handle_orders(&client, message);
+            self.handle_orders(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
         }
         if (__pro_message.contains_key("accounts")) || (__pro_message.contains_key("accounts_p")) || (__pro_message.contains_key("wallets")) {
             let mut type_var: String = "spot".to_string();
@@ -2080,7 +2080,7 @@ impl Phemex {
                 type_var = "perpetual".to_string();
             }
             let accounts: crate::value::List = self.safe_list_n(&message, Value::from(vec![Value::Str("accounts".into()), Value::Str("accounts_p".into()), Value::Str("wallets".into())]), &[Value::from(vec![])]).unwrap_or_default();
-            self.handle_balance(&client, &accounts, type_var.as_str());
+            self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(&client), &accounts, type_var.as_str());
         }
 }
 

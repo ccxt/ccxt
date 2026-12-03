@@ -3891,7 +3891,7 @@ impl Paradex {
                         let mut i: i64 = 0;
             let mut __for_first_6: bool = true;
             while { if !__for_first_6 { i += 1; } __for_first_6 = false; i < (orders.len() as i64) } {
-            let responseOrder: Option<crate::value::Dict> = responseOrders.get(i as usize).and_then(Value::as_dict);
+            let responseOrder: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = responseOrders.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
             if (responseOrder.is_some()) {
                 let __ws_arg_12 = self.extend(Value::Map({
                     let m = indexmap::IndexMap::new();
@@ -3899,7 +3899,7 @@ impl Paradex {
                 }), &[&responseOrder]);
                 result.push(<Self as crate::exchange::DerivedExchange>::parse_order(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(__ws_arg_12).as_ref(), None).map_or(Value::Null, Value::Dict));
             }  else {
-                let mut error: Option<crate::value::Dict> = errors.get(i as usize).and_then(Value::as_dict);
+                let mut error: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = errors.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
                 result.push(Value::Dict(self.safe_order(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("info".to_string(), error.map_or(Value::Null, Value::Dict));

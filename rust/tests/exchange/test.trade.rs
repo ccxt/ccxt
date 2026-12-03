@@ -62,12 +62,13 @@ pub fn testTrade(mut exchange: Value, mut skippedProperties: Value, mut method: 
     crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".into())]);
     if !(in_op(&skippedProperties, &Value::Str("fees".into()))) {
         // todo: remove undefined check and probably non-empty array check later
-        if (entry.as_map().and_then(|__m| __m.get("fees")).cloned().unwrap_or(Value::Null) != Value::Null) {
+        let fees: Value = exchange.safe_list(&entry, Value::Str("fees".into()), &[]);
+        if (fees != Value::Null) {
             {
                                 let mut i: Value = Value::Int(0);
                 let mut __for_first_0: bool = true;
-                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < get_array_length(&get_value(&entry, &Value::Str("fees".into()))).as_f64().unwrap_or(f64::NAN) } {
-                crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.as_map().and_then(|__m| __m.get("fees")).cloned().unwrap_or(Value::Null).clone(), i.clone()]);
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(fees.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), fees.clone(), i.clone()]);
             }
             }
         }

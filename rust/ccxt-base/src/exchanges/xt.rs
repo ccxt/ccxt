@@ -1236,7 +1236,7 @@ impl crate::exchange::DerivedExchange for Xt {
                         let mut i: i64 = 0;
             let mut __for_first_8: bool = true;
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (brackets.len() as i64) } {
-            let mut tier: Option<crate::value::Dict> = brackets.get(i as usize).and_then(Value::as_dict);
+            let mut tier: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = brackets.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
             let marketId: Option<String> = self.safe_string_k_opt(&info, "symbol", &[]);
             let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[Value::Str("_".into()), Value::Str("contract".into())]);
             let minNotional: Value = self.safe_number(self.safe_dict(&brackets, Value::Int((i - 1)), &[]), Value::Str("maxNominalValue".into()), &[Value::Int(0)]);
@@ -6765,7 +6765,7 @@ impl Xt {
                         let mut i: i64 = 0;
             let mut __for_first_7: bool = true;
             while { if !__for_first_7 { i += 1; } __for_first_7 = false; (i as f64) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            let entry: Option<crate::value::Dict> = response.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
+            let entry: Option<crate::value::Dict> = (if let Value::Arr(__l) = &response { if let Some(Value::Dict(__m)) = __l.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             let marketId: Option<String> = self.safe_string_k_opt(&entry, "symbol", &[]);
             let market: crate::types::Market = self.safe_market(marketId.as_deref(), None, &[Value::Str("_".into()), Value::Str("contract".into())]);
             let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&market), &[]).as_str().map(str::to_owned);

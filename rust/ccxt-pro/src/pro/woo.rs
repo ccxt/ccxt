@@ -2267,7 +2267,7 @@ match _try_result { Ok(__try_ret) => { if __try_ret { return; } } Err(_try_err) 
         //
         // { event: "pong", ts: 1657117026090 }
         //
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
         return std::sync::Arc::clone(message);
 }
 

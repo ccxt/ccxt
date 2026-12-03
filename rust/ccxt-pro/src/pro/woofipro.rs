@@ -1859,7 +1859,7 @@ impl Woofipro {
         //
         // { event: "pong", ts: 1614667590000 }
         //
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
         return std::sync::Arc::clone(message);
 }
 

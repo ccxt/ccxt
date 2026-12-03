@@ -59,7 +59,7 @@ impl crate::exchange_generated::ExchangeBase for Interactivebrokers {
     {
         Box::pin(async move {
             match method {
-                "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "handle_error_message" => crate::Value::from(self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_message" => { self.handle_message(args.get(0).cloned().unwrap_or(crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_text_message" => { self.handle_text_message(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()); crate::Value::Null },
                 "ibkr_cancel_history" => self.ibkr_cancel_history(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)).await,
@@ -99,16 +99,16 @@ impl Interactivebrokers {
     pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[&crate::Value]) {
         let __n = match __name.strict() { Some(s) => s, None => return };
         match __n {
-            "handle_balance" => { self.handle_balance(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
-            "handle_error_message" => { self.handle_error_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_balance" => { self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_error_message" => { self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_message" => { self.handle_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
-            "handle_my_trades" => { self.handle_my_trades(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_ohlcv" => { self.handle_ohlcv(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_my_trades" => { self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_order_book" => { self.handle_order_book(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_orders" => { self.handle_orders(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_session_status" => { self.handle_session_status(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_text_message" => { self.handle_text_message(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default()); },
-            "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
+            "handle_ticker" => { self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "ibkr_cancel_history" => crate::exchange_stubs::enqueue_spawn("ibkr_cancel_history", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ibkr_connect" => crate::exchange_stubs::enqueue_spawn("ibkr_connect", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ibkr_keep_alive_session" => crate::exchange_stubs::enqueue_spawn("ibkr_keep_alive_session", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -117,7 +117,7 @@ impl Interactivebrokers {
             "ibkr_un_watch_market_data" => crate::exchange_stubs::enqueue_spawn("ibkr_un_watch_market_data", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ibkr_unsubscribe" => crate::exchange_stubs::enqueue_spawn("ibkr_unsubscribe", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ibkr_unsubscribe_market_data" => crate::exchange_stubs::enqueue_spawn("ibkr_unsubscribe_market_data", args.iter().copied().cloned().collect::<Vec<_>>()),
-            "ibkr_update_ohlc_vs" => { self.ibkr_update_ohlc_vs(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "ibkr_update_ohlc_vs" => { self.ibkr_update_ohlc_vs(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "ibkr_watch_market_data" => crate::exchange_stubs::enqueue_spawn("ibkr_watch_market_data", args.iter().copied().cloned().collect::<Vec<_>>()),
             "ping" => { self.ping(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
             "un_watch_balance" => crate::exchange_stubs::enqueue_spawn("un_watch_balance", args.iter().copied().cloned().collect::<Vec<_>>()),
@@ -762,7 +762,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub fn handle_ticker(&mut self, client: &Value, mut message: Value) {
+    pub fn handle_ticker(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -785,7 +785,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let symbol: Value = self.safe_string_k(&market, "symbol", &[Value::Str("".into())]);
         // the updates are deltas (only the changed fields are sent), they are merged into the previous raw ticker,
         // the bidsasks cache is the fallback in case the tickers cache was cleaned by unWatchTickers
-        let mut previous: Option<crate::value::Dict> = self.tickers.get(symbol.as_str().unwrap_or("null")).and_then(Value::as_dict);
+        let mut previous: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = self.tickers.get(symbol.as_str().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (previous.is_none()) {
             previous = self.safe_dict_or_o(self.bidsasks.clone(), &symbol, Value::Map({
     let m = indexmap::IndexMap::new();
@@ -960,8 +960,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn handle_ohlcv(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(&client);
+    pub fn handle_ohlcv(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "serverId": "smh265598",
@@ -980,11 +979,11 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let serverId: Option<String> = (match message.get("serverId") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (serverId.is_some()) {
             // the history is sent once, the request must be cancelled to free one of the 5 concurrent slots
-            self.spawn(&[Value::Str("ibkr_cancel_history".into()), client.clone(), serverId.map(Value::from).unwrap_or(Value::Null)]);
+            self.spawn(&[Value::Str("ibkr_cancel_history".into()), client.as_value(), serverId.map(Value::from).unwrap_or(Value::Null)]);
         }
         let barLength: Option<i64> = (match message.get("barLength") { Some(Value::Int(__n)) => Value::Int(*__n), Some(Value::Float(__f)) => Value::Int(*__f as i64), Some(Value::Str(__s)) => match __s.parse::<i64>() { Ok(__n) => Value::Int(__n), Err(_) => match __s.parse::<f64>() { Ok(__f) if __f.is_finite() => Value::Int(__f as i64), _ => Value::Null } }, _ => Value::Null }).as_i64();
         // several timeframes of a market share the topic, they are told apart by the bar length
-        let keys: Vec<Value> = __ch.subscription_keys();
+        let keys: Vec<Value> = client.subscription_keys();
         let mut subscription: Value = Value::Null;
         {
                         let mut i: i64 = 0;
@@ -994,7 +993,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             // the base watch () stores internal futures (connected/authenticated) under an undefined
             // subscription hash, which is a None dict key in python, so it cannot be assumed a string
             if (key != Value::Null) && (key.as_str().zip((Value::Str(format!("{}{}", Value::Str(format!("{}{}", "smh::", marketId).into()), "::").into())).as_str()).is_some_and(|(__s, __p)| __s.starts_with(__p))) {
-                let candidate: Value = __ch.get_subscription(&key);
+                let candidate: Value = client.get_subscription(&key);
                 let duration: Option<i64> = self.safe_integer_k(&candidate, "duration", &[]).as_i64();
                 if (subscription == Value::Null) || (duration == barLength) {
                     subscription = candidate;
@@ -1134,7 +1133,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
  * @param {string} symbol unified market symbol
  * @param {object} delta the raw smd message
  */
-    pub fn ibkr_update_ohlc_vs(&self, client: &Value, symbol: &str, delta: &indexmap::IndexMap<String, Value>) {
+    pub fn ibkr_update_ohlc_vs(&self, client: &crate::pro::ws_client::ClientHandle, symbol: &str, delta: &indexmap::IndexMap<String, Value>) {
         let lastString: Option<String> = self.parent.ibkr_parse_value(((match delta.get("31") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null })).as_str());
         if (lastString.is_none()) {
             return;
@@ -1737,8 +1736,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }).await?))
     }
 
-    pub fn handle_my_trades(&mut self, client: &Value, message: &indexmap::IndexMap<String, Value>) {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_my_trades(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "topic": "str",
@@ -1770,7 +1768,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             self.myTrades = Some(ArrayCacheBySymbolById::new(Value::from(limit)));
         }
         // with realtimeUpdatesOnly the past executions replayed by the server are dropped, trade_time_r has a second precision
-        let subscription: crate::value::Dict = self.safe_dict_k_t(&__ch.subscriptions, "str");
+        let subscription: crate::value::Dict = self.safe_dict_k_t(&(client).subscriptions, "str");
         let realtimeUpdatesOnly: bool = self.safe_bool_k_opt(&subscription, "realtimeUpdatesOnly", &[Value::Bool(false)]).unwrap_or(false);
         let mut threshold: Option<i64> = None;
         if realtimeUpdatesOnly {
@@ -1802,7 +1800,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             }
             if skipDuplicates {
                 let cachedBySymbol: crate::value::Dict = (if let Some(Value::Dict(__m)) = self.myTrades.hashmap().get(crate::value::KeyRead::key_read(&&trade, "symbol").to_string().as_str()) { std::sync::Arc::clone(__m) } else { Default::default() });
-                let cached: Option<crate::value::Dict> = (if let Some(__k) = trade.get("id").and_then(Value::as_text) { cachedBySymbol.get(__k.as_ref()).and_then(Value::as_dict) } else { None });
+                let cached: Option<crate::value::Dict> = (if let Some(__k) = trade.get("id").and_then(Value::as_text) { if let Some(Value::Dict(__m)) = cachedBySymbol.get(__k.as_ref()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (cached.is_some()) {
                     let cachedInfo: crate::value::Dict = self.safe_dict_k_t(&cached, "info");
                     if (json_stringify(&cachedInfo).as_str() == json_stringify(&rawTrade).as_str()) {
@@ -1917,7 +1915,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
     Value::Null
 }
 
-    pub fn handle_balance(&mut self, client: &Value, mut message: Value) {
+    pub fn handle_balance(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
         let __pro_message_empty = indexmap::IndexMap::new();
         let __pro_message: &indexmap::IndexMap<String, Value> = message.as_map().unwrap_or(&__pro_message_empty);
         //
@@ -1991,7 +1989,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
 }
 
-    pub fn handle_error_message(&self, client: &Value, message: &crate::value::Dict) -> bool {
+    pub fn handle_error_message(&self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> bool {
         let __pro_message: &indexmap::IndexMap<String, Value> = &message;
         //
         //     { "topic": "smd+123", "error": "..." }
@@ -2019,7 +2017,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn handle_text_message(&self, mut client: Value, message: &str) {
         // plain text frames carry no data, but like every message they prove the connection is alive
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
 }
 
     pub fn handle_message(&mut self, mut client: Value, message: &crate::value::Dict) {
@@ -2031,8 +2029,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //     { "topic": "system", "success": "username" }
         //     { "topic": "system", "hb": 1702334859712 }
         //
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
-        if self.handle_error_message(&client, message) {
+        client.set_last_pong(self.milliseconds());
+        if self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(&client), message) {
             return;
         }
         let topic: String = (match __pro_message.get("topic").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Str("".into()) }).as_str().unwrap_or("").to_string();
@@ -2041,17 +2039,17 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             client.resolve(Value::Bool(true), "connected");
         }
         if (topic.starts_with("smd+")) {
-            self.handle_ticker(&client, Value::from(message));
+            self.handle_ticker(&crate::pro::ws_client::ClientHandle::from_value(&client), Value::from(message));
         }  else if (topic.starts_with("smh+")) {
-            self.handle_ohlcv(client, message);
+            self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
         }  else if (topic.starts_with("sbd+")) {
             self.handle_order_book(client, message);
         }  else if (topic == "sor") {
             self.handle_orders(&client, message);
         }  else if (topic == "str") {
-            self.handle_my_trades(&client, message);
+            self.handle_my_trades(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
         }  else if (topic.starts_with("sld+")) {
-            self.handle_balance(&client, Value::from(message));
+            self.handle_balance(&crate::pro::ws_client::ClientHandle::from_value(&client), Value::from(message));
         }  else if (topic == "sts") {
             self.handle_session_status(&client, message);
         }

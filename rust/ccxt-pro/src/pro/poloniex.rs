@@ -119,7 +119,7 @@ impl Poloniex {
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_order" => { self.handle_order(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_order_book" => { self.handle_order_book(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_order_request" => { self.handle_order_request(args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
+            "handle_order_request" => { self.handle_order_request(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_pong" => { self.handle_pong(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_ticker" => { self.handle_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_trade" => { self.handle_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
@@ -615,7 +615,7 @@ impl Poloniex {
         }).await?))
     }
 
-    pub fn handle_order_request(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_request(&self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //    {
         //        "id": "1234567",
@@ -1878,7 +1878,7 @@ impl Poloniex {
 }
 
     pub fn handle_pong(&self, mut client: Value) {
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
 }
 
     pub fn handle_message(&mut self, mut client: Value, message: &crate::value::Dict) {
@@ -1889,7 +1889,7 @@ impl Poloniex {
         let type_var: Option<String> = (match __pro_message.get("channel") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         let event: Option<String> = (match __pro_message.get("event").cloned() { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null }).as_str().map(str::to_owned);
         if (event.as_deref() == Some("pong")) {
-            crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+            client.set_last_pong(self.milliseconds());
         }
         if (event.as_deref() == Some("unsubscribe")) {
             self.handle_unsubscription(&client, message);
@@ -1927,7 +1927,7 @@ impl Poloniex {
         if (type_var.as_deref() == Some("auth")) {
             self.handle_authenticate(&client, Value::from(message));
         }  else if (type_var.is_none()) {
-            self.handle_order_request(client, message);
+            self.handle_order_request(&crate::pro::ws_client::ClientHandle::from_value(&client), message);
         }  else if (method.is_some()) {
             let data: crate::value::List = __pro_message.key_list("data");
             let dataLength: i64 = data.len() as i64;

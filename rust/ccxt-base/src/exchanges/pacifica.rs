@@ -2164,7 +2164,7 @@ if _try_result.is_err() {
             let __ws_arg_1 = self.extend(Value::Map(request), &[&paramsOriginAndSingleAddress]);
             settings = Value::Dict(self.fetch_account_settings(&[&__ws_arg_1]).await);
         }
-        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { __d.get(symbol.as_str().unwrap_or_default()).and_then(Value::as_dict) } else { None });
+        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { if let Some(Value::Dict(__m)) = __d.get(symbol.as_str().unwrap_or_default()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         if (setting.is_none()) {
             return self.parse_leverage_from_market(Some(&market));
         }  else {
@@ -2351,7 +2351,7 @@ if _try_result.is_err() {
         //       "updated_at": 1758086074002
         //    },
         // }
-        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { __d.get(symbol.as_str().unwrap_or_default()).and_then(Value::as_dict) } else { None });
+        let setting: Option<crate::value::Dict> = (if let Some(__d) = settings.as_map() { if let Some(Value::Dict(__m)) = __d.get(symbol.as_str().unwrap_or_default()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         if (setting.is_none()) {
             return Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -5224,7 +5224,7 @@ if _try_result.is_err() {
 
     pub fn sort_json_keys(&self, value: impl Into<crate::Value>) -> Value {
         let value: Value = value.into();
-        if matches!(&value, Value::Dict(_)) {
+        if (matches!(&value, Value::Dict(_))) {
             let mut result: indexmap::IndexMap<String, Value> = ({
                 let m = indexmap::IndexMap::new();
                 m

@@ -4561,7 +4561,7 @@ if _try_result.is_err() {
         // Polymarket keeps the ws alive with text PING/PONG (not protocol ping-pong frames), so the
         // client's onPong never fires; refresh client.lastPong here on the "PONG" reply, otherwise the
         // base keepalive treats the connection as stale and times it out after maxPingPongMisses.
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
 }
 
     pub fn handle_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) {
@@ -5084,7 +5084,7 @@ if _try_result.is_err() {
         }
         // outcome tokens are keyed in outcomes_by_id (populated by fetchEvents/loadMarkets);
         // fall back to markets_by_id for the standard market lookup
-        let outcomeObj: Option<crate::value::Dict> = (if let Some(__d) = self.exchange.outcomes_by_id.as_map() { __d.get(tokenId.unwrap_or("null")).and_then(Value::as_dict) } else { None });
+        let outcomeObj: Option<crate::value::Dict> = (if let Some(__d) = self.exchange.outcomes_by_id.as_map() { if let Some(Value::Dict(__m)) = __d.get(tokenId.unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         if (outcomeObj.is_some()) {
             return self.safe_string_k_opt(&outcomeObj, "outcome", &[]);
         }

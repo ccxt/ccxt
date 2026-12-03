@@ -176,12 +176,17 @@ impl crate::exchange::DerivedExchange for Mercado {
         }
         let status: Option<String> = self.parse_order_status(self.safe_string_k(order, "status", &[]).as_str());
         let marketId: Option<String> = self.safe_string_k_opt(order, "coin_pair", &[]);
-        let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
+        let mut marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
         let timestamp: Option<i64> = self.safe_timestamp_k(order, "created_timestamp", &[]).as_i64();
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let mut feeCurrency: Option<String> = None;
+        if (side.is_some()) {
+            feeCurrency = (if (side.as_deref() == Some("buy")) { marketResolved.raw.at("base").as_str().map(str::to_owned) } else { marketResolved.raw.at("quote").as_str().map(str::to_owned) });
+        }
         let fee: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("cost".to_string(), self.safe_string_k(order, "fee", &[]));
-                m.insert("currency".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "quote"));
+                m.insert("currency".to_string(), feeCurrency.map(Value::from).unwrap_or(Value::Null));
             m
         });
         let mut price: Option<String> = self.safe_string_k_opt(order, "limit_price", &[]);

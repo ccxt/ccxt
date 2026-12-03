@@ -754,7 +754,7 @@ impl crate::exchange::DerivedExchange for Digifinex {
                         let mut j: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (networkEntries.len() as i64) } {
-            let mut networkEntry: Option<crate::value::Dict> = networkEntries.get(j as usize).and_then(Value::as_dict);
+            let mut networkEntry: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = networkEntries.get(j as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
             let networkId: Option<String> = self.safe_string2_opt(&networkEntry, Value::Str("chain".into()), Value::Str("currency".into()), &[]);
             let networkCode: Option<String> = self.network_id_to_code(networkId.as_deref(), code.as_deref());
             if (networkCode.is_some()) {

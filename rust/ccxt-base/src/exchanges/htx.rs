@@ -5590,9 +5590,8 @@ impl Htx {
 }
 
     pub fn cost_to_precision(&self, symbol: Option<&str>, cost: impl crate::value::ScalarArg) -> Option<String> {
-        let cost: Value = crate::value::ScalarArg::scalar(&cost).to_value();
         let mut market: crate::types::Market = (match self.market(symbol.unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        return self.decimal_to_precision(cost, Value::Int(crate::runtime::TRUNCATE), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "cost", &[]), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
+        return self.decimal_to_precision(&cost, Value::Int(crate::runtime::TRUNCATE), self.safe_value_k(crate::value::KeyRead::key_read(&&market, "precision"), "cost", &[]), &[self.precisionMode.clone()]).as_str().map(str::to_owned);
 }
 
 /*

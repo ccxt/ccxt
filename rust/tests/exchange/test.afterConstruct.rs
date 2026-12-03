@@ -29,22 +29,22 @@ pub fn testOptionsNetworks(mut exchange: Value, mut skippedProperties: Value) {
             return;
         }
         // 1) ensure 'networks' dictionary exists in options
-        assert!(crate::test_helpers::is_true(&(exchange.is_dictionary(networks.clone()))));
+        assert!(crate::test_helpers::is_true(&((matches!(&networks, Value::Dict(_))))));
         if (Value::Int(object_keys(&networks).len() as i64).as_f64() == Some(0.0)) {
             return;
         }
         // 2) ensure 'networksById' dictionary exists in options
         assert!(crate::test_helpers::is_true(&((matches!(&get_value(&exchange, &Value::Str("options".into())), Value::Dict(__d) if __d.contains_key("networksById"))))));
-        assert!(crate::test_helpers::is_true(&(exchange.is_dictionary(get_value(&get_value(&exchange, &Value::Str("options".into())), &Value::Str("networksById".into()))))));
+        assert!(crate::test_helpers::is_true(&((matches!(&get_value(&get_value(&exchange, &Value::Str("options".into())), &Value::Str("networksById".into())), Value::Dict(_))))));
         //
-        let networkCodes: Vec<Value> = object_keys(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null)).as_array().cloned().unwrap_or_default();
+        let networkCodes: Value = object_keys(&networks);
         // 3) ensure that the same network-id is not assigned to multiple networkCodes
         let mut collectedNetworkIds: Value = Value::from(vec![]);
         {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (networkCodes.len() as i64) } {
-            let networkCode: Value = networkCodes.get(i as usize).cloned().unwrap_or(Value::Null);
+            let networkCode: Value = networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let networkId: Value = get_value(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null), &networkCode);
             if !exchange.in_array(networkCode, allowedUnifiedAliases.clone()) {
                 assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.in_array(networkId.clone(), collectedNetworkIds.clone()))))));
@@ -58,7 +58,7 @@ pub fn testOptionsNetworks(mut exchange: Value, mut skippedProperties: Value) {
                         let mut i: i64 = 0;
             let mut __for_first_1: bool = true;
             while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (networkCodes.len() as i64) } {
-            let networkCodeLower: Value = ((networkCodes.get(i as usize).cloned().unwrap_or(Value::Null))).as_str().map(|__s| Value::Str(__s.to_lowercase().into())).unwrap_or(Value::Null);
+            let networkCodeLower: Value = ((networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null))).as_str().map(|__s| Value::Str(__s.to_lowercase().into())).unwrap_or(Value::Null);
             assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&exchange.in_array(networkCodeLower.clone(), collectedNetworkCodes.clone()))))));
             append_to_array(&mut collectedNetworkCodes, networkCodeLower);
         }
@@ -67,18 +67,22 @@ pub fn testOptionsNetworks(mut exchange: Value, mut skippedProperties: Value) {
                         let mut i: i64 = 0;
             let mut __for_first_2: bool = true;
             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (networkCodes.len() as i64) } {
-            let mut networkCode: Value = networkCodes.get(i as usize).cloned().unwrap_or(Value::Null);
-            let mut networkId: Value = get_value(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null), &networkCode);
+            let mut networkCode: Value = networkCodes.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+            let networkId: Value = get_value(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networks")).cloned().unwrap_or(Value::Null), &networkCode);
             // check networkCodeToId
-            let networkIdConverted: Value = exchange.network_code_to_id(networkCode.as_text().as_deref(), None);
+            let mut networkIdConverted: Value = exchange.network_code_to_id(networkCode.as_text().as_deref(), None);
             assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&networkId, &networkIdConverted)))));
             // ensure it exists in networksById
-            assert!(crate::test_helpers::is_true(&((in_op(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networksById")).cloned().unwrap_or(Value::Null), &networkId)))));
+            let mut networksById: Value = exchange.safe_dict(get_value(&exchange, &Value::Str("options".into())), Value::Str("networksById".into()), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            assert!(crate::test_helpers::is_true(&((in_op(&networksById, &networkId)))));
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if !exchange.in_array(networkCode.clone(), allowedUnifiedAliases.clone()) {
                 assert!(crate::test_helpers::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&exchange, &Value::Str("options".into())).as_map().and_then(|__m| __m.get("networksById")).cloned().unwrap_or(Value::Null), &networkId), &networkCode)))));
                 // check networkIdToCode conversion back
-                let networkCodeConverted: Value = Value::from(exchange.network_id_to_code(networkId.as_text().as_deref(), None));
+                let networkCodeConverted: Value = Value::from(exchange.network_id_to_code(networkIdConverted.as_text().as_deref(), None));
                 assert!(crate::test_helpers::is_true(&((networkCode.as_str() == networkCodeConverted.as_str()))));
             }
         }

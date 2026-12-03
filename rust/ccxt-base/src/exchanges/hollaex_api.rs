@@ -13,8 +13,8 @@ use crate::exchange::ExchangeRuntime;
 
 impl Hollaex {
     /// Auto-generated wrapper for the `publicGetHealth` implicit endpoint.
-    pub async fn public_get_health(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("public_get_health".into()), optional_args).await
+    pub async fn public_get_health(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_health", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetConstants` implicit endpoint.
@@ -78,8 +78,8 @@ impl Hollaex {
     }
 
     /// Auto-generated wrapper for the `publicGetQuickTrade` implicit endpoint.
-    pub async fn public_get_quick_trade(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("public_get_quick_trade".into()), optional_args).await
+    pub async fn public_get_quick_trade(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_quick_trade", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetUdfConfig` implicit endpoint.

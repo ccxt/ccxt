@@ -2732,7 +2732,7 @@ impl Bitstamp {
                         let mut i: i64 = 0;
             let mut __for_first_0: bool = true;
             while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (response.len() as i64) } {
-            let mut market: Option<crate::value::Dict> = response.get(i as usize).and_then(Value::as_dict);
+            let mut market: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = response.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None });
             let baseId: Option<String> = self.safe_string_k_opt(&market, "base_currency", &[]);
             let quoteId: Option<String> = self.safe_string_k_opt(&market, "counter_currency", &[]);
             let base: Option<String> = self.safe_currency_code(baseId.as_deref(), None);

@@ -1614,7 +1614,7 @@ impl Lighter {
         let strAccountIndex: Option<String> = self.number_to_string(Value::from(accountIndex));
         let strApiKeyIndex: Option<String> = self.number_to_string(Value::from(apiKeyIndex));
         self.init_auth_object(strAccountIndex.as_deref().unwrap_or_default(), strApiKeyIndex.as_deref().unwrap_or_default());
-        let cachedSigner: Option<crate::value::Dict> = self.options.get("auths").unwrap_or(&crate::value::NULL).at(strAccountIndex.as_deref().unwrap_or("null")).at(strApiKeyIndex.as_deref().unwrap_or("null")).at("signer").as_dict();
+        let cachedSigner: Option<crate::value::Dict> = (if let Value::Dict(__m) = self.options.get("auths").unwrap_or(&crate::value::NULL).at(strAccountIndex.as_deref().unwrap_or("null")).at(strApiKeyIndex.as_deref().unwrap_or("null")).at("signer") { Some(std::sync::Arc::clone(__m)) } else { None });
         if (cachedSigner.is_some()) {
             return Value::Bool(true);
         }
@@ -1694,7 +1694,7 @@ impl Lighter {
             //
             let subAccounts: Option<crate::value::List> = self.safe_list_k_o(&res, "sub_accounts");
             if (subAccounts.is_some()) {
-                let account: Option<crate::value::Dict> = (if let Some(__l) = &subAccounts { __l.get(0).and_then(Value::as_dict) } else { None });
+                let account: Option<crate::value::Dict> = (if let Some(__l) = &subAccounts { if let Some(Value::Dict(__m)) = __l.get(0) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (account.is_none()) {
                     panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", self.id, " ").into()), methodName1).into()), "() requires an ").into()), optionName1).into()),
                         " or ").into()), optionName2).into()), " parameter")));
@@ -3965,7 +3965,7 @@ if _try_result.is_err() {
         //
         let mut rows: crate::value::List = self.safe_list_k_t(&response, "transfers");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = rows.get(0).and_then(Value::as_dict);
+        let first: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = rows.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut rows).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4054,7 +4054,7 @@ if _try_result.is_err() {
         //
         let mut data: crate::value::List = self.safe_list_k_t(&response, "deposits");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
+        let first: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = data.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4135,7 +4135,7 @@ if _try_result.is_err() {
         //
         let mut data: crate::value::List = self.safe_list_k_t(&response, "withdraws");
         let cursor: Option<String> = self.safe_string_k_opt(&response, "cursor", &[]);
-        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
+        let first: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = data.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (first.is_some()) && (cursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("cursor".into(), Value::from(cursor.map(Value::from).unwrap_or(Value::Null))); }
         }
@@ -4400,7 +4400,7 @@ if _try_result.is_err() {
         }
         }
         let nextCursor: Option<String> = self.safe_string_k_opt(&response, "next_cursor", &[]);
-        let first: Option<crate::value::Dict> = data.get(0).and_then(Value::as_dict);
+        let first: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = data.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         if (first.is_some()) && (nextCursor.is_some()) {
             if let Some(Value::Dict(__d)) = std::sync::Arc::make_mut(&mut data).get_mut(0) { std::sync::Arc::make_mut(__d).insert("next_cursor".into(), Value::from(nextCursor.map(Value::from).unwrap_or(Value::Null))); }
         }

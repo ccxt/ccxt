@@ -1601,7 +1601,7 @@ impl crate::exchange::DerivedExchange for Gate {
                         let mut i: i64 = 0;
             let mut __for_first_26: bool = true;
             while { if !__for_first_26 { i += 1; } __for_first_26 = false; i < (info.len() as i64) } {
-            let mut item: Option<crate::value::Dict> = info.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).and_then(Value::as_dict);
+            let mut item: Option<crate::value::Dict> = (if let Value::Arr(__l) = &info { if let Some(Value::Dict(__m)) = __l.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             let maxNotional: Option<f64> = self.safe_number_k(&item, "risk_limit", &[]).as_f64();
             tiers.push(Value::Map({
                 let mut m = indexmap::IndexMap::new();
@@ -6793,7 +6793,7 @@ if _try_result.is_err() {
                                 let mut i: i64 = 0;
                 let mut __for_first_16: bool = true;
                 while { if !__for_first_16 { i += 1; } __for_first_16 = false; i < (response.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
-                let entry: Option<crate::value::Dict> = (if let Some(__l) = &response { __l.get(i as usize).and_then(Value::as_dict) } else { None });
+                let entry: Option<crate::value::Dict> = (if let Some(__l) = &response { if let Some(Value::Dict(__m)) = __l.get(i as usize) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 let entryName: Option<String> = self.safe_string_k_opt(&entry, "name", &[]);
                 if (entryName == optionMarketId) {
                     ticker = entry;
@@ -6802,7 +6802,7 @@ if _try_result.is_err() {
             }
             }
         }  else {
-            ticker = (if let Some(__l) = &response { __l.get(0).and_then(Value::as_dict) } else { None });
+            ticker = (if let Some(__l) = &response { if let Some(Value::Dict(__m)) = __l.get(0) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
         }
         if (ticker.is_none()) {
             panic!("{}", crate::exchange_errors::null_response(format!("{}{}", self.id, " fetchTicker() returned empty response")));

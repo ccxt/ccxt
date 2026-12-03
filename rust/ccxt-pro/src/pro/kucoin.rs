@@ -64,7 +64,7 @@ impl crate::exchange_generated::ExchangeBase for Kucoin {
                 "get_current_position" => self.get_current_position(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default()).map_or(crate::Value::Null, crate::Value::Dict),
                 "get_message_hash" => self.get_message_hash(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..].iter().collect::<Vec<_>>()),
                 "get_uta_url" => self.get_uta_url().await,
-                "handle_error_message" => crate::Value::from(self.handle_error_message(args.get(0).unwrap_or(&crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
+                "handle_error_message" => crate::Value::from(self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); crate::Value::Null },
                 "handle_system_status" => crate::Value::Dict(self.handle_system_status(args.get(0).cloned().unwrap_or(crate::Value::Null), &match args.get(1) { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() })),
                 "load_balance_snapshot" => { self.load_balance_snapshot(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).cloned().unwrap_or(crate::Value::Null)).await; crate::Value::Null },
@@ -141,7 +141,7 @@ impl Kucoin {
             "handle_bid_asks" => { self.handle_bid_asks(crate::pro::order_book::Side::of(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default()); },
             "handle_book_delta" => { self.handle_book_delta(&mut <Option<crate::pro::order_book::Book>>::from(args.get(0).copied().cloned().unwrap_or(crate::Value::Null)), args.get(1).copied().cloned().unwrap_or(crate::Value::Null)); },
             "handle_contract_ticker" => { self.handle_contract_ticker(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
-            "handle_error_message" => { self.handle_error_message(&args.get(0).copied().cloned().unwrap_or(crate::Value::Null), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
+            "handle_error_message" => { self.handle_error_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_message" => { self.handle_message(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), &match args.get(1).copied() { Some(crate::Value::Dict(__d)) => std::sync::Arc::clone(__d), _ => Default::default() }); },
             "handle_my_trade" => { self.handle_my_trade(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
             "handle_ohlcv" => { self.handle_ohlcv(&crate::pro::ws_client::ClientHandle::from_value(args.get(0).copied().unwrap_or(&crate::Value::Null)), args.get(1).copied().and_then(crate::Value::as_map).unwrap_or(&Default::default())); },
@@ -401,8 +401,8 @@ impl Kucoin {
         m.insert("connectId".to_string(), connectId.clone());
     m
 }), &[]));
-            let mut client: Value = self.client(result.as_str());
-            crate::set_value(&mut client, &Value::Str("keepAlive".into()), pingInterval);
+            let mut client: crate::pro::ws_client::ClientHandle = crate::pro::ws_client::ClientHandle::from_value(&self.client(result.as_str()));
+            client.set_keep_alive(&pingInterval);
             return Value::from(result);
          #[allow(unreachable_code)] { Value::Null }})).await;
 match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { return __try_ok; } return Value::Null; } Err(_try_err) => { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err); 
@@ -2286,7 +2286,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 { let __cv = self.order_book(&[]); CacheStore::put(&mut self.orderbooks, &symbol, __cv); }
             }
             let mut storedBook: Option<crate::pro::order_book::Book> = self.orderbooks.at(&symbol);
-            storedBook.reset0();
+            storedBook.reset(Value::Null);
             storedBook.set_book_meta("symbol", self.safe_symbol(marketId.as_deref(), None, &[Value::Str("-".into())]));
         }  else {
             if !(self.orderbooks.has(&symbol)) {
@@ -2589,7 +2589,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             _ => Value::Null
         });
         if (pingInterval != Value::Null) {
-            crate::set_value(&mut client, &Value::Str("keepAlive".into()), pingInterval);
+            client.set_keep_alive(&pingInterval);
         }
         return std::sync::Arc::clone(message);
 }
@@ -4382,11 +4382,10 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 }
 
     pub fn handle_pong(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), Value::Int(self.milliseconds()));
+        client.set_last_pong(self.milliseconds());
 }
 
-    pub fn handle_error_message(&mut self, client: &Value, message: &crate::value::Dict) -> bool {
-        let __ch = crate::pro::ws_client::ClientHandle::from_value(client);
+    pub fn handle_error_message(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &crate::value::Dict) -> bool {
         //
         //    {
         //        "id": "1",
@@ -4405,17 +4404,17 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let data: String = self.safe_string2(&message, Value::Str("data".into()), Value::Str("reason".into()), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
         if (data == "token is expired") {
             let mut type_var: String = "public".to_string();
-            if __ch.url.as_str().unwrap_or("").contains("connectId=private") {
+            if (client).url.as_str().unwrap_or("").contains("connectId=private") {
                 type_var = "private".to_string();
             }
             // Match the negotiation cache key; spot tokens can also contain "Futures".
-            if Value::Int(match (__ch.url).as_str() { Some(__s) => __s.find(format!("{}{}", Value::Str(format!("{}{}", "connectId=", type_var).into()), "Futures").as_str()).map(|__i| __i as i64).unwrap_or(-1), None => -1 }).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64) {
+            if Value::Int(match ((client).url).as_str() { Some(__s) => __s.find(format!("{}{}", Value::Str(format!("{}{}", "connectId=", type_var).into()), "Futures").as_str()).map(|__i| __i as i64).unwrap_or(-1), None => -1 }).as_f64().unwrap_or(f64::NAN) >= ((0i64) as f64) {
                 type_var.push_str("Futures");
             }
             let urls: crate::value::Dict = self.safe_dict_k_t(&self.options, "urls");
             { let __be_tmp = self.omit(&urls, Value::from(type_var), &[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("urls".into(), __be_tmp); } }
         }
-        self.handle_errors(1, "", (client.url()).as_str().unwrap_or_default(), "", &indexmap::IndexMap::new(), data.as_str(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
+        self.handle_errors(1, "", (Value::from(client.url())).as_str().unwrap_or_default(), "", &indexmap::IndexMap::new(), data.as_str(), Value::from(message), Some(&indexmap::IndexMap::new()), None);
         return false;
 }
 
@@ -4439,7 +4438,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }  else if (__pro_message.contains_key("result")) {
             let result: bool = (match __pro_message.get("result").cloned() { Some(__v) if matches!(__v, Value::Bool(_)) => __v, _ => Value::Bool(true) }).as_bool().unwrap_or(true);
             if !result {
-                self.handle_error_message(&client.as_value(), message);
+                self.handle_error_message(client, message);
             }
             self.handle_subscription_status(&client.as_value(), message);
         }

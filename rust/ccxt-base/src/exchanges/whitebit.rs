@@ -503,7 +503,7 @@ impl crate::exchange::DerivedExchange for Whitebit {
             let id: Option<&str> = balanceKeys.get(i as usize).copied();
             let code: Option<String> = self.safe_currency_code(id.as_deref(), None);
             let balance: Value = self.safe_value(&response, Value::from(id.as_deref()), &[]);
-            if (balance != Value::Null) && matches!(&balance, Value::Dict(_)) {
+            if (balance != Value::Null) && (matches!(&balance, Value::Dict(_))) {
                 let mut account: crate::value::Dict = self.account();
                 std::sync::Arc::make_mut(&mut account).insert("free".into(), self.safe_string2(&balance, Value::Str("available".into()), Value::Str("main_balance".into()), &[]));
                 std::sync::Arc::make_mut(&mut account).insert("used".into(), self.safe_string_k(&balance, "freeze", &[]));

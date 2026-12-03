@@ -15,24 +15,24 @@ pub fn testIsDictionary() {
         m
     }));
     // populated dict
-    assert!(crate::test_helpers::is_true(&(Value::Bool(matches!(Value::Map({
-        let mut m = indexmap::IndexMap::new();
-            m.insert("a".to_string(), Value::Int(1));
-        m
-    }), Value::Dict(_))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(matches!(&Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("a".to_string(), Value::Int(1));
+    m
+}), Value::Dict(_))))));
     // populated list is not a dict
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]), Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::from(vec![Value::Int(1), Value::Int(2), Value::Int(3)]), Value::Dict(_))))))));
     // null is not a dict, in js typeof null is object so the explicit
     // null check matters, see https://github.com/ccxt/ccxt/pull/29704
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::Null, Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::Null, Value::Dict(_))))))));
     // undefined is not a dict
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::Null, Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::Null, Value::Dict(_))))))));
     // scalars are not dicts
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::Str("str".into()), Value::Dict(_))))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::Int(5), Value::Dict(_))))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&Value::Bool(matches!(Value::Bool(true), Value::Dict(_))))))));
-    assert!(crate::test_helpers::is_true(&(Value::Bool(matches!(Value::Map({
-        let m = indexmap::IndexMap::new();
-        m
-    }), Value::Dict(_))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::Str("str".into()), Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::Int(5), Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(!is_true(&(matches!(&Value::Bool(true), Value::Dict(_))))))));
+    assert!(crate::test_helpers::is_true(&(Value::Bool(matches!(&Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), Value::Dict(_))))));
 }

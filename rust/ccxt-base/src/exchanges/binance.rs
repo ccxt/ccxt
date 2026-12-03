@@ -19568,7 +19568,7 @@ if _try_result.is_err() {
                         let mut i: i64 = 0;
             let mut __for_first_46: bool = true;
             while { if !__for_first_46 { i += 1; } __for_first_46 = false; i < (markets.len() as i64) } {
-            let market: Value = (match markets.get(i as usize) { Some(__row) if !__row.raw.is_null() && __row.raw.as_str() != Some("") => crate::Value::from(__row), _ => Value::Null });
+            let market: Value = (match markets.get(i as usize) { Some(__row) if !matches!(__row.raw, Value::Null) && __row.raw.as_str() != Some("") => crate::Value::from(__row), _ => Value::Null });
             let symbol: Option<String> = self.safe_string_k_opt(&market, "symbol", &[]);
             if (market == Value::Null) {
                 panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchTradingLimits() could not resolve market")));

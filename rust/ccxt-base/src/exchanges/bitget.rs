@@ -328,10 +328,12 @@ impl crate::exchange::DerivedExchange for Bitget {
             let feeCoin: Option<String> = self.safe_string_k_opt(&feeStructure, "feeCoin", &[]);
             let currencyCode: Option<String> = self.safe_currency_code(feeCoin.as_deref(), None);
             let feeCostString: Option<String> = self.safe_string2_opt(&feeStructure, Value::Str("totalFee".into()), Value::Str("fee".into()), &[]);
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             let deductionString: Option<String> = self.safe_string_k_opt(&feeStructure, "deduction", &[]);
-            let deduction: bool = deductionString.as_deref() == Some("yes");
+            let shouldNegate: bool = (deductionString.is_some()) && (deductionString.as_deref() != Some("yes"));
             let mut feeCostSigned: Option<String> = feeCostString.clone();
-            if !deduction {
+            if shouldNegate {
                 feeCostSigned = crate::precise::Precise::stringNeg(&feeCostString).as_str().map(str::to_owned);
             }
             fee = Some(crate::value::Dict::new({
@@ -7299,6 +7301,7 @@ impl Bitget {
         m.insert("invalid start time".to_string(), Value::Str("BadRequest".into()));
         m.insert("invalid end time".to_string(), Value::Str("BadRequest".into()));
         m.insert("20003".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("25102".to_string(), Value::Str("MarketClosed".into()));
         m.insert("01001".to_string(), Value::Str("ExchangeError".into()));
         m.insert("40085".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("40024".to_string(), Value::Str("RestrictedLocation".into()));
@@ -10366,7 +10369,7 @@ if _try_result.is_err() {
             request.insert("interval".into(), self.safe_string(&timeframes, &timeframe, std::slice::from_ref(&timeframe)));
         }  else {
             marketType = (if (market).spot { Some("spot".to_string()) } else { Some("swap".to_string()) });
-            timeframes = (if let Some(__d) = timeframesOption.as_map() { __d.get(marketType.as_deref().unwrap_or("null")).and_then(Value::as_dict) } else { None });
+            timeframes = (if let Some(__d) = timeframesOption.as_map() { if let Some(Value::Dict(__m)) = __d.get(marketType.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             request.insert("granularity".into(), self.safe_string(&timeframes, &timeframe, std::slice::from_ref(&timeframe)));
         }
         let msInDay: i64 = 86400000;

@@ -258,7 +258,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             localSettings = ioFileRead(keysLocal, &[]);
         }
         let allSettings: Value = exchange.deep_extend(globalSettings, &[localSettings]);
-        let exchangeSettings: Value = exchange.safe_value(&allSettings, &exchangeId, &[Value::Map({
+        let exchangeSettings: Value = exchange.safe_dict(&allSettings, exchangeId.clone(), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);
@@ -269,18 +269,18 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                 let mut __for_first_3: bool = true;
                 while { if !__for_first_3 { i += 1; } __for_first_3 = false; i < (settingKeys.len() as i64) } {
                 let key: Value = settingKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-                let settingValue: Value = get_value(&exchangeSettings, &key);
+                let settingValue: Value = exchangeSettings.as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
                 let settingIsEmpty: bool = (settingValue == Value::Null) || (settingValue == Value::Null) || (settingValue.as_str() == Some("")) || (is_equal(&settingValue, &Value::Bool(false))) || (is_equal(&settingValue, &Value::Int(0)));
                 if !settingIsEmpty {
                     let mut finalValue: Value = Value::Null;
-                    if is_true(&exchange.is_dictionary(get_value(&exchangeSettings, &key))) {
+                    if (matches!(&exchangeSettings.as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null), Value::Dict(_))) {
                         let existing: Value = getExchangeProp(exchange.clone(), key.clone(), &[Value::Map({
                             let m = indexmap::IndexMap::new();
                             m
                         })]);
-                        finalValue = exchange.deep_extend(existing, &[get_value(&exchangeSettings, &key)]);
+                        finalValue = exchange.deep_extend(existing, &[exchangeSettings.as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null)]);
                     }  else {
-                        finalValue = get_value(&exchangeSettings, &key);
+                        finalValue = exchangeSettings.as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null);
                     }
                     setExchangeProp(exchange.clone(), key, finalValue);
                 }
@@ -302,15 +302,15 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         // others
         let timeout: Value = exchange.safe_value(&skippedSettingsForExchange, Value::Str("timeout".into()), &[]);
         if (timeout != Value::Null) {
-            { let __sv_tmp = Value::from(exchange.parse_to_int(timeout)); ccxt::set_value(&mut exchange, &Value::Str("timeout".into()), __sv_tmp); }
+            { let __sv_tmp = Value::from(exchange.parse_to_int(timeout)); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("timeout".into(), __sv_tmp); } }
         }
         if is_true(&getCliArgValue(Value::Str("--useProxy".into()))) {
-            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpProxy".into()), &[]); ccxt::set_value(&mut exchange, &Value::Str("httpProxy".into()), __sv_tmp); }
-            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpsProxy".into()), &[]); ccxt::set_value(&mut exchange, &Value::Str("httpsProxy".into()), __sv_tmp); }
-            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("wsProxy".into()), &[]); ccxt::set_value(&mut exchange, &Value::Str("wsProxy".into()), __sv_tmp); }
-            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("wssProxy".into()), &[]); ccxt::set_value(&mut exchange, &Value::Str("wssProxy".into()), __sv_tmp); }
+            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("httpProxy".into(), __sv_tmp); } }
+            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("httpsProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("httpsProxy".into(), __sv_tmp); } }
+            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("wsProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("wsProxy".into(), __sv_tmp); } }
+            { let __sv_tmp = exchange.safe_string(&skippedSettingsForExchange, Value::Str("wssProxy".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("wssProxy".into(), __sv_tmp); } }
         }
-        self.skippedMethods = exchange.safe_value(&skippedSettingsForExchange, Value::Str("skipMethods".into()), &[Value::Map({
+        self.skippedMethods = exchange.safe_dict(&skippedSettingsForExchange, Value::Str("skipMethods".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);
@@ -323,10 +323,9 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
     pub fn add_padding(&self, mut message: Value, mut size: Value) -> Value {
         // has to be transpilable
         let mut res: String = "".to_string();
-        let messageLength: Value = Value::Int(message.len() as i64); // avoid php transpilation issue
-        let missingSpace: Value = (match (&((match (&(size), &(messageLength)) { (Value::Int(__x), Value::Int(__y)) => Value::Int(__x - __y), (__a, __b) => match ((match __a { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(), Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None }),
-            __b.as_f64()) { (Some(__x), Some(__y)) => Value::Float(__x - __y), _ => Value::Null } })), &(Value::Int(0))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x),
-            Value::Float(y)) => Value::Float(x - y), _ => Value::Null }); // - 0 is added just to trick transpile to treat the .length as a string for php
+        let messageLength: i64 = message.len() as i64; // avoid php transpilation issue
+        let missingSpace: Value = (match (&((match (&(size), &(Value::from(messageLength))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })),
+            &(Value::Int(0))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null }); // - 0 is added just to trick transpile to treat the .length as a string for php
         if missingSpace.as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN) {
             {
                                 let mut i: i64 = 0;
@@ -703,10 +702,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             return preferredSwapSymbol;
         }
         {
-                        let mut i: i64 = 0;
+                        let mut i: Value = Value::Int(0);
             let mut __for_first_10: bool = true;
-            while { if !__for_first_10 { i += 1; } __for_first_10 = false; (i as f64) < get_array_length(&symbols).as_f64().unwrap_or(f64::NAN) } {
-            let s: Value = get_value(&symbols, &Value::Int(i));
+            while { if !__for_first_10 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_10 = false; i.as_f64().unwrap_or(f64::NAN) < get_array_length(&symbols).as_f64().unwrap_or(f64::NAN) } {
+            let s: Value = exchange.safe_string(&symbols, &i, &[]);
             let market: Value = exchange.safe_value(get_value(&exchange, &Value::Str("markets".into())), &s, &[]);
             if (market != Value::Null) {
                 let active: Value = exchange.safe_value(market, Value::Str("active".into()), &[]);
@@ -806,7 +805,10 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                                 let mut i: i64 = 0;
                 let mut __for_first_14: bool = true;
                 while { if !__for_first_14 { i += 1; } __for_first_14 = false; (i as f64) < get_array_length(&activeMarkets).as_f64().unwrap_or(f64::NAN) } {
-                activeSymbols.push(get_value(&get_value(&activeMarkets, &Value::Int(i)), &Value::Str("symbol".into())));
+                let activeSymbol: Value = exchange.safe_string(get_value(&activeMarkets, &Value::Int(i)), Value::Str("symbol".into()), &[]);
+                if (activeSymbol != Value::Null) {
+                    activeSymbols.push(activeSymbol);
+                }
             }
             }
             symbol = self.get_test_symbol(exchange.clone(), spot, Value::from(activeSymbols));
@@ -817,7 +819,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if valuesLength > 0 {
                 let first: Value = values.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
                 if (first != Value::Null) {
-                    symbol = get_value(&first, &Value::Str("symbol".into()));
+                    symbol = exchange.safe_string(first, Value::Str("symbol".into()), &[]);
                 }
             }
         }
@@ -1301,7 +1303,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         // validates one PredictionEvent structure (id, event handle, markets each carrying an
         // outcomes list, and the optional typed fields when present)
         let logText: String = format!("{}{}", Value::Str(" event: ".into()), exchange.json(event.clone()));
-        assert(Value::Bool(is_equal(&exchange.is_dictionary(event.clone()), &Value::Bool(true))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event should be a dict").into()), logText).into())]);
+        assert((matches!(&event, Value::Dict(_))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event should be a dict").into()), logText).into())]);
         assert((exchange.safe_string(&event, Value::Str("id".into()), &[]) != Value::Null), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event missing id").into()), logText).into())]);
         assert((exchange.safe_string(&event, Value::Str("event".into()), &[]) != Value::Null), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event missing the unified event handle").into()), logText).into())]);
         let markets: Value = exchange.safe_list(&event, Value::Str("markets".into()), &[]);
@@ -1313,7 +1315,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             let mut __for_first_23: bool = true;
             while { if !__for_first_23 { i += 1; } __for_first_23 = false; i < marketsLength } {
             let market: Value = get_value(&markets, &Value::Int(i));
-            assert(Value::Bool(is_equal(&exchange.is_dictionary(market.clone()), &Value::Bool(true))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event market should be a dict").into()), logText).into())]);
+            assert((matches!(&market, Value::Dict(_))), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event market should be a dict").into()), logText).into())]);
             assert((exchange.safe_string(&market, Value::Str("market".into()), &[]) != Value::Null), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event market missing the unified market handle").into()), logText).into())]);
             // 'symbol' is deprecated on prediction structures — the unified 'market' handle is the identity
             assert((exchange.safe_string(&market, Value::Str("symbol".into()), &[]) == Value::Null), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", get_value(&exchange, &Value::Str("id".into())), " event market must not carry the deprecated symbol key").into()), logText).into())]);
@@ -1394,7 +1396,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             order = callExchangeMethodDynamically(&mut exchange, Value::Str("createOrder".into()), Value::from(vec![outcome.clone(), Value::Str("limit".into()), Value::Str("buy".into()), amount, price])).await;
             assert((order != Value::Null), &[Value::Str(format!("{}{}", "createOrder returned undefined for ", get_value(&exchange, &Value::Str("id".into()))).into())]);
-            assert(Value::Bool(is_equal(&exchange.is_dictionary(order.clone()), &Value::Bool(true))), &[Value::Str(format!("{}{}", "createOrder did not return an order structure for ", get_value(&exchange, &Value::Str("id".into()))).into())]);
+            assert((matches!(&order, Value::Dict(_))), &[Value::Str(format!("{}{}", "createOrder did not return an order structure for ", get_value(&exchange, &Value::Str("id".into()))).into())]);
             placedId = exchange.safe_string(&order, Value::Str("id".into()), &[]);
             assert((placedId != Value::Null), &[Value::Str(format!("{}{}", "createOrder returned no order id for ", get_value(&exchange, &Value::Str("id".into()))).into())]);
             let returnedOutcome: Value = exchange.safe_string(order, Value::Str("outcome".into()), &[]);
@@ -1563,8 +1565,15 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             assert(((get_value(&exchange, &Value::Str("hostname".into())) == Value::Null) || (get_value(&exchange, &Value::Str("hostname".into())).as_str() == Some(""))), &[Value::Str("binance.com hostname should be empty".into())]);
             assert((get_value(&exchange, &Value::Str("urls".into())).as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.com/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.com/api/v3 does not match: ",
                 get_value(&exchange, &Value::Str("urls".into())).as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null)).into())]);
-            assert((in_op(&get_value(&exchange, &Value::Str("api".into())).as_map().and_then(|__m| __m.get("sapi")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("get")).cloned().unwrap_or(Value::Null), &Value::Str("lending/union/account".into()))), &[Value::Str(format!("{}{}",
-                Value::Str("SAPI should contain the endpoint lending/union/account, ".into()), jsonStringify(get_value(&exchange, &Value::Str("api".into())).as_map().and_then(|__m| __m.get("sapi")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("get")).cloned().unwrap_or(Value::Null))).into())]);
+            let sapiApi: Value = exchange.safe_dict(get_value(&exchange, &Value::Str("api".into())), Value::Str("sapi".into()), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            let sapiGet: Value = exchange.safe_dict(&sapiApi, Value::Str("get".into()), &[Value::Map({
+                let m = indexmap::IndexMap::new();
+                m
+            })]);
+            assert((matches!(&sapiGet, Value::Dict(__d) if __d.contains_key("lending/union/account"))), &[Value::Str(format!("{}{}", Value::Str("SAPI should contain the endpoint lending/union/account, ".into()), jsonStringify(sapiGet.clone())).into())]);
         }  else if (get_value(&exchange, &Value::Str("id".into())).as_str() == Some("binanceus")) {
             assert((get_value(&exchange, &Value::Str("hostname".into())).as_str() == Some("binance.us")), &[Value::Str(format!("{}{}", "binance.us hostname does not match ", get_value(&exchange, &Value::Str("hostname".into()))).into())]);
             assert((get_value(&exchange, &Value::Str("urls".into())).as_map().and_then(|__m| __m.get("api")).cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("public")).cloned().unwrap_or(Value::Null).as_str() == Some("https://api.binance.us/api/v3")), &[Value::Str(format!("{}{}", "https://api.binance.us/api/v3 does not match: ",
@@ -1576,15 +1585,18 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (get_value(&exchange, &Value::Str("id".into())).as_str() != Some("binance")) {
             return Value::Bool(false);
         }
-        ccxt::set_value(&mut exchange, &Value::Str("returnResponseHeaders".into()), Value::Bool(true));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("returnResponseHeaders".into(), Value::Bool(true)); }
         let ticker: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_ticker", vec![Value::Str("BTC/USDT".into())]).await;
         let info: Value = ticker.as_map().and_then(|__m| __m.get("info")).cloned().unwrap_or(Value::Null);
-        let headers: Value = get_value(&info, &Value::Str("responseHeaders".into()));
+        let headers: Value = exchange.safe_dict(&info, Value::Str("responseHeaders".into()), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
         let headersKeys: Value = object_keys(&headers);
         assert((Value::Int(headersKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)), &[Value::Str("Response headers should not be empty".into())]);
         let headerValues: Value = object_values(&headers);
         assert((Value::Int(headerValues.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN)), &[Value::Str("Response headers values should not be empty".into())]);
-        ccxt::set_value(&mut exchange, &Value::Str("returnResponseHeaders".into()), Value::Bool(false));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("returnResponseHeaders".into(), Value::Bool(false)); }
         return Value::Bool(true);
 
     Value::Null
@@ -1803,7 +1815,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
         if (value == Value::Null) || (is_equal(&value, &Value::Bool(false))) || (value.as_str() == Some("")) {
             return Value::Bool(true);
         }
-        if is_true(&exchange.is_dictionary(value.clone())) || (matches!(&value, Value::Arr(_))) {
+        if (matches!(&value, Value::Dict(_))) || (matches!(&value, Value::Arr(_))) {
             return Value::Bool(false);
         }
         if (matches!(&value, Value::Str(_))) || (matches!(&value, Value::Bool(_))) {
@@ -1839,7 +1851,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
             return Value::Bool(true);
         }
-        if is_true(&exchange.is_dictionary(value.clone())) {
+        if (matches!(&value, Value::Dict(_))) {
             let keys: Value = object_keys(&value);
             {
                                 let mut i: i64 = 0;
@@ -1924,7 +1936,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             storedOutput = jsonParse(storedOutput);
             newOutput = jsonParse(newOutput);
         }
-        if is_true(&exchange.is_dictionary(storedOutput.clone())) && is_true(&exchange.is_dictionary(newOutput.clone())) {
+        if (matches!(&storedOutput, Value::Dict(_))) && (matches!(&newOutput, Value::Dict(_))) {
             let storedOutputKeys: Value = object_keys(&storedOutput);
             let newOutputKeys: Value = object_keys(&newOutput);
             let mut storedKeysLength: Value = Value::Int(storedOutputKeys.len() as i64);
@@ -2158,7 +2170,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
 }
 
     pub fn assert_static_isolated_position(&self, mut exchange: Value, mut entry: Value) -> Value {
-        if !is_true(&exchange.is_dictionary(entry.clone())) {
+        if !(matches!(&entry, Value::Dict(_))) {
             return Value::Bool(true);
         }
         let marginMode: Option<String> = exchange.safe_string_opt(&entry, Value::Str("marginMode".into()), &[]);
@@ -2232,7 +2244,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                     self.assert_static_isolated_position(exchange.clone(), output.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
                 }
                 }
-            }  else if is_true(&exchange.is_dictionary(output.clone())) {
+            }  else if (matches!(&output, Value::Dict(_))) {
                 self.assert_static_isolated_position(exchange.clone(), output);
             }
         }
@@ -2275,10 +2287,11 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             dump(&[Value::Str("[INFO] STATIC REQUEST TEST:".into()), method.clone(), Value::Str(":".into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)]);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            let inputArgs: Value = exchange.safe_list(&data, Value::Str("input".into()), &[]);
             if !is_true(&isSync()) {
-                callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(data.as_map().and_then(|__m| __m.get("input")).cloned().unwrap_or(Value::Null))).await;
+                callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(inputArgs.clone())).await;
             }  else {
-                callExchangeMethodDynamicallySync(exchange.clone(), method.clone(), self.sanitize_data_input(data.as_map().and_then(|__m| __m.get("input")).cloned().unwrap_or(Value::Null)));
+                callExchangeMethodDynamicallySync(exchange.clone(), method.clone(), self.sanitize_data_input(inputArgs));
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
 if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
@@ -2341,12 +2354,13 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             dump(&[Value::Str("[INFO] STATIC RESPONSE TEST:".into()), method.clone(), Value::Str(":".into()), data.as_map().and_then(|__m| __m.get("description")).cloned().unwrap_or(Value::Null)]);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
+            let inputArgs: Value = exchange.safe_list(&data, Value::Str("input".into()), &[]);
             if !is_true(&isSync()) {
-                let unifiedResult: Value = callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(data.as_map().and_then(|__m| __m.get("input")).cloned().unwrap_or(Value::Null))).await;
+                let unifiedResult: Value = callExchangeMethodDynamically(&mut exchange, method.clone(), self.sanitize_data_input(inputArgs.clone())).await;
                 self.assert_static_response_output(mockedExchange.clone(), skipKeys.clone(), unifiedResult, expectedResult.clone());
                 self.assert_static_isolated_positions(mockedExchange.clone(), method.clone(), expectedResult.clone());
             }  else {
-                let unifiedResultSync: Value = callExchangeMethodDynamicallySync(exchange.clone(), method.clone(), self.sanitize_data_input(data.as_map().and_then(|__m| __m.get("input")).cloned().unwrap_or(Value::Null)));
+                let unifiedResultSync: Value = callExchangeMethodDynamicallySync(exchange.clone(), method.clone(), self.sanitize_data_input(inputArgs));
                 self.assert_static_response_output(mockedExchange.clone(), skipKeys, unifiedResultSync, expectedResult.clone());
                 self.assert_static_isolated_positions(mockedExchange.clone(), method.clone(), expectedResult);
             }
@@ -2510,7 +2524,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         }
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             let messages: Value = exchange.safe_list(&data, Value::Str("messages".into()), &[Value::from(vec![])]);
-            let input: Value = self.sanitize_data_input(data.as_map().and_then(|__m| __m.get("input")).cloned().unwrap_or(Value::Null));
+            let input: Value = self.sanitize_data_input(exchange.safe_list(&data, Value::Str("input".into()), &[]));
             let expectedResults: Value = exchange.safe_list(&data, Value::Str("parsedResponses".into()), &[]);
             if (expectedResults != Value::Null) {
                 // 'parsedResponses' asserts one result per successive watch
@@ -2613,11 +2627,11 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                 exchange.extend_exchange_options(testExchangeOptions);
                 let apiKey: Option<String> = exchange.safe_string_opt(&result, Value::Str("apiKey".into()), &[]);
                 if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
-                    ccxt::set_value(&mut exchange, &Value::Str("apiKey".into()), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into()));
+                    if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
                 }
                 let secret: Option<String> = exchange.safe_string_opt(&result, Value::Str("secret".into()), &[]);
                 if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
-                    ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into()));
+                    if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
                 }
                 let skipKeys: Value = self.effective_skip_keys(exchange.clone(), exchangeData.clone(), result.clone());
                 self.test_ws_statically(exchange.clone(), method.clone(), skipKeys, result).await;
@@ -2734,7 +2748,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         }
         let mut exchange: Value = initExchange(exchangeName.clone(), &[options, isWs]);
         if (currencies != Value::Null) {
-            ccxt::set_value(&mut exchange, &Value::Str("currencies".into()), currencies);
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("currencies".into(), currencies); }
         }
         // rebuild this.markets from the events' nested markets (event -> markets -> outcomes) so
         // outcome-addressed methods (fetchOrderBook/fetchTrades/createOrder/...) resolve offline
@@ -2782,31 +2796,31 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         let apiKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("apiKey".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("apiKey".into()), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
         }
         let secret: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("secret".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
         }
         let privateKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("privateKey".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(privateKey.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("privateKey".into()), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into())); }
         }
         let walletAddress: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("walletAddress".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(walletAddress.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("walletAddress".into()), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into())); }
         }
         let accounts: Value = exchange.safe_list(&exchangeData, Value::Str("accounts".into()), &[]);
         if (accounts != Value::Null) && (accounts != Value::Null) {
             // the field is a List<object>: assign the call, not the untyped local
-            { let __sv_tmp = exchange.safe_list(&exchangeData, Value::Str("accounts".into()), &[]); ccxt::set_value(&mut exchange, &Value::Str("accounts".into()), __sv_tmp); }
+            { let __sv_tmp = exchange.safe_list(&exchangeData, Value::Str("accounts".into()), &[]); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("accounts".into(), __sv_tmp); } }
         }
         // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
         exchange.extend_exchange_options(globalOptions);
-        let methods: Value = exchange.safe_value(&exchangeData, Value::Str("methods".into()), &[Value::Map({
+        let methods: Value = exchange.safe_dict(&exchangeData, Value::Str("methods".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);
@@ -2816,12 +2830,12 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             let mut __for_first_46: bool = true;
             while { if !__for_first_46 { i += 1; } __for_first_46 = false; i < (methodsNames.len() as i64) } {
             let method: Value = methodsNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let results: Value = get_value(&methods, &method);
+            let results: Value = exchange.safe_list(&methods, method.clone(), &[Value::from(vec![])]);
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_45: bool = true;
-                while { if !__for_first_45 { j += 1; } __for_first_45 = false; (j as f64) < get_array_length(&results).as_f64().unwrap_or(f64::NAN) } {
-                let result: Value = get_value(&results, &Value::Int(j));
+                while { if !__for_first_45 { j += 1; } __for_first_45 = false; j < (results.len() as i64) } {
+                let result: Value = results.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
                 let oldExchangeOptions: Value = get_value(&exchange, &Value::Str("options".into())); // snapshot options;
                 let testExchangeOptions: Value = exchange.safe_value(&result, Value::Str("options".into()), &[Value::Map({
                     let m = indexmap::IndexMap::new();
@@ -2873,7 +2887,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                 { let __sv_tmp = exchange.convert_to_safe_dictionary(exchange.deep_extend(oldExchangeOptions, &[Value::Map({
                     let m = indexmap::IndexMap::new();
                     m
-                })])); ccxt::set_value(&mut exchange, &Value::Str("options".into()), __sv_tmp); }
+                })])); if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("options".into(), __sv_tmp); } }
             }
             }
         }
@@ -2893,24 +2907,24 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
         let apiKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("apiKey".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(apiKey.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("apiKey".into()), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str(format!("{}", apiKey.as_deref().unwrap_or("null")).into())); }
         }
         let secret: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("secret".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(secret.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str(format!("{}", secret.as_deref().unwrap_or("null")).into())); }
         }
         let privateKey: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("privateKey".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(privateKey.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("privateKey".into()), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str(format!("{}", privateKey.as_deref().unwrap_or("null")).into())); }
         }
         let walletAddress: Option<String> = exchange.safe_string_opt(&exchangeData, Value::Str("walletAddress".into()), &[]);
         if !is_true(&exchange.is_empty_string(Value::from(walletAddress.as_deref()))) {
             // c# to string requirement
-            ccxt::set_value(&mut exchange, &Value::Str("walletAddress".into()), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str(format!("{}", walletAddress.as_deref().unwrap_or("null")).into())); }
         }
-        let methods: Value = exchange.safe_value(&exchangeData, Value::Str("methods".into()), &[Value::Map({
+        let methods: Value = exchange.safe_dict(&exchangeData, Value::Str("methods".into()), &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
         })]);
@@ -2926,12 +2940,12 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             let mut __for_first_48: bool = true;
             while { if !__for_first_48 { i += 1; } __for_first_48 = false; i < (methodsNames.len() as i64) } {
             let method: Value = methodsNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let results: Value = get_value(&methods, &method);
+            let results: Value = exchange.safe_list(&methods, method.clone(), &[Value::from(vec![])]);
             {
                                 let mut j: i64 = 0;
                 let mut __for_first_47: bool = true;
-                while { if !__for_first_47 { j += 1; } __for_first_47 = false; (j as f64) < get_array_length(&results).as_f64().unwrap_or(f64::NAN) } {
-                let result: Value = get_value(&results, &Value::Int(j));
+                while { if !__for_first_47 { j += 1; } __for_first_47 = false; j < (results.len() as i64) } {
+                let result: Value = results.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null);
                 let description: Value = exchange.safe_value(&result, Value::Str("description".into()), &[]);
                 let oldExchangeOptions: Value = get_value(&exchange, &Value::Str("options".into())); // snapshot options;
                 let testExchangeOptions: Value = exchange.safe_value(&result, Value::Str("options".into()), &[Value::Map({
@@ -2999,20 +3013,21 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
 
     pub fn get_number_of_tests_from_exchange(&self, mut exchange: Value, mut exchangeData: Value, optional_args: &[Value]) -> Value {
         let testName = get_arg(optional_args, 0, Value::Null);
-        let __exchangeData_empty = indexmap::IndexMap::new();
-        let exchangeData = exchangeData.as_map().unwrap_or(&__exchangeData_empty);
         if (testName != Value::Null) {
             return Value::Int(1);
         }
         let mut sum: Value = Value::Int(0);
-        let methods: Value = exchangeData.get("methods").cloned().unwrap_or(Value::Null);
+        let methods: Value = exchange.safe_dict(exchangeData, Value::Str("methods".into()), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
         let methodsNames: Value = object_keys(&methods);
         {
                         let mut i: i64 = 0;
             let mut __for_first_49: bool = true;
             while { if !__for_first_49 { i += 1; } __for_first_49 = false; i < (methodsNames.len() as i64) } {
             let method: Value = methodsNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-            let results: Value = get_value(&methods, &method);
+            let results: Value = exchange.safe_list(&methods, method, &[Value::from(vec![])]);
             let resultsLength: Value = get_array_length(&results);
             sum = exchange.sum(&[std::mem::take(&mut sum), resultsLength]);
         }
@@ -3399,12 +3414,12 @@ if _try_result.is_err() {
 if _try_result.is_err() {
             createOrdersRequest = self.urlencoded_to_dict(get_value(&exchange, &Value::Str("last_request_body".into())));
         }
-        let batchOrders: Value = createOrdersRequest.as_map().and_then(|__m| __m.get("batchOrders")).cloned().unwrap_or(Value::Null);
+        let batchOrders: Value = exchange.safe_list(&createOrdersRequest, Value::Str("batchOrders".into()), &[Value::from(vec![])]);
         {
                         let mut i: i64 = 0;
             let mut __for_first_51: bool = true;
-            while { if !__for_first_51 { i += 1; } __for_first_51 = false; (i as f64) < get_array_length(&batchOrders).as_f64().unwrap_or(f64::NAN) } {
-            let current: Value = get_value(&batchOrders, &Value::Int(i));
+            while { if !__for_first_51 { i += 1; } __for_first_51 = false; i < (batchOrders.len() as i64) } {
+            let current: Value = batchOrders.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let currentClientOrderId: Value = get_value(&current, &Value::Str("newClientOrderId".into()));
             assert((starts_with(&currentClientOrderId, &swapId)), &[Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "binance createOrders - clientOrderId: ", currentClientOrderId).into()), " does not start with swapId").into()), swapId).into())]);
         }
@@ -4228,7 +4243,7 @@ if _try_result.is_err() {
             return Value::Bool(false);
         }
         let mut exchange: Value = self.init_offline_exchange(Value::Str("extended".into()), &[]);
-        ccxt::set_value(&mut exchange, &Value::Str("privateKey".into()), Value::Str("0x12345".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str("0x12345".into())); }
         add_element_to_object(get_value_mut(&mut exchange, &Value::Str("options".into())), &Value::Str("account".into()), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("l2Key".to_string(), Value::Str("0x2c8d6a606f3b2752584aadc186f7034db784dd59ed60ff1dc50695257fc61cf".into()));
@@ -4674,10 +4689,10 @@ if _try_result.is_err() {
     pub async fn test_coinbaseinternational(&mut self) -> Value {
         let mut exchange: Value = self.init_offline_exchange(Value::Str("coinbaseinternational".into()), &[]);
         // ECDSA (P-256) auth-token signing needs a hex-encoded secret, unlike the generic dummy one
-        ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into())); }
         // pre-seed the gateway access token so createOrder signs the order directly instead of
         // making a prior (offline-unreachable) public/auth network call
-        ccxt::set_value(&mut exchange, &Value::Str("token".into()), Value::Str("token".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("token".into(), Value::Str("token".into())); }
         let tokenExpires: Value = (match (&(Value::Int(exchange.milliseconds())), &(Value::Int(100000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
         add_element_to_object(get_value_mut(&mut exchange, &Value::Str("options".into())), &Value::Str("v2TokenExpires".into()), tokenExpires);
         add_element_to_object(get_value_mut(&mut exchange, &Value::Str("options".into())), &Value::Str("portfolio".into()), Value::Str("random".into()));
@@ -4735,7 +4750,7 @@ if _try_result.is_err() {
             return Value::Bool(false);
         }
         let mut exchange: Value = self.init_offline_exchange(Value::Str("woofipro".into()), &[]);
-        ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str("secretsecretsecretsecretsecretsecretsecrets".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str("secretsecretsecretsecretsecretsecretsecrets".into())); }
         let id: Value = Value::Str("CCXT".into());
         crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
         let mut request: Value = Value::Map({
@@ -4798,8 +4813,8 @@ if _try_result.is_err() {
             return Value::Bool(false);
         }
         let mut exchange: Value = self.init_offline_exchange(Value::Str("paradex".into()), &[]);
-        ccxt::set_value(&mut exchange, &Value::Str("walletAddress".into()), Value::Str("0xc751489d24a33172541ea451bc253d7a9e98c781".into()));
-        ccxt::set_value(&mut exchange, &Value::Str("privateKey".into()), Value::Str("c33b1eb4b53108bf52e10f636d8c1236c04c33a712357ba3543ab45f48a5cb0b".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str("0xc751489d24a33172541ea451bc253d7a9e98c781".into())); }
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str("c33b1eb4b53108bf52e10f636d8c1236c04c33a712357ba3543ab45f48a5cb0b".into())); }
         add_element_to_object(get_value_mut(&mut exchange, &Value::Str("options".into())), &Value::Str("authToken".into()), Value::Str("token".into()));
         add_element_to_object(get_value_mut(&mut exchange, &Value::Str("options".into())), &Value::Str("systemConfig".into()), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -4921,8 +4936,8 @@ if _try_result.is_err() {
                     m.insert("deriveWalletAddress".to_string(), Value::Str("0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749".into()));
                 m
             });
-            ccxt::set_value(&mut exchange, &Value::Str("walletAddress".into()), Value::Str("0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749".into()));
-            ccxt::set_value(&mut exchange, &Value::Str("privateKey".into()), Value::Str("0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5".into()));
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("walletAddress".into(), Value::Str("0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749".into())); }
+            if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("privateKey".into(), Value::Str("0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5".into())); }
             crate::live_dispatch::dispatch(&mut exchange, "create_order", vec![Value::Str("LBTC/USDC".into()), Value::Str("limit".into()), Value::Str("sell".into()), Value::Float(0.01), Value::Int(3000), params]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
 if _try_result.is_err() {
@@ -4942,7 +4957,7 @@ if _try_result.is_err() {
             return Value::Bool(false);
         }
         let mut exchange: Value = self.init_offline_exchange(Value::Str("modetrade".into()), &[]);
-        ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str("secretsecretsecretsecretsecretsecretsecrets".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str("secretsecretsecretsecretsecretsecretsecrets".into())); }
         let id: Value = Value::Str("CCXTMODE".into());
         crate::live_dispatch::dispatch(&mut exchange, "load_markets", vec![]).await;
         let mut request: Value = Value::Map({
@@ -4967,8 +4982,8 @@ if _try_result.is_err() {
 
     pub async fn test_backpack(&mut self) -> Value {
         let mut exchange: Value = self.init_offline_exchange(Value::Str("backpack".into()), &[]);
-        ccxt::set_value(&mut exchange, &Value::Str("apiKey".into()), Value::Str("Jcj3vxDMAIrx0G5YYfydzS/le/owoQ+VSS164zC1RXo=".into()));
-        ccxt::set_value(&mut exchange, &Value::Str("secret".into()), Value::Str("sRkC124Iazob0QYvaFj9dm63MXEVY48lDNt+/GVDVAU=".into()));
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("apiKey".into(), Value::Str("Jcj3vxDMAIrx0G5YYfydzS/le/owoQ+VSS164zC1RXo=".into())); }
+        if let Value::Dict(__d) = &mut exchange { std::sync::Arc::make_mut(__d).insert("secret".into(), Value::Str("sRkC124Iazob0QYvaFj9dm63MXEVY48lDNt+/GVDVAU=".into())); }
         let mut reqHeaders: Value = Value::Map({
             let m = indexmap::IndexMap::new();
             m

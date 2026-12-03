@@ -548,8 +548,8 @@ impl Mexc {
     }
 
     /// Auto-generated wrapper for the `contractPublicGetFundingRate` implicit endpoint.
-    pub async fn contract_public_get_funding_rate(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("contract_public_get_funding_rate".into()), optional_args).await
+    pub async fn contract_public_get_funding_rate(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("contract_public_get_funding_rate", optional_args).await
     }
 
     /// Auto-generated wrapper for the `contractPublicGetFundingRateSymbol` implicit endpoint.

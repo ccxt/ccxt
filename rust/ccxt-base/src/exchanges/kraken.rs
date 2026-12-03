@@ -2848,7 +2848,7 @@ impl Kraken {
         let code = get_arg(optional_args, 0, Value::Null);
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         let items: crate::value::List = self.fetch_ledger_entries_by_ids(vec![id.to_string()], code.as_str(), &[&Value::Dict(params)]).await;
-        let mut entry: Option<crate::value::Dict> = items.get(0).and_then(Value::as_dict);
+        let mut entry: Option<crate::value::Dict> = (if let Some(Value::Dict(__m)) = items.get(0) { Some(std::sync::Arc::clone(__m)) } else { None });
         return entry.map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))

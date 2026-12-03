@@ -4396,7 +4396,7 @@ impl Predictfun {
  * @param {Client} client the websocket client
  * @param {object} message the raw message
  */
-    pub fn handle_order_book(&self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_order_book(&self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "type": "M",
@@ -4517,7 +4517,7 @@ impl Predictfun {
  * @param {Client} client the websocket client
  * @param {object} message the raw message
  */
-    pub fn handle_wallet_event(&mut self, mut client: Value, message: &indexmap::IndexMap<String, Value>) {
+    pub fn handle_wallet_event(&mut self, client: &crate::pro::ws_client::ClientHandle, message: &indexmap::IndexMap<String, Value>) {
         //
         //     {
         //         "type": "M",
@@ -4561,7 +4561,7 @@ impl Predictfun {
         //
         let data: crate::value::Dict = message.key_dict("data");
         let order: crate::value::Dict = self.parse_wallet_event_order(&data);
-        self.handle_wallet_event_order(client.clone(), Value::from(&order));
+        self.handle_wallet_event_order(client, Value::from(&order));
         // only a confirmed on-chain settlement is a trade: a submitted transaction has not landed
         // yet and a failed one never did, so neither belongs in myTrades
         let eventType: Option<String> = self.safe_string_k_opt(&data, "type", &[]);
@@ -4578,7 +4578,7 @@ impl Predictfun {
  * @param {Client} client the websocket client
  * @param {object} order the parsed order
  */
-    pub fn handle_wallet_event_order(&mut self, mut client: Value, mut order: Value) {
+    pub fn handle_wallet_event_order(&mut self, client: &crate::pro::ws_client::ClientHandle, mut order: Value) {
         let __pro_message_arc: std::sync::Arc<indexmap::IndexMap<String, Value>> = (if let Value::Dict(__d) = &order { __d.clone() } else { std::sync::Arc::new(indexmap::IndexMap::new()) });
         let __pro_message: &indexmap::IndexMap<String, Value> = &__pro_message_arc;
         if (self.orders.is_none()) {
@@ -4602,7 +4602,7 @@ impl Predictfun {
  * @param {object} event the raw event
  * @param {object} order the order the same event was parsed into
  */
-    pub fn handle_wallet_event_trade(&mut self, mut client: Value, mut event: Value, mut order: Value) {
+    pub fn handle_wallet_event_trade(&mut self, client: &crate::pro::ws_client::ClientHandle, mut event: Value, mut order: Value) {
         let trade: crate::value::Dict = self.parse_wallet_event_trade(event, order);
         if (self.myTrades.is_none()) {
             let limit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
@@ -4854,10 +4854,10 @@ impl Predictfun {
  * @param {Client} client the websocket client
  * @param {object} message the raw message
  */
-    pub fn handle_heartbeat(&mut self, mut client: Value, mut message: Value) {
+    pub fn handle_heartbeat(&mut self, client: &crate::pro::ws_client::ClientHandle, mut message: Value) {
         // client.send () is a coroutine in the python port, so firing it from this synchronous
         // handler would drop it unsent and the venue would close the socket on its next probe
-        self.spawn(&[Value::Null, client, message]);
+        self.spawn(&[Value::Null, client.as_value(), message]);
 }
 
 /*
@@ -4918,7 +4918,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         let topic: Option<String> = (match __pro_message.get("topic") { Some(Value::Str(__s)) if !__s.is_empty() => Some(__s.to_string()), Some(Value::Int(__n)) => Some(__n.to_string()), Some(Value::Float(__f)) => Some(__f.to_string()), _ => None });
         if (topic.as_deref() == Some("heartbeat")) {
-            self.handle_heartbeat(client.as_value(), Value::from(message));
+            self.handle_heartbeat(client, Value::from(message));
             return;
         }
         if (topic.is_none()) {
@@ -4927,9 +4927,9 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let parts: crate::value::List = crate::value::List::new(if let Some(__s) = topic.as_deref() { __s.split("/").map(Value::from).collect() } else { Vec::new() });
         let channel: Option<String> = self.safe_string_opt(&parts, Value::Int(0), &[]);
         if (channel.as_deref() == Some("predictOrderbook")) {
-            self.handle_order_book(client.as_value(), message);
+            self.handle_order_book(client, message);
         }  else if (channel.as_deref() == Some("predictWalletEvents")) {
-            self.handle_wallet_event(client.as_value(), message);
+            self.handle_wallet_event(client, message);
         }
 }
 

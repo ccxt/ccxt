@@ -3023,14 +3023,14 @@ impl Backpack {
                 continue;
             }
             let marketIsRfq: bool = self.safe_string_k(crate::value::KeyRead::key_read(&&market, "info"), "marketType", &[]).as_str() == Some("RFQ");
-            let mut ticker: Option<crate::value::Dict> = (if let Some(__d) = tickers.as_map() { __d.get(marketSymbol.as_deref().unwrap_or("null")).and_then(Value::as_dict) } else { None });
+            let mut ticker: Option<crate::value::Dict> = (if let Some(__d) = tickers.as_map() { if let Some(Value::Dict(__m)) = __d.get(marketSymbol.as_deref().unwrap_or("null")) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
             if (ticker.is_some()) && ((source.as_deref() != Some("External")) || ((market).stock.map(Value::Bool).unwrap_or_default().as_bool() == Some(true))) {
                 result.insert(marketSymbol.as_deref().unwrap_or("null").to_string(), ticker.map_or(Value::Null, Value::Dict));
             }  else if marketIsRfq {
                 let underlyingId: String = format!("{}{}", Value::Str(format!("{}{}", Value::from((market).base_id.as_deref().unwrap_or("")), Value::Str("_".into())).into()), Value::from((market).quote_id.as_deref().unwrap_or("")));
                 let useExternal: bool = (source.as_deref() == Some("External")) || needsExternalRfqTickers;
                 let tickerSource: Value = (if (useExternal) { externalResponseById.clone() } else { responseById.clone() });
-                let underlyingTicker: Option<crate::value::Dict> = (if let Some(__d) = tickerSource.as_map() { __d.get(underlyingId.as_str()).and_then(Value::as_dict) } else { None });
+                let underlyingTicker: Option<crate::value::Dict> = (if let Some(__d) = tickerSource.as_map() { if let Some(Value::Dict(__m)) = __d.get(underlyingId.as_str()) { Some(std::sync::Arc::clone(__m)) } else { None } } else { None });
                 if (underlyingTicker.is_some()) {
                     result.insert(marketSymbol.as_deref().unwrap_or("null").to_string(), <Self as crate::exchange::DerivedExchange>::parse_ticker(self, underlyingTicker.as_ref(), Some(&market)).map_or(Value::Null, Value::Dict));
                 }

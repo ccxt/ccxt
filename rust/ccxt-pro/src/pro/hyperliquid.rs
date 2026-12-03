@@ -2943,7 +2943,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         //   }
         //
         let __ws_arg_4 = self.milliseconds();
-        crate::set_value(&mut client, &Value::Str("lastPong".into()), self.safe_integer_k(&message, "pong", &[Value::Int(__ws_arg_4)]));
+        client.set_last_pong(self.safe_integer_k(&message, "pong", &[Value::Int(__ws_arg_4)]));
         return std::sync::Arc::clone(message);
 }
 

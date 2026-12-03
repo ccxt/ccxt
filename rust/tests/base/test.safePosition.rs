@@ -22,7 +22,7 @@ pub fn testSafePosition() {
     // CASE 1 - isolated linear long: derive maintenanceMargin
     // entryMargin = 100, entryPrice = 1000, liquidationPrice = 910, contracts = 2, contractSize = 0.5
     // lossFromEntry = (1000 - 910) * 2 * 0.5 = 90 -> maintenanceMargin = 100 - 90 = 10
-    let pos1: Value = Value::Map({
+    let pos1: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -34,12 +34,12 @@ pub fn testSafePosition() {
             m.insert("initialMargin".to_string(), Value::Int(100));
         m
     });
-    let res1: Value = Value::Dict(exchange.safe_position(pos1.into_dict()));
+    let res1: Value = Value::Dict(exchange.safe_position(pos1));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res1, Value::Str("maintenanceMargin".into()), Value::Str("10".into())))));
     // CASE 2 - isolated linear short: derive liquidationPrice
     // entryMargin = 100, maintenanceMargin = 10, entryPrice = 1000, contracts = 2, contractSize = 0.5
     // bufferPerUnit = (100 - 10) / (2 * 0.5) = 90 -> liquidationPrice = 1000 + 90 = 1090
-    let pos2: Value = Value::Map({
+    let pos2: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("short".into()));
@@ -51,10 +51,10 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(10));
         m
     });
-    let res2: Value = Value::Dict(exchange.safe_position(pos2.into_dict()));
+    let res2: Value = Value::Dict(exchange.safe_position(pos2));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res2, Value::Str("liquidationPrice".into()), Value::Str("1090".into())))));
     // CASE 3 - isolated linear long: derive entryPrice
-    let pos3: Value = Value::Map({
+    let pos3: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -66,10 +66,10 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(10));
         m
     });
-    let res3: Value = Value::Dict(exchange.safe_position(pos3.into_dict()));
+    let res3: Value = Value::Dict(exchange.safe_position(pos3));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res3, Value::Str("entryPrice".into()), Value::Str("1000".into())))));
     // CASE 4 - isolated linear long: derive contracts
-    let pos4: Value = Value::Map({
+    let pos4: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -81,10 +81,10 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(10));
         m
     });
-    let res4: Value = Value::Dict(exchange.safe_position(pos4.into_dict()));
+    let res4: Value = Value::Dict(exchange.safe_position(pos4));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res4, Value::Str("contracts".into()), Value::Str("2".into())))));
     // CASE 5 - isolated linear long: derive contractSize
-    let pos5: Value = Value::Map({
+    let pos5: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -96,10 +96,10 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(10));
         m
     });
-    let res5: Value = Value::Dict(exchange.safe_position(pos5.into_dict()));
+    let res5: Value = Value::Dict(exchange.safe_position(pos5));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res5, Value::Str("contractSize".into()), Value::Str("0.5".into())))));
     // CASE 6 - isolated linear long: derive collateral and initialMargin
-    let pos6: Value = Value::Map({
+    let pos6: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -110,12 +110,12 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(10));
         m
     });
-    let res6: Value = Value::Dict(exchange.safe_position(pos6.into_dict()));
+    let res6: Value = Value::Dict(exchange.safe_position(pos6));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res6.clone(), Value::Str("initialMargin".into()), Value::Str("100".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res6, Value::Str("collateral".into()), Value::Str("100".into())))));
     // CASE 7 - isolated linear with unrealizedPnl included in collateral
     // collateral = 115, unrealizedPnl = 15 -> entryMargin = 100 -> maintenanceMargin = 10
-    let pos7: Value = Value::Map({
+    let pos7: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -127,10 +127,10 @@ pub fn testSafePosition() {
             m.insert("unrealizedPnl".to_string(), Value::Int(15));
         m
     });
-    let res7: Value = Value::Dict(exchange.safe_position(pos7.into_dict()));
+    let res7: Value = Value::Dict(exchange.safe_position(pos7));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res7, Value::Str("maintenanceMargin".into()), Value::Str("10".into())))));
     // CASE 8 - cross margin position must not derive isolated maintenanceMargin
-    let pos8: Value = Value::Map({
+    let pos8: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("cross".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -142,10 +142,10 @@ pub fn testSafePosition() {
             m.insert("initialMargin".to_string(), Value::Int(100));
         m
     });
-    let res8: Value = Value::Dict(exchange.safe_position(pos8.into_dict()));
+    let res8: Value = Value::Dict(exchange.safe_position(pos8));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&res8, Value::Str("maintenanceMargin".into()), &[]) == Value::Null))));
     // CASE 9 - cross margin linear position derives notional, unrealizedPnl, initialMarginPercentage, initialMargin, maintenanceMargin, marginRatio, percentage
-    let pos9: Value = Value::Map({
+    let pos9: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("cross".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -158,7 +158,7 @@ pub fn testSafePosition() {
             m.insert("collateral".to_string(), Value::Int(210));
         m
     });
-    let res9: Value = Value::Dict(exchange.safe_position(pos9.into_dict()));
+    let res9: Value = Value::Dict(exchange.safe_position(pos9));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res9.clone(), Value::Str("notional".into()), Value::Str("1050".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res9.clone(), Value::Str("unrealizedPnl".into()), Value::Str("50".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res9.clone(), Value::Str("initialMarginPercentage".into()), Value::Str("0.1".into())))));
@@ -167,7 +167,7 @@ pub fn testSafePosition() {
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res9.clone(), Value::Str("marginRatio".into()), Value::Str("0.05".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res9, Value::Str("percentage".into()), Value::Str("47.61".into())))));
     // CASE 10 - cross margin position derives leverage, maintenanceMarginPercentage, and markPrice
-    let pos10: Value = Value::Map({
+    let pos10: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("cross".into()));
             m.insert("side".to_string(), Value::Str("short".into()));
@@ -178,13 +178,13 @@ pub fn testSafePosition() {
             m.insert("maintenanceMargin".to_string(), Value::Int(20));
         m
     });
-    let res10: Value = Value::Dict(exchange.safe_position(pos10.into_dict()));
+    let res10: Value = Value::Dict(exchange.safe_position(pos10));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res10.clone(), Value::Str("markPrice".into()), Value::Str("1000".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res10.clone(), Value::Str("leverage".into()), Value::Str("20".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res10.clone(), Value::Str("initialMargin".into()), Value::Str("100".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res10, Value::Str("maintenanceMarginPercentage".into()), Value::Str("0.01".into())))));
     // CASE 11 - negative collateral position must not derive initialMargin or maintenanceMargin
-    let pos11: Value = Value::Map({
+    let pos11: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -199,12 +199,12 @@ pub fn testSafePosition() {
             m.insert("unrealizedPnl".to_string(), Value::Float(0.008));
         m
     });
-    let res11: Value = Value::Dict(exchange.safe_position(pos11.into_dict()));
+    let res11: Value = Value::Dict(exchange.safe_position(pos11));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&res11, Value::Str("initialMargin".into()), &[]) == Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&res11, Value::Str("maintenanceMargin".into()), &[]) == Value::Null))));
     assert!(crate::test_helpers::is_true(&(Value::Bool(exchange.safe_value(&res11, Value::Str("positionMargin".into()), &[]) == Value::Null))));
     // CASE 12 - margin given: collateral = margin + unrealizedPnl, and margin drives the liquidation equation
-    let pos12: Value = Value::Map({
+    let pos12: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("long".into()));
@@ -216,11 +216,11 @@ pub fn testSafePosition() {
             m.insert("unrealizedPnl".to_string(), Value::Int(2));
         m
     });
-    let res12: Value = Value::Dict(exchange.safe_position(pos12.into_dict()));
+    let res12: Value = Value::Dict(exchange.safe_position(pos12));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res12.clone(), Value::Str("collateral".into()), Value::Str("12".into())))));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res12, Value::Str("maintenanceMargin".into()), Value::Str("0.5".into())))));
     // CASE 13 - isolated collateral given without margin: margin = collateral - unrealizedPnl
-    let pos13: Value = Value::Map({
+    let pos13: ccxt::value::Dict = std::sync::Arc::new({
         let mut m = indexmap::IndexMap::new();
             m.insert("marginMode".to_string(), Value::Str("isolated".into()));
             m.insert("side".to_string(), Value::Str("short".into()));
@@ -232,6 +232,6 @@ pub fn testSafePosition() {
             m.insert("unrealizedPnl".to_string(), Value::Int(-3));
         m
     });
-    let res13: Value = Value::Dict(exchange.safe_position(pos13.into_dict()));
+    let res13: Value = Value::Dict(exchange.safe_position(pos13));
     assert!(crate::test_helpers::is_true(&(preciseEqualPositionStr(exchange.clone_self(), res13, Value::Str("positionMargin".into()), Value::Str("20".into())))));
 }
