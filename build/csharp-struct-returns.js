@@ -232,7 +232,8 @@ function insideOpenLambdaBlock (s, mask, body0, pos) {
     return stack.includes (true);
 }
 // untyped read of a field: nested structs go back through their From* funnel (map rows)
-const NESTED_FIELD_FUNNELS = { 'Fee?': 'FromFee', 'List<Fee>?': 'FromFeeList' };
+const NESTED_FIELD_FUNNELS = { 'Fee?': 'FromFee' };
+const UNFUNNELED_NESTED_FIELDS = new Set ([ 'List<Fee>?' ]);
 function fieldRead (name, field, type) { const f = NESTED_FIELD_FUNNELS[type]; return (f === undefined) ? '((object)' + name + '.' + field + ')' : 'ccxt.BaseExchange.' + f + '((object)' + name + '.' + field + ')'; }
 // every occurrence of the local in its scope -> list of edits, or undefined (fail closed)
 function planLocal (s, mask, name, local, ownStruct) {
@@ -260,7 +261,7 @@ function planLocal (s, mask, name, local, ownStruct) {
         // ternary field read `(X != null && X.ContainsKey("k") ? X["k"] : null)` / without the null check
         if ((t = new RegExp ('^' + name + ' != null && ' + name + '\\.ContainsKey\\("(\\w+)"\\) \\? ' + name + '\\["\\1"\\] : null').exec (tail)) !== null
             || (t = new RegExp ('^' + name + '\\.ContainsKey\\("(\\w+)"\\) \\? ' + name + '\\["\\1"\\] : null').exec (tail)) !== null) {
-            if (!(t[1] in fields)) return undefined;
+            if (!(t[1] in fields) || UNFUNNELED_NESTED_FIELDS.has (fields[t[1]])) return undefined;
             // `((string)(TERN))` on a string field is the field itself
             if (head.endsWith ('((string)(') && s.slice (p + t[0].length, p + t[0].length + 2) === '))' && /^string\??$/.test (fields[t[1]])) {
                 edits.push ([ p - 10, p + t[0].length + 2, name + '.' + t[1] ]);
