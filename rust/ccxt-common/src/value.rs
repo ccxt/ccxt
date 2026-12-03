@@ -212,10 +212,6 @@ impl Value {
     pub fn as_map(&self)   -> Option<&HashMap<String, Value>> {
         if let Value::Dict(m) = self { Some(&**m) } else { None }
     }
-    /// The shared map a value holds (an Arc handle, no copy), or `None` for any non-dict.
-    pub fn as_dict(&self)  -> Option<Dict> {
-        if let Value::Dict(m) = self { Some(Arc::clone(m)) } else { None }
-    }
     /// The value under `key` of a dict, borrowed; `NULL` for a missing key or a non-dict.
     pub fn at(&self, key: &str) -> &Value {
         self.as_map().and_then(|m| m.get(key)).unwrap_or(&NULL)
@@ -2023,7 +2019,11 @@ pub(crate) fn book_cache_set(id: i64, items: Vec<Value>) {
 pub fn cache_entries_as_value(v: &Value) -> Option<Value> { cache_entries(v).map(Value::Arr) }
 /// `safeDict(cache, key)`: dict entry on a cache marker by string key (`None` if absent or non-dict).
 pub(crate) fn cache_dict_at(v: &Value, key: &str) -> Option<Dict> {
-    if let Value::Dict(m) = v { get_map_value(m, &Value::Str(key.to_owned().into())).as_dict() } else { None }
+    if let Value::Dict(m) = v {
+        if let Value::Dict(d) = get_map_value(m, &Value::Str(key.to_owned().into())) { Some(d) } else { None }
+    } else {
+        None
+    }
 }
 /// The entries of a ws cache handle as the list itself (`None` when `v` isn't a cache).
 pub fn cache_entries(v: &Value) -> Option<List> {
