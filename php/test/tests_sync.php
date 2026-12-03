@@ -356,7 +356,7 @@ class testMainClass {
         return $final_skips;
     }
 
-    public function test_safe($method_name, $exchange, $args = [], $is_public = false) {
+    public function test_safe($method_name, $exchange, $args, $is_public) {
         // `testSafe` method does not throw an exception, instead mutes it. The reason we
         // mute the thrown exceptions here is because we don't want to stop the whole
         // tests queue if any single test-method fails. Instead, they are echoed with
