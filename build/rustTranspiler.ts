@@ -12640,6 +12640,10 @@ impl std::ops::DerefMut for ${coreName} {
         content = this.rewriteNativeErrorClassChecks(content);
         content = fieldChainInserts(content);
         content = plainDictChains(content);
+        // ---- H141-R03: route Value-receiver network helpers in Exchange tests through live_dispatch ----
+        content = typedNetworkCodeArgs(content);
+        content = content.replace(/\bexchange\.network_code_to_id\(/g, 'crate::live_dispatch::dispatch_network_code_to_id(&exchange, ');
+        content = content.replace(/\bexchange\.network_id_to_code\(/g, 'crate::live_dispatch::dispatch_network_id_to_code(&exchange, ');
         return content;
     }
     // Transpiles the unified-method tests (`ts/src/test/Exchange/*.ts`) and the structure validators (`ts/src/test/Exchange/base/*.ts`) into `rust/tests/exchange/`, plus a `mod.rs` th...

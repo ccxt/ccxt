@@ -667,6 +667,37 @@ pub fn dispatch_set_markets(ex: &mut Value, markets: Value) -> Value {
     live_set_markets(&id, markets)
 }
 
+fn read_snapshot_dict(ex: &Value, key: &str) -> Option<ccxt::value::Dict> {
+    if let Value::Dict(m) = ex {
+        if let Some(Value::Dict(d)) = m.get(key) {
+            return Some(std::sync::Arc::clone(d));
+        }
+        if let Some(Value::Str(id)) = m.get("__live_id") {
+            if let Some(Value::Dict(d)) = live_lookup(id, key) {
+                return Some(d);
+            }
+        }
+    }
+    None
+}
+
+fn base_core_from_snapshot(ex: &Value) -> ccxt::exchange::BaseCore {
+    let mut inner = ccxt::exchange::Exchange::new(None);
+    if let Some(m) = read_snapshot_dict(ex, "options") { inner.options = m; }
+    if let Some(m) = read_snapshot_dict(ex, "currencies") { inner.currencies = m; }
+    ccxt::exchange::BaseCore::new(inner)
+}
+
+/// Dispatches `exchange.networkCodeToId(...)` in transpiled Exchange tests onto a concrete `BaseCore`.
+pub fn dispatch_network_code_to_id(ex: &Value, code: Option<&str>, currency: Option<&str>) -> Value {
+    base_core_from_snapshot(ex).network_code_to_id(code, currency)
+}
+
+/// Dispatches `exchange.networkIdToCode(...)` in transpiled Exchange tests onto a concrete `BaseCore`.
+pub fn dispatch_network_id_to_code(ex: &Value, id: Option<&str>, currency: Option<&str>) -> Option<String> {
+    base_core_from_snapshot(ex).network_id_to_code(id, currency)
+}
+
 /// Wire the heavy-field resolver into the ccxt crate. Call once from
 /// `main` before any live dispatch.
 pub fn init_live_lookup() {

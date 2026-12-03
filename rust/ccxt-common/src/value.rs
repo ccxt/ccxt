@@ -134,11 +134,6 @@ impl Value {
     pub fn is_empty(&self) -> bool { self.len() == 0 }
 
     // ── duck-typed method stubs that transpiled code calls on a Value ────
-    // These exist so transpiled code that calls methods on Value-typed
-    // locals (e.g. `parentRestInstance.describe()`) compiles. They return
-    // `Value::Null` and are placeholders for richer dispatch.
-
-    pub fn describe(&self) -> Value { Value::Null }
     /// `client.resolve(value, messageHash)` — stores the resolved value the
     /// `watch` drive loop returns. Routes by the client handle's `url`.
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
@@ -179,34 +174,6 @@ impl Value {
         if let Value::Dict(m) = get_value_boxed(self, &Value::Str("options".into())) { ex.options = m; }
         if let Value::Dict(m) = get_value_boxed(self, &Value::Str("currencies".into())) { ex.currencies = m; }
         ex
-    }
-
-    /// `exchange.networkCodeToId(code, currency)` on a snapshot `Value` —
-    /// delegates to the transpiled `Exchange::network_code_to_id`.
-    pub fn network_code_to_id(&self, code: Option<&str>, currency: Option<&str>) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            return crate::exchange::BaseCore::new(self.snapshot_as_exchange()).network_code_to_id(code, currency);
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = currency;
-            Value::from(code)
-        }
-    }
-
-    /// `exchange.networkIdToCode(networkId, currency)` on a snapshot `Value`
-    /// — delegates to the transpiled `Exchange::network_id_to_code`.
-    pub fn network_id_to_code(&self, id: Option<&str>, currency: Option<&str>) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            return Value::from(crate::exchange::BaseCore::new(self.snapshot_as_exchange()).network_id_to_code(id, currency));
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = (id, currency);
-            Value::Null
-        }
     }
 
     /// `exchange.extend(a, b, ...)` on a snapshot `Value` — CCXT's shallow
@@ -719,6 +686,10 @@ impl<const N: usize> MergeOperands for &[Value; N] {
 impl MergeOperands for &[&Dict; 1] {
     fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { f(self[0]) }
     fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::Dict(Arc::clone(self[0]))) }
+}
+impl MergeOperands for &[Dict; 1] {
+    fn for_each_map(self, mut f: impl FnMut(&HashMap<String, Value>)) { f(&self[0]) }
+    fn for_each_operand(self, mut f: impl FnMut(Value)) { f(Value::Dict(Arc::clone(&self[0]))) }
 }
 /// An optional dict local lent to `extend`: `Some` merges its map, `None` merges nothing (as the boxed `Null` did).
 /// A boxed local lent as the sole extra operand: merges as the cloned box did.
