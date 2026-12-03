@@ -2146,7 +2146,7 @@ export default class coinbaseinternational extends Exchange {
      * @returns {string} precision-formatted exchange order amount
      */
     getOrderAmount (market: MarketInterface, amount: Num): Str {
-        const amountString = this.amountToPrecision (market['symbol'], amount);
+        const amountString = this.amountToPrecision (this.safeString (market, 'symbol'), amount);
         if (this.safeBool (market, 'contract', false)) {
             return Precise.stringMul (amountString, this.safeString (market, 'contractSize'));
         }

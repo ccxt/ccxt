@@ -843,7 +843,7 @@ export default class gate extends gateRest {
         return await this.unSubscribeTickersAndBidsAsks (symbols, 'watchTickers', 'ticker', 'ticker', this.extend ({ 'method': 'tickers' }, params));
     }
 
-    handleTicker (client: Client, message: Dict) {
+    handleTicker (client: Client, message: Dict): void {
         //
         //    {
         //        "time": 1649326221,
@@ -894,7 +894,7 @@ export default class gate extends gateRest {
         return await this.unSubscribeTickersAndBidsAsks (symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend ({ 'method': 'book_ticker' }, params));
     }
 
-    handleBidAsk (client: Client, message: Dict) {
+    handleBidAsk (client: Client, message: Dict): void {
         //
         //    {
         //        "time": 1671363004,
@@ -989,7 +989,7 @@ export default class gate extends gateRest {
         return await this.unSubscribePublicMultiple (url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
     }
 
-    handleTickerAndBidAsk (objectName: string, client: Client, message: Dict) {
+    handleTickerAndBidAsk (objectName: string, client: Client, message: Dict): void {
         const channel = this.safeString (message, 'channel') as string;
         const parts = channel.split ('.');
         const rawMarketType = this.safeString (parts, 0);
