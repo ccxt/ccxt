@@ -6867,7 +6867,6 @@ public partial class htx : Exchange
         //         "ts": :1682658283024
         //     }
         //
-        object data = null;
         IDictionary<string, object> result = null;
         if ((this.safeBool(market, "spot", false) == true))
         {
@@ -6876,7 +6875,7 @@ public partial class htx : Exchange
         {
             if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder)
             {
-                data = this.safeList(response, "data", new List<object>() {});
+                List<object> data = this.safeList(response, "data", new List<object>() {});
                 result = this.safeDict(data, 0, new Dictionary<string, object>() {});
             } else
             {
@@ -6889,11 +6888,11 @@ public partial class htx : Exchange
             return ccxt.BaseExchange.ToOrder(this.extend(ccxt.BaseExchange.FromOrder(this.parseOrder(this.extend(new Dictionary<string, object>() {}, result), market)), new Dictionary<string, object>() {                 { "type", type },                 { "side", side },                 { "price", price },                 { "amount", amount },             }));
         } else if (isStopLossTriggerOrder)
         {
-            data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+            IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
             result = this.safeDict(data, "sl_order", new Dictionary<string, object>() {});
         } else if (isTakeProfitTriggerOrder)
         {
-            data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+            IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
             result = this.safeDict(data, "tp_order", new Dictionary<string, object>() {});
         } else
         {

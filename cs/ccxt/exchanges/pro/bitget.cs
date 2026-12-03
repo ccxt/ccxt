@@ -1110,7 +1110,7 @@ public partial class bitget : ccxt.bitget
         Dictionary<string, object> market = this.safeMarket(marketId, null, null,marketType);
         string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ("orderbook:" + symbol);
-        object data = this.safeValue(message, "data");
+        List<object> data = this.safeList(message, "data");
         // tokenized stock snapshots arrive as a plain dict instead of a list
         IDictionary<string, object> rawOrderBook = this.safeDict(data, 0, this.safeDict(message, "data"));
         if ((rawOrderBook == null))
