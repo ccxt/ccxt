@@ -65,7 +65,7 @@ declare class testMainClass {
     loadCurrenciesFromFile(id: string): any;
     loadStaticData(folder: string, targetExchange?: Str): Dict | undefined;
     removeHostnamefromUrl(url: string): string | undefined;
-    urlencodedToDict(url: string): Dict;
+    urlencodedToDict(url: Str): Dict;
     isEmptyOutputValue(exchange: Exchange, value: any): boolean;
     isVacantValue(exchange: Exchange, value: any): boolean;
     countSignificantKeys(exchange: Exchange, target: any, otherKeys: string[]): number;
@@ -73,7 +73,7 @@ declare class testMainClass {
     assertNewAndStoredOutputInner(exchange: Exchange, skipKeys: string[], newOutput: any, storedOutput: any, strictTypeCheck?: boolean, assertingKey?: Str): boolean;
     assertNewAndStoredOutput(exchange: Exchange, skipKeys: string[], newOutput: any, storedOutput: any, strictTypeCheck?: boolean, assertingKey?: Str): boolean;
     varToString(obj?: any): string;
-    assertStaticRequestOutput(exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: any): boolean;
+    assertStaticRequestOutput(exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: Str, storedOutputStr: Str): boolean;
     assertStaticIsolatedPosition(exchange: Exchange, entry: any): boolean;
     assertStaticIsolatedPositions(exchange: Exchange, method: string, output: any): boolean;
     assertStaticResponseOutput(exchange: Exchange, skipKeys: string[], computedResult: any, storedResult: any): void;
