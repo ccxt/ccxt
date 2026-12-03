@@ -104,7 +104,7 @@ const CALLS = [
 const SUCCESS_TOOL_CALL_PROPERTIES = [
     '$geoip_disable', '$is_server', '$lib', '$lib_version',
     '$mcp_client_user_agent', '$mcp_duration_ms', '$mcp_input_keys', '$mcp_intent', '$mcp_intent_source',
-    '$mcp_interface', '$mcp_is_error', '$mcp_parameters', '$mcp_protocol_version', '$mcp_resource_name',
+    '$mcp_interface', '$mcp_is_error', '$mcp_parameters', '$mcp_protocol_version', '$mcp_resource_name', '$mcp_response',
     '$mcp_server_name', '$mcp_server_version', '$mcp_session_source', '$mcp_source', '$mcp_tool_description',
     '$mcp_tool_name',
     'auth_state', 'cache', 'client_family', 'client_hash', 'client_identity', 'deployment', 'effective_sample_rate', 'exchange', 'internal_test', 'request_id', 'response_bytes', 'sample_rate', 'session_scope',
@@ -130,8 +130,14 @@ test ('events: exact events and properties for success, expected and unexpected 
         assert.equal (p['sample_rate'], 1);
         assert.equal (p['exchange'], 'kraken');
         assert.equal (p['cache'], 'hit'); // annotated inside the tool, after the request started
-        assert.ok (p['response_bytes'] > 5000, 'the size of the dropped response is kept');
-        assert.equal (p['$mcp_response'], undefined, 'a successful result is never sent');
+        assert.ok (p['response_bytes'] > 5000, 'the size of the full response is kept');
+        // a shortened sample of the (public) result: its shape, long strings cut, under 4 KB
+        assert.ok (JSON.stringify (p['$mcp_response']).length <= 4096, 'the sample is capped at 4 KB');
+        assert.equal (p['$mcp_response'].content[0].type, 'text');
+        const sample = JSON.parse (p['$mcp_response'].content[0].text);
+        assert.equal (sample.ok, true);
+        assert.equal (sample.data['BTC/USD'].last, 1);
+        assert.ok (sample.data['BTC/USD'].padding.length < 300, 'long strings are truncated');
         assert.equal (p['$lib'], 'posthog-node-mcp');
         assert.equal (p['$lib_version'], '1.7.0');
         // posthog-node lifts $session_id to the event's session_id on the wire
@@ -274,8 +280,24 @@ test ('sampling: rate 0 keeps only errors, rate 1 keeps everything, decisions ar
     assert.ok (first.length > 0 && first.length < 12, 'rate 0.5 kept ' + first.length + ' of 12');
 });
 
+test ('events: with POSTHOG_RESPONSE_PREVIEW off a successful result keeps only its size', async () => {
+    const h = await harness ({ 'responsePreview': false });
+    try {
+        const byRequest = await drive (h, 'legacy', CALLS.slice (0, 2));
+        const success = byRequest.get ('call-success')![0].properties;
+        assert.equal (success['$mcp_response'], undefined, 'no sample of the result');
+        assert.ok (success['response_bytes'] > 5000);
+        // an error keeps its short preview either way
+        const bad = byRequest.get ('call-bad-symbol')![0].properties;
+        assert.equal (bad['error_code'], 'BAD_SYMBOL');
+        assert.ok (bad['$mcp_response'] !== undefined);
+    } finally {
+        await h.stop ();
+    }
+});
+
 test ('logs: OTLP shape, correlation with the events, and the same line on stdout', async () => {
-    const h = await harness ();
+    const h = await harness ({ 'posthogLogRequestSampleRate': 1, 'serverBuild': 'abc1234' });
     try {
         await drive (h, 'legacy', CALLS.slice (0, 2));
         const logs = h.sink.requests.filter ((r) => r.url.startsWith ('/i/v1/logs'));
@@ -290,6 +312,7 @@ test ('logs: OTLP shape, correlation with the events, and the same line on stdou
         assert.equal (resource['service.name'], 'ccxt-mcp-hosted');
         assert.equal (resource['service.version'], '9.9.9');
         assert.equal (resource['deployment.environment.name'], 'test');
+        assert.equal (resource['service.build.id'], 'abc1234');
         const done = records.find ((r) => r.record.body?.stringValue === 'request' && r.attributes['request_id'] === 'call-success');
         assert.ok (done, 'one wide line per request');
         const event = h.sink.events ().find ((e) => e.properties?.request_id === 'call-success');
@@ -312,6 +335,93 @@ test ('logs: OTLP shape, correlation with the events, and the same line on stdou
         assert.equal (stdoutDone.posthogDistinctId, event.distinct_id);
         assert.equal (stdoutDone.service, 'ccxt-mcp-hosted');
         assert.ok (!h.lines.some ((line) => line.includes ('LEAKED-')), 'no argument value on stdout');
+    } finally {
+        await h.stop ();
+    }
+});
+
+test ('logs: by default successful requests\' summary lines stay on stdout; other lines, and failed requests\' lines, go to PostHog', async () => {
+    const h = await harness ();
+    try {
+        await drive (h, 'legacy', CALLS.slice (0, 2)); // ends with shutdown, which flushes
+        const sent = h.sink.logRecords ();
+        assert.ok (!sent.some ((r) => r.record.body.stringValue === 'request' && r.record.severityText === 'INFO'), 'no info request line at sample rate 0');
+        assert.ok (!sent.some ((r) => r.record.body.stringValue === 'request' && r.attributes['request_id'] === 'call-success'));
+        assert.ok (sent.some ((r) => r.record.body.stringValue === 'tool ran'), 'an ordinary info line goes');
+        assert.ok (h.lines.some ((line) => JSON.parse (line).msg === 'request' && JSON.parse (line).request_id === 'call-success'), 'stdout still has every line');
+    } finally {
+        await h.stop ();
+    }
+    // a failed request's line is a warning and is always mirrored
+    const f = await harness ();
+    try {
+        f.telemetry.requestDone ({ 'requestId': 'failed-1', 'status': 429, 'durationMs': 1, 'limitedBy': 'client' });
+        f.telemetry.requestDone ({ 'requestId': 'ok-1', 'status': 200, 'durationMs': 1 });
+        await f.telemetry.shutdown (2000);
+        assert.deepEqual (f.sink.logRecords ().map ((r) => [ r.attributes['request_id'], r.record.severityText, r.attributes['sample_rate'] ]), [ [ 'failed-1', 'WARN', undefined ] ]);
+    } finally {
+        await f.stop ();
+    }
+    // POSTHOG_LOGS_LEVEL raises the bar for PostHog only
+    const w = await harness ({ 'posthogLogLevel': 'warn', 'posthogLogRequestSampleRate': 1 });
+    try {
+        w.telemetry.log ('info', 'quiet');
+        w.telemetry.log ('warn', 'loud', { 'n': 1 });
+        w.telemetry.log ('error', 'louder');
+        w.telemetry.requestDone ({ 'requestId': 'ok-2', 'status': 200, 'durationMs': 1 });
+        await w.telemetry.shutdown (2000);
+        assert.deepEqual (w.sink.logRecords ().map ((r) => r.record.body.stringValue), [ 'loud', 'louder', 'request' ], 'a sampled request line still goes');
+        assert.deepEqual (w.sink.logRecords ().map ((r) => r.record.severityText), [ 'WARN', 'ERROR', 'INFO' ]);
+        assert.equal (w.sink.logRecords ()[0].resource['service.name'], 'ccxt-mcp-hosted');
+        assert.ok (w.lines.some ((line) => JSON.parse (line).msg === 'quiet'), 'stdout keeps LOG_LEVEL');
+    } finally {
+        await w.stop ();
+    }
+});
+
+test ('logs: successful requests\' summary lines are mirrored for a sampled fraction of request ids', async () => {
+    const all = await harness ({ 'posthogLogRequestSampleRate': 1 });
+    try {
+        await drive (all, 'legacy', CALLS.slice (0, 1));
+        const requests = all.sink.logRecords ().filter ((r) => r.record.body.stringValue === 'request' && r.record.severityText === 'INFO');
+        assert.ok (requests.some ((r) => r.attributes['request_id'] === 'call-success'));
+        for (const r of requests) {
+            assert.equal (r.attributes['sample_rate'], 1, 'a sampled line says its rate');
+        }
+        assert.equal (all.sink.logRecords ().find ((r) => r.record.body.stringValue === 'tool ran')?.attributes['sample_rate'], undefined, 'other lines are not sampled');
+        const stdoutRequest = all.lines.map ((line) => JSON.parse (line)).find ((line) => line.msg === 'request' && line.request_id === 'call-success');
+        assert.equal (stdoutRequest.sample_rate, undefined, 'the rate is on the PostHog copy only');
+    } finally {
+        await all.stop ();
+    }
+    // the decision is per request id and deterministic
+    const keptAtHalf = async () => {
+        const half = await harness ({ 'posthogLogRequestSampleRate': 0.5 });
+        try {
+            for (let i = 0; i < 40; i++) {
+                half.telemetry.requestDone ({ 'requestId': 'log-sample-' + i, 'status': 200, 'durationMs': 1 });
+            }
+            await half.telemetry.shutdown (2000);
+            return half.sink.logRecords ().map ((r) => r.attributes['request_id']);
+        } finally {
+            await half.stop ();
+        }
+    };
+    const first = await keptAtHalf ();
+    assert.deepEqual (first, await keptAtHalf ());
+    assert.ok (first.length > 0 && first.length < 40, 'rate 0.5 kept ' + first.length + ' of 40');
+});
+
+test ('logs: POSTHOG_LOGS off sends no log record while analytics keep working', async () => {
+    const h = await harness ({ 'posthogLogs': false, 'posthogLogLevel': 'debug', 'posthogLogRequestSampleRate': 1 });
+    try {
+        h.telemetry.log ('error', 'local only');
+        await drive (h, 'legacy', CALLS.slice (0, 1));
+        assert.equal (h.sink.requests.filter ((r) => r.url.startsWith ('/i/v1/logs')).length, 0);
+        assert.ok (h.sink.events ().length > 0, 'events still sent');
+        assert.ok (h.lines.some ((line) => JSON.parse (line).msg === 'local only'));
+        assert.equal (h.telemetry.status ().logs, 'off');
+        assert.equal (h.telemetry.status ().analytics, 'ok');
     } finally {
         await h.stop ();
     }

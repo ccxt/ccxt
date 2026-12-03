@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, stripPathsInText, stripPathsDeep, redactSecretsInText } from './redact.js';
+import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateString, stripPathsInText, stripPathsDeep, redactSecretsInText, type ScrubLimits } from './redact.js';
 
 // What beforeSend does to every event @posthog/mcp builds, as a function of the event and
 // the request it belongs to, so it can be tested without a server. It runs after the SDK's
@@ -8,6 +8,10 @@ import { relativizePath, sanitizeParameters, scrub, capJson, jsonSize, truncateS
 export const MAX_PARAMETERS_BYTES = 2048;
 export const MAX_ERROR_PREVIEW_BYTES = 1024;
 export const MAX_INTENT_CHARS = 1024;
+// the shape of the sample of a successful result: a few items of each list (six keeps an
+// OHLCV row [t, o, h, l, c, v] whole), short strings, enough to see what came back without
+// carrying the whole payload
+export const RESPONSE_PREVIEW_LIMITS: ScrubLimits = { 'maxString': 256, 'maxArray': 6, 'maxKeys': 25, 'maxDepth': 6 };
 
 // mcp/ts/tools/live.ts LIVE_TOOL (kept literal: this module is loaded by the telemetry tests alone)
 export const LIVE_TOOL_NAME = 'live_update';
@@ -18,6 +22,9 @@ export interface EventContext {
     liveSampleRate?: number;
     expectedErrorCodes: ReadonlySet<string>;
     appRoot: string;
+    // the byte cap of the sample of a successful result sent as $mcp_response; 0 or unset
+    // sends none (only response_bytes)
+    responsePreviewBytes?: number;
     // per-request values the request scope knows by the time the event is built
     cache?: string;
     exchange?: string;
@@ -142,6 +149,47 @@ function cleanExceptionList (list: unknown, appRoot: string): unknown {
         }
         return out;
     });
+}
+
+// A tool's text block is usually the JSON of its {ok, data, meta} envelope: parsed, it is
+// trimmed like any value (a few list items, short strings, secrets redacted) and written
+// back as JSON. Text that is not JSON, or was already cut by the SDK's own 32 KB limit, keeps
+// a redacted prefix.
+function compactText (text: string, maxBytes: number): string {
+    const trimmed = text.trim ();
+    if (trimmed.startsWith ('{') || trimmed.startsWith ('[')) {
+        try {
+            return JSON.stringify (scrub (JSON.parse (trimmed), RESPONSE_PREVIEW_LIMITS));
+        } catch (e) {
+            // not JSON after all: the prefix below
+        }
+    }
+    return truncateString (redactSecretsInText (text), maxBytes);
+}
+
+// The sample of a successful tool result sent as $mcp_response: the result's own shape
+// (content blocks, structuredContent, isError) with every value scrubbed like an argument
+// (credential-like keys and secret-shaped values redacted), lists cut to a few items,
+// absolute paths reduced to file names, and the whole capped at maxBytes of JSON.
+export function responsePreview (response: unknown, maxBytes: number): unknown {
+    let compact: unknown;
+    if (response !== null && typeof response === 'object' && !Array.isArray (response) && Array.isArray ((response as any).content)) {
+        const { content, ...rest } = response as Record<string, unknown>;
+        const blocks = (content as unknown[]).slice (0, RESPONSE_PREVIEW_LIMITS.maxArray).map ((block: any) => {
+            if (block === null || typeof block !== 'object' || typeof block.text !== 'string') {
+                return scrub (block, RESPONSE_PREVIEW_LIMITS);
+            }
+            const { text, ...other } = block;
+            return { ...(scrub (other, RESPONSE_PREVIEW_LIMITS) as Record<string, unknown>), 'text': compactText (text, maxBytes) };
+        });
+        if ((content as unknown[]).length > RESPONSE_PREVIEW_LIMITS.maxArray) {
+            blocks.push ('[' + ((content as unknown[]).length - RESPONSE_PREVIEW_LIMITS.maxArray) + ' more]');
+        }
+        compact = { ...(scrub (rest, RESPONSE_PREVIEW_LIMITS) as Record<string, unknown>), 'content': blocks };
+    } else {
+        compact = scrub (response, RESPONSE_PREVIEW_LIMITS);
+    }
+    return capJson (stripPathsDeep (compact), maxBytes);
 }
 
 // Returns the event to send, or null to drop it.
@@ -286,11 +334,16 @@ export function prepareEvent (event: CaptureEvent, context: EventContext): Captu
         }
     }
     if ('$mcp_response' in props) {
-        // market data is public but large, and phase-2 account data must never be sent:
-        // successes keep only their size; an error keeps a short preview to debug with
+        // the hosted server returns public market data only, so a success keeps a shortened,
+        // scrubbed sample (to see what the tools answer) next to its full size; with the
+        // sample off it keeps only the size. An error keeps a short preview to debug with.
+        // Account data (phase 2) must never take this path: see README.md
         props['response_bytes'] = jsonSize (props['$mcp_response']);
+        const previewBytes = context.responsePreviewBytes ?? 0;
         if (isError) {
             props['$mcp_response'] = capJson (stripPathsDeep (scrub (props['$mcp_response'], { 'maxString': MAX_ERROR_PREVIEW_BYTES, 'maxArray': 5, 'maxKeys': 20, 'maxDepth': 5 })), MAX_ERROR_PREVIEW_BYTES);
+        } else if (previewBytes > 0) {
+            props['$mcp_response'] = responsePreview (props['$mcp_response'], previewBytes);
         } else {
             delete props['$mcp_response'];
         }

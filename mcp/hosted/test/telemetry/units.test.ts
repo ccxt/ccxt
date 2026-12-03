@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isSecretKey, looksLikeSecret, scrub, capJson, sanitizeParameters, relativizePath, stripPathsInText, REDACTED } from '../../src/telemetry/redact.js';
-import { sampledIn, errorCodeOf, exchangeOf, prepareEvent, clientFamily, errorClass, isInternalTest, type EventContext } from '../../src/telemetry/analytics.js';
+import { sampledIn, errorCodeOf, exchangeOf, prepareEvent, responsePreview, clientFamily, errorClass, isInternalTest, type EventContext } from '../../src/telemetry/analytics.js';
 import { sanitizeLogAttributes, levelEnabled } from '../../src/telemetry/logs.js';
 import { telemetryConfigFromEnv, DEFAULT_EXPECTED_ERROR_CODES } from '../../src/telemetry/config.js';
 import { endpointKind } from '../../src/telemetry/transport.js';
@@ -101,7 +101,7 @@ function context (overrides: Partial<EventContext> = {}): EventContext {
     return { 'sampleRate': 1, 'expectedErrorCodes': new Set (DEFAULT_EXPECTED_ERROR_CODES), 'appRoot': '/srv/app', ...overrides };
 }
 
-test ('prepareEvent: expected exceptions dropped, unexpected kept, success response dropped', () => {
+test ('prepareEvent: expected exceptions dropped, unexpected kept, success response dropped when the preview is off', () => {
     const exception = (code: string) => ({ 'event': '$exception', 'distinct_id': 'd', 'properties': { '$exception_list': [ { 'value': '{"ok":false,"error":{"code":"' + code + '"}}' } ] } });
     for (const code of [ 'RATE_LIMITED', 'BAD_SYMBOL', 'UNKNOWN_EXCHANGE', 'VALIDATION' ]) {
         assert.equal (prepareEvent (exception (code), context ()), null, code);
@@ -115,8 +115,40 @@ test ('prepareEvent: expected exceptions dropped, unexpected kept, success respo
     assert.equal (success.properties.$ip, undefined);
     assert.equal (success.properties.cache, 'coalesced');
     assert.equal (success.properties.exchange, 'okx');
+    const sampled: any = prepareEvent ({ 'event': '$mcp_tool_call', 'distinct_id': 'd', 'properties': { '$mcp_is_error': false, '$mcp_response': { 'content': [ { 'type': 'text', 'text': '{"ok":true,"data":[1,2,3,4,5,6,7]}' } ] } } }, context ({ 'responsePreviewBytes': 4096 }));
+    assert.deepEqual (JSON.parse (sampled.properties.$mcp_response.content[0].text), { 'ok': true, 'data': [ 1, 2, 3, 4, 5, 6, '[1 more]' ] });
+    assert.ok (sampled.properties.response_bytes > 30, 'the size is of the full result');
     const intent: any = prepareEvent ({ 'event': '$mcp_tool_call', 'distinct_id': 'd', 'properties': { '$mcp_intent': 'use my key sk-abcdefghijklmnopqrstu' } }, context ());
     assert.equal (intent.properties.$mcp_intent, 'use my key ' + REDACTED, 'only the secret-shaped part goes');
+});
+
+test ('responsePreview: the shape of the result with lists trimmed, strings cut, secrets and paths removed, the whole capped', () => {
+    const candles = Array.from ({ 'length': 500 }, (_, i) => [ 1700000000000 + i * 60000, 100 + i, 101 + i, 99 + i, 100.5 + i, 12.5 ]);
+    const envelope = { 'ok': true, 'data': candles, 'meta': { 'exchange': 'kraken', 'symbol': 'BTC/USD', 'count': 500, 'hasMore': true, 'note': 'n'.repeat (2000), 'secret': 'hidden', 'file': '/home/alice/app/x.ts' } };
+    const result = { 'content': [ { 'type': 'text', 'text': JSON.stringify (envelope) } ], 'structuredContent': { 'ui': 'displayed', 'rows': candles } };
+    const preview: any = responsePreview (result, 4096);
+    assert.ok (JSON.stringify (preview).length <= 4096);
+    const text = JSON.parse (preview.content[0].text);
+    assert.equal (text.ok, true);
+    assert.equal (text.data.length, 7, 'six candles and a marker');
+    assert.deepEqual (text.data[0], candles[0]);
+    assert.equal (text.data[6], '[494 more]');
+    assert.equal (text.meta.symbol, 'BTC/USD');
+    assert.ok (text.meta.note.length < 300);
+    assert.equal (text.meta.secret, REDACTED);
+    assert.equal (text.meta.file, 'x.ts');
+    assert.equal (preview.structuredContent.ui, 'displayed');
+    assert.equal (preview.structuredContent.rows.length, 7);
+    // a secret-shaped value in plain text, and text that is not JSON
+    const plain: any = responsePreview ({ 'content': [ { 'type': 'text', 'text': 'see Bearer abcdefghijklmnop and ' + 'z'.repeat (9000) } ] }, 1024);
+    assert.ok (!JSON.stringify (plain).includes ('abcdefghijklmnop'));
+    assert.ok (JSON.stringify (plain).length <= 1100);
+    // past the cap: a marker with the size and a prefix of the scrubbed JSON
+    const wide: any = responsePreview ({ 'content': [ { 'type': 'text', 'text': JSON.stringify ({ 'tickers': Object.fromEntries (Array.from ({ 'length': 25 }, (_, i) => [ 'C' + i + '/USDT', { 'last': i, 'info': 'i'.repeat (250) } ])) }) } ] }, 1024);
+    assert.equal (wide.$truncated, true);
+    assert.ok (wide.preview.length <= 1024);
+    // not an MCP result at all
+    assert.deepEqual (responsePreview ({ 'a': [ 1, 2, 3, 4, 5, 6, 7, 8 ] }, 4096), { 'a': [ 1, 2, 3, 4, 5, 6, '[2 more]' ] });
 });
 
 test ('log attributes: payload, header and address keys dropped, values bounded', () => {
@@ -140,6 +172,23 @@ test ('config: safe defaults and env parsing', () => {
     assert.equal (defaults.host, 'https://eu.i.posthog.com');
     assert.equal (defaults.sampleRate, 1);
     assert.equal (defaults.logLevel, 'info');
+    assert.equal (defaults.responsePreview, true);
+    assert.equal (defaults.responsePreviewBytes, 4096);
+    assert.equal (defaults.posthogLogs, true);
+    assert.equal (defaults.posthogLogLevel, 'info');
+    assert.equal (defaults.posthogLogRequestSampleRate, 0);
+    const tuned = telemetryConfigFromEnv ({ 'POSTHOG_RESPONSE_PREVIEW': 'off', 'POSTHOG_RESPONSE_PREVIEW_BYTES': '8192', 'POSTHOG_LOGS': 'off', 'POSTHOG_LOGS_LEVEL': 'Error', 'POSTHOG_LOGS_REQUEST_SAMPLE_RATE': '0.1' });
+    assert.equal (tuned.responsePreview, false);
+    assert.equal (tuned.responsePreviewBytes, 8192);
+    assert.equal (tuned.posthogLogs, false);
+    assert.equal (tuned.posthogLogLevel, 'error');
+    assert.equal (tuned.posthogLogRequestSampleRate, 0.1);
+    assert.equal (telemetryConfigFromEnv ({ 'POSTHOG_RESPONSE_PREVIEW': 'on' }).responsePreview, true);
+    assert.equal (telemetryConfigFromEnv ({ 'POSTHOG_LOGS_LEVEL': 'loud' }).posthogLogLevel, 'info', 'an unknown level keeps the default');
+    for (const bad of [ '4k', '100', '40000', '-1', '1.5' ]) {
+        assert.throws (() => telemetryConfigFromEnv ({ 'POSTHOG_RESPONSE_PREVIEW_BYTES': bad }), /POSTHOG_RESPONSE_PREVIEW_BYTES must be a whole number of bytes from 256 to 32768/, bad);
+    }
+    assert.throws (() => telemetryConfigFromEnv ({ 'POSTHOG_LOGS_REQUEST_SAMPLE_RATE': '10%' }), /POSTHOG_LOGS_REQUEST_SAMPLE_RATE must be a number from 0 to 1/);
     assert.deepEqual (defaults.analytics, { 'context': true, 'captureModel': false, 'conversationId': false, 'sendToolsListEvent': true, 'sendInitializeEvent': true, 'exceptionAutocapture': true });
     const custom = telemetryConfigFromEnv ({ 'POSTHOG_PROJECT_TOKEN': ' t ', 'POSTHOG_HOST': 'https://us.i.posthog.com/', 'POSTHOG_SAMPLE_RATE': '0.25', 'LOG_LEVEL': 'DEBUG', 'POSTHOG_CONTEXT': '0', 'POSTHOG_CAPTURE_MODEL': 'true', 'POSTHOG_EXPECTED_ERROR_CODES': 'CIRCUIT_OPEN, OVERLOADED' });
     assert.equal (custom.token, 't');

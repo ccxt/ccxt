@@ -193,7 +193,7 @@ The hosted server receives the tool calls your assistant makes (tool names and a
 
 - no IP addresses, only a code derived from them that changes daily;
 - no person profiles;
-- no market data it returns.
+- only a shortened sample of the public market data it returns, to debug and improve the tools (no personal data).
 
 With analytics on, each tool call can also carry a one‑line reason written by the assistant. The full list of what is recorded and what is not is in [`mcp/hosted/src/telemetry/README.md`](https://github.com/ccxt/ccxt/blob/master/mcp/hosted/src/telemetry/README.md). The local server sends CCXT nothing.
 

@@ -1,21 +1,22 @@
 // Telemetry for the hosted server: PostHog MCP analytics (@posthog/mcp, instrumenting each
 // per-request McpServer) and server logs (one JSON line on stdout per record, mirrored to
-// PostHog Logs over OTLP/HTTP). README.md next to this file is the authoritative list of
-// what is collected.
+// PostHog Logs over OTLP/HTTP; successful requests' summary lines only for a sample).
+// README.md next to this file is the authoritative list of what is collected.
 //
 // Ground rules, each enforced by a test:
 // - PostHog never blocks start-up or a request: capture calls queue and return, the token
 //   check runs in the background, and shutdown has a hard deadline.
 // - With no POSTHOG_PROJECT_TOKEN nothing is sent anywhere and tool schemas are untouched.
-// - Tool arguments are redacted and capped, tool results are dropped on success, and no raw
-//   IP address, header or token is ever sent or logged.
+// - Tool arguments are redacted and capped, a successful tool result (public market data)
+//   is sent only as a short scrubbed sample, and no raw IP address, header or token is
+//   ever sent or logged.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { PostHog } from 'posthog-node';
 import { instrument, deriveSessionIdFromMCPSession } from '@posthog/mcp';
 import { resolveTelemetryConfig, type TelemetryConfig, type LogLevel } from './config.js';
-import { prepareEvent, LIVE_TOOL_NAME, type CaptureEvent } from './analytics.js';
+import { prepareEvent, sampledIn, LIVE_TOOL_NAME, type CaptureEvent } from './analytics.js';
 import { levelEnabled, sanitizeLogAttributes, type LogValue } from './logs.js';
 import { createTransport, type TransportObservation } from './transport.js';
 import { truncateString } from './redact.js';
@@ -146,7 +147,8 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
 
     // ---- stdout + PostHog Logs ----
     let logsClient: PostHog | undefined;
-    const emit = (level: LogLevel, message: string, attributes: Record<string, LogValue>, mirror: boolean): void => {
+    // mirror: whether the line also goes to PostHog Logs; extra: attributes for that copy only
+    const emit = (level: LogLevel, message: string, attributes: Record<string, LogValue>, mirror: boolean, extra?: Record<string, LogValue>): void => {
         const line: Record<string, LogValue> = {
             'ts': new Date (now ()).toISOString (),
             'level': level,
@@ -160,7 +162,8 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             // stdout closed (EPIPE at shutdown): nothing useful left to do with the line
         }
         if (mirror && logsClient !== undefined && !closed) {
-            logsClient.captureLog ({ 'body': message, level, attributes });
+            // captureLog only queues the record (bounded buffer, rate cap): it never waits
+            logsClient.captureLog ({ 'body': message, level, 'attributes': (extra === undefined) ? attributes : { ...attributes, ...extra } });
         }
     };
     const correlation = (state: RequestState | undefined): Record<string, LogValue> => {
@@ -181,12 +184,21 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
         }
         return out;
     };
-    const log = (level: LogLevel, message: string, attributes?: Record<string, unknown>, state?: RequestState): void => {
+    // PostHog Logs get the lines at POSTHOG_LOGS_LEVEL and above, except the per-request
+    // summary lines below warn (one per request, the bulk of the volume): those go for a
+    // sampled fraction of request ids (POSTHOG_LOGS_REQUEST_SAMPLE_RATE) and say at what rate
+    const log = (level: LogLevel, message: string, attributes?: Record<string, unknown>, state?: RequestState, requestId?: string): void => {
         if (!levelEnabled (level, config.logLevel)) {
             return;
         }
         const safe = sanitizeLogAttributes (attributes);
-        emit (level, truncateString (String (message), 512), { ...safe, ...correlation (state ?? storage.getStore ()) }, true);
+        let mirror = levelEnabled (level, config.posthogLogLevel);
+        let extra: Record<string, LogValue> | undefined;
+        if (requestId !== undefined && !levelEnabled (level, 'warn')) {
+            mirror = sampledIn ('log|' + requestId, config.posthogLogRequestSampleRate);
+            extra = mirror ? { 'sample_rate': config.posthogLogRequestSampleRate } : undefined;
+        }
+        emit (level, truncateString (String (message), 512), { ...safe, ...correlation (state ?? storage.getStore ()) }, mirror, extra);
     };
     // messages about PostHog itself stay on stdout: mirroring them would loop through the
     // service they report on
@@ -230,22 +242,29 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             'flushInterval': 5000,
             'maxQueueSize': 5000, // bounded memory when PostHog is slow; oldest dropped first
         });
-        logsClient = new PostHog (config.token as string, {
-            ...common,
-            'logs': {
-                'serviceName': config.serviceName,
-                'serviceVersion': config.serviceVersion,
-                'environment': config.deployment,
-                // the OpenTelemetry semantic-convention name, next to the SDK's own key
-                'resourceAttributes': { 'deployment.environment.name': config.deployment },
-                'flushIntervalMs': 2000,
-                'maxBufferSize': 100,
-                'rateCap': { 'maxLogs': 5000, 'windowMs': 10000 },
-            },
-        });
+        if (config.posthogLogs) {
+            logsClient = new PostHog (config.token as string, {
+                ...common,
+                'logs': {
+                    'serviceName': config.serviceName,
+                    'serviceVersion': config.serviceVersion,
+                    'environment': config.deployment,
+                    // the OpenTelemetry semantic-convention name, next to the SDK's own key, and
+                    // the immutable build (SERVER_BUILD, the commit) when the deployment names it
+                    'resourceAttributes': {
+                        'deployment.environment.name': config.deployment,
+                        ...((config.serverBuild === undefined) ? {} : { 'service.build.id': config.serverBuild }),
+                    },
+                    'flushIntervalMs': 2000,
+                    'maxBufferSize': 100,
+                    // also the queue bound: past 5,000 queued records the oldest is dropped
+                    'rateCap': { 'maxLogs': 5000, 'windowMs': 10000 },
+                },
+            });
+            logsClient.on ('error', (error: any) => localLog ('warn', 'posthog logs: ' + truncateString (String (error?.message ?? error), 300)));
+        }
         // a listener also stops posthog-node from printing its own unstructured warnings
         analyticsClient.on ('error', (error: any) => localLog ('warn', 'posthog analytics: ' + truncateString (String (error?.message ?? error), 300)));
-        logsClient.on ('error', (error: any) => localLog ('warn', 'posthog logs: ' + truncateString (String (error?.message ?? error), 300)));
     }
 
     // ---- token and region check: one /flags call, answered in the background ----
@@ -295,7 +314,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             return { 'analytics': 'off', 'logs': 'off' };
         }
         const analytics = (tokenCheck === 'error' || analyticsRejected) ? 'error' : tokenCheck;
-        const logs = (tokenCheck === 'error' || logsFailing) ? 'error' : 'ok';
+        const logs = (logsClient === undefined) ? 'off' : ((tokenCheck === 'error' || logsFailing) ? 'error' : 'ok');
         return { analytics, logs };
     };
 
@@ -347,6 +366,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
                         'liveSampleRate': config.liveSampleRate,
                         'expectedErrorCodes': expected,
                         'appRoot': config.appRoot,
+                        'responsePreviewBytes': config.responsePreview ? config.responsePreviewBytes : 0,
                         'cache': state?.cache,
                         'exchange': state?.exchange,
                         'onIdentity': (distinctId, sessionId) => {
@@ -440,7 +460,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             'limited_by': summary.limitedBy,
         };
         const fallback: RequestState = state ?? { 'info': { 'requestId': summary.requestId, 'clientKey': '', 'clientHash': '', 'authState': 'anonymous' } };
-        log (level, 'request', attributes, fallback);
+        log (level, 'request', attributes, fallback, summary.requestId);
     };
 
     const shutdown = (timeoutMs: number): Promise<void> => {

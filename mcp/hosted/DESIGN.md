@@ -95,10 +95,10 @@ The three views update themselves while they are on screen (phase 1: polling; a 
 ## Observability
 
 - **PostHog MCP analytics** (`@posthog/mcp`, version pinned while the product is in beta), instrumenting each per-request server. EU host. The project token comes from the environment and is never committed.
-  - **Redaction** in `beforeSend`: a denylist of credential-like keys, argument values capped, tool responses dropped on success (the response size is recorded instead).
+  - **Redaction** in `beforeSend`: a denylist of credential-like keys, argument values capped, and a successful tool response (public market data) reduced to a short scrubbed sample capped at 4 KB, next to its full size (`POSTHOG_RESPONSE_PREVIEW=off` keeps only the size).
   - **Identity:** no person profiles for anonymous traffic. An `auth_state` property is sent from day one so dashboards survive phase 2.
   - **Correlation and volume:** a `request_id` on every event, and a sampling knob for success events.
-- **Logs** go over OTLP to PostHog Logs (`/i/v1/logs`): one wide line per request plus error lines, never payloads, correlated by `request_id` and `posthogDistinctId`.
+- **Logs** go over OTLP to PostHog Logs (`/i/v1/logs`): server events, warnings and errors, failed requests' lines, and a configurable sample of the successful requests' wide lines (none by default; every line is on stdout), never payloads, correlated by `request_id` and `posthogDistinctId`.
 - Both are flushed on shutdown, and the service runs without them when no token is configured.
 
 ## Deployment

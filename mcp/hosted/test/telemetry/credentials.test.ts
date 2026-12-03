@@ -74,6 +74,21 @@ test ('credentials: a key in a public tool argument, its error echo, the excepti
     assert.deepEqual (scrub ({ 'symbol': 'BTC/USDT', 'n': 1 }), { 'symbol': 'BTC/USDT', 'n': 1 });
 });
 
+test ('credentials: a key echoed in a successful result is redacted from its sample, by name and by shape', () => {
+    for (const value of Object.values (CREDENTIALS)) {
+        const envelope = { 'ok': true, 'data': { 'symbol': 'BTC/USDT', 'apiKey': value, 'echo': 'you sent ' + value, 'list': [ value ] } };
+        const event: any = prepareEvent (toolCall ('get_tickers', { 'exchange': 'kraken' }, {
+            '$mcp_is_error': false,
+            '$mcp_response': { 'content': [ { 'type': 'text', 'text': JSON.stringify (envelope) } ], 'structuredContent': envelope },
+        }), { ...context (), 'responsePreviewBytes': 4096 });
+        assert.ok (!JSON.stringify (event).includes (value), 'result sample leaked ' + value.slice (0, 8));
+        const sample = JSON.parse (event.properties.$mcp_response.content[0].text);
+        assert.equal (sample.data.symbol, 'BTC/USDT', 'ordinary values stay');
+        assert.equal (sample.data.apiKey, '[redacted]');
+        assert.equal (event.properties.$mcp_response.structuredContent.data.apiKey, '[redacted]');
+    }
+});
+
 test ('credentials: log values lose secret-shaped parts and absolute paths; server ids are kept', () => {
     const value = CREDENTIALS['kraken secret (88 base64)'];
     const out = sanitizeLogAttributes ({

@@ -35,7 +35,7 @@ Every manifest points at the same URL. `mcp/test/schema/hosted-plugin.test.ts` c
 
 ## Privacy
 
-The server receives the tool calls your assistant makes: the tool name and arguments such as exchange ids, symbols and timeframes. It does not receive your conversation, and it accepts no credentials. It records anonymous usage analytics and request logs, without IP addresses and without the data it returns. With analytics on, each tool call can also carry a one-line reason written by the assistant, which may paraphrase your request. [Privacy](https://docs.ccxt.com/docs/mcp#privacy) in the docs describes what is recorded.
+The server receives the tool calls your assistant makes: the tool name and arguments such as exchange ids, symbols and timeframes. It does not receive your conversation, and it accepts no credentials. It records anonymous usage analytics and request logs, without IP addresses, and keeps only a shortened sample of the public market data it returns, to debug and improve the tools (no personal data). With analytics on, each tool call can also carry a one-line reason written by the assistant, which may paraphrase your request. [Privacy](https://docs.ccxt.com/docs/mcp#privacy) in the docs describes what is recorded.
 
 ## Support
 

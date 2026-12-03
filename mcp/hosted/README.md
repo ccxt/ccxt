@@ -309,7 +309,7 @@ kraken    ok      1436     1309    BTC/USDT  58493.5   1053
 The server reports usage to PostHog when `POSTHOG_PROJECT_TOKEN` is set, and otherwise sends nothing anywhere. There are two parts:
 
 - **MCP analytics:** events for tool calls, `tools/list` and `initialize`, plus `$exception` for unexpected failures.
-- **Logs:** one wide log line per request, plus server events. Every log line is also printed to stdout as JSON, so `docker logs` works without PostHog.
+- **Logs:** one wide log line per request, plus server events, printed to stdout as JSON, so `docker logs` works without PostHog. PostHog Logs get the server events, warnings and errors, and a sample of the successful requests' lines (`POSTHOG_LOGS_REQUEST_SAMPLE_RATE`).
 
 [`src/telemetry/README.md`](src/telemetry/README.md) is the authoritative list of what is collected and what is never collected. It also gives the measured cost of each option.
 
@@ -324,8 +324,13 @@ The server reports usage to PostHog when `POSTHOG_PROJECT_TOKEN` is set, and oth
 | `POSTHOG_CONVERSATION_ID` | `0` | Adds a `conversation_id` argument and an extra result block. Keep it off. |
 | `POSTHOG_TOOLS_LIST_EVENT` / `POSTHOG_INITIALIZE_EVENT` / `POSTHOG_EXCEPTIONS` | `1` | Turn individual event types off. |
 | `POSTHOG_EXPECTED_ERROR_CODES` | empty | Extra tool error codes that should not produce `$exception`. |
+| `POSTHOG_RESPONSE_PREVIEW` | `on` | Sends a shortened, scrubbed sample of each successful tool result (public market data) as `$mcp_response`. `off` keeps only its size (`response_bytes`). |
+| `POSTHOG_RESPONSE_PREVIEW_BYTES` | `4096` | The sample's cap in bytes, 256 to 32768. |
+| `POSTHOG_LOGS` | `on` | `off` sends no log records to PostHog Logs; stdout is unchanged. |
+| `POSTHOG_LOGS_LEVEL` | `info` | The lowest level sent to PostHog Logs (`LOG_LEVEL` still applies first). |
+| `POSTHOG_LOGS_REQUEST_SAMPLE_RATE` | `0` | Fraction (0 to 1) of successful requests whose `request` line is sent to PostHog Logs. Failed requests' lines are always sent. |
 | `CLIENT_HASH_SECRET` | random per process | HMAC key for `client_hash`. Set it, and use the same value on every instance. Generate it with `openssl rand -hex 32`; compose expands `$` in unquoted `.env` values, so single-quote any value that contains one. |
-| `SERVICE_NAME` / `DEPLOYMENT_ENV` / `LOG_LEVEL` / `SERVER_BUILD` | `ccxt-mcp-hosted` / `development` (`.env.example` sets `production`) / `info` / unset (compose sets it from `BUILD_ID`) | Labels and log verbosity. |
+| `SERVICE_NAME` / `DEPLOYMENT_ENV` / `LOG_LEVEL` / `SERVER_BUILD` | `ccxt-mcp-hosted` / `development` (`.env.example` sets `production`) / `info` / unset (compose sets it from `BUILD_ID`) | Labels and log verbosity. `SERVER_BUILD` is `$mcp_server_build` on events and `service.build.id` on log records. |
 
 **Verifying a deployment.**
 

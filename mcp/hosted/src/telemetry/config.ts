@@ -43,6 +43,21 @@ export interface TelemetryConfig {
     // error codes (from the tool's error envelope) that are normal operation, not faults:
     // they stay on $mcp_tool_call but produce no $exception
     expectedErrorCodes: readonly string[];
+    // a shortened sample of each successful tool result as $mcp_response (the hosted server
+    // returns public market data only). Off: successes keep only response_bytes
+    responsePreview: boolean;
+    // the cap on that sample's JSON, in bytes (errors keep their own 1 KB preview)
+    responsePreviewBytes: number;
+    // PostHog Logs: whether log lines are mirrored there at all (stdout always gets them)
+    posthogLogs: boolean;
+    // the lowest level mirrored to PostHog Logs; a line must also pass logLevel. The
+    // per-request summary line ("request") is the exception: at info it is the bulk of the
+    // volume, so it goes only when its request is sampled in (below), or when it is a
+    // warning or an error at or above this level
+    posthogLogLevel: LogLevel;
+    // the fraction of successful (info) per-request lines mirrored, decided per request id.
+    // 0 keeps them on stdout only; failed requests' lines (warn, error) always go
+    posthogLogRequestSampleRate: number;
     // per-HTTP-request timeout towards PostHog
     requestTimeoutMs: number;
     // directory stack frames are made relative to (absolute paths are never sent)
@@ -101,9 +116,26 @@ function rate (name: string, value: string | undefined, fallback = 1): number {
     return parsed;
 }
 
-function level (value: string | undefined): LogLevel {
+function level (value: string | undefined, fallback: LogLevel = 'info'): LogLevel {
     const lower = (value ?? '').trim ().toLowerCase ();
-    return (LOG_LEVELS as readonly string[]).includes (lower) ? (lower as LogLevel) : 'info';
+    return (LOG_LEVELS as readonly string[]).includes (lower) ? (lower as LogLevel) : fallback;
+}
+
+export const DEFAULT_RESPONSE_PREVIEW_BYTES = 4096;
+export const MIN_RESPONSE_PREVIEW_BYTES = 256;
+export const MAX_RESPONSE_PREVIEW_BYTES = 32768;
+
+// a byte cap: a whole number in range, or unset. Anything else fails at start-up
+function bytes (name: string, value: string | undefined, fallback: number, min: number, max: number): number {
+    if (value === undefined || value.trim () === '') {
+        return fallback;
+    }
+    const trimmed = value.trim ();
+    const parsed = Number (trimmed);
+    if (!/^[0-9]+$/.test (trimmed) || parsed < min || parsed > max) {
+        throw new Error (name + ' must be a whole number of bytes from ' + min + ' to ' + max + ', got ' + JSON.stringify (value));
+    }
+    return parsed;
 }
 
 export function telemetryConfigFromEnv (env: Record<string, string | undefined> = process.env): TelemetryConfig {
@@ -129,6 +161,11 @@ export function telemetryConfigFromEnv (env: Record<string, string | undefined> 
             'exceptionAutocapture': flag (env['POSTHOG_EXCEPTIONS'], true),
         },
         'expectedErrorCodes': [ ...DEFAULT_EXPECTED_ERROR_CODES, ...extraCodes ],
+        'responsePreview': flag (env['POSTHOG_RESPONSE_PREVIEW'], true),
+        'responsePreviewBytes': bytes ('POSTHOG_RESPONSE_PREVIEW_BYTES', env['POSTHOG_RESPONSE_PREVIEW_BYTES'], DEFAULT_RESPONSE_PREVIEW_BYTES, MIN_RESPONSE_PREVIEW_BYTES, MAX_RESPONSE_PREVIEW_BYTES),
+        'posthogLogs': flag (env['POSTHOG_LOGS'], true),
+        'posthogLogLevel': level (env['POSTHOG_LOGS_LEVEL'], 'info'),
+        'posthogLogRequestSampleRate': rate ('POSTHOG_LOGS_REQUEST_SAMPLE_RATE', env['POSTHOG_LOGS_REQUEST_SAMPLE_RATE'], 0),
         'requestTimeoutMs': 5000,
         'appRoot': process.cwd (),
     };
