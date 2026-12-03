@@ -570,33 +570,6 @@ func GetArgFloat64Ptr(args []any, index int, def *float64) *float64 {
 	return def
 }
 
-// GetArgBoolPtr is GetArgStringPtr for a boolean parameter.
-func GetArgBoolPtr(args []any, index int, def *bool) *bool {
-	if len(args) <= index {
-		return def
-	}
-	val := args[index]
-	if (val == nil) || goArgIsEmptyList(val) {
-		return def
-	}
-	if res, isPtr := val.(*bool); isPtr {
-		if res == nil {
-			return def
-		}
-		return res
-	}
-	// A typed nil pointer is an omitted argument.
-	if val = derefScalar(val); val == nil {
-		return def
-	} else {
-		if res, isBool := val.(bool); isBool {
-			return &res
-		}
-	}
-	goArgPanic("GetArgBoolPtr", index, args[index])
-	return def
-}
-
 type Task func() any
 
 func PromiseAll(tasksInterface any) <-chan AsyncResult[[]any] {

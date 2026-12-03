@@ -1244,10 +1244,6 @@ func GetArgFloat64Ptr(args []any, index int, def *float64) *float64 {
 	return ccxt.GetArgFloat64Ptr(args, index, def)
 }
 
-func GetArgBoolPtr(args []any, index int, def *bool) *bool {
-	return ccxt.GetArgBoolPtr(args, index, def)
-}
-
 // IsInstance reports whether value is a ccxt error of the constructor typ or of one of its subclasses.
 func IsInstance(value interface{}, typ interface{}) bool {
 	constructor := reflect.ValueOf(typ)

@@ -179,8 +179,7 @@ func (this *BaseExchange) HandleOptionBoolAndParams(params any, methodName any, 
 }
 
 // HandleOptionBoolAndParamsNullable is the `defaultValue?: Bool` overload: the *bool is nil when absent.
-func (this *BaseExchange) HandleOptionBoolAndParamsNullable(params any, methodName any, optionName string, optionalArgs ...any) (*bool, map[string]any) {
-	defaultValue := GetArgBoolPtr(optionalArgs, 0, nil)
+func (this *BaseExchange) HandleOptionBoolAndParamsNullable(params any, methodName any, optionName string, defaultValue *bool) (*bool, map[string]any) {
 	value, newParams := this.HandleOptionAndParams(params, methodName, optionName, defaultValue)
 	return this.CheckOptionBool(methodName, optionName, value), newParams
 }
@@ -192,8 +191,7 @@ func (this *BaseExchange) HandleOptionBoolAndParams2(params any, methodName any,
 }
 
 // HandleOptionBoolAndParams2Nullable is HandleOptionBoolAndParamsNullable over two option names.
-func (this *BaseExchange) HandleOptionBoolAndParams2Nullable(params any, methodName any, optionName1 string, optionName2 any, optionalArgs ...any) (*bool, map[string]any) {
-	defaultValue := GetArgBoolPtr(optionalArgs, 0, nil)
+func (this *BaseExchange) HandleOptionBoolAndParams2Nullable(params any, methodName any, optionName1 string, optionName2 any, defaultValue *bool) (*bool, map[string]any) {
 	value, newParams := this.HandleOptionAndParams2(params, methodName, optionName1, optionName2, defaultValue)
 	return this.CheckOptionBool(methodName, optionName1, value), newParams
 }
