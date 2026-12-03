@@ -150,6 +150,7 @@ export interface MarketInterface {
     created: Int;
     baseName?: Str;               // venue coin name used on the wire (dydx, hyperliquid)
     id2?: Str;                    // venue alternate market id (apex)
+    product?: Str;                // venue product identifier
     instIdCode?: Int;             // venue numeric instrument code (okx)
     tiers?: Dict;                 // fee tiers (weex)
     info: any;

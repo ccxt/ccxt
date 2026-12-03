@@ -77,6 +77,7 @@ pub struct Market {
     pub expiry_datetime: Option<String>,
     pub strike:   Option<f64>,
     pub option_type: Option<String>,
+    pub product:  Option<String>,
     pub created:  Option<i64>,
     pub taker:    Option<f64>,
     pub maker:    Option<f64>,
@@ -119,6 +120,7 @@ impl Market {
         m.expiry_datetime = safe_string(&v, "expiryDatetime", None);
         m.strike  = safe_number(&v, "strike", None);
         m.option_type = safe_string(&v, "optionType", None);
+        m.product = safe_string(&v, "product", None);
         m.created = crate::value::safe_integer(&v, "created", None);
         m.taker   = safe_number(&v, "taker", None);
         m.maker   = safe_number(&v, "maker", None);
