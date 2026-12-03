@@ -805,6 +805,7 @@
         "WatchMyTradesForSymbols",
         "WatchOHLCV",
         "WatchOHLCVForSymbols",
+        "WatchOrderBook",
         "WatchOrderBookSnapshot",
         "WatchOrders",
         "WatchOrdersForSymbols",

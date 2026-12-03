@@ -879,7 +879,7 @@ function goChan3LowerAbsent (content: string, table: Map<string, string>): strin
 
 // ===== GO-CHAN3 WS: ws cache objects travel as a Go interface element (never MapTyped: that nils them) =====
 // OrderBookInterface: every watchOrderBook* core sends the live book (`ob.Limit()` on a typed local, `ob.(OrderBookInterface).Limit()` on a box)
-// or forwards an untabled Watch/WatchMultiple receive, unboxed at the send with OrderBookTyped.
+// or forwards an untabled Watch receive through a native comma-ok OrderBookInterface assertion.
 function goChan3WsInterface (type: string): boolean { return /^(?:ccxt\.)?(?:OrderBookInterface|ArrayCacheInterface|ClientInterface|LighterSigner)$/.test (type); }
 
 // T as spelled in a file of package ccxt (q === '') or an importer (q === 'ccxt.')
@@ -898,6 +898,7 @@ function goChan3WsSend (expr: string, fnMasked: string, want: string | undefined
         return undefined;
     }
     if (new RegExp ('^\\w+(?:\\.\\(' + t.replace ('.', '\\.') + '\\))?\\.Limit\\(\\)$').test (expr)) { return expr; } // Limit() returns OrderBookInterface
+    if (/OrderBookInterface$/.test (t)) { return undefined; }
     let name = expr;
     const local = /^[a-z]\w*$/.exec (expr);
     if ((local !== null) && !/^r\d*$/.test (expr)) {
@@ -908,8 +909,8 @@ function goChan3WsSend (expr: string, fnMasked: string, want: string | undefined
     }
     const recv = /^(r\d*)\.Value$/.exec (name);
     if ((recv === null) || (new RegExp ('\\n\\t*' + recv[1] + ' := <-this\\.\\w+\\(').exec (fnMasked) === null)) { return undefined; }
-    // untyped nil stays nil, a book / cache / client keeps its pointer
-    const unbox = /ArrayCacheInterface$/.test (t) ? 'AsArrayCache' : (/ClientInterface$/.test (t) ? 'AsClient' : 'OrderBookTyped');
+    // untyped nil stays nil, a cache / client keeps its pointer
+    const unbox = /ArrayCacheInterface$/.test (t) ? 'AsArrayCache' : 'AsClient';
     return q + unbox + '(' + expr + ')';
 }
 
@@ -2789,10 +2790,12 @@ function goChan3SelfTest (): string[] {
     ok (nb.includes ('ch <- AsyncResult[bool]{}\n') && nb.includes ('ch <- AsyncResult[bool]{Value: true}\n'), 'nullable bool?: ' + nb);
     const pr = run ('package ccxt\n' + core ('A', '\tch <- AsyncResult[any]{Value: map[string]any{}}\n\treturn nil\n', 'HelperX') + core ('B', '\tch <- AsyncResult[any]{Value: []any{}}\n\treturn nil\n', 'HelperX'), goChan3Table ());
     ok (pr.includes ('func (this *A) HelperXAsync(a any, optionalArgs ...any) <-chan AsyncResult[map[string]any]') && pr.includes ('func (this *B) HelperXAsync(a any, optionalArgs ...any) <-chan AsyncResult[[]any]'), 'per-receiver table: ' + pr);
-    // an ArrayCacheInterface forward unboxes with AsArrayCache, never OrderBookTyped
-    goChan3SetTableForTest (new Map ([ [ 'C.SubX', 'ArrayCacheInterface' ] ]), new Set ([ 'C.SubX' ]));
+    // an ArrayCacheInterface forward unboxes with AsArrayCache, and an OrderBookInterface forward uses native comma-ok
+    goChan3SetTableForTest (new Map ([ [ 'C.SubX', 'ArrayCacheInterface' ], [ 'C.WatchOrderBook', 'OrderBookInterface' ] ]), new Set ([ 'C.SubX', 'WatchOrderBook' ]));
     const ac = run ('package ccxtpro\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"\n' + core ('C', '\tr1 := <-this.Watch(a)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tch <- ccxt.AsyncResult[any]{Value: r1.Value}\n\treturn nil\n', 'SubX', 'ccxt.'), goChan3Table ());
     ok (ac.includes ('ch <- ccxt.AsyncResult[ccxt.ArrayCacheInterface]{Value: ccxt.AsArrayCache(r1.Value)}') && (ac.indexOf ('OrderBookTyped') < 0), 'W09 ArrayCacheInterface forward: ' + ac);
+    const ob = run ('package ccxtpro\n\nimport ccxt "github.com/ccxt/ccxt/go/v4"\n' + core ('C', '\tr1 := <-this.Watch(a)\n\tif r1.Err != nil {\n\t\tpanic(r1.Err)\n\t}\n\tch <- ccxt.AsyncResult[any]{Value: r1.Value}\n\treturn nil\n', 'WatchOrderBook', 'ccxt.'), goChan3Table ());
+    ok (ob.includes ('var resolved ccxt.OrderBookInterface\n\tresolved, _ = r1.Value.(ccxt.OrderBookInterface)\n\tch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: resolved}') && (ob.indexOf ('OrderBookTyped') < 0), 'H113 OrderBookInterface forward: ' + ob);
     // struct channels: AsyncResult[map[string]any] shadow -> AsyncResult[Order]
     goChan3SetTableForTest (new Map ([ [ 'CreateOrder', 'Order' ], [ 'FetchX', 'map[string]any' ] ]), new Set ());
     const sc = (body: string, name = 'CreateOrder') => core ('X', body, name);
@@ -7601,7 +7604,6 @@ const GO_ORDERBOOK_PRINTER = {
     'cacheReaders': [ 'safeValue' ],
     'type': 'OrderBookInterface',
     'sideType': 'IOrderBookSide',
-    'unbox': 'OrderBookTyped',
     'sides': { 'asks': 'GetAsks', 'bids': 'GetBids' },
     // `book.<field> = v` -> the interface setter, for the Safe*/Parse8601/Iso8601 value shapes that answer the setter's pointer
     'setters': {
@@ -7695,7 +7697,7 @@ function goOrderBookSetterPass (content: string): string {
 function goOrderBookSetterCheck (ok: SelfTestOk): void {
     const body = (decl: string, pre: string, tail: string) => 'func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\t' + decl + '\n\tif true {\n' + pre + tail + '\t}\n\treturn nil\n}\n';
     const decl = 'var orderbook any = ccxt.GetValue(this.Orderbooks, symbol)';
-    const typed = 'var orderbook ccxt.OrderBookInterface = ccxt.OrderBookTyped(this.Orderbooks[*symbol])';
+    const typed = 'var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]';
     const side = '\t\tthis.HandleDeltas(orderbook.GetAsks(), asks)\n';
     const write = '\t\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\t\tccxt.AddElementToObject(orderbook, \"datetime\", this.Iso8601(ts))\n';
     let r = goOrderBookSetterPass (body (typed, side, write));
@@ -7706,7 +7708,7 @@ function goOrderBookSetterCheck (ok: SelfTestOk): void {
     ok (!r.includes ('.SetTimestamp('), 'orderbook setter: an any-typed book must keep the helper: ' + r);
     r = goOrderBookSetterPass (body ('var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol].(ccxt.OrderBookInterface)', '', write));
     ok (r.includes ('orderbook.SetTimestamp(ts)'), 'orderbook setter: a book from a single-value assertion is non-nil: ' + r);
-    r = goOrderBookSetterPass ('func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\t' + typed.replace ('OrderBookTyped(this.Orderbooks[*symbol])', 'this.Orderbooks[*symbol].(ccxt.OrderBookInterface)') + '\n\tfor i := 0; i < 2; i++ {\n\t\tif ts != nil {\n\t\t\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\t\t}\n\t}\n\treturn nil\n}\n');
+    r = goOrderBookSetterPass ('func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\t' + typed.replace ('this.Orderbooks[*symbol]', 'this.Orderbooks[*symbol].(ccxt.OrderBookInterface)') + '\n\tfor i := 0; i < 2; i++ {\n\t\tif ts != nil {\n\t\t\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\t\t}\n\t}\n\treturn nil\n}\n');
     ok (r.includes ('orderbook.SetTimestamp(ts)'), 'orderbook setter: an assertion above the enclosing blocks still proves non-nil: ' + r);
     r = goOrderBookSetterPass ('func (this *X) f(p any) any {\n\tvar ts *int64 = this.SafeInteger(p, \"ts\")\n\tvar orderbook ccxt.OrderBookInterface\n\tif ts != nil {\n\t\torderbook = this.Orderbooks[*symbol].(ccxt.OrderBookInterface)\n\t}\n\tccxt.AddElementToObject(orderbook, \"timestamp\", ts)\n\treturn nil\n}\n');
     ok (r.includes ('\tif orderbook != nil {\n\t\torderbook.SetTimestamp(ts)\n\t}\n') && !r.includes ('\n\torderbook.SetTimestamp('), 'orderbook setter: an assertion in a sibling branch proves nothing, the book is guarded: ' + r);
@@ -8653,7 +8655,10 @@ function goChan3ResolvedStmts (ind: string, expr: string, want: string, q: strin
             return 'var ' + v + ' string = ' + expr + '\n' + ind + 'ch <- ' + q + 'AsyncResult[*string]{Value: &' + v + '}';
         }
     }
-    const wsIface: { [want: string]: string } = { 'OrderBookInterface': 'OrderBookTyped', 'ArrayCacheInterface': 'AsArrayCache', 'ClientInterface': 'AsClient' };
+    if (want === 'OrderBookInterface') {
+        return 'var ' + v + ' ' + q + want + '\n' + ind + v + ', _ = ' + expr + '.(' + q + want + ')\n' + ind + 'ch <- ' + q + 'AsyncResult[' + q + want + ']{Value: ' + v + '}';
+    }
+    const wsIface: { [want: string]: string } = { 'ArrayCacheInterface': 'AsArrayCache', 'ClientInterface': 'AsClient' };
     if (wsIface[want] !== undefined) { return 'var ' + v + ' ' + q + want + ' = ' + q + wsIface[want] + '(' + expr + ')\n' + ind + 'ch <- ' + q + 'AsyncResult[' + q + want + ']{Value: ' + v + '}'; }
     const box = v + 'Box';
     // extra coercion arms after `case <want>:`. A map[string]any coercion has no `case *sync.Map:` arm: no *sync.Map

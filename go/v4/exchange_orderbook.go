@@ -586,13 +586,6 @@ func (this *WsOrderBook) GetBids() IOrderBookSide {
 	return this.Bids
 }
 
-// OrderBookTyped unboxes a stored ws order book; anything else reads as nil
-func OrderBookTyped(v any) OrderBookInterface {
-	if ob, ok := v.(OrderBookInterface); ok {
-		return ob
-	}
-	return nil
-}
 func (this *CountedOrderBook) Limit() OrderBookInterface {
 	return this.WsOrderBook.Limit()
 }
