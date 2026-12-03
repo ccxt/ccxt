@@ -220,22 +220,6 @@ func EvalTruthy(val interface{}) bool {
 	}
 }
 
-func IsInteger(value interface{}) bool {
-	value = DerefScalar(value)
-	switch v := value.(type) {
-	case int, int8, int16, int32, int64:
-		return true
-	case uint, uint8, uint16, uint32, uint64:
-		return true
-	case float32:
-		return float64(v) == math.Trunc(float64(v))
-	case float64:
-		return v == math.Trunc(v)
-	default:
-		return false
-	}
-}
-
 func getValue(collection any, key any) any {
 	collection = DerefScalar(collection)
 	key = DerefScalar(key)
@@ -403,72 +387,21 @@ func GetValue(collection interface{}, key interface{}) interface{} {
 	return snapshotOrderBook(collection, key, DerefScalar(getValue(collection, key)))
 }
 
-func Multiply(a, b interface{}) interface{} {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
-	if a == nil || b == nil {
-		return nil
-	}
-	aVal := reflect.ValueOf(a)
-	bVal := reflect.ValueOf(b)
-	if !aVal.IsValid() || !bVal.IsValid() || !aVal.Type().ConvertibleTo(bVal.Type()) {
-		return nil
-	}
-	aValConverted := aVal.Convert(bVal.Type())
-	switch bVal.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return aValConverted.Int() * bVal.Int()
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return aValConverted.Uint() * bVal.Uint()
-	case reflect.Float32, reflect.Float64:
-		res := ToFloat64(a) * ToFloat64(b)
-		if IsInteger(res) {
-			return int64(res)
-		}
-		return res
-	default:
-		return nil
-	}
-}
-
-func Divide(a, b interface{}) interface{} {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
-	if a == nil || b == nil {
-		return nil
-	}
-	aVal := reflect.ValueOf(a)
-	bVal := reflect.ValueOf(b)
-	if !aVal.IsValid() || !bVal.IsValid() || !aVal.Type().ConvertibleTo(bVal.Type()) {
-		return nil
-	}
-	switch bVal.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-		reflect.Float32, reflect.Float64:
-		aFloat := aVal.Convert(reflect.TypeOf(float64(0))).Float()
-		bFloat := bVal.Convert(reflect.TypeOf(float64(0))).Float()
-		if bFloat == 0.0 {
-			return nil
-		}
-		res := aFloat / bFloat
-		if IsInteger(res) {
-			return int64(res)
-		}
-		return res
-	default:
-		return nil
-	}
-}
-
 func Subtract(a, b interface{}) interface{} {
 	a = DerefScalar(a)
 	b = DerefScalar(b)
 	if a == nil || b == nil {
 		return nil
 	}
-	res := ToFloat64(a) - ToFloat64(b)
-	if IsInteger(res) {
+	aFloat, bFloat := math.NaN(), math.NaN()
+	if f, err := ccxt.ToSafeFloat(a); err == nil {
+		aFloat = f
+	}
+	if f, err := ccxt.ToSafeFloat(b); err == nil {
+		bFloat = f
+	}
+	res := aFloat - bFloat
+	if res == math.Trunc(res) {
 		return int64(res)
 	}
 	return res
@@ -701,31 +634,6 @@ func DerefScalar(v any) any {
 		}
 	}
 	return v
-}
-
-func ToFloat64(v interface{}) float64 {
-	v = DerefScalar(v)
-	var result float64 = math.NaN()
-	val := reflect.ValueOf(v)
-	switch val.Kind() {
-	case reflect.Int, reflect.Int64:
-		result = float64(val.Int())
-	case reflect.Float64:
-		result = val.Float()
-	case reflect.String:
-		result, err := strconv.ParseFloat(val.String(), 64)
-		if err == nil {
-			return result
-		}
-		result = math.NaN()
-	}
-	return result
-}
-
-func AppendToArray(slicePtr *interface{}, element interface{}) {
-	if list, ok := (*slicePtr).([]interface{}); ok {
-		*slicePtr = append(list, element)
-	}
 }
 
 func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value interface{}) {
@@ -968,14 +876,6 @@ func ToLower(v interface{}) string {
 	return ""
 }
 
-func ToUpper(v interface{}) string {
-	v = DerefScalar(v)
-	if str, ok := v.(string); ok {
-		return strings.ToUpper(str)
-	}
-	return ""
-}
-
 func IsInt(v interface{}) bool {
 	v = DerefScalar(v)
 	if v == nil {
@@ -1003,20 +903,6 @@ func StartsWith(v interface{}, prefix interface{}) bool {
 	return strings.HasPrefix(s, ToString(prefix))
 }
 
-func EndsWith(v interface{}, suffix interface{}) bool {
-	s, ok := v.(string)
-	if !ok {
-		if p, pok := v.(*string); pok && p != nil {
-			s = *p
-			ok = true
-		}
-	}
-	if !ok {
-		return false
-	}
-	return strings.HasSuffix(s, ToString(suffix))
-}
-
 func Contains(v interface{}, substr interface{}) bool {
 	s, ok := v.(string)
 	if !ok {
@@ -1029,22 +915,6 @@ func Contains(v interface{}, substr interface{}) bool {
 		return false
 	}
 	return strings.Contains(s, ToString(substr))
-}
-
-func Float64Arg(v interface{}) float64 {
-	switch value := DerefScalar(v).(type) {
-	case float64:
-		return value
-	case float32:
-		return float64(value)
-	case int:
-		return float64(value)
-	case int32:
-		return float64(value)
-	case int64:
-		return float64(value)
-	}
-	panic(ccxt.ArgumentsRequired(fmt.Sprintf("expected a number argument, got %T: %v", v, v)))
 }
 
 func ToString(v interface{}) string {
@@ -1152,28 +1022,6 @@ func IsArray(v interface{}) bool {
 	}
 }
 
-func Replace(input interface{}, old interface{}, new interface{}) string {
-	input = DerefScalar(input)
-	return strings.ReplaceAll(ToString(input), ToString(old), ToString(new))
-}
-
-func DateNow() string {
-	return time.Now().Format(time.RFC3339)
-}
-
-func GetLength(v interface{}) int {
-	v = DerefScalar(v)
-	val := reflect.ValueOf(v)
-	switch val.Kind() {
-	case reflect.String:
-		return len(val.String())
-	case reflect.Array, reflect.Slice:
-		return val.Len()
-	default:
-		return 0
-	}
-}
-
 func GetArg(v []interface{}, index int, def interface{}) interface{} {
 	return ccxt.GetArg(v, index, def)
 }
@@ -1264,45 +1112,12 @@ func PromiseAllTyped[T any, R ccxt.TypedOutcome[T]](tasks ...<-chan R) <-chan cc
 	return ccxt.PromiseAllTyped[T, R](tasks...)
 }
 
-func ParseInt(number interface{}) int64 {
-	number = DerefScalar(number)
-	switch v := number.(type) {
-	case int:
-		return int64(v)
-	case int8:
-		return int64(v)
-	case int16:
-		return int64(v)
-	case int32:
-		return int64(v)
-	case int64:
-		return v
-	case uint:
-		return int64(v)
-	case uint8:
-		return int64(v)
-	case uint16:
-		return int64(v)
-	case uint32:
-		return int64(v)
-	// case uint64:
-	// 	if v <= uint64(^int64(0)) {
-	// 		return int64(v)
-	// 	}
-	case float32:
-		return int64(v)
-	case float64:
-		return int64(v)
-	case string:
-		if i, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return i
-		}
-	}
-	return math.MinInt64 // Default value if conversion is not possible
-}
-
 func mathAbs(a interface{}) interface{} {
-	return math.Abs(ToFloat64(a))
+	aFloat := math.NaN()
+	if f, err := ccxt.ToSafeFloat(DerefScalar(a)); err == nil {
+		aFloat = f
+	}
+	return math.Abs(aFloat)
 }
 
 func ParseJSON(input interface{}) interface{} {

@@ -12639,9 +12639,7 @@ func (this *${className}) Init(userConfig map[string]any) {
         let ts = fs.readFileSync (files.tsFile).toString ();
 
         ts = this.regexAll (ts, [
-            // the Go harness stores this field as an untyped `any` (it also appends to it), so
             [ /\'use strict\';?\s+/g, '' ],
-            [ /onlySpecificTests: string\[\]/g, 'onlySpecificTests: any' ],
         ]);
 
         const mainContent = ts;
@@ -12655,7 +12653,7 @@ func (this *${className}) Init(userConfig map[string]any) {
             ...this.goTestExchangeRegexes (),
             // the (?!=) guard keeps the assignment rewrite off == comparisons
             [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
-            [/exchange\.(\w+)(,|;|\)|\s)/g, 'exchange.Get$1()$2'],
+            [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
             [/InitOfflineExchange\(exchangeName any, optionalArgs \.\.\.any\) any\s+{/g, 'InitOfflineExchange(exchangeName any, optionalArgs ...any) ccxt.ICoreExchange {'],
             [/assert\(/g, 'Assert('],
             [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
@@ -12728,7 +12726,7 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/testSharedMethods\./g, ''], // no need of class reference
                 [/assert/gm, 'Assert'],
                 [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
-                [/exchange\.(\w+)(,|;|\)|\s)/g, 'exchange.Get$1()$2'],
+                [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
                 [/Precise\./gm, 'ccxt.Precise.'],
                 // the spawned helper is an async test function, i.e. a suffixed channel trampoline
                 [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],

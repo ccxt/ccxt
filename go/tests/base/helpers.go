@@ -2,7 +2,6 @@ package base
 
 import (
 	"fmt"
-	"math"
 	"reflect"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
@@ -32,27 +31,7 @@ func assert(condition2 any, message2 ...any) {
 }
 
 func Assert(condition2 any, message2 ...any) {
-	condition := true
-
-	// Check if the condition is nil or not of type bool
-	if condition2 == nil {
-		condition = false
-	} else {
-		// Type assertion for bool
-		if c, ok := condition2.(bool); ok {
-			condition = c
-		} else {
-			var intCondition = ParseInt(condition2)
-			var stringCondition = ToString(condition2)
-			if intCondition != math.MinInt64 {
-				condition = intCondition != 0
-			} else if stringCondition != "" {
-				condition = len(stringCondition) > 0
-			} else {
-				condition = false
-			}
-		}
-	}
+	condition := EvalTruthy(condition2)
 
 	// Convert the message to string
 	message := ""

@@ -739,7 +739,10 @@ class testMainClass {
             const activeMarkets = exchange.filterBy (currentTypeMarkets, 'active', true);
             const activeSymbols: string[] = [];
             for (let i = 0; i < activeMarkets.length; i++) {
-                activeSymbols.push (activeMarkets[i]['symbol']);
+                const activeSymbol = exchange.safeString (activeMarkets[i], 'symbol');
+                if (activeSymbol !== undefined) {
+                    activeSymbols.push (activeSymbol);
+                }
             }
             symbol = this.getTestSymbol (exchange, spot, activeSymbols);
         }
@@ -749,7 +752,7 @@ class testMainClass {
             if (valuesLength > 0) {
                 const first = values[0];
                 if (first !== undefined) {
-                    symbol = first['symbol'];
+                    symbol = exchange.safeString (first, 'symbol');
                 }
             }
         }

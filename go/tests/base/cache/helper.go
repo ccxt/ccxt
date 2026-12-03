@@ -138,10 +138,6 @@ func DerefScalar(v any) any {
 	return base.DerefScalar(v)
 }
 
-func Multiply(a any, b any) any {
-	return base.Multiply(a, b)
-}
-
 func IsTrue(value any) bool {
 	return base.IsTrue(value)
 }

@@ -257,7 +257,7 @@ func IoFileRead(path any, decode ...any) any {
 }
 
 // ioDirRead function to read directory contents
-func IoDirRead(path any) any {
+func IoDirRead(path any) []string {
 	switch p := path.(type) {
 	case string:
 		files, err := ioutil.ReadDir(p)
