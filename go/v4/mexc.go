@@ -82,7 +82,7 @@ func (this *Mexc) Describe() map[string]any {
 			"fetchFundingIntervals":          false,
 			"fetchFundingRate":               true,
 			"fetchFundingRateHistory":        true,
-			"fetchFundingRates":              false,
+			"fetchFundingRates":              true,
 			"fetchIndexOHLCV":                true,
 			"fetchIsolatedBorrowRate":        false,
 			"fetchIsolatedBorrowRates":       false,
@@ -504,6 +504,9 @@ func (this *Mexc) Describe() map[string]any {
 							"cost": 2,
 						},
 						"fair_price/{symbol}": map[string]any{
+							"cost": 2,
+						},
+						"funding_rate": map[string]any{
 							"cost": 2,
 						},
 						"funding_rate/{symbol}": map[string]any{
@@ -2391,11 +2394,11 @@ func (this *Mexc) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes186519 []any = r1.Value
-		if retRes186519 == nil {
+		var retRes186619 []any = r1.Value
+		if retRes186619 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes186519)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes186619)}
 		}
 		return nil
 	}
@@ -4161,12 +4164,12 @@ func (this *Mexc) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes326415Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes326415 []any = retRes326415Recv
-	if retRes326415 == nil {
+	retRes326515Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes326515 []any = retRes326515Recv
+	if retRes326515 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes326415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes326515)}
 	}
 	return nil
 }
@@ -4205,12 +4208,12 @@ func (this *Mexc) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], optional
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	retRes328115Recv, _ := OrdersToList(r.Value), r.Value != nil
-	var retRes328115 []any = retRes328115Recv
-	if retRes328115 == nil {
+	retRes328215Recv, _ := OrdersToList(r.Value), r.Value != nil
+	var retRes328215 []any = retRes328215Recv
+	if retRes328215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes328115)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes328215)}
 	}
 	return nil
 }
@@ -4252,11 +4255,11 @@ func (this *Mexc) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], state any
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes329819 []any = OrdersToList(r1.Value)
-		if retRes329819 == nil {
+		var retRes329919 []any = OrdersToList(r1.Value)
+		if retRes329919 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes329819)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes329919)}
 		}
 		return nil
 	}
@@ -5620,11 +5623,11 @@ func (this *Mexc) reduceMarginBody(ch chan AsyncResult[map[string]any], symbol s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes445815 map[string]any = r.Value
-	if retRes445815 == nil {
+	var retRes445915 map[string]any = r.Value
+	if retRes445915 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes445815}
+		ch <- AsyncResult[map[string]any]{Value: retRes445915}
 	}
 	return nil
 }
@@ -5654,11 +5657,11 @@ func (this *Mexc) addMarginBody(ch chan AsyncResult[map[string]any], symbol stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes447215 map[string]any = r.Value
-	if retRes447215 == nil {
+	var retRes447315 map[string]any = r.Value
+	if retRes447315 == nil {
 		ch <- AsyncResult[map[string]any]{Value: nil}
 	} else {
-		ch <- AsyncResult[map[string]any]{Value: retRes447215}
+		ch <- AsyncResult[map[string]any]{Value: retRes447315}
 	}
 	return nil
 }
@@ -5959,6 +5962,67 @@ func (this *Mexc) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol 
 	var result map[string]any = this.SafeDictMap(response, "data", map[string]any{})
 
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(result, market)}
+	return nil
+}
+
+/**
+ * @method
+ * @name mexc#fetchFundingRates
+ * @description fetch the current funding rates of multiple swap markets
+ * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+ * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+ */
+func (this *Mexc) FetchFundingRatesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]FundingRate] {
+	ch := make(chan AsyncResult[map[string]FundingRate], 1)
+	go this.fetchFundingRatesBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Mexc) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingRate], optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
+	_ = symbols
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	if this.Markets == nil {
+
+		r := <-this.LoadMarketsAsync()
+		if r.Err != nil {
+			panic(r.Err)
+		}
+	}
+	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap")
+
+	r1 := <-this.ContractPublicGetFundingRate(params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+	//
+	//     {
+	//         "success": true,
+	//         "code": 0,
+	//         "data": [
+	//             {
+	//                 "symbol": "BTC_USDT",
+	//                 "fundingRate": 0.0001,
+	//                 "maxFundingRate": 0.0018,
+	//                 "minFundingRate": -0.0018,
+	//                 "collectCycle": 8,
+	//                 "nextSettleTime": 1796227200000,
+	//                 "timestamp": 1796216384081,
+	//                 "idxPrice": 60007.2,
+	//                 "fairPrice": 59983.7,
+	//                 "fundingType": 0
+	//             }
+	//         ]
+	//     }
+	//
+	var data []any = SafeListTypedDefault(response, "data", []any{})
+
+	ch <- AsyncResult[map[string]FundingRate]{Value: FundingRateMapFromMap(this.ParseFundingRates(data, symbolsNormalized))}
 	return nil
 }
 
@@ -9195,6 +9259,30 @@ func (this *Mexc) FetchFundingRate(symbol string, options ...FetchFundingRateOpt
 		return FundingRate{}, r.Err
 	}
 	var res FundingRate = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name mexc#fetchFundingRates
+ * @description fetch the current funding rates of multiple swap markets
+ * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+ * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+ */
+func (this *Mexc) FetchFundingRates(options ...FetchFundingRatesOptions) (FundingRates, error) {
+
+	opts := FetchFundingRatesOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchFundingRatesAsync(opts.Symbols, opts.Params)
+	if r.Err != nil {
+		return FundingRates{}, r.Err
+	}
+	var res FundingRates = FundingRates{FundingRates: r.Value}
 	return res, nil
 }
 
