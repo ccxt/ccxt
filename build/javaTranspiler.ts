@@ -2135,14 +2135,14 @@ class NewTranspiler {
                 if (reassigned) { finals.push(candidate); }
             }
             if (finals.length === 0) continue;
-            // a lambda cannot capture the reassigned local: hand every argument to Helpers.task(this::m, ...) by value instead
+            // a lambda cannot capture the reassigned local: hand every argument to this.spawn(this::m, ...) by value instead
             const lambda = /^(\s*)this\.spawn\(\(\) -> \{ try \{ this\.(\w+)\((.*)\); \} catch\(Exception _e\) \{ throw new RuntimeException\(_e\); \} \}\);$/;
             const shape = lines[i].match(lambda);
             let argCount = 1;
             depth = 0;
             for (const ch of argsText) { if (ch === '(' || ch === '<') depth++; else if (ch === ')' || ch === '>') depth--; else if (ch === ',' && depth === 0) argCount++; }
             if (shape === null || shape[3] !== argsText || argCount > 6) continue;
-            lines[i] = `${shape[1]}this.spawn(Helpers.task(this::${shape[2]}, ${argsText}));`;
+            lines[i] = `${shape[1]}this.spawn(this::${shape[2]}, ${argsText});`;
         }
         return lines.join('\n');
     }

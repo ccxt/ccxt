@@ -1,7 +1,6 @@
 package io.github.ccxt;
 
 import java.lang.reflect.Field;
-import static io.github.ccxt.Helpers.task;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -1312,20 +1311,12 @@ public class BaseExchange {
         return io.github.ccxt.base.Generic.filterBy(aa, key, value);
     }
 
-    // extend / Extend (shallow merge)
+    // extend (shallow merge)
     public java.util.Map<String, Object> extend(Object aa, Object bb) {
         return io.github.ccxt.base.Generic.extend(aa, bb);
     }
 
-    public java.util.Map<String, Object> Extend(Object aa, Object bb) { // keep alias
-        return io.github.ccxt.base.Generic.Extend(aa, bb);
-    }
-
-    // deepExtend2 / deepExtend
-    public Object deepExtend2(Object... objs) {
-        return io.github.ccxt.base.Generic.deepExtend2(objs);
-    }
-
+    // deepExtend
     public java.util.Map<String, Object> deepExtend(Object... objs) {
         return io.github.ccxt.base.Generic.deepExtend(objs);
     }
@@ -2501,12 +2492,12 @@ public class BaseExchange {
     }
 
     // `this.spawn(this::m, a..)`: the arguments are bound by value, so the call site holds no lambda
-    public <A> void spawn(Helpers.Task1<A> f, A a) { spawn(task(f, a)); }
-    public <A, B> void spawn(Helpers.Task2<A, B> f, A a, B b) { spawn(task(f, a, b)); }
-    public <A, B, C> void spawn(Helpers.Task3<A, B, C> f, A a, B b, C c) { spawn(task(f, a, b, c)); }
-    public <A, B, C, D> void spawn(Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { spawn(task(f, a, b, c, d)); }
-    public <A, B, C, D, E> void spawn(Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { spawn(task(f, a, b, c, d, e)); }
-    public <A, B, C, D, E, F> void spawn(Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { spawn(task(f, a, b, c, d, e, g)); }
+    public <A> void spawn(Helpers.Task1<A> f, A a) { spawn(() -> f.run(a)); }
+    public <A, B> void spawn(Helpers.Task2<A, B> f, A a, B b) { spawn(() -> f.run(a, b)); }
+    public <A, B, C> void spawn(Helpers.Task3<A, B, C> f, A a, B b, C c) { spawn(() -> f.run(a, b, c)); }
+    public <A, B, C, D> void spawn(Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { spawn(() -> f.run(a, b, c, d)); }
+    public <A, B, C, D, E> void spawn(Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { spawn(() -> f.run(a, b, c, d, e)); }
+    public <A, B, C, D, E, F> void spawn(Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { spawn(() -> f.run(a, b, c, d, e, g)); }
 
     /**
      * Run a task on the virtual executor after a delay (TS `this.delay(ms, this.method, ...args)`).
@@ -2522,12 +2513,12 @@ public class BaseExchange {
             }
         });
     }
-    public <A> void scheduleCallback(Object delayMs, Helpers.Task1<A> f, A a) { scheduleCallback(delayMs, task(f, a)); }
-    public <A, B> void scheduleCallback(Object delayMs, Helpers.Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, task(f, a, b)); }
-    public <A, B, C> void scheduleCallback(Object delayMs, Helpers.Task3<A, B, C> f, A a, B b, C c) { scheduleCallback(delayMs, task(f, a, b, c)); }
-    public <A, B, C, D> void scheduleCallback(Object delayMs, Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { scheduleCallback(delayMs, task(f, a, b, c, d)); }
-    public <A, B, C, D, E> void scheduleCallback(Object delayMs, Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { scheduleCallback(delayMs, task(f, a, b, c, d, e)); }
-    public <A, B, C, D, E, F> void scheduleCallback(Object delayMs, Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { scheduleCallback(delayMs, task(f, a, b, c, d, e, g)); }
+    public <A> void scheduleCallback(Object delayMs, Helpers.Task1<A> f, A a) { scheduleCallback(delayMs, () -> f.run(a)); }
+    public <A, B> void scheduleCallback(Object delayMs, Helpers.Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, () -> f.run(a, b)); }
+    public <A, B, C> void scheduleCallback(Object delayMs, Helpers.Task3<A, B, C> f, A a, B b, C c) { scheduleCallback(delayMs, () -> f.run(a, b, c)); }
+    public <A, B, C, D> void scheduleCallback(Object delayMs, Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { scheduleCallback(delayMs, () -> f.run(a, b, c, d)); }
+    public <A, B, C, D, E> void scheduleCallback(Object delayMs, Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e)); }
+    public <A, B, C, D, E, F> void scheduleCallback(Object delayMs, Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e, g)); }
 
     /**
      * Start an async call on the virtual executor and return a Future that resolves with

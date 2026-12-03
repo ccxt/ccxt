@@ -7,15 +7,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 
 public class Generic {
 
     // ---------- helpers ----------
-    public static boolean isWhole(double d) {
-        return !Double.isNaN(d) && !Double.isInfinite(d) && Math.floor(d) == d;
-    }
 
     public static double toDouble(Object o) {
         if (o == null) return 0.0;
@@ -149,13 +145,9 @@ public class Generic {
         return (List<T>) (List<?>) out;
     }
 
-    // ---------- extend / Extend (shallow merge) ----------
+    // ---------- extend (shallow merge) ----------
 
     public static Map<String, Object> extend(Object aa, Object bb) {
-        return Extend(aa, bb);
-    }
-
-    public static Map<String, Object> Extend(Object aa, Object bb) {
         Map<String, Object> a = (Map<String, Object>) aa;
         Map<String, Object> out = new LinkedHashMap<>();
         // Sources are either caller-owned or copy-on-write stores that publish an immutable
@@ -182,34 +174,7 @@ public class Generic {
         return new ArrayList<>(map.entrySet());
     }
 
-    // ---------- deepExtend2 (older impl kept as-is) ----------
-
-    public static Object deepExtend2(Object... objs) {
-        Object out = new LinkedHashMap<String, Object>();
-        for (Object obj : objs) {
-            Object obj2 = (obj == null) ? new LinkedHashMap<String, Object>() : obj;
-            if (obj2 instanceof Map<?, ?> map) {
-                Map<String, Object> outMap = (Map<String, Object>) out;
-                for (String key : ((Set<String>) map.keySet())) {
-                    Object value = ((Map<String, Object>) map).get(key);
-                    if (value instanceof Map<?, ?>) {
-                        if (outMap.containsKey(key)) {
-                            outMap.put(key, deepExtend2(outMap.get(key), value));
-                        } else {
-                            outMap.put(key, deepExtend2(value));
-                        }
-                    } else {
-                        outMap.put(key, value);
-                    }
-                }
-            } else {
-                out = obj;
-            }
-        }
-        return out;
-    }
-
-    // ---------- deepExtend (newer impl) ----------
+    // ---------- deepExtend ----------
 
     public static Map<String, Object> deepExtend(Object... objs) {
         Object outObj = null;
@@ -388,7 +353,7 @@ public class Generic {
         if (a == null) a = 0;
         if (b == null) b = 0;
         double s = toDouble(a) + toDouble(b);
-        if (isWhole(s)) return (long) s;
+        if (Double.isFinite(s) && Math.floor(s) == s) return (long) s;
         return s;
     }
 
