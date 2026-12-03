@@ -41,12 +41,6 @@ func MarketTyped(v any) map[string]any {
 	return row
 }
 
-// CurrencyTyped is MarketTyped for currency rows: SafeCurrencyStructure returns its fresh row through
-// it, and Currency()/SafeCurrency() wrap their result, so `row["k"]` equals GetValue(row, "k").
-func CurrencyTyped(v any) map[string]any {
-	return MarketTyped(v)
-}
-
 func marketValueIsPlain(v any) bool {
 	switch p := v.(type) {
 	case *string, *int64, *float64, *bool, *int, *[]string, *[]any, *map[string]any, *any:
@@ -713,29 +707,6 @@ func normalizeNumbers(data any) any {
 	default:
 		return v
 	}
-}
-
-func ThrowDynamicException(exceptionType any, message any) {
-	functionError := exceptionType.(func(...any) error)
-	errorMsg := functionError(message)
-	panic(errorMsg)
-	// to do implement
-	// // exceptionTypeStr, ok := exceptionType.(string)
-	// if !ok {
-	// 	panic("exceptionType must be a string representing the error type")
-
-	// // messageStr, ok := message.(string)
-	// // if !ok {
-	// // 	panic("message must be a string")
-	// // }
-
-	// // constructor, exists := customErrors[exceptionTypeStr]
-	// // if !exists {
-	// // 	panic(errors.New("unknown error type: " + exceptionTypeStr))
-	// // }
-
-	// // err := constructor(messageStr)
-	// // panic(err)
 }
 
 func Capitalize(s string) string {

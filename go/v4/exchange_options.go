@@ -1,5 +1,45 @@
 package ccxt
 
+func exceptionMap(raw any) map[string]func(...any) error {
+	src, ok := raw.(map[string]any)
+	if !ok || src == nil {
+		return nil
+	}
+	out := make(map[string]func(...any) error, len(src))
+	for k, v := range src {
+		if fn, ok := v.(func(...any) error); ok && fn != nil {
+			out[k] = fn
+		}
+	}
+	return out
+}
+
+func exceptionSectionsMap(exceptions map[string]any) map[string]map[string]map[string]func(...any) error {
+	if len(exceptions) == 0 {
+		return nil
+	}
+	sections := make(map[string]map[string]map[string]func(...any) error)
+	for sectionKey, sectionVal := range exceptions {
+		sectionMap, ok := sectionVal.(map[string]any)
+		if !ok || sectionMap == nil {
+			continue
+		}
+		sub := make(map[string]map[string]func(...any) error, len(sectionMap))
+		for subKey, subVal := range sectionMap {
+			if em := exceptionMap(subVal); em != nil {
+				sub[subKey] = em
+			}
+		}
+		if len(sub) > 0 {
+			sections[sectionKey] = sub
+		}
+	}
+	if len(sections) == 0 {
+		return nil
+	}
+	return sections
+}
+
 func (this *BaseExchange) initializeProperties(extendedProperties map[string]any) {
 
 	this.TransformedApi = map[string]any{}
@@ -46,11 +86,13 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Has = SafeValue(extendedProperties, "has", map[string]any{}).(map[string]any)
 	// this.httpExceptions = SafeValue(extendedProperties, "httpExceptions",map[string]any{}).(map[string]any)
 	this.Exceptions = SafeValue(extendedProperties, "exceptions", map[string]any{}).(map[string]any)
-	this.ExceptionsExact, _ = this.Exceptions["exact"].(map[string]any)
-	this.ExceptionsBroad, _ = this.Exceptions["broad"].(map[string]any)
+	this.ExceptionsFlat = exceptionMap(this.Exceptions)
+	this.ExceptionsExact = exceptionMap(this.Exceptions["exact"])
+	this.ExceptionsBroad = exceptionMap(this.Exceptions["broad"])
 	this.ExceptionsWs, _ = this.Exceptions["ws"].(map[string]any)
-	this.ExceptionsWsExact, _ = this.ExceptionsWs["exact"].(map[string]any)
-	this.ExceptionsWsBroad, _ = this.ExceptionsWs["broad"].(map[string]any)
+	this.ExceptionsWsExact = exceptionMap(this.ExceptionsWs["exact"])
+	this.ExceptionsWsBroad = exceptionMap(this.ExceptionsWs["broad"])
+	this.ExceptionsBySection = exceptionSectionsMap(this.Exceptions)
 	propertiesMarkets := SafeValue(extendedProperties, "markets", nil)
 	if propertiesMarkets != nil {
 		this.Markets = this.Extend(propertiesMarkets)

@@ -29,8 +29,10 @@ func (this *BaseExchange) AddMarketsByIdEntry(key any, value any) {
 
 func (this *BaseExchange) AddCurrenciesEntry(key any, value any) {
 	this.Currencies = tableWithEntry(this.Currencies, key, value)
+	this.RefreshCurrenciesViews()
 }
 
 func (this *BaseExchange) AddCurrenciesByIdEntry(key any, value any) {
 	this.Currencies_by_id = tableWithEntry(this.Currencies_by_id, key, value)
+	this.RefreshCurrenciesViews()
 }

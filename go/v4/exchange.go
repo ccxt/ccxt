@@ -228,12 +228,18 @@ type BaseExchange struct {
 	UrlsApiStrings        map[string]*string
 	UrlsApiSectionStrings map[string]map[string]*string
 
-	// exceptions["exact"], exceptions["broad"], exceptions["ws"], exceptions["ws"]["exact"], and exceptions["ws"]["broad"] (exceptions is written once, at options init)
-	ExceptionsExact   map[string]any
-	ExceptionsBroad   map[string]any
-	ExceptionsWs      map[string]any
-	ExceptionsWsExact map[string]any
-	ExceptionsWsBroad map[string]any
+	// exceptions views derived once at options init from this.Exceptions
+	ExceptionsFlat      map[string]func(...any) error
+	ExceptionsExact     map[string]func(...any) error
+	ExceptionsBroad     map[string]func(...any) error
+	ExceptionsWs        map[string]any
+	ExceptionsWsExact   map[string]func(...any) error
+	ExceptionsWsBroad   map[string]func(...any) error
+	ExceptionsBySection map[string]map[string]map[string]func(...any) error
+
+	// typed currency row views re-derived after every Currencies / Currencies_by_id write
+	CurrenciesMap     map[string]map[string]any
+	CurrenciesByIdMap map[string]map[string]any
 }
 
 // Exchange is the thin, public REST exchange type. All shared infrastructure lives in the
@@ -311,6 +317,7 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 
 	this.initializeProperties(extendedProperties)
 	this.RefreshUrlsViews()
+	this.RefreshCurrenciesViews()
 	this.AfterConstruct(userConfig)
 
 	this.streaming = this.SafeDict(extendedProperties, "streaming", map[string]any{}).(map[string]any)
@@ -976,6 +983,61 @@ func (this *BaseExchange) RefreshUrlsViews() {
 	this.UrlsApiSections = sections
 	this.UrlsApiStrings = leaves
 	this.UrlsApiSectionStrings = sectionLeaves
+}
+
+func currencyValueIsPlain(v any) bool {
+	switch p := v.(type) {
+	case *string, *int64, *float64, *bool, *int, *[]string, *[]any, *map[string]any, *any:
+		return false
+	case map[string]any:
+		return p != nil
+	case []any:
+		return p != nil
+	case []string:
+		return p != nil
+	}
+	return true
+}
+
+func plainCurrencyRow(v any) map[string]any {
+	row, ok := derefScalar(v).(map[string]any)
+	if !ok || row == nil {
+		return nil
+	}
+	var plain map[string]any
+	for key, value := range row {
+		if currencyValueIsPlain(value) {
+			continue
+		}
+		if plain == nil {
+			plain = make(map[string]any, len(row))
+			for k, e := range row {
+				plain[k] = e
+			}
+		}
+		plain[key] = derefScalar(value)
+	}
+	if plain != nil {
+		return plain
+	}
+	return row
+}
+
+func currencyTableView(raw map[string]any) map[string]map[string]any {
+	if raw == nil {
+		return nil
+	}
+	view := make(map[string]map[string]any, len(raw))
+	for key, value := range raw {
+		view[key] = plainCurrencyRow(value)
+	}
+	return view
+}
+
+// RefreshCurrenciesViews re-derives the typed currency views after every write of Currencies or Currencies_by_id.
+func (this *BaseExchange) RefreshCurrenciesViews() {
+	this.CurrenciesMap = currencyTableView(this.Currencies)
+	this.CurrenciesByIdMap = currencyTableView(this.Currencies_by_id)
 }
 
 func (this *BaseExchange) CallDynamically(name2 any, args ...any) <-chan AsyncResult[any] {

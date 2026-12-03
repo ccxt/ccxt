@@ -218,12 +218,20 @@ func ExtendMap(aa any, bb ...any) map[string]any {
 		for key, value := range a {
 			outDict[key] = value
 		}
+	case map[string]func(...any) error:
+		for key, value := range a {
+			outDict[key] = value
+		}
 	}
 
 	// Handle optional second map (bb[0])
 	if len(bb) > 0 {
 		switch b := derefScalar(bb[0]).(type) {
 		case map[string]any:
+			for key, value := range b {
+				outDict[key] = value
+			}
+		case map[string]func(...any) error:
 			for key, value := range b {
 				outDict[key] = value
 			}

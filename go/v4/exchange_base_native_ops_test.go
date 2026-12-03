@@ -76,3 +76,64 @@ func TestHandleHttpStatusCodeMessage(t *testing.T) {
 		t.Fatalf("unexpected rewrite %q", msg)
 	}
 }
+
+func TestTypedExceptionViewsAndDispatch(t *testing.T) {
+	ex := &BaseExchange{Id: "x"}
+	ex.initializeProperties(map[string]any{
+		"exceptions": map[string]any{
+			"100": BadRequest,
+			"exact": map[string]any{
+				"20006": "string value skipped",
+				"10001": BadRequest,
+			},
+			"broad": map[string]any{
+				"insufficient": InsufficientFunds,
+			},
+			"spot": map[string]any{
+				"exact": map[string]any{"-1004": OperationFailed},
+			},
+		},
+	})
+	var caught any
+	code := "10001"
+	func() {
+		defer func() { caught = recover() }()
+		ex.ThrowExactlyMatchedException(ex.ExceptionsExact, &code, "bad req")
+	}()
+	if caught == nil {
+		t.Fatalf("expected BadRequest panic from ExceptionsExact")
+	}
+	caught = nil
+	broadMsg := "insufficient balance"
+	func() {
+		defer func() { caught = recover() }()
+		ex.ThrowBroadlyMatchedException(ex.ExceptionsBroad, &broadMsg, broadMsg)
+	}()
+	if caught == nil {
+		t.Fatalf("expected InsufficientFunds panic from ExceptionsBroad")
+	}
+	if ex.ExceptionsFlat["100"] == nil || ex.ExceptionsBySection["spot"]["exact"]["-1004"] == nil {
+		t.Fatalf("expected flat and section exception views to be populated")
+	}
+}
+
+func TestTypedCurrencyViewsAndSafeCurrency(t *testing.T) {
+	ex := &BaseExchange{Id: "x"}
+	btcId := "btc"
+	btcCode := "BTC"
+	ex.Currencies = map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}}
+	ex.Currencies_by_id = map[string]any{"btc": map[string]any{"id": &btcId, "code": &btcCode}}
+	ex.RefreshCurrenciesViews()
+	row := ex.Currency(&btcCode)
+	if row["id"] != "btc" || row["code"] != "BTC" {
+		t.Fatalf("Currency() returned non-plain row: %#v", row)
+	}
+	safeRow := ex.SafeCurrency(&btcId)
+	if safeRow["code"] != "BTC" {
+		t.Fatalf("SafeCurrency(id) = %#v, want BTC", safeRow)
+	}
+	fallback := ex.SafeCurrency(nil, map[string]any{"id": "eth", "code": "ETH"})
+	if fallback["code"] != "ETH" {
+		t.Fatalf("SafeCurrency(nil, cur) = %#v, want ETH", fallback)
+	}
+}

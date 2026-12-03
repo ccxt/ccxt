@@ -143,6 +143,7 @@ func (this *BaseExchange) SetCurrencies(currencies any) {
 		return
 	}
 	this.Currencies = this.Extend(currencies)
+	this.RefreshCurrenciesViews()
 }
 
 func (this *BaseExchange) SetPassword(password any) {
