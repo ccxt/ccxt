@@ -526,18 +526,6 @@ pub const LIVE_SNAPSHOT_STRIPPED_KEYS: &[&str] = &[
     "features", "precision", "limits", "has", "symbols",
 ];
 
-// Companion to `LiveLookupFn` but for writing: routes `exchange.setMarkets(...)`
-// on a `__live_id` snapshot to the registered *live* Core, so the Core's
-// `PredictionExchange::set_markets` override (outcome aliasing + populateOutcomes)
-// runs against the real instance the method dispatch will use. Returns the
-// resulting markets. See `Value::set_markets`.
-type LiveSetMarketsFn = fn(id: &str, markets: Value) -> Value;
-static LIVE_SET_MARKETS: std::sync::OnceLock<LiveSetMarketsFn> = std::sync::OnceLock::new();
-
-pub fn set_live_set_markets(f: LiveSetMarketsFn) {
-    let _ = LIVE_SET_MARKETS.set(f);
-}
-
 /// The shared map a dict-typed local holds; a non-dict value reads like an empty map.
 pub type Dict = Arc<HashMap<String, Value>>;
 /// The shared list a list-typed local holds; a non-list value reads like an empty list.
@@ -2271,15 +2259,6 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
         book_meta_set(id, "datetime",  dt.map(|s| Value::Str(s.into())).unwrap_or(Value::Null));
         book_meta_set(id, "nonce",     get_value_boxed(&snapshot, &Value::Str("nonce".into())));
         book_meta_set(id, "symbol",    get_value_boxed(&snapshot, &Value::Str("symbol".into())));
-    }
-}
-
-pub(crate) fn book_store_array_side(book: &mut Value, side_key: &str, delta: Value) {
-    if let Value::Dict(arc) = book {
-        let m = Arc::make_mut(arc);
-        if let Some(side) = m.get_mut(side_key) {
-            side_store_array(side, delta);
-        }
     }
 }
 

@@ -671,7 +671,6 @@ pub fn dispatch_set_markets(ex: &mut Value, markets: Value) -> Value {
 /// `main` before any live dispatch.
 pub fn init_live_lookup() {
     ccxt::value::set_live_lookup(live_lookup);
-    ccxt::value::set_live_set_markets(live_set_markets);
 }
 
 /// camelCase → snake_case, matching the transpiler's `toSnakeCase`.
