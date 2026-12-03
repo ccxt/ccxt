@@ -121,7 +121,7 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
     use crate::test_helpers::{initExchange, setFetchResponse};
     use futures::FutureExt;
 
-    let config = Value::from_json(&serde_json::json!({
+    let config = Value::from(serde_json::json!({
         "httpProxy": "http://fake:8080", "httpsProxy": "http://fake:8080",
         "enableRateLimit": false,
     }));
@@ -129,7 +129,7 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
     // Replacing the fixture must reach the same cached Core.
     for timestamp in [1700000000000_i64, 1700000001000_i64] {
         setFetchResponse(&mut exchange,
-            Value::from_json(&serde_json::json!({ "serverTime": timestamp })));
+            Value::from(serde_json::json!({ "serverTime": timestamp })));
         let result = crate::live_dispatch::dispatch(&mut exchange, "fetchTime", vec![]).await;
         assert_eq_msg!(result, Value::Int(timestamp), "dispatch must use the current fixture");
     }
@@ -173,7 +173,7 @@ pub async fn test_ws_initialization() -> Result<(), String> {
         tested_venues += 1;
         let market_id = if id == "bingx" { "BTC-USDT" } else { "BTCUSDT" };
         for ws in [false, true] {
-            let mut cfg = Value::from_json(&serde_json::json!({
+            let mut cfg = Value::from(serde_json::json!({
                 "markets": {"BTC/USDT": {
                     "id": market_id, "symbol": "BTC/USDT",
                     "base": "BTC", "quote": "USDT", "type": "spot", "spot": true
@@ -183,7 +183,7 @@ pub async fn test_ws_initialization() -> Result<(), String> {
                 Value::str(id), &[cfg.clone(), Value::Bool(ws)],
             );
             let default_options = get_value(&pristine, &Value::str("options"));
-            if let Value::Dict(m) = &mut cfg { std::sync::Arc::make_mut(m).insert("options".into(), Value::from_json(&options)); }
+            if let Value::Dict(m) = &mut cfg { std::sync::Arc::make_mut(m).insert("options".into(), Value::from(&options)); }
             let mut exchange = crate::test_helpers::initExchange(
                 Value::str(id), &[cfg, Value::Bool(ws)],
             );

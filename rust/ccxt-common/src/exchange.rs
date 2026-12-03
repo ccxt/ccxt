@@ -1883,7 +1883,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
         let __json_t0 = std::time::Instant::now();
         let json = match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(j)  => Value::from_json(&j),
+            Ok(j)  => Value::from(j),
             Err(_) => Value::Null,
         };
         timings_add(0, 0, __json_t0.elapsed().as_nanos() as u64);

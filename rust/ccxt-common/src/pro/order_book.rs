@@ -162,8 +162,6 @@ impl Book {
     pub fn limit(&mut self) -> Book { Book(self.0.limit()) }
     /// `book.reset(snapshot)`: reseed sides and meta from the snapshot.
     pub fn reset(&mut self, snapshot: Value) { crate::value::book_reset(&mut self.0, snapshot) }
-    /// `book.reset()`.
-    pub fn reset0(&mut self) { crate::value::book_reset(&mut self.0, Value::Null) }
     /// `book['bids'|'asks'|'nonce'|..]`: the shared-store read.
     pub fn book_field(&self, k: &str) -> Value { self.0.book_field(k) }
     /// `book['nonce'|'timestamp'|..] = v`: the shared-store write.
@@ -287,7 +285,6 @@ pub trait BookSlot {
     /// `book.limit()`: trims the book and hands it back boxed (`Null` for no book, as `Value::Null.limit()` did).
     fn limit(&mut self) -> Value;
     fn reset(&mut self, snapshot: Value);
-    fn reset0(&mut self);
     fn book_field(&self, k: &str) -> Value;
     fn set_book_meta(&mut self, k: &str, v: Value);
     /// ral-66c: the delta buffer copy (`[]` for no book).
@@ -299,7 +296,6 @@ pub trait BookSlot {
 impl BookSlot for Option<Book> {
     fn limit(&mut self) -> Value { match self { Some(b) => Value::from(b.limit()), None => Value::Null } }
     fn reset(&mut self, snapshot: Value) { if let Some(b) = self { b.reset(snapshot) } }
-    fn reset0(&mut self) { if let Some(b) = self { b.reset0() } }
     fn book_field(&self, k: &str) -> Value { self.as_ref().map_or(Value::Null, |b| b.book_field(k)) }
     fn set_book_meta(&mut self, k: &str, v: Value) { if let Some(b) = self { b.set_book_meta(k, v) } }
     fn cache_items(&self) -> crate::value::List { self.as_ref().map_or_else(|| std::sync::Arc::new(Vec::new()), |b| b.cache_items()) }

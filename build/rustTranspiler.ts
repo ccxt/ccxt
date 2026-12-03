@@ -172,7 +172,7 @@ function rustBorrowArgs (m: string, open: number, close: number): Array<[number,
     return out;
 }
 // `&self` methods of the `Value` client/message box (value.rs) a borrowed handler param may call.
-const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'on_pong', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'len', 'is_empty', 'to_json' ]);
+const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'len', 'is_empty', 'to_json' ]);
 // WS handler `client` / `message` params: a sync `pub fn` param `mut client|message: Value` becomes `&Value` when every definition of that (name, index) in the pro crate qualifies...
 function rustBorrowCallNames (t: string): Set<string> { const out = new Set<string>(); for (const x of rustBorrowMask(t).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) out.add(x[1]); return out; }
 function rustBorrowWsHandlerParams (files: Map<string, string>, outside: string | Set<string>): Map<string, string> {
@@ -7922,7 +7922,7 @@ function rustStrHaystackIndexOf (content: string): string {
         if (m === null || m[1].includes('\n') || m[2].includes('\n')) continue;
         const hay = m[1];
         const g = /^get_value\(&(\w+), &Value::Int\(\w+\)\)$/.exec(hay);
-        const ok = hay === '__ch.url' || (/^\w+$/.test(hay) && hay === 'msg' && strLocal(hay, i)) || (g !== null && strLocal(g[1], i));
+        const ok = hay === '__ch.url' || hay === '(client).url' || (/^\w+$/.test(hay) && hay === 'msg' && strLocal(hay, i)) || (g !== null && strLocal(g[1], i));
         if (!ok) continue;
         out += content.slice(at, i) + `Value::Int(match (${hay}).as_str() { Some(__s) => __s.find(${m[2]}.as_str()).map(|__i| __i as i64).unwrap_or(-1), None => -1 })`;
         at = close;
@@ -11370,8 +11370,6 @@ ${arms.join('\n')}
             content = content.replace( /\b([a-z][a-zA-Z0-9]*)Rest\b/g, (_full, restId) => { const id = restId.toLowerCase(); const cap = restId.charAt(0).toUpperCase() + restId.slice(1); return `crate::exchanges::${id}::${cap}`; }, );
             // Now the zero-arg `<Id>Core::new()` form (from `new <id>Rest()`) needs an explicit `None` config arg.
             content = content.replace( /(crate::exchanges::[a-z][a-zA-Z0-9_]*::[A-Z][a-z0-9]*::new)\(\)/g, '$1(None)', );
-            // Zero-arg `<book>.reset()` — rewrite to `.reset0()` since our `Value::reset` takes the snapshot arg.
-            content = content.replace( /(\b[a-zA-Z_][a-zA-Z0-9_]*)\.reset\(\)/g, '$1.reset0()', );
             // `<value_expr>.hashmap` (field access) — Value doesn't support field access syntax, so rewrite to method call `.hashmap()` (returns the inner sub-Dict).
             content = content.replace( /(\.[a-zA-Z_][a-zA-Z0-9_]*|\w)\.hashmap\b(?!\s*\()/g, '$1.hashmap()', );
         }
@@ -11444,7 +11442,7 @@ ${arms.join('\n')}
         // `<methodRef>.call(&[client, message])` — the WS handler-dispatch pattern. `<methodRef>` is now a name string (see rewriteMethodRefs); route it to the real sync handler via the g...
         content = content.replace( /\b([a-zA-Z_][a-zA-Z0-9_]*)\.call\(&\[/g, 'self.dispatch_ws_handler(&$1, &[', );
         // `client.future(...).await` / `client.send(...).await` — the TS Future is a thenable, so the source `.await`s the result; our Value stubs return Value directly. Strip the redunda...
-        content = this.stripAwaitFromMethods(content, new Set(['future', 'send', 'reusable_future', 'on_pong', 'decode_proto_msg']));
+        content = this.stripAwaitFromMethods(content, new Set(['future', 'send', 'reusable_future', 'decode_proto_msg']));
         // Wrap `-> Value` methods whose last statement is `expr;` so they return Value::Null at the end.
         content = this.appendValueNullToVoidEnds(content);
         // Box async-method recursion cycles — must run AFTER `.await` has been appended, so the `.await` lands outside the `Box::pin(...)`.

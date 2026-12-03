@@ -269,10 +269,6 @@ impl Value {
     pub fn resolve_ohlcv<'k>(&self, tick: crate::pro::cache::OhlcvTick, hash: impl Into<Option<&'k str>>) {
         crate::pro::ws_client::value_resolve_ohlcv(self, tick, hash.into())
     }
-    /// `client.resolve_list(list, messageHash)`: the typed List resolve, routed like `resolve`.
-    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
-        crate::pro::ws_client::value_resolve_list(self, list, hash.into())
-    }
     /// `client.future(messageHash)` — TS's atomic check-and-insert: opens a
     /// single-flight for the hash (or joins the open one) and hands back a
     /// handle. Registering is the whole point — it is what makes a concurrent
@@ -324,10 +320,6 @@ impl Value {
     /// the client handle's `url`). No-op on a non-client Value.
     pub fn send(&self, args: &[Value]) -> Value {
         crate::pro::ws_client::value_send(self, args)
-    }
-    /// `client.on_pong(...)` — WS heartbeat hook; records the pong time.
-    pub fn on_pong(&self, _args: &[Value]) -> Value {
-        crate::pro::ws_client::value_on_pong(self)
     }
     /// `client.lastPong = ts` — records the latest pong timestamp on the live WS client.
     pub fn set_last_pong(&self, ts: impl ScalarArg) {
@@ -489,33 +481,6 @@ impl Value {
         }
     }
 
-    pub fn from_json(v: &serde_json::Value) -> Self {
-        match v {
-            serde_json::Value::Null        => Value::Null,
-            serde_json::Value::Bool(b)     => Value::Bool(*b),
-            serde_json::Value::Number(n)   => {
-                if let Some(i) = n.as_i64()  {
-                    Value::Int(i)
-                } else if n.is_u64() {
-                    // Integer in (i64::MAX, u64::MAX] — a large order/trade/
-                    // account id. `Value::Int` is i64 and `f64` would round it,
-                    // so preserve the exact digits as a string (Go does the
-                    // same). CCXT's safe_integer/safe_number read it back as a
-                    // number when needed.
-                    Value::Str(n.to_string().into())
-                } else if let Some(f) = n.as_f64() {
-                    Value::Float(f)
-                } else {
-                    Value::Null
-                }
-            }
-            serde_json::Value::String(s)   => Value::Str(s.clone().into()),
-            serde_json::Value::Array(a)    => Value::Array(a.iter().map(Value::from_json).collect()),
-            serde_json::Value::Object(m)   => Value::Map(
-                m.iter().map(|(k, v)| (k.clone(), Value::from_json(v))).collect()
-            ),
-        }
-    }
 }
 
 impl std::fmt::Display for Value {
@@ -626,7 +591,53 @@ impl From<Vec<Value>> for Value {
     fn from(a: Vec<Value>) -> Self { Value::Array(a) }
 }
 impl From<serde_json::Value> for Value {
-    fn from(v: serde_json::Value) -> Self { Value::from_json(&v) }
+    fn from(v: serde_json::Value) -> Self {
+        match v {
+            serde_json::Value::Null      => Value::Null,
+            serde_json::Value::Bool(b)   => Value::Bool(b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Value::Int(i)
+                } else if n.is_u64() {
+                    // Preserve >i64::MAX integer ids as exact strings.
+                    Value::Str(n.to_string().into())
+                } else if let Some(f) = n.as_f64() {
+                    Value::Float(f)
+                } else {
+                    Value::Null
+                }
+            }
+            serde_json::Value::String(s) => Value::Str(s.into()),
+            serde_json::Value::Array(a)  => Value::Array(a.into_iter().map(Value::from).collect()),
+            serde_json::Value::Object(m) => Value::Map(
+                m.into_iter().map(|(k, v)| (k, Value::from(v))).collect()
+            ),
+        }
+    }
+}
+impl From<&serde_json::Value> for Value {
+    fn from(v: &serde_json::Value) -> Self {
+        match v {
+            serde_json::Value::Null      => Value::Null,
+            serde_json::Value::Bool(b)   => Value::Bool(*b),
+            serde_json::Value::Number(n) => {
+                if let Some(i) = n.as_i64() {
+                    Value::Int(i)
+                } else if n.is_u64() {
+                    Value::Str(n.to_string().into())
+                } else if let Some(f) = n.as_f64() {
+                    Value::Float(f)
+                } else {
+                    Value::Null
+                }
+            }
+            serde_json::Value::String(s) => Value::Str(s.clone().into()),
+            serde_json::Value::Array(a)  => Value::Array(a.iter().map(Value::from).collect()),
+            serde_json::Value::Object(m) => Value::Map(
+                m.iter().map(|(k, v)| (k.clone(), Value::from(v))).collect()
+            ),
+        }
+    }
 }
 
 // ── Helper free-functions (generated code calls these) ────────────────────────
@@ -2540,12 +2551,6 @@ impl Value {
         book_reset(self, snapshot);
         self.clone()
     }
-    /// Zero-arg `reset()` form used by per-exchange WS code that just
-    /// wants to clear the rolling buffers.
-    pub fn reset0(&mut self) -> Value {
-        book_reset(self, Value::Null);
-        self.clone()
-    }
 
     /// `book.update(snapshot)` — same as reset but only when the
     /// supplied nonce moves forward.
@@ -2609,7 +2614,7 @@ mod json_int_precision_tests {
     fn preserves_large_u64_ids_losslessly() {
         // 12345678901234567890 > i64::MAX but ≤ u64::MAX — must not round.
         let v: serde_json::Value = serde_json::from_str(r#"{"id": 12345678901234567890}"#).unwrap();
-        let parsed = Value::from_json(&v);
+        let parsed = Value::from(v);
         let id = get_value_boxed(&parsed, &Value::Str("id".into()));
         assert_eq!(id, Value::Str("12345678901234567890".into()));
     }
@@ -2617,7 +2622,7 @@ mod json_int_precision_tests {
     #[test]
     fn small_ints_stay_ints_floats_stay_floats() {
         let v: serde_json::Value = serde_json::from_str(r#"{"a": 42, "b": -7, "c": 1.5}"#).unwrap();
-        let p = Value::from_json(&v);
+        let p = Value::from(v);
         assert_eq!(get_value_boxed(&p, &Value::Str("a".into())), Value::Int(42));
         assert_eq!(get_value_boxed(&p, &Value::Str("b".into())), Value::Int(-7));
         assert_eq!(get_value_boxed(&p, &Value::Str("c".into())), Value::Float(1.5));

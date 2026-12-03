@@ -1401,9 +1401,6 @@ impl Exchange {
     pub fn on_close(&self, _args: &[Value]) -> Value {
         Value::Null
     }
-    pub fn on_pong(&self, _args: &[Value]) -> Value {
-        Value::Null
-    }
     /// CRC-32 checksum — used by a few WS order-book reconcilers
     /// (bitget, bitfinex, independentreserve). Stub returns 0; will be
     /// replaced with the real algorithm when those order books need it.
@@ -3971,7 +3968,7 @@ mod packb_tests {
         Exchange::new(None).packb(v, &[]).0.iter().map(|b| b.as_i64().expect("non-int byte") as u8).collect()
     }
     fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
-    fn pack_json(j: &str) -> String { hex(&packb_bytes(Value::from_json(&serde_json::from_str(j).unwrap()))) }
+    fn pack_json(j: &str) -> String { hex(&packb_bytes(Value::from(serde_json::from_str::<serde_json::Value>(j).unwrap()))) }
 
     // (json input, expected hex): the shared TS vectors, all byte-identical in Rust.
     const VECTORS: &[(&str, &str)] = &[
@@ -4064,7 +4061,7 @@ mod packb_tests {
         assert_eq!(one(Value::Str("\u{e9}".repeat(16).into())), format!("d920{}", "c3a9".repeat(16)));
         assert_eq!(&one(Value::Str("\u{20ac}".repeat(85).into()))[..4], "d9ff");
         assert_eq!(&one(Value::Str("\u{e9}".repeat(128).into()))[..6], "da0100");
-        let m16: Value = Value::from_json(&serde_json::from_str(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
+        let m16: Value = Value::from(serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
         assert_eq!(&one(m16)[..10], "df00010000");
     }
 }

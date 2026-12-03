@@ -37,7 +37,7 @@ fn fixture() -> Result<Value, String> {
         .map_err(|e| format!("reading the shared fixture at {path}: {e}"))?;
     let parsed: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("parsing the shared fixture: {e}"))?;
-    Ok(Value::from_json(&parsed))
+    Ok(Value::from(parsed))
 }
 
 fn router() -> Result<Router, String> {

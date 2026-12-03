@@ -10,15 +10,15 @@ mod response_mock_tests {
     #[tokio::test]
     async fn response_mock_serves_multiple_requests_until_reset() {
         // Conflicting proxies reject any unmocked request before network I/O.
-        let config = Value::from_json(&serde_json::json!({
+        let config = Value::from(serde_json::json!({
             "httpProxy": "http://fake:8080", "httpsProxy": "http://fake:8080",
             "enableRateLimit": false,
         }));
         let mut exchange = crate::exchanges::binance::Binance::new(Some(config));
-        let response = Value::from_json(&serde_json::json!({ "price": "100" }));
+        let response = Value::from(serde_json::json!({ "price": "100" }));
         exchange.exchange.mock_response = response.clone();
         for symbol in ["BTCUSDT", "ETHUSDT"] {
-            let params = Value::from_json(&serde_json::json!({ "symbol": symbol }));
+            let params = Value::from(serde_json::json!({ "symbol": symbol }));
             let result = exchange.request_typed(
                 "ticker/price", &["public".to_string()], "GET", params, Value::Int(1),
             ).await.expect("each request must use the same mock without network access");
@@ -37,9 +37,9 @@ mod response_mock_tests {
     #[tokio::test]
     async fn response_mock_preserves_public_request_url() {
         let mut exchange = crate::exchanges::binance::Binance::new(None);
-        let response = Value::from_json(&serde_json::json!({ "price": "100" }));
+        let response = Value::from(serde_json::json!({ "price": "100" }));
         exchange.exchange.mock_response = response.clone();
-        let params = Value::from_json(&serde_json::json!({ "symbol": "BTCUSDT" }));
+        let params = Value::from(serde_json::json!({ "symbol": "BTCUSDT" }));
         let result = exchange.request_typed(
             "ticker/price", &["public".to_string()], "GET", params, Value::Int(1),
         ).await.expect("mock response must not require network access");
@@ -52,13 +52,13 @@ mod response_mock_tests {
 
     #[tokio::test]
     async fn response_mock_preserves_private_request_headers_and_body() {
-        let config = Value::from_json(&serde_json::json!({
+        let config = Value::from(serde_json::json!({
             "apiKey": "fixture-key", "secret": "fixture-secret",
         }));
         let mut exchange = crate::exchanges::binance::Binance::new(Some(config));
-        let response = Value::from_json(&serde_json::json!({ "orderId": 123 }));
+        let response = Value::from(serde_json::json!({ "orderId": 123 }));
         exchange.exchange.mock_response = response.clone();
-        let params = Value::from_json(&serde_json::json!({
+        let params = Value::from(serde_json::json!({
             "symbol": "BTCUSDT", "side": "BUY", "type": "MARKET", "quantity": "1",
         }));
         let result = exchange.request_typed(
@@ -234,12 +234,12 @@ mod nonce_override_from_lifted_sign_tests {
     // sign now lives in `impl DerivedExchange` and calls the base trait path: it must still reach the override.
     #[tokio::test]
     async fn lifted_sign_reaches_the_venue_nonce_override() {
-        let mut exchange = crate::exchanges::binance::Binance::new(Some(Value::from_json(
-            &serde_json::json!({ "apiKey": "fixture-key", "secret": "fixture-secret" }))));
-        exchange.exchange.mock_response = Value::from_json(&serde_json::json!({ "orderId": 1 }));
+        let mut exchange = crate::exchanges::binance::Binance::new(Some(Value::from(
+            serde_json::json!({ "apiKey": "fixture-key", "secret": "fixture-secret" }))));
+        exchange.exchange.mock_response = Value::from(serde_json::json!({ "orderId": 1 }));
         let before_ms = exchange.milliseconds();
         exchange.request_typed("order", &["private".to_string()], "POST",
-            Value::from_json(&serde_json::json!({ "symbol": "BTCUSDT", "side": "BUY", "type": "MARKET", "quantity": "1" })),
+            Value::from(serde_json::json!({ "symbol": "BTCUSDT", "side": "BUY", "type": "MARKET", "quantity": "1" })),
             Value::Int(1)).await.expect("signed mock response must not require network access");
         let Value::Str(body) = &exchange.exchange.last_request_body else { panic!("signed POST must retain its encoded body") };
         let mut ts: Option<i64> = None;
@@ -273,9 +273,9 @@ mod until_pair_dispatch_tests {
     #[tokio::test]
     async fn handle_until_option_by_name_returns_the_two_maps() {
         let mut b = crate::exchanges::binance::Binance::new(None);
-        let request = Value::from_json(&serde_json::json!({ "symbol": "BTCUSDT" }));
-        let params = Value::from_json(&serde_json::json!({ "until": 5, "x": 1 }));
+        let request = Value::from(serde_json::json!({ "symbol": "BTCUSDT" }));
+        let params = Value::from(serde_json::json!({ "until": 5, "x": 1 }));
         let out = b.call_dynamic("handle_until_option", &[Value::Str("endTime".into()), request, params]).await;
-        assert_eq!(out, Value::from_json(&serde_json::json!([{ "symbol": "BTCUSDT", "endTime": 5 }, { "x": 1 }])));
+        assert_eq!(out, Value::from(serde_json::json!([{ "symbol": "BTCUSDT", "endTime": 5 }, { "x": 1 }])));
     }
 }

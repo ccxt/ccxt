@@ -1934,7 +1934,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 Message::Text(text) => {
                     let parsed: serde_json::Value = serde_json::from_str(&text)
                         .map_err(|_| exchange_error("OrderRouter stream sent a non-JSON frame"))?;
-                    let mut frame = Value::from_json(&parsed);
+                    let mut frame = Value::from(parsed);
                     // Held whether or not it looks like a route: a REFUSAL arrives as one
                     // ordinary frame and only the close code that follows says it was one.
                     last_frame = frame.clone();
@@ -2280,7 +2280,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         })?;
         let parsed: serde_json::Value = serde_json::from_str(&text)
             .map_err(|_| exchange_error("OrderRouter returned a non-JSON body"))?;
-        let body = Value::from_json(&parsed);
+        let body = Value::from(parsed);
         if (200..300).contains(&status) {
             return Ok(body);
         }

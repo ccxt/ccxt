@@ -237,7 +237,7 @@ fn now_ms() -> i64 {
 /// (some venues send bare `"pong"` etc. that `handle_message` matches on).
 fn parse_text(t: &str) -> Value {
     match serde_json::from_str::<serde_json::Value>(t) {
-        Ok(j) => Value::from_json(&j),
+        Ok(j) => Value::from(j),
         Err(_) => Value::Str(t.to_string().into()),
     }
 }
@@ -278,7 +278,7 @@ fn parse_binary(b: &[u8]) -> Value {
 /// No utf-8 fallback here: a binary payload can pass for utf-8 text.
 fn parse_raw_binary(b: &[u8]) -> Value {
     match serde_json::from_slice::<serde_json::Value>(b) {
-        Ok(j) => Value::from_json(&j),
+        Ok(j) => Value::from(j),
         Err(_) => crate::exchange_stubs::bytes_to_value(b),
     }
 }
@@ -1196,11 +1196,15 @@ impl ClientHandle {
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
     pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) { value_resolve_ohlcv(&self.value, tick, hash.into()) }
-    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) { value_resolve_list(&self.value, list, hash.into()) }
+    pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
+    }
     pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) { value_resolve_dict(&self.value, dict, hash.into()) }
     pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
     pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
-    pub fn on_pong(&self) -> Value { value_on_pong(&self.value) }
+    pub fn on_pong(&self) {
+        if let Value::Str(u) = &self.url { if let Some(c) = get_client(u) { c.on_pong(); } }
+    }
     pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) { value_set_last_pong(&self.value, ts); }
     pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) { value_set_keep_alive(&self.value, ms); }
     pub fn as_map(&self) -> Option<&indexmap::IndexMap<String, Value>> {
@@ -1493,15 +1497,6 @@ pub fn value_resolve_ohlcv(client: &Value, tick: OhlcvTick, hash: Option<&str>) 
     }
 }
 
-/// `client.resolve_list(list, messageHash)` routed by URL (no-op without a url or hash).
-pub fn value_resolve_list(client: &Value, list: List, hash: Option<&str>) {
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
-        if let Some(c) = get_client(&url) {
-            c.resolve_list(hash, list);
-        }
-    }
-}
-
 /// `client.resolve_dict(dict, messageHash)` routed by URL (no-op without a url or hash).
 pub fn value_resolve_dict(client: &Value, dict: Dict, hash: Option<&str>) {
     if let (Some(url), Some(hash)) = (url_of(client), hash) {
@@ -1584,16 +1579,6 @@ pub fn value_reset(client: &Value, error: Value) -> Value {
             } else {
                 c.reset_with_error(error);
             }
-        }
-    }
-    Value::Null
-}
-
-/// `client.on_pong(...)` routed by URL.
-pub fn value_on_pong(client: &Value) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            c.on_pong();
         }
     }
     Value::Null

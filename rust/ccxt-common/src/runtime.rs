@@ -155,7 +155,7 @@ pub unsafe fn coerce_value_to_mut<T>(v: &T) -> &mut T {
 pub fn json_parse(v: &Value) -> Value {
     match v {
         Value::Str(s) => match serde_json::from_str::<serde_json::Value>(s) {
-            Ok(j)  => Value::from_json(&j),
+            Ok(j)  => Value::from(j),
             Err(_) => Value::Null,
         },
         _ => Value::Null,

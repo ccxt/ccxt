@@ -152,7 +152,7 @@ fn test_json_roundtrip() -> Result<(), String> {
         "qty":     null,
         "levels":  [1, 2, 3],
     });
-    let v: Value = Value::from_json(&src);
+    let v: Value = Value::from(&src);
     let back     = v.to_json();
     assert_true!(back == src, "JSON round-trip");
     Ok(())
