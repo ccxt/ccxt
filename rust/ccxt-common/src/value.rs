@@ -180,35 +180,6 @@ impl Value {
         crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
     }
 
-    /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
-    /// `Exchange` so the *transpiled* conversion methods can run against it.
-    /// The afterConstruct test transpiles its call sites with `exchange:
-    /// Value`, so these methods have to exist on `Value` — but the logic
-    /// must stay in the transpiled base, not be duplicated here.
-    #[cfg(feature = "engine")]
-    fn snapshot_as_exchange(&self) -> crate::exchange::Exchange {
-        let mut ex = crate::exchange::Exchange::new(None);
-        if let Value::Dict(m) = get_value_boxed(self, &Value::Str("options".into())) { ex.options = m; }
-        if let Value::Dict(m) = get_value_boxed(self, &Value::Str("currencies".into())) { ex.currencies = m; }
-        ex
-    }
-
-    /// `exchange.extend(a, b, ...)` on a snapshot `Value` — CCXT's shallow
-    /// object merge. Pure (ignores exchange state), so it delegates to the
-    /// transpiled `Exchange::extend`. Used by the (prediction-aware) transpiled
-    /// test harness, where `exchange` is a dynamic `Value` handle.
-    pub fn extend(&self, a: Value, args: &[Value]) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            return self.snapshot_as_exchange().extend(a, args);
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = args;
-            a
-        }
-    }
-
 }
 
 impl std::fmt::Display for Value {

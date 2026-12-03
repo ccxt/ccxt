@@ -588,6 +588,7 @@ pub trait ExchangeOps {
     fn is_empty_string(&self, value: Value) -> Value;
     fn json(&self, v: Value) -> Value;
     fn in_array(&self, needle: Value, haystack: Value) -> bool;
+    fn extend(&self, a: impl ccxt::value::ExtendHead, optional_args: impl ccxt::value::MergeOperands) -> Value;
     fn deep_extend(&self, a: Value, optional_args: &[Value]) -> Value;
     fn deepExtend(&self, a: Value, optional_args: &[Value]) -> Value;
     fn index_by(&self, arr: Value, key: Value) -> Value;
@@ -659,6 +660,7 @@ impl ExchangeOps for Value {
     fn is_empty_string(&self, value: Value) -> Value { with_base(|e| e.is_empty_string(value)) }
     fn json(&self, v: Value) -> Value { with_base(|e| e.json(v)) }
     fn in_array(&self, needle: Value, haystack: Value) -> bool { with_base(|e| e.in_array(needle, haystack)) }
+    fn extend(&self, a: impl ccxt::value::ExtendHead, o: impl ccxt::value::MergeOperands) -> Value { with_base(|e| e.extend(a, o)) }
     fn deep_extend(&self, a: Value, o: &[Value]) -> Value { with_base(|e| e.deep_extend(a, o)) }
     fn deepExtend(&self, a: Value, o: &[Value]) -> Value { with_base(|e| e.deep_extend(a, o)) }
     fn index_by(&self, arr: Value, key: Value) -> Value { with_base(|e| Value::Dict(e.index_by(arr, key))) }
