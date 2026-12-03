@@ -2972,8 +2972,7 @@ if _try_result.is_err() {
         return (request, Value::from(operationType));
 }
 
-    pub fn batch_orders_request(&self, actions: impl Into<crate::Value>) -> crate::value::Dict {
-        let actions: Value = actions.into();
+    pub fn batch_orders_request(&self, mut actions: Value) -> crate::value::Dict {
         //
         // [
         //     {

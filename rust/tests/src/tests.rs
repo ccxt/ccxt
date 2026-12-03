@@ -475,9 +475,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
     Value::Null
 }
 
-    pub async fn test_safe(&mut self, mut methodName: Value, mut exchange: Value, optional_args: &[Value]) -> Value {
-        let mut args = get_arg(optional_args, 0, Value::from(vec![]));
-        let isPublic: bool = get_arg(optional_args, 1, Value::Bool(false)).is_truthy();
+    pub async fn test_safe(&mut self, mut methodName: Value, mut exchange: Value, mut args: Value, isPublic: bool) -> Value {
         // `testSafe` method does not throw an exception, instead mutes it. The reason we
         // mute the thrown exceptions here is because we don't want to stop the whole
         // tests queue if any single test-method fails. Instead, they are echoed with
@@ -636,13 +634,13 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
         }
         self.publicTests = tests.clone();
-        self.run_tests(exchange.clone(), tests, Value::Bool(true)).await;
+        self.run_tests(exchange.clone(), tests, true).await;
         return Value::Bool(true);
 
     Value::Null
 }
 
-    pub async fn run_tests(&mut self, mut exchange: Value, mut tests: Value, mut isPublicTest: Value) -> Value {
+    pub async fn run_tests(&mut self, mut exchange: Value, mut tests: Value, isPublicTest: bool) -> Value {
         let testNames: Value = object_keys(&tests);
         let mut promises: Vec<Value> = Vec::new();
         {
@@ -651,7 +649,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             while { if !__for_first_8 { i += 1; } __for_first_8 = false; i < (testNames.len() as i64) } {
             let testName: Value = testNames.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
             let testArgs: Value = get_value(&tests, &testName);
-            promises.push(self.test_safe(testName, exchange.clone(), &[testArgs, isPublicTest.clone()]).await);
+            promises.push(self.test_safe(testName, exchange.clone(), testArgs, isPublicTest).await);
         }
         }
         // todo - not yet ready in other langs too
@@ -670,7 +668,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             }
         }
         }
-        let testPrefixString: Value = (if isPublicTest.as_bool() == Some(true) { Value::Str("PUBLIC_TESTS".into()) } else { Value::Str("PRIVATE_TESTS".into()) });
+        let testPrefixString: Value = (if isPublicTest { Value::Str("PUBLIC_TESTS".into()) } else { Value::Str("PRIVATE_TESTS".into()) });
         if Value::Int(failedMethods.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN) {
             let errorsString: String = failedMethods.iter().map(|__v| __v.to_string()).collect::<Vec<String>>().join(", ");
             dump(&[Value::Str("[TEST_FAILURE]".into()), get_value(&exchange, &Value::Str("id".into())), testPrefixString.clone(), Value::Str(format!("{}{}", "Failed methods : ", errorsString).into())]);
@@ -684,7 +682,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
 }
 
     pub async fn load_exchange(&mut self, mut exchange: Value) -> Value {
-        let result: Value = self.test_safe(Value::Str("loadMarkets".into()), exchange.clone(), &[Value::from(vec![]), Value::Bool(true)]).await;
+        let result: Value = self.test_safe(Value::Str("loadMarkets".into()), exchange.clone(), Value::from(vec![]), true).await;
         if !is_true(&result) {
             return Value::Bool(false);
         }
@@ -1259,7 +1257,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             });
         }
         if !is_true(&self.privateTestOnly) {
-            self.run_tests(exchange.clone(), Value::Map(publicTests), Value::Bool(true)).await;
+            self.run_tests(exchange.clone(), Value::Map(publicTests), true).await;
         }
         if (is_true(&self.privateTest) || is_true(&self.privateTestOnly)) && !is_true(&self.wsTests) {
             let privateTests: indexmap::IndexMap<String, Value> = ({
@@ -1273,7 +1271,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
                     m.insert("fetchOrder".to_string(), Value::from(vec![outcomeSymbol.clone()]));
                 m
             });
-            self.run_tests(exchange.clone(), Value::Map(privateTests), Value::Bool(false)).await;
+            self.run_tests(exchange.clone(), Value::Map(privateTests), false).await;
             // order placement is real money — gated behind --fundedTests, like crypto createOrder
             if is_true(&getCliArgValue(Value::Str("--fundedTests".into()))) {
                 self.test_prediction_create_cancel_order(exchange.clone(), outcomeSymbol).await;
@@ -1517,7 +1515,7 @@ if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
             }
         }
         // const combinedTests = exchange.deepExtend (this.publicTests, privateTests);
-        self.run_tests(exchange.clone(), Value::Map(tests), Value::Bool(false)).await;
+        self.run_tests(exchange.clone(), Value::Map(tests), false).await;
         return Value::Bool(true);
 
     Value::Null

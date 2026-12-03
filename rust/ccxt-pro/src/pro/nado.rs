@@ -90,7 +90,7 @@ impl crate::exchange_generated::ExchangeBase for Nado {
                 "un_watch_positions" => crate::types::IntoRaw::into_raw(self.un_watch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_private" => self.un_watch_private(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[2.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_public" => self.un_watch_public(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..]).await,
-                "un_watch_public_multiple" => self.un_watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "un_watch_public_multiple" => self.un_watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "un_watch_ticker" => crate::types::IntoRaw::into_raw(self.un_watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_tickers" => crate::types::IntoRaw::into_raw(self.un_watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "un_watch_trades" => crate::types::IntoRaw::into_raw(self.un_watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
@@ -106,7 +106,7 @@ impl crate::exchange_generated::ExchangeBase for Nado {
                 "watch_positions" => crate::types::IntoRaw::into_raw(self.watch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "watch_private" => self.watch_private(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..]).await,
                 "watch_public" => self.watch_public(args.get(0).and_then(crate::Value::as_text).as_deref(), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref(), args.get(2).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[3.min(args.len())..]).await,
-                "watch_public_multiple" => self.watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), &args[3.min(args.len())..].iter().collect::<Vec<_>>()).await,
+                "watch_public_multiple" => self.watch_public_multiple(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).map(Vec::as_slice).unwrap_or_default(), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..].iter().collect::<Vec<_>>()).await,
                 "watch_ticker" => crate::types::IntoRaw::into_raw(self.watch_ticker(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_tickers" => crate::types::IntoRaw::into_raw(self.watch_tickers(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "watch_trades" => crate::types::IntoRaw::into_raw(self.watch_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
@@ -371,10 +371,7 @@ impl Nado {
         let optional_args: &[Value] = &__optional_args;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 2, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let symbolsLength: i64 = symbols.len() as i64;
         if (symbolsLength == 0) {
@@ -392,7 +389,7 @@ impl Nado {
             messageHashes.push(Value::Str(format!("{}{}", "trade:", (market).symbol).into()));
         }
         }
-        let mut trades: Option<crate::pro::cache::Cache> = self.watch_public_multiple(Some("trade"), Value::from(markets), &messageHashes, &[&params]).await.into();
+        let mut trades: Option<crate::pro::cache::Cache> = self.watch_public_multiple(Some("trade"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await.into();
         let first: crate::value::Dict = (if let Value::Dict(__m) = crate::pro::cache::CacheSlot::row(&trades, 0) { __m } else { Default::default() });
         let tradeSymbol: Option<String> = self.safe_string_k_opt(&first, "symbol", &[]);
         let mut limitResolved: Option<i64> = limit;
@@ -420,10 +417,7 @@ impl Nado {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let symbolsLength: i64 = symbols.len() as i64;
         if (symbolsLength == 0) {
@@ -441,7 +435,7 @@ impl Nado {
             messageHashes.push(Value::Str(format!("{}{}", "trade:", (market).symbol).into()));
         }
         }
-        return self.un_watch_public_multiple(Some("trade"), Value::from(markets), &messageHashes, &[&params]).await;
+        return self.un_watch_public_multiple(Some("trade"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -522,10 +516,7 @@ impl Nado {
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
         let mut limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 1, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let symbolsLength: i64 = symbols.len() as i64;
         if (symbolsLength == 0) {
@@ -549,7 +540,7 @@ impl Nado {
             }
         }
         }
-        let mut orderbook: Value = self.watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, &[&params]).await;
+        let mut orderbook: Value = self.watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await;
         return orderbook.limit();
         Value::Null
         }).await?))
@@ -571,10 +562,7 @@ impl Nado {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         let symbolsLength: i64 = symbols.len() as i64;
         if (symbolsLength == 0) {
@@ -592,7 +580,7 @@ impl Nado {
             messageHashes.push(Value::Str(format!("{}{}", "orderbook:", (market).symbol).into()));
         }
         }
-        return self.un_watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, &[&params]).await;
+        return self.un_watch_public_multiple(Some("book_depth"), Value::from(markets), &messageHashes, Value::Null, &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -660,10 +648,7 @@ impl Nado {
         let optional_args: &[Value] = &__optional_args;
         let since: Option<i64> = since;
         let limit: Option<i64> = limit;
-        let params = get_arg(optional_args, 2, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 2);
         let __symbolsAndTimeframes_empty = Vec::new();
         let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
@@ -692,7 +677,7 @@ impl Nado {
             }), &[&params]));
         }
         }
-        let resultSymbolresultTimeframestoredVariable: Vec<Value> = self.watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, &[&params, &Value::from(subscriptionParams)]).await.as_array().cloned().unwrap_or_default();
+        let resultSymbolresultTimeframestoredVariable: Vec<Value> = self.watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, Value::from(subscriptionParams), &[&Value::Dict(params)]).await.as_array().cloned().unwrap_or_default();
         let resultSymbol: Value = resultSymbolresultTimeframestoredVariable.get(0).cloned().unwrap_or(Value::Null);
         let resultTimeframe: Value = resultSymbolresultTimeframestoredVariable.get(1).cloned().unwrap_or(Value::Null);
         let mut stored: Value = resultSymbolresultTimeframestoredVariable.get(2).cloned().unwrap_or(Value::Null);
@@ -750,10 +735,7 @@ impl Nado {
         let __optional_args: Vec<Value> = __it.collect();
         Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
         let optional_args: &[Value] = &__optional_args;
-        let params = get_arg(optional_args, 0, Value::Map({
-    let m = indexmap::IndexMap::new();
-    m
-}));
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
         let __symbolsAndTimeframes_empty = Vec::new();
         let symbolsAndTimeframes = symbolsAndTimeframes.as_array().unwrap_or(&__symbolsAndTimeframes_empty);
         let symbolsLength: i64 = symbolsAndTimeframes.len() as i64;
@@ -782,7 +764,7 @@ impl Nado {
             }), &[&params]));
         }
         }
-        return self.un_watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, &[&params, &Value::from(subscriptionParams)]).await;
+        return self.un_watch_public_multiple(Some("latest_candlestick"), Value::from(markets), &messageHashes, Value::from(subscriptionParams), &[&Value::Dict(params)]).await;
         Value::Null
         }).await?))
     }
@@ -1907,12 +1889,11 @@ impl Nado {
 });
 }
 
-    pub async fn watch_public_multiple(&mut self, streamType: Option<&str>, mut markets: Value, messageHashes: &[crate::Value], optional_args: &[&Value]) -> Value {
+    pub async fn watch_public_multiple(&mut self, streamType: Option<&str>, mut markets: Value, messageHashes: &[crate::Value], mut subscriptionParams: Value, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        let subscriptionParams = get_arg(optional_args, 1, Value::Null);
         let __markets_empty = Vec::new();
         let markets = markets.as_array().unwrap_or(&__markets_empty);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null), "subscriptions", &[]);
@@ -1979,12 +1960,11 @@ impl Nado {
     Value::Null
 }
 
-    pub async fn un_watch_public_multiple(&mut self, streamType: Option<&str>, mut markets: Value, messageHashes: &[crate::Value], optional_args: &[&Value]) -> Value {
+    pub async fn un_watch_public_multiple(&mut self, streamType: Option<&str>, mut markets: Value, messageHashes: &[crate::Value], mut subscriptionParams: Value, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
-        let subscriptionParams = get_arg(optional_args, 1, Value::Null);
         let __markets_empty = Vec::new();
         let markets = markets.as_array().unwrap_or(&__markets_empty);
         let url: Option<String> = self.safe_string_k_opt(self.urls.get("api").cloned().unwrap_or(Value::Null).as_map().and_then(|__m| __m.get("ws")).cloned().unwrap_or(Value::Null), "subscriptions", &[]);

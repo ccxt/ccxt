@@ -3353,8 +3353,7 @@ impl Bitget {
     Value::Null
 }
 
-    pub async fn watch_public_multiple(&mut self, uta: bool, messageHashes: &[crate::Value], argsArray: impl Into<crate::Value>, optional_args: &[&Value]) -> Value {
-        let argsArray: Value = argsArray.into();
+    pub async fn watch_public_multiple(&mut self, uta: bool, messageHashes: &[crate::Value], mut argsArray: Value, optional_args: &[&Value]) -> Value {
         let params = get_arg(optional_args, 0, Value::Map({
     let m = indexmap::IndexMap::new();
     m

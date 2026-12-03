@@ -409,8 +409,7 @@ impl Gemini {
         }
 }
 
-    pub fn handle_trades_for_multidata(&mut self, client: &Value, trades: impl Into<crate::Value>, mut timestamp: Value) {
-        let mut trades: Value = trades.into();
+    pub fn handle_trades_for_multidata(&mut self, client: &Value, mut trades: Value, mut timestamp: Value) {
         let tradesLimit: i64 = self.safe_integer_k(&self.options, "tradesLimit", &[Value::Int(1000)]).as_i64().unwrap_or(1000);
         let mut storesForSymbols: indexmap::IndexMap<String, Value> = ({
             let m = indexmap::IndexMap::new();
@@ -729,8 +728,7 @@ impl Gemini {
         }).await?))
     }
 
-    pub fn handle_bids_asks_for_multidata(&mut self, client: &Value, rawBidAskChanges: impl Into<crate::Value>, mut timestamp: Value, mut nonce: Value) {
-        let rawBidAskChanges: Value = rawBidAskChanges.into();
+    pub fn handle_bids_asks_for_multidata(&mut self, client: &Value, mut rawBidAskChanges: Value, mut timestamp: Value, mut nonce: Value) {
         //
         // {
         //     eventId: '1683002916916153',
@@ -864,8 +862,7 @@ impl Gemini {
     Value::Null
 }
 
-    pub fn handle_order_book_for_multidata(&mut self, client: &Value, rawOrderBookChanges: impl Into<crate::Value>, mut timestamp: Value, mut nonce: Value) {
-        let mut rawOrderBookChanges: Value = rawOrderBookChanges.into();
+    pub fn handle_order_book_for_multidata(&mut self, client: &Value, mut rawOrderBookChanges: Value, mut timestamp: Value, mut nonce: Value) {
         let __rawOrderBookChanges_empty = Vec::new();
         let rawOrderBookChanges = rawOrderBookChanges.as_array().unwrap_or(&__rawOrderBookChanges_empty);
         //
