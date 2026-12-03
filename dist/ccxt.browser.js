@@ -278989,8 +278989,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
         const spot = this.safeBool(marketResolved, 'spot', false);
+        const linear = this.safeBool(marketResolved, 'linear', false);
         const quoteVolume = spot ? this.safeString(ticker, 'volCurrency24h') : undefined;
-        const baseVolume = this.safeString(ticker, 'vol24h');
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        const baseVolume = linear ? this.safeString(ticker, 'volCurrency24h') : this.safeString(ticker, 'vol24h');
         const high = this.safeString(ticker, 'high24h');
         const low = this.safeString(ticker, 'low24h');
         return this.safeTicker({
@@ -388464,6 +388466,7 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
                 'fetchClosedOrders': true,
+                'fetchConvertQuote': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
                 'fetchCurrencies': true,
@@ -389506,6 +389509,59 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
             }
         }
         return this.safeBalance(result);
+    }
+    /**
+     * @method
+     * @name hollaex#fetchConvertQuote
+     * @description fetch a quote for converting from one currency to another
+     * @see https://apidocs.hollaex.com/#convert-quote
+     * @param {string} fromCode the currency that you want to sell and convert from
+     * @param {string} toCode the currency that you want to buy and convert into
+     * @param {float} [amount] how much you want to trade in units of the from currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+     */ async fetchConvertQuote(fromCode, toCode, amount = undefined, params = {}) {
+        await this.loadMarkets();
+        const fromCurrency = this.currency(fromCode);
+        const toCurrency = this.currency(toCode);
+        const request = {
+            'spending_currency': fromCurrency['id'],
+            'receiving_currency': toCurrency['id']
+        };
+        if (amount !== undefined) {
+            request['spending_amount'] = this.numberToString(amount);
+        }
+        const response = await this.publicGetQuickTrade(this.extend(request, params));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return this.parseConversion(response, fromCurrency, toCurrency);
+    }
+    parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
+        const timestamp = this.parse8601(this.safeString(conversion, 'expiry'));
+        const fromCoin = this.safeString(conversion, 'spending_currency');
+        const toCoin = this.safeString(conversion, 'receiving_currency');
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'id': undefined,
+            'fromCurrency': this.safeCurrencyCode(fromCoin, fromCurrency),
+            'fromAmount': this.safeNumber(conversion, 'spending_amount'),
+            'toCurrency': this.safeCurrencyCode(toCoin, toCurrency),
+            'toAmount': this.safeNumber(conversion, 'receiving_amount'),
+            'price': undefined,
+            'fee': undefined
+        };
     }
     /**
      * @method
@@ -577879,8 +577935,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchPositions': true,
-                'unWatchTicker': false,
-                'unWatchTickers': false,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': false,
                 'unWatchOrderBook': true,
@@ -578636,6 +578693,36 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'method': 'tickers'
         }, params));
     }
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([
+            symbol
+        ], params);
+    }
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchTickers(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchTickers', 'ticker', 'ticker', this.extend({
+            'method': 'tickers'
+        }, params));
+    }
     handleTicker(client, message) {
         //
         //    {
@@ -578669,6 +578756,20 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */ async watchBidsAsks(symbols = undefined, params = {}) {
         return await this.subscribeWatchTickersAndBidsAsks(symbols, 'watchBidsAsks', this.extend({
+            'method': 'book_ticker'
+        }, params));
+    }
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchBidsAsks(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend({
             'method': 'book_ticker'
         }, params));
     }
@@ -578730,6 +578831,38 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             return this.filterByArray(this.tickers, 'symbol', symbolsNormalized, true);
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized, true);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */ async unSubscribeTickersAndBidsAsks(symbols, callerMethodName, prefix, topic, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const market = this.market(symbolsNormalized[0]);
+        const messageType = this.getTypeByMarket(market);
+        const marketIds = this.marketIds(symbolsNormalized);
+        const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
+        const url = this.getUrlByMarket(market);
+        const channel = messageType + '.' + channelName;
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for(let i = 0; i < symbolsNormalized.length; i++){
+            const symbol = symbolsNormalized[i];
+            subMessageHashes.push(prefix + ':' + symbol);
+            messageHashes.push('unsubscribe:' + prefix + ':' + symbol);
+        }
+        return await this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
     }
     handleTickerAndBidAsk(objectName, client, message) {
         const channel = this.safeString(message, 'channel');

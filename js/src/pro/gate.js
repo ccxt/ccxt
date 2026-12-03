@@ -56,8 +56,9 @@ export default class gate extends gateRest {
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchPositions': true,
-                'unWatchTicker': false,
-                'unWatchTickers': false,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': false,
                 'unWatchOrderBook': true,
@@ -799,6 +800,34 @@ export default class gate extends gateRest {
     watchTickers(symbols = undefined, params = {}) {
         return this.subscribeWatchTickersAndBidsAsks(symbols, 'watchTickers', this.extend({ 'method': 'tickers' }, params));
     }
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([symbol], params);
+    }
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchTickers(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchTickers', 'ticker', 'ticker', this.extend({ 'method': 'tickers' }, params));
+    }
     handleTicker(client, message) {
         //
         //    {
@@ -833,6 +862,19 @@ export default class gate extends gateRest {
      */
     async watchBidsAsks(symbols = undefined, params = {}) {
         return await this.subscribeWatchTickersAndBidsAsks(symbols, 'watchBidsAsks', this.extend({ 'method': 'book_ticker' }, params));
+    }
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchBidsAsks(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend({ 'method': 'book_ticker' }, params));
     }
     handleBidAsk(client, message) {
         //
@@ -892,6 +934,39 @@ export default class gate extends gateRest {
             return this.filterByArray(this.tickers, 'symbol', symbolsNormalized, true);
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized, true);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */
+    async unSubscribeTickersAndBidsAsks(symbols, callerMethodName, prefix, topic, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const market = this.market(symbolsNormalized[0]);
+        const messageType = this.getTypeByMarket(market);
+        const marketIds = this.marketIds(symbolsNormalized);
+        const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
+        const url = this.getUrlByMarket(market);
+        const channel = messageType + '.' + channelName;
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            subMessageHashes.push(prefix + ':' + symbol);
+            messageHashes.push('unsubscribe:' + prefix + ':' + symbol);
+        }
+        return await this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
     }
     handleTickerAndBidAsk(objectName, client, message) {
         const channel = this.safeString(message, 'channel');
