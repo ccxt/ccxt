@@ -128,10 +128,6 @@ public class BaseTest {
         return TestHelpers.GetValue(a, b);
     }
 
-    public static Object add(Object a, Object b) {
-        return TestHelpers.add(a, b);
-    }
-
     public static boolean isEqual(Object a, Object b) {
         return TestHelpers.isEqual(a, b);
     }
@@ -262,19 +258,7 @@ public class BaseTest {
     ) {
         Assert(
             deepEqual(a, b),
-            TestHelpers.add(
-                TestHelpers.add(
-                    TestHelpers.add(
-                        TestHelpers.add(
-                            "two dicts do not match: ",
-                            Functions.json(a)
-                        ),
-                        " != "
-                    ),
-                    Functions.json(b)
-                ),
-                method
-            )
+            "two dicts do not match: " + Functions.json(a) + " != " + Functions.json(b) + method
         );
     }
 
