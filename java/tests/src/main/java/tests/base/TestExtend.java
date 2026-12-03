@@ -1,7 +1,6 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 
 
@@ -65,18 +64,18 @@ public class TestExtend extends BaseTest
         }
         public void tbfeCheckExtended(Exchange exchange, java.util.Map<String, Object> extended, boolean hasSub)
         {
-            Assert(TestHelpers.isEqual(extended.get("a"), 2));
+            Assert(java.util.Objects.equals(extended.get("a"), 2));
             java.util.List<Object> bList = exchange.safeList(extended, "b", new java.util.ArrayList<Object>());
-            Assert(TestHelpers.isEqual(bList.get(0), 3));
-            Assert(TestHelpers.isEqual(bList.get(1), 4));
+            Assert(java.util.Objects.equals(bList.get(0), 3));
+            Assert(java.util.Objects.equals(bList.get(1), 4));
             java.util.Map<String, Object> firstC = exchange.safeDict(extended.get("c"), 0, new java.util.HashMap<String, Object>() {{}});
-            Assert(TestHelpers.isEqual(firstC.get("test1"), 2));
+            Assert(java.util.Objects.equals(firstC.get("test1"), 2));
             Assert(!(firstC != null && firstC.containsKey("test2")));
-            Assert(TestHelpers.isEqual(firstC.get("test3"), 3));
-            Assert(TestHelpers.isEqual(extended.get("d"), "not_undefined"));
-            Assert(TestHelpers.isEqual(extended.get("e"), null));
-            Assert(TestHelpers.isEqual(extended.get("other1"), "x"));
-            Assert(TestHelpers.isEqual(extended.get("other2"), "y"));
+            Assert(java.util.Objects.equals(firstC.get("test3"), 3));
+            Assert(java.util.Objects.equals(extended.get("d"), "not_undefined"));
+            Assert(java.util.Objects.equals(extended.get("e"), null));
+            Assert(java.util.Objects.equals(extended.get("other1"), "x"));
+            Assert(java.util.Objects.equals(extended.get("other2"), "y"));
             if (hasSub)
             {
                 Assert(extended != null && extended.containsKey("sub"));

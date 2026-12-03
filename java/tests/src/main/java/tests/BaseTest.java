@@ -72,10 +72,6 @@ public class BaseTest {
         Assert(condition2, null);
     }
 
-    public static boolean isEqual(Object a, Object b) {
-        return TestHelpers.isEqual(a, b);
-    }
-
     public static Object encode(Object a) {
         return a;
     }
@@ -147,18 +143,18 @@ public class BaseTest {
         return Crypto.Jwt(data, secret, alg, false, null);
     }
 
-    public static Object crc32(Object str, Object signed) {
+    public static Long crc32(Object str, Object signed) {
         return Crypto.Crc32(str, signed);
     }
 
-    public static Object crc32(Object str) {
+    public static Long crc32(Object str) {
         return Crypto.Crc32(str, null);
     }
 
     // Equal methods
 
     public static Object deepEqual(Object a, Object b) {
-        return TestHelpers.isEqual(Functions.json(a), Functions.json(b));
+        return Objects.equals(Functions.json(a), Functions.json(b));
     }
 
     public static void AssertDeepEqual(
@@ -260,8 +256,8 @@ public class BaseTest {
         return CompletableFuture.completedFuture(null);
     }
 
-    public static Object convertAscii(Object data) {
-        return data; // stub for now todo check
+    public static String convertAscii(Object data) {
+        return data == null ? null : String.valueOf(data); // stub for now todo check
     }
 
     public static BaseExchange setFetchResponse(Object exchange2, Object response) {

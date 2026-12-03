@@ -1,7 +1,6 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 
 
@@ -15,9 +14,9 @@ public class TestParsePrecision extends BaseTest
             var exchange = new Exchange(new java.util.HashMap<String, Object>() {{
                 put( "id", "sampleexchange" );
             }});
-            Assert(TestHelpers.isEqual(exchange.parsePrecision("15"), "0.000000000000001"));
-            Assert(TestHelpers.isEqual(exchange.parsePrecision("1"), "0.1"));
-            Assert(TestHelpers.isEqual(exchange.parsePrecision("0"), "1"));
-            Assert(TestHelpers.isEqual(exchange.parsePrecision("-5"), "100000"));
+            Assert(java.util.Objects.equals(exchange.parsePrecision("15"), "0.000000000000001"));
+            Assert(java.util.Objects.equals(exchange.parsePrecision("1"), "0.1"));
+            Assert(java.util.Objects.equals(exchange.parsePrecision("0"), "1"));
+            Assert(java.util.Objects.equals(exchange.parsePrecision("-5"), "100000"));
         }
 }

@@ -4387,7 +4387,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(isEqual|callDynamically)\(/g;
+    const re = /\bHelpers\.(callDynamically)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');

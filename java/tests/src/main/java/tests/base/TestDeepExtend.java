@@ -1,7 +1,6 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 
 
@@ -15,7 +14,7 @@ public class TestDeepExtend extends BaseTest
             var exchange = new Exchange(new java.util.HashMap<String, Object>() {{
                 put( "id", "sampleexchange" );
             }});
-            Assert(TestHelpers.isEqual(exchange.parseToNumeric("1"), 1));
+            Assert(java.util.Objects.equals(exchange.parseToNumeric("1"), 1L));
             return true;  // dummy for now
         }
 }

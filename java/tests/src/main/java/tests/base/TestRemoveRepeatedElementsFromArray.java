@@ -1,7 +1,6 @@
 package tests.base;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import java.util.List;
 
@@ -36,10 +35,10 @@ public class TestRemoveRepeatedElementsFromArray extends BaseTest
         }}));
             List<Object> res1 = exchange.removeRepeatedElementsFromArray(array1, false);
             int res1Length = res1.size();
-            Assert(TestHelpers.isEqual(res1Length, 3));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res1, 0, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x1"));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res1, 1, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x2"));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res1, 2, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x4"));
+            Assert(res1Length == 3);
+            Assert(java.util.Objects.equals(exchange.safeDict(res1, 0, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x1"));
+            Assert(java.util.Objects.equals(exchange.safeDict(res1, 1, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x2"));
+            Assert(java.util.Objects.equals(exchange.safeDict(res1, 2, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x4"));
             // CASE 2: by timestamp
             List<Object> array2 = new java.util.ArrayList<Object>(java.util.Arrays.asList(new java.util.HashMap<String, Object>() {{
             put( "id", null );
@@ -60,15 +59,15 @@ public class TestRemoveRepeatedElementsFromArray extends BaseTest
         }}));
             List<Object> res2 = exchange.removeRepeatedElementsFromArray(array2, true);
             int res2Length = res2.size();
-            Assert(TestHelpers.isEqual(res2Length, 3));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res2, 0, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x1"));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res2, 1, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x2"));
-            Assert(TestHelpers.isEqual(exchange.safeDict(res2, 2, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x4"));
+            Assert(res2Length == 3);
+            Assert(java.util.Objects.equals(exchange.safeDict(res2, 0, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x1"));
+            Assert(java.util.Objects.equals(exchange.safeDict(res2, 1, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x2"));
+            Assert(java.util.Objects.equals(exchange.safeDict(res2, 2, new java.util.HashMap<String, Object>() {{}}).get("uniq"), "x4"));
             // CASE 3: by timestamp index (used in ohlcv)
             List<Object> array3 = new java.util.ArrayList<Object>(java.util.Arrays.asList(new java.util.ArrayList<Object>(java.util.Arrays.asList(555, 1, 1, "x1")), new java.util.ArrayList<Object>(java.util.Arrays.asList(666, 1, 1, "x2")), new java.util.ArrayList<Object>(java.util.Arrays.asList(555, 1, 1, "x3"))));
             List<Object> res3 = exchange.removeRepeatedElementsFromArray(array3, true);
-            Assert(TestHelpers.isEqual(res3.size(), 2));
-            Assert(TestHelpers.isEqual(exchange.safeList(res3, 0, new java.util.ArrayList<Object>()).get(3), "x1"));
-            Assert(TestHelpers.isEqual(exchange.safeList(res3, 1, new java.util.ArrayList<Object>()).get(3), "x2"));
+            Assert(res3.size() == 2);
+            Assert(java.util.Objects.equals(exchange.safeList(res3, 0, new java.util.ArrayList<Object>()).get(3), "x1"));
+            Assert(java.util.Objects.equals(exchange.safeList(res3, 1, new java.util.ArrayList<Object>()).get(3), "x2"));
         }
 }

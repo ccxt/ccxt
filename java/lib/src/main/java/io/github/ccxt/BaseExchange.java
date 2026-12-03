@@ -6153,7 +6153,7 @@ public Map<String, Object> describe()
         return ((Number)convertedNumber).longValue();
     }
 
-    public Object parseToNumeric(Object number)
+    public Number parseToNumeric(Object number)
     {
         String stringVersion = this.numberToString(number); // this will convert 1.0 and 1 to "1" and 1.1 to "1.1"
         // keep this in mind:
