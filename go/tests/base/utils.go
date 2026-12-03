@@ -340,6 +340,9 @@ func CallMethod(testFiles2 any, methodName2 any, exchange any, skippedProperties
 		}
 
 		// Prepare the input arguments, starting with exchange and skippedProperties
+		if skippedProperties == nil && methodVal.Type().NumIn() > 1 && methodVal.Type().In(1).Kind() == reflect.Map {
+			skippedProperties = map[string]any{}
+		}
 		in := []reflect.Value{reflect.ValueOf(exchange), reflect.ValueOf(skippedProperties)}
 		for _, arg := range args {
 			// a symbol or outcome read with a Safe* reader is a *string; a test taking `string` gets its value
@@ -765,7 +768,11 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	var ws bool = false
 	if len(options) > 0 {
 		exchangeOptions = options[0]
-		ws = SafeValue(options, 1, false).(bool)
+		if len(options) > 1 {
+			if b, ok := options[1].(bool); ok {
+				ws = b
+			}
+		}
 	}
 	if exchangeOptions == nil {
 		exchangeOptions = make(map[string]any)
@@ -802,8 +809,11 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	if !success {
 		return nil
 	}
-	globalSettings := SafeValue(options, 0, map[string]any{}).(map[string]any)
-	globalOptions := SafeValue(globalSettings, "options", map[string]any{}).(map[string]any)
+	globalSettings, _ := exchangeOptions.(map[string]any)
+	globalOptions, _ := globalSettings["options"].(map[string]any)
+	if globalOptions == nil {
+		globalOptions = map[string]any{}
+	}
 	instance.ExtendExchangeOptions(globalOptions)
 	return instance
 }

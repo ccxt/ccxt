@@ -12602,7 +12602,6 @@ func (this *${className}) Init(userConfig map[string]any) {
             '// ----------------------------------------------------------------------------', [
                 [/assert/g, 'Assert'],
                 [/GetValue\(cacheSymbolSide4/g, 'GetValue(cacheSymbolSide4.ToArray()' ],
-                [/GetArrayLength\(cacheSymbolSide4\)/g  , 'GetArrayLength(cacheSymbolSide4.ToArray())'],
                 [/\bvar outsideLimit int = (\d+)/g, 'var outsideLimit int64 = $1'],
                 [/\.GetLimit\(([^,\n]+), outsideLimit\)/g, '.GetLimit($1, &outsideLimit)'],
                 [/^([ \t]*)([^\n]*\.GetLimit\([^,\n]+, )(\d+)(\)[^\n]*)$/gm, (_m: string, ind: string, pre: string, n: string, post: string) => {
@@ -12787,6 +12786,7 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
                 [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
                 [/exchange\.([A-Z]\w+)\[/g, 'exchange.Get$1()['],
+                [/\bexchange\.(Options|Markets|Has|Currencies)\[/g, 'exchange.Get$1()['],
                 [/Precise\./gm, 'ccxt.Precise.'],
                 // the spawned helper is an async test function, i.e. a suffixed channel trampoline
                 [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],
@@ -12797,7 +12797,7 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/await exchange.watchOrderBook\(symbol\)/g, '((IOrderBook)(await exchange.watchOrderBook(symbol))).Copy()'],
                 [/await exchange.watchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.watchOrderBookForSymbols($1))).Copy()'],
                 // runPublicTests hands these two tests a `[]any` symbol list (CallMethod passes it through reflect)
-                [/(func (?:T|t)estWatch(?:OrderBook|Trades)ForSymbols(?:Async|Body)\(.*skippedProperties any, symbols) any\)/g, '$1 []any)'],
+                [/(func (?:T|t)estWatch(?:OrderBook|Trades)ForSymbols(?:Async|Body)\(.*skippedProperties (?:any|map\[string\]any), symbols) any\)/g, '$1 []any)'],
             ];
 
             contentIndentend = this.regexAll (contentIndentend, regexes);

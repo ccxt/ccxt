@@ -112,10 +112,6 @@ func snapshotOrderBook(collection interface{}, key interface{}, value interface{
 	return value
 }
 
-func SafeValue(obj interface{}, key interface{}, defaultValue interface{}) interface{} {
-	return snapshotOrderBook(obj, key, ccxt.SafeValue(obj, key, defaultValue))
-}
-
 func Add(a interface{}, b interface{}) interface{} {
 	a = DerefScalar(a)
 	b = DerefScalar(b)

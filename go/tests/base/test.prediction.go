@@ -64,7 +64,7 @@ func predictionRun(body func()) <-chan ccxt.AsyncResult[any] {
 	return ch
 }
 
-func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTicker"
 		r := <-predictionAs[iPredictionFetchTicker](exchange, method).FetchTickerAsync(outcome)
@@ -75,7 +75,7 @@ func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperti
 	})
 }
 
-func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTickers"
 		// prediction venues have no all-tickers endpoint: query by the outcome handle
@@ -96,7 +96,7 @@ func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedPropert
 	})
 }
 
-func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchOrderBook"
 		r := <-predictionAs[iPredictionFetchOrderBook](exchange, method).FetchOrderBookAsync(outcome)
@@ -107,26 +107,29 @@ func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedPrope
 	})
 }
 
-func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome any) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTrades"
 		r := <-predictionAs[iPredictionFetchTrades](exchange, method).FetchTradesAsync(outcome)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		trades := DetypeForComparison(r.Value)
+		trades := make([]any, len(r.Value))
+		for i, t := range r.Value {
+			trades[i] = DetypeForComparison(t)
+		}
 		AssertNonEmtpyArray(exchange, skippedProperties, method, trades)
 		now := exchange.Milliseconds()
-		for i := 0; i < GetArrayLength(trades); i++ {
-			TestTrade(exchange, skippedProperties, method, GetValue(trades, i), outcome, now, true)
+		for i := 0; i < len(trades); i++ {
+			TestTrade(exchange, skippedProperties, method, trades[i], outcome, now, true)
 		}
-		if !InOp(skippedProperties, "timestampSort") {
+		if _, ok := skippedProperties["timestampSort"]; !ok {
 			AssertTimestampOrder(exchange, method, outcome, trades, true)
 		}
 	})
 }
 
-func TestPredictionFetchTradingFeeAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTradingFeeAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTradingFee"
 		r := <-predictionAs[iPredictionFetchTradingFee](exchange, method).FetchTradingFeeAsync(outcome)
