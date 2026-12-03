@@ -65,8 +65,9 @@ class gate extends \ccxt\async\gate {
                 'watchMyLiquidations' => true,
                 'watchMyLiquidationsForSymbols' => true,
                 'watchPositions' => true,
-                'unWatchTicker' => false,
-                'unWatchTickers' => false,
+                'unWatchTicker' => true,
+                'unWatchTickers' => true,
+                'unWatchBidsAsks' => true,
                 'unWatchOHLCV' => true,
                 'unWatchOHLCVForSymbols' => false,
                 'unWatchOrderBook' => true,
@@ -862,6 +863,44 @@ class gate extends \ccxt\async\gate {
         return $this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchTickers', $this->extend(array( 'method' => 'tickers' ), $params));
     }
 
+    public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
+        /**
+         *
+         * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+         * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+         * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+         *
+         * unWatches a price ticker
+         * @param {string} $symbol unified $symbol of the market to unwatch the ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
+    }
+
+    public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_tickers(...))($symbols, $params);
+    }
+
+    private function do_un_watch_tickers(?array $symbols = null, $params = array()) {
+        /**
+         *
+         * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+         * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+         * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+         *
+         * unWatches the price tickers of a list of markets
+         * @param {string[]} $symbols unified $symbols of the markets to unwatch the tickers for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchTickers', 'ticker', 'ticker', $this->extend(array( 'method' => 'tickers' ), $params)));
+    }
+
     public function handle_ticker(Client $client, array $message) {
         //
         //    {
@@ -901,6 +940,24 @@ class gate extends \ccxt\async\gate {
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
         return Async\await($this->subscribe_watch_tickers_and_bids_asks($symbols, 'watchBidsAsks', $this->extend(array( 'method' => 'book_ticker' ), $params)));
+    }
+
+    public function un_watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
+        /**
+         *
+         * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+         * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+         *
+         * unWatches best bid & ask for $symbols
+         * @param {string[]} $symbols unified $symbols of the markets to unwatch the best bid & ask for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {any} status of the unwatch request
+         */
+        return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchBidsAsks', 'bidask', 'bidsasks', $this->extend(array( 'method' => 'book_ticker' ), $params)));
     }
 
     public function handle_bid_ask(Client $client, array $message) {
@@ -966,6 +1023,42 @@ class gate extends \ccxt\async\gate {
             return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized, true);
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized, true);
+    }
+
+    public function un_subscribe_tickers_and_bids_asks(?array $symbols, string $callerMethodName, string $prefix, string $topic, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_subscribe_tickers_and_bids_asks(...))($symbols, $callerMethodName, $prefix, $topic, $params);
+    }
+
+    private function do_un_subscribe_tickers_and_bids_asks(?array $symbols, string $callerMethodName, string $prefix, string $topic, $params = array()) {
+        /**
+         * @ignore
+         * unsubscribes from the tickers or book_ticker $channel of a list of markets, the cache of each $symbol is cleared when gate acknowledges it
+         * @param {string[]} $symbols unified $symbols of the markets to unsubscribe from
+         * @param {string} $callerMethodName the watch method whose options hold the $channel name
+         * @param {string} $prefix the message hash $prefix of the subscription, 'ticker' or 'bidask'
+         * @param {string} $topic the cache to clear, 'ticker' or 'bidsasks'
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->method] the $channel name, 'tickers' or 'book_ticker'
+         * @return {any} status of the unwatch request
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $market = $this->market($symbolsNormalized[0]);
+        $messageType = $this->get_type_by_market($market);
+        $marketIds = $this->market_ids($symbolsNormalized);
+        list($channelName, $paramsMethod) = $this->handle_option_string_and_params($params, $callerMethodName, 'method', '');
+        $url = $this->get_url_by_market($market);
+        $channel = $messageType . '.' . $channelName;
+        $subMessageHashes = array();
+        $messageHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
+            $subMessageHashes[] = $prefix . ':' . $symbol;
+            $messageHashes[] = 'unsubscribe:' . $prefix . ':' . $symbol;
+        }
+        return Async\await($this->un_subscribe_public_multiple($url, $topic, $symbolsNormalized, $messageHashes, $subMessageHashes, $marketIds, $channel, $paramsMethod));
     }
 
     public function handle_ticker_and_bid_ask(string $objectName, Client $client, array $message) {

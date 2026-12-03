@@ -788,8 +788,10 @@ class blofin extends Exchange {
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
         $spot = $this->safe_bool($marketResolved, 'spot', false);
+        $linear = $this->safe_bool($marketResolved, 'linear', false);
         $quoteVolume = ($spot) ? $this->safe_string($ticker, 'volCurrency24h') : null;
-        $baseVolume = $this->safe_string($ticker, 'vol24h');
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        $baseVolume = ($linear) ? $this->safe_string($ticker, 'volCurrency24h') : $this->safe_string($ticker, 'vol24h');
         $high = $this->safe_string($ticker, 'high24h');
         $low = $this->safe_string($ticker, 'low24h');
         return $this->safe_ticker(array(
