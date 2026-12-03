@@ -74,7 +74,7 @@ import { installJavaParamTypesPreScan } from './java-local-types.js';
 import { installJavaStringReturns, installJavaH131J03TestTypes } from './java-local-types.js';
 import { installJavaPredictionMapLocals } from './java-local-types.js';
 import { installJavaListParamSlots } from './java-local-types.js';
-import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH140J01TestTypes } from './java-local-types.js';
+import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1079,6 +1079,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH131J03TestTypes,
     installJavaH131J04TestTyping,
     installJavaH140J01TestTypes,
+    installJavaH140J02TestDispatch,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
@@ -2307,13 +2308,14 @@ class NewTranspiler {
             while ((m = re.exec(src)) !== null) typedNames.add(m[1]);
         }
         if (typedNames.size === 0) return content;
+        const baseAsync = h140j02BaseExchangeAsyncMethods();
         const marker = /\(exchange\.(\w+)\(/g;
         let result = '';
         let lastIdx = 0;
         let match;
         while ((match = marker.exec(content)) !== null) {
             const name = match[1];
-            if (!typedNames.has(name)) continue;
+            if (!typedNames.has(name) || baseAsync.has(name) || h140j02ReceiverIsExchange(content, match.index)) continue;
             if (name === 'watchOHLCV' || name === 'watchOrders' || name === 'watchPositions' || name === 'watchBidsAsks' || name === 'watchTickers') continue;
             const argsStart = match.index + match[0].length;
             let depth = 1;
@@ -2412,7 +2414,7 @@ class NewTranspiler {
                 [/assert/g, 'Assert'],
                 [/testSharedMethods\./gm, 'TestSharedMethods.'],
                 [/async public/gm, 'public'],
-                // REST test functions serve BOTH tiers (regular Exchange and prediction PredictionExchange are siblings under BaseExchange), so type the exchange param as the common base; the awa...
+                // REST test functions serve BOTH tiers (regular Exchange and prediction PredictionExchange are siblings under BaseExchange), so type the exchange param as the common base; WS tests take Exchange directly
                 [/Object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange'],
                 [/throw new Exception/g, 'throw new RuntimeException'],
                 [/throw e/gm, 'throw new RuntimeException(e)'],
@@ -2479,14 +2481,13 @@ class NewTranspiler {
             }
             // Null-safe Array.isArray (see Helpers.isArray).
             if (!isWs) {
-                // late-bind awaited unified-method calls: the exchange param is BaseExchange (common tier base) but fetchTicker/createOrder/… live on the concrete tiers, so `(exchange.fetchX(args...
-                contentIndentend = contentIndentend.replace(/\(exchange\.(\w+)\((.*)\)\)\.join\(\)/g, (match: string, name: string, callArgs: string) => {
-                    if (name === 'fetchCurrencies' || name === 'fetchLastPrices' || name === 'fetchMarkets') return match;
+                // late-bind only awaited unified calls absent from BaseExchange when the receiver is BaseExchange (shared crypto/prediction tier tests)
+                const baseAsync = h140j02BaseExchangeAsyncMethods();
+                contentIndentend = contentIndentend.replace(/\(exchange\.(\w+)\((.*)\)\)\.join\(\)/g, (match: string, name: string, callArgs: string, offset: number) => {
+                    if (name === 'fetchCurrencies' || name === 'fetchLastPrices' || name === 'fetchMarkets' || baseAsync.has(name) || h140j02ReceiverIsExchange(contentIndentend, offset)) return match;
                     const argsArray = callArgs.trim() === '' ? 'new Object[]{}' : `new Object[]{${callArgs}}`;
                     return `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(exchange, "${name}", ${argsArray})).join()`;
                 });
-            } else {
-                contentIndentend = this.lateBindTypedSurfaceCalls(contentIndentend);
             }
             const preciseImport = contentIndentend.indexOf('Precise.') >= 0 ? 'import io.github.ccxt.base.Precise;\n' : '';
             const packageName = isWs ? 'tests.exchange.ws' : 'tests.exchange';
@@ -7365,4 +7366,26 @@ function h30J05HoistSelfTest (): string[] {
         [ 'self reference', '        Map<String, Object> f = (s == null) ? null : Helpers.newMap("a", this.g(f));', 'switch (0)' ],
     ];
     return runSnippetCases(cases, cls, nativeJavaContainerOps, (name, out) => `h30-J05 hoist self test: ${name}\n${out}`);
+}
+// ---- H140-J02: typed Java test-tier exchange dispatch
+function h140j02BaseExchangeAsyncMethods (): Set<string> {
+    const cached: Set<string> | undefined = (h140j02BaseExchangeAsyncMethods as any).cache;
+    if (cached !== undefined) return cached;
+    const names = new Set<string> ();
+    const p = './java/lib/src/main/java/io/github/ccxt/BaseExchange.java';
+    if (fs.existsSync (p)) {
+        const src = fs.readFileSync (p, 'utf-8');
+        const re = /^\s*public\s+(?:java\.util\.concurrent\.)?CompletableFuture<(?:[^<>]|<[^<>]*>)+>\s+(\w+)\s*\(/gm;
+        let m;
+        while ((m = re.exec (src)) !== null) names.add (m[1]);
+    }
+    (h140j02BaseExchangeAsyncMethods as any).cache = names;
+    return names;
+}
+function h140j02ReceiverIsExchange (content: string, pos: number): boolean {
+    const header = content.lastIndexOf ('\n    public ', pos);
+    const slice = content.slice (header >= 0 ? header : 0, pos);
+    const matches = slice.match (/\b(?:Base)?Exchange\s+exchange\b/g);
+    if (!matches || matches.length === 0) return false;
+    return /^Exchange\s+exchange$/.test (matches[matches.length - 1]);
 }
