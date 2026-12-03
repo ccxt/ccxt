@@ -1220,10 +1220,6 @@ func GetArgBool(args []any, index int, def bool) bool {
 	return ccxt.GetArgBool(args, index, def)
 }
 
-func GetArgInt64(args []any, index int, def int64) int64 {
-	return ccxt.GetArgInt64(args, index, def)
-}
-
 func GetArgStringPtr(args []any, index int, def *string) *string {
 	return ccxt.GetArgStringPtr(args, index, def)
 }
