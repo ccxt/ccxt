@@ -17,29 +17,25 @@ public class TestAfterConstructor extends BaseTest
                 put( "rateLimit", 10.8 );
             }});
             // todo: Assert (exchange.MAX_VALUE !== undefined);
-            Object tokenBucket = exchange.getProperty(exchange, "tokenBucket"); // trick for uncamelcase transpilation
-            if (TestHelpers.isTrue(TestHelpers.isEqual(tokenBucket, null)))
-            {
-                tokenBucket = exchange.getProperty(exchange, "TokenBucket");
-            }
+            java.util.Map<String, Object> tokenBucket = exchange.tokenBucket;
             Assert(!TestHelpers.isEqual(tokenBucket, null));
             Assert("GO_SKIP_START");
             double rateLimit = exchange.rateLimit;
             Assert(TestHelpers.isEqual(rateLimit, 10.8));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "delay"), 0.001));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(tokenBucket, "refillRate"), 1.0 / rateLimit));
+            Assert(TestHelpers.isEqual(tokenBucket.get("delay"), 0.001));
+            Assert(TestHelpers.isEqual(tokenBucket.get("refillRate"), 1.0 / rateLimit));
             Assert("GO_SKIP_END");
             // fix decimal/integer issues across langs
-            Assert(exchange.inArray(TestHelpers.GetValue(tokenBucket, "capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
+            Assert(exchange.inArray(tokenBucket.get("capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
             Object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
-            Assert(!TestHelpers.isTrue((TestHelpers.inOp(tokenBucket, "maxCapacity"))) || TestHelpers.isTrue(exchange.inArray(TestHelpers.GetValue(tokenBucket, "maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
+            Assert(!(tokenBucket != null && tokenBucket.containsKey("maxCapacity")) || TestHelpers.isTrue(exchange.inArray(tokenBucket.get("maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
         }
         public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
         {
             Object shouldBeEnabled = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
             Assert(!TestHelpers.isEqual(exchange.urls, null));
-            Assert(TestHelpers.inOp(exchange.urls, "test"));
+            Assert(exchange.urls != null && exchange.urls.containsKey("test"));
             Assert("GO_SKIP_START");
             Object isSandboxModeEnabled = exchange.getProperty(exchange, "isSandboxModeEnabled");
             if (TestHelpers.isTrue(shouldBeEnabled))

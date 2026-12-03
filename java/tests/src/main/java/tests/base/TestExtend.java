@@ -60,24 +60,25 @@ public class TestExtend extends BaseTest
                 put( "other2", "y" );
             }};
             // extend
-            Object extended = exchange.extend(obj1, obj2);
-            tbfeCheckExtended(extended, true);
+            java.util.Map<String, Object> extended = exchange.extend(obj1, obj2);
+            tbfeCheckExtended(exchange, extended, true);
         }
-        public void tbfeCheckExtended(Object extended, Object hasSub)
+        public void tbfeCheckExtended(Exchange exchange, java.util.Map<String, Object> extended, Object hasSub)
         {
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "a"), 2));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(extended, "b"), 0), 3));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(extended, "b"), 1), 4));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test1"), 2));
-            Assert(!TestHelpers.isTrue((TestHelpers.inOp(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test2"))));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(TestHelpers.GetValue(extended, "c"), 0), "test3"), 3));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "d"), "not_undefined"));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "e"), null));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "other1"), "x"));
-            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended, "other2"), "y"));
+            Assert(TestHelpers.isEqual(extended.get("a"), 2));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended.get("b"), 0), 3));
+            Assert(TestHelpers.isEqual(TestHelpers.GetValue(extended.get("b"), 1), 4));
+            java.util.Map<String, Object> firstC = exchange.safeDict(extended.get("c"), 0, new java.util.HashMap<String, Object>() {{}});
+            Assert(TestHelpers.isEqual(firstC.get("test1"), 2));
+            Assert(!(firstC != null && firstC.containsKey("test2")));
+            Assert(TestHelpers.isEqual(firstC.get("test3"), 3));
+            Assert(TestHelpers.isEqual(extended.get("d"), "not_undefined"));
+            Assert(TestHelpers.isEqual(extended.get("e"), null));
+            Assert(TestHelpers.isEqual(extended.get("other1"), "x"));
+            Assert(TestHelpers.isEqual(extended.get("other2"), "y"));
             if (TestHelpers.isTrue(hasSub))
             {
-                Assert(TestHelpers.inOp(extended, "sub"));
+                Assert(extended != null && extended.containsKey("sub"));
             }
         }
 }

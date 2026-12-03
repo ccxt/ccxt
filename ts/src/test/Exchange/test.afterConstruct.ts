@@ -54,7 +54,8 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
             const networkIdConverted = exchange.networkCodeToId (networkCode);
             assert (networkId === networkIdConverted, 'exchange.networkCodeToId ("' + networkCode + '")="' + networkIdConverted + '" does not match exchange.options["networks"]["' + networkCode + '"]="' + networkId + '"');
             // ensure it exists in networksById
-            assert (networkId in exchange.options['networksById'], 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
+            const networksById = exchange.safeDict (exchange.options, 'networksById', {});
+            assert (networkId in networksById, 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if (!exchange.inArray (networkCode, allowedUnifiedAliases)) {
                 assert (exchange.options['networksById'][networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + exchange.options['networksById'][networkId] + '"');

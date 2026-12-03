@@ -128,10 +128,6 @@ public class BaseTest {
         return TestHelpers.GetValue(a, b);
     }
 
-    public static boolean inOp(Object a, Object b) {
-        return TestHelpers.inOp(a, b);
-    }
-
     public static boolean isGreaterThanOrEqual(Object a, Object b) {
         return TestHelpers.isGreaterThanOrEqual(a, b);
     }

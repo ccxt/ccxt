@@ -593,7 +593,7 @@ public class BaseExchange {
     // public Object isSandboxModeEnabled = false;
 
     // RL related
-    public Object tokenBucket = null;
+    public Map<String, Object> tokenBucket = null;
     public Long MAX_VALUE = Long.MAX_VALUE;
 
     // Dictionary<string, object> streaming { get; set; } = new dict();

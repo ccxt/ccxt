@@ -211,18 +211,6 @@ public class TestHelpers {
         }
     }
 
-    public static boolean inOp(Object obj, Object key) {
-        if (obj == null || key == null) return false;
-        if (obj instanceof List<?>) {
-            return ((List<?>) obj).contains(key);
-        } else if (obj instanceof Map<?, ?>) {
-            return (key instanceof String) && ((Map<?, ?>) obj).containsKey(key);
-        } else {
-            return false;
-        }
-    }
-
-
     public static List<Object> objectKeys(Object target) {
         if (target instanceof Map<?, ?> m) return new ArrayList<>(m.keySet());
         return new ArrayList<>();

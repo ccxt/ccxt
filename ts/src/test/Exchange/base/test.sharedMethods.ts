@@ -82,6 +82,7 @@ function assertStructure (exchange: Exchange, skippedProperties: object, method:
         }
     } else {
         assert (exchange.isDictionary (entry), 'entry is not a dict' + logText);
+        const entryDict = exchange.extend (entry, {});
         const keys = Object.keys (format);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -90,7 +91,7 @@ function assertStructure (exchange: Exchange, skippedProperties: object, method:
                 // market structures are keyed by an outcome handle and omit 'symbol'
                 continue;
             }
-            assert (key in entry, '"' + stringValue (key) + '" key is missing from structure' + logText);
+            assert (key in entryDict, '"' + stringValue (key) + '" key is missing from structure' + logText);
             const emptyAllowedForThisKey = (emptyAllowedFor === undefined) || exchange.inArray (key, emptyAllowedFor);
             const value = (entry as Dict)[key];
             // check when:
@@ -123,7 +124,8 @@ function assertTimestamp (exchange: Exchange, skippedProperties: object, method:
     }
     const isDateTimeObject = typeof keyNameOrIndex === 'string';
     if (isDateTimeObject) {
-        assert ((keyNameOrIndex in entry), 'timestamp key "' + keyNameOrIndex + '" is missing from structure' + logText);
+        const entryDict = exchange.extend (entry, {});
+        assert ((keyNameOrIndex in entryDict), 'timestamp key "' + keyNameOrIndex + '" is missing from structure' + logText);
     } else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
         assert (!((entry as Dict)[keyNameOrIndex] === undefined), 'timestamp index ' + stringValue (keyNameOrIndex) + ' is undefined' + logText);
@@ -157,8 +159,9 @@ function assertTimestampAndDatetime (exchange: Exchange, skippedProperties: obje
     // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if (isDateTimeObject) {
         // we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert (('datetime' in entry), '"datetime" key is missing from structure' + logText);
-        const dt = entry['datetime'];
+        const entryDict = exchange.extend (entry, {});
+        assert (('datetime' in entryDict), '"datetime" key is missing from structure' + logText);
+        const dt = entryDict['datetime'];
         assert (dt !== undefined || allowNull, 'timestamp is null' + logText);
         if (dt !== undefined) {
             assert (typeof dt === 'string', '"datetime" key does not have a string value' + logText);
@@ -344,12 +347,14 @@ function assertFeeStructure (exchange: Exchange, skippedProperties: object, meth
         assert (exchange.parseToInt (key) < entry.length, 'fee key ' + keyString + ' was expected to be present in entry' + logText);
     } else {
         assert (exchange.isDictionary (entry), 'fee container is expected to be a dict' + logText);
-        assert (key in entry, 'fee key "' + key + '" was expected to be present in entry' + logText);
+        const entryDict = exchange.extend (entry, {});
+        assert (key in entryDict, 'fee key "' + key + '" was expected to be present in entry' + logText);
     }
-    const feeObject = exchange.safeValue (entry, key);
-    assert (feeObject !== undefined || allowNull, 'fee object is null' + logText);
+    const feeValue = exchange.safeValue (entry, key);
+    assert (feeValue !== undefined || allowNull, 'fee object is null' + logText);
     // todo: remove undefined check to make stricter
-    if (feeObject !== undefined) {
+    if (feeValue !== undefined) {
+        const feeObject = exchange.safeDict (entry, key, {});
         assert ('cost' in feeObject, keyString + ' fee object should contain "cost" key' + logText);
         if (feeObject['cost'] === undefined) {
             return; // todo: remove undefined check to make stricter

@@ -211,7 +211,7 @@ async function tcoCancelOrder (exchange: any, symbol: Str, orderId: Str = undefi
 
 // ----------------------------------------------------------------------------
 
-async function tcoCreateOrderSafe (exchange: any, symbol: string, orderType: string, side: string, amount: number, price: Num = undefined, params = {}, skippedProperties = {}) {
+async function tcoCreateOrderSafe (exchange: any, symbol: string, orderType: string, side: string, amount: number, price: Num, params: any, skippedProperties: object) {
     tcoDebug (exchange, symbol, 'Executing createOrder ' + orderType + ' ' + side + ' ' + amount + ' ' + price + ' ' + exchange.json (params));
     const order = await exchange.createOrder (symbol, orderType, side, amount, price, params);
     try {

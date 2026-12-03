@@ -38,7 +38,7 @@ public class TestHandleMethods extends BaseTest
             Pair<String, Map<String, Object>> marketType1params1Variable = exchange.handleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault");
             String marketType1 = marketType1params1Variable.first();
             Map<String, Object> params1 = marketType1params1Variable.second();
-            Assert(initialParams.containsKey("defaultType"));
+            Assert((initialParams != null && initialParams.containsKey("defaultType")));
             Assert(!(((Map<?, ?>)params1).containsKey("defaultType")));
             Assert(java.util.Objects.equals(marketType1, "valueFromParam"));
             //

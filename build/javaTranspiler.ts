@@ -2356,9 +2356,6 @@ class NewTranspiler {
             // the retyped Map<String, Object> field takes the Object fixture read through an assignment cast
             [/exchange\.currencies = currencies;/g, 'exchange.currencies = (Map<String, Object>) currencies;'],
             [/throw e/gm, 'throw new RuntimeException(e)'],
-            // noImplicitAny bags: Object so safeValue assignments typecheck (Map is too narrow)
-            [/public (?:Dict|java\.util\.Map<String, Object>) skippedMethods\b/g, 'public Object skippedMethods'],
-            [/public (?:Dict|java\.util\.Map<String, Object>) checkedPublicTests\b/g, 'public Object checkedPublicTests'],
         ])
         // Null-safe Array.isArray (see Helpers.isArray).
         contentIndentend = this.lateBindTypedSurfaceCalls(contentIndentend);
@@ -4385,7 +4382,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(newMap|isTrue|isGreaterThanOrEqual|isLessThanOrEqual|add|getArrayLength|inOp|objectKeys|objectValues|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
+    const re = /\bHelpers\.(newMap|isTrue|isGreaterThanOrEqual|isLessThanOrEqual|add|getArrayLength|objectKeys|objectValues|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');

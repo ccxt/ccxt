@@ -264,7 +264,7 @@ class testMainClass {
             exchange.wsProxy = exchange.safeString (skippedSettingsForExchange, 'wsProxy');
             exchange.wssProxy = exchange.safeString (skippedSettingsForExchange, 'wssProxy');
         }
-        this.skippedMethods = exchange.safeValue (skippedSettingsForExchange, 'skipMethods', {});
+        this.skippedMethods = exchange.safeDict (skippedSettingsForExchange, 'skipMethods', {});
         this.checkedPublicTests = {};
     }
 
@@ -1399,7 +1399,9 @@ class testMainClass {
         if (exchange.id === 'binance') {
             assert (exchange.hostname === undefined || exchange.hostname === '', 'binance.com hostname should be empty');
             assert (exchange.urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']);
-            assert (('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should contain the endpoint lending/union/account, ' + jsonStringify (exchange.api['sapi']['get']));
+            const sapiApi = exchange.safeDict (exchange.api, 'sapi', {});
+            const sapiGet = exchange.safeDict (sapiApi, 'get', {});
+            assert (('lending/union/account' in sapiGet), 'SAPI should contain the endpoint lending/union/account, ' + jsonStringify (sapiGet));
         } else if (exchange.id === 'binanceus') {
             assert (exchange.hostname === 'binance.us', 'binance.us hostname does not match ' + exchange.hostname);
             assert (exchange.urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']);
