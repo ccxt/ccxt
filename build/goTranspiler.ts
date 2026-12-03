@@ -5877,7 +5877,7 @@ function stripGoLiterals (line: string, state?: { 'inBlockComment': boolean }): 
 const GO_POINTER_TRANSPARENT_SHIMS = new Set ([
     'IsEqual', 'EvalTruthy', 'Add', 'Subtract', 'Multiply', 'Divide', 'Mod', 'Negate', 'OpNeg', 'UnaryPlus', 'IsGreaterThan', 'IsLessThan',
     'IsGreaterThanOrEqual', 'IsLessThanOrEqual', 'GetValue', 'GetArrayLength', 'GetLength', 'GetIndexOf', 'InOp', 'Contains', 'IsNil', 'GetValue',
-    'ToString', 'ToLower', 'ToUpper', 'Trim', 'StartsWith', 'EndsWith', 'Replace', 'Split', 'Join', 'Slice', 'JsonParse', 'JsonStringify', 'ParseInt',
+    'ToString', 'ToLower', 'ToUpper', 'Trim', 'StartsWith', 'EndsWith', 'Replace', 'Split', 'Join', 'Slice', 'JsonStringify', 'ParseInt',
     'ParseFloat', 'MathFloor', 'MathCeil', 'MathRound', 'MathAbs', 'mathMin', 'mathMax', 'mathFloor', 'mathCeil', 'mathRound', 'mathAbs',
     'IsArray', 'IsString', 'IsInt', 'IsBool', 'IsNumber', 'IsObject', 'IsDictionary', 'ObjectKeys', 'ObjectValues', 'derefScalar', 'DerefScalar',
 ]);

@@ -181,15 +181,6 @@ func GetCliPositionalArg(index int) any {
 	return nil
 }
 
-// func JsonParse(elem string) any {
-// 	var result any
-// 	err := json.Unmarshal([]byte(elem), &result)
-// 	if err != nil {
-// 		log.Fatal(err)
-// 	}
-// 	return result
-// }
-
 func ConvertAscii(input any) any {
 	return input
 }
@@ -202,21 +193,6 @@ func GetTestName(str string) string {
 func Dump(args ...any) {
 	fmt.Println(args...)
 }
-
-// jsonParse function to parse a JSON string
-// func JsonParse(elem any) any {
-// 	var result any
-// 	switch e := elem.(type) {
-// 	case string:
-// 		err := json.Unmarshal([]byte(e), &result)
-// 		if err != nil {
-// 			log.Fatal(err)
-// 		}
-// 	default:
-// 		log.Fatal("jsonParse expects a string")
-// 	}
-// 	return result
-// }
 
 // // jsonStringify function to convert an object to JSON string
 // func JsonStringify(elem any) string {
@@ -271,9 +247,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		log.Fatal("ioFileRead expects a string for the path")
 		return nil

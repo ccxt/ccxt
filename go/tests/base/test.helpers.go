@@ -1138,10 +1138,6 @@ func ObjectValues(v interface{}) []interface{} {
 	return nil
 }
 
-func JsonParse(jsonStr2 interface{}) interface{} {
-	return ccxt.JsonParse(jsonStr2)
-}
-
 func IsArray(v interface{}) bool {
 	v = DerefScalar(v)
 	if v == nil {

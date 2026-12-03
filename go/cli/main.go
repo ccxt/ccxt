@@ -261,16 +261,6 @@ func containsStr(arr []string, item string) bool {
 	return false
 }
 
-func JsonParse(jsonStr2 any) any {
-	jsonStr := jsonStr2.(string)
-	var result any
-	err := json.Unmarshal([]byte(jsonStr), &result)
-	if err != nil {
-		return nil
-	}
-	return result
-}
-
 func GetRootDir() string {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -304,9 +294,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		log.Fatal("ioFileRead expects a string for the path")
 		return nil
@@ -448,10 +438,10 @@ func main() {
 	for _, arg := range args[3:] {
 		if !strings.HasPrefix(arg, "--") {
 			// parameters = append(parameters, arg)
-			if strings.HasPrefix(arg, "{") {
-				parameters = append(parameters, JsonParse(arg))
-			} else if strings.HasPrefix(arg, "[") {
-				parameters = append(parameters, JsonParse(arg))
+			if strings.HasPrefix(arg, "{") || strings.HasPrefix(arg, "[") {
+				var parsed any
+				_ = json.Unmarshal([]byte(arg), &parsed)
+				parameters = append(parameters, parsed)
 			} else if arg == "null" {
 				parameters = append(parameters, nil)
 			} else if arg == "true" {

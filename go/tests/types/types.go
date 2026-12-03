@@ -40,16 +40,6 @@ func Assert(cond bool) {
 	}
 }
 
-func JsonParse(jsonStr2 any) any {
-	jsonStr := jsonStr2.(string)
-	var result any
-	err := json.Unmarshal([]byte(jsonStr), &result)
-	if err != nil {
-		return nil
-	}
-	return result
-}
-
 func GetRootDir() string {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -83,9 +73,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		return nil
 	}

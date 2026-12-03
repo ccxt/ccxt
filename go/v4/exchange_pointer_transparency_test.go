@@ -139,8 +139,6 @@ type unaryShim struct {
 func unaryShims() []unaryShim {
 	var p *PreciseStruct // methods below ignore the receiver
 	return []unaryShim{
-		// exchange_helpers.go
-		{"JsonParse", func(v any) any { return JsonParse(v) }},
 		// exchange_precise.go
 		{"StringAbs", func(v any) any { return StringAbs(v) }},
 		{"StringNeg", func(v any) any { return StringNeg(v) }},

@@ -91,17 +91,6 @@ func joinListValue(value any) []string {
 	return []string{}
 }
 
-func JsonParse(jsonStr2 any) any {
-	jsonStr2 = derefScalar(jsonStr2)
-	jsonStr := derefScalar(jsonStr2).(string)
-	var result any
-	err := json.Unmarshal([]byte(jsonStr), &result)
-	if err != nil {
-		return nil
-	}
-	return result
-}
-
 // Helper function to cast any to []any
 func castToSlice(slice any) ([]any, bool) {
 	val := reflect.ValueOf(slice)
