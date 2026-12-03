@@ -1212,15 +1212,6 @@ func GetArgMap(args []any, index int, def map[string]any) map[string]any {
 	return ccxt.GetArgMap(args, index, def)
 }
 
-func GetArgAnySlice(args []any, index int, def []any) []any {
-	if len(args) > index && args[index] != nil {
-		if res, ok := args[index].([]any); ok {
-			return res
-		}
-	}
-	return def
-}
-
 func GetArgStringSlice(args []any, index int, def []string) []string {
 	return ccxt.GetArgStringSlice(args, index, def)
 }

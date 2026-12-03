@@ -373,19 +373,6 @@ func GetArgStringSlice(args []any, index int, def []string) []string {
 	return def
 }
 
-// GetArgAnySlice returns the []any the caller passed, or def when the argument is absent.
-func GetArgAnySlice(args []any, index int, def []any) []any {
-	val, ok := goArgValue(args, index)
-	if !ok {
-		return def
-	}
-	if res, isList := val.([]any); isList {
-		return res
-	}
-	goArgPanic("GetArgAnySlice", index, val)
-	return def
-}
-
 // GetArgString returns the string the caller passed, or def when the argument is absent.
 func GetArgString(args []any, index int, def string) string {
 	val, ok := goArgValue(args, index)

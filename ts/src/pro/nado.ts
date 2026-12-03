@@ -144,7 +144,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, params);
+        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, params, undefined);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -177,7 +177,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, params, undefined);
     }
 
     /**
@@ -246,7 +246,7 @@ export default class nado extends nadoRest {
                 this.orderbooks[market['symbol']] = this.orderBook (snapshot, limit);
             }
         }
-        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, params);
+        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, params, undefined);
         return orderbook.limit ();
     }
 
@@ -273,7 +273,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('orderbook:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, params, undefined);
     }
 
     /**
@@ -1163,7 +1163,7 @@ export default class nado extends nadoRest {
         };
     }
 
-    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict = {}, subscriptionParams: Dict[] | undefined = undefined) {
+    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict, subscriptionParams: Dict[] | undefined) {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1208,7 +1208,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
 
-    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict = {}, subscriptionParams: Dict[] | undefined = undefined): Promise<boolean> {
+    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict, subscriptionParams: Dict[] | undefined): Promise<boolean> {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
