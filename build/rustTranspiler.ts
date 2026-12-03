@@ -6270,7 +6270,7 @@ function moveClientSettleOperands(content: string): string {
     const fnStarts = rustFnStarts(content);
     const edits: [number, number, string][] = [];
     let fi = -1;
-    for (const m of content.matchAll(/\b(?:client|__ch|future)\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
+    for (const m of content.matchAll(/\b(?:client|__ch|future|promise)\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
         const name = m[1], pos = (m.index as number) + m[0].indexOf('(') + 1, end = pos + name.length + 8;
         if (name === 'self') continue;
         while (fi + 1 < fnStarts.length && fnStarts[fi + 1] <= pos) fi++;

@@ -700,7 +700,7 @@ impl ClientState {
             for h in c.futures.iter() {
                 // Each entry is a future *handle* carrying the url + its own hash, so
                 // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
-                // routes back to this client — see value_resolve / Flight::reject.
+                // routes back to this client — see Flight::resolve / Flight::reject.
                 let mut fh = indexmap::IndexMap::new();
                 fh.insert("url".to_string(), Value::Str(url.clone().into()));
                 fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
@@ -1193,7 +1193,15 @@ impl ClientHandle {
     /// Is this handle's url still served by a registered, open client (`this.clients[client.url] === client`)?
     pub fn is_current(&self) -> bool { self.url.as_str().is_some_and(|u| get_client(u).is_some()) }
 
-    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
+    pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
+        let value = value.into();
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) {
+            if let Some(c) = get_client(u) {
+                c.resolve(h, value.clone());
+            }
+        }
+        value
+    }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         let err = err.into();
         if let Value::Str(u) = &self.url {
@@ -1212,7 +1220,9 @@ impl ClientHandle {
     pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
         if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
     }
-    pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) { value_resolve_dict(&self.value, dict, hash.into()) }
+    pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_dict(h, dict); } }
+    }
     pub fn send(&self, args: &[Value]) -> Value {
         if let Value::Str(u) = &self.url {
             if let Some(c) = get_client(u) {
@@ -1350,7 +1360,13 @@ impl ClientHandle {
     /// `key in client.rejections`, read live.
     pub fn has_rejection<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(self.field("rejections").as_ref().unwrap_or(&self.rejections), key.into()) }
     pub fn future(&self, hash: impl Into<Value>) -> Flight {
-        self.value.future(hash)
+        let hash = match hash.into() {
+            Value::Str(h) => h.to_string(),
+            _ => return Flight::default(),
+        };
+        let url = self.url();
+        let led = url.as_deref().is_some_and(|u| begin_flight(u, &hash));
+        Flight { url, hash: Some(hash), led, entry: false }
     }
     pub fn reusable_future(&self, hash: impl Into<Value>) -> Flight {
         self.future(hash)
@@ -1385,9 +1401,18 @@ pub struct Flight {
 
 impl Flight {
     pub fn from_value(v: &Value) -> Flight { Flight::from(v) }
-    /// Settles through the same routing as the boxed handle (an entry settles its own hash).
+    /// Settles this flight directly on its client (an entry settles its own hash).
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        value_resolve(&Value::from(self), value.into(), hash.into())
+        let value = value.into();
+        if let Some(u) = self.url.as_deref() {
+            if let Some(c) = get_client(u) {
+                let h = if self.entry { self.hash.as_deref() } else { hash.into() };
+                if let Some(h) = h {
+                    c.resolve(h, value.clone());
+                }
+            }
+        }
+        value
     }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         let err = err.into();
@@ -1545,33 +1570,6 @@ fn handle_get(map: &Value, key: Option<&str>) -> Value {
         Some(k) => map.at(k).to_owned(),
         None => Value::Null,
     }
-}
-
-/// `client.resolve_dict(dict, messageHash)` routed by URL (no-op without a url or hash).
-pub fn value_resolve_dict(client: &Value, dict: Dict, hash: Option<&str>) {
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
-        if let Some(c) = get_client(&url) {
-            c.resolve_dict(hash, dict);
-        }
-    }
-}
-
-/// `client.resolve(value, messageHash)` routed by URL. Returns `value`.
-pub fn value_resolve(client: &Value, value: Value, hash: Option<&str>) -> Value {
-    // `client.futures[hash].resolve(value)` — the future handle carries its own
-    // hash, so there is no second arg. Resolve that hash.
-    if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
-            if let Some(c) = get_client(&url) { c.resolve(&hash, value.clone()); }
-        }
-        return value;
-    }
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
-        if let Some(c) = get_client(&url) {
-            c.resolve(hash, value.clone());
-        }
-    }
-    value
 }
 
 /// Extract the hash a future handle (`client.futures[hash]`) resolves/rejects.
@@ -1953,7 +1951,7 @@ mod tests {
                         let message = args.get(1).cloned().unwrap_or(Value::Null);
                         let last = message.at("last").to_owned();
                         // `client.resolve(value, messageHash)` — routes to the registry.
-                        client.resolve(last, "ticker");
+                        ClientHandle::from_value(&client).resolve(last, "ticker");
                         Value::Null
                     }
                     _ => self.call_dynamic_base(method, args).await,
@@ -2078,6 +2076,21 @@ mod tests {
         let url = "flight-test-missing";
         ensure_slot(url);
         assert_eq!(ws_await_flight(&flight_handle(url, "nope", false)).await, Value::Null);
+        drop_client(url);
+    }
+
+    #[tokio::test]
+    async fn client_handle_future_and_flight_resolve_direct() {
+        let url = "flight-test-handle-resolve";
+        let c = ensure_slot(url);
+        let ch = ClientHandle::from_value(&client_value(url));
+        let leader = ch.future("auth");
+        assert!(leader.led);
+        let entry = ch.get_future("auth");
+        assert!(entry.entry);
+        entry.resolve(Value::Str("ok".into()), None);
+        assert_eq!(ws_await_flight(&leader).await, Value::Str("ok".into()));
+        assert!(!in_op_futures(&c, "auth"));
         drop_client(url);
     }
 
