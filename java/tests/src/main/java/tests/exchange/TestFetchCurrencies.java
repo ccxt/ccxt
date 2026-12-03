@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -90,7 +89,7 @@ public class TestFetchCurrencies extends BaseTest {
                 ((Map<Object, Object>) (Map<?, ?>) ids).put(code, currency.get("id"));
             } else
             {
-                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), currency.get("id"));
+                Boolean isDifferent = !java.util.Objects.equals((ids == null || !(code instanceof String) ? null : ids.get(code)), currency.get("id"));
                 Assert(!Boolean.TRUE.equals(isDifferent), ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids == null || !(code instanceof String) ? null : ids.get(code))) + " ") + currency.get("id")));
             }
         }

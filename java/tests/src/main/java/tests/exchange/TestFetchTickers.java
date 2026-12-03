@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -45,7 +44,7 @@ public class TestFetchTickers extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
             List<String> argSymbols = argSymbols3;
         String method = "fetchTickers";
-        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{argSymbols, argParams})).join();
+        Object response = (exchange.fetchTickers(argSymbols, argParams)).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
         Map<String, Object> responseDict = exchange.extend(response, new HashMap<String, Object>() {{}});
         List<Object> values = (responseDict == null ? new ArrayList<Object>() : new ArrayList<Object>(responseDict.values()));

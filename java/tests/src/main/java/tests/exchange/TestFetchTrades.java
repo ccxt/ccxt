@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -23,7 +22,7 @@ public class TestFetchTrades extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchTrades";
-        Object trades = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTrades", new Object[]{symbol, (Long) null, 12000L, new HashMap<String, Object>() {{}}})).join(); // test with unrealistically high amount
+        Object trades = (exchange.fetchTrades(symbol, (Long) null, 12000L, new HashMap<String, Object>() {{}})).join(); // test with unrealistically high amount
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, trades);
         //
         // test structure
@@ -90,9 +89,9 @@ public class TestFetchTrades extends BaseTest {
             String price = exchange.safeString(trade, "price");
             Object side = trade.get("side");
             //
-            Boolean isSameTs = TestHelpers.isEqual(ts, lastTs);
+            Boolean isSameTs = java.util.Objects.equals(ts, lastTs);
             Boolean isSamePrice = Precise.stringEq(price, lastPrice);
-            Boolean isSameSide = TestHelpers.isEqual(side, lastSide);
+            Boolean isSameSide = java.util.Objects.equals(side, lastSide);
             // we are only interested in trades that have: same timestamp, same side, but different(!) price
             if (Boolean.TRUE.equals(isSameTs) && Boolean.TRUE.equals(isSameSide) && !Boolean.TRUE.equals(isSamePrice))
             {
