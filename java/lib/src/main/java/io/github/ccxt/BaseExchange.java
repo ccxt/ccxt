@@ -89,7 +89,7 @@ import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Trade;
 
 
-public class BaseExchange {
+public class BaseExchange implements SharedExchangeSurface {
 
     private java.util.Map<String, long[]> wsBackoffState = new java.util.HashMap<>();
 

@@ -2309,13 +2309,14 @@ class NewTranspiler {
         }
         if (typedNames.size === 0) return content;
         const baseAsync = h140j02BaseExchangeAsyncMethods();
+        const sharedAsync = h141j05SharedSurfaceAsyncMethods();
         const marker = /\(exchange\.(\w+)\(/g;
         let result = '';
         let lastIdx = 0;
         let match;
         while ((match = marker.exec(content)) !== null) {
             const name = match[1];
-            if (!typedNames.has(name) || baseAsync.has(name) || h140j02ReceiverIsExchange(content, match.index)) continue;
+            if (!typedNames.has(name) || baseAsync.has(name) || sharedAsync.has(name) || h140j02ReceiverIsExchange(content, match.index)) continue;
             if (name === 'watchOHLCV' || name === 'watchOrders' || name === 'watchPositions' || name === 'watchBidsAsks' || name === 'watchTickers') continue;
             const argsStart = match.index + match[0].length;
             let depth = 1;
@@ -2483,8 +2484,9 @@ class NewTranspiler {
             if (!isWs) {
                 // late-bind only awaited unified calls absent from BaseExchange when the receiver is BaseExchange (shared crypto/prediction tier tests)
                 const baseAsync = h140j02BaseExchangeAsyncMethods();
+                const sharedAsync = h141j05SharedSurfaceAsyncMethods();
                 contentIndentend = contentIndentend.replace(/\(exchange\.(\w+)\((.*)\)\)\.join\(\)/g, (match: string, name: string, callArgs: string, offset: number) => {
-                    if (name === 'fetchCurrencies' || name === 'fetchLastPrices' || name === 'fetchMarkets' || baseAsync.has(name) || h140j02ReceiverIsExchange(contentIndentend, offset)) return match;
+                    if (name === 'fetchCurrencies' || name === 'fetchLastPrices' || name === 'fetchMarkets' || baseAsync.has(name) || sharedAsync.has(name) || h140j02ReceiverIsExchange(contentIndentend, offset)) return match;
                     const argsArray = callArgs.trim() === '' ? 'new Object[]{}' : `new Object[]{${callArgs}}`;
                     return `((java.util.concurrent.CompletableFuture<Object>)Helpers.callDynamically(exchange, "${name}", ${argsArray})).join()`;
                 });
@@ -7390,4 +7392,19 @@ function h140j02ReceiverIsExchange (content: string, pos: number): boolean {
     const matches = slice.match (/\b(?:Base)?Exchange\s+exchange\b/g);
     if (!matches || matches.length === 0) return false;
     return /^Exchange\s+exchange$/.test (matches[matches.length - 1]);
+}
+// ---- H141-J05: shared covariant exchange surface dispatch
+function h141j05SharedSurfaceAsyncMethods (): Set<string> {
+    const cached: Set<string> | undefined = (h141j05SharedSurfaceAsyncMethods as any).cache;
+    if (cached !== undefined) return cached;
+    const names = new Set<string> ();
+    const p = './java/lib/src/main/java/io/github/ccxt/SharedExchangeSurface.java';
+    if (fs.existsSync (p)) {
+        const src = fs.readFileSync (p, 'utf-8');
+        const re = /^\s*default\s+(?:java\.util\.concurrent\.)?CompletableFuture<(?:[^<>]|<[^<>]*>)+>\s+(\w+)\s*\(/gm;
+        let m;
+        while ((m = re.exec (src)) !== null) names.add (m[1]);
+    }
+    (h141j05SharedSurfaceAsyncMethods as any).cache = names;
+    return names;
 }
