@@ -222,35 +222,15 @@ public partial class BaseExchange
         return outList;
     }
 
-    // List<object> (not `object`): every path hands back the fresh List<object> built below or
-    // null, so the declaration can carry the real box — build/csharp-local-types.js names
-    // `object x = this.arrayConcat(...)` locals from this signature. The Task branch keeps its
-    // exact-type probe but re-boxes its elements into a List<object> so the declared type stays
-    // truthful; nothing else builds or consumes a List<Task<object>> concat (the only other
-    // List<Task<object>> site is PromiseAll's own local), so no runtime box changes in practice.
+    // Concatenate two IList instances into a fresh List<object>, or return null.
     public List<object> arrayConcat(object aa, object bb)
     {
-        // if (aa.GetType() == typeof(List<object>))
-        if (aa is List<object>)
+        if (aa is System.Collections.IList aList && bb is System.Collections.IList bList)
         {
-            var a = (List<object>)aa;
-            var b = (List<object>)bb;
-            var outList = new List<object>();
-            foreach (object elem in a)
+            var outList = new List<object>(aList.Count + bList.Count);
+            foreach (var elem in aList)
                 outList.Add(elem);
-            foreach (object elem in b)
-                outList.Add(elem);
-            return outList;
-        }
-
-        if (aa.GetType() == typeof(List<Task<object>>))
-        {
-            var a = (List<Task<object>>)aa;
-            var b = (List<Task<object>>)bb;
-            var outList = new List<object>();
-            foreach (var elem in a)
-                outList.Add(elem);
-            foreach (var elem in b)
+            foreach (var elem in bList)
                 outList.Add(elem);
             return outList;
         }

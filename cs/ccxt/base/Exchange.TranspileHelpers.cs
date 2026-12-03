@@ -9,10 +9,6 @@ using dict = Dictionary<string, object>;
 public partial class BaseExchange
 {
 
-    // tmp most of these methods are going to be re-implemented in the future to be more generic and efficient
-
-    public async Task<List<object>> promiseAll(object promisesObj) => await PromiseAll(promisesObj);
-
     // A generated implicit API method declares the shape its api leaf promised,
     // so it returns Task<Dictionary<string, object>> / Task<List<object>> /
     // Task<string> rather than Task<object>. Task<T> is invariant, so none of
@@ -44,26 +40,10 @@ public partial class BaseExchange
         {
             return null; // a non-generic Task has no result to unwrap
         }
-        // reflective callers (callDynamically, fetchPaginatedCall*, promiseAll) feed the
+        // reflective callers (callDynamically, fetchPaginatedCall*) feed the
         // untyped object pipeline, so any typed struct/list coming back from a typed core
         // is de-typed here into plain dictionaries/lists.
         return FromTyped(resultProperty.GetValue(task));
-    }
-
-    public static async Task<List<object>> PromiseAll(object promisesObj)
-    {
-        var promises = (IList<object>)promisesObj;
-        var tasks = new List<Task<object>>();
-        foreach (var promise in promises)
-        {
-            var task = AsTaskOfObject(promise);
-            if (task != null)
-            {
-                tasks.Add(task);
-            }
-        }
-        var results = await Task.WhenAll(tasks);
-        return results.ToList();
     }
 
     public static Dictionary<string, object> ToDict(object value)

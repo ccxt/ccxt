@@ -8,8 +8,8 @@ using ccxt;
 public partial class BaseTest
 {
     // A typed core declared as Task<List<Dictionary<string, object>>> (the return-type map in
-    // build/csharpTranspiler.ts) loses its static type on the reflective await path: promiseAll
-    // and callDynamically go through AsTaskOfObject -> AwaitAsObject, which hands the result to
+    // build/csharpTranspiler.ts) loses its static type on the reflective await path:
+    // callDynamically goes through AsTaskOfObject -> AwaitAsObject, which hands the result to
     // the untyped pipeline. List<T> is invariant, so the generated safeList's (List<object>)
     // cast throws unless that seam reboxes the rows - the myriad fetchEvents crash.
     //
@@ -39,16 +39,6 @@ public partial class BaseTest
         var container = new Dictionary<string, object>() { { "rows", awaited } };
         var viaSafeList = exchange.safeList(container, "rows");
         Assert(viaSafeList != null && viaSafeList.Count == 1, "safeList must read the reflectively-awaited rows without an InvalidCastException");
-
-        // the reported repro: Promise.all of two typed cores, then safeList over a result
-        var gathered = await ccxt.BaseExchange.PromiseAll(new List<object>() {
-            Task.FromResult(new List<Dictionary<string, object>>() { row }),
-            Task.FromResult(new List<Dictionary<string, object>>() { row }),
-        });
-        Assert(gathered.Count == 2, "promiseAll should return one result per task");
-        var gatheredContainer = new Dictionary<string, object>() { { "rows", gathered[0] } };
-        var gatheredRows = exchange.safeList(gatheredContainer, "rows");
-        Assert(gatheredRows != null && gatheredRows.Count == 1, "safeList must read rows gathered through promiseAll");
 
         // the healthy paths stay copy-free: an already-untyped list is passed through, not cloned
         var plain = new List<object>() { row };

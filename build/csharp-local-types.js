@@ -1490,13 +1490,12 @@ const CSHARP_LOCAL_AWAIT_RETURN_TYPES_BY_VENUE = {
     'poloniex': { 'fetchTransactionsHelper': 'Dictionary<string, object>' },
     'nado': { 'createOrderRequest': 'Dictionary<string, object>', 'editOrderRequest': 'Dictionary<string, object>', 'cancelAllOrdersRequest': 'Dictionary<string, object>', 'cancelOrdersRequest': 'Dictionary<string, object>', },
 };
-// `await promiseAll (...)` — the printer's rewrite of `await Promise.all (<one arg>)` (baseTranspiler printPromiseAllCall) calls the hand-written helper cs/ccxt/base/Exchange.Tran...
-const CSHARP_LOCAL_AWAIT_BARE_CALL_TYPES = { 'promiseAll': 'List<object>' };
-// the printed callee name of a call the printer keys on source text, or undefined: only `Promise.all (<exactly one argument>)` is rewritten (to `promiseAll(...)`), every other sha...
+// `await Promise.all (<one arg>)` lowers natively to `List<object>` via `Task.WhenAll`.
+const CSHARP_LOCAL_AWAIT_BARE_CALL_TYPES = { 'Promise.all': 'List<object>' };
 function printedBareCalleeName (call) {
     const callee = call.expression;
     if (callee?.kind === ts.SyntaxKind.Identifier) { return callee.text; }
-    if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && typeof callee.getText === 'function' && callee.getText ().trim () === 'Promise.all' && (call.arguments?.length ?? 0) === 1) { return 'promiseAll'; }
+    if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && typeof callee.getText === 'function' && callee.getText ().trim () === 'Promise.all' && (call.arguments?.length ?? 0) === 1) { return 'Promise.all'; }
     return undefined;
 }
 function bareAwaitedCallType (node) {
@@ -9983,6 +9982,10 @@ export const CSHARP_AWAITED_CORE_RETURNS = {
     'fetchRawTopicsByQueries': 'List<object>',
     'subscribeWsTickers': 'Dictionary<string, object>',
     'getLeverageTiersPaginated': 'IList<object>',
+    'fetchForexMarkets': 'IList<object>',
+    'fetchCryptoMarkets': 'IList<object>',
+    'fetchCfdMarkets': 'IList<object>',
+    'fetchStockMarkets': 'IList<object>',
 };
 // cores whose Dictionary and IDictionary return arms join to the interface (collectionArmWidening)
 const awaitedCoreProofs = new WeakMap ();
@@ -9992,7 +9995,7 @@ function awaitedCoreReturnIsAlreadyTyped (value, mapped, name) {
     if (/^[A-Za-z_]\w*$/.test (value)) {
         return true; // a bare local read: the proof resolved it to `mapped` (a param would not prove)
     }
-    if (mapped === 'List<object>' || mapped === 'IList<object>') { return value.startsWith ('new List<object>') || (mapped === 'IList<object>' && /^await this\.fetchPaginatedCallCursor\s*\(/.test (value)); }
+    if (mapped === 'List<object>' || mapped === 'IList<object>') { return value.startsWith ('new List<object>') || (mapped === 'IList<object>' && (/^await this\.fetchPaginatedCallCursor\s*\(/.test (value) || /^this\.parseMarkets\s*\(/.test (value))); }
     if (mapped === 'Dictionary<string, object>' || mapped === 'IDictionary<string, object>') {
         return value.startsWith ('new Dictionary<string, object>') || /^this\.safeDict2?N?\s*\(/.test (value) || (AWAITED_CORE_ARM_WIDENING.has (name) && /^this\.extend\s*\(/.test (value)) || (mapped === 'IDictionary<string, object>' && /^await this\.createProxyCredentials\s*\(/.test (value));
     }
@@ -17915,5 +17918,81 @@ export function installH140C03TypedCoreLocals (transpiler) {
             }
         }
         return upstreamReturn (node, identation);
+    };
+}
+// concrete C# Task<T> resolver for native Task.WhenAll planning on typed cores, base/venue async helpers, and generated tests
+const CSHARP_PROMISE_ALL_PLAIN_TASK_TYPES = new Set ([
+    'object', 'List<object>', 'IList<object>', 'Dictionary<string, object>', 'IDictionary<string, object>', 'string', 'bool',
+]);
+const CSHARP_PROMISE_ALL_CORE_TYPE_MAP = {
+    'List<MarketInterface>': 'List<ccxt.MarketInterface>',
+    'List<Order>': 'List<ccxt.Order>',
+    'Ticker': 'ccxt.Ticker',
+    'IDictionary<string, object>': 'IDictionary<string, object>',
+    'Dictionary<string, object>': 'Dictionary<string, object>',
+    'List<object>': 'List<object>',
+    'IList<object>': 'IList<object>',
+    'string': 'string',
+};
+const CSHARP_PROMISE_ALL_BASE_ASYNC_TYPES = {
+    'fetchCurrencies': 'IDictionary<string, object>',
+    'signIn': 'object',
+    'loadTimeDifference': 'object',
+};
+export function installCsharpPromiseAllTaskTypes (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._promiseAllTaskTypesPatched) { return; }
+    csharp._promiseAllTaskTypesPatched = true;
+    const resolving = new Set ();
+    csharp.csharpPromiseAllTaskTypeResolver = (call) => {
+        if (call?.kind !== ts.SyntaxKind.CallExpression) { return undefined; }
+        const callFile = String (call.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+        if (callFile.endsWith ('ts/src/base/Exchange.ts')) { return undefined; }
+        const callee = call.expression;
+        if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression?.kind === ts.SyntaxKind.ThisKeyword && callee.name?.kind === ts.SyntaxKind.Identifier) {
+            const name = callee.name.text;
+            if (typeof csharp.csharpTypedCoreType === 'function') {
+                const core = csharp.csharpTypedCoreType (call, name);
+                if (core && Object.prototype.hasOwnProperty.call (CSHARP_PROMISE_ALL_CORE_TYPE_MAP, core)) {
+                    return CSHARP_PROMISE_ALL_CORE_TYPE_MAP[core];
+                }
+            }
+            const cls = ts.findAncestor (call, ts.isClassLike);
+            if (cls && !resolving.has (name)) {
+                const member = cls.members?.find ((m) => m.kind === ts.SyntaxKind.MethodDeclaration && m.name?.text === name && csharp.isAsyncFunction (m));
+                if (member !== undefined) {
+                    resolving.add (name);
+                    try {
+                        const printed = csharp.printFunctionType (member);
+                        if (printed === 'Task') { return '__TASK__'; }
+                        if (typeof printed === 'string' && printed.startsWith ('Task<') && printed.endsWith ('>')) {
+                            const inner = printed.slice (5, -1);
+                            if (CSHARP_PROMISE_ALL_PLAIN_TASK_TYPES.has (inner)) { return inner; }
+                        }
+                    } finally {
+                        resolving.delete (name);
+                    }
+                }
+            }
+            if (Object.prototype.hasOwnProperty.call (CSHARP_PROMISE_ALL_BASE_ASYNC_TYPES, name)) {
+                return CSHARP_PROMISE_ALL_BASE_ASYNC_TYPES[name];
+            }
+            return undefined;
+        }
+        if (callee?.kind === ts.SyntaxKind.Identifier) {
+            const name = callee.text;
+            if (name === 'callExchangeMethodDynamically') { return 'object'; }
+            const sf = call.getSourceFile?.();
+            const fnDecl = sf?.statements?.find ((s) => s.kind === ts.SyntaxKind.FunctionDeclaration && s.name?.text === name && csharp.isAsyncFunction (s));
+            if (fnDecl !== undefined && !resolving.has (name)) {
+                resolving.add (name);
+                try {
+                    if (csharp.printFunctionType (fnDecl) === 'Task<object>') { return 'object'; }
+                } finally {
+                    resolving.delete (name);
+                }
+            }
+        }
+        return undefined;
     };
 }

@@ -468,4 +468,39 @@ public partial class BaseExchange
         return value;
     }
 
+    // typed overloads for Task.WhenAll results over List<T> market/entity lists
+    public List<T> arraysConcat<T>(IList<List<T>> arraysOfArrays)
+    {
+        var result = new List<T>();
+        if (arraysOfArrays != null)
+        {
+            for (int i = 0; i < arraysOfArrays.Count; i++)
+            {
+                if (arraysOfArrays[i] != null)
+                {
+                    result.AddRange(arraysOfArrays[i]);
+                }
+            }
+        }
+        return result;
+    }
+
+    public List<object> safeList<T>(IList<List<T>> list, int key, List<object> defaultValue = null)
+    {
+        if (list == null || key < 0 || key >= list.Count || list[key] == null)
+        {
+            return defaultValue;
+        }
+        if (list[key] is List<object> direct)
+        {
+            return direct;
+        }
+        var result = new List<object>(list[key].Count);
+        foreach (var item in list[key])
+        {
+            result.Add(item);
+        }
+        return result;
+    }
+
 }
