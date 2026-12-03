@@ -96,11 +96,11 @@ up in shell history.
 
 ```bash
 docker cp postgres/monitoring-role.sql router-postgres:/tmp/monitoring-role.sql
-docker exec -it router-postgres psql -U postgres -f /tmp/monitoring-role.sql
+docker exec -it router-postgres psql -U router -f /tmp/monitoring-role.sql
 docker exec router-postgres rm /tmp/monitoring-role.sql
 ```
 
-If the container's superuser is not `postgres`, use the `POSTGRES_USER` from
+The superuser is the `POSTGRES_USER` of the container (`router` on the docs box); check it with
 `docker inspect router-postgres`. Put the same password in `POSTGRES_MONITOR_PASSWORD`. To test
 the login:
 `docker exec -it router-postgres psql "host=127.0.0.1 user=otel_monitor dbname=postgres" -c 'select 1'`.
@@ -271,7 +271,7 @@ docker compose stop                 # pause shipping; `docker compose start` res
 docker compose down                 # remove the container (keeps file offsets/queue volume)
 docker compose down -v              # ...and the volume
 rm /etc/nginx/conf.d/otelcol-stub-status.conf && nginx -t && systemctl reload nginx
-docker exec -it router-postgres psql -U postgres -c 'DROP ROLE otel_monitor;'
+docker exec -it router-postgres psql -U router -c 'DROP ROLE otel_monitor;'
 rm /root/ccxt-otelcol.env
 ```
 
