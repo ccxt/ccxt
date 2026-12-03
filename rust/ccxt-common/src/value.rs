@@ -200,7 +200,6 @@ impl Value {
     pub fn is_number(&self) -> bool { matches!(self, Value::Int(_) | Value::Float(_)) }
     pub fn is_bool(&self)   -> bool { matches!(self, Value::Bool(_)) }
     pub fn is_map(&self)    -> bool { matches!(self, Value::Dict(_)) }
-    pub fn is_array(&self)  -> bool { matches!(self, Value::Arr(_)) }
     pub fn is_truthy(&self) -> bool {
         match self {
             Value::Null       => false,
