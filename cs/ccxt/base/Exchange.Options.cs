@@ -530,10 +530,10 @@ public partial class BaseExchange
     public virtual Dictionary<string, object> filterOutByArray(IList<object> objects, string key, object values)
         => (Dictionary<string, object>)this.filterOutByArray(objects, key, values, true);
 
-    public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+    public virtual Task<List<T>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
 
-    public virtual Task<IList<object>> fetchPaginatedCallDeterministic<T>(object method, TimeframeEndpoint<T> methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+    public virtual Task<List<T>> fetchPaginatedCallDeterministic<T>(object method, TimeframeEndpoint<T> methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallDeterministicCore(method, null, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
 
     public virtual Task<IList<object>> fetchPaginatedCallCursor<T>(string method, PagedEndpoint<T> pagedEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)

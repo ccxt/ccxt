@@ -125,5 +125,25 @@ public partial class BaseTest
             var projectedWrapper = (Dictionary<string, object>)testMainClass.detypeForComparison(wrapper);
             Assert(projectedWrapper.ContainsKey("TEST"), "string-indexed containers must keep their entries at the top level");
         }
+
+        // createOHLCVObject returns the concrete nested OHLCV map directly.
+        var rawCandles = new List<object>() {
+            new List<object>() { 1700000000000L, 100.0, 110.0, 90.0, 105.0, 50.0 },
+            new List<object>() { 1700000060000L, 105.0, 115.0, 100.0, 112.0, 75.0 },
+        };
+        Dictionary<string, Dictionary<string, List<OHLCV>>> ohlcvObj = exchange.createOHLCVObject("BTC/USDT", "1m", rawCandles);
+        Assert(ohlcvObj.ContainsKey("BTC/USDT") && ohlcvObj["BTC/USDT"].ContainsKey("1m"), "createOHLCVObject must key by symbol and timeframe");
+        Assert(ohlcvObj["BTC/USDT"]["1m"].Count == 2 && ohlcvObj["BTC/USDT"]["1m"][0].timestamp == 1700000000000L && ohlcvObj["BTC/USDT"]["1m"][1].close == 112.0, "createOHLCVObject must populate typed OHLCV candles");
+
+        // Typed OHLCV lists dedupe and filter by timestamp without boxing back to List<object>.
+        var dupCandles = new List<OHLCV>() {
+            new OHLCV { timestamp = 1000L, open = 1.0, high = 2.0, low = 0.5, close = 1.5, volume = 10.0 },
+            new OHLCV { timestamp = 2000L, open = 2.0, high = 3.0, low = 1.5, close = 2.5, volume = 20.0 },
+            new OHLCV { timestamp = 1000L, open = 9.0, high = 9.0, low = 9.0, close = 9.0, volume = 99.0 },
+        };
+        IList<OHLCV> uniqueCandles = exchange.removeRepeatedElementsFromArray(dupCandles, true);
+        Assert(uniqueCandles.Count == 2 && uniqueCandles[0].timestamp == 1000L && uniqueCandles[1].timestamp == 2000L, "removeRepeatedElementsFromArray<OHLCV> must dedupe by timestamp");
+        List<OHLCV> filteredCandles = exchange.filterBySinceLimit(uniqueCandles, 1500L, 10L, 0);
+        Assert(filteredCandles.Count == 1 && filteredCandles[0].timestamp == 2000L, "filterBySinceLimit<OHLCV> must filter by timestamp");
     }
 }

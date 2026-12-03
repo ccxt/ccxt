@@ -461,6 +461,74 @@ public partial class BaseExchange
             }
         }
 
+        // Typed structs passed directly through generic dedupe / since-limit filtering.
+        if (obj is OHLCV ohlcv)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "0" || k == "timestamp") { if (ohlcv.timestamp != null) return ohlcv.timestamp; }
+                else if (k == "1" || k == "open") { if (ohlcv.open != null) return ohlcv.open; }
+                else if (k == "2" || k == "high") { if (ohlcv.high != null) return ohlcv.high; }
+                else if (k == "3" || k == "low") { if (ohlcv.low != null) return ohlcv.low; }
+                else if (k == "4" || k == "close") { if (ohlcv.close != null) return ohlcv.close; }
+                else if (k == "5" || k == "volume") { if (ohlcv.volume != null) return ohlcv.volume; }
+            }
+            return defaultValue;
+        }
+        if (obj is FundingRateHistory frh)
+        {
+            foreach (var key in keys)
+            {
+                if (key != null && key.ToString() == "timestamp" && frh.timestamp != null)
+                    return frh.timestamp;
+            }
+            return defaultValue;
+        }
+        if (obj is OpenInterest oi)
+        {
+            foreach (var key in keys)
+            {
+                if (key != null && key.ToString() == "timestamp" && oi.timestamp != null)
+                    return oi.timestamp;
+            }
+            return defaultValue;
+        }
+        if (obj is Liquidation liq)
+        {
+            foreach (var key in keys)
+            {
+                if (key != null && key.ToString() == "timestamp" && liq.timestamp != null)
+                    return liq.timestamp;
+            }
+            return defaultValue;
+        }
+        if (obj is FundingHistory fh)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(fh.id)) return fh.id;
+                if (k == "timestamp" && fh.timestamp != null) return fh.timestamp;
+            }
+            return defaultValue;
+        }
+        if (obj is Trade trade)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(trade.id)) return trade.id;
+                if (k == "timestamp" && trade.timestamp != null) return trade.timestamp;
+            }
+            return defaultValue;
+        }
 
         return defaultValue;
     }

@@ -650,7 +650,7 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'account': 'Dictionary<string, object>', 'batchOrdersRequest': 'Dictionary<string, object>', 'buildClobOrderBody': 'Dictionary<string, object>', 'buildOrderbookOrder': 'Dictionary<string, object>',
     'calculateFeeWithRate': 'Dictionary<string, object>', 'clobOrderMessage': 'Dictionary<string, object>', 'constructCurrencyObject': 'Dictionary<string, object>',
     'constructPhantomAgent': 'Dictionary<string, object>', 'convertOHLCVToTradingView': 'Dictionary<string, object>', 'createAdvancedOrderRequest': 'Dictionary<string, object>',
-    'createOHLCVObject': 'Dictionary<string, object>', 'createOrderSettlementData': 'Dictionary<string, object>', 'createPublicRequest': 'Dictionary<string, object>', 'createPublicSubscriptionRequest': 'Dictionary<string, object>',
+    'createOHLCVObject': 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>', 'createOrderSettlementData': 'Dictionary<string, object>', 'createPublicRequest': 'Dictionary<string, object>', 'createPublicSubscriptionRequest': 'Dictionary<string, object>',
     'createRegularOrderRequest': 'Dictionary<string, object>', 'createSwapOrderRequest': 'Dictionary<string, object>', 'createTpslOrderRequest': 'Dictionary<string, object>', 'createTransferSettlementData': 'Dictionary<string, object>',
     'createTriggerOrderRequest': 'Dictionary<string, object>', 'createUtaOrderRequest': 'Dictionary<string, object>', 'createWSAuth': 'Dictionary<string, object>', 'createWithdrawalSettlementData': 'Dictionary<string, object>',
     'customParseOrderBook': 'Dictionary<string, object>', 'defaultSignature': 'Dictionary<string, object>', 'depositWithdrawFee': 'Dictionary<string, object>', 'describe': 'Dictionary<string, object>',
@@ -1110,7 +1110,7 @@ export function installCsharpCollectionReturns (transpiler) {
         const sortedFilter = (mapped === 'List<Dictionary<string, object>>') && node.expression?.kind === ts.SyntaxKind.CallExpression && node.expression.arguments?.[0]?.kind === ts.SyntaxKind.Identifier
             && dictListGenericFilterOf (node.expression, node.expression.arguments[0].text)
             && dictListSortedLocal (csharp, (indexScope (csharp, enclosing).identifiers.get (node.expression.arguments[0].text) ?? []).find ((n) => n.parent?.kind === ts.SyntaxKind.VariableDeclaration && n.parent.name === n)?.parent);
-        if (mapped === undefined || !node.expression || accumulator || sortedFilter || csharp84c6ReturnIsTyped (csharp, node.expression, mapped) || collectionReturnIsTyped (csharp, node.expression, mapped) || callReturnIsMapped (csharp, node.expression, mapped) || rowBuilderReturnIsTyped (csharp, enclosing, node.expression, mapped) || byDeclarationCollectionReturnIsProven (csharp, enclosing)) {
+        if (mapped === undefined || !node.expression || accumulator || sortedFilter || csharp84c6ReturnIsTyped (csharp, node.expression, mapped) || collectionReturnIsTyped (csharp, node.expression, mapped) || callReturnIsMapped (csharp, node.expression, mapped) || rowBuilderReturnIsTyped (csharp, enclosing, node.expression, mapped) || byDeclarationCollectionReturnIsProven (csharp, enclosing) || h131C01OHLCVObjectReturnIsTyped (enclosing, node.expression, mapped)) {
             return upstreamReturnStatement (node, identation);
         }
         // the printed expression keeps its upstream shape; the cast only names the box
@@ -9317,7 +9317,7 @@ function csharpDictionaryIndexWriteNeedsNoCast (csharp, node) {
     if (receiver.text === 'request') {
         return false; // the `request` receiver family keeps its cast
     }
-    if (recordedDictType (declaredLocalOfUse (csharp, node, receiver.text)) !== undefined || listBucketMapWriteReceiver90c7 (csharp, receiver) || h105c02IListBucketMapWriteReceiver (csharp, receiver)) return true;
+    if (recordedDictType (declaredLocalOfUse (csharp, node, receiver.text)) !== undefined || listBucketMapWriteReceiver90c7 (csharp, receiver) || h105c02IListBucketMapWriteReceiver (csharp, receiver) || h131C01OHLCVObjectLocalReceiver (csharp, receiver)) return true;
     return (typeof csharp.csharpPrintedParamType === 'function') && (csharp.csharpPrintedParamType (receiver) !== undefined);
 }
 // the key shapes the dictionary index write accepts: a string, a union holding one, or an unknown key (the same set the base C# branch and ccxt's own union override print)
@@ -9375,6 +9375,7 @@ export function installCsharpLocalTypes (transpiler) {
     const csharp = transpiler?.csharpTranspiler;
     if (!csharp || typeof csharp.printVariableDeclarationList !== 'function') { return; }
     installCsharpDeclaredDictMembers (csharp);
+    installH131C01OHLCVObjectWrites (csharp);
     installRedundantAddCasts (csharp);
     installCsharpListCastSkips (csharp);
     installCsharpElementAccessCastSkips (csharp);
@@ -9424,7 +9425,7 @@ export function installCsharpLocalTypes (transpiler) {
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
         const declaration = declarations[0];
-        const bucketMap90c7 = listBucketMapDeclaration90c7 (csharp, declaration, printed, identation) ?? h105c02IListBucketMapDeclaration (csharp, declaration, printed, identation);
+        const bucketMap90c7 = listBucketMapDeclaration90c7 (csharp, declaration, printed, identation) ?? h105c02IListBucketMapDeclaration (csharp, declaration, printed, identation) ?? h131C01OHLCVObjectDeclaration (csharp, declaration, printed, identation);
         if (bucketMap90c7 !== undefined) { return bucketMap90c7; }
         // `const [a, b] = this.handleM (...)` — the printer emits a `var abVariable = <call>;` holder and one casted read per element; type the holder per the proof above
         if (declaration.name?.kind === ts.SyntaxKind.ArrayBindingPattern) {
@@ -9561,6 +9562,7 @@ function receiverDeclaredType (csharp, node) {
         return declared; // `request`: the printer's gate keeps the cast on every non-dictionary answer
     }
     if (declared === 'Dictionary<string, IList<object>>' || h105c02IListBucketMapWriteReceiver (csharp, node)) { return 'Dictionary<string, IList<object>>'; }
+    if (h131C01OHLCVObjectLocalReceiver (csharp, node)) { return 'Dictionary<string, object>'; }
     return CSHARP_DICT_WRITE_LOCAL_TYPES.includes (declared) ? 'IDictionary<string, object>' : undefined;
 }
 // the type the emitted declaration of this identifier carries (see the block comment above)
@@ -17345,4 +17347,48 @@ function h105c02IListBucketMapDeclaration (csharp, declaration, printed, identat
     if ((printed !== iden + csharp.VAR_TOKEN + tail && printed !== iden + 'Dictionary<string, object>' + tail) || !h105c02IListBucketMapIsRetyped (csharp, scope, declaration)) { return undefined; }
     retypedDeclarationTypes.set (declaration, 'Dictionary<string, IList<object>>');
     return iden + 'Dictionary<string, IList<object>> ' + name + ' = new Dictionary<string, IList<object>>() {}';
+}
+// ---- H131-C01: concrete OHLCV dict in createOHLCVObject
+const H131_C01_OHLCV_OUTER = 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>';
+const H131_C01_OHLCV_INNER = 'Dictionary<string, List<ccxt.OHLCV>>';
+function h131C01OHLCVObjectLocalType (csharp, node) {
+    if (node?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (node) : enclosingFunction (node);
+    if (scope?.kind !== ts.SyntaxKind.MethodDeclaration || scope.name?.text !== 'createOHLCVObject') { return undefined; }
+    if (node.text === 'res') { return H131_C01_OHLCV_OUTER; }
+    if (node.text === 'inner') { return H131_C01_OHLCV_INNER; }
+    return undefined;
+}
+function h131C01OHLCVObjectLocalReceiver (csharp, receiver) {
+    return h131C01OHLCVObjectLocalType (csharp, receiver) !== undefined;
+}
+function h131C01OHLCVObjectDeclaration (csharp, declaration, printed, identation) {
+    if (declaration?.name?.kind !== ts.SyntaxKind.Identifier || declaration.parent?.declarations?.length !== 1) { return undefined; }
+    const init = stripParens (declaration.initializer);
+    if (init?.kind !== ts.SyntaxKind.ObjectLiteralExpression || init.properties.length !== 0) { return undefined; }
+    const target = h131C01OHLCVObjectLocalType (csharp, declaration.name);
+    if (target === undefined) { return undefined; }
+    const iden = csharp.getIden (identation);
+    const name = csharp.printNode (declaration.name, 0);
+    const tail = ' ' + name + ' = new Dictionary<string, object>() {}';
+    if (printed !== iden + csharp.VAR_TOKEN + tail && printed !== iden + 'Dictionary<string, object>' + tail) { return undefined; }
+    retypedDeclarationTypes.set (declaration, target);
+    return iden + target + ' ' + name + ' = new ' + target + '() {}';
+}
+function h131C01OHLCVObjectReturnIsTyped (enclosing, expression, mapped) {
+    return enclosing?.kind === ts.SyntaxKind.MethodDeclaration && enclosing.name?.text === 'createOHLCVObject'
+        && mapped === H131_C01_OHLCV_OUTER && expression?.kind === ts.SyntaxKind.Identifier && expression.text === 'res';
+}
+function installH131C01OHLCVObjectWrites (csharp) {
+    if (csharp._h131C01OHLCVWritesPatched || typeof csharp.printCustomBinaryExpressionIfAny !== 'function') { return; }
+    const upstream = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
+    csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
+        if (node?.kind === ts.SyntaxKind.BinaryExpression && node.operatorToken?.kind === ts.SyntaxKind.EqualsToken
+                && node.left?.kind === ts.SyntaxKind.ElementAccessExpression
+                && h131C01OHLCVObjectLocalType (csharp, node.left.expression) === H131_C01_OHLCV_INNER) {
+            return csharp.printNode (node.left, 0) + ' = ccxt.BaseExchange.ToOHLCVList(' + csharp.printNode (node.right, 0) + ')';
+        }
+        return upstream (node, identation);
+    };
+    csharp._h131C01OHLCVWritesPatched = true;
 }

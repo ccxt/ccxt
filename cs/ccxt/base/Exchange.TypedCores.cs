@@ -8648,10 +8648,6 @@ public partial class BaseExchange
                 return FromTransferEntry(value);
             case List<TransferEntry> _:
                 return FromTransferEntryList(value);
-            case List<OHLCV> _:
-                return FromOHLCVList(value);
-            case Dictionary<string, Dictionary<string, List<OHLCV>>> _:
-                return FromOHLCVDict(value);
             default:
                 return value;
         }

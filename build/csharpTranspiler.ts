@@ -682,7 +682,7 @@ export function nativeWsCacheCalls (content: string): string {
     }
     return changed ? lines.join ('\n') : content
 }
-// watchOHLCVForSymbols' nested `{ symbol: { timeframe: OHLCV[] } }` map: no generated To*/From* pair, the hand-written ToOHLCVDict / FromOHLCVDict (Exchange.TranspileHelpers.cs) k...
+// watchOHLCVForSymbols' nested `{ symbol: { timeframe: OHLCV[] } }` map, built directly by typed createOHLCVObject.
 const OHLCV_DICT_TYPE = 'Dictionary<string, Dictionary<string, List<OHLCV>>>';
 // core methods whose `Task<object>` return is rewritten to a typed `Task<T>` / `Task<List<T>>` (the `new T(item)` conversion moves from the PascalCase wrapper onto the core return...
 const TYPED_CORES: Record<string, string> = {
@@ -1094,12 +1094,12 @@ const SNAPSHOT_CORES: Record<string, { type: string; helper: string; predictionT
     'watchOrderBook': { 'type': 'ccxt.pro.IOrderBook', 'helper': 'ccxt.BaseExchange.ToOrderBookSnapshot', 'predictionType': 'ccxt.PredictionOrderBook', 'predictionHelper': 'ccxt.BaseExchange.ToPredictionOrderBookSnapshot', },
     'watchOrderBookForSymbols': { 'type': 'ccxt.pro.IOrderBook', 'helper': 'ccxt.BaseExchange.ToOrderBookSnapshot', },
 };
-// struct families with a reverse `FromX` / `FromXList` helper (cs/ccxt/base/Exchange.TypedCores.cs, `python3 build/generateTypedCoreHelpers.py --capabilities`; FromOHLCVList is ha...
+// struct families with a reverse `FromX` / `FromXList` helper (cs/ccxt/base/Exchange.TypedCores.cs, `python3 build/generateTypedCoreHelpers.py --capabilities`).
 const REVERSIBLE_FAMILIES: string[] = [
     'ADL', 'Account', 'Balance', 'BalanceAccount', 'Balances', 'BorrowInterest', 'CancellationRequest', 'Conversion', 'CrossBorrowRate', 'CrossBorrowRates', 'Currencies', 'Currency', 'CurrencyLimits',
     'DepositAddress', 'DepositAddresses', 'DepositWithdrawFee', 'DepositWithdrawFeeNetwork', 'DepositWithdrawFees', 'Fee', 'FundingHistory', 'FundingRate', 'FundingRateHistory', 'FundingRates', 'Greeks',
     'IsolatedBorrowRate', 'IsolatedBorrowRates', 'LastPrice', 'LastPrices', 'LedgerEntry', 'Leverage', 'LeverageTier', 'LeverageTiers', 'Leverages', 'Limits', 'Liquidation', 'LongShortRatio', 'MarginLoan',
-    'MarginMode', 'MarginModes', 'MarginModification', 'Market', 'MarketInterface', 'MarketMarginModes', 'MinMax', 'Network', 'NetworkLimits', 'OHLCV', 'OpenInterest', 'OpenInterests', 'Option', 'OptionChain',
+    'MarginMode', 'MarginModes', 'MarginModification', 'Market', 'MarketInterface', 'MarketMarginModes', 'MinMax', 'Network', 'NetworkLimits', 'OpenInterest', 'OpenInterests', 'Option', 'OptionChain',
     'Order', 'OrderBook', 'OrderBooks', 'OrderRequest', 'Position', 'PositionModeInfo', 'Precision', 'PredictionEvent', 'PredictionFees', 'PredictionMarket', 'PredictionOpenInterest', 'PredictionOrder',
     'PredictionOrderBook', 'PredictionOrderRequest', 'PredictionOutcome', 'PredictionPosition', 'PredictionSettlement', 'PredictionTicker', 'PredictionTickers', 'PredictionTrade', 'PredictionTradingFee',
     'AllGreeks', 'Status', 'Ticker', 'Tickers', 'Trade', 'TradingFeeInterface', 'TradingFees', 'Transaction', 'TransferEntry', 'WithdrawalResponse',
@@ -1211,7 +1211,7 @@ const COLLECTION_RETURN_METHODS: string[] = [
 const COLLECTION_RETURN_DICT_METHODS: string[] = [ 'parseCurrencies', ];
 // Venue-helper `object` parameters narrowed to `string?`, keyed by venue then method -> positions (one helper name can be a different method per venue class). Admitted only when e...
 const VENUE_STRING_ARGS: Record<string, Record<string, number[]>> = {
-    'BaseExchange': { 'CancelAllContractOrders': [ 0 ], 'CancelAllSpotOrders': [ 0 ], 'FetchFundingHistory': [ 0 ], 'FetchMyLiquidations': [ 0 ], 'borrowIsolatedMargin': [ 0 ], 'calculateFee': [ 0, 1, 2 ], 'calculateRateLimiterCost': [ 2 ], 'repayIsolatedMargin': [ 0 ], 'repayMargin': [ 2 ], 'unWatchFundingRate': [ 0 ], 'unWatchMarkPrice': [ 0 ], 'unWatchMyTrades': [ 0 ], 'unWatchOrders': [ 0 ], 'unWatchTrades': [ 0 ] },
+    'BaseExchange': { 'CancelAllContractOrders': [ 0 ], 'CancelAllSpotOrders': [ 0 ], 'FetchFundingHistory': [ 0 ], 'FetchMyLiquidations': [ 0 ], 'borrowIsolatedMargin': [ 0 ], 'calculateFee': [ 0, 1, 2 ], 'calculateRateLimiterCost': [ 2 ], 'createOHLCVObject': [ 0 ], 'repayIsolatedMargin': [ 0 ], 'repayMargin': [ 2 ], 'unWatchFundingRate': [ 0 ], 'unWatchMarkPrice': [ 0 ], 'unWatchMyTrades': [ 0 ], 'unWatchOrders': [ 0 ], 'unWatchTrades': [ 0 ] },
     'alpaca': { 'FetchTransactionsHelper': [ 0, 1 ], 'parseOrderStatus': [ 0 ], 'parseTimeInForce': [ 0 ], 'parseTransactionStatus': [ 0 ], 'parseTransactionType': [ 0 ] },
     'apex': { 'FetchFundingHistory': [ 0 ], 'parseOrderStatus': [ 0 ], 'parseOrderType': [ 0 ], 'parseTimeInForce': [ 0 ] },
     'aster': { 'FetchFundingHistory': [ 0 ], 'createOrderRequest': [ 0, 1, 2 ], 'isInverse': [ 0 ], 'isLinear': [ 0 ], 'modifyMarginHelper': [ 0 ], 'parseLedgerEntryType': [ 0 ], 'parseOrderStatus': [ 0 ], 'parseOrderType': [ 0 ], 'parseTransferStatus': [ 0 ] },
@@ -1420,7 +1420,7 @@ const CORE_ARG_SHADOW_CALLEES = [
     'GetValue', 'isEqual', 'isTrue', 'isGreaterThan', 'isLessThan', 'isGreaterThanOrEqual', 'isLessThanOrEqual', 'mathMin', 'mathMax', 'subtract', 'multiply', 'divide', 'sum', 'filterBySymbolSinceLimit',
     'filterBySinceLimit', 'filterBySymbol', 'fetchPaginatedCallIncremental', 'fetchPaginatedCallCursor', 'fetchPaginatedCallDynamic', 'fetchPaginatedCallDeterministic', 'unWatchOHLCVForSymbols',
     'WatchOHLCVForSymbols', 'checkAddress', 'FetchOrders', 'ToOHLCVList', 'ToTradeList', 'ToOrderList', 'ToTransactionList', 'ToFundingRateHistoryList',
-    'ToOpenInterestList', 'ToTransferEntryList', 'FromOHLCVDict', 'FromOHLCVList', 'FromOpenInterests', 'symbol', 'market', 'marketId', 'parseToInt', 'parseOHLCVs', 'parseOrders', 'parseTrades',
+    'ToOpenInterestList', 'ToTransferEntryList', 'FromOpenInterests', 'symbol', 'market', 'marketId', 'parseToInt', 'parseOHLCVs', 'parseOrders', 'parseTrades',
     'parseTransactions', 'findNearestCeiling',
 ];
 // Extension of the allowlist above: every definition of these names in cs/** types every position `object`, so a narrowed argument keeps the same overload and box.
@@ -2063,7 +2063,6 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('identity wrong type', csharpHelperIsIdentity ('ccxt.BaseExchange.FromInt64', 'string'), false)
     expect ('identity ToDict', csharpHelperIsIdentity ('ccxt.BaseExchange.ToDict', 'Dictionary<string, object>'), false)
     expect ('identity FromDictList reboxes', csharpHelperIsIdentity ('ccxt.BaseExchange.FromDictList', 'List<Dictionary<string, object>>'), false)
-    expect ('identity FromOHLCVDict converts', csharpHelperIsIdentity ('ccxt.BaseExchange.FromOHLCVDict', 'Dictionary<string, Dictionary<string, List<OHLCV>>>'), false)
     const snapshot = 'ccxt.BaseExchange.ToOrderBookSnapshot'
     const obBody = [ 'public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, Dictionary<string, object> parameters = null)', '{', '    ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, hash, req, hash);', '    object untyped = null;', '}' ]
     expect ('snapshot-limit', csharpNativeCoreConversion (snapshot, '(orderbook as IOrderBook).limit()', '', []), '(orderbook as IOrderBook).limit().Copy()')
@@ -2126,29 +2125,29 @@ function csharpTypedCoreConversionSelfTest (): string[] {
         '    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null)',
         '    {',
         '        string timeframeVar = timeframe;',
-        '        object result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(s, since, limit, parameters));',
+        '        object result = await this.WatchOHLCVForSymbols(s, since, limit, parameters);',
         '        IDictionary<string, object> symbolResult = this.safeDict(result, symbol, new Dictionary<string, object>() {});',
         '        return ccxt.BaseExchange.ToOHLCVList(this.safeList(symbolResult, timeframeVar, new List<object>() {}));',
         '    }',
     ].join ('\n');
     const twoStepOut = ohlcvRunner.h28C05OHLCVDictContent (twoStep);
-    expect ('ohlcv-two-step-no-from', twoStepOut.includes ('FromOHLCVDict'), false);
+    expect ('ohlcv-two-step-typed-outer', twoStepOut.includes ('Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = '), true);
     expect ('ohlcv-two-step-no-to', twoStepOut.includes ('ToOHLCVList'), false);
     expect ('ohlcv-two-step-typed', twoStepOut.includes ('Dictionary<string, List<ccxt.OHLCV>> symbolResult = '), true);
     const twoStepBadKey = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('string symbol', 'object symbol'));
-    expect ('ohlcv-two-step-bad-key-kept', twoStepBadKey.includes ('FromOHLCVDict'), true);
+    expect ('ohlcv-two-step-bad-key-kept', twoStepBadKey.includes ('object result = '), true);
     const twoStepEscape = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('return ', 'this.log(result);\n        return '));
-    expect ('ohlcv-two-step-escape-kept', twoStepEscape.includes ('FromOHLCVDict'), true);
+    expect ('ohlcv-two-step-escape-kept', twoStepEscape.includes ('object result = '), true);
     const direct = [
         '    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null)',
         '    {',
         '        string timeframeVar = timeframe;',
-        '        object result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(s, since, limit, parameters));',
+        '        object result = await this.WatchOHLCVForSymbols(s, since, limit, parameters);',
         '        return ccxt.BaseExchange.ToOHLCVList(getValue(getValue(result, symbol), timeframeVar));',
         '    }',
     ].join ('\n');
     const directOut = ohlcvRunner.h28C05OHLCVDictContent (direct);
-    expect ('ohlcv-direct-no-from', directOut.includes ('FromOHLCVDict'), false);
+    expect ('ohlcv-direct-typed-outer', directOut.includes ('Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = '), true);
     expect ('ohlcv-direct-no-to', directOut.includes ('ToOHLCVList'), false);
     return problems
 }
@@ -2285,7 +2284,7 @@ class NewTranspiler {
         if (snapshot !== undefined) { return (isPredictionTier && snapshot.predictionHelper !== undefined) ? snapshot.predictionHelper : snapshot.helper; }
         if (csharpType === 'Dictionary<string, object>') { return 'ccxt.BaseExchange.ToDict'; }
         if (csharpType === 'List<Dictionary<string, object>>') { return 'ccxt.BaseExchange.ToDictList'; }
-        if (csharpType === OHLCV_DICT_TYPE) { return 'ccxt.BaseExchange.ToOHLCVDict'; }
+        if (csharpType === OHLCV_DICT_TYPE) throw new Error (`typeCores: ${methodName} returns a value not proven ${OHLCV_DICT_TYPE}`);
         if (csharpType === 'Int64') { return 'ccxt.BaseExchange.ToInt64Value'; }
         if (csharpType === 'string') { return 'ccxt.BaseExchange.ToStringValue'; }
         if (csharpType === 'List<string>') { return 'ccxt.BaseExchange.ToStringList'; }
@@ -2332,7 +2331,6 @@ class NewTranspiler {
     typedCoreFromHelper (csharpType: string): string {
         if (csharpType === 'Dictionary<string, object>') { return 'ccxt.BaseExchange.FromDict'; }
         if (csharpType === 'List<Dictionary<string, object>>') { return 'ccxt.BaseExchange.FromDictList'; }
-        if (csharpType === OHLCV_DICT_TYPE) { return 'ccxt.BaseExchange.FromOHLCVDict'; }
         if (csharpType === 'Int64') { return 'ccxt.BaseExchange.FromInt64'; }
         if (csharpType === 'string') { return 'ccxt.BaseExchange.FromStringValue'; }
         if (csharpType === 'List<string>') { return 'ccxt.BaseExchange.FromStringList'; }
@@ -2400,9 +2398,9 @@ class NewTranspiler {
             if (sound) { lines[j] = decl[1] + 'List<Dictionary<string, object>> ' + name + ' = ' + decl[3] + ';'; }
         }
     }
-    // `Dictionary<string, object> x = FromOHLCVDict(await this.core(...))` -> the core's own typed dictionary when every read of x is a null check, ContainsKey or an indexer read; any...
+    // `object/Dictionary<string, object> x = await this.core(...)` -> the core's own typed OHLCV dictionary when every read of x is a null check, ContainsKey or an indexer read.
     declareOHLCVDictLocals (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
-        const declRe = /^(\s*)(?:object|Dictionary<string, object>) (\w+) = ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\);$/;
+        const declRe = /^(\s*)(?:object|Dictionary<string, object>) (\w+) = (await this\.(\w+)\(.*\));$/;
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const decl = lines[j] === null ? null : declRe.exec (lines[j]);
             if (decl === null || this.typedCoreType (this.pascalName (decl[4], true), predictionTier) !== OHLCV_DICT_TYPE) { continue; }
@@ -2528,10 +2526,10 @@ class NewTranspiler {
     // a `this.`/`base.` call whose callee is declared with the target type in the closed tables (typed cores, collection returns): every override prints it, so ToDict is identity
     callReturnsDeclaredType (expr: string, targetType: string, predictionTier: boolean): boolean {
         const call = /^(await\s+)?(this|base)\.(\w+)\(/.exec (expr);
-        if (call === null || (targetType !== 'Dictionary<string, object>' && targetType !== 'Dictionary<string, IList<object>>' && targetType !== 'List<Dictionary<string, object>>')) { return false; }
+        if (call === null || (targetType !== 'Dictionary<string, object>' && targetType !== 'Dictionary<string, IList<object>>' && targetType !== 'List<Dictionary<string, object>>' && targetType !== OHLCV_DICT_TYPE)) { return false; }
         const venue = (call[2] === 'base') ? '' : this.currentVenue;
         const declared = (call[1] !== undefined) ? this.typedCoreType (this.pascalName (call[3], true), predictionTier, venue) : (CSHARP_COLLECTION_RETURN_METHODS as Record<string, string>)[call[3]];
-        return declared === targetType;
+        return declared === targetType || (targetType === OHLCV_DICT_TYPE && declared === this.qualifyTypedCoreType (OHLCV_DICT_TYPE));
     }
     // an interface-typed core accepts a return already proven `Dictionary<string, object>`: the class converts implicitly to its own interface
     dictionaryReturnFitsInterface (expr: string, targetType: string, content: string, methodLines: string[], predictionTier: boolean): boolean {
@@ -3339,6 +3337,20 @@ class NewTranspiler {
                     .replace (/^(\s*)return array;$/, '$1return (array == null) ? null : (array as List<T> ?? new List<T>(array));')
                     .replace (/(\? array\[[^\]]*\]) : null\)/g, '$1 : default)');
             }
+        }
+        const dedupeRe = /^(\s*)public virtual IList<object> removeRepeatedElementsFromArray\(IList<object> input, (.*)\)\s*$/;
+        for (let i = 0; i < lines.length; i++) {
+            const sig = dedupeRe.exec (lines[i]);
+            if (!sig) { continue; }
+            const bounds = this.methodBodyBounds (lines, i, sig[1]);
+            if (bounds === undefined) { continue; }
+            lines[i] = `${sig[1]}public virtual IList<T> removeRepeatedElementsFromArray<T>(IList<T> input, ${sig[2]})`;
+            for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                lines[j] = lines[j]
+                    .replace (/^(\s*)List<object> uniqueResult = new List<object>\(\) \{\};$/, '$1List<T> uniqueResult = new List<T>() {};')
+                    .replace (/^(\s*)object entry = input\[i\];$/, '$1T entry = input[i];');
+            }
+            break;
         }
         return lines.join ('\n');
     }
@@ -4655,6 +4667,7 @@ class NewTranspiler {
         }
         // the prediction REST driver calls createCSharpClass with `prediction` unset, so the tier flag has to come from `this.isPrediction` (set by every prediction pass) -- otherwise a p...
         const venueKey = (this.isPrediction ? 'prediction:' : ws ? 'pro:' : '') + this.currentVenue;
+        content = h131C01RewriteSafeDeterministicCallOverride (content);
         content = nativeDeclaredHelperCalls (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.typeVenueListArgs (this.retypeParseMarketParams (this.retypeWsHandlerSelfReturns (this.retypeWsHandlerMessages (this.retypeDeclaredWsHandlerMessages (this.retypeWsHandlerMessages (this.retypeWsHandlerMessages ((this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (content)))))))))), true)), ws), true)), venueKey))))), venueKey)), false);
         // the copy retypes below read `isEqual(x, null)` on `object` names; the final pass rewrites them
         content = this.dropRedundantObjectBoxCasts (content);
@@ -4840,7 +4853,7 @@ class NewTranspiler {
     }
     // `getValue(<symbol entry of an OHLCV-dict local>, tf)` with string keys: the typed nested dictionary is read natively, each level null- and key-tested (getValue's null answers). ...
     h28C05OHLCVDictContent (content: string): string {
-        if (!content.includes ('OHLCV>>>') && !content.includes ('FromOHLCVDict(')) { return content; }
+        if (!content.includes ('OHLCV>>>') && !content.includes ('WatchOHLCVForSymbols(')) { return content; }
         const lines = content.split ('\n');
         const sigRe = /^(\s*)public async (virtual|override) Task<List<ccxt\.OHLCV>> \w+\(/;
         for (let i = 0; i < lines.length; i++) {
@@ -4852,7 +4865,7 @@ class NewTranspiler {
     }
     h28C05OHLCVDictReads (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
         const typed = this.qualifyTypedCoreType (OHLCV_DICT_TYPE);
-        const declRe = /^(\s*)(object|Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (ccxt\.BaseExchange\.FromOHLCVDict\((await this\.(\w+)\(.*\))\)|await this\.(\w+)\(.*\));$/;
+        const declRe = /^(\s*)(object|Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (await this\.(\w+)\(.*\));$/;
         // a key is admitted only when the body declares it `string` (local or parameter)
         const body = lines.slice (Math.max (0, bodyStart - 2), bodyEnd).filter ((l) => l !== null);
         const keyOf = (name: string): string | undefined => (body.some ((l) => new RegExp ('\\bstring\\?? ' + name + '\\b').test (l)) ? name : undefined);
@@ -4861,7 +4874,7 @@ class NewTranspiler {
             const decl = lines[j] === null ? null : declRe.exec (lines[j]);
             if (decl === null) { continue; }
             const boxed = decl[2] !== typed;
-            if (boxed !== (decl[5] !== undefined) || this.typedCoreType (this.pascalName (decl[6] ?? decl[7], true), predictionTier) !== OHLCV_DICT_TYPE) { continue; }
+            if (this.typedCoreType (this.pascalName (decl[5], true), predictionTier) !== OHLCV_DICT_TYPE) { continue; }
             const r = decl[3];
             const readRe = boxed
                 ? new RegExp ('getValue\\(getValue\\(' + r + ', (\\w+)\\), (\\w+)\\)', 'g')
@@ -4887,7 +4900,7 @@ class NewTranspiler {
                 edits.push ([ k, lastExpr ? unwrapReturn (out, lastExpr) : out ]);
             }
             if (sound && edits.length > 0) {
-                if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[5] + ';'; }
+                if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[4] + ';'; }
                 for (const [ k, out ] of edits) { lines[k] = out; }
                 continue;
             }
@@ -4911,7 +4924,7 @@ class NewTranspiler {
             const retM = retRe.exec (lines[subHits[0]]);
             const k2 = (retM !== null) ? keyOf (retM[2]) : undefined;
             if (retM === null || k2 === undefined) { continue; }
-            if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[5] + ';'; }
+            if (boxed) { lines[j] = decl[1] + typed + ' ' + r + ' = ' + decl[4] + ';'; }
             lines[rHits[0]] = `${subM[1]}Dictionary<string, List<ccxt.OHLCV>> ${sub} = (${r} != null && ${k1} != null && ${r}.ContainsKey(${k1}) && ${r}[${k1}] != null ? ${r}[${k1}] : new Dictionary<string, List<ccxt.OHLCV>>());`;
             lines[subHits[0]] = `${retM[1]}return (${sub} != null && ${k2} != null && ${sub}.ContainsKey(${k2}) && ${sub}[${k2}] != null ? ${sub}[${k2}] : new List<ccxt.OHLCV>());`;
         }
@@ -5564,11 +5577,16 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDynamic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(object method, PagedEndpoint<T> methodEndpoint, ')
             .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);\n                    object response = FromTyped(typedResponse);')
             .replace ('object forwardResponse = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);\n                    object forwardResponse = FromTyped(typedResponse);')
-            .replace ('public async virtual Task<object> safeDeterministicCall(object method, ', 'public async virtual Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
-            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries));')
-            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodEndpoint(symbol, since, limit, paramsMaxRetries));')
-            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDeterministic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
+            .replace ('public async virtual Task<object> safeDeterministicCall(object method, ', 'public async virtual Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
+            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, limit, paramsMaxRetries }));', 'return await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries);')
+            .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, limit, paramsMaxRetries }));', 'return await methodEndpoint(symbol, since, limit, paramsMaxRetries);')
+            .replace ('        return new List<object>() {};\n    }\n\n    public async virtual Task<IList<object>> fetchPaginatedCallDeterministic(object method, ', '        return new List<T>() {};\n    }\n\n    public async virtual Task<List<T>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
+            .replace ('Int64 current = this.milliseconds();\n        List<object> tasks = new List<object>() {};', 'Int64 current = this.milliseconds();\n        List<Task<List<T>>> tasks = new List<Task<List<T>>>() {};')
             .replace ('tasks.Add(this.safeDeterministicCall(method,', 'tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,')
+            .replace (
+                '        List<object> results = await promiseAll(tasks);\n        List<object> result = new List<object>() {};\n        for (int i = 0; i < (results?.Count ?? 0); i++)\n        {\n            result = this.arrayConcat(result, results[i]);\n        }\n        IList<object> uniqueResults = this.removeRepeatedElementsFromArray(result);',
+                '        List<T>[] results = await Task.WhenAll(tasks);\n        List<T> result = new List<T>() {};\n        for (int i = 0; i < (results?.Length ?? 0); i++)\n        {\n            if (results[i] != null)\n            {\n                result.AddRange(results[i]);\n            }\n        }\n        IList<T> uniqueResults = this.removeRepeatedElementsFromArray(result);'
+            )
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(\n        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,\n        AccountsEndpoint<T>? acctEp, ')
             .replace ('object response = null;\n                if ((method == "fetchAccounts"))', 'IList<object> response = null;\n                if ((method == "fetchAccounts"))')
             .replace (
@@ -5615,7 +5633,7 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
             .replace ('throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = getArrayLength(response);', 'throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = (response?.Count ?? 0);');
         return content;
     }
-    content = content.replace ('public async override Task<object> safeDeterministicCall(object method, ', 'public async override Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ');
+    content = content.replace ('public async override Task<object> safeDeterministicCall(object method, ', 'public async override Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ');
     content = content.replace (/this\.fetchWebEndpoint\("(\w+)",\s*"(\w+)"/g, 'this.fetchWebEndpoint("$1", this.$2');
     content = content.replace (/this\.fetchPaginatedCall(Dynamic|Incremental|Deterministic)\("(\w+)",/g, (_, kind, m) => 'this.fetchPaginatedCall' + kind + '("' + m + '", this.' + m[0].toUpperCase () + m.slice (1) + ',');
     content = content.replace (/this\.fetchPaginatedCallCursor\("(\w+)",/g, (_, m) => (m === 'fetchPositionsHistory' ? 'this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory,' : 'this.fetchPaginatedCallCursor("' + m + '", this.' + (m === 'getLeverageTiersPaginated' ? m : m[0].toUpperCase () + m.slice (1)) + ','));
@@ -8448,4 +8466,27 @@ export function tupleSlotDictLetChecks (): string[] {
     check ('unlisted helper keeps object', 'f (c, m: Str) { let t: Str = "SPOT"; let q: Dict = {}; if (c) { [ t, q ] = this.fooAndParams (m, q); } return this.extend (q, { "a": t }); }', 'object q = new Dictionary<string, object>()');
     check ('later write of another kind keeps object', 'f (c, m: Str) { let t: Str = "SPOT"; let q: Dict = {}; if (c) { [ t, q ] = this.getInstType (m, q); } q = (t as any); return this.extend (q, { "a": t }); }', 'object q = new Dictionary<string, object>()');
     return problems;
+}
+// ---- H131-C01: route safeDeterministicCall overrides through the typed endpoint delegates before typeCores
+function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
+    const marker = 'public async override Task<object> safeDeterministicCall(';
+    if (!content.includes (marker)) { return content; }
+    const lines = content.split ('\n');
+    for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].includes (marker)) { continue; }
+        const indent = lines[i].slice (0, lines[i].length - lines[i].trimStart ().length);
+        let end = -1;
+        for (let j = i + 1; j < lines.length; j++) {
+            if (lines[j] === indent + '}') { end = j; break; }
+        }
+        if (end === -1) { break; }
+        for (let j = i + 1; j < end; j++) {
+            lines[j] = lines[j]
+                .replace (/return await this\.[Ff]etchOHLCV\((.+)\);/, 'return await methodTimeframeEndpoint($1);')
+                .replace (/return await this\.[Ff]etch(?:FundingRateHistory|Trades)\((.+)\);/, 'return await methodEndpoint($1);')
+                .replace ('return new List<object>() {};', 'return new List<T>() {};');
+        }
+        break;
+    }
+    return lines.join ('\n');
 }
