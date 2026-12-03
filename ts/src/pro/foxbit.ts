@@ -562,9 +562,13 @@ export default class foxbit extends foxbitRest {
         const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
         const retries = this.safeInteger (bookOptions, 'emptySnapshotRetries', 3);
         const retryDelay = this.safeInteger (bookOptions, 'emptySnapshotRetryDelay', 1000);
+        let cap = retries;
+        if (cap < 1) {
+            cap = 1;
+        }
         let step = attempt;
-        if (step > retries) {
-            step = retries;
+        if (step > cap) {
+            step = cap;
         }
         const retryId = this.uuid ();
         subscription['retryId'] = retryId;
