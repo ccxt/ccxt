@@ -17995,3 +17995,445 @@ export function installCsharpPromiseAllTaskTypes (transpiler) {
         return undefined;
     };
 }
+
+// ---- H141-C01: concrete test-harness typing for C# generated tests ----
+const H141C01_TEST_PARAM_TYPES = {
+    'tcoCreateUnfillableOrder': { 4: 'double?', 5: 'double?', 6: 'double', 8: 'double?' },
+    'tcoCreateFillableOrder': { 4: 'double?', 5: 'double?', 6: 'double', 8: 'double?' },
+    'tcoGetMinimumAmountForLimitPrice': { 2: 'double?', 3: 'double?' },
+    'helperFetchOHLCVChecker': { 5: 'Int64?', 6: 'Int64?' },
+    'addPadding': { 1: 'int' },
+};
+const H141C01_TEST_RETURN_TYPES = {
+    'tcoMininumAmount': 'double?',
+    'tcoMininumCost': 'double?',
+    'tcoGetMinimumAmountForLimitPrice': 'double?',
+    'getTickerVolume': 'double?',
+};
+const H141C01_EXCHANGE_SCALAR_PROPS = {
+    'rateLimit': 'double',
+    'minFundingAddressLength': 'int',
+};
+const H141C01_NUMERIC_TYPES = [ 'int', 'Int64', 'Int64?', 'double', 'double?' ];
+const H141C01_COMPARISON_TOKENS = {
+    [ts.SyntaxKind.LessThanToken]: '<',
+    [ts.SyntaxKind.LessThanEqualsToken]: '<=',
+    [ts.SyntaxKind.GreaterThanToken]: '>',
+    [ts.SyntaxKind.GreaterThanEqualsToken]: '>=',
+};
+const H141C01_ARITH_TOKENS = {
+    [ts.SyntaxKind.PlusToken]: '+',
+    [ts.SyntaxKind.MinusToken]: '-',
+    [ts.SyntaxKind.AsteriskToken]: '*',
+    [ts.SyntaxKind.SlashToken]: '/',
+};
+function h141C01IsTestFile (csharp, node) {
+    if (csharp.csharpTypedCoreInMemoryReceiver === 'exchange') { return true; }
+    const file = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+    return file.includes ('ts/src/test/') || file.includes ('ts/src/pro/test/');
+}
+function h141C01ExchangeScalarPropCall (node) {
+    const u = stripParens (node);
+    if (u?.kind !== ts.SyntaxKind.CallExpression || (u.arguments?.length ?? 0) !== 2) { return undefined; }
+    const callee = u.expression;
+    const isProp = (callee?.kind === ts.SyntaxKind.Identifier && callee.text === 'exchangeProp')
+        || (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.name?.text === 'exchangeProp');
+    if (!isProp) { return undefined; }
+    const keyArg = stripParens (u.arguments[1]);
+    if (keyArg?.kind !== ts.SyntaxKind.StringLiteral) { return undefined; }
+    const prop = keyArg.text;
+    const type = H141C01_EXCHANGE_SCALAR_PROPS[prop];
+    return (type !== undefined) ? { recv: u.arguments[0], prop, type } : undefined;
+}
+function h141C01CallReturnType (csharp, node) {
+    const u = stripParens (node);
+    if (u?.kind !== ts.SyntaxKind.CallExpression) { return undefined; }
+    const propSpec = h141C01ExchangeScalarPropCall (u);
+    if (propSpec !== undefined) { return propSpec.type; }
+    const callee = u.expression;
+    if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.name?.kind === ts.SyntaxKind.Identifier) {
+        const m = callee.name.text;
+        const recv = stripParens (callee.expression);
+        if (recv?.kind === ts.SyntaxKind.Identifier && recv.text === 'Math' && (m === 'pow' || m === 'abs' || m === 'max' || m === 'min')) { return 'double'; }
+        if (recv?.kind === ts.SyntaxKind.Identifier && recv.text === 'exchange' && Object.prototype.hasOwnProperty.call (CSHARP_LOCAL_THIS_RETURN_TYPES, m)) {
+            return CSHARP_LOCAL_THIS_RETURN_TYPES[m];
+        }
+        if (recv?.kind === ts.SyntaxKind.ThisKeyword && Object.prototype.hasOwnProperty.call (H141C01_TEST_RETURN_TYPES, m)) {
+            return H141C01_TEST_RETURN_TYPES[m];
+        }
+    }
+    if (callee?.kind === ts.SyntaxKind.Identifier) {
+        if (Object.prototype.hasOwnProperty.call (H141C01_TEST_RETURN_TYPES, callee.text)) { return H141C01_TEST_RETURN_TYPES[callee.text]; }
+        if (callee.text === 'parseFloat' && h141C01ParseFloatStringCallArg (csharp, u) !== undefined) { return 'double?'; }
+    }
+    return undefined;
+}
+function h141C01ParseFloatStringCallArg (csharp, node) {
+    const u = stripParens (node);
+    if (u?.kind !== ts.SyntaxKind.CallExpression || u.expression?.kind !== ts.SyntaxKind.Identifier
+            || u.expression.text !== 'parseFloat' || (u.arguments?.length ?? 0) !== 1) { return undefined; }
+    let inner = stripParens (u.arguments[0]);
+    if (inner?.kind === ts.SyntaxKind.AsExpression && inner.type?.kind === ts.SyntaxKind.StringKeyword) {
+        inner = stripParens (inner.expression);
+    }
+    if (inner?.kind !== ts.SyntaxKind.CallExpression) { return undefined; }
+    const ret = h141C01CallReturnType (csharp, inner);
+    return (ret === 'string' || ret === 'string?') ? inner : undefined;
+}
+function h141C01JoinNumeric (a, b, op) {
+    if (!H141C01_NUMERIC_TYPES.includes (a) || !H141C01_NUMERIC_TYPES.includes (b)) { return undefined; }
+    const nullable = a.endsWith ('?') || b.endsWith ('?');
+    const ab = a.replace ('?', '');
+    const bb = b.replace ('?', '');
+    if (op === ts.SyntaxKind.SlashToken || ab === 'double' || bb === 'double') { return nullable ? 'double?' : 'double'; }
+    if (ab === 'Int64' || bb === 'Int64') { return nullable ? 'Int64?' : 'Int64'; }
+    return nullable ? 'Int64?' : 'int';
+}
+function h141C01TestParamType (param) {
+    const fn = param?.parent;
+    const name = fn?.name?.text;
+    if (name === undefined || !Object.prototype.hasOwnProperty.call (H141C01_TEST_PARAM_TYPES, name)) { return undefined; }
+    const idx = fn.parameters?.indexOf (param) ?? -1;
+    return (idx >= 0) ? H141C01_TEST_PARAM_TYPES[name][idx] : undefined;
+}
+function h141C01ForCounterDecl (csharp, decl) {
+    const list = decl?.parent;
+    const loop = list?.parent;
+    if (decl?.name?.kind !== ts.SyntaxKind.Identifier || list?.kind !== ts.SyntaxKind.VariableDeclarationList || list.declarations?.length !== 1
+            || loop?.kind !== ts.SyntaxKind.ForStatement || loop.initializer !== list || loop.incrementor === undefined) { return false; }
+    const init = stripParens (decl.initializer);
+    if (init?.kind !== ts.SyntaxKind.NumericLiteral || !/^\d{1,9}$/.test (init.text)) { return false; }
+    const step = loop.incrementor;
+    if (step.kind !== ts.SyntaxKind.PostfixUnaryExpression || step.operator !== ts.SyntaxKind.PlusPlusToken
+            || step.operand?.kind !== ts.SyntaxKind.Identifier || step.operand.text !== decl.name.text) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+    if (scope === undefined) { return false; }
+    for (const u of (indexScope (csharp, scope).identifiers.get (decl.name.text) ?? [])) {
+        if (u === decl.name || u === step.operand || isNotAUse (u) || useRefersToDeclaration (csharp, scope, decl, u) === false) { continue; }
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.BinaryExpression && p.left === u && ASSIGNMENT_OPERATORS.includes (p.operatorToken.kind)) { return false; }
+        if ((p?.kind === ts.SyntaxKind.PrefixUnaryExpression || p?.kind === ts.SyntaxKind.PostfixUnaryExpression) && p.operand === u && p.operator !== ts.SyntaxKind.ExclamationToken) { return false; }
+    }
+    return true;
+}
+function h141C01NullableInt64ArrayDecl (csharp, decl, seen) {
+    const init = stripParens (decl?.initializer);
+    if (init?.kind !== ts.SyntaxKind.ArrayLiteralExpression || (init.elements?.length ?? 0) < 2) { return false; }
+    let hasNull = false;
+    let hasInt = false;
+    for (const el of init.elements) {
+        const u = stripParens (el);
+        if (u?.kind === ts.SyntaxKind.NullKeyword || (u?.kind === ts.SyntaxKind.Identifier && u.text === 'undefined')) { hasNull = true; continue; }
+        const t = h141C01ExprType (csharp, u, seen);
+        if (t === 'int' || t === 'Int64') { hasInt = true; continue; }
+        return false;
+    }
+    if (!hasNull || !hasInt) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+    if (scope === undefined) { return false; }
+    for (const u of (indexScope (csharp, scope).identifiers.get (decl.name.text) ?? [])) {
+        if (u === decl.name || isNotAUse (u) || useRefersToDeclaration (csharp, scope, decl, u) === false) { continue; }
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.PropertyAccessExpression && p.expression === u && p.name?.text === 'length') { continue; }
+        if (p?.kind === ts.SyntaxKind.ElementAccessExpression && p.expression === u && !csharpWriteTarget (p)) { continue; }
+        return false;
+    }
+    return true;
+}
+function h141C01Int64ProductConstDecl (csharp, decl) {
+    if (decl?.name?.kind !== ts.SyntaxKind.Identifier || ((decl.parent?.flags & ts.NodeFlags.Const) === 0)) { return false; }
+    const init = stripParens (decl.initializer);
+    if (init?.kind !== ts.SyntaxKind.NumericLiteral || !/^\d{1,9}$/.test (init.text)) { return false; }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+    if (scope === undefined) { return false; }
+    let usedInMul = false;
+    for (const u of (indexScope (csharp, scope).identifiers.get (decl.name.text) ?? [])) {
+        if (u === decl.name || isNotAUse (u) || useRefersToDeclaration (csharp, scope, decl, u) === false) { continue; }
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.BinaryExpression && p.operatorToken.kind === ts.SyntaxKind.AsteriskToken) { usedInMul = true; }
+        if (p?.kind === ts.SyntaxKind.ElementAccessExpression && p.argumentExpression === u) { return false; }
+    }
+    return usedInMul;
+}
+function h141C01LocalType (csharp, decl, seen) {
+    if (decl?.kind !== ts.SyntaxKind.VariableDeclaration || decl.name?.kind !== ts.SyntaxKind.Identifier || decl.parent?.declarations?.length !== 1) { return undefined; }
+    if (seen.has (decl)) { return undefined; }
+    seen.add (decl);
+    try {
+        if (h141C01ForCounterDecl (csharp, decl)) { return 'int'; }
+        if (h141C01NullableInt64ArrayDecl (csharp, decl, seen)) { return 'List<Int64?>'; }
+        if (h141C01Int64ProductConstDecl (csharp, decl)) { return 'Int64'; }
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
+        if (scope === undefined) { return undefined; }
+        const init = stripParens (decl.initializer);
+        const isNullInit = (init === undefined) || (init.kind === ts.SyntaxKind.NullKeyword) || (init.kind === ts.SyntaxKind.Identifier && init.text === 'undefined');
+        let candidate = isNullInit ? undefined : h141C01ExprType (csharp, init, seen);
+        if (candidate !== undefined && !H141C01_NUMERIC_TYPES.includes (candidate) && candidate !== 'string?') { return undefined; }
+        const writes = [];
+        let usedInOrderedCmp = false;
+        for (const u of (indexScope (csharp, scope).identifiers.get (decl.name.text) ?? [])) {
+            if (u === decl.name || isNotAUse (u) || useRefersToDeclaration (csharp, scope, decl, u) === false) { continue; }
+            const p = u.parent;
+            if (p?.kind === ts.SyntaxKind.BinaryExpression && H141C01_COMPARISON_TOKENS[p.operatorToken.kind] !== undefined) { usedInOrderedCmp = true; }
+            if (p?.kind === ts.SyntaxKind.BinaryExpression && p.left === u && p.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+                writes.push (p.right);
+                continue;
+            }
+            if (p?.kind === ts.SyntaxKind.BinaryExpression && p.left === u && ASSIGNMENT_OPERATORS.includes (p.operatorToken.kind)) { return undefined; }
+            if ((p?.kind === ts.SyntaxKind.PrefixUnaryExpression || p?.kind === ts.SyntaxKind.PostfixUnaryExpression) && p.operand === u && p.operator !== ts.SyntaxKind.ExclamationToken) { return undefined; }
+            if (p?.kind === ts.SyntaxKind.TypeOfExpression) { return undefined; }
+        }
+        if (candidate === 'string?' && !usedInOrderedCmp) { return undefined; }
+        if (isNullInit) {
+            if (writes.length === 0) { return undefined; }
+            const allDouble = writes.every ((w) => {
+                const wt = h141C01ExprType (csharp, w, seen);
+                return wt === 'double' || wt === 'double?';
+            });
+            return allDouble ? 'double?' : undefined;
+        }
+        if (candidate === undefined) { return undefined; }
+        if (writes.length === 0) { return candidate; }
+        // promote non-nullable numeric local if any later write is nullable or double?
+        let target = candidate;
+        for (const w of writes) {
+            const wu = stripParens (w);
+            if (wu?.kind === ts.SyntaxKind.NullKeyword || (wu?.kind === ts.SyntaxKind.Identifier && wu.text === 'undefined')) {
+                if (H141C01_NUMERIC_TYPES.includes (target) && !target.endsWith ('?')) { target = (target === 'int') ? 'Int64?' : target + '?'; }
+                continue;
+            }
+            const wt = h141C01ExprType (csharp, w, seen);
+            if (wt === undefined) {
+                // self-referencing write like `finalAmount = finalAmount * 1.1` or `finalAmount = Math.max(finalAmount, ...)`
+                if (H141C01_NUMERIC_TYPES.includes (target) && h141C01SelfNumericWriteOk (csharp, decl, target, w, seen)) { continue; }
+                return undefined;
+            }
+            if (wt === target) { continue; }
+            if (H141C01_NUMERIC_TYPES.includes (target) && H141C01_NUMERIC_TYPES.includes (wt)) {
+                target = h141C01JoinNumeric (target, wt, ts.SyntaxKind.PlusToken);
+                continue;
+            }
+            return undefined;
+        }
+        return target;
+    } finally {
+        seen.delete (decl);
+    }
+}
+function h141C01SelfNumericWriteOk (csharp, decl, selfType, expr, seen) {
+    const u = stripParens (expr);
+    if (u === undefined) { return false; }
+    if (u.kind === ts.SyntaxKind.Identifier && u.text === decl.name.text) { return true; }
+    if (u.kind === ts.SyntaxKind.NumericLiteral) { return true; }
+    if (u.kind === ts.SyntaxKind.CallExpression) {
+        const callee = u.expression;
+        if (callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression?.kind === ts.SyntaxKind.Identifier
+                && callee.expression.text === 'Math' && (callee.name?.text === 'max' || callee.name?.text === 'min') && u.arguments?.length === 2) {
+            return u.arguments.every ((a) => h141C01SelfNumericWriteOk (csharp, decl, selfType, a, seen));
+        }
+        if (h141C01CallReturnType (csharp, u) !== undefined) { return H141C01_NUMERIC_TYPES.includes (h141C01CallReturnType (csharp, u)); }
+    }
+    if (u.kind === ts.SyntaxKind.BinaryExpression && H141C01_ARITH_TOKENS[u.operatorToken.kind] !== undefined) {
+        return h141C01SelfNumericWriteOk (csharp, decl, selfType, u.left, seen) && h141C01SelfNumericWriteOk (csharp, decl, selfType, u.right, seen);
+    }
+    const t = h141C01ExprType (csharp, u, seen);
+    return t !== undefined && H141C01_NUMERIC_TYPES.includes (t);
+}
+function h141C01ExprType (csharp, node, seen = new Set ()) {
+    const u = stripParens (node);
+    if (u === undefined) { return undefined; }
+    switch (u.kind) {
+    case ts.SyntaxKind.NumericLiteral: {
+        const k = integerOperandKind (u.text, false) ?? numericLiteralType (u.text);
+        return (k === 'long') ? 'Int64' : k;
+    }
+    case ts.SyntaxKind.PrefixUnaryExpression:
+        if (u.operator === ts.SyntaxKind.MinusToken && u.operand?.kind === ts.SyntaxKind.NumericLiteral) {
+            const k = integerOperandKind (u.operand.text, true) ?? numericLiteralType (u.operand.text);
+            return (k === 'long') ? 'Int64' : k;
+        }
+        return undefined;
+    case ts.SyntaxKind.AsExpression:
+        if (u.type?.kind === ts.SyntaxKind.StringKeyword) { return 'string'; }
+        if (u.type?.kind === ts.SyntaxKind.AnyKeyword) { return undefined; }
+        return h141C01ExprType (csharp, u.expression, seen);
+    case ts.SyntaxKind.PropertyAccessExpression:
+        return (u.name?.text === 'length') ? 'int' : undefined;
+    case ts.SyntaxKind.CallExpression:
+        return h141C01CallReturnType (csharp, u);
+    case ts.SyntaxKind.ElementAccessExpression: {
+        if (u.expression?.kind === ts.SyntaxKind.Identifier) {
+            const ref = resolveReference (csharp, u.expression);
+            if (ref?.kind === ts.SyntaxKind.VariableDeclaration && h141C01LocalType (csharp, ref, seen) === 'List<Int64?>') { return 'Int64?'; }
+        }
+        return undefined;
+    }
+    case ts.SyntaxKind.ConditionalExpression: {
+        const t1 = h141C01ExprType (csharp, u.whenTrue, seen);
+        const t2 = h141C01ExprType (csharp, u.whenFalse, seen);
+        return (t1 !== undefined && t2 !== undefined) ? h141C01JoinNumeric (t1, t2, ts.SyntaxKind.PlusToken) : undefined;
+    }
+    case ts.SyntaxKind.BinaryExpression: {
+        const op = u.operatorToken.kind;
+        if (H141C01_ARITH_TOKENS[op] === undefined) { return undefined; }
+        const lt = h141C01ExprType (csharp, u.left, seen);
+        const rt = h141C01ExprType (csharp, u.right, seen);
+        if (lt === undefined || rt === undefined) { return undefined; }
+        if (op === ts.SyntaxKind.PlusToken && u.left?.kind === ts.SyntaxKind.NumericLiteral && u.right?.kind === ts.SyntaxKind.NumericLiteral) { return 'Int64'; }
+        return h141C01JoinNumeric (lt, rt, op);
+    }
+    case ts.SyntaxKind.Identifier: {
+        const ref = resolveReference (csharp, u);
+        if (ref?.kind === ts.SyntaxKind.Parameter) { return h141C01TestParamType (ref); }
+        if (ref?.kind === ts.SyntaxKind.VariableDeclaration) {
+            const own = h141C01LocalType (csharp, ref, seen);
+            if (own !== undefined) { return own; }
+            const fallback = referenceDeclaredType (csharp, ref);
+            return (fallback !== undefined && (H141C01_NUMERIC_TYPES.includes (fallback) || fallback === 'string' || fallback === 'string?')) ? fallback : undefined;
+        }
+        return undefined;
+    }
+    }
+    return undefined;
+}
+export function installH141C01TestTyping (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h141C01TestTypingPatched) { return; }
+    csharp._h141C01TestTypingPatched = true;
+    const upstreamParamType = csharp.printParameterType.bind (csharp);
+    csharp.printParameterType = (node) => {
+        if (h141C01IsTestFile (csharp, node)) {
+            const t = h141C01TestParamType (node);
+            if (t !== undefined) { return t; }
+        }
+        return upstreamParamType (node);
+    };
+    const upstreamFuncType = csharp.printFunctionType.bind (csharp);
+    csharp.printFunctionType = (node, ...rest) => {
+        const own = upstreamFuncType (node, ...rest);
+        if (h141C01IsTestFile (csharp, node) && own === 'object') {
+            const name = node?.name?.text;
+            if (name !== undefined && Object.prototype.hasOwnProperty.call (H141C01_TEST_RETURN_TYPES, name)) {
+                return H141C01_TEST_RETURN_TYPES[name];
+            }
+        }
+        return own;
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
+        if (decl !== undefined && h141C01IsTestFile (csharp, decl)) {
+            if (h141C01NullableInt64ArrayDecl (csharp, decl, new Set ())) {
+                const iden = csharp.getIden (identation);
+                const name = csharp.printNode (decl.name, 0);
+                const elems = decl.initializer.elements.map ((e) => csharp.printNode (e, 0).trim ()).join (', ');
+                const out = `${iden}List<Int64?> ${name} = new List<Int64?>() {${elems}}`;
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+            if (h141C01Int64ProductConstDecl (csharp, decl)) {
+                const iden = csharp.getIden (identation);
+                const name = csharp.printNode (decl.name, 0);
+                const val = csharp.printNode (decl.initializer, identation).trimStart ();
+                const out = `${iden}Int64 ${name} = ${val}`;
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+        }
+        const printed = upstreamDecl (node, identation);
+        if (decl !== undefined && typeof printed === 'string' && /^\s*object\s+\w+\s*=/.test (printed) && h141C01IsTestFile (csharp, decl)) {
+            const t = h141C01LocalType (csharp, decl, new Set ());
+            if (t !== undefined && t !== 'List<Int64?>') {
+                const out = printed.replace (/^(\s*)object\b/, '$1' + t);
+                recordDeclaredLocalLine (csharp, node, out);
+                return out;
+            }
+        }
+        return printed;
+    };
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        if (h141C01IsTestFile (csharp, node)) {
+            const propSpec = h141C01ExchangeScalarPropCall (node);
+            if (propSpec !== undefined) { return `${csharp.printNode (propSpec.recv, 0).trim ()}.${propSpec.prop}`; }
+            const pfArg = h141C01ParseFloatStringCallArg (csharp, node);
+            if (pfArg !== undefined) {
+                const file = node.getSourceFile?.();
+                const next = (file !== undefined) ? (csharp.csharpParseFloatCounters.get (file) ?? 0) : 0;
+                if (file !== undefined) { csharp.csharpParseFloatCounters.set (file, next + 1); }
+                return `(double.TryParse(${csharp.printNode (pfArg, 0).trim ()}, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double __parsedFloat${next}) ? (double?)__parsedFloat${next} : null)`;
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    const upstreamMinMax = csharp.csharpNativeMathMinMax.bind (csharp);
+    csharp.csharpNativeMathMinMax = (node, name, parsedArg1, parsedArg2) => {
+        const native = upstreamMinMax (node, name, parsedArg1, parsedArg2);
+        if (native !== undefined || !h141C01IsTestFile (csharp, node) || node?.arguments?.length !== 2) { return native; }
+        const t1 = h141C01ExprType (csharp, node.arguments[0]);
+        const t2 = h141C01ExprType (csharp, node.arguments[1]);
+        if (t1 === undefined || t2 === undefined || !H141C01_NUMERIC_TYPES.includes (t1) || !H141C01_NUMERIC_TYPES.includes (t2)) { return native; }
+        const unwrap = (arg, t, text) => {
+            if (!t.endsWith ('?')) { return text; }
+            const inner = stripParens (arg);
+            if (inner?.kind === ts.SyntaxKind.Identifier && typeof csharp.csharpNullGuardAdmitsRead === 'function' && csharp.csharpNullGuardAdmitsRead (node, inner)) {
+                return `${text}.Value`;
+            }
+            return `${text}.GetValueOrDefault()`;
+        };
+        return `Math.${name}(${unwrap (node.arguments[0], t1, parsedArg1)}, ${unwrap (node.arguments[1], t2, parsedArg2)})`;
+    };
+    const H141C01_HELPER_RE = /^(?:isLessThan|isGreaterThan|isLessThanOrEqual|isGreaterThanOrEqual|subtract|multiply|divide|add)\(/;
+    const upstreamBinary = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
+    csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
+        const printed = upstreamBinary (node, identation);
+        if (typeof printed !== 'string' || !H141C01_HELPER_RE.test (printed.trim ()) || node?.kind !== ts.SyntaxKind.BinaryExpression || !h141C01IsTestFile (csharp, node)) {
+            return printed;
+        }
+        const op = node.operatorToken.kind;
+        const cmp = H141C01_COMPARISON_TOKENS[op];
+        if (cmp !== undefined) {
+            const lt = h141C01ExprType (csharp, node.left);
+            const rt = h141C01ExprType (csharp, node.right);
+            if ((lt === 'string' || lt === 'string?') && (rt === 'string' || rt === 'string?')) {
+                return `(string.CompareOrdinal(${csharp.printNode (node.left, 0).trim ()}, ${csharp.printNode (node.right, 0).trim ()}) ${cmp} 0)`;
+            }
+            if (lt !== undefined && rt !== undefined && H141C01_NUMERIC_TYPES.includes (lt) && H141C01_NUMERIC_TYPES.includes (rt)) {
+                return `(${csharp.printNode (node.left, 0).trim ()} ${cmp} ${csharp.printNode (node.right, 0).trim ()})`;
+            }
+        }
+        const arith = H141C01_ARITH_TOKENS[op];
+        if (arith !== undefined) {
+            const lt = h141C01ExprType (csharp, node.left);
+            const rt = h141C01ExprType (csharp, node.right);
+            if (lt !== undefined && rt !== undefined && H141C01_NUMERIC_TYPES.includes (lt) && H141C01_NUMERIC_TYPES.includes (rt)) {
+                if (op === ts.SyntaxKind.PlusToken) {
+                    const lu = stripParens (node.left);
+                    const ru = stripParens (node.right);
+                    if (lu?.kind === ts.SyntaxKind.NumericLiteral && ru?.kind === ts.SyntaxKind.NumericLiteral && /^\d+$/.test (lu.text) && /^\d+$/.test (ru.text)) {
+                        return `(${lu.text}L + ${ru.text}L)`;
+                    }
+                    if (lt === 'int' && rt === 'int') { return printed; }
+                    return `(${csharp.printNode (node.left, 0).trim ()} + ${csharp.printNode (node.right, 0).trim ()})`;
+                }
+                if (op === ts.SyntaxKind.MinusToken) {
+                    return `(${csharp.printNode (node.left, 0).trim ()} - ${csharp.printNode (node.right, 0).trim ()})`;
+                }
+                if (op === ts.SyntaxKind.AsteriskToken) {
+                    const lText = csharp.printNode (node.left, 0).trim ();
+                    const rText = csharp.printNode (node.right, 0).trim ();
+                    if (!(lt === 'int' && rt === 'int') || /\dL\)*$/.test (lText) || /\dL\)*$/.test (rText)) {
+                        return `(${lText} * ${rText})`;
+                    }
+                }
+                if (op === ts.SyntaxKind.SlashToken) {
+                    const lb = lt.replace ('?', '');
+                    const rb = rt.replace ('?', '');
+                    const cast = (lb !== 'double' && rb !== 'double') ? (lt.endsWith ('?') ? '(double?)' : '(double)') : '';
+                    return `(${cast}${csharp.printNode (node.left, 0).trim ()} / ${csharp.printNode (node.right, 0).trim ()})`;
+                }
+            }
+        }
+        return printed;
+    };
+}

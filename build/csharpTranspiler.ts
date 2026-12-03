@@ -2580,20 +2580,6 @@ class NewTranspiler {
         }
         return out + content.slice (last);
     }
-    // synchronous parse*/safe* calls in tests may return a unified struct; the test bodies index the result as a dictionary, so project it through the harness-only toDict seam
-    detypeStructReturningCalls (content: string): string {
-        const callRe = /exchange\.(?:safe|parse)(?:Ticker|Trade|Order|OrderBook|Balance|Market|Currency)\(/g;
-        let out = '';
-        let last = 0;
-        let match = callRe.exec (content);
-        while (match !== null) {
-            const open = match.index + match[0].length - 1;
-            const close = csharpMatchingClose (content, open, '(', ')', '"');
-            if (close !== -1) { out += content.slice (last, match.index) + 'toDict(' + content.slice (match.index, close + 1) + ')'; last = close + 1; callRe.lastIndex = last; }
-            match = callRe.exec (content);
-        }
-        return out + content.slice (last);
-    }
     // right hand side whose C# static type is exactly the shadow's type
     coreArgShadowRhsIsTyped (rhs: string, targetType: string): boolean {
         if (targetType === 'string') { if (/^"(?:[^"\\]|\\.)*"$/.test (rhs) || /^this\.(?:safeString|symbol)\s*\(/.test (rhs)) return true; }
@@ -4751,7 +4737,6 @@ class NewTranspiler {
                 // Match stored variables
                 [/\bstored\.hashmap/g, '((stored as ArrayCache).hashmap)'],
             ]).trim ()
-            content = this.detypeStructReturningCalls (content);
             const contentLines = content.split ('\n');
             const contentIdented = contentLines.map ((line: string) => '        ' + line).join ('\n');
             const file = [ 'using ccxt;', 'using ccxt.pro;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
@@ -4838,7 +4823,6 @@ class NewTranspiler {
                 // must run last: it matches the PascalCase names the printer produced
                 contentIndentend = this.detypeWsTypedCoreCalls (contentIndentend);
             }
-            contentIndentend = this.detypeStructReturningCalls (contentIndentend);
             const namespace = isWs ? 'using ccxt;\nusing ccxt.pro;' : 'using ccxt;';
             const fileHeaders = [ namespace, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), '', 'public partial class testMainClass : BaseTest', '{', ]
             let csharp: string;
@@ -4850,7 +4834,7 @@ class NewTranspiler {
                 contentIndentend = this.regexAll (contentIndentend, [
                     [ /public void/g, 'public static void' ], // make tests static
                     [ /async public Task/g, 'async static public Task' ], // make tests static
-                    [ /public object /g, 'public static object ' ],
+                    [ /public (object|double\?) /g, 'public static $1 ' ],
                 ])
                 csharp = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
             }

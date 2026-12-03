@@ -4,8 +4,6 @@ namespace Tests;
 
 using ccxt;
 
-using dict = System.Collections.Generic.Dictionary<string, object>;
-
 public class Helper
 {
     public static void Green(string message)
@@ -81,8 +79,6 @@ public partial class BaseTest
     // bridges to make auxiliary methods available in tests
     //
 
-    public string decimalToPrecision(object a, object b, object c = null, object d = null, object e = null) => Exchange.DecimalToPrecision(a, b, c, d, e);
-    public virtual string numberToString(object number) => Exchange.NumberToString(number);
     public static object getValue(object a, object b) => testGetValue((a is ValueType || (a is System.Collections.IList && !(a is IList<object>))) ? toComparable(a) : a, b);
 
     private static object testGetValue(object value2, object key)
@@ -127,7 +123,6 @@ public partial class BaseTest
     // struct-aware compare seam (test harness only): a unified struct (Ticker, Order, ...) or a
     // collection of them becomes the plain dict/list the fixtures hold; anything else passes through
     public static object toComparable(object a) => testMainClass.detypeForComparison(a);
-    public static dict toDict(object a) => (dict)testMainClass.detypeForComparison(a);
 
     public static bool inOp(object obj, object key)
     {
@@ -178,38 +173,6 @@ public partial class BaseTest
         if (a is int || a is uint) return System.Convert.ToInt64(a);
         return a;
     }
-    public static bool isGreaterThan(object a, object b)
-    {
-        if (a != null && b == null) return true;
-        if (a == null || b == null) return false;
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a.GetType() == typeof(Int64) && b.GetType() == typeof(Int64)) return Convert.ToInt64(a) > Convert.ToInt64(b);
-        if (a.GetType() == typeof(int) && b.GetType() == typeof(int)) return (int)a > (int)b;
-        if (a.GetType() == typeof(double) || b.GetType() == typeof(double)) return Convert.ToDouble(a) > Convert.ToDouble(b);
-        if (a.GetType() == typeof(string)) return ((string)a).CompareTo((string)b) > 0;
-        return false;
-    }
-    public static bool isLessThan(object a, object b) => !isGreaterThan(a, b) && !isEqual(a, b);
-    public static bool isGreaterThanOrEqual(object a, object b) => isGreaterThan(a, b) || isEqual(a, b);
-    public static bool isLessThanOrEqual(object a, object b) => isLessThan(a, b) || isEqual(a, b);
-    public static object postFixIncrement(ref object a)
-    {
-        if (a is Int64) { a = (Int64)a + 1; }
-        else if (a is int) { a = (int)a + 1; }
-        else if (a is double) { a = (double)a + 1; }
-        else if (a is string) { a = (string)a + 1; }
-        else { return null; }
-        return a;
-    }
-    public static int postFixIncrement(ref int a) { a = a + 1; return a; }
-    public static Int64 postFixIncrement(ref Int64 a) { a = a + 1; return a; }
-    public static double postFixIncrement(ref double a) { a = a + 1; return a; }
-    public static object mathMax(object a, object b)
-    {
-        if (a == null || b == null) return null;
-        return Convert.ToDouble(a) > Convert.ToDouble(b) ? a : b;
-    }
     public static object add(object a, object b)
     {
         a = normalizeIntIfNeeded(a);
@@ -242,41 +205,6 @@ public partial class BaseTest
         return false;
     }
 
-    public static object multiply(object a, object b)
-    {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a == null || b == null) { return null; }
-        if (a is Int64 && b is Int64) { return (Int64)a * (Int64)b; }
-        var res = System.Convert.ToDouble(a) * System.Convert.ToDouble(b);
-        return IsInteger(res) ? (object)System.Convert.ToInt64(res) : res;
-    }
-    public static Int64 multiply(Int64 a, Int64 b) => a * b;
-    public static Int64? multiply(Int64? a, Int64? b) => a * b;
-    public static object subtract(object a, object b)
-    {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a.GetType() == typeof(Int64)) { return (Int64)a - (Int64)b; }
-        if (a.GetType() == typeof(int)) { return (int)a - (int)b; }
-        if (a.GetType() == typeof(double)) { return (double)a - System.Convert.ToDouble(b); }
-        return null;
-    }
-    public static int subtract(int a, int b) => a - b;
-    public static Int64 subtract(Int64 a, Int64 b) => a - b;
-    public static double subtract(double a, double b) => a - b;
-    public static object divide(object a, object b)
-    {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a == null || b == null) { return null; }
-        if (a.GetType() == typeof(Int64) && b.GetType() == typeof(Int64)) { return (double)(Int64)a / (Int64)b; }
-        if (a.GetType() == typeof(double) && b.GetType() == typeof(double)) { return (double)a / (double)b; }
-        return System.Convert.ToDouble(a) / System.Convert.ToDouble(b);
-    }
-    public static double divide(Int64 a, Int64 b) => (double)a / b;
-    public static double divide(double a, double b) => a / b;
-    public static double? divide(Int64? a, Int64? b) => (double?)a / b;
     private static bool isNumber(object number)
     {
         return Double.TryParse(number.ToString(), out _);
@@ -385,23 +313,8 @@ public partial class BaseTest
     public static object crc32(object str, object signed2 = null) => Exchange.Crc32(str, signed2);
     public static string sha1() => "sha1";
     public static string sha256() => "sha256";
-    public static string sha384() => "sha384";
-    public static string sha512() => "sha512";
     public static string md5() => "md5";
-    public static string ed25519() => "ed25519";
-    public static string keccak() => "keccak";
     public static string secp256k1() => "secp256k1";
-    public static object parseFloat(object a)
-    {
-        try
-        {
-            return Convert.ToDouble(a, System.Globalization.CultureInfo.InvariantCulture.NumberFormat);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
     public bool equals(object a, object b)
     {
         a = toComparable(a);
