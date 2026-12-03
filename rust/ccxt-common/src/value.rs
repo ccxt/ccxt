@@ -329,6 +329,14 @@ impl Value {
     pub fn on_pong(&self, _args: &[Value]) -> Value {
         crate::pro::ws_client::value_on_pong(self)
     }
+    /// `client.lastPong = ts` — records the latest pong timestamp on the live WS client.
+    pub fn set_last_pong(&self, ts: impl ScalarArg) {
+        crate::pro::ws_client::value_set_last_pong(self, ts);
+    }
+    /// `client.keepAlive = ms` — sets the keep-alive interval on the live WS client.
+    pub fn set_keep_alive(&self, ms: impl ScalarArg) {
+        crate::pro::ws_client::value_set_keep_alive(self, ms);
+    }
     /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
     /// `Exchange` so the *transpiled* conversion methods can run against it.
     /// The afterConstruct test transpiles its call sites with `exchange:
@@ -1063,26 +1071,6 @@ pub fn get_list_value(a: &[Value], key: &Value) -> Value {
     }
 }
 
-/// Set a key/index in a map or array value.
-pub fn set_value(obj: &mut Value, key: &Value, val: Value) {
-    match (obj, key) {
-        (Value::Dict(m), Value::Str(k)) => {
-            if try_book_meta_write(m, k, &val) { return; }
-            // Persist to the live client AND keep the local snapshot coherent so
-            // code that reads back what it just wrote (upbit builds its subscribe
-            // frame from the keys of a `client.subscriptions` entry) sees the new entry.
-            try_ws_subs_write(m, k, &val);
-            try_ws_sub_field_write(m, k, &val);
-            Arc::make_mut(m).insert(k.to_string(), val);
-        }
-        (Value::Arr(a), Value::Int(i)) => {
-            let idx = *i as usize;
-            let a = Arc::make_mut(a);
-            if idx < a.len() { a[idx] = val; }
-        }
-        _ => {}
-    }
-}
 
 // ── safeXxx helpers (mirrors Exchange.ts safe helpers) ─────────────────────
 
@@ -2739,7 +2727,12 @@ mod self_write_read_parity_tests {
     // ral-wf: the native read of a literal map at a proven-string key (`m.get(k).cloned()`) against the runtime read.
     use super::*;
     use super::get_value_boxed as boxed_read;
-    use super::set_value as boxed_write;
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        if let (Value::Dict(m), Value::Str(k)) = (obj, key) {
+            Arc::make_mut(m).insert(k.to_string(), val);
+        }
+    }
 
     fn literal() -> HashMap<String, Value> {
         let mut m = HashMap::new();
@@ -2773,11 +2766,10 @@ mod self_write_read_parity_tests {
     }
 
     // ral-xf: `let e = m.get(k..)..; <push on e>; if let Some(__k) = k.as_str() { m.insert(__k.to_string(), e) }` (the
-    // write-back of a typed literal map) against the runtime read + `set_value` write-back, for a present list, a missing
+    // write-back of a typed literal map) against boxed read + insert write-back, for a present list, a missing
     // key, a wrong-kind value and Null / Int keys.
     #[test]
-    fn typed_write_back_matches_runtime_set_value() {
-        use crate::value::set_value as boxed_write_back;
+    fn typed_write_back_matches_dict_insert() {
         let keys = [Value::Str("BTC".into()), Value::Str("ETH".into()), Value::Str("n".into()), Value::Null, Value::Int(1)];
         for k in keys {
             let mut typed = literal();
@@ -2789,7 +2781,7 @@ mod self_write_read_parity_tests {
             if let Some(__k) = k.as_str() { typed.insert(__k.to_string(), e); }
             let mut b = boxed_read(&boxed, &k);
             if let Value::Arr(__a) = &mut b { Arc::make_mut(__a).push(Value::Int(2)); }
-            boxed_write_back(&mut boxed, &k, b);
+            boxed_write(&mut boxed, &k, b);
             assert_eq!(Value::Dict(Arc::new(typed)), boxed);
         }
     }
@@ -2821,7 +2813,18 @@ mod typed_counter_write_back_tests {
     // ral-zf: an `i64` loop counter keys the bind and the ccxt write-back as `&Value::Int(i)`; the `Value` counter held
     // that same `Int`. Same helpers, same key: identical for in-range, out-of-range and negative indexes.
     use super::*;
-    use super::set_value as boxed_write;
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        match (obj, key) {
+            (Value::Dict(m), Value::Str(k)) => { Arc::make_mut(m).insert(k.to_string(), val); }
+            (Value::Arr(a), Value::Int(i)) => {
+                let idx = *i as usize;
+                let a = Arc::make_mut(a);
+                if idx < a.len() { a[idx] = val; }
+            }
+            _ => {}
+        }
+    }
 
     fn rows() -> Value {
         let mut m = HashMap::new();
@@ -2832,7 +2835,7 @@ mod typed_counter_write_back_tests {
     fn tag(rows: &mut Value, key: &Value) {
         let mut entry = get_value_boxed(rows, key);
         boxed_write(&mut entry, &Value::Str("page".into()), Value::Int(1));
-        set_value(rows, key, entry);
+        boxed_write(rows, key, entry);
     }
 
     #[test]
@@ -2855,7 +2858,12 @@ mod nested_slot_insert_tests {
     // `add_element_to_object(get_value_mut(&mut p, "params"), "k", v)`. Same map for a missing inner key, a `Null`
     // inner, a wrong-kind inner and a map inner.
     use super::*;
-    use super::set_value as boxed_write;
+
+    fn boxed_write(obj: &mut Value, key: &Value, val: Value) {
+        if let (Value::Dict(m), Value::Str(k)) = (obj, key) {
+            Arc::make_mut(m).insert(k.to_string(), val);
+        }
+    }
 
     fn boxed_hop<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
         match (obj, key) {

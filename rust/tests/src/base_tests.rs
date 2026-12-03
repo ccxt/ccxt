@@ -2,7 +2,7 @@
 // safeXxx, JSON round-trip) without needing any transpiled exchanges.
 
 use ccxt::value::{
-    Value, set_value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
+    Value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
 };
 use crate::test_helpers::get_value;
 use ccxt::precise::Precise;
@@ -22,7 +22,7 @@ pub fn run(ws: bool) -> Result<(), String> {
     test_precise_to_precision()?;
     test_value_basics()?;
     test_safe_helpers()?;
-    test_get_set_value()?;
+    test_get_insert_value()?;
     test_deep_extend()?;
     test_json_roundtrip()?;
     Ok(())
@@ -99,7 +99,7 @@ fn test_safe_helpers() -> Result<(), String> {
     Ok(())
 }
 
-fn test_get_set_value() -> Result<(), String> {
+fn test_get_insert_value() -> Result<(), String> {
     let mut m: HashMap<String, Value> = HashMap::new();
     m.insert("a".to_string(), Value::Int(1));
     let mut v = Value::Map(m);
@@ -107,9 +107,11 @@ fn test_get_set_value() -> Result<(), String> {
     let got = get_value(&v, &Value::str("a"));
     assert_true!(got == Value::Int(1), "get_value map hit");
 
-    set_value(&mut v, &Value::str("b"), Value::Int(2));
+    if let Value::Dict(d) = &mut v {
+        std::sync::Arc::make_mut(d).insert("b".to_string(), Value::Int(2));
+    }
     let got_b = get_value(&v, &Value::str("b"));
-    assert_true!(got_b == Value::Int(2), "set_value map insert");
+    assert_true!(got_b == Value::Int(2), "dict map insert");
 
     let arr = Value::Array(vec![Value::Int(10), Value::Int(20), Value::Int(30)]);
     let got_idx = get_value(&arr, &Value::Int(1));

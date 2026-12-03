@@ -82,6 +82,7 @@ struct ClientCore {
     connected: bool,
     closed: bool,
     last_pong_ms: i64,
+    keep_alive_ms: Option<i64>,
     /// Static-WS-test mock transport. When `mock` is set, `send_text` records the
     /// (JSON-parsed) outgoing frame into `mock_sent` instead of relying on a
     /// socket, and no real connection is ever opened. `ws_test_completed` is the
@@ -591,6 +592,14 @@ impl ClientState {
         self.with(|c| c.last_pong_ms = now_ms());
     }
 
+    pub fn set_last_pong(&self, ts_ms: i64) {
+        self.with(move |c| c.last_pong_ms = ts_ms);
+    }
+
+    pub fn set_keep_alive(&self, ms: i64) {
+        self.with(move |c| c.keep_alive_ms = Some(ms));
+    }
+
     /// Drop resolved/rejected/subscription/future state,
     /// e.g. after a reconnect so stale hashes don't resolve new waiters.
     /// Internal wipe only — the transpiled `client.reset(error)` goes through
@@ -1038,6 +1047,7 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             connected: false,
             closed: false,
             last_pong_ms: now_ms(),
+            keep_alive_ms: None,
             mock: false,
             mock_sent: Vec::new(),
             ws_test_completed: false,
@@ -1191,6 +1201,8 @@ impl ClientHandle {
     pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
     pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
     pub fn on_pong(&self) -> Value { value_on_pong(&self.value) }
+    pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) { value_set_last_pong(&self.value, ts); }
+    pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) { value_set_keep_alive(&self.value, ms); }
     pub fn as_map(&self) -> Option<&indexmap::IndexMap<String, Value>> {
         self.value.as_map()
     }
@@ -1587,6 +1599,34 @@ pub fn value_on_pong(client: &Value) -> Value {
     Value::Null
 }
 
+fn scalar_as_i64(arg: impl crate::value::ScalarArg) -> Option<i64> {
+    match arg.scalar() {
+        crate::value::ScalarRef::Num(Value::Int(n)) => Some(n),
+        crate::value::ScalarRef::Num(Value::Float(f)) if f.is_finite() => Some(f as i64),
+        crate::value::ScalarRef::Str(s) => s.parse::<i64>().ok()
+            .or_else(|| s.parse::<f64>().ok().filter(|f| f.is_finite()).map(|f| f as i64)),
+        _ => None,
+    }
+}
+
+/// `client.lastPong = ts` routed by URL.
+pub fn value_set_last_pong(client: &Value, ts: impl crate::value::ScalarArg) {
+    if let (Some(url), Some(ms)) = (url_of(client), scalar_as_i64(ts)) {
+        if let Some(c) = get_client(&url) {
+            c.set_last_pong(ms);
+        }
+    }
+}
+
+/// `client.keepAlive = ms` routed by URL.
+pub fn value_set_keep_alive(client: &Value, ms: impl crate::value::ScalarArg) {
+    if let (Some(url), Some(ka)) = (url_of(client), scalar_as_i64(ms)) {
+        if let Some(c) = get_client(&url) {
+            c.set_keep_alive(ka);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1685,6 +1725,26 @@ mod tests {
         assert_eq!(client.take_settled(&["pending2".to_string()]), None);
         assert!(!client.has_pending_futures());
 
+        drop_client(url);
+    }
+
+    #[test]
+    fn set_last_pong_and_keep_alive_update_live_client() {
+        let url = "ws://last-pong-keep-alive.test";
+        mock_setup(url);
+        let client = get_client(url).expect("mock client");
+        let val = client_value(url);
+        val.set_last_pong(1_700_000_123_i64);
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_123_i64);
+        let handle = ClientHandle::from_value(&val);
+        handle.set_last_pong(&Value::Str("1700000456".into()));
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        handle.set_last_pong(&Value::Null);
+        assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
+        handle.set_keep_alive(&Value::Int(18_000));
+        assert_eq!(client.with(|c| c.keep_alive_ms), Some(18_000));
+        val.set_keep_alive(25_000_i64);
+        assert_eq!(client.with(|c| c.keep_alive_ms), Some(25_000));
         drop_client(url);
     }
 

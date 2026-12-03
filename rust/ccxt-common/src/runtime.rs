@@ -1,6 +1,6 @@
 // Runtime helpers used by transpiled Rust code.
 //
-// The ast-transpiler emits code like `set_value(&mut obj, &key, val)`,
+// The ast-transpiler emits code for Value-shaped containers and operations,
 // `add_element_to_object(&mut obj, &key, val)`, etc. — a Value-only "duck-typed" runtime,
 // modelled after how the Python/PHP transpilations work.
 //

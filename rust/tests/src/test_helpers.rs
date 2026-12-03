@@ -290,15 +290,20 @@ pub fn setExchangeProp(_exchange: Value, _prop: Value, _value: Value) {
 /// response on the exchange value for static *response* tests.
 /// `Null` clears it.
 pub fn setFetchResponse(exchange: &mut Value, response: Value) -> Value {
-    ccxt::set_value(exchange, &Value::Str("__fetchResponse".into()), response);
-    ccxt::set_value(exchange, &Value::Str("__fetchResponseByUrl".into()), Value::Null);
+    if let Value::Dict(m) = exchange {
+        let m = std::sync::Arc::make_mut(m);
+        m.insert("__fetchResponse".into(), response);
+        m.insert("__fetchResponseByUrl".into(), Value::Null);
+    }
     exchange.clone()
 }
 
 /// Serves a body per url fragment for methods that call several endpoints;
 /// one shared body cannot cover two endpoints of different declared shapes.
 pub fn setFetchResponseByUrl(exchange: &mut Value, responsesByUrl: Value) -> Value {
-    ccxt::set_value(exchange, &Value::Str("__fetchResponseByUrl".into()), responsesByUrl);
+    if let Value::Dict(m) = exchange {
+        std::sync::Arc::make_mut(m).insert("__fetchResponseByUrl".into(), responsesByUrl);
+    }
     exchange.clone()
 }
 
@@ -321,7 +326,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
         crate::live_dispatch::ensure_live_core(&id, cfg.clone(), ws);
         // `--useProxy`: TS source mutates `exchange.httpProxy = …` on the
         // Value object directly. The Rust transpiler emits that as a
-        // `set_value(&mut exchange, …)` call, but the surrounding test
+        // dict-insert mutation on `exchange`, but the surrounding test
         // harness passes `exchange.clone()` to `expand_settings` — so the
         // mutation lands on a discarded clone of the snapshot, never on
         // the live Core. We do the proxy lookup here, against the
@@ -717,7 +722,9 @@ impl ExchangeOps for Value {
         crate::live_dispatch::ws_test_options_accumulate(options.clone());
         let current = get_value(self, &Value::Str("options".into()));
         let merged = with_base(|e| e.deep_extend(current, &[options]));
-        ccxt::set_value(self, &Value::Str("options".into()), merged.clone());
+        if let Value::Dict(m) = self {
+            std::sync::Arc::make_mut(m).insert("options".into(), merged.clone());
+        }
         merged
     }
     fn check_required_credentials(&self, _optional_args: &[Value]) -> Value { Value::Bool(true) }
@@ -738,7 +745,9 @@ impl ExchangeOps for Value {
     /// transpiled tests use this to inject precision/markets/etc.
     /// Three-arg form matches TS `setProperty(exchange, key, value)`.
     fn set_property(&mut self, _redundant_exchange: Value, key: Value, value: Value) {
-        ccxt::set_value(self, &key, value);
+        if let (Value::Dict(m), Value::Str(k)) = (self, &key) {
+            std::sync::Arc::make_mut(m).insert(k.to_string(), value);
+        }
     }
     fn get_fetch_cache(&mut self) -> Value { with_base(|e| e.get_fetch_cache()) }
     /// camelCase alias — some test files slip through the snake-case rewrite.
@@ -789,9 +798,11 @@ pub fn get_value_mut<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
 pub trait TestAddTarget { fn add_element(&mut self, key: &Value, val: Value); }
 impl TestAddTarget for Value {
     fn add_element(&mut self, key: &Value, val: Value) {
-        if matches!(self, Value::Dict(_)) && matches!(key, Value::Str(_)) {
-            ccxt::set_value(self, key, val);
-            return;
+        if let Value::Str(k) = key {
+            if matches!(self, Value::Dict(_)) {
+                self.set_book_meta(k, val);
+                return;
+            }
         }
         match (self, key) {
             (Value::Dict(m), other) => { std::sync::Arc::make_mut(m).insert(ccxt::runtime::stringify_param(other), val); }

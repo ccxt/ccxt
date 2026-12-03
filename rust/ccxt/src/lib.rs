@@ -12,7 +12,7 @@ pub use ccxt_base::{
     order_router, order_router_selftest,
 };
 pub use ccxt_base::{
-    Value, set_value, safe_string, safe_number, safe_integer, safe_bool,
+    Value, safe_string, safe_number, safe_integer, safe_bool,
     ExchangeError, Exchange, TypedExchange, ExchangeVisitor, Result, Params, Config,
     OrderRouter, RouterVenue, RouterResult,
 };

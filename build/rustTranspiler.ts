@@ -892,7 +892,7 @@ const CONTAINER_OP_JSON_SOURCE = /^(?:crate::value::)?(?:get_value|get_value_k)\
 // Reads that cannot change the stored container shape.
 const CONTAINER_OP_READS = new Set([ 'clone', 'len', 'is_empty', 'as_map', 'as_array', 'as_str', 'as_i64', 'as_f64', 'as_bool', 'is_truthy', 'is_null', 'to_string', 'to_json' ]);
 // `&mut x` sinks that keep the shape (dict insert / list push / dict delete).
-const CONTAINER_OP_SHAPE_WRITES = /(?:(?<![A-Za-z0-9_:.])(?:add_element_to_object|set_value|append_to_array|remove)\(|(?:^|[^A-Za-z0-9_:.])if let (?:Value::(?:Dict|Arr)\(__[a-z]+\)|\(Value::(?:Dict|Arr)\(__[a-z]+\), ?(?:&mut )?[a-z_][A-Za-z0-9_]*\)) = )$/;
+const CONTAINER_OP_SHAPE_WRITES = /(?:(?<![A-Za-z0-9_:.])(?:add_element_to_object|append_to_array|remove)\(|(?:^|[^A-Za-z0-9_:.])if let (?:Value::(?:Dict|Arr)\(__[a-z]+\)|\(Value::(?:Dict|Arr)\(__[a-z]+\), ?(?:&mut )?[a-z_][A-Za-z0-9_]*\)) = )$/;
 // Blank out string literals and comments, preserving every offset.
 function containerOpMask (content: string): string { return rustMaskCode(content, 1); }
 // Index of the bracket closing the one at `open`, or -1.
@@ -1590,7 +1590,7 @@ function arrOnlyVecPushSelfTest (): string[] {
     // 4. parameter receiver and `&mut` escape keep the helper
     const param = run (push ('other', 'data.clone()'));
     ok (param.includes (VEC_PUSH_HELPER + '(&mut other, data.clone());'), 'parameter receiver keeps the helper: ' + param);
-    const escape = run (`        let mut rows: Value = Value::from(vec![]);\n        set_value(&mut rows, &Value::Str("k".into()), Value::Int(1));\n` + push ('rows', 'data.clone()'));
+    const escape = run (`        let mut rows: Value = Value::from(vec![]);\n        self.consume(&mut rows);\n` + push ('rows', 'data.clone()'));
     ok (escape.includes (VEC_PUSH_HELPER + '(&mut rows, data.clone());'), 'escaped &mut keeps the helper: ' + escape);
     // 5. a pushed value that reads the receiver keeps the helper
     const selfRef = run (`        let mut rows: Value = Value::from(vec![]);\n` + push ('rows', 'get_value(&rows, &Value::Int(0))'));
@@ -2541,7 +2541,7 @@ const lineBudget = 400;
 // Client / exchange fields whose values are plain data, never book-cache handles.
 const plainFields = new Set ([ 'orders', 'positions', 'tickers', 'trades', 'ohlcvs', 'bidsasks', 'clients', 'balance', 'options', 'markets', 'markets_by_id', 'currencies', 'events', 'outcomes', 'outcomes_by_id', 'events_by_slug', 'symbols', 'free', 'used', 'total', ]);
 // Variant-preserving `&mut` calls: none of them can turn a value into a book-cache handle.
-const keeperCalls = [ 'add_element_to_object', 'set_value', 'remove' ];
+const keeperCalls = [ 'add_element_to_object', 'remove' ];
 // Literal constructors that cannot carry a book-cache handle.
 const literalPrefixes = [ 'Value::Null', 'Value::Int(', 'Value::Float(', 'Value::Bool(', 'Value::Str(', 'Value::Map({', 'Value::Array(' ];
 // Blank strings and comments; same length as the input, so indices stay valid.
@@ -2733,7 +2733,7 @@ function rustVecPushInlineSelfTest (): string[] {
     ok (field.includes (native ('ohlcv', 'candle')), 'plain field read goes native: ' + field);
     const element = run (`        let mut rows: Value = Value::from(vec![]);\n        let mut last: Value = rows.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);\n` + push ('last', 'candle'));
     ok (element.includes (native ('last', 'candle')), 'element read out of a plain local array goes native: ' + element);
-    const keeper = run (`        let mut rows: Value = Value::from(vec![]);\n        set_value(&mut rows, &Value::Str("k".into()), Value::Int(1));\n` + push ('rows', 'candle'));
+    const keeper = run (`        let mut rows: Value = Value::from(vec![]);\n        add_element_to_object(&mut rows, &Value::Str("k".into()), Value::Int(1));\n` + push ('rows', 'candle'));
     ok (keeper.includes (native ('rows', 'candle')), 'variant-preserving &mut keeps the proof: ' + keeper);
     // 6. an escaping `&mut` through an unknown callee, and a value naming the receiver, keep the helper
     const escape = run (`        let mut rows: Value = Value::from(vec![]);\n        self.consume(&mut rows);\n` + push ('rows', 'candle'));
@@ -8267,11 +8267,11 @@ export class RustTranspilerBuilder {
                 const idx = m[4] ?? m[6] ?? m[8] ?? (m[12] !== undefined ? `Value::Int(${m[12]})` : m[10]);
                 out.push(lines[i]);
                 let j = i + 1;
-                const mutRe = new RegExp(`^\\s*(add_element_to_object|crate::set_value|set_value|append_to_array)\\(&mut ${local}[,)]`);
+                const mutRe = new RegExp(`^\\s*(add_element_to_object|append_to_array)\\(&mut ${local}[,)]`);
                 let mutated = false;
                 while (j < lines.length && mutRe.test(lines[j])) { out.push(lines[j]); mutated = true; j++; }
                 if (mutated) {
-                    out.push(m[9] !== undefined ? `${indent}if let Some(__k) = ${idx}.as_str() { ${arr}.insert(__k.to_string(), ${local}.clone()); }` : `${indent}crate::set_value(&mut ${arr}, &${idx}, ${local}.clone());`);
+                    out.push(m[9] !== undefined ? `${indent}if let Some(__k) = ${idx}.as_str() { ${arr}.insert(__k.to_string(), ${local}.clone()); }` : `${indent}if let (Value::Dict(__d), Value::Str(__k)) = (&mut ${arr}, &${idx}) { std::sync::Arc::make_mut(__d).insert(__k.to_string(), ${local}.clone()); }`);
                     i = j;
                     continue;
                 }
@@ -10295,19 +10295,22 @@ export class RustTranspilerBuilder {
             // Extract `&key` from the get_value call.
             const keyStr = content.slice(m.index + m[0].length, j);
             let rhs = content.slice(k + 1, s).trim();
-            // `set_value` takes the value by move — a bare-identifier RHS would move the local out and break later uses (apex WS `client['lastPong'] = timeStamp`). Clone it.
+            // Dict insert takes the value by move — clone a bare-identifier RHS so later uses still compile.
             if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(rhs) && rhs !== 'self' && rhs !== 'true' && rhs !== 'false') { rhs = `${rhs}.clone()`; }
             out += content.slice(last, start);
-            // If the RHS references the same `objName` (e.g. reading the old value via get_value to compute the new), evaluate the RHS into a temp first to avoid &mut + & overlap on objName.
+            // If the RHS references the same `objName`, evaluate the RHS into a temp first to avoid &mut + & overlap on objName.
             const refsObj = new RegExp(`\\b${objName}\\b`).test(rhs);
+            const strKey = /^Value::Str\("([^"\\]*)"\.(?:to_string\(\)|into\(\))\)$/.exec(keyStr.trim());
+            const insertCall = (valExpr: string) => (strKey
+                ? `if let Value::Dict(__d) = &mut ${objName} { std::sync::Arc::make_mut(__d).insert("${strKey[1]}".into(), ${valExpr}); }`
+                : `if let (Value::Dict(__d), Value::Str(__k)) = (&mut ${objName}, &${keyStr}) { std::sync::Arc::make_mut(__d).insert(__k.to_string(), ${valExpr}); }`);
             if (refsObj) {
-                out += `{ let __sv_tmp = ${rhs}; crate::set_value(&mut ${objName}, &${keyStr}, __sv_tmp); }`;
-                // Strip the trailing `;` from the next slice — we already added one.
-                last = s + (content[s] === ';' ? 1 : 0);
+                out += `{ let __sv_tmp = ${rhs}; ${insertCall('__sv_tmp')} }`;
             } else {
-                out += `crate::set_value(&mut ${objName}, &${keyStr}, ${rhs})`;
-                last = s; // include the trailing `;`
+                out += insertCall(rhs);
             }
+            // Strip the trailing `;` — the block form is a statement.
+            last = s + (content[s] === ';' ? 1 : 0);
             re.lastIndex = last;
         }
         out += content.slice(last);
@@ -12283,7 +12286,6 @@ impl std::ops::DerefMut for ${coreName} {
                     // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route test-only helpers to `crate::test_helpers`, the rest to `ccxt::runtime`.
                     [/\bcrate::runtime::(is_true|parse_float|starts_with|contains|split|in_op|is_equal)\b/g, 'crate::test_helpers::$1'],
                     [/\bcrate::runtime\b/g,           'ccxt::runtime'],
-                    [/\bcrate::set_value\b/g,         'ccxt::set_value'],
                     [/\bcrate::precise\b/g,           'ccxt::precise'],
                     // `new ccxt.Exchange({...})` → `ccxt::Exchange::new(...)`.
                     [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
@@ -12326,8 +12328,8 @@ impl std::ops::DerefMut for ${coreName} {
                 content = content.replace( /\bmake_exchange\((opts|extended|obj\d*|baseExchange|empty[A-Z][a-zA-Z]*|otherExchange|nonloadedExchange|differentExchange)\)/g, 'make_exchange($1.clone())', );
                 // `tbfeCheckExtended(extended, …)` → clone
                 content = content.replace( /\b(tbfe[A-Z][a-zA-Z0-9_]*)\((extended|opts|obj\d*)\b\s*,/g, '$1($2.clone(),', );
-                // `exchange['field'] = X` / `exchange['field']['k'] = v` on the typed test exchange resolve to `set_value(&mut exchange, …)` / `&mut exchange.prop(…)` — `exchange` is an `Exchange...
-                content = content.replace( /(?:crate::|ccxt::)?set_value\(&mut exchange,\s*&Value::Str\("([a-zA-Z_][a-zA-Z0-9_]*)"\.to_string\(\)\),\s*([^;]+?)\)/g, 'exchange.$1 = $2');
+                // `exchange.field = X` on the typed test `Exchange` struct lowers to direct field assignment.
+                content = content.replace( /if let Value::Dict\(__d\) = &mut exchange \{ std::sync::Arc::make_mut\(__d\)\.insert\("([a-zA-Z_][a-zA-Z0-9_]*)"\.into\(\), ([^;]+?)\); \}/g, 'exchange.$1 = $2;');
                 content = content.replace( /&mut exchange\.prop\(&&?Value::Str\("([a-zA-Z_][a-zA-Z0-9_]*)"\.to_string\(\)\)\)/g, '&mut exchange.$1');
                 // test.cryptography's `equals` helper has a `for…of` over `Object.keys` that the transpiler drops — replace the mangled definition with a correct shallow-equality fn.
                 if (testName === 'test.cryptography') {
@@ -12630,7 +12632,6 @@ impl std::ops::DerefMut for ${coreName} {
             [/^(\s*)fn (test[A-Za-z0-9_]*)\(/gm, '$1pub fn $2('],
             [/^(\s*)async fn (test[A-Za-z0-9_]*)\(/gm, '$1pub async fn $2('],
             [/\bcrate::runtime\b/g,         'ccxt::runtime'],
-            [/\bcrate::set_value\b/g,       'ccxt::set_value'],
             [/\bcrate::precise\b/g,         'ccxt::precise'],
             [/\bccxt\.([A-Z][a-zA-Z]*)\b/g, 'ccxt::$1'],
             [/ccxt::Exchange::new\(/g, 'crate::tests_support::make_exchange('],
@@ -12861,7 +12862,6 @@ impl std::ops::DerefMut for ${coreName} {
             content = this.regexAll(content, [
                 // The `tests.rs` file lives in the `ccxt_tests` crate, not `ccxt` — retarget bare `crate::` paths emitted by the per-exchange pipeline at the `ccxt` crate.
                 [/\bcrate::runtime\b/g,         'ccxt::runtime'],
-                [/\bcrate::set_value\b/g,       'ccxt::set_value'],
                 [/\bcrate::precise\b/g,         'ccxt::precise'],
                 // The transpiled `new()` emits the lowercase class name (`testMainClass`) as the struct literal even though the struct is declared `TestMainClass`.
                 [/\btestMainClass\b/g,          'TestMainClass'],

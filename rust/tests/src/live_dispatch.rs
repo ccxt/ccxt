@@ -210,7 +210,7 @@ pub fn has_live(id: &str) -> bool {
 /// Hand-written helper used by `test_helpers::initExchange` to push
 /// proxy fields (and any other Value-typed Core field) straight onto
 /// the registered Core. Needed because the transpiled `expand_settings`
-/// runs on a clone of the snapshot and its `set_value` mutations never
+/// runs on a clone of the snapshot and its dict mutations never
 /// reach the live Core; the proxy lookup is therefore done in Rust
 /// against `skip-tests.json` directly and written through here.
 pub fn write_field_for_id(id: &str, key: &str, value: Value) {
@@ -318,7 +318,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
     // The same write-through applies to proxy fields: the transpiled
     // `tests.rs::initExchangeBeforeTests` reads `httpProxy` / `httpsProxy`
     // / `wsProxy` / `wssProxy` from `skip-tests.json` when `--useProxy`
-    // is passed and `set_value`s them on the snapshot. The Core builds
+    // is passed and inserts them on the snapshot. The Core builds
     // its `reqwest::Client` from its OWN `httpProxy`/`httpsProxy`/
     // `socksProxy` fields, so without this propagation the proxies stay
     // snapshot-only and live requests go direct (e.g. binance 451 from

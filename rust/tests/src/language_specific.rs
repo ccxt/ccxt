@@ -150,7 +150,6 @@ pub async fn test_response_mock_reset() -> Result<(), String> {
 /// Exercise the same snapshot -> Core write-through used by live loadMarkets,
 /// with preloaded markets so this regression test needs no network.
 pub async fn test_ws_initialization() -> Result<(), String> {
-    use ccxt::value::set_value;
     use crate::test_helpers::get_value;
     use crate::{assert_eq_msg, assert_true};
 
@@ -184,7 +183,7 @@ pub async fn test_ws_initialization() -> Result<(), String> {
                 Value::str(id), &[cfg.clone(), Value::Bool(ws)],
             );
             let default_options = get_value(&pristine, &Value::str("options"));
-            set_value(&mut cfg, &Value::str("options"), Value::from_json(&options));
+            if let Value::Dict(m) = &mut cfg { std::sync::Arc::make_mut(m).insert("options".into(), Value::from_json(&options)); }
             let mut exchange = crate::test_helpers::initExchange(
                 Value::str(id), &[cfg, Value::Bool(ws)],
             );
@@ -214,7 +213,7 @@ pub async fn test_ws_initialization() -> Result<(), String> {
 
             // Reset to the pristine REST/WS snapshot, not an empty map: defaults
             // must return, and a merge must not retain fixture-only options.
-            set_value(&mut exchange, &Value::str("options"), default_options.clone());
+            if let Value::Dict(m) = &mut exchange { std::sync::Arc::make_mut(m).insert("options".into(), default_options.clone()); }
             crate::live_dispatch::dispatch(
                 &mut exchange, "load_markets", vec![Value::Bool(false)],
             ).await;
