@@ -630,7 +630,10 @@ func DetypeForComparison(value any) any {
 // coerceArgs converts fixture string args to int64 where the method's parameter is int64
 // and the string is exactly an integer, and numeric args to text where it is a string.
 func coerceArgs(exchange any, methodName string, args []any) []any {
-	name := ccxt.Capitalize(methodName)
+	name := methodName
+	if len(name) > 0 {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
 	method := reflect.ValueOf(exchange).MethodByName(name + "Async")
 	if !method.IsValid() {
 		method = reflect.ValueOf(exchange).MethodByName(name)

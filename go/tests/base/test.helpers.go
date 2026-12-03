@@ -345,9 +345,11 @@ func getValue(collection any, key any) any {
 	}
 	if reflectValue.Kind() == reflect.Struct {
 		stringKey := key.(string)
-		stringKeyCapitalized := ccxt.Capitalize(stringKey)
-		if fieldCapitalized := reflectValue.FieldByName(stringKeyCapitalized); fieldCapitalized.IsValid() {
-			return fieldCapitalized.Interface()
+		if len(stringKey) > 0 {
+			stringKeyCapitalized := strings.ToUpper(stringKey[:1]) + stringKey[1:]
+			if fieldCapitalized := reflectValue.FieldByName(stringKeyCapitalized); fieldCapitalized.IsValid() {
+				return fieldCapitalized.Interface()
+			}
 		}
 		if field := reflectValue.FieldByName(stringKey); field.IsValid() {
 			return field.Interface()
@@ -724,7 +726,11 @@ func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value 
 			if val.Kind() == reflect.Ptr {
 				val = val.Elem()
 			}
-			field := val.FieldByName(ccxt.Capitalize(DerefScalar(stringOrInt).(string)))
+			fieldName := DerefScalar(stringOrInt).(string)
+			if len(fieldName) > 0 {
+				fieldName = strings.ToUpper(fieldName[:1]) + fieldName[1:]
+			}
+			field := val.FieldByName(fieldName)
 			if field.IsValid() && field.CanSet() {
 				if value != nil {
 					valueVal := reflect.ValueOf(value)
@@ -1151,10 +1157,6 @@ func JsonStringify(obj interface{}) string {
 	}
 	jsonData, _ := json.Marshal(obj)
 	return string(jsonData)
-}
-
-func Capitalize(s string) string {
-	return ccxt.Capitalize(s)
 }
 
 func PanicOnError(msg interface{}) interface{} {

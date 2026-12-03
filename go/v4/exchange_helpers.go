@@ -578,16 +578,6 @@ func receiveOutcome(task any) (UntypedOutcome, bool) {
 	return v.Interface().(UntypedOutcome), true
 }
 
-func Capitalize(s string) string {
-	if len(s) == 0 {
-		return s
-	}
-	// Convert the first letter to uppercase
-	firstLetter := strings.ToUpper(string(s[0]))
-	// Combine the uppercase first letter with the rest of the string
-	return firstLetter + s[1:]
-}
-
 // PanicOnError re-panics when msg carries a failure, and otherwise returns msg (an UntypedOutcome
 // returns its value as any) so a typed receive can convert it in the same frame.
 func PanicOnError(msg any) any {
