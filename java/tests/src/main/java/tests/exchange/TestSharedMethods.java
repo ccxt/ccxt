@@ -813,10 +813,10 @@ public class TestSharedMethods extends BaseTest {
         Object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
         if (((String)eMessage).indexOf("percentage should be above") >= 0 || ((String)eMessage).indexOf("percentage should be below") >= 0)
         {
-            Object symbol = TestHelpers.GetValue(ticker, "symbol");
+            String symbol = exchange.safeString(ticker, "symbol");
             if (!java.util.Objects.equals(symbol, null))
             {
-                if ((!java.util.Objects.equals(exchange.markets, null)) && ((symbol != null && ((Map<?, ?>)exchange.markets).containsKey(symbol))))
+                if ((!java.util.Objects.equals(exchange.markets, null)) && (((Map<?, ?>)exchange.markets).containsKey(symbol)))
                 {
                     if (!java.util.Objects.equals(exchange.featureValue(symbol, "fetchOHLCV", (String) null, (Object) null), null))
                     {
