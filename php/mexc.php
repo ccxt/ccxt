@@ -75,7 +75,7 @@ class mexc extends Exchange {
                 'fetchFundingIntervals' => false,
                 'fetchFundingRate' => true,
                 'fetchFundingRateHistory' => true,
-                'fetchFundingRates' => false,
+                'fetchFundingRates' => true,
                 'fetchIndexOHLCV' => true,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
@@ -290,6 +290,7 @@ class mexc extends Exchange {
                             'depth_commits/{symbol}/{limit}' => array( 'cost' => 2 ),
                             'index_price/{symbol}' => array( 'cost' => 2 ),
                             'fair_price/{symbol}' => array( 'cost' => 2 ),
+                            'funding_rate' => array( 'cost' => 2 ),
                             'funding_rate/{symbol}' => array( 'cost' => 2 ),
                             'kline/{symbol}' => array( 'cost' => 2 ),
                             'kline/index_price/{symbol}' => array( 'cost' => 2 ),
@@ -4676,6 +4677,45 @@ class mexc extends Exchange {
         //
         $result = $this->safe_dict($response, 'data', array());
         return $this->parse_funding_rate($result, $market);
+    }
+
+    public function fetch_funding_rates(?array $symbols = null, $params = array()): array {
+        /**
+         * fetch the current funding rates of multiple swap markets
+         *
+         * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+         *
+         * @param {string[]} [$symbols] unified market $symbols, all swap markets are returned if not assigned
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-rates-structure funding rate structures~, indexed by market $symbols
+         */
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, 'swap');
+        $response = $this->contractPublicGetFundingRate($params);
+        //
+        //     {
+        //         "success": true,
+        //         "code": 0,
+        //         "data": [
+        //             {
+        //                 "symbol": "BTC_USDT",
+        //                 "fundingRate": 0.0001,
+        //                 "maxFundingRate": 0.0018,
+        //                 "minFundingRate": -0.0018,
+        //                 "collectCycle": 8,
+        //                 "nextSettleTime": 1796227200000,
+        //                 "timestamp": 1796216384081,
+        //                 "idxPrice": 60007.2,
+        //                 "fairPrice": 59983.7,
+        //                 "fundingType": 0
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'data', array());
+        return $this->parse_funding_rates($data, $symbolsNormalized);
     }
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
