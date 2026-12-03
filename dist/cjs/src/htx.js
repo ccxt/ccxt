@@ -5714,7 +5714,6 @@ class htx extends htx$1["default"] {
         //         "ts": :1682658283024
         //     }
         //
-        let data = undefined;
         let result = undefined;
         if (this.safeBool(market, 'spot', false)) {
             return this.safeOrder({
@@ -5740,7 +5739,7 @@ class htx extends htx$1["default"] {
         }
         else if (this.safeBool(market, 'linear', false)) {
             if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
-                data = this.safeList(response, 'data', []);
+                const data = this.safeList(response, 'data', []);
                 result = this.safeDict(data, 0, {});
             }
             else {
@@ -5757,11 +5756,11 @@ class htx extends htx$1["default"] {
             });
         }
         else if (isStopLossTriggerOrder) {
-            data = this.safeDict(response, 'data', {});
+            const data = this.safeDict(response, 'data', {});
             result = this.safeDict(data, 'sl_order', {});
         }
         else if (isTakeProfitTriggerOrder) {
-            data = this.safeDict(response, 'data', {});
+            const data = this.safeDict(response, 'data', {});
             result = this.safeDict(data, 'tp_order', {});
         }
         else {

@@ -397607,7 +397607,6 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
         //         "ts": :1682658283024
         //     }
         //
-        let data = undefined;
         let result = undefined;
         if (this.safeBool(market, 'spot', false)) {
             return this.safeOrder({
@@ -397632,7 +397631,7 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
             }, market);
         } else if (this.safeBool(market, 'linear', false)) {
             if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
-                data = this.safeList(response, 'data', []);
+                const data = this.safeList(response, 'data', []);
                 result = this.safeDict(data, 0, {});
             } else {
                 result = this.safeDict(response, 'data', {});
@@ -397647,10 +397646,10 @@ class htx extends _abstract_htx_js__rspack_import_0/* ["default"] */.A {
                 'amount': amount
             });
         } else if (isStopLossTriggerOrder) {
-            data = this.safeDict(response, 'data', {});
+            const data = this.safeDict(response, 'data', {});
             result = this.safeDict(data, 'sl_order', {});
         } else if (isTakeProfitTriggerOrder) {
-            data = this.safeDict(response, 'data', {});
+            const data = this.safeDict(response, 'data', {});
             result = this.safeDict(data, 'tp_order', {});
         } else {
             result = this.safeDict(response, 'data', {});
@@ -551423,7 +551422,7 @@ class bitget extends _bitget_js__rspack_import_0/* ["default"] */.A {
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
-        const data = this.safeValue(message, 'data');
+        const data = this.safeList(message, 'data');
         // tokenized stock snapshots arrive as a plain dict instead of a list
         const rawOrderBook = this.safeDict(data, 0, this.safeDict(message, 'data'));
         if (rawOrderBook === undefined) {

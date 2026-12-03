@@ -972,7 +972,7 @@ class bitget extends bitget$1["default"] {
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
         const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'orderbook:' + symbol;
-        const data = this.safeValue(message, 'data');
+        const data = this.safeList(message, 'data');
         // tokenized stock snapshots arrive as a plain dict instead of a list
         const rawOrderBook = this.safeDict(data, 0, this.safeDict(message, 'data'));
         if (rawOrderBook === undefined) {
