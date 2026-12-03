@@ -1109,12 +1109,6 @@ func (this *BaseExchange) SafeIntegerProductN(obj any, keys []any, multiplier an
 // 	return SafeBool(obj, key, defaultValue)
 // }
 
-// SafeList2Strings is SafeList2 read as the []string a string-list local holds:
-// nil exactly where the reader answers nil, else the elements Join joins.
-func (this *BaseExchange) SafeList2Strings(dictionaryOrList any, key1 any, key2 any) []string {
-	return joinListValue(this.SafeList2(dictionaryOrList, key1, key2))
-}
-
 // SafeListMapsTyped reads a free-form list member as map rows: nil when the member is absent or not a
 // list, else one entry per element, the element's map or a nil map for any other element.
 func (this *BaseExchange) SafeListMapsTyped(m any, key any) []map[string]any {
