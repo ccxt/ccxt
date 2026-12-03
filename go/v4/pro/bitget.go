@@ -1175,14 +1175,14 @@ func (this *Bitget) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.O
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	orderbook := r1.Value
+	var orderbook ccxt.OrderBookInterface = r1.Value.(ccxt.OrderBookInterface)
 	if incrementalFeed {
 
-		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.(ccxt.OrderBookInterface).Limit()}
+		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook.Limit()}
 		return nil
 	} else {
 
-		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: ccxt.OrderBookTyped(orderbook)}
+		ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: orderbook}
 		return nil
 	}
 }

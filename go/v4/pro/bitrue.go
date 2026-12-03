@@ -444,7 +444,9 @@ func (this *Bitrue) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: ccxt.OrderBookTyped(r1.Value)}
+	var resolved ccxt.OrderBookInterface
+	resolved, _ = r1.Value.(ccxt.OrderBookInterface)
+	ch <- ccxt.AsyncResult[ccxt.OrderBookInterface]{Value: resolved}
 	return nil
 }
 func (this *Bitrue) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {
