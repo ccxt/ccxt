@@ -894,27 +894,12 @@ impl Bingx {
         }
         let mut subscriptionArgs: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
+                m.insert("id".to_string(), Value::from(uuid));
+                m.insert("unsubscribe".to_string(), Value::Bool(false));
+                m.insert("limit".to_string(), limit);
+                m.insert("params".to_string(), Value::from(&paramsSubType));
             m
         });
-        if ((market).inverse == Some(true)) {
-            subscriptionArgs = ({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("id".to_string(), Value::from(uuid.clone()));
-                    m.insert("unsubscribe".to_string(), Value::Bool(false));
-                    m.insert("count".to_string(), limit.clone());
-                    m.insert("params".to_string(), Value::from(&paramsSubType));
-                m
-            });
-        }  else {
-            subscriptionArgs = ({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("id".to_string(), Value::from(uuid));
-                    m.insert("unsubscribe".to_string(), Value::Bool(false));
-                    m.insert("level".to_string(), limit);
-                    m.insert("params".to_string(), Value::from(&paramsSubType));
-                m
-            });
-        }
         let __ws_arg_3 = self.deep_extend(Value::Map(request), &[&paramsSubType]);
         let mut orderbook: Value = self.watch(url.as_deref(), messageHash.as_deref(), __ws_arg_3, subscriptionHash.as_str(), Value::Map(subscriptionArgs)).await;
         return orderbook.limit();
