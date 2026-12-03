@@ -63,8 +63,9 @@ class gate(ccxt.async_support.gate):
                 'watchMyLiquidations': True,
                 'watchMyLiquidationsForSymbols': True,
                 'watchPositions': True,
-                'unWatchTicker': False,
-                'unWatchTickers': False,
+                'unWatchTicker': True,
+                'unWatchTickers': True,
+                'unWatchBidsAsks': True,
                 'unWatchOHLCV': True,
                 'unWatchOHLCVForSymbols': False,
                 'unWatchOrderBook': True,
@@ -747,6 +748,34 @@ class gate(ccxt.async_support.gate):
         """
         return self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchTickers', self.extend({'method': 'tickers'}, params))
 
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
+        """
+
+        https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+        https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+        https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+        unWatches a price ticker
+        :param str symbol: unified symbol of the market to unwatch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_watch_tickers([symbol], params)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+
+        https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+        https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+        https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+        unWatches the price tickers of a list of markets
+        :param str[] symbols: unified symbols of the markets to unwatch the tickers for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchTickers', 'ticker', 'ticker', self.extend({'method': 'tickers'}, params))
+
     def handle_ticker(self, client: Client, message: dict):
         #
         #    {
@@ -781,6 +810,19 @@ class gate(ccxt.async_support.gate):
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         return await self.subscribe_watch_tickers_and_bids_asks(symbols, 'watchBidsAsks', self.extend({'method': 'book_ticker'}, params))
+
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+
+        https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+        https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+
+        unWatches best bid & ask for symbols
+        :param str[] symbols: unified symbols of the markets to unwatch the best bid & ask for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: status of the unwatch request
+        """
+        return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', self.extend({'method': 'book_ticker'}, params))
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -833,6 +875,35 @@ class gate(ccxt.async_support.gate):
         if isWatchTickers:
             return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized, True)
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized, True)
+
+    async def un_subscribe_tickers_and_bids_asks(self, symbols: Strings, callerMethodName: str, prefix: str, topic: str, params: dict = {}) -> object:
+        """
+ @ignore
+        unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+        :param str[] symbols: unified symbols of the markets to unsubscribe from
+        :param str callerMethodName: the watch method whose options hold the channel name
+        :param str prefix: the message hash prefix of the subscription, 'ticker' or 'bidask'
+        :param str topic: the cache to clear, 'ticker' or 'bidsasks'
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.method]: the channel name, 'tickers' or 'book_ticker'
+        :returns any: status of the unwatch request
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        market = self.market(symbolsNormalized[0])
+        messageType = self.get_type_by_market(market)
+        marketIds = self.market_ids(symbolsNormalized)
+        channelName, paramsMethod = self.handle_option_string_and_params(params, callerMethodName, 'method', '')
+        url = self.get_url_by_market(market)
+        channel = messageType + '.' + channelName
+        subMessageHashes = []
+        messageHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
+            subMessageHashes.append(prefix + ':' + symbol)
+            messageHashes.append('unsubscribe:' + prefix + ':' + symbol)
+        return await self.un_subscribe_public_multiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod)
 
     def handle_ticker_and_bid_ask(self, objectName: str, client: Client, message: dict):
         channel = self.safe_string(message, 'channel')
