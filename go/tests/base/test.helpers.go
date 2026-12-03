@@ -1187,7 +1187,10 @@ func GetArg(v []interface{}, index int, def interface{}) interface{} {
 }
 
 func MapTyped(v any) map[string]any {
-	return ccxt.MapTyped(v)
+	if asMap, ok := DerefScalar(v).(map[string]any); ok {
+		return asMap
+	}
+	return nil
 }
 
 func SafeStringPtr(v any) *string {

@@ -15,26 +15,13 @@ import (
 // goroutine (the markets book owner or the ws dispatch loop), and no writer anywhere
 // takes a helper lock, so a read-side mutex was never a synchronization edge.
 
-// MapTyped converts a boxed dictionary into a plain map: a map passes through, anything
-// else (including nil) reads as a nil map, exactly what the boxed value answered through
-// GetValue/ObjectKeys/InOp. The printer emits it for a local whose TypeScript type proves
-// the box holds the market dictionary.
-func MapTyped(v any) map[string]any {
-	v = derefScalar(v)
-	if v == nil {
-		return nil
-	}
-	if asMap, ok := v.(map[string]any); ok {
-		return asMap
-	}
-	return nil
-}
-
-// MarketTyped is MapTyped for market rows: every top-level value reads exactly as GetValue
-// would return it (no typed pointer, no typed-nil container), so `row["k"]` equals
-// GetValue(row, "k"). A row still holding such a value is copied, never written in place.
+// MarketTyped normalizes market rows so every top-level value reads plain (no typed pointer
+// or typed-nil container). A row still holding such a value is copied, never written in place.
 func MarketTyped(v any) map[string]any {
-	row := MapTyped(v)
+	var row map[string]any
+	if asMap, ok := derefScalar(v).(map[string]any); ok {
+		row = asMap
+	}
 	var plain map[string]any
 	for key, value := range row {
 		if marketValueIsPlain(value) {
@@ -1170,7 +1157,9 @@ func endpointValue[T any](raw any) T {
 	var out T
 	switch p := any(&out).(type) {
 	case *map[string]any:
-		*p = MapTyped(raw)
+		if asMap, ok := derefScalar(raw).(map[string]any); ok {
+			*p = asMap
+		}
 	case *string:
 		if s, ok := derefScalar(raw).(string); ok {
 			*p = s
