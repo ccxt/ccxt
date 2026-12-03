@@ -19,9 +19,12 @@ function test_balance($exchange, $skipped_properties, $method, $entry) {
     assert_structure($exchange, $skipped_properties, $method, $entry, $format);
     $log_text = log_template($exchange, $method, $entry);
     //
-    $codes_total = is_array($entry['total']) ? array_keys($entry['total']) : array();
-    $codes_free = is_array($entry['free']) ? array_keys($entry['free']) : array();
-    $codes_used = is_array($entry['used']) ? array_keys($entry['used']) : array();
+    $total_dict = $exchange->safe_dict($entry, 'total', array());
+    $free_dict = $exchange->safe_dict($entry, 'free', array());
+    $used_dict = $exchange->safe_dict($entry, 'used', array());
+    $codes_total = is_array($total_dict) ? array_keys($total_dict) : array();
+    $codes_free = is_array($free_dict) ? array_keys($free_dict) : array();
+    $codes_used = is_array($used_dict) ? array_keys($used_dict) : array();
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $codes_total, 'total');
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $codes_free, 'free');
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $codes_used, 'used');
@@ -34,9 +37,9 @@ function test_balance($exchange, $skipped_properties, $method, $entry) {
     for ($i = 0; $i < count($all_codes); $i++) {
         $code = $all_codes[$i];
         // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert(is_array($entry['total']) && array_key_exists($code, $entry['total']), 'code ' . $code . ' not in total' . $log_text);
-        assert(is_array($entry['free']) && array_key_exists($code, $entry['free']), 'code ' . $code . ' not in free' . $log_text);
-        assert(is_array($entry['used']) && array_key_exists($code, $entry['used']), 'code ' . $code . ' not in used' . $log_text);
+        assert(is_array($total_dict) && array_key_exists($code, $total_dict), 'code ' . $code . ' not in total' . $log_text);
+        assert(is_array($free_dict) && array_key_exists($code, $free_dict), 'code ' . $code . ' not in free' . $log_text);
+        assert(is_array($used_dict) && array_key_exists($code, $used_dict), 'code ' . $code . ' not in used' . $log_text);
         $total = $exchange->safe_string($entry['total'], $code);
         $free = $exchange->safe_string($entry['free'], $code);
         $used = $exchange->safe_string($entry['used'], $code);

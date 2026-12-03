@@ -89,13 +89,14 @@ function assert_structure($exchange, $skipped_properties, $method, $entry, $form
         }
     } else {
         assert($exchange->is_dictionary($entry), 'entry is not a dict' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
         $keys = is_array($format) ? array_keys($format) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if (is_array($skipped_properties) && array_key_exists($key, $skipped_properties)) {
                 continue;
             }
-            assert(is_array($entry) && array_key_exists($key, $entry), '"' . string_value($key) . '" key is missing from structure' . $log_text);
+            assert(is_array($entry_dict) && array_key_exists($key, $entry_dict), '"' . string_value($key) . '" key is missing from structure' . $log_text);
             $empty_allowed_for_this_key = ($empty_allowed_for === null) || $exchange->in_array($key, $empty_allowed_for);
             $value = $entry[$key];
             // check when:
@@ -129,7 +130,8 @@ function assert_timestamp($exchange, $skipped_properties, $method, $entry, $now_
     }
     $is_date_time_object = is_string($key_name_or_index);
     if ($is_date_time_object) {
-        assert((is_array($entry) && array_key_exists($key_name_or_index, $entry)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists($key_name_or_index, $entry_dict)), 'timestamp key "' . $key_name_or_index . '" is missing from structure' . $log_text);
     } else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
         assert(!($entry[$key_name_or_index] === null), 'timestamp index ' . string_value($key_name_or_index) . ' is undefined' . $log_text);
@@ -139,13 +141,15 @@ function assert_timestamp($exchange, $skipped_properties, $method, $entry, $now_
     if ($ts !== null) {
         assert((is_int($ts) || is_float($ts)), 'timestamp is not numeric' . $log_text);
         assert(is_int($ts), 'timestamp should be an integer' . $log_text);
+        $ts_int = $exchange->parse_to_int($ts);
         $min_ts = 1230940800000; // 03 Jan 2009 - first block
         $max_ts = 2147483648000; // 19 Jan 2038 - max int
-        assert($ts > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
-        assert($ts < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+        assert($ts_int > $min_ts, 'timestamp is impossible to be before ' . ((string) $min_ts) . ' (03.01.2009)' . $log_text); // 03 Jan 2009 - first block
+        assert($ts_int < $max_ts, 'timestamp more than ' . ((string) $max_ts) . ' (19.01.2038)' . $log_text); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
         if ($now_to_check !== null) {
             $max_ms_offset = 60000; // 1 min
-            assert($ts < $now_to_check + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
+            $now_int = $exchange->parse_to_int($now_to_check);
+            assert($ts_int < $now_int + $max_ms_offset, 'returned item timestamp (' . $exchange->iso8601($ts) . ') is ahead of the current time (' . $exchange->iso8601($now_to_check) . ')' . $log_text);
         }
     }
 }
@@ -162,8 +166,9 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
     // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if ($is_date_time_object) {
         // we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert((is_array($entry) && array_key_exists('datetime', $entry)), '"datetime" key is missing from structure' . $log_text);
-        $dt = $entry['datetime'];
+        $entry_dict = $exchange->extend($entry, array());
+        assert((is_array($entry_dict) && array_key_exists('datetime', $entry_dict)), '"datetime" key is missing from structure' . $log_text);
+        $dt = $entry_dict['datetime'];
         assert($dt !== null || $allow_null, 'timestamp is null' . $log_text);
         if ($dt !== null) {
             assert(is_string($dt), '"datetime" key does not have a string value' . $log_text);
@@ -171,15 +176,17 @@ function assert_timestamp_and_datetime($exchange, $skipped_properties, $method, 
             //    assert (dt === exchange.iso8601 (entry['timestamp']))
             // so, we have to compare with millisecond accururacy
             $dt_parsed = $exchange->parse8601($dt);
-            $ts_ms = $entry['timestamp'];
+            $ts_ms = $exchange->safe_integer($entry, 'timestamp');
             if ($dt_parsed === null) {
                 assert(false, 'datetime is not parseable: ' . $dt . $log_text);
             }
-            $diff = abs($dt_parsed - $ts_ms);
-            if ($diff >= 500) {
-                $dt_parsed_string = $exchange->iso8601($dt_parsed);
-                $dt_entry_string = $exchange->iso8601($ts_ms);
-                assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+            if ($ts_ms !== null) {
+                $diff = abs($dt_parsed - $ts_ms);
+                if ($diff >= 500) {
+                    $dt_parsed_string = $exchange->iso8601($dt_parsed);
+                    $dt_entry_string = $exchange->iso8601($ts_ms);
+                    assert(false, 'datetime is not iso8601 of timestamp:' . $dt_parsed_string . '(string) != ' . $dt_entry_string . '(from ts)' . $log_text);
+                }
             }
         }
     }
@@ -355,15 +362,17 @@ function assert_fee_structure($exchange, $skipped_properties, $method, $entry, $
     $key_string = string_value($key);
     if (is_int($key)) {
         assert(gettype($entry) === 'array' && array_is_list($entry), 'fee container is expected to be an array' . $log_text);
-        assert($key < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
+        assert($exchange->parse_to_int($key) < count($entry), 'fee key ' . $key_string . ' was expected to be present in entry' . $log_text);
     } else {
         assert($exchange->is_dictionary($entry), 'fee container is expected to be a dict' . $log_text);
-        assert(is_array($entry) && array_key_exists($key, $entry), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
+        $entry_dict = $exchange->extend($entry, array());
+        assert(is_array($entry_dict) && array_key_exists($key, $entry_dict), 'fee key "' . $key . '" was expected to be present in entry' . $log_text);
     }
-    $fee_object = $exchange->safe_value($entry, $key);
-    assert($fee_object !== null || $allow_null, 'fee object is null' . $log_text);
+    $fee_value = $exchange->safe_value($entry, $key);
+    assert($fee_value !== null || $allow_null, 'fee object is null' . $log_text);
     // todo: remove undefined check to make stricter
-    if ($fee_object !== null) {
+    if ($fee_value !== null) {
+        $fee_object = $exchange->safe_dict($entry, $key, array());
         assert(is_array($fee_object) && array_key_exists('cost', $fee_object), $key_string . ' fee object should contain "cost" key' . $log_text);
         if ($fee_object['cost'] === null) {
             return;  // todo: remove undefined check to make stricter

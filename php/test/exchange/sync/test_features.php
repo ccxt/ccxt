@@ -17,7 +17,7 @@ function test_features($exchange, $skipped_properties) {
     for ($i = 0; $i < count($keys); $i++) {
         assert_in_array($exchange, $skipped_properties, 'features', $keys, $i, $market_types);
         $market_type = $keys[$i];
-        $value = $features[$market_type];
+        $value = $exchange->safe_dict($features, $market_type);
         // assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
         if ($value === null) {
             continue;
@@ -29,7 +29,7 @@ function test_features($exchange, $skipped_properties) {
             for ($j = 0; $j < count($sub_keys); $j++) {
                 $sub_key = $sub_keys[$j];
                 assert_in_array($exchange, $skipped_properties, 'features', $sub_keys, $j, $sub_types);
-                $sub_value = $value[$sub_key];
+                $sub_value = $exchange->safe_dict($value, $sub_key);
                 // sometimes it might not be available for exchange, eg. future>inverse)
                 if ($sub_value !== null) {
                     test_features_inner($exchange, $skipped_properties, $sub_value);

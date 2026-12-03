@@ -194,7 +194,7 @@ class testMainClass {
             $local_settings = io_file_read($keys_local);
         }
         $all_settings = $exchange->deep_extend($global_settings, $local_settings);
-        $exchange_settings = $exchange->safe_value($all_settings, $exchange_id, array());
+        $exchange_settings = $exchange->safe_dict($all_settings, $exchange_id, array());
         if ($exchange_settings !== null) {
             $setting_keys = is_array($exchange_settings) ? array_keys($exchange_settings) : array();
             for ($i = 0; $i < count($setting_keys); $i++) {
@@ -233,7 +233,7 @@ class testMainClass {
             $exchange->ws_proxy = $exchange->safe_string($skipped_settings_for_exchange, 'wsProxy');
             $exchange->wss_proxy = $exchange->safe_string($skipped_settings_for_exchange, 'wssProxy');
         }
-        $this->skipped_methods = $exchange->safe_value($skipped_settings_for_exchange, 'skipMethods', array());
+        $this->skipped_methods = $exchange->safe_dict($skipped_settings_for_exchange, 'skipMethods', array());
         $this->checked_public_tests = array();
     }
 
@@ -577,7 +577,7 @@ class testMainClass {
             return $preferred_swap_symbol;
         }
         for ($i = 0; $i < count($symbols); $i++) {
-            $s = $symbols[$i];
+            $s = $exchange->safe_string($symbols, $i);
             $market = $exchange->safe_value($exchange->markets, $s);
             if ($market !== null) {
                 $active = $exchange->safe_value($market, 'active');
@@ -645,7 +645,10 @@ class testMainClass {
             $active_markets = $exchange->filter_by($current_type_markets, 'active', true);
             $active_symbols = [];
             for ($i = 0; $i < count($active_markets); $i++) {
-                $active_symbols[] = $active_markets[$i]['symbol'];
+                $active_symbol = $exchange->safe_string($active_markets[$i], 'symbol');
+                if ($active_symbol !== null) {
+                    $active_symbols[] = $active_symbol;
+                }
             }
             $symbol = $this->get_test_symbol($exchange, $spot, $active_symbols);
         }
@@ -655,7 +658,7 @@ class testMainClass {
             if ($values_length > 0) {
                 $first = $values[0];
                 if ($first !== null) {
-                    $symbol = $first['symbol'];
+                    $symbol = $exchange->safe_string($first, 'symbol');
                 }
             }
         }
@@ -1303,7 +1306,9 @@ class testMainClass {
         if ($exchange->id === 'binance') {
             assert($exchange->hostname === null || $exchange->hostname === '', 'binance.com hostname should be empty');
             assert($exchange->urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' . $exchange->urls['api']['public']);
-            assert((is_array($exchange->api['sapi']['get']) && array_key_exists('lending/union/account', $exchange->api['sapi']['get'])), 'SAPI should contain the endpoint lending/union/account, ' . json_stringify($exchange->api['sapi']['get']));
+            $sapi_api = $exchange->safe_dict($exchange->api, 'sapi', array());
+            $sapi_get = $exchange->safe_dict($sapi_api, 'get', array());
+            assert((is_array($sapi_get) && array_key_exists('lending/union/account', $sapi_get)), 'SAPI should contain the endpoint lending/union/account, ' . json_stringify($sapi_get));
         } elseif ($exchange->id === 'binanceus') {
             assert($exchange->hostname === 'binance.us', 'binance.us hostname does not match ' . $exchange->hostname);
             assert($exchange->urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' . $exchange->urls['api']['public']);
@@ -1318,7 +1323,7 @@ class testMainClass {
             $exchange->return_response_headers = true;
             $ticker = \React\Async\await($exchange->fetch_ticker('BTC/USDT'));
             $info = $ticker['info'];
-            $headers = $info['responseHeaders'];
+            $headers = $exchange->safe_dict($info, 'responseHeaders', array());
             $headers_keys = is_array($headers) ? array_keys($headers) : array();
             assert(count($headers_keys) > 0, 'Response headers should not be empty');
             $header_values = is_array($headers) ? array_values($headers) : array();
@@ -1918,10 +1923,11 @@ class testMainClass {
                 dump('[INFO] STATIC REQUEST TEST:', $method, ':', $data['description']);
             }
             try {
+                $input_args = $exchange->safe_list($data, 'input');
                 if (!is_sync()) {
-                    \React\Async\await(call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($data['input'])));
+                    \React\Async\await(call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($input_args)));
                 } else {
-                    call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($data['input']));
+                    call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($input_args));
                 }
             } catch(\Throwable $e) {
                 if (!($e instanceof InvalidProxySettings)) {
@@ -1974,12 +1980,13 @@ class testMainClass {
                 dump('[INFO] STATIC RESPONSE TEST:', $method, ':', $data['description']);
             }
             try {
+                $input_args = $exchange->safe_list($data, 'input');
                 if (!is_sync()) {
-                    $unified_result = \React\Async\await(call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($data['input'])));
+                    $unified_result = \React\Async\await(call_exchange_method_dynamically($exchange, $method, $this->sanitize_data_input($input_args)));
                     $this->assert_static_response_output($mocked_exchange, $skip_keys, $unified_result, $expected_result);
                     $this->assert_static_isolated_positions($mocked_exchange, $method, $expected_result);
                 } else {
-                    $unified_result_sync = call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($data['input']));
+                    $unified_result_sync = call_exchange_method_dynamically_sync($exchange, $method, $this->sanitize_data_input($input_args));
                     $this->assert_static_response_output($mocked_exchange, $skip_keys, $unified_result_sync, $expected_result);
                     $this->assert_static_isolated_positions($mocked_exchange, $method, $expected_result);
                 }
@@ -2119,7 +2126,7 @@ class testMainClass {
             }
             try {
                 $messages = $exchange->safe_list($data, 'messages', []);
-                $input = $this->sanitize_data_input($data['input']);
+                $input = $this->sanitize_data_input($exchange->safe_list($data, 'input'));
                 $expected_results = $exchange->safe_list($data, 'parsedResponses');
                 if ($expected_results !== null) {
                     // 'parsedResponses' asserts one result per successive watch
@@ -2362,11 +2369,11 @@ class testMainClass {
             }
             // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
             $exchange->extend_exchange_options($global_options);
-            $methods = $exchange->safe_value($exchange_data, 'methods', array());
+            $methods = $exchange->safe_dict($exchange_data, 'methods', array());
             $methods_names = is_array($methods) ? array_keys($methods) : array();
             for ($i = 0; $i < count($methods_names); $i++) {
                 $method = $methods_names[$i];
-                $results = $methods[$method];
+                $results = $exchange->safe_list($methods, $method, []);
                 for ($j = 0; $j < count($results); $j++) {
                     $result = $results[$j];
                     $old_exchange_options = $exchange->options; // snapshot options;
@@ -2435,14 +2442,14 @@ class testMainClass {
             if (!$exchange->is_empty_string($wallet_address)) {
                 $exchange->walletAddress = ((string) $wallet_address);
             }
-            $methods = $exchange->safe_value($exchange_data, 'methods', array());
+            $methods = $exchange->safe_dict($exchange_data, 'methods', array());
             $options = $exchange->safe_value($exchange_data, 'options', array());
             // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
             $exchange->extend_exchange_options($options);
             $methods_names = is_array($methods) ? array_keys($methods) : array();
             for ($i = 0; $i < count($methods_names); $i++) {
                 $method = $methods_names[$i];
-                $results = $methods[$method];
+                $results = $exchange->safe_list($methods, $method, []);
                 for ($j = 0; $j < count($results); $j++) {
                     $result = $results[$j];
                     $description = $exchange->safe_value($result, 'description');
@@ -2496,11 +2503,11 @@ class testMainClass {
             return 1;
         }
         $sum = 0;
-        $methods = $exchange_data['methods'];
+        $methods = $exchange->safe_dict($exchange_data, 'methods', array());
         $methods_names = is_array($methods) ? array_keys($methods) : array();
         for ($i = 0; $i < count($methods_names); $i++) {
             $method = $methods_names[$i];
-            $results = $methods[$method];
+            $results = $exchange->safe_list($methods, $method, []);
             $results_length = count($results);
             $sum = $exchange->sum($sum, $results_length);
         }
@@ -2801,7 +2808,7 @@ class testMainClass {
             } catch(\Throwable $e) {
                 $create_orders_request = $this->urlencoded_to_dict($exchange->last_request_body);
             }
-            $batch_orders = $create_orders_request['batchOrders'];
+            $batch_orders = $exchange->safe_list($create_orders_request, 'batchOrders', []);
             for ($i = 0; $i < count($batch_orders); $i++) {
                 $current = $batch_orders[$i];
                 $current_client_order_id = $current['newClientOrderId'];

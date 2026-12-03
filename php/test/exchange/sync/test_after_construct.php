@@ -37,7 +37,7 @@ function test_options_networks($exchange, $skipped_properties) {
         assert(is_array($exchange->options) && array_key_exists('networksById', $exchange->options), 'exchange.options["networksById"] is not set');
         assert($exchange->is_dictionary($exchange->options['networksById']), 'exchange.options["networksById"] is not a dict');
         //
-        $network_codes = is_array($exchange->options['networks']) ? array_keys($exchange->options['networks']) : array();
+        $network_codes = is_array($networks) ? array_keys($networks) : array();
         // 3) ensure that the same network-id is not assigned to multiple networkCodes
         $collected_network_ids = [];
         for ($i = 0; $i < count($network_codes); $i++) {
@@ -63,12 +63,13 @@ function test_options_networks($exchange, $skipped_properties) {
             $network_id_converted = $exchange->network_code_to_id($network_code);
             assert($network_id === $network_id_converted, 'exchange.networkCodeToId ("' . $network_code . '")="' . $network_id_converted . '" does not match exchange.options["networks"]["' . $network_code . '"]="' . $network_id . '"');
             // ensure it exists in networksById
-            assert(is_array($exchange->options['networksById']) && array_key_exists($network_id, $exchange->options['networksById']), 'exchange.options["networksById"] does not contain networkId "' . $network_id . '"');
+            $networks_by_id = $exchange->safe_dict($exchange->options, 'networksById', array());
+            assert(is_array($networks_by_id) && array_key_exists($network_id, $networks_by_id), 'exchange.options["networksById"] does not contain networkId "' . $network_id . '"');
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if (!$exchange->in_array($network_code, $allowed_unified_aliases)) {
                 assert($exchange->options['networksById'][$network_id] === $network_code, 'exchange.options["networksById"]["' . $network_id . '"] value is not expected "' . $network_code . '", but: "' . $exchange->options['networksById'][$network_id] . '"');
                 // check networkIdToCode conversion back
-                $network_code_converted = $exchange->network_id_to_code($network_id);
+                $network_code_converted = $exchange->network_id_to_code($network_id_converted);
                 assert($network_code === $network_code_converted, 'exchange.networkIdToCode ("' . $network_id . '")="' . $network_code_converted . '" does not match key "' . $network_code . '" of exchange.options["networks"]');
             }
         }

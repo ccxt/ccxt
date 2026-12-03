@@ -903,7 +903,7 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchTickers', 'ticker', 'ticker', $this->extend(array( 'method' => 'tickers' ), $params)));
     }
 
-    public function handle_ticker(Client $client, array $message) {
+    public function handle_ticker(Client $client, array $message): void {
         //
         //    {
         //        "time": 1649326221,
@@ -962,7 +962,7 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->un_subscribe_tickers_and_bids_asks($symbols, 'watchBidsAsks', 'bidask', 'bidsasks', $this->extend(array( 'method' => 'book_ticker' ), $params)));
     }
 
-    public function handle_bid_ask(Client $client, array $message) {
+    public function handle_bid_ask(Client $client, array $message): void {
         //
         //    {
         //        "time": 1671363004,
@@ -1063,7 +1063,7 @@ class gate extends \ccxt\async\gate {
         return Async\await($this->un_subscribe_public_multiple($url, $topic, $symbolsNormalized, $messageHashes, $subMessageHashes, $marketIds, $channel, $paramsMethod));
     }
 
-    public function handle_ticker_and_bid_ask(string $objectName, Client $client, array $message) {
+    public function handle_ticker_and_bid_ask(string $objectName, Client $client, array $message): void {
         $channel = $this->safe_string($message, 'channel');
         $parts = explode('.', $channel);
         $rawMarketType = $this->safe_string($parts, 0);

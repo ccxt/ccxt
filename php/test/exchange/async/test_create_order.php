@@ -44,7 +44,9 @@ function test_create_order($exchange, $skipped_properties, $symbol) {
         $initial_quote_balance = $balance[$market['quote']]['free'];
         assert($initial_quote_balance !== null, $log_prefix . ' - testing account not have balance of' . $market['quote'] . ' in fetchBalance() which is required to test');
         tco_debug($exchange, $symbol, 'fetched balance for ' . $symbol . ' : ' . ((string) $initial_base_balance) . ' ' . $market['base'] . '/' . $initial_quote_balance . ' ' . $market['quote']);
-        [$best_bid, $best_ask] = \React\Async\await(fetch_best_bid_ask($exchange, 'createOrder', $symbol));
+        $best_bid_ask = \React\Async\await(fetch_best_bid_ask($exchange, 'createOrder', $symbol));
+        $best_bid = $exchange->safe_number($best_bid_ask, 0, 0);
+        $best_ask = $exchange->safe_number($best_bid_ask, 1, 0);
         // **************** [Scenario 1 - START] **************** //
         tco_debug($exchange, $symbol, '### SCENARIO 1 ###');
         // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
@@ -80,8 +82,8 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
         try {
             $symbol = $market['symbol'];
             $minimun_prices = $exchange->safe_dict($market['limits'], 'price', array());
-            $minimum_price = $minimun_prices['min'];
-            $maximum_price = $minimun_prices['max'];
+            $minimum_price = $exchange->safe_number($minimun_prices, 'min');
+            $maximum_price = $exchange->safe_number($minimun_prices, 'max');
             $limit_buy_price_non_fillable = $best_bid / $limit_price_safety_multiplier_from_median;
             if ($minimum_price !== null && $limit_buy_price_non_fillable < $minimum_price) {
                 $limit_buy_price_non_fillable = $minimum_price;
@@ -203,7 +205,7 @@ function tco_cancel_order($exchange, $symbol, $order_id = null) {
 
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price = null, $params = array(), $skipped_properties = array()) {
+function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price, $params, $skipped_properties) {
     return Async\async(function () use ($exchange, $symbol, $order_type, $side, $amount, $price, $params, $skipped_properties) {
         tco_debug($exchange, $symbol, 'Executing createOrder ' . $order_type . ' ' . $side . ' ' . $amount . ' ' . $price . ' ' . $exchange->json($params));
         $order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
@@ -246,7 +248,7 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     $minimum_cost = tco_mininum_cost($exchange, $market);
     $final_amount = $minimum_amount;
     if ($minimum_cost !== null) {
-        if ($final_amount * $price < $minimum_cost) {
+        if ($minimum_amount * $price < $minimum_cost) {
             $final_amount = $minimum_cost / $price;
         }
     }
