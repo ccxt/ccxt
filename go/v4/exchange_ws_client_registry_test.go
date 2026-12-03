@@ -2,6 +2,7 @@ package ccxt
 
 import (
 	"errors"
+	"sync"
 	"testing"
 )
 
@@ -87,5 +88,48 @@ func TestWsClientRegistryDrainHandsBackEveryClient(t *testing.T) {
 	}
 	if left := len(exchange.Clients); left != 0 {
 		t.Fatalf("drain must clear the registry, %d entries left", left)
+	}
+}
+
+// Concurrent watch* calls reach the registry from one goroutine per subscription, so every
+// helper has to hold clientsMu: an unguarded map write aborts the process with
+// "fatal error: concurrent map writes" instead of failing an assertion.
+func TestWsClientRegistryTakesConcurrentCallers(t *testing.T) {
+	exchange := newOwnedBaseExchange()
+	urls := []string{"wss://r0", "wss://r1", "wss://r2", "wss://r3"}
+	clients := map[string]*WSClient{}
+	for _, url := range urls {
+		clients[url] = NewWSClient(url, nil, nil, nil, nil, "")
+	}
+	var wg sync.WaitGroup
+	for g := 0; g < 16; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 250; i++ {
+				url := urls[(g+i)%len(urls)]
+				exchange.wsClientGetOrCreate(url, func() any { return clients[url] })
+				switch i % 3 {
+				case 1:
+					exchange.wsClientDelete(url)
+				case 2:
+					exchange.wsClientDeleteIfSame(url, clients[url])
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	for url, entry := range exchange.Clients {
+		if entry != any(clients[url]) {
+			t.Fatalf("entry for %s = %v, want the client built for that url", url, entry)
+		}
+	}
+	first := exchange.wsClientGetOrCreate(urls[0], func() any { return clients[urls[0]] })
+	second := exchange.wsClientGetOrCreate(urls[0], func() any {
+		t.Fatalf("get-or-create rebuilt a client that was already registered")
+		return nil
+	})
+	if first != second {
+		t.Fatalf("one url must keep one client after the concurrent run")
 	}
 }
