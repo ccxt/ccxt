@@ -1206,7 +1206,46 @@ func Totp(secret any) string {
 }
 
 func (this *BaseExchange) ParseJson(input any) any {
-	return ParseJSON(input)
+	input = derefScalar(input)
+	jsonString, ok := input.(string)
+	if !ok {
+		return nil
+	}
+	result := any(nil)
+	decoder := json.NewDecoder(strings.NewReader(jsonString))
+	decoder.UseNumber()
+	if err := decoder.Decode(&result); err != nil {
+		return nil
+	}
+	return normalizeNumbers(result)
+}
+
+func normalizeNumbers(data any) any {
+	switch v := data.(type) {
+	case map[string]any:
+		for key, val := range v {
+			v[key] = normalizeNumbers(val)
+		}
+		return v
+	case []any:
+		for i, val := range v {
+			v[i] = normalizeNumbers(val)
+		}
+		return v
+	case json.Number:
+		numStr := v.String()
+		if i, err := strconv.ParseInt(numStr, 10, 64); err == nil {
+			return i
+		}
+		if f, err := strconv.ParseFloat(numStr, 64); err == nil {
+			if strconv.FormatFloat(f, 'g', -1, 64) == numStr {
+				return f
+			}
+		}
+		return numStr
+	default:
+		return v
+	}
 }
 
 // type Dict map[string]any
@@ -1369,20 +1408,142 @@ func (this *BaseExchange) IsEmpty(a any) bool {
 	}
 }
 
+// suffix carried by every transpiled channel-returning (async) method; the plain
+// name is the typed sync method. Mirrors GO_ASYNC_SUFFIX in build/goTranspiler.ts.
+const asyncMethodSuffix = "Async"
+
 func (this *BaseExchange) CallInternal(name2 string, args ...any) <-chan AsyncResult[any] {
 	return this.callInternal(name2, args...)
 }
 
 func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncResult[any] {
+	name := Capitalize(name2)
 	ch := make(chan AsyncResult[any])
 	go func() {
 		defer close(ch)
-		defer ReturnPanicError(ch)
+		defer func() {
+			if r := recover(); r != nil {
+				ch <- AsyncResult[any]{Err: RecoveredError(r)}
+			}
+		}()
 
-		ch <- <-CallInternalMethod(this.methodsFor(this.Itf), this.Itf, name2, args...)
+		methods := this.methodsFor(this.Itf)
+		// dynamic callers name the unified method (fetchTicker); try the Async trampoline first.
+		cachedMethod, found := methods[name+asyncMethodSuffix]
+		if !found {
+			cachedMethod, found = methods[name]
+		}
+		if !found {
+			panic(name + " :method not found")
+		}
+
+		cachedMap := cachedMethod.(map[string]any)
+		methodValue := cachedMap["methodValue"].(reflect.Value)
+		methodType := cachedMap["methodType"].(reflect.Type)
+		numIn := derefScalar(cachedMap["numIn"]).(int)
+		isVariadic := derefScalar(cachedMap["isVariadic"]).(bool)
+
+		var in []reflect.Value
+		for k := 0; k < numIn-1; k++ {
+			paramType := methodType.In(k + 1)
+			if paramType.Kind() == reflect.String {
+				if k < len(args) {
+					if val, ok := derefScalar(args[k]).(string); ok {
+						in = append(in, reflect.ValueOf(val).Convert(paramType))
+						continue
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected a string argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Bool {
+				if k < len(args) {
+					if val, ok := derefScalar(args[k]).(bool); ok {
+						in = append(in, reflect.ValueOf(val).Convert(paramType))
+						continue
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected a boolean argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected a boolean argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Int64 {
+				if k < len(args) {
+					if raw := derefScalar(args[k]); raw != nil {
+						rv := reflect.ValueOf(raw)
+						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 {
+							in = append(in, reflect.ValueOf(rv.Int()).Convert(paramType))
+							continue
+						}
+						if f, ok := raw.(float64); ok && (f == math.Trunc(f)) && (math.Abs(f) < 9.2e18) {
+							in = append(in, reflect.ValueOf(int64(f)).Convert(paramType))
+							continue
+						}
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected an integer argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Float64 && k < len(args) && args[k] != nil {
+				f := math.NaN()
+				if parsed, err := ToSafeFloat(derefScalar(args[k])); err == nil {
+					f = parsed
+				}
+				in = append(in, reflect.ValueOf(f).Convert(paramType))
+			} else if paramType.Kind() == reflect.Float64 {
+				if k < len(args) {
+					panic(ArgumentsRequired(fmt.Sprintf("expected a number argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected a number argument, got <nil>: <nil>"))
+			} else if k < len(args) && args[k] != nil && derefScalar(args[k]) != nil {
+				argValue := reflect.ValueOf(args[k])
+				if paramType.Kind() == reflect.Slice && argValue.Kind() == reflect.Slice && argValue.Type() != paramType && argValue.Type().Elem().Kind() == reflect.Interface {
+					// decoded JSON lists arrive as []any: rebuild them as the typed slice the method declares
+					typed := reflect.MakeSlice(paramType, argValue.Len(), argValue.Len())
+					for j := 0; j < argValue.Len(); j++ {
+						item := argValue.Index(j).Elem()
+						if item.IsValid() && item.Type().ConvertibleTo(paramType.Elem()) {
+							typed.Index(j).Set(item.Convert(paramType.Elem()))
+						}
+					}
+					argValue = typed
+				}
+				in = append(in, argValue)
+			} else {
+				in = append(in, reflect.Zero(paramType))
+			}
+		}
+
+		if isVariadic && len(args) >= numIn-1 {
+			variadicType := methodType.In(numIn - 1).Elem()
+			for k := numIn - 1; k < len(args); k++ {
+				if args[k] == nil || derefScalar(args[k]) == nil {
+					in = append(in, reflect.Zero(variadicType))
+				} else {
+					in = append(in, reflect.ValueOf(args[k]))
+				}
+			}
+		}
+
+		res := methodValue.Call(in)
+		if len(res) > 0 && res[0].Kind() == reflect.Chan {
+			resultChan := res[0]
+			for {
+				val, ok := resultChan.Recv()
+				if !ok {
+					break
+				}
+				out := val.Interface()
+				if outcome, isOutcome := out.(UntypedOutcome); isOutcome {
+					ch <- AsyncResult[any]{Value: DynamicValue(outcome.Untyped()), Err: outcome.Failure()}
+				} else {
+					ch <- AsyncResult[any]{Value: out}
+				}
+			}
+			return
+		}
+		if len(res) > 0 {
+			ch <- AsyncResult[any]{Value: res[0].Interface()}
+		} else {
+			ch <- AsyncResult[any]{}
+		}
 	}()
-	// res := <-CallInternalMethod(this.Itf, name2, args...)
-	// return res
 	return ch
 }
 

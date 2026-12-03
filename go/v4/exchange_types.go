@@ -69,32 +69,64 @@ func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
 	return listValueToTypedSlice(defaultValue)
 }
 
-// listValueToTypedSlice converts the array kinds IsArray admits ([]any, *[]any, IOrderBookSide,
-// IArrayCache and every other slice reflect finds) into a []any of the same length and elements.
+func boxTypedSlice[T any](s []T) []any {
+	out := make([]any, len(s))
+	for i, v := range s {
+		out[i] = v
+	}
+	return out
+}
+
+// listValueToTypedSlice converts concrete list values into a []any of the same length and elements.
 func listValueToTypedSlice(value any) []any {
-	res := derefScalar(value)
-	if res == nil {
+	switch s := derefScalar(value).(type) {
+	case nil:
 		return nil
-	}
-	if asSlice, ok := res.([]any); ok {
-		return asSlice
-	}
-	if slicePtr, ok := res.(*[]any); ok {
-		if slicePtr == nil {
+	case []any:
+		return s
+	case *[]any:
+		if s == nil {
 			return nil
 		}
-		return *slicePtr
+		return *s
+	case IOrderBookSide:
+		return boxTypedSlice(s.GetData())
+	case IArrayCache:
+		return s.ToArray()
+	case [][]any:
+		return boxTypedSlice(s)
+	case []map[string]any:
+		return boxTypedSlice(s)
+	case []string:
+		return boxTypedSlice(s)
+	case []bool:
+		return boxTypedSlice(s)
+	case []int:
+		return boxTypedSlice(s)
+	case []int8:
+		return boxTypedSlice(s)
+	case []int16:
+		return boxTypedSlice(s)
+	case []int32:
+		return boxTypedSlice(s)
+	case []int64:
+		return boxTypedSlice(s)
+	case []float32:
+		return boxTypedSlice(s)
+	case []float64:
+		return boxTypedSlice(s)
+	case []uint:
+		return boxTypedSlice(s)
+	case []uint8:
+		return boxTypedSlice(s)
+	case []uint16:
+		return boxTypedSlice(s)
+	case []uint32:
+		return boxTypedSlice(s)
+	case []uint64:
+		return boxTypedSlice(s)
 	}
-	if obs, ok := res.(IOrderBookSide); ok {
-		asSlice, _ := castToSlice(obs.GetData())
-		return asSlice
-	}
-	if cache, ok := res.(IArrayCache); ok {
-		asSlice, _ := castToSlice(cache.ToArray())
-		return asSlice
-	}
-	asSlice, _ := castToSlice(res)
-	return asSlice
+	return nil
 }
 
 // MarketInterface struct

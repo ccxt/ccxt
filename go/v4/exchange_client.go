@@ -478,7 +478,7 @@ func (this *Client) OnMessage(messageEvent any) {
 		re := regexp.MustCompile(`:(\d{15,}),`)
 		messageStr = re.ReplaceAllString(messageStr, `:"$1",`)
 
-		parsedMessage = ParseJSON(messageStr)
+		parsedMessage = (*BaseExchange)(nil).ParseJson(messageStr)
 		if parsedMessage == nil {
 			if this.Verbose {
 				this.Log(time.Now(), "onMessage JSON.parse", "failed to parse message")

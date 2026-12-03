@@ -95,3 +95,27 @@ func TestArrayCacheGetLimitTyped(t *testing.T) {
 		t.Fatalf("a plain list answers the caller's limit")
 	}
 }
+
+func TestTypedSliceBoxingAndParseJson(t *testing.T) {
+	if got := AsArrayCache([]map[string]any{{"id": "1"}}).ToArray(); len(got) != 1 {
+		t.Fatalf("AsArrayCache([]map[string]any): got len %d, want 1", len(got))
+	}
+	if got := AsArrayCache([][]any{{1.0, 2.0}}).ToArray(); len(got) != 1 {
+		t.Fatalf("AsArrayCache([][]any): got len %d, want 1", len(got))
+	}
+	if got := listValueToTypedSlice([]string{"a", "b"}); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("listValueToTypedSlice([]string): got %#v", got)
+	}
+	if got := listValueToTypedSlice([]int64{3, 4}); len(got) != 2 || got[0] != int64(3) {
+		t.Fatalf("listValueToTypedSlice([]int64): got %#v", got)
+	}
+	cache := NewArrayCache(nil)
+	cache.Append(map[string]any{"id": "x"})
+	if got := listValueToTypedSlice(cache); len(got) != 1 {
+		t.Fatalf("listValueToTypedSlice(IArrayCache): got len %d, want 1", len(got))
+	}
+	parsed, ok := (*BaseExchange)(nil).ParseJson(`{"n":42,"f":1.5}`).(map[string]any)
+	if !ok || parsed["n"] != int64(42) || parsed["f"] != 1.5 {
+		t.Fatalf("ParseJson normalized numbers: got %#v", parsed)
+	}
+}

@@ -272,12 +272,11 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		responseHeaders := HeaderToMap(resp.Header)
 
-		// Use ParseJSON to handle JSON parsing with proper number normalization
-		var result any
-		result = ParseJSON(string(respBody))
+		// Use ParseJson to handle JSON parsing with proper number normalization
+		result := this.ParseJson(string(respBody))
 
 		if result == nil {
-			// If ParseJSON failed, fallback to raw string
+			// If ParseJson failed, fallback to raw string
 			result = string(respBody)
 		} else {
 			if this.ReturnResponseHeaders {

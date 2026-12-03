@@ -444,7 +444,7 @@ func CallExchangeMethodDynamically(exchange any, methodName2 any, args2 any) <-c
 		exchangeType := exchange.(ccxt.ICoreExchange)
 		exchangeType.WarmUpCache()
 		arg = coerceArgs(exchange, methodName2.(string), arg)
-		res := <-CallInternalMethod(exchangeType.GetCache(), exchange, methodName2.(string), arg...)
+		res := <-exchangeType.CallInternal(methodName2.(string), arg...)
 		res.Value = DetypeForComparison(res.Value)
 		ch <- res
 	}()

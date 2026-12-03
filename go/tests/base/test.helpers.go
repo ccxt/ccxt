@@ -1120,10 +1120,6 @@ func mathAbs(a interface{}) interface{} {
 	return math.Abs(aFloat)
 }
 
-func ParseJSON(input interface{}) interface{} {
-	return ccxt.ParseJSON(input)
-}
-
 func OpNeg(value interface{}) interface{} {
 	value = DerefScalar(value)
 	val := reflect.ValueOf(value)
@@ -1159,10 +1155,6 @@ func JsonStringify(obj interface{}) string {
 
 func Capitalize(s string) string {
 	return ccxt.Capitalize(s)
-}
-
-func CallInternalMethod(cache map[string]any, itf interface{}, name2 string, args ...interface{}) <-chan ccxt.AsyncResult[any] {
-	return ccxt.CallInternalMethod(cache, itf, name2, args...)
 }
 
 func PanicOnError(msg interface{}) interface{} {

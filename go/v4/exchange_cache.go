@@ -44,9 +44,16 @@ func AsArrayCache(v any) ArrayCacheInterface {
 		return c
 	case []any:
 		return ListCache(c)
-	}
-	if list, ok := castToSlice(v); ok {
-		return ListCache(list)
+	case [][]any:
+		return ListCache(boxTypedSlice(c))
+	case []map[string]any:
+		return ListCache(boxTypedSlice(c))
+	case []string:
+		return ListCache(boxTypedSlice(c))
+	case IArrayCache:
+		return ListCache(c.ToArray())
+	case IOrderBookSide:
+		return ListCache(boxTypedSlice(c.GetData()))
 	}
 	panic(fmt.Sprintf("AsArrayCache: a ws list stream resolved %T", v))
 }
