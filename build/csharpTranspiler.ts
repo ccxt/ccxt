@@ -1434,7 +1434,7 @@ const CORE_ARG_SHADOW_CALLEES = [
     'parseTimeframe', 'safeString', 'safeString2', 'safeStringN', 'safeBool', 'safeInteger', 'safeNumber', 'safeDict', 'safeValue', 'safeList', 'safeTicker', 'safeOrder', 'safeTrade', 'safeSymbol', 'getValue',
     'GetValue', 'isEqual', 'isTrue', 'isGreaterThan', 'isLessThan', 'isGreaterThanOrEqual', 'isLessThanOrEqual', 'mathMin', 'mathMax', 'subtract', 'multiply', 'divide', 'sum', 'filterBySymbolSinceLimit',
     'filterBySinceLimit', 'filterBySymbol', 'fetchPaginatedCallIncremental', 'fetchPaginatedCallCursor', 'fetchPaginatedCallDynamic', 'fetchPaginatedCallDeterministic', 'unWatchOHLCVForSymbols',
-    'WatchOHLCVForSymbols', 'checkAddress', 'ToInt64Arg', 'ToDoubleArgRequired', 'ToOHLCVList', 'ToTradeList', 'ToOrderList', 'ToTransactionList', 'ToFundingRateHistoryList',
+    'WatchOHLCVForSymbols', 'checkAddress', 'ToInt64Arg', 'ToOHLCVList', 'ToTradeList', 'ToOrderList', 'ToTransactionList', 'ToFundingRateHistoryList',
     'ToOpenInterestList', 'ToTransferEntryList', 'FromOHLCVDict', 'FromOHLCVList', 'FromOpenInterests', 'symbol', 'market', 'marketId', 'parseToInt', 'parseOHLCVs', 'parseOrders', 'parseTrades',
     'parseTransactions', 'findNearestCeiling',
 ];

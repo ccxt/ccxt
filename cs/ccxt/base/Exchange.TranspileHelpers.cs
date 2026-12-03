@@ -223,14 +223,6 @@ public partial class BaseExchange
         return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    // required (non-optional) numeric positions: same conversion, but a missing value is
-    // a contract violation rather than an absent optional, so it surfaces as 0 like the
-    // untyped path did instead of throwing inside the helper.
-    public static double ToDoubleArgRequired(object value)
-    {
-        return (value == null) ? 0 : Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
     // reverses the typed-core boundary: hands a typed candle list back to the untyped object
     // pipeline (pagination, arrayConcat, filterBySinceLimit) as plain 6-element rows
     public static object FromOHLCVList(object candles)
