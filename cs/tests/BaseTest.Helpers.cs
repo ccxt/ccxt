@@ -99,7 +99,7 @@ public partial class testMainClass : BaseTest
         return testFiles;
     }
 
-    public object jsonStringify(object a)
+    public string jsonStringify(object a)
     {
         return JsonConvert.SerializeObject(a);
     }
@@ -168,7 +168,7 @@ public partial class testMainClass : BaseTest
         return JsonHelper.Deserialize(text);
     }
 
-    public static object ioDirRead(object path2)
+    public static List<string> ioDirRead(object path2)
     {
         var path = path2 as string;
         var filesInDir = System.IO.Directory.GetFiles(path);
@@ -330,6 +330,30 @@ public partial class testMainClass : BaseTest
     // null instead of vanishing -- which is exactly what the stored fixture holds.
     // Strictly type-driven: a value that is not a unified struct (or a collection of
     // them) is returned as-is, so nothing outside the typed-core surface is disturbed.
+    public static List<object> detypeForComparison<T>(List<T> value)
+    {
+        if (value == null) return null;
+        if (value is List<object> already) return already;
+        var outList = new List<object>(value.Count);
+        foreach (var item in value)
+        {
+            outList.Add(detypeForComparison(item));
+        }
+        return outList;
+    }
+
+    public static Dictionary<string, object> detypeForComparison<T>(Dictionary<string, T> value)
+    {
+        if (value == null) return null;
+        if (value is Dictionary<string, object> already) return already;
+        var outDict = new dict();
+        foreach (var kv in value)
+        {
+            outDict[kv.Key] = detypeForComparison(kv.Value);
+        }
+        return outDict;
+    }
+
     public static object detypeForComparison(object value)
     {
         if (value == null)
@@ -600,7 +624,7 @@ public partial class testMainClass : BaseTest
         client.dispatchMessage(message);
     }
 
-    public object getWsSentMessages(object exchange2, object url)
+    public List<object> getWsSentMessages(object exchange2, object url)
     {
         // the frames the exchange sent over the mocked transport, already parsed
         var exchange = exchange2 as BaseExchange;
@@ -675,7 +699,7 @@ public partial class testMainClass : BaseTest
         return LANG;
     }
 
-    public object getEnvVars()
+    public Dictionary<string, object> getEnvVars()
     {
         return ENV_VARS;
     }

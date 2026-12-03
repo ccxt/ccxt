@@ -4764,9 +4764,9 @@ class NewTranspiler {
             [ /BaseExchange exchange = this\.initOfflineExchange\(("[a-z0-9]+")\)/g, 'Exchange exchange = ((Exchange)this.initOfflineExchange($1))' ],
             [ /testReturnResponseHeaders\(BaseExchange exchange\)/g, 'testReturnResponseHeaders(Exchange exchange)' ],
             [/class testMainClass/g, 'public partial class testMainClass'],
-            // noImplicitAny bags: keep object so safeValue assignments typecheck
-            [ /public (?:Dict|Dictionary<string, object>) skippedMethods\b/g, 'public object skippedMethods' ],
-            [ /public (?:Dict|Dictionary<string, object>) checkedPublicTests\b/g, 'public object checkedPublicTests' ],
+            // skippedMethods accepts safeDict's IDictionary<string, object> return; checkedPublicTests stays Dictionary<string, object>
+            [ /public (?:Dict|Dictionary<string, object>) skippedMethods\b/g, 'public IDictionary<string, object> skippedMethods' ],
+            [ /public object proxyTestFileName\b/g, 'public string proxyTestFileName' ],
         ])
         const file = [ 'using ccxt;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), contentIndentend, ].join('\n')
         overwriteFileAndFolder (files.csharpFile, file);

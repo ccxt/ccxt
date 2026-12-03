@@ -154,9 +154,6 @@ public partial class BaseTest
         return false;
     }
 
-    public static bool inOp(Dictionary<string, object> a, string b) => a != null && b != null && a.ContainsKey(b);
-    public static int getArrayLength(List<object> a) => (a == null) ? 0 : a.Count;
-    public static int getArrayLength(IList<object> a) => (a == null) ? 0 : a.Count;
     public static int getArrayLength(object a)
     {
         if (a == null) return 0;
@@ -173,19 +170,6 @@ public partial class BaseTest
         if (a is int || a is uint) return System.Convert.ToInt64(a);
         return a;
     }
-    public static object add(object a, object b)
-    {
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a is Int64) { return (Int64)a + (Int64)b; }
-        if (a is double) { return (double)a + Convert.ToDouble(b); }
-        if (a is string) { return (string)a + (string)b; }
-        return null;
-    }
-    public static string add(string a, string b) => (string)add((object)a, (object)b);
-    public static string add(string a, object b) => (string)add((object)a, b);
-    public static Int64 add(Int64 a, Int64 b) => a + b;
-    public static double add(double a, double b) => a + b;
     private static bool IsInteger(object value)
     {
         if (value == null)
@@ -377,7 +361,7 @@ public partial class BaseTest
     {
         a = toComparable(a);
         b = toComparable(b);
-        assert(DeepEqual(a, b), add(add(add(add("two dicts do not match: ", Exchange.Json(a)), " != "), Exchange.Json(b)), method));
+        assert(DeepEqual(a, b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
     }
 
     public object exchangeProp(Exchange exchange, object key, object defaultValue = null)

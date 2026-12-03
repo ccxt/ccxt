@@ -732,6 +732,18 @@ public partial class BaseExchange
         await (await this.throttler.throttle(cost));
     }
 
+    public Dictionary<string, object> clone(IDictionary<string, object> o)
+    {
+        if (o == null)
+        {
+            return null;
+        }
+        var result = new dict(o.Count);
+        foreach (var kvp in o)
+            result[kvp.Key] = clone(kvp.Value);
+        return result;
+    }
+
     public object clone(object o)
     {
         if (o is dict srcDict)
