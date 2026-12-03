@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { source } from '@/lib/source';
 import { Document, type DocumentData } from 'flexsearch';
 import { ChatUIMessage, SearchTool } from '../../../components/ai/search';
+import { captureAiGeneration, serverLog } from '@/lib/posthog-server';
 
 // Cap how long a single chat request can run (free models can stall). The abortSignal
 // below actively cancels just under this so the stream ends before the route limit.
@@ -132,6 +133,32 @@ export async function POST(req: Request) {
     return Response.json({ error: 'Payload too large' }, { status: 413 });
   }
 
+  // PostHog LLM analytics (src/lib/posthog-server.ts): one $ai_generation per request with
+  // the model, token counts, latency and error class. Never the question or the answer.
+  const startedAt = Date.now();
+  const traceId = crypto.randomUUID();
+  let reported = false;
+  const report = (outcome: { model?: string; input?: number; output?: number; steps?: number; finish?: string; error?: string }) => {
+    if (reported) return;
+    reported = true;
+    captureAiGeneration({
+      $ai_trace_id: traceId,
+      $ai_session_id: null,
+      $ai_span_name: 'docs_ask_ai',
+      $ai_model: outcome.model ?? primaryModel,
+      $ai_provider: 'openrouter',
+      $ai_latency: (Date.now() - startedAt) / 1000,
+      $ai_stream: true,
+      $ai_input_tokens: outcome.input,
+      $ai_output_tokens: outcome.output,
+      $ai_is_error: Boolean(outcome.error),
+      $ai_error: outcome.error,
+      finish_reason: outcome.finish,
+      steps: outcome.steps,
+      turns: parsed.data.messages.length,
+    });
+  };
+
   const result = streamText({
     model: openrouter.chat(primaryModel),
     // models: OpenRouter fallback chain; reasoning: disable extended thinking so hybrid
@@ -162,9 +189,23 @@ export async function POST(req: Request) {
     toolChoice: 'auto',
     onError({ error }) {
       console.error('[chat] stream error:', error instanceof Error ? error.message : error);
+      const errorClass = error instanceof Error ? error.name : 'unknown';
+      report({ error: errorClass });
+      serverLog('error', 'Ask-AI stream error', { error_class: errorClass, trace_id: traceId });
     },
-    onFinish({ usage, finishReason }) {
+    onAbort({ steps }) {
+      report({ error: 'aborted', steps: steps.length });
+      serverLog('warn', 'Ask-AI request aborted', { steps: steps.length, trace_id: traceId });
+    },
+    onFinish({ usage, totalUsage, finishReason, response, steps }) {
       console.log('[chat] finish', { model: primaryModel, finishReason, usage });
+      report({
+        model: response.modelId,
+        input: totalUsage.inputTokens,
+        output: totalUsage.outputTokens,
+        steps: steps.length,
+        finish: finishReason,
+      });
     },
   });
 

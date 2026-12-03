@@ -22,6 +22,8 @@ if (analyticsEnabled) {
       person_profiles: 'never',
       respect_dnt: true,
       capture_performance: { web_vitals: true },
+      // unhandled errors and promise rejections in the browser, as $exception events
+      capture_exceptions: true,
       disable_session_recording: true,
     });
     setAnalyticsClient(posthog);
