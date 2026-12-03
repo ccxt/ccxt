@@ -172,7 +172,7 @@ function rustBorrowArgs (m: string, open: number, close: number): Array<[number,
     return out;
 }
 // `&self` methods of the `Value` client/message box (value.rs) a borrowed handler param may call.
-const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'on_pong', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'is_dictionary', 'len', 'is_empty', 'to_json' ]);
+const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'on_pong', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'len', 'is_empty', 'to_json' ]);
 // WS handler `client` / `message` params: a sync `pub fn` param `mut client|message: Value` becomes `&Value` when every definition of that (name, index) in the pro crate qualifies...
 function rustBorrowCallNames (t: string): Set<string> { const out = new Set<string>(); for (const x of rustBorrowMask(t).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) out.add(x[1]); return out; }
 function rustBorrowWsHandlerParams (files: Map<string, string>, outside: string | Set<string>): Map<string, string> {
@@ -8033,7 +8033,7 @@ function rustContainerLocalType(content: string, fnStart: number, open: number, 
 function lendContainerArgs(content: string): string {
     const code = content.replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, l => ' '.repeat(l.length));
     const fnStarts = rustFnStarts(code);
-    const site = /self\.(in_array|is_empty|is_dictionary)\(/g;
+    const site = /self\.(in_array|is_empty)\(/g;
     const edits: [number, number, string][] = [];
     let fi = -1;
     for (const m of code.matchAll(site)) {
@@ -13540,8 +13540,8 @@ impl std::ops::DerefMut for ${coreName} {
         const la = lit(a); const lb = lit(b);
         if (la !== undefined && lb !== undefined) return undefined; // constant compare: leave it
         const onlyNull = (k: Set<string>) => k.size === 1 && k.has('N');
-        if (onlyNull(ka)) return `${b}.is_null()`;
-        if (onlyNull(kb)) return `${a}.is_null()`;
+        if (onlyNull(ka)) return `(${b} == Value::Null)`;
+        if (onlyNull(kb)) return `(${a} == Value::Null)`;
         if (lb !== undefined) return `(${a}.${acc}() == Some(${lb}))`;
         if (la !== undefined) return `(${b}.${acc}() == Some(${la}))`;
         return `(${a}.${acc}() == ${b}.${acc}())`;

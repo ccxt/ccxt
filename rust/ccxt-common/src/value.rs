@@ -349,12 +349,6 @@ impl Value {
     pub fn on_pong(&self, _args: &[Value]) -> Value {
         crate::pro::ws_client::value_on_pong(self)
     }
-    /// `exchange.isDictionary(value)` — transpiled tests treat `exchange`
-    /// as `Value` instead of the typed `Exchange`, so we mirror the
-    /// dict-typecheck method here.
-    pub fn is_dictionary(&self, value: Value) -> Value {
-        Value::Bool(matches!(value, Value::Dict(_)))
-    }
     /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
     /// `Exchange` so the *transpiled* conversion methods can run against it.
     /// The afterConstruct test transpiles its call sites with `exchange:
