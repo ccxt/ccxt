@@ -223,19 +223,6 @@ public partial class BaseExchange
         return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    public static double? ToDoubleArg(object value)
-    {
-        if (value == null)
-        {
-            return null;
-        }
-        if (value is double d)
-        {
-            return d;
-        }
-        return Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
     // required (non-optional) numeric positions: same conversion, but a missing value is
     // a contract violation rather than an absent optional, so it surfaces as 0 like the
     // untyped path did instead of throwing inside the helper.
