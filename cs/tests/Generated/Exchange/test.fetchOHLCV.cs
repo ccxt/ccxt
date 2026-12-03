@@ -103,12 +103,17 @@ public partial class testMainClass : BaseTest
             {
                 if (isGreaterThan(i, 0))
                 {
-                    object previousBarTs = getValue(getValue(ohlcvs, subtract(i, 1)), 0);
-                    object diffBetweenCurrentAndPrevious = subtract(barTs, previousBarTs);
-                    assert(isGreaterThan(diffBetweenCurrentAndPrevious, 0), ((((("Difference between current bar timestamp (" + ((object)barTs).ToString()) + ") and previous bar timestamp (") + ((object)previousBarTs).ToString()) + ") should be positive") + (logText)));
-                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                    bool isRoundNumber = exchange.isRoundNumber(ccxt.BaseExchange.ToDoubleArg(divide(diffBetweenCurrentAndPrevious, durationMs)));
-                    assert(isRoundNumber, ((((((("Difference between current bar timestamp (" + ((object)barTs).ToString()) + ") and previous bar timestamp (") + ((object)previousBarTs).ToString()) + ") is not multiplier of duration (") + ((object)durationMs).ToString()) + ")") + (logText)));
+                    Int64? barTsInt = exchange.safeInteger(ohlcv, 0);
+                    Int64? previousBarTs = exchange.safeInteger(getValue(ohlcvs, subtract(i, 1)), 0);
+                    assert(((barTsInt != null)) && ((previousBarTs != null)), ("Bar timestamp should be defined" + (logText)));
+                    if (((barTsInt != null)) && ((previousBarTs != null)))
+                    {
+                        Int64? diffBetweenCurrentAndPrevious = (barTsInt - previousBarTs);
+                        assert(diffBetweenCurrentAndPrevious > 0, ((((("Difference between current bar timestamp (" + ((object)barTsInt).ToString()) + ") and previous bar timestamp (") + ((object)previousBarTs).ToString()) + ") should be positive") + (logText)));
+                        // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                        bool isRoundNumber = exchange.isRoundNumber(((double?)diffBetweenCurrentAndPrevious / durationMs));
+                        assert(isRoundNumber, ((((((("Difference between current bar timestamp (" + ((object)barTsInt).ToString()) + ") and previous bar timestamp (") + ((object)previousBarTs).ToString()) + ") is not multiplier of duration (") + ((object)durationMs).ToString()) + ")") + (logText)));
+                    }
                 }
             }
         }

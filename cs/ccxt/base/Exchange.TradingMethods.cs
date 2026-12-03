@@ -682,22 +682,22 @@ public partial class Exchange
         return ccxt.BaseExchange.ToOrderBook(this.extend(orderbook, new Dictionary<string, object>() {             { "asks", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null)), 0) },             { "bids", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null)), 0, true) },         }));
     }
 
-    public async virtual Task<ccxt.Order> EditLimitBuyOrder(string id, string symbol, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> EditLimitBuyOrder(string id, string symbol, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.EditLimitOrder(id, symbol, "buy", amount, price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> EditLimitSellOrder(string id, string symbol, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> EditLimitSellOrder(string id, string symbol, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.EditLimitOrder(id, symbol, "sell", amount, price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> EditLimitOrder(string id, string symbol, string side, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> EditLimitOrder(string id, string symbol, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.EditOrder(id, symbol, "limit",side,ccxt.BaseExchange.ToDoubleArg(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        return await this.EditOrder(id, symbol, "limit",side, amount, price, parameters);
     }
 
     public async virtual Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
@@ -711,13 +711,13 @@ public partial class Exchange
         return await this.CreateOrder(symbol,type,side, (amount ?? 0d), price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> EditOrderWithClientOrderId(string clientOrderId, string symbol, string type, string side, object amount = null, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> EditOrderWithClientOrderId(string clientOrderId, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> extendedParams = this.extend(parameters, new Dictionary<string, object>() {
             { "clientOrderId", clientOrderId },
         });
-        return await this.EditOrder("", symbol,type,side,ccxt.BaseExchange.ToDoubleArg(amount),ccxt.BaseExchange.ToDoubleArg(price), extendedParams);
+        return await this.EditOrder("", symbol,type,side, amount, price, extendedParams);
     }
 
     public async virtual Task<ccxt.Position> FetchPosition(string symbol, IDictionary<string, object> parameters = null)
@@ -954,7 +954,7 @@ public partial class Exchange
         throw new NotSupported ((this.id + " createMarketSellOrderWithCost() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.Order> CreateTriggerOrder(string symbol, string type, string side, object amount, object price = null, object triggerPrice = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateTriggerOrder(string symbol, string type, string side, double amount, double? price = null, double? triggerPrice = null, IDictionary<string, object> parameters = null)
     {
         /**
         * @method
@@ -979,12 +979,12 @@ public partial class Exchange
         });
         if (!((this.has.ContainsKey("createTriggerOrder") ? this.has["createTriggerOrder"] : null) == null) && (((this.has.ContainsKey("createTriggerOrder") ? this.has["createTriggerOrder"] : null) as bool?) != false))
         {
-            return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), paramsExtended);
+            return await this.CreateOrder(symbol,type,side, amount, price, paramsExtended);
         }
         throw new NotSupported ((this.id + " createTriggerOrder() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.Order> CreateStopLossOrder(string symbol, string type, string side, object amount, object price = null, object stopLossPrice = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateStopLossOrder(string symbol, string type, string side, double amount, double? price = null, double? stopLossPrice = null, IDictionary<string, object> parameters = null)
     {
         /**
         * @method
@@ -1009,12 +1009,12 @@ public partial class Exchange
         });
         if (!((this.has.ContainsKey("createStopLossOrder") ? this.has["createStopLossOrder"] : null) == null) && (((this.has.ContainsKey("createStopLossOrder") ? this.has["createStopLossOrder"] : null) as bool?) != false))
         {
-            return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), paramsExtended);
+            return await this.CreateOrder(symbol,type,side, amount, price, paramsExtended);
         }
         throw new NotSupported ((this.id + " createStopLossOrder() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.Order> CreateTakeProfitOrder(string symbol, string type, string side, object amount, object price = null, object takeProfitPrice = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateTakeProfitOrder(string symbol, string type, string side, double amount, double? price = null, double? takeProfitPrice = null, IDictionary<string, object> parameters = null)
     {
         /**
         * @method
@@ -1039,12 +1039,12 @@ public partial class Exchange
         });
         if (!((this.has.ContainsKey("createTakeProfitOrder") ? this.has["createTakeProfitOrder"] : null) == null) && (((this.has.ContainsKey("createTakeProfitOrder") ? this.has["createTakeProfitOrder"] : null) as bool?) != false))
         {
-            return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), paramsExtended);
+            return await this.CreateOrder(symbol,type,side, amount, price, paramsExtended);
         }
         throw new NotSupported ((this.id + " createTakeProfitOrder() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.Order> CreateOrderWithTakeProfitAndStopLoss(string symbol, string type, string side, object amount, object price = null, object takeProfit = null, object stopLoss = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateOrderWithTakeProfitAndStopLoss(string symbol, string type, string side, double amount, double? price = null, double? takeProfit = null, double? stopLoss = null, IDictionary<string, object> parameters = null)
     {
         /**
         * @method
@@ -1072,7 +1072,7 @@ public partial class Exchange
         Dictionary<string, object> paramsValue = this.setTakeProfitAndStopLossParams(symbol, type, side, amount, price, takeProfit, stopLoss, parameters);
         if (!((this.has.ContainsKey("createOrderWithTakeProfitAndStopLoss") ? this.has["createOrderWithTakeProfitAndStopLoss"] : null) == null) && (((this.has.ContainsKey("createOrderWithTakeProfitAndStopLoss") ? this.has["createOrderWithTakeProfitAndStopLoss"] : null) as bool?) != false))
         {
-            return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), paramsValue);
+            return await this.CreateOrder(symbol,type,side, amount, price, paramsValue);
         }
         throw new NotSupported ((this.id + " createOrderWithTakeProfitAndStopLoss() is not supported yet")) ;
     }
@@ -1205,28 +1205,28 @@ public partial class Exchange
         throw new NotSupported ((this.id + " watchMyTrades() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.Order> CreateLimitOrder(string symbol, string side, object amount, object price, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateLimitOrder(string symbol, string side, double amount, double price, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.CreateOrder(symbol, "limit",side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        return await this.CreateOrder(symbol, "limit",side, amount, price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> CreateMarketOrder(string symbol, string side, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateMarketOrder(string symbol, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.CreateOrder(symbol, "market",side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        return await this.CreateOrder(symbol, "market",side, amount, price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> CreateLimitBuyOrder(string symbol, object amount, object price, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateLimitBuyOrder(string symbol, double amount, double price, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.CreateOrder(symbol, "limit", "buy",ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        return await this.CreateOrder(symbol, "limit", "buy", amount, price, parameters);
     }
 
-    public async virtual Task<ccxt.Order> CreateLimitSellOrder(string symbol, object amount, object price, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateLimitSellOrder(string symbol, double amount, double price, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.CreateOrder(symbol, "limit", "sell",ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), parameters);
+        return await this.CreateOrder(symbol, "limit", "sell", amount, price, parameters);
     }
 
     public async virtual Task<ccxt.Order> CreateMarketBuyOrder(string symbol, object amount, IDictionary<string, object> parameters = null)
@@ -1241,7 +1241,7 @@ public partial class Exchange
         return await this.CreateOrder(symbol, "market", "sell",ccxt.BaseExchange.ToDoubleArgRequired(amount), null, parameters);
     }
 
-    public async virtual Task<ccxt.Order> CreatePostOnlyOrder(string symbol, string type, string side, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreatePostOnlyOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (((this.has.ContainsKey("createPostOnlyOrder") ? this.has["createPostOnlyOrder"] : null) == null) || (((this.has.ContainsKey("createPostOnlyOrder") ? this.has["createPostOnlyOrder"] : null) as bool?) == false))
@@ -1251,10 +1251,10 @@ public partial class Exchange
         Dictionary<string, object> query = this.extend(parameters, new Dictionary<string, object>() {
             { "postOnly", true },
         });
-        return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), query);
+        return await this.CreateOrder(symbol,type,side, amount, price, query);
     }
 
-    public async virtual Task<ccxt.Order> CreateReduceOnlyOrder(string symbol, string type, string side, object amount, object price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateReduceOnlyOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (((this.has.ContainsKey("createReduceOnlyOrder") ? this.has["createReduceOnlyOrder"] : null) == null) || (((this.has.ContainsKey("createReduceOnlyOrder") ? this.has["createReduceOnlyOrder"] : null) as bool?) == false))
@@ -1264,10 +1264,10 @@ public partial class Exchange
         Dictionary<string, object> query = this.extend(parameters, new Dictionary<string, object>() {
             { "reduceOnly", true },
         });
-        return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), query);
+        return await this.CreateOrder(symbol,type,side, amount, price, query);
     }
 
-    public async virtual Task<ccxt.Order> CreateStopOrder(string symbol, string type, string side, object amount, object price = null, object triggerPrice = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateStopOrder(string symbol, string type, string side, double amount, double? price = null, double? triggerPrice = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (((this.has.ContainsKey("createStopOrder") ? this.has["createStopOrder"] : null) == null) || (((this.has.ContainsKey("createStopOrder") ? this.has["createStopOrder"] : null) as bool?) == false))
@@ -1281,10 +1281,10 @@ public partial class Exchange
         Dictionary<string, object> query = this.extend(parameters, new Dictionary<string, object>() {
             { "stopPrice", triggerPrice },
         });
-        return await this.CreateOrder(symbol,type,side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), query);
+        return await this.CreateOrder(symbol,type,side, amount, price, query);
     }
 
-    public async virtual Task<ccxt.Order> CreateStopLimitOrder(string symbol, string side, object amount, object price, object triggerPrice, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.Order> CreateStopLimitOrder(string symbol, string side, double amount, double price, double triggerPrice, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (((this.has.ContainsKey("createStopLimitOrder") ? this.has["createStopLimitOrder"] : null) == null) || (((this.has.ContainsKey("createStopLimitOrder") ? this.has["createStopLimitOrder"] : null) as bool?) == false))
@@ -1294,7 +1294,7 @@ public partial class Exchange
         Dictionary<string, object> query = this.extend(parameters, new Dictionary<string, object>() {
             { "stopPrice", triggerPrice },
         });
-        return await this.CreateOrder(symbol, "limit",side,ccxt.BaseExchange.ToDoubleArgRequired(amount),ccxt.BaseExchange.ToDoubleArg(price), query);
+        return await this.CreateOrder(symbol, "limit",side, amount, price, query);
     }
 
     public async virtual Task<ccxt.Order> CreateStopMarketOrder(string symbol, string side, object amount, object triggerPrice, IDictionary<string, object> parameters = null)
