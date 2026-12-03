@@ -3531,28 +3531,28 @@ impl Phemex {
         }
         let limitResolved: Option<i64> = (if (limit.is_none()) { Some(maxLimit) } else { (if let Some(__m0) = limit { Some(i64::min(__m0, maxLimit)) } else { None }) });
         request.insert("limit".into(), Value::from(limitResolved));
-        let mut sinceSeconds: Value = Value::Null;
+        let mut sinceSeconds: Option<i64> = None;
         let mut response: Option<crate::value::Dict> = None;
         if ((market).linear == Some(true)) || isStableSettled {
             if (until.is_some()) || (since != Value::Null) {
                 let candleDuration: i64 = self.parse_timeframe(&timeframe);
                 if (since != Value::Null) {
-                    let fromSeconds: Value = ((match ((since).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.round())).unwrap_or(Value::Null);
-                    sinceSeconds = fromSeconds.clone();
-                    request.insert("from".into(), fromSeconds.clone());
+                    let fromSeconds: Option<i64> = self.parse_to_int(((match ((since).as_f64(), (Value::Int(1000)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null })).as_f64().map(|__x| Value::Float(__x.round())).unwrap_or(Value::Null));
+                    sinceSeconds = fromSeconds;
+                    request.insert("from".into(), Value::from(fromSeconds));
                     if (until.is_some()) {
                         request.insert("to".into(), Value::from((if let Some(__x) = ((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })) { Some(f64::round(__x)) } else { None })));
                     }  else {
                         // when since is defined 'to' is mandatory
                         let now: i64 = self.seconds();
-                        let to: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = (self.parse_to_int(fromSeconds)) { Some(__l + ((maxLimit * candleDuration))) } else { None })));
+                        let to: Option<i64> = self.parse_to_int(Value::from((if let Some(__l) = (self.parse_to_int(Value::from(fromSeconds))) { Some(__l + ((maxLimit * candleDuration))) } else { None })));
                         request.insert("to".into(), (if (to > Some(now)) { Value::from(now) } else { Value::from(to) }));
                     }
                 }  else if (until.is_some()) {
                     // when 'to' is defined since is mandatory
-                    let untilSeconds: Option<f64> = (if let Some(__x) = ((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })) { Some(f64::round(__x)) } else { None });
-                    sinceSeconds = Value::from((if let Some(__l) = untilSeconds { Some(__l - (((maxLimit * candleDuration)) as f64)) } else { None }));
-                    request.insert("from".into(), sinceSeconds.clone());
+                    let untilSeconds: Option<i64> = self.parse_to_int(Value::from((if let Some(__x) = ((if let Some(__l) = until { Some((__l as f64) / 1000.0) } else { None })) { Some(f64::round(__x)) } else { None })));
+                    sinceSeconds = (if let Some(__l) = untilSeconds { Some(__l - ((maxLimit * candleDuration))) } else { None });
+                    request.insert("from".into(), Value::from(sinceSeconds));
                     request.insert("to".into(), Value::from(untilSeconds));
                 }
                 let __ws_arg_4 = self.extend(Value::Map(request), &[&paramsOmitted]);
@@ -3582,11 +3582,11 @@ impl Phemex {
         let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
         let rows: crate::value::List = self.safe_list_k_t(&data, "rows");
         // the from/to endpoint works in seconds and the parser receives that value
-        let mut sinceResolved: Value = since;
+        let mut sinceResolved: Option<i64> = since.as_i64();
         if usesSpecialFromToEndpoint {
             sinceResolved = sinceSeconds;
         }
-        return Value::Arr(self.parse_ohlc_vs(&rows, Some(&market), &[timeframe, sinceResolved, Value::from(userLimit)]));
+        return Value::Arr(self.parse_ohlc_vs(&rows, Some(&market), &[timeframe, Value::from(sinceResolved), Value::from(userLimit)]));
         Value::Null
         }).await?))
     }
