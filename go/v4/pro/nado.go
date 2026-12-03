@@ -216,7 +216,7 @@ func (this *Nado) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 	}
 
 	argStr := "trade"
-	r1 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, params)
+	r1 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, nil, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -276,7 +276,7 @@ func (this *Nado) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	}
 
 	argStr := "trade"
-	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, params)
+	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, nil, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -430,7 +430,7 @@ func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 	}
 
 	argStr := "book_depth"
-	r2 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, params)
+	r2 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, nil, params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -478,7 +478,7 @@ func (this *Nado) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	}
 
 	argStr := "book_depth"
-	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, params)
+	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, nil, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -590,7 +590,7 @@ func (this *Nado) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 		}, params))
 	}
 	argStr := "latest_candlestick"
-	r1 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, params, subscriptionParams)
+	r1 := <-this.WatchPublicMultipleAsync(&argStr, markets, messageHashes, subscriptionParams, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -688,7 +688,7 @@ func (this *Nado) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sym
 	}
 
 	argStr := "latest_candlestick"
-	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, params, subscriptionParams)
+	r1 := <-this.UnWatchPublicMultipleAsync(&argStr, markets, messageHashes, subscriptionParams, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2076,18 +2076,16 @@ func (this *Nado) CreatePublicSubscriptionRequest(method string, streamType *str
 		"id":     id,
 	}
 }
-func (this *Nado) WatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Nado) WatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, subscriptionParams []any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.watchPublicMultipleBody(ch, streamType, markets, messageHashes, optionalArgs...)
+	go this.watchPublicMultipleBody(ch, streamType, markets, messageHashes, subscriptionParams, optionalArgs...)
 	return ch
 }
-func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets []any, messageHashes []any, optionalArgs ...any) any {
+func (this *Nado) watchPublicMultipleBody(ch chan ccxt.AsyncResult[any], streamType *string, markets []any, messageHashes []any, subscriptionParams []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var subscriptionParams []any = ccxt.GetArgAnySlice(optionalArgs, 1, nil)
-	_ = subscriptionParams
 	var url *string = this.SafeString(this.UrlsApi["ws"], "subscriptions")
 	var client ccxt.ClientInterface = this.Client(url)
 	for i := 0; i < len(messageHashes); i++ {
@@ -2168,18 +2166,16 @@ func (this *Nado) unWatchPublicBody(ch chan ccxt.AsyncResult[bool], streamType s
 	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
-func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
+func (this *Nado) UnWatchPublicMultipleAsync(streamType *string, markets []any, messageHashes []any, subscriptionParams []any, optionalArgs ...any) <-chan ccxt.AsyncResult[bool] {
 	ch := make(chan ccxt.AsyncResult[bool], 1)
-	go this.unWatchPublicMultipleBody(ch, streamType, markets, messageHashes, optionalArgs...)
+	go this.unWatchPublicMultipleBody(ch, streamType, markets, messageHashes, subscriptionParams, optionalArgs...)
 	return ch
 }
-func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets []any, messageHashes []any, optionalArgs ...any) any {
+func (this *Nado) unWatchPublicMultipleBody(ch chan ccxt.AsyncResult[bool], streamType *string, markets []any, messageHashes []any, subscriptionParams []any, optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var subscriptionParams []any = ccxt.GetArgAnySlice(optionalArgs, 1, nil)
-	_ = subscriptionParams
 	var url *string = this.SafeString(this.UrlsApi["ws"], "subscriptions")
 	var client ccxt.ClientInterface = this.Client(url)
 	for i := 0; i < len(messageHashes); i++ {

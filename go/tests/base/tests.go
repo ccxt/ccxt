@@ -480,12 +480,12 @@ func (this *testMainClass) GetSkips(exchange ccxt.ICoreExchange, methodName any)
 	}
 	return finalSkips
 }
-func (this *testMainClass) TestSafeAsync(methodName any, exchange ccxt.ICoreExchange, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *testMainClass) TestSafeAsync(methodName any, exchange ccxt.ICoreExchange, args any, isPublic any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.testSafeBody(ch, methodName, exchange, optionalArgs...)
+	go this.testSafeBody(ch, methodName, exchange, args, isPublic)
 	return ch
 }
-func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodName any, exchange ccxt.ICoreExchange, optionalArgs ...any) any {
+func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodName any, exchange ccxt.ICoreExchange, args any, isPublic any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	chSent := false
@@ -495,10 +495,6 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 	// tests queue if any single test-method fails. Instead, they are echoed with
 	// formatted message "[TEST_FAILURE] ..." and that output is then regex-matched by
 	// run-tests.js, so the exceptions are still printed out to console from there.
-	var args []any = GetArgAnySlice(optionalArgs, 0, []any{})
-	_ = args
-	var isPublic bool = GetArgBool(optionalArgs, 1, false)
-	_ = isPublic
 	var maxRetries int = 3
 	var argsStringified string = exchange.Json(args) // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
 	for i := 0; i < maxRetries; i++ {
@@ -593,7 +589,7 @@ func (this *testMainClass) testSafeBody(ch chan ccxt.AsyncResult[any], methodNam
 									return nil
 								}
 								// If public test faces authentication error, we don't break (see comments under `testSafe` method)
-								if (isPublic == true) && isAuthError {
+								if EvalTruthy(isPublic) && isAuthError {
 									if EvalTruthy(this.Info) {
 										// todo - turn into warning
 										Dump("[INFO]", exchange.GetId(), methodName, argsStringified, lastUrlMsg, "Authentication problem for public method", ExceptionMessage(e))
