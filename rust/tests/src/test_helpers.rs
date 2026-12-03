@@ -545,6 +545,7 @@ fn with_base<F, R>(f: F) -> R where F: FnOnce(&mut BaseCore) -> R {
 pub trait ExchangeOps {
     fn safe_value(&self, obj: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
     fn safe_string(&self, obj: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
+    fn safe_string2(&self, obj: impl KeyRead, key1: Value, key2: Value, optional_args: &[Value]) -> Value;
     fn safe_bool(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
     fn safe_dict(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
     fn safe_list(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
