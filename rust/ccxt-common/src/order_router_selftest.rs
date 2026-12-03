@@ -195,12 +195,12 @@ fn fixture_plan_is_deterministic(r: &Router, f: &Value) -> Result<(), String> {
     for test_case in cases(f, "planCases")? {
         let route = named(f, "routes", &text(&test_case, "route"))?;
         let options = at(&test_case, "options").cloned().unwrap_or(Value::Null);
-        let before = serde_json::to_string(&route.to_json()).map_err(|e| e.to_string())?;
+        let before = serde_json::to_string(&serde_json::Value::from(&route)).map_err(|e| e.to_string())?;
         let first = r.build_execution_plan(&route, &options).map_err(|e| e.to_string())?;
         let second = r.build_execution_plan(&route, &options).map_err(|e| e.to_string())?;
         let id = text(&test_case, "id");
         assert_matches(&second, &first, &format!("planCase {id} repeated"))?;
-        let after = serde_json::to_string(&route.to_json()).map_err(|e| e.to_string())?;
+        let after = serde_json::to_string(&serde_json::Value::from(&route)).map_err(|e| e.to_string())?;
         if before != after {
             return Err(format!("planCase {id}: the route was mutated"));
         }
@@ -1383,7 +1383,7 @@ fn route_body_carries_the_holdings_and_the_url_never_does(r: &Router) -> Result<
     // JSON rather than the in-memory Value, because the wire form is what the
     // service actually parses — a number quoted into a string would read the
     // same in a Value and differently to the router.
-    let encoded = body.to_json().to_string();
+    let encoded = serde_json::Value::from(&body).to_string();
     for expected in ["\"amountIn\":10.0", "\"certified\":true", "\"maxVenues\":2"] {
         if !encoded.contains(expected) {
             return Err(format!("{expected} in the encoded body, got {encoded}"));

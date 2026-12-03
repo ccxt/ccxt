@@ -1679,7 +1679,7 @@ const RUST_TYPE: Record<Shape, string> = { 'String': 'String', 'Int': 'i64', 'Fl
 /** Box a native local back into a `Value` slot. */
 function boxed(shape: Shape, expr: string): string {
     switch (shape) {
-    case 'String': return `Value::str(${expr})`;
+    case 'String': return `Value::from(${expr})`;
     case 'Int': return `Value::Int(${expr})`;
     case 'Float': return `Value::Float(${expr})`;
     case 'Bool': return `Value::Bool(${expr})`;
@@ -1850,8 +1850,8 @@ function classify(shape: Shape, ctx: Ctx, masked: string, content: string, where
         const start = s - 'matches!(&'.length;
         if (m !== null) { const positive = m[1] === 'true'; return [{ start, end: nameEnd + m[0].length, text: positive ? name : `!${name}` }]; }
     }
-    // The native box (`Value::str(x)`) already takes the payload.
-    if (shape === 'String' && before.endsWith('Value::str(') && (after.startsWith(')') || after.startsWith('.clone())') || after.startsWith('.to_string())'))) return [];
+    // The native box (`Value::from(x)`) already takes the payload.
+    if (shape === 'String' && before.endsWith('Value::from(') && (after.startsWith(')') || after.startsWith('.clone())') || after.startsWith('.to_string())'))) return [];
     // `X.as_str() == Some("lit")` compares the payload's `str`.
     if (shape === 'String' && after.startsWith('.as_str()')) {
         const m = /^\.as_str\(\)\s*(==|!=)\s*Some\(\s*("(?:[^"\\]|\\.)*")\s*\)/.exec(after);
@@ -1908,7 +1908,7 @@ function classify(shape: Shape, ctx: Ctx, masked: string, content: string, where
         }
     }
     // Re-boxing into a `Value` slot: the constructor takes the native payload.
-    if (before.endsWith('Value::Str(') && shape === 'String') { if (after.startsWith(')') || after.startsWith('.clone())')) { return [{ start: s - 'Value::Str'.length, end: s - 1, text: 'Value::str' }]; } }
+    if (before.endsWith('Value::Str(') && shape === 'String') { if (after.startsWith(')') || after.startsWith('.clone())')) { return [{ start: s - 'Value::Str'.length, end: s - 1, text: 'Value::from' }]; } }
     // Already-native reads/writes and payload constructors.
     const nativeMethod = /^\.(?:len|is_empty|push|insert|contains_key|get|keys|values|iter|first|last)\(/.exec(after);
     if (nativeMethod !== null && (shape === 'Vec' || shape === 'Map')) return [];
@@ -2109,12 +2109,12 @@ function rustTypedLocalsSelfTest(): string[] {
         [
             'string-equal-and-move-box',
             'fn f() {\n    let mut s: Value = Value::Str(format!("a{}", b));\n    if is_equal(&s, &Value::Str("ab".into())) {\n        self.watch(&[s.clone()]);\n    }\n}\n',
-            'fn f() {\n    let mut s: String = format!("a{}", b);\n    if (s == "ab") {\n        self.watch(&[Value::str(s)]);\n    }\n}\n',
+            'fn f() {\n    let mut s: String = format!("a{}", b);\n    if (s == "ab") {\n        self.watch(&[Value::from(s)]);\n    }\n}\n',
         ],
         [
             'string-arg-clone-box',
             'fn f() {\n    let mut s: Value = Value::Str("ab".into());\n    let first: Value = self.use_it(s.clone());\n    if is_equal(&s, &Value::Str("ab".into())) {\n        return;\n    }\n}\n',
-            'fn f() {\n    let mut s: String = "ab".into();\n    let first: Value = self.use_it(Value::str(s.clone()));\n    if (s == "ab") {\n        return;\n    }\n}\n',
+            'fn f() {\n    let mut s: String = "ab".into();\n    let first: Value = self.use_it(Value::from(s.clone()));\n    if (s == "ab") {\n        return;\n    }\n}\n',
         ],
         [
             'int-compare',
@@ -2143,13 +2143,13 @@ function rustTypedLocalsSelfTest(): string[] {
             'fn f() {\n    let mut s: Value = Value::Str("a".into());\n    self.sign(s.clone());\n}\n',
             [
                 "fmt-arg-slot",
-                "fn f() {\n    let mut s: Value = Value::Str(\"ab\".into());\n    let t: Value = Value::str(format!(\"x{}\", s));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
-                "fn f() {\n    let mut s: String = \"ab\".into();\n    let t: Value = Value::str(format!(\"x{}\", s));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
+                "fn f() {\n    let mut s: Value = Value::Str(\"ab\".into());\n    let t: Value = Value::from(format!(\"x{}\", s));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
+                "fn f() {\n    let mut s: String = \"ab\".into();\n    let t: Value = Value::from(format!(\"x{}\", s));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
             ],
             [
                 "nonmut-let",
-                "fn f() {\n    let s: Value = Value::Str(\"ab\".into());\n    let t: Value = Value::str(format!(\"x{}\", s));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
-                "fn f() {\n    let s: String = \"ab\".into();\n    let t: Value = Value::str(format!(\"x{}\", s));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
+                "fn f() {\n    let s: Value = Value::Str(\"ab\".into());\n    let t: Value = Value::from(format!(\"x{}\", s));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
+                "fn f() {\n    let s: String = \"ab\".into();\n    let t: Value = Value::from(format!(\"x{}\", s));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
             ],
             [
                 "rev-lit-compare",
@@ -2163,8 +2163,8 @@ function rustTypedLocalsSelfTest(): string[] {
             ],
             [
                 "value-str-rebox",
-                "fn f() {\n    let mut s: Value = Value::Str(\"ab\".into());\n    m.insert(\"k\".to_string(), Value::str(s.clone()));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
-                "fn f() {\n    let mut s: String = \"ab\".into();\n    m.insert(\"k\".to_string(), Value::str(s.clone()));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
+                "fn f() {\n    let mut s: Value = Value::Str(\"ab\".into());\n    m.insert(\"k\".to_string(), Value::from(s.clone()));\n    if is_equal(&s, &Value::Str(\"ab\".into())) {\n        return;\n    }\n}\n",
+                "fn f() {\n    let mut s: String = \"ab\".into();\n    m.insert(\"k\".to_string(), Value::from(s.clone()));\n    if (s == \"ab\") {\n        return;\n    }\n}\n",
             ],
             [
                 "as-str-compare",

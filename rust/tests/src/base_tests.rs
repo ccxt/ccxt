@@ -62,7 +62,7 @@ fn test_precise_to_precision() -> Result<(), String> {
 }
 
 fn test_value_basics() -> Result<(), String> {
-    let s = Value::str("hi");
+    let s = Value::from("hi");
     let i = Value::Int(42);
     let f = Value::Float(1.5);
     let b = Value::Bool(true);
@@ -71,10 +71,10 @@ fn test_value_basics() -> Result<(), String> {
     assert_true!(matches!(i, Value::Int(_)) && i.as_i64() == Some(42), "Value::Int");
     assert_true!(matches!(f, Value::Float(_)) && f.as_f64() == Some(1.5), "Value::Float");
     assert_true!(matches!(b, Value::Bool(_)) && b.as_bool() == Some(true), "Value::Bool");
-    assert_true!(n.is_null(),                                "Value::Null");
+    assert_true!(matches!(n, Value::Null),                   "Value::Null");
 
     assert_true!( s.is_truthy(), "non-empty str truthy");
-    assert_true!(!Value::str("").is_truthy(),  "empty str falsy");
+    assert_true!(!Value::from("").is_truthy(),  "empty str falsy");
     assert_true!(!Value::Int(0).is_truthy(),   "zero int falsy");
     assert_true!(!Value::Null.is_truthy(),     "null falsy");
     Ok(())
@@ -82,8 +82,8 @@ fn test_value_basics() -> Result<(), String> {
 
 fn test_safe_helpers() -> Result<(), String> {
     let mut m: HashMap<String, Value> = HashMap::new();
-    m.insert("name".to_string(),    Value::str("BTC/USDT"));
-    m.insert("price".to_string(),   Value::str("65000.5"));
+    m.insert("name".to_string(),    Value::from("BTC/USDT"));
+    m.insert("price".to_string(),   Value::from("65000.5"));
     m.insert("count".to_string(),   Value::Int(7));
     m.insert("flag".to_string(),    Value::Bool(true));
     m.insert("nested".to_string(),  Value::Int(123));
@@ -104,21 +104,21 @@ fn test_get_insert_value() -> Result<(), String> {
     m.insert("a".to_string(), Value::Int(1));
     let mut v = Value::Map(m);
 
-    let got = get_value(&v, &Value::str("a"));
+    let got = get_value(&v, &Value::from("a"));
     assert_true!(got == Value::Int(1), "get_value map hit");
 
     if let Value::Dict(d) = &mut v {
         std::sync::Arc::make_mut(d).insert("b".to_string(), Value::Int(2));
     }
-    let got_b = get_value(&v, &Value::str("b"));
+    let got_b = get_value(&v, &Value::from("b"));
     assert_true!(got_b == Value::Int(2), "dict map insert");
 
     let arr = Value::Array(vec![Value::Int(10), Value::Int(20), Value::Int(30)]);
     let got_idx = get_value(&arr, &Value::Int(1));
     assert_true!(got_idx == Value::Int(20), "get_value array index");
 
-    let miss = get_value(&v, &Value::str("missing"));
-    assert_true!(miss.is_null(), "get_value miss is Null");
+    let miss = get_value(&v, &Value::from("missing"));
+    assert_true!(matches!(miss, Value::Null), "get_value miss is Null");
     Ok(())
 }
 
@@ -153,7 +153,7 @@ fn test_json_roundtrip() -> Result<(), String> {
         "levels":  [1, 2, 3],
     });
     let v: Value = Value::from(&src);
-    let back     = v.to_json();
+    let back     = serde_json::Value::from(&v);
     assert_true!(back == src, "JSON round-trip");
     Ok(())
 }

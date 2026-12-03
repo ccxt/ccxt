@@ -1203,7 +1203,7 @@ impl ClientHandle {
     }
     pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) { value_resolve_dict(&self.value, dict, hash.into()) }
     pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
-    pub fn reset(&self, error: Value) -> Value { value_reset(&self.value, error) }
+    pub fn reset(&self, error: impl Into<Value>) -> Value { value_reset(&self.value, error.into()) }
     pub fn on_pong(&self) {
         if let Value::Str(u) = &self.url { if let Some(c) = get_client(u) { c.on_pong(); } }
     }
@@ -1376,7 +1376,7 @@ impl From<Flight> for Value {
 impl From<&Value> for Flight {
     fn from(v: &Value) -> Flight {
         let led = matches!(v.at("__ws_flight_led"), Value::Bool(true));
-        let entry = v.at("__ws_flight_hash").is_null() && future_hash_of(v).is_some();
+        let entry = matches!(v.at("__ws_flight_hash"), Value::Null) && future_hash_of(v).is_some();
         Flight { url: url_of(v), hash: flight_hash_of(v), led, entry }
     }
 }
@@ -1552,7 +1552,7 @@ pub fn value_send(client: &Value, args: &[Value]) -> Value {
         if let Some(c) = get_client(&url) {
             let payload = match args.get(0) {
                 Some(Value::Str(s)) => s.to_string(),
-                Some(v) => v.to_json().to_string(),
+                Some(v) => serde_json::Value::from(v).to_string(),
                 None => String::new().into(),
             };
             c.send_text(payload);

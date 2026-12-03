@@ -203,17 +203,17 @@ pub fn quote_json_numbers(s: &str) -> String {
 }
 
 /// The operand of `json_stringify`: a `Value`, or a dict / list local (optional or not) lent by reference.
-pub trait JsonOperand { fn to_json(self) -> serde_json::Value; }
-impl JsonOperand for &Value { fn to_json(self) -> serde_json::Value { Value::to_json(self) } }
-impl JsonOperand for &&Value { fn to_json(self) -> serde_json::Value { Value::to_json(self) } }
-impl JsonOperand for &Vec<Value> { fn to_json(self) -> serde_json::Value { serde_json::Value::Array(self.iter().map(Value::to_json).collect()) } }
-impl JsonOperand for &crate::value::Dict { fn to_json(self) -> serde_json::Value { Value::Dict(Arc::clone(self)).to_json() } }
-impl JsonOperand for &crate::value::List { fn to_json(self) -> serde_json::Value { Value::Arr(Arc::clone(self)).to_json() } }
-impl JsonOperand for &Option<crate::value::Dict> { fn to_json(self) -> serde_json::Value { Value::from(self).to_json() } }
-impl JsonOperand for &Option<crate::value::List> { fn to_json(self) -> serde_json::Value { Value::from(self).to_json() } }
+pub trait JsonOperand { fn into_json(self) -> serde_json::Value; }
+impl JsonOperand for &Value { fn into_json(self) -> serde_json::Value { serde_json::Value::from(self) } }
+impl JsonOperand for &&Value { fn into_json(self) -> serde_json::Value { serde_json::Value::from(*self) } }
+impl JsonOperand for &Vec<Value> { fn into_json(self) -> serde_json::Value { serde_json::Value::Array(self.iter().map(serde_json::Value::from).collect()) } }
+impl JsonOperand for &crate::value::Dict { fn into_json(self) -> serde_json::Value { serde_json::Value::from(&Value::Dict(Arc::clone(self))) } }
+impl JsonOperand for &crate::value::List { fn into_json(self) -> serde_json::Value { serde_json::Value::from(&Value::Arr(Arc::clone(self))) } }
+impl JsonOperand for &Option<crate::value::Dict> { fn into_json(self) -> serde_json::Value { serde_json::Value::from(&Value::from(self)) } }
+impl JsonOperand for &Option<crate::value::List> { fn into_json(self) -> serde_json::Value { serde_json::Value::from(&Value::from(self)) } }
 
 pub fn json_stringify(v: impl JsonOperand) -> Value {
-    Value::Str(serde_json::to_string(&v.to_json()).unwrap_or_default().into())
+    Value::Str(serde_json::to_string(&v.into_json()).unwrap_or_default().into())
 }
 
 // ── misc ────────────────────────────────────────────────────────────────────
@@ -767,7 +767,7 @@ pub fn jwt(request: impl Into<Value>, secret: impl Into<Value>, algorithm: Value
     let alg = format!("{}{}", if rsa_mode { "RS" } else { "HS" }, bits);
     // Header keys must be in a fixed order — build the JSON literally.
     let header = format!("{{\"alg\":\"{alg}\",\"typ\":\"JWT\"}}");
-    let payload = serde_json::to_string(&request.into().to_json()).unwrap_or_else(|_| "{}".to_string());
+    let payload = serde_json::to_string(&serde_json::Value::from(request.into())).unwrap_or_else(|_| "{}".to_string());
     let token = format!("{}.{}",
         b64url_encode(header.as_bytes()),
         b64url_encode(payload.as_bytes()));

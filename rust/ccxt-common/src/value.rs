@@ -71,28 +71,7 @@ impl Value {
         }
     }
 
-    /// `clear()` — resets the rolling buffer for a cache marker (or
-    /// truncates the inner array of an `Arr` value).
-    pub fn clear(&mut self) {
-        match self {
-            Value::Arr(a) => Arc::make_mut(a).clear(),
-            Value::Dict(m) if m.contains_key("__cacheKind") => {
-                if let Some(id) = cache_id_of_m(m) {
-                    with_cache_cell(id, |c| {
-                        if let Some(Value::Arr(data)) = c.get_mut("_data") { Arc::make_mut(data).clear(); }
-                        cache_reset_bookkeeping(c);
-                    });
-                } else {
-                    let m = Arc::make_mut(m);
-                    if let Some(Value::Arr(data)) = m.get_mut("_data") {
-                        Arc::make_mut(data).clear();
-                    }
-                    cache_reset_bookkeeping(m);
-                }
-            }
-            _ => {}
-        }
-    }
+
 
     /// `getLimit(symbol, limit)` for the cache markers. Returns the
     /// count of new updates since the last call (clamped by `limit`
@@ -129,15 +108,7 @@ impl Value {
         Value::Arr(Arc::new(a))
     }
 
-    // ── constructors ──────────────────────────────────────────────────────────
-
-    pub fn str(s: impl Into<String>) -> Self {
-        Value::Str(Cow::Owned(s.into()))
-    }
-
     // ── type checks ───────────────────────────────────────────────────────────
-
-    pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
     pub fn is_truthy(&self) -> bool {
         match self {
             Value::Null       => false,
@@ -217,8 +188,6 @@ impl Value {
     // `Value::Null` and are placeholders for richer dispatch.
 
     pub fn describe(&self) -> Value { Value::Null }
-    /// `client.url` on a ws client handle (`Value::Null` on any other Value).
-    pub fn url(&self) -> Value { <Value as KeyRead>::key_read(self, "url") }
     /// `client.reject(error, messageHash)` — stores a rejection the `watch`
     /// drive loop delivers to the awaiting caller. Routes by the client
     /// handle's `url` to the WS registry (no-op on a non-client Value).
@@ -258,25 +227,7 @@ impl Value {
         let led = url.as_deref().is_some_and(|u| crate::pro::ws_client::begin_flight(u, &hash));
         crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
     }
-    /// Field accessor: `cache.hashmap` — same as the WS Cache marker's
-    /// hashmap sub-dict. Some transpiled WS code reads this directly
-    /// via the JS field-access syntax rather than going through
-    /// `get_value`.
-    pub fn hashmap(&self) -> Value {
-        if let Value::Dict(d) = self {
-            // Cache marker: the live hashmap lives in the shared WS state store
-            // (keyed by __cache_id), not on the marker Dict. Return a copy with
-            // each symbol bucket tagged with a `__cache_backref` so that a
-            // transpiled write-back like `cache.hashmap[symbol][id] = order`
-            // (the JS reference write) persists through to the store — see
-            // try_cache_hashmap_write.
-            if let Some(id) = cache_id_of(self) {
-                return with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null));
-            }
-            if let Some(v) = d.get("hashmap") { return v.clone(); }
-        }
-        Value::Null
-    }
+
     /// `client.send(payload)` — queues a frame on the WS connection (routed by
     /// the client handle's `url`). No-op on a non-client Value.
     pub fn send(&self, args: &[Value]) -> Value {
@@ -356,53 +307,7 @@ impl Value {
         if side_kind(self).is_some() { side_store_array(self, delta); }
     }
 
-    // ── conversion to / from serde_json ───────────────────────────────────────
 
-    pub fn to_json(&self) -> serde_json::Value {
-        match self {
-            Value::Null        => serde_json::Value::Null,
-            Value::Bool(b)     => serde_json::Value::Bool(*b),
-            Value::Int(n)      => serde_json::json!(*n),
-            Value::Float(f)    => serde_json::json!(*f),
-            Value::Str(s)      => serde_json::Value::String(s.to_string()),
-            Value::Arr(a)      => serde_json::Value::Array(a.iter().map(Value::to_json).collect()),
-            Value::Dict(m)     => {
-                // A side marker keeps its entries in the shared side store —
-                // serialize as the plain `[[price, amount], …]` array (CCXT's
-                // orderbook.bids/asks shape), matching jsonStringify(orderbook)
-                // in the other languages rather than exposing the internal side
-                // struct. The WS deep-compare unwraps markers itself, so it's
-                // unaffected.
-                if m.contains_key("__side_id") || m.contains_key("__sideKind") {
-                    let entries = side_entries_view(m);
-                    return serde_json::Value::Array(entries.iter().map(Value::to_json).collect());
-                }
-                // A shared book keeps its scalar meta (nonce/timestamp/…) in the
-                // book store and tags itself with internal markers — drop the
-                // markers and surface the meta so the serialized book is the
-                // clean { bids, asks, timestamp, datetime, nonce, symbol } form.
-                let is_book = m.contains_key("__book_id") || m.contains_key("__bookKind");
-                let mut obj = serde_json::Map::new();
-                for (k, v) in m.iter() {
-                    if is_book && matches!(k.as_str(), "__bookKind" | "__book_id" | "_depth") {
-                        continue;
-                    }
-                    obj.insert(k.clone(), v.to_json());
-                }
-                if let Some(Value::Int(id)) = m.get("__book_id") {
-                    for (k, v) in book_meta_snapshot(*id) { obj.insert(k, v.to_json()); }
-                }
-                // A cache marker keeps its rolling buffer in the shared cache
-                // store — surface it under `_data` for serialization.
-                if m.contains_key("__cacheKind") {
-                    let data = cache_data_snapshot(m);
-                    obj.insert("_data".to_string(),
-                        serde_json::Value::Array(data.iter().map(Value::to_json).collect()));
-                }
-                serde_json::Value::Object(obj)
-            }
-        }
-    }
 
 }
 
@@ -562,6 +467,82 @@ impl From<&serde_json::Value> for Value {
         }
     }
 }
+impl From<&Value> for serde_json::Value {
+    fn from(v: &Value) -> serde_json::Value {
+        match v {
+            Value::Null        => serde_json::Value::Null,
+            Value::Bool(b)     => serde_json::Value::Bool(*b),
+            Value::Int(n)      => serde_json::json!(*n),
+            Value::Float(f)    => serde_json::json!(*f),
+            Value::Str(s)      => serde_json::Value::String(s.to_string()),
+            Value::Arr(a)      => serde_json::Value::Array(a.iter().map(serde_json::Value::from).collect()),
+            Value::Dict(m)     => {
+                if m.contains_key("__side_id") || m.contains_key("__sideKind") {
+                    let entries = side_entries_view(m);
+                    return serde_json::Value::Array(entries.iter().map(serde_json::Value::from).collect());
+                }
+                let is_book = m.contains_key("__book_id") || m.contains_key("__bookKind");
+                let mut obj = serde_json::Map::new();
+                for (k, val) in m.iter() {
+                    if is_book && matches!(k.as_str(), "__bookKind" | "__book_id" | "_depth") {
+                        continue;
+                    }
+                    obj.insert(k.clone(), serde_json::Value::from(val));
+                }
+                if let Some(Value::Int(id)) = m.get("__book_id") {
+                    for (k, val) in book_meta_snapshot(*id) { obj.insert(k, serde_json::Value::from(&val)); }
+                }
+                if m.contains_key("__cacheKind") {
+                    let data = cache_data_snapshot(m);
+                    obj.insert("_data".to_string(),
+                        serde_json::Value::Array(data.iter().map(serde_json::Value::from).collect()));
+                }
+                serde_json::Value::Object(obj)
+            }
+        }
+    }
+}
+impl From<Value> for serde_json::Value {
+    fn from(v: Value) -> serde_json::Value { serde_json::Value::from(&v) }
+}
+
+/// Clear a typed cache marker's rolling buffer and bookkeeping.
+pub(crate) fn cache_clear(v: &mut Value) {
+    match v {
+        Value::Arr(a) => Arc::make_mut(a).clear(),
+        Value::Dict(m) if m.contains_key("__cacheKind") => {
+            if let Some(id) = cache_id_of_m(m) {
+                with_cache_cell(id, |c| {
+                    if let Some(Value::Arr(data)) = c.get_mut("_data") { Arc::make_mut(data).clear(); }
+                    cache_reset_bookkeeping(c);
+                });
+            } else {
+                let m = Arc::make_mut(m);
+                if let Some(Value::Arr(data)) = m.get_mut("_data") {
+                    Arc::make_mut(data).clear();
+                }
+                cache_reset_bookkeeping(m);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Snapshot a typed cache marker's bucket hashmap.
+pub(crate) fn cache_hashmap(v: &Value) -> Dict {
+    let raw = if let Value::Dict(d) = v {
+        if let Some(id) = cache_id_of(v) {
+            with_cache_cell(id, |m| m.get("hashmap").cloned().unwrap_or(Value::Null))
+        } else if let Some(h) = d.get("hashmap") {
+            h.clone()
+        } else {
+            Value::Null
+        }
+    } else {
+        Value::Null
+    };
+    if let Value::Dict(m) = raw { m } else { Default::default() }
+}
 
 // ── Helper free-functions (generated code calls these) ────────────────────────
 
@@ -642,11 +623,11 @@ pub trait Rows: Clone {
 }
 impl Rows for Value {
     fn rows(self) -> Value { self }
-    fn absent(&self) -> bool { self.is_null() }
+    fn absent(&self) -> bool { matches!(self, Value::Null) }
 }
 impl Rows for &Value {
     fn rows(self) -> Value { self.clone() }
-    fn absent(&self) -> bool { self.is_null() }
+    fn absent(&self) -> bool { matches!(self, Value::Null) }
 }
 impl Rows for List {
     fn rows(self) -> Value { Value::Arr(self) }
@@ -2925,7 +2906,7 @@ mod omit_opt_dict_source_tests {
     #[test]
     fn none_passes_null_through() {
         let p: Option<Dict> = None;
-        assert!(omit(&p, &["a"]).is_null());
+        assert!(matches!(omit(&p, &["a"]), Value::Null));
         assert!(!matches!(omit(p, &["a"]), Value::Dict(_)));
     }
     #[test]

@@ -438,7 +438,7 @@ pub struct Exchange {
     pub liquidations:      Option<crate::pro::cache::Cache>,
     pub myLiquidations:    Option<crate::pro::cache::Cache>,
     pub fundingRates:      Value,
-    pub triggerOrders:     Value,
+    pub triggerOrders:     Option<crate::pro::cache::Cache>,
     pub transactions:      Value,
     pub reloadingMarkets:  Value,
     pub marketsLoading:    Value,
@@ -792,7 +792,7 @@ impl Exchange {
             liquidations:  None,
             myLiquidations: None,
             fundingRates:  Value::Null,
-            triggerOrders: Value::Null,
+            triggerOrders: None,
             transactions:  Value::Map(HashMap::new()),
             reloadingMarkets: Value::Null,
             marketsLoading:   Value::Null,
@@ -1231,7 +1231,7 @@ impl Exchange {
     }
 
     pub fn json_str(&self, v: &Value) -> String {
-        serde_json::to_string(&v.to_json()).unwrap_or_default()
+        serde_json::to_string(&serde_json::Value::from(v)).unwrap_or_default()
     }
 
     // ── crypto ──────────────────────────────────────────────────────────────
@@ -1517,7 +1517,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         if send_subscribe && !matches!(message, Value::Null) {
             let payload = match &message {
                 Value::Str(s) => s.to_string(),
-                v => v.to_json().to_string(),
+                v => serde_json::Value::from(v).to_string(),
             };
             client.send_text(payload);
         }
@@ -1636,7 +1636,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             if std::env::var("CCXT_WS_DEBUG").is_ok() {
                 let n: usize = std::env::var("CCXT_WS_DEBUG").ok()
                     .and_then(|v| v.parse().ok()).filter(|v| *v > 1).unwrap_or(220);
-                let s = msg.to_json().to_string();
+                let s = serde_json::Value::from(&msg).to_string();
                 eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
             }
             let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(

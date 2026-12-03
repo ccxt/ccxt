@@ -209,7 +209,7 @@ struct RouterShared {
 /// In TypeScript, Python, PHP, C# and Go the hook travels inside `options`,
 /// because in those languages a dictionary value can be a function. Rust's
 /// `options` is a `Value`, and `Value` is a closed, JSON-shaped enum that
-/// derives `Debug`, `Clone` and `PartialEq` and answers `to_json` — none of
+/// derives `Debug`, `Clone` and `PartialEq` and converts via `From<&Value> for serde_json::Value` — none of
 /// which a closure can. Adding a `Value::Fn` variant would mean answering
 /// "what does it mean for two closures to be equal, and how does one
 /// serialise" for every existing Value site in the crate, which is a redesign
@@ -2219,7 +2219,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             client
                 .post(url)
                 .header("Content-Type", "application/json")
-                .body(request_body.to_json().to_string())
+                .body(serde_json::Value::from(request_body).to_string())
         } else {
             client.get(url)
         };

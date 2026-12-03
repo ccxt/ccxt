@@ -67,9 +67,9 @@ pub struct Cache(Value);
 impl Cache {
     pub fn append(&mut self, item: impl Into<Value>) { self.0.append(item) }
     pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { self.0.get_limit(symbol, limit) }
-    pub fn clear(&mut self) { self.0.clear() }
+    pub fn clear(&mut self) { crate::value::cache_clear(&mut self.0) }
     /// The bucket index snapshot: always a map.
-    pub fn hashmap(&self) -> crate::value::Dict { if let Value::Dict(m) = self.0.hashmap() { m } else { Default::default() } }
+    pub fn hashmap(&self) -> crate::value::Dict { crate::value::cache_hashmap(&self.0) }
     /// `cache.hashmap[symbol][key] = item`: persist an updated row back into the shared cache store.
     pub fn put_hashmap(&self, symbol: Option<&str>, key: Option<&str>, item: impl Into<Value>) {
         if let (Some(sym), Some(k)) = (symbol, key) { crate::value::cache_hashmap_put(&self.0, sym, k, item.into()); }

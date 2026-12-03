@@ -93,7 +93,7 @@ pub trait ContainerArg {
 }
 impl ContainerArg for Value {
     fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { matches!(self, Value::Arr(a) if a.iter().any(|x| f(x))) }
-    fn container_empty(&self) -> bool { self.is_null() || self.as_array().is_some_and(Vec::is_empty) || self.as_map().is_some_and(HashMap::is_empty) }
+    fn container_empty(&self) -> bool { matches!(self, Value::Null) || self.as_array().is_some_and(Vec::is_empty) || self.as_map().is_some_and(HashMap::is_empty) }
 }
 impl ContainerArg for Vec<Value> {
     fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.iter().any(|x| f(x)) }
@@ -1020,11 +1020,11 @@ impl Exchange {
 
     pub fn safe_value2(&self, obj: impl crate::value::KeyRead, k1: impl crate::value::ScalarArg, k2: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_value(&obj, k1, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_value(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
@@ -1035,7 +1035,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_value(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -1059,11 +1059,11 @@ impl Exchange {
 
     pub fn safe_string2(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_string(&obj, k1, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_string(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
@@ -1074,7 +1074,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_string(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -1090,7 +1090,7 @@ impl Exchange {
     // such as hyperliquid's checksummed builder address.
     pub fn safe_string_upper(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_string(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -1103,7 +1103,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_upper_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_string_k(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -1123,7 +1123,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_string(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     if let Value::Str(s) = v {
                         return Value::Str(s.to_lowercase().into());
                     }
@@ -1138,7 +1138,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_string(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     if let Value::Str(s) = v {
                         return Value::Str(s.to_uppercase().into());
                     }
@@ -1151,7 +1151,7 @@ impl Exchange {
 
     pub fn safe_string_lower(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_string(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -1165,7 +1165,7 @@ impl Exchange {
     #[inline]
     pub fn safe_string_lower_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_string_k(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -1189,7 +1189,7 @@ impl Exchange {
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_string2(obj, k1, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -1206,7 +1206,7 @@ impl Exchange {
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_string2(obj, k1, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -1931,11 +1931,11 @@ impl Exchange {
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_integer(&obj, k1, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_integer(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
@@ -1946,7 +1946,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_integer(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -2019,11 +2019,11 @@ impl Exchange {
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_integer_product(&obj, k1, factor.clone(), &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_integer_product(obj, k2, factor, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
@@ -2040,7 +2040,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -2104,7 +2104,7 @@ impl Exchange {
     }
 
     pub fn value_is_defined(&self, v: Value) -> bool {
-        !v.is_null()
+        !matches!(v, Value::Null)
     }
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
@@ -2231,7 +2231,7 @@ impl Exchange {
     fn filter_rows_by(&self, objects: impl crate::value::Rows, key: &Value, values: &Value) -> crate::value::List {
         let rows: crate::value::List = self.to_array_t(crate::value::Rows::rows(objects));
         let num = values.as_f64().or_else(|| values.as_str().and_then(|s| s.parse::<f64>().ok())).or_else(|| values.as_bool().map(|b| if b { 1.0 } else { 0.0 }));
-        if values.is_null() || num == Some(0.0) || values.as_str() == Some("") {
+        if matches!(values, Value::Null) || num == Some(0.0) || values.as_str() == Some("") {
             return rows;
         }
         Arc::new(rows.iter().filter(|row| values.any_item(&mut |x| crate::value::KeyRead::read(*row, key).needle_eq(x))).cloned().collect())
@@ -2607,7 +2607,7 @@ impl Exchange {
     }
     // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean panics BadRequest
     pub fn check_option_bool(&self, method_name: Value, option_name: Value, value: Value) -> Value {
-        if value.is_null() {
+        if matches!(value, Value::Null) {
             return Value::Null;
         }
         let parsed = match &value {
@@ -2618,7 +2618,7 @@ impl Exchange {
             _ => None,
         };
         if parsed.is_none() {
-            let label = if method_name.is_null() { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
+            let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
             let message = format!("{} {} option {} must be a boolean", stringify_param(&self.id), label, stringify_param(&option_name));
             panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
         }
@@ -2630,7 +2630,7 @@ impl Exchange {
             Value::Null | Value::Int(_) => value,
             Value::Float(f) if f.is_finite() && f == f.trunc() => Value::Int(f as i64),
             _ => {
-                let label = if method_name.is_null() { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
+                let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
                 let message = format!("{} {} option {} must be an integer", stringify_param(&self.id), label, stringify_param(&option_name));
                 panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
             }
@@ -2921,7 +2921,7 @@ impl Exchange {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
                 let v = self.safe_float(&obj, k, &[]);
-                if !v.is_null() {
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -2930,11 +2930,11 @@ impl Exchange {
     }
     pub fn safe_float2(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_float(&obj, k1, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_float(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
