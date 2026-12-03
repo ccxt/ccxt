@@ -212,12 +212,9 @@ func (this *BaseExchange) MarketCodes(optionalArgs ...any) []any {
 
 // MarketSymbols is ts/src/base/Exchange.ts marketSymbols with its string[] result typed:
 // absent input answers a nil slice, every element is the resolved market's symbol.
-func (this *BaseExchange) MarketSymbols(optionalArgs ...any) []string {
-	symbols := GetArgStringSlice(optionalArgs, 0, nil)
-	typeVar := GetArgStringPtr(optionalArgs, 1, nil)
-	allowEmpty := GetArgBool(optionalArgs, 2, true)
-	sameTypeOnly := GetArgBool(optionalArgs, 3, false)
-	sameSubTypeOnly := GetArgBool(optionalArgs, 4, false)
+func (this *BaseExchange) MarketSymbols(symbolsArg any, typeVarArg any, allowEmpty bool, sameTypeOnly bool, sameSubTypeOnly bool) []string {
+	symbols := GetArgStringSlice([]any{symbolsArg}, 0, nil)
+	typeVar := GetArgStringPtr([]any{typeVarArg}, 0, nil)
 	if len(symbols) == 0 {
 		if !allowEmpty {
 			panic(ArgumentsRequired(this.Id + " empty list of symbols is not supported"))
@@ -338,8 +335,7 @@ func (this *BaseExchange) HandleOptionStringAndParams2(params any, methodName an
 
 // HandleTriggerPricesAndParams is handleTriggerPricesAndParams with its [Str, Str, Str, Dict]
 // tuple spelled as four Go results (the transpiled copy is dropped).
-func (this *BaseExchange) HandleTriggerPricesAndParams(symbol string, params map[string]any, optionalArgs ...any) (*string, *string, *string, map[string]any) {
-	omitParams := GetArgBool(optionalArgs, 0, true)
+func (this *BaseExchange) HandleTriggerPricesAndParams(symbol string, params map[string]any, omitParams bool) (*string, *string, *string, map[string]any) {
 	keysToOmit := []any{}
 	var prices [3]*string
 	for i, keys := range [][]any{{"triggerPrice", "stopPrice"}, {"stopLossPrice"}, {"takeProfitPrice"}} {
@@ -364,4 +360,54 @@ func (this *BaseExchange) HandleTriggerPricesAndParams(symbol string, params map
 		return prices[0], prices[1], prices[2], this.OmitDict(params, keysToOmit)
 	}
 	return prices[0], prices[1], prices[2], params
+}
+
+// FilterByArray is ts/src/base/Exchange.ts filterByArray with concrete indexed bool and typed-nil slice normalization.
+func (this *BaseExchange) FilterByArray(objects any, key string, values any, indexed bool) any {
+	objectsValue := this.ToArray(objects)
+	if s, ok := values.([]string); ok && s == nil {
+		values = nil
+	}
+	if values == nil || values == false || values == "" {
+		if indexed {
+			return this.IndexBy(objectsValue, key)
+		}
+		return objectsValue
+	}
+	results := []any{}
+	for i := 0; i < len(objectsValue); i++ {
+		item, _ := objectsValue[i].(map[string]any)
+		if this.InArray(item[key], values) {
+			results = append(results, objectsValue[i])
+		}
+	}
+	if indexed {
+		return this.IndexBy(results, key)
+	}
+	return results
+}
+
+// FilterOutByArray is ts/src/base/Exchange.ts filterOutByArray with concrete indexed bool and typed-nil slice normalization.
+func (this *BaseExchange) FilterOutByArray(objects any, key string, values any, indexed bool) any {
+	objectsValue := this.ToArray(objects)
+	if s, ok := values.([]string); ok && s == nil {
+		values = nil
+	}
+	if values == nil || values == false || values == "" {
+		if indexed {
+			return this.IndexBy(objectsValue, key)
+		}
+		return objectsValue
+	}
+	results := []any{}
+	for i := 0; i < len(objectsValue); i++ {
+		item, _ := objectsValue[i].(map[string]any)
+		if !this.InArray(item[key], values) {
+			results = append(results, objectsValue[i])
+		}
+	}
+	if indexed {
+		return this.IndexBy(results, key)
+	}
+	return results
 }

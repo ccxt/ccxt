@@ -1019,10 +1019,6 @@ func SafeBoolPtr(v any) *bool {
 	return ccxt.SafeBoolPtr(v)
 }
 
-func GetArgBool(args []any, index int, def bool) bool {
-	return ccxt.GetArgBool(args, index, def)
-}
-
 func GetArgStringPtr(args []any, index int, def *string) *string {
 	return ccxt.GetArgStringPtr(args, index, def)
 }

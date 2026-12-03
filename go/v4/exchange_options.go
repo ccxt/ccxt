@@ -141,8 +141,7 @@ func (this *BaseExchange) MapToSafeMap(input map[string]any) map[string]any {
 }
 
 // CheckRequiredCredentials reads each required credential from its typed string field on BaseExchange.
-func (this *BaseExchange) CheckRequiredCredentials(optionalArgs ...any) bool {
-	raise := GetArgBool(optionalArgs, 0, true)
+func (this *BaseExchange) CheckRequiredCredentials(raise bool) bool {
 	for key, required := range this.RequiredCredentials {
 		if required != true {
 			continue

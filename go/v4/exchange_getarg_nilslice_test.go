@@ -53,7 +53,7 @@ func TestMarketSymbolsNilTypedSliceMeansAllSymbols(t *testing.T) {
 	exchange := &BaseExchange{}
 
 	var nilSlice []string
-	symbols := exchange.MarketSymbols(GetArg([]any{nilSlice}, 0, nil), nil, true, true)
+	symbols := exchange.MarketSymbols(GetArg([]any{nilSlice}, 0, nil), nil, true, true, false)
 
 	if symbols != nil {
 		t.Errorf("MarketSymbols(nil []string) -> %#v, want untyped nil", symbols)

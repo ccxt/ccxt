@@ -268,19 +268,6 @@ func GetArgString(args []any, index int, def string) string {
 	return def
 }
 
-// GetArgBool returns the bool the caller passed, or def when the argument is absent.
-func GetArgBool(args []any, index int, def bool) bool {
-	val, ok := goArgValue(args, index)
-	if !ok {
-		return def
-	}
-	if res, isBool := val.(bool); isBool {
-		return res
-	}
-	goArgPanic("GetArgBool", index, val)
-	return def
-}
-
 // GetArgInt64 returns the integer the caller passed, or def when the argument is absent.
 // The numeric widening keeps the argument classes the dynamic GetArg accepts for a `number`
 // parameter (`int` from an untyped Go literal, `float64` from a JS-shaped caller) readable.

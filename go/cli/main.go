@@ -498,7 +498,7 @@ func main() {
 		SetCredentials(instance)
 	}
 
-	loaded := <-instance.LoadMarketsAsync()
+	loaded := <-instance.LoadMarketsAsync(false, map[string]any{})
 	if loaded.Err != nil {
 		fmt.Println(Red + loaded.Err.Error() + Reset)
 		os.Exit(1)

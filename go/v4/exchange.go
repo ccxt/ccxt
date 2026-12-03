@@ -451,10 +451,9 @@ type marketsLoadRequest struct {
   - @param {object} params - Additional exchange-specific parameters for the request.
   - @throws An error if the markets cannot be loaded or prepared.
 */
-func (this *BaseExchange) LoadMarketsAsync(params ...any) <-chan AsyncResult[map[string]any] {
-	reload := GetArg(params, 0, false).(bool)
+func (this *BaseExchange) LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
 	reply := make(chan AsyncResult[map[string]any], 1)
-	this.marketsLoadChannel() <- marketsLoadRequest{params: params, reload: reload, reply: reply}
+	this.marketsLoadChannel() <- marketsLoadRequest{params: []any{reload, params}, reload: reload, reply: reply}
 	result := <-reply
 	out := make(chan AsyncResult[map[string]any], 1)
 	out <- result
@@ -1459,12 +1458,16 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 				}
 				panic(ArgumentsRequired("expected a string argument, got <nil>: <nil>"))
 			} else if paramType.Kind() == reflect.Bool {
-				if k < len(args) {
+				if k < len(args) && args[k] != nil && derefScalar(args[k]) != nil {
 					if val, ok := derefScalar(args[k]).(bool); ok {
 						in = append(in, reflect.ValueOf(val).Convert(paramType))
 						continue
 					}
 					panic(ArgumentsRequired(fmt.Sprintf("expected a boolean argument, got %T: %v", args[k], args[k])))
+				}
+				if !isVariadic {
+					in = append(in, reflect.Zero(paramType))
+					continue
 				}
 				panic(ArgumentsRequired("expected a boolean argument, got <nil>: <nil>"))
 			} else if paramType.Kind() == reflect.Int64 {
@@ -1508,6 +1511,8 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 					argValue = typed
 				}
 				in = append(in, argValue)
+			} else if paramType.Kind() == reflect.Map {
+				in = append(in, reflect.MakeMap(paramType))
 			} else {
 				in = append(in, reflect.Zero(paramType))
 			}

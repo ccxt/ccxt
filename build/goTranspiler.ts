@@ -11158,7 +11158,11 @@ class NewTranspiler {
             const structRow = GO_CHAN3_STRUCT_LISTS[String (param.type ?? '')]?.row;
             if ((param.goType === 'map[string]any') && (structRow?.endsWith ('ToMap') === true)) { return `${structRow}(${this.safeGoName(param.name)})`; }
             // optional params live on the options struct: hand the field straight to the core call instead of hopping through an identically-typed local
-            if (this.usesOptionsStruct(methodWrapper.parameters) && this.isOptionalGoParam(param)) { return `opts.${capitalize(param.name)}`; }
+            if (this.usesOptionsStruct(methodWrapper.parameters) && this.isOptionalGoParam(param)) {
+                if (methodName === 'fetchPaginatedCallDynamic' && param.name === 'params') { return 'paramsArg'; }
+                if (methodName === 'fetchPaginatedCallDynamic' && param.name === 'removeRepeated') { return 'removeRepeatedArg'; }
+                return `opts.${capitalize(param.name)}`;
+            }
 
             return this.safeGoName(param.name);
         }).join(', ');
@@ -11179,8 +11183,19 @@ class NewTranspiler {
 
         if (stringArgs =='params ...any') { params = 'params...'; }
 
+        const extraDefaults = (methodName === 'fetchPaginatedCallDynamic') ? [
+            `${two}paramsArg := map[string]any{}`,
+            `${two}if opts.Params != nil {`,
+            `${three}paramsArg = *opts.Params`,
+            `${two}}`,
+            `${two}removeRepeatedArg := true`,
+            `${two}if opts.RemoveRepeated != nil {`,
+            `${three}removeRepeatedArg = *opts.RemoveRepeated`,
+            `${two}}`,
+        ] : [];
         const body = [
            `${defaultParams}`,
+            ...extraDefaults,
             ...goNativeAwaitBody (two, unwrappedType, intCarrier ? 'ParseInt' : this.createReturnConverter (methodName, unwrappedType), `this.${methodNameCapitalized}${GO_ASYNC_SUFFIX}(${params})`, emptyObject),
         ];
         const interfaceMethod = `${methodNameCapitalized}(${stringArgs}) (${unwrappedType}, error)`
@@ -11246,7 +11261,19 @@ class NewTranspiler {
 
         const newMethod = [
             'func (this *BaseExchange) LoadMarkets(params ...any) (map[string]MarketInterface, error) {',
-            ...goNativeAwaitBody ('\t', 'map[string]MarketInterface', 'NewMarketsMap', `this.LoadMarkets${GO_ASYNC_SUFFIX}(params...)`, 'nil'),
+            '\treload := false',
+            '\tif len(params) > 0 {',
+            '\t\tif b, ok := params[0].(bool); ok {',
+            '\t\t\treload = b',
+            '\t\t}',
+            '\t}',
+            '\tparamsMap := map[string]any{}',
+            '\tif len(params) > 1 {',
+            '\t\tif m, ok := params[1].(map[string]any); ok && m != nil {',
+            '\t\t\tparamsMap = m',
+            '\t\t}',
+            '\t}',
+            ...goNativeAwaitBody ('\t', 'map[string]MarketInterface', 'NewMarketsMap', `this.LoadMarkets${GO_ASYNC_SUFFIX}(reload, paramsMap)`, 'nil'),
             '}',
         ].join('\n');
 
@@ -11451,7 +11478,7 @@ ${constStatements.join('\n')}
             // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
-                'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
+                'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'FilterByArray', 'FilterOutByArray', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
             // forceString is hand-written in exchange_number.go with its *string answer: drop the copy
             [/func\s+\(this \*BaseExchange\)\s+ForceString\([^{]*\{[\s\S]*?\n\}\n/g, ''],
             // safeStringList is hand-written in exchange_safe.go with its []string answer: drop the copy
@@ -12678,7 +12705,7 @@ func (this *${className}) Init(userConfig map[string]any) {
             // the (?!=) guard keeps the assignment rewrite off == comparisons
             [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
             [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
-            [/InitOfflineExchange\(exchangeName any, optionalArgs \.\.\.any\) any\s+{/g, 'InitOfflineExchange(exchangeName any, optionalArgs ...any) ccxt.ICoreExchange {'],
+            [/InitOfflineExchange\(exchangeName any, isWs bool\) any\s+{/g, 'InitOfflineExchange(exchangeName any, isWs bool) ccxt.ICoreExchange {'],
             [/assert\(/g, 'Assert('],
             [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
         ]);

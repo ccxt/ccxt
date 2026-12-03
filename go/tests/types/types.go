@@ -100,7 +100,7 @@ func testOHLCV(exchange *ccxt.Binance) {
 	ohlcvFile := GetRootDir() + BASE_DIR + "ohlcv.json"
 	ohlcvContent := IoFileRead(ohlcvFile, true)
 
-	parsed := exchange.ParseOHLCVs(exchange.ToArray(ohlcvContent))
+	parsed := exchange.ParseOHLCVs(exchange.ToArray(ohlcvContent), nil, "1m", nil, nil, false)
 	typedOHLCV := ccxt.NewOHLCVArray(parsed)
 	Assert(len(typedOHLCV) > 0)
 	Assert(typedOHLCV[0].Close > 0)

@@ -118,7 +118,7 @@ func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperti
 			TestTrade(exchange, skippedProperties, method, GetValue(trades, i), outcome, now, true)
 		}
 		if !InOp(skippedProperties, "timestampSort") {
-			AssertTimestampOrder(exchange, method, outcome, trades)
+			AssertTimestampOrder(exchange, method, outcome, trades, true)
 		}
 	})
 }

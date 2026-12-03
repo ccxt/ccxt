@@ -255,7 +255,7 @@ type ICoreExchange interface {
 	GetCurrencies() map[string]any
 	GetMarkets() map[string]any
 	GetNetworkAliases() map[string]any
-	CheckRequiredCredentials(optionalArgs ...any) bool
+	CheckRequiredCredentials(raise bool) bool
 	Sleep(milliseconds any) <-chan bool
 	Json(object any) string
 	FilterBy(aa any, key any, value any) []any
@@ -265,7 +265,7 @@ type ICoreExchange interface {
 	Base16ToBinary(str any) []byte
 	ParseToNumeric(value any) any
 	IsRoundNumber(value float64) bool
-	LoadMarketsAsync(params ...any) <-chan AsyncResult[map[string]any]
+	LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any]
 	SetMarkets(markets any, optionalArgs ...any) map[string]any
 	SafeDict(dictionary any, key any, defaultValue ...any) any
 	ParseJson(input any) any
@@ -480,7 +480,7 @@ type IDerivedExchange interface {
 	FetchOutcomesAsync(outcomeSymbols []string) <-chan AsyncResult[map[string]PredictionOutcome]
 	SignEvmTransaction(tx map[string]any, privateKey string) string
 	FetchLeverageTiersAsync(optionalArgs ...any) <-chan AsyncResult[LeverageTiers]
-	ParseDepositAddresses(addresses []any, optionalArgs ...any) []any
+	ParseDepositAddresses(addresses []any, codes []string, indexed bool, params map[string]any) []any
 	FetchTradingFeesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]TradingFeeInterface]
 	ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress
 	ParseBorrowRate(info any, optionalArgs ...any) map[string]any
