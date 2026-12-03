@@ -125,7 +125,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
                 # a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes': True,
                 'sandboxMode': False,  # outcome markets currently deployed on testnet
-                'outcomeQuoteCurrency': 'USDH',
+                'outcomeQuoteCurrency': 'USDC',
                 'defaultSlippage': 0.05,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
                 'builderFee': True,
@@ -448,12 +448,13 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
         # Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         yesLabel = self.safe_string_upper(self.safe_dict(sideSpecs, 0, {}), 'name', 'YES')
         noLabel = self.safe_string_upper(self.safe_dict(sideSpecs, 1, {}), 'name', 'NO')
-        quoteCurrency = self.safe_string(self.options, 'outcomeQuoteCurrency', 'USDH')
-        szDecimals = 4  # outcomes use 4 decimal places
+        quoteCurrency = self.safe_string(outcomeInfo, 'quoteToken', self.safe_string(self.options, 'outcomeQuoteCurrency', 'USDC'))
+        szDecimals = '4'  # outcomes use 4 decimal places
         active = True
+        # outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         outcomePrecision = {
-            'amount': self.parse_number(self.parse_precision(self.number_to_string(szDecimals))),
-            'price': 0.0001,
+            'amount': self.parse_number(self.parse_precision(szDecimals)),
+            'price': self.parse_number('0.00001'),
         }
         outcomes = [
             {
@@ -533,7 +534,7 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
             'limits': {
                 'leverage': {'min': None, 'max': None},
                 'amount': {'min': None, 'max': None},
-                'price': {'min': 0.0001, 'max': 0.9999},
+                'price': {'min': self.parse_number('0.00001'), 'max': self.parse_number('0.99999')},
                 'cost': {'min': self.parse_number('1'), 'max': None},
             },
             'outcomes': outcomes,
@@ -1826,8 +1827,8 @@ class hyperliquid(PredictionExchange, ImplicitAPI):
 
     def price_to_precision(self, outcome: Str, price: object) -> str:
         market = self.market(outcome)
-        prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'price', 0.0001)
-        decimals = 4
+        prec = self.safe_number(self.safe_dict(market, 'precision', {}), 'price', 0.00001)
+        decimals = 5
         if prec is None:
             raise ExchangeError(self.id + ' priceToPrecision() missing prec')
         if prec > 0:

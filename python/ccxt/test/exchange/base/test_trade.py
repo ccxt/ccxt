@@ -57,6 +57,7 @@ def test_trade(exchange, skipped_properties, method, entry, symbol, now, is_publ
     test_shared_methods.assert_fee_structure(exchange, skipped_properties, method, entry, 'fee')
     if not ('fees' in skipped_properties):
         # todo: remove undefined check and probably non-empty array check later
-        if entry['fees'] is not None:
-            for i in range(0, len(entry['fees'])):
-                test_shared_methods.assert_fee_structure(exchange, skipped_properties, method, entry['fees'], i)
+        fees = exchange.safe_list(entry, 'fees')
+        if fees is not None:
+            for i in range(0, len(fees)):
+                test_shared_methods.assert_fee_structure(exchange, skipped_properties, method, fees, i)

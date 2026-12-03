@@ -89,12 +89,13 @@ def assert_structure(exchange, skipped_properties, method, entry, format, empty_
             assert type_assertion, str(i) + ' index does not have an expected type ' + log_text
     else:
         assert exchange.is_dictionary(entry), 'entry is not a dict' + log_text
+        entry_dict = exchange.extend(entry, {})
         keys = list(format.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             if key in skipped_properties:
                 continue
-            assert key in entry, '"' + string_value(key) + '" key is missing from structure' + log_text
+            assert key in entry_dict, '"' + string_value(key) + '" key is missing from structure' + log_text
             empty_allowed_for_this_key = (empty_allowed_for is None) or exchange.in_array(key, empty_allowed_for)
             value = entry[key]
             # check when:
@@ -120,7 +121,8 @@ def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=N
         return   # skipped
     is_date_time_object = isinstance(key_name_or_index, str)
     if is_date_time_object:
-        assert (key_name_or_index in entry), 'timestamp key "' + key_name_or_index + '" is missing from structure' + log_text
+        entry_dict = exchange.extend(entry, {})
+        assert (key_name_or_index in entry_dict), 'timestamp key "' + key_name_or_index + '" is missing from structure' + log_text
     else:
         # if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
         assert not (entry[key_name_or_index] is None), 'timestamp index ' + string_value(key_name_or_index) + ' is undefined' + log_text
@@ -129,13 +131,15 @@ def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=N
     if ts is not None:
         assert isinstance(ts, numbers.Real), 'timestamp is not numeric' + log_text
         assert isinstance(ts, int), 'timestamp should be an integer' + log_text
+        ts_int = exchange.parse_to_int(ts)
         min_ts = 1230940800000  # 03 Jan 2009 - first block
         max_ts = 2147483648000  # 19 Jan 2038 - max int
-        assert ts > min_ts, 'timestamp is impossible to be before ' + str(min_ts) + ' (03.01.2009)' + log_text  # 03 Jan 2009 - first block
-        assert ts < max_ts, 'timestamp more than ' + str(max_ts) + ' (19.01.2038)' + log_text  # 19 Jan 2038 - int32 overflows # 7258118400000  -> Jan 1 2200
+        assert ts_int > min_ts, 'timestamp is impossible to be before ' + str(min_ts) + ' (03.01.2009)' + log_text  # 03 Jan 2009 - first block
+        assert ts_int < max_ts, 'timestamp more than ' + str(max_ts) + ' (19.01.2038)' + log_text  # 19 Jan 2038 - int32 overflows # 7258118400000  -> Jan 1 2200
         if now_to_check is not None:
             max_ms_offset = 60000  # 1 min
-            assert ts < now_to_check + max_ms_offset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(now_to_check) + ')' + log_text
+            now_int = exchange.parse_to_int(now_to_check)
+            assert ts_int < now_int + max_ms_offset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(now_to_check) + ')' + log_text
 
 
 def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, now_to_check=None, key_name_or_index='timestamp', allow_null=True):
@@ -148,8 +152,9 @@ def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, n
     # only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if is_date_time_object:
         # we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert ('datetime' in entry), '"datetime" key is missing from structure' + log_text
-        dt = entry['datetime']
+        entry_dict = exchange.extend(entry, {})
+        assert ('datetime' in entry_dict), '"datetime" key is missing from structure' + log_text
+        dt = entry_dict['datetime']
         assert dt is not None or allow_null, 'timestamp is null' + log_text
         if dt is not None:
             assert isinstance(dt, str), '"datetime" key does not have a string value' + log_text
@@ -157,14 +162,15 @@ def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, n
             #    assert (dt === exchange.iso8601 (entry['timestamp']))
             # so, we have to compare with millisecond accururacy
             dt_parsed = exchange.parse8601(dt)
-            ts_ms = entry['timestamp']
+            ts_ms = exchange.safe_integer(entry, 'timestamp')
             if dt_parsed is None:
                 assert False, 'datetime is not parseable: ' + dt + log_text
-            diff = abs(dt_parsed - ts_ms)
-            if diff >= 500:
-                dt_parsed_string = exchange.iso8601(dt_parsed)
-                dt_entry_string = exchange.iso8601(ts_ms)
-                assert False, 'datetime is not iso8601 of timestamp:' + dt_parsed_string + '(string) != ' + dt_entry_string + '(from ts)' + log_text
+            if ts_ms is not None:
+                diff = abs(dt_parsed - ts_ms)
+                if diff >= 500:
+                    dt_parsed_string = exchange.iso8601(dt_parsed)
+                    dt_entry_string = exchange.iso8601(ts_ms)
+                    assert False, 'datetime is not iso8601 of timestamp:' + dt_parsed_string + '(string) != ' + dt_entry_string + '(from ts)' + log_text
 
 
 def assert_currency_code(exchange, skipped_properties, method, entry, actual_code, expected_code=None, allow_null=True):
@@ -301,14 +307,16 @@ def assert_fee_structure(exchange, skipped_properties, method, entry, key, allow
     key_string = string_value(key)
     if isinstance(key, int):
         assert isinstance(entry, list), 'fee container is expected to be an array' + log_text
-        assert key < len(entry), 'fee key ' + key_string + ' was expected to be present in entry' + log_text
+        assert exchange.parse_to_int(key) < len(entry), 'fee key ' + key_string + ' was expected to be present in entry' + log_text
     else:
         assert exchange.is_dictionary(entry), 'fee container is expected to be a dict' + log_text
-        assert key in entry, 'fee key "' + key + '" was expected to be present in entry' + log_text
-    fee_object = exchange.safe_value(entry, key)
-    assert fee_object is not None or allow_null, 'fee object is null' + log_text
+        entry_dict = exchange.extend(entry, {})
+        assert key in entry_dict, 'fee key "' + key + '" was expected to be present in entry' + log_text
+    fee_value = exchange.safe_value(entry, key)
+    assert fee_value is not None or allow_null, 'fee object is null' + log_text
     # todo: remove undefined check to make stricter
-    if fee_object is not None:
+    if fee_value is not None:
+        fee_object = exchange.safe_dict(entry, key, {})
         assert 'cost' in fee_object, key_string + ' fee object should contain "cost" key' + log_text
         if fee_object['cost'] is None:
             return   # todo: remove undefined check to make stricter

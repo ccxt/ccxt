@@ -154,7 +154,7 @@ class testMainClass:
         if keys_local_exists:
             local_settings = io_file_read(keys_local)
         all_settings = exchange.deep_extend(global_settings, local_settings)
-        exchange_settings = exchange.safe_value(all_settings, exchange_id, {})
+        exchange_settings = exchange.safe_dict(all_settings, exchange_id, {})
         if exchange_settings is not None:
             setting_keys = list(exchange_settings.keys())
             for i in range(0, len(setting_keys)):
@@ -186,7 +186,7 @@ class testMainClass:
             exchange.https_proxy = exchange.safe_string(skipped_settings_for_exchange, 'httpsProxy')
             exchange.ws_proxy = exchange.safe_string(skipped_settings_for_exchange, 'wsProxy')
             exchange.wss_proxy = exchange.safe_string(skipped_settings_for_exchange, 'wssProxy')
-        self.skipped_methods = exchange.safe_value(skipped_settings_for_exchange, 'skipMethods', {})
+        self.skipped_methods = exchange.safe_dict(skipped_settings_for_exchange, 'skipMethods', {})
         self.checked_public_tests = {}
 
     def add_padding(self, message, size):
@@ -467,7 +467,7 @@ class testMainClass:
         elif (is_spot is not True) and (preferred_swap_symbol is not None) and (preferred_swap_symbol != ''):
             return preferred_swap_symbol
         for i in range(0, len(symbols)):
-            s = symbols[i]
+            s = exchange.safe_string(symbols, i)
             market = exchange.safe_value(exchange.markets, s)
             if market is not None:
                 active = exchange.safe_value(market, 'active')
@@ -521,7 +521,9 @@ class testMainClass:
             active_markets = exchange.filter_by(current_type_markets, 'active', True)
             active_symbols = []
             for i in range(0, len(active_markets)):
-                active_symbols.append(active_markets[i]['symbol'])
+                active_symbol = exchange.safe_string(active_markets[i], 'symbol')
+                if active_symbol is not None:
+                    active_symbols.append(active_symbol)
             symbol = self.get_test_symbol(exchange, spot, active_symbols)
         if symbol is None:
             values = list(current_type_markets.values())
@@ -529,7 +531,7 @@ class testMainClass:
             if values_length > 0:
                 first = values[0]
                 if first is not None:
-                    symbol = first['symbol']
+                    symbol = exchange.safe_string(first, 'symbol')
         return symbol
 
     def get_ticker_volume(self, exchange, ticker):
@@ -1061,7 +1063,9 @@ class testMainClass:
         if exchange.id == 'binance':
             assert exchange.hostname is None or exchange.hostname == '', 'binance.com hostname should be empty'
             assert exchange.urls['api']['public'] == 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' + exchange.urls['api']['public']
-            assert ('lending/union/account' in exchange.api['sapi']['get']), 'SAPI should contain the endpoint lending/union/account, ' + json_stringify(exchange.api['sapi']['get'])
+            sapi_api = exchange.safe_dict(exchange.api, 'sapi', {})
+            sapi_get = exchange.safe_dict(sapi_api, 'get', {})
+            assert ('lending/union/account' in sapi_get), 'SAPI should contain the endpoint lending/union/account, ' + json_stringify(sapi_get)
         elif exchange.id == 'binanceus':
             assert exchange.hostname == 'binance.us', 'binance.us hostname does not match ' + exchange.hostname
             assert exchange.urls['api']['public'] == 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' + exchange.urls['api']['public']
@@ -1072,7 +1076,7 @@ class testMainClass:
         exchange.return_response_headers = True
         ticker = await exchange.fetch_ticker('BTC/USDT')
         info = ticker['info']
-        headers = info['responseHeaders']
+        headers = exchange.safe_dict(info, 'responseHeaders', {})
         headers_keys = list(headers.keys())
         assert len(headers_keys) > 0, 'Response headers should not be empty'
         header_values = list(headers.values())
@@ -1560,10 +1564,11 @@ class testMainClass:
         if self.info:
             dump('[INFO] STATIC REQUEST TEST:', method, ':', data['description'])
         try:
+            input_args = exchange.safe_list(data, 'input')
             if not is_sync():
-                await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(data['input']))
+                await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(input_args))
             else:
-                call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(data['input']))
+                call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(input_args))
         except Exception as e:
             if not (isinstance(e, InvalidProxySettings)):
                 raise e
@@ -1605,12 +1610,13 @@ class testMainClass:
         if self.info:
             dump('[INFO] STATIC RESPONSE TEST:', method, ':', data['description'])
         try:
+            input_args = exchange.safe_list(data, 'input')
             if not is_sync():
-                unified_result = await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(data['input']))
+                unified_result = await call_exchange_method_dynamically(exchange, method, self.sanitize_data_input(input_args))
                 self.assert_static_response_output(mocked_exchange, skip_keys, unified_result, expected_result)
                 self.assert_static_isolated_positions(mocked_exchange, method, expected_result)
             else:
-                unified_result_sync = call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(data['input']))
+                unified_result_sync = call_exchange_method_dynamically_sync(exchange, method, self.sanitize_data_input(input_args))
                 self.assert_static_response_output(mocked_exchange, skip_keys, unified_result_sync, expected_result)
                 self.assert_static_isolated_positions(mocked_exchange, method, expected_result)
         except Exception as e:
@@ -1722,7 +1728,7 @@ class testMainClass:
             dump('[INFO] STATIC WS TEST:', method, ':', data['description'])
         try:
             messages = exchange.safe_list(data, 'messages', [])
-            input = self.sanitize_data_input(data['input'])
+            input = self.sanitize_data_input(exchange.safe_list(data, 'input'))
             expected_results = exchange.safe_list(data, 'parsedResponses')
             if expected_results is not None:
                 # 'parsedResponses' asserts one result per successive watch
@@ -1924,11 +1930,11 @@ class testMainClass:
             exchange.accounts = exchange.safe_list(exchange_data, 'accounts')
         # exchange.options = exchange.deepExtend (exchange.options, globalOptions); # custom options to be used in the tests
         exchange.extend_exchange_options(global_options)
-        methods = exchange.safe_value(exchange_data, 'methods', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
                 result = results[j]
                 old_exchange_options = exchange.options  # snapshot options;
@@ -1980,14 +1986,14 @@ class testMainClass:
         wallet_address = exchange.safe_string(exchange_data, 'walletAddress')
         if not exchange.is_empty_string(wallet_address):
             exchange.walletAddress = str(wallet_address)
-        methods = exchange.safe_value(exchange_data, 'methods', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         options = exchange.safe_value(exchange_data, 'options', {})
         # exchange.options = exchange.deepExtend (exchange.options, options); # custom options to be used in the tests
         exchange.extend_exchange_options(options)
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
                 result = results[j]
                 description = exchange.safe_value(result, 'description')
@@ -2028,11 +2034,11 @@ class testMainClass:
         if test_name is not None:
             return 1
         sum = 0
-        methods = exchange_data['methods']
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             results_length = len(results)
             sum = exchange.sum(sum, results_length)
         return sum
@@ -2281,7 +2287,7 @@ class testMainClass:
             await exchange.create_orders(orders)
         except Exception as e:
             create_orders_request = self.urlencoded_to_dict(exchange.last_request_body)
-        batch_orders = create_orders_request['batchOrders']
+        batch_orders = exchange.safe_list(create_orders_request, 'batchOrders', [])
         for i in range(0, len(batch_orders)):
             current = batch_orders[i]
             current_client_order_id = current['newClientOrderId']

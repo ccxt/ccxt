@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.hollaex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -55,6 +55,7 @@ class hollaex(Exchange, ImplicitAPI):
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchClosedOrders': True,
+                'fetchConvertQuote': True,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
@@ -88,6 +89,7 @@ class hollaex(Exchange, ImplicitAPI):
                 'fetchPositions': False,
                 'fetchPositionsRisk': False,
                 'fetchPremiumIndexOHLCV': False,
+                'fetchStatus': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
                 'fetchTrades': True,
@@ -305,6 +307,34 @@ class hollaex(Exchange, ImplicitAPI):
                 },
             },
         })
+
+    async def fetch_status(self, params: dict = {}) -> Status:
+        """
+        the latest known information on the availability of the exchange API
+
+        https://apidocs.hollaex.com/#health
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
+        """
+        response = await self.publicGetHealth(params)
+        #
+        #     {
+        #         "name": "HollaEx",
+        #         "version": "2.21.6",
+        #         "host": "https://api.hollaex.com",
+        #         "domain": "https://pro.hollaex.com",
+        #         "basePath": "/v2",
+        #         "uptime": 245160
+        #     }
+        #
+        return {
+            'status': 'ok',
+            'updated': None,
+            'eta': None,
+            'url': None,
+            'info': response,
+        }
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -999,6 +1029,59 @@ class hollaex(Exchange, ImplicitAPI):
             if code is not None:
                 result[code] = account
         return self.safe_balance(result)
+
+    async def fetch_convert_quote(self, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        fetch a quote for converting from one currency to another
+
+        https://apidocs.hollaex.com/#convert-quote
+
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float [amount]: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param float [params.receiving_amount]: the amount to receive in units of the to currency, instead of amount
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        await self.load_markets()
+        fromCurrency = self.currency(fromCode)
+        toCurrency = self.currency(toCode)
+        request = {
+            'spending_currency': fromCurrency['id'],
+            'receiving_currency': toCurrency['id'],
+        }
+        if amount is not None:
+            request['spending_amount'] = self.number_to_string(amount)
+        response = await self.publicGetQuickTrade(self.extend(request, params))
+        #
+        #     {
+        #         "spending_currency": "eth",
+        #         "receiving_currency": "xrp",
+        #         "spending_amount": 0.1,
+        #         "receiving_amount": 175.82,
+        #         "quote_amount": 175.82,
+        #         "expiry": "2026-12-02T12:40:35.873Z",
+        #         "source": "chain"
+        #     }
+        #
+        return self.parse_conversion(response, fromCurrency, toCurrency)
+
+    def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
+        timestamp = self.parse8601(self.safe_string(conversion, 'expiry'))
+        fromCoin = self.safe_string(conversion, 'spending_currency')
+        toCoin = self.safe_string(conversion, 'receiving_currency')
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': None,
+            'fromCurrency': self.safe_currency_code(fromCoin, fromCurrency),
+            'fromAmount': self.safe_number(conversion, 'spending_amount'),
+            'toCurrency': self.safe_currency_code(toCoin, toCurrency),
+            'toAmount': self.safe_number(conversion, 'receiving_amount'),
+            'price': None,
+            'fee': None,
+        }
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """

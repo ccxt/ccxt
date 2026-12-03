@@ -25,9 +25,12 @@ def test_balance(exchange, skipped_properties, method, entry):
     test_shared_methods.assert_structure(exchange, skipped_properties, method, entry, format)
     log_text = test_shared_methods.log_template(exchange, method, entry)
     #
-    codes_total = list(entry['total'].keys())
-    codes_free = list(entry['free'].keys())
-    codes_used = list(entry['used'].keys())
+    total_dict = exchange.safe_dict(entry, 'total', {})
+    free_dict = exchange.safe_dict(entry, 'free', {})
+    used_dict = exchange.safe_dict(entry, 'used', {})
+    codes_total = list(total_dict.keys())
+    codes_free = list(free_dict.keys())
+    codes_used = list(used_dict.keys())
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, codes_total, 'total')
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, codes_free, 'free')
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, codes_used, 'used')
@@ -40,9 +43,9 @@ def test_balance(exchange, skipped_properties, method, entry):
     for i in range(0, len(all_codes)):
         code = all_codes[i]
         # testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert code in entry['total'], 'code ' + code + ' not in total' + log_text
-        assert code in entry['free'], 'code ' + code + ' not in free' + log_text
-        assert code in entry['used'], 'code ' + code + ' not in used' + log_text
+        assert code in total_dict, 'code ' + code + ' not in total' + log_text
+        assert code in free_dict, 'code ' + code + ' not in free' + log_text
+        assert code in used_dict, 'code ' + code + ' not in used' + log_text
         total = exchange.safe_string(entry['total'], code)
         free = exchange.safe_string(entry['free'], code)
         used = exchange.safe_string(entry['used'], code)

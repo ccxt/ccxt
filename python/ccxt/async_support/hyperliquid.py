@@ -2130,6 +2130,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param float [params.trailingPercent]: *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
         :param float [params.trailingAmount]: *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
         :param float [params.trailingTriggerPrice]: *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2203,12 +2204,15 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         if trailingTriggerPrice is not None:
             action['activationPx'] = self.price_to_precision(symbol, trailingTriggerPrice)
-        signature = self.sign_l1_action(action, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
+        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
         request = {
             'action': action,
             'nonce': nonce,
             'signature': signature,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         return request
@@ -2223,7 +2227,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.randomize]: whether to randomize the time intervals of the TWAP order slices(default is False, meaning equal intervals)
         :param bool [params.reduceOnly]: True or False whether the order is reduce-only
-        :param int [params.expiresAfter]: time in ms after which the twap order expires
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :param str [params.vaultAddress]: the vault address for order
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2250,18 +2254,18 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'twapOrder',
             'twap': orderObj,
         }
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
+        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
-        if vaultAddress is not None:
-            request['vaultAddress'] = vaultAddress
-        expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
+        if vaultAddress is not None:
+            request['vaultAddress'] = vaultAddress
         response = await self.privatePostExchange(request)
         # {
         #     "status":"ok",
@@ -2293,6 +2297,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.priorityFee]: the order priority fee rate in units of 1e-8(10000 = 1 bp) applied to the whole request, only when every order is IOC(market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2522,13 +2527,16 @@ class hyperliquid(Exchange, ImplicitAPI):
             if not self.safe_bool(self.options, 'builderFee', True):
                 feeInt = 0
             orderAction['builder'] = {'b': wallet, 'f': feeInt}
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
@@ -2549,6 +2557,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.subAccountAddress]: sub account user address
         :param boolean [params.twap]: whether the order to cancel is a twap order,(default is False)
         :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.safe_bool(params, 'twap', False):
@@ -2571,6 +2580,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
         :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         self.check_required_credentials()
@@ -2615,7 +2625,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.expiresAfter]: time in ms after which the twap order expires
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :param str [params.vaultAddress]: the vault address for order
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2633,20 +2643,19 @@ class hyperliquid(Exchange, ImplicitAPI):
             't': self.parse_to_numeric(id),
         }
         nonce = self.incrementing_nonce()
-        signature = self.sign_l1_action(action, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
         request = {
             'action': action,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
-        expiresAfter = self.safe_integer(params2, 'expiresAfter')
-        if expiresAfter is not None:
-            request['expiresAfter'] = expiresAfter
-            params2 = self.omit(params2, 'expiresAfter')
         response = await self.privatePostExchange(request)
         #
         #  {
@@ -2711,9 +2720,12 @@ class hyperliquid(Exchange, ImplicitAPI):
             cancelAction['f'] = True
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
@@ -2731,6 +2743,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
         :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         self.check_required_credentials()
@@ -2774,9 +2787,12 @@ class hyperliquid(Exchange, ImplicitAPI):
             cancelAction['f'] = True
         vaultAddressOption = self.handle_option_string_and_params_2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         response = await self.privatePostExchange(request)
@@ -2802,6 +2818,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: the api result
         """
         self.check_required_credentials()
@@ -2820,9 +2837,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
@@ -2938,13 +2958,16 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         vaultAddressOption = self.handle_option_string_and_params(params2, 'editOrder', 'vaultAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(modifyAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(modifyAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': modifyAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         return request
@@ -2969,6 +2992,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.clientOrderId]: client order id,(optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
         :param str [params.vaultAddress]: the vault address for order
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2988,6 +3012,7 @@ class hyperliquid(Exchange, ImplicitAPI):
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -4019,6 +4044,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.leverage]: the rate of leverage, is required if setting trade mode(symbol)
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -4041,13 +4067,16 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         response = await self.privatePostExchange(request)
@@ -4226,6 +4255,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: margin mode must be either [isolated, cross], default is cross
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -4246,13 +4276,16 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
@@ -4278,6 +4311,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return await self.modify_margin_helper(symbol, amount, 'add', params)
@@ -4293,6 +4327,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return await self.modify_margin_helper(symbol, amount, 'reduce', params)
@@ -4313,13 +4348,16 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         vaultAddressOption = self.handle_option_string_and_params_2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0]
         vaultAddress = self.format_vault_address(vaultAddressOption)
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         response = await self.privatePostExchange(request)
@@ -5454,7 +5492,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         response = await self.privatePostExchange(self.extend(request, params))
         return response
 
-    async def fetch_approved_builders(self, params: dict = {}) -> list:
+    async def fetch_approved_builders(self, params: dict = {}) -> list[str]:
         """
         fetch the addresses of the builders the user approved a builder fee for
 
@@ -5474,7 +5512,13 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         #     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         #
-        return response
+        rows = self.info_list(response)
+        result = []
+        for i in range(0, len(rows)):
+            item = self.safe_string(rows, i)
+            if item is not None:
+                result.append(item)
+        return result
 
     async def fetch_vault_details(self, vaultAddress: str, params: dict = {}) -> dict:
         """
@@ -5516,7 +5560,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return response
 
-    async def fetch_staking_delegations(self, params: dict = {}) -> list:
+    async def fetch_staking_delegations(self, params: dict = {}) -> list[dict]:
         """
         fetch the amounts of HYPE the user delegated to each validator
 
@@ -5542,7 +5586,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return response
+        return self.info_list(response)
 
     async def fetch_staking_summary(self, params: dict = {}) -> dict:
         """
@@ -5571,7 +5615,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return response
 
-    async def fetch_staking_history(self, params: dict = {}) -> list:
+    async def fetch_staking_history(self, params: dict = {}) -> list[dict]:
         """
         fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
 
@@ -5603,9 +5647,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return response
+        return self.info_list(response)
 
-    async def fetch_staking_rewards(self, params: dict = {}) -> list:
+    async def fetch_staking_rewards(self, params: dict = {}) -> list[dict]:
         """
         fetch the staking rewards earned by the user
 
@@ -5631,7 +5675,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return response
+        return self.info_list(response)
 
     async def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -6031,9 +6075,12 @@ class hyperliquid(Exchange, ImplicitAPI):
             'side': side,
             'amount': amount,
             'price': price,
-            'params': params2,
+            'params': self.omit(params2, 'expiresAfter'),
         }
         globalParams = {}
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        if expiresAfter is not None:
+            globalParams['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             globalParams['vaultAddress'] = vaultAddress
         if id is not None:

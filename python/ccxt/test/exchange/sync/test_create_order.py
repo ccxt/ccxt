@@ -51,7 +51,9 @@ def test_create_order(exchange, skipped_properties, symbol):
     initial_quote_balance = balance[market['quote']]['free']
     assert initial_quote_balance is not None, log_prefix + ' - testing account not have balance of' + market['quote'] + ' in fetchBalance() which is required to test'
     tco_debug(exchange, symbol, 'fetched balance for ' + symbol + ' : ' + str(initial_base_balance) + ' ' + market['base'] + '/' + initial_quote_balance + ' ' + market['quote'])
-    [best_bid, best_ask] = test_shared_methods.fetch_best_bid_ask(exchange, 'createOrder', symbol)
+    best_bid_ask = test_shared_methods.fetch_best_bid_ask(exchange, 'createOrder', symbol)
+    best_bid = exchange.safe_number(best_bid_ask, 0, 0)
+    best_ask = exchange.safe_number(best_bid_ask, 1, 0)
     # **************** [Scenario 1 - START] **************** #
     tco_debug(exchange, symbol, '### SCENARIO 1 ###')
     # create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
@@ -77,8 +79,8 @@ def tco_create_unfillable_order(exchange, market, log_prefix, skipped_properties
     try:
         symbol = market['symbol']
         minimun_prices = exchange.safe_dict(market['limits'], 'price', {})
-        minimum_price = minimun_prices['min']
-        maximum_price = minimun_prices['max']
+        minimum_price = exchange.safe_number(minimun_prices, 'min')
+        maximum_price = exchange.safe_number(minimun_prices, 'max')
         # below we set limit price, where the order will not be completed.
         # We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
         limit_buy_price_non_fillable = best_bid / limit_price_safety_multiplier_from_median
@@ -188,7 +190,7 @@ def tco_cancel_order(exchange, symbol, order_id=None):
 
 # ----------------------------------------------------------------------------
 # ----------------------------------------------------------------------------
-def tco_create_order_safe(exchange, symbol, order_type, side, amount, price=None, params={}, skipped_properties={}):
+def tco_create_order_safe(exchange, symbol, order_type, side, amount, price, params, skipped_properties):
     tco_debug(exchange, symbol, 'Executing createOrder ' + order_type + ' ' + side + ' ' + amount + ' ' + price + ' ' + exchange.json(params))
     order = exchange.create_order(symbol, order_type, side, amount, price, params)
     try:
@@ -224,7 +226,7 @@ def tco_get_minimum_amount_for_limit_price(exchange, market, price, predefined_a
     minimum_cost = tco_mininum_cost(exchange, market)
     final_amount = minimum_amount
     if minimum_cost is not None:
-        if final_amount * price < minimum_cost:
+        if minimum_amount * price < minimum_cost:
             final_amount = minimum_cost / price
     if predefined_amount is not None:
         final_amount = max(final_amount, predefined_amount)

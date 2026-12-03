@@ -68,7 +68,8 @@ def test_order(exchange, skipped_properties, method, entry, symbol, now):
             'datetime': True,
             'side': True,
         })
-        if entry['trades'] is not None:
-            for i in range(0, len(entry['trades'])):
-                test_trade(exchange, skipped_new, method, entry['trades'][i], symbol, now, False)
+        trades = exchange.safe_list(entry, 'trades')
+        if trades is not None:
+            for i in range(0, len(trades)):
+                test_trade(exchange, skipped_new, method, trades[i], symbol, now, False)
     test_shared_methods.assert_fee_structure(exchange, skipped_properties, method, entry, 'fee')

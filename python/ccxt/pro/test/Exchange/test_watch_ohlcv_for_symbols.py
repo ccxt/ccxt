@@ -47,8 +47,9 @@ async def test_watch_ohlcv_for_symbols(exchange, skipped_properties, symbol):
             assertion_message = exchange.id + ' ' + method + ' ' + symbol + ' ' + chosen_timeframe_key + ' | ' + exchange.json(response)
             assert exchange.is_dictionary(response), 'Response must be a dictionary. ' + assertion_message
             assert symbol in response, 'Response should contain the symbol as key. ' + assertion_message
-            symbol_obj = response[symbol]
-            assert exchange.is_dictionary(symbol_obj), 'Response.Symbol should be a dictionary. ' + assertion_message
+            symbol_obj_raw = response[symbol]
+            assert exchange.is_dictionary(symbol_obj_raw), 'Response.Symbol should be a dictionary. ' + assertion_message
+            symbol_obj = exchange.extend(symbol_obj_raw, {})
             assert chosen_timeframe_key in symbol_obj, 'Response.symbol should contain the timeframe key. ' + assertion_message
             ohlcvs = symbol_obj[chosen_timeframe_key]
             assert isinstance(ohlcvs, list), 'Response.symbol.timeframe should be an array. ' + assertion_message

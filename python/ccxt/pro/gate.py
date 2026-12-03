@@ -776,7 +776,7 @@ class gate(ccxt.async_support.gate):
         """
         return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchTickers', 'ticker', 'ticker', self.extend({'method': 'tickers'}, params))
 
-    def handle_ticker(self, client: Client, message: dict):
+    def handle_ticker(self, client: Client, message: dict) -> None:
         #
         #    {
         #        "time": 1649326221,
@@ -824,7 +824,7 @@ class gate(ccxt.async_support.gate):
         """
         return await self.un_subscribe_tickers_and_bids_asks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', self.extend({'method': 'book_ticker'}, params))
 
-    def handle_bid_ask(self, client: Client, message: dict):
+    def handle_bid_ask(self, client: Client, message: dict) -> None:
         #
         #    {
         #        "time": 1671363004,
@@ -905,7 +905,7 @@ class gate(ccxt.async_support.gate):
             messageHashes.append('unsubscribe:' + prefix + ':' + symbol)
         return await self.un_subscribe_public_multiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod)
 
-    def handle_ticker_and_bid_ask(self, objectName: str, client: Client, message: dict):
+    def handle_ticker_and_bid_ask(self, objectName: str, client: Client, message: dict) -> None:
         channel = self.safe_string(message, 'channel')
         parts = channel.split('.')
         rawMarketType = self.safe_string(parts, 0)
