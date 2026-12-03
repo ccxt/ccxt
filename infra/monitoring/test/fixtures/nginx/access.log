@@ -1,0 +1,6 @@
+203.0.113.7 - - [03/Dec/2026:14:00:00 +0000] "GET /docs/manual?token=SECRET123&x=1 HTTP/1.1" 200 5123 "https://docs.ccxt.com/search?q=binance&apiKey=LEAK" "Mozilla/5.0 (X11; Linux x86_64)"
+2001:db8:85a3:0:0:8a2e:370:7334 - alice [03/Dec/2026:14:00:01 +0000] "POST /mcp HTTP/2.0" 502 166 "-" "node-fetch/1.0" "198.51.100.23, 10.0.0.1"
+198.51.100.9 - - [03/Dec/2026:14:00:02 +0000] "GET /router/api/route?from=BTC&to=USDT HTTP/1.1" 429 42 "-" "curl/8.5.0" rt=0.004 host=docs.ccxt.com
+198.51.100.9 - - [03/Dec/2026:14:00:03 +0000] "GET /_next/static/chunks/main.js HTTP/1.1" 200 90000 "-" "Mozilla/5.0"
+127.0.0.1 - - [03/Dec/2026:14:00:04 +0000] "GET /router/api/health HTTP/1.1" 200 15 "-" "ccxt-otelcol-httpcheck"
+192.0.2.44 - - [03/Dec/2026:14:00:05 +0000] "\x16\x03\x01\x02\x00\x01\x00\x01\xFC\x03\x03?id=abc" 400 157 "-" "-"
