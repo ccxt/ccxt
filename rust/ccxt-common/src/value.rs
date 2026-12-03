@@ -174,7 +174,6 @@ impl Value {
     // ── type checks ───────────────────────────────────────────────────────────
 
     pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
-    pub fn is_map(&self)    -> bool { matches!(self, Value::Dict(_)) }
     pub fn is_truthy(&self) -> bool {
         match self {
             Value::Null       => false,
