@@ -1712,7 +1712,7 @@ impl Exchange {
     /// `extendedStarknetSign(msgHash, pri)` — starknet-curve signing for the
     /// `extended` exchange. Stub: starknet crypto (poseidon/stark-curve) is
     /// not ported to Rust yet, matching `starknet_sign` above.
-    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> Value {
+    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> String {
         self.crypto_not_supported("extendedStarknetSign")
     }
 
@@ -2669,7 +2669,7 @@ impl Exchange {
         match v {
             Value::Str(s) => {
                 let prepared = crate::runtime::quote_json_numbers(&s);
-                crate::runtime::json_parse(&Value::Str(prepared.into()))
+                serde_json::from_str::<serde_json::Value>(&prepared).map(Value::from).unwrap_or(Value::Null)
             }
             // Already a parsed object/array (some fixtures store the
             // response pre-parsed) — pass it through untouched.

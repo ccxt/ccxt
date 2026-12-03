@@ -7,7 +7,7 @@
 // re-exports below resolve.
 
 pub use ccxt_base::{
-    error, value, types, params, exchange, precise, runtime, exchange_errors, exchange_stubs,
+    error, value, types, params, exchange, precise, runtime, serde_json, exchange_errors, exchange_stubs,
     exchange_generated, exchanges,
 };
 pub use ccxt_base::{

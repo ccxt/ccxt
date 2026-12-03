@@ -88,7 +88,7 @@ impl Params {
     /// Set a nested parameter from a JSON literal, for the rare venue that
     /// wants a structured object. Invalid JSON is stored as a plain string.
     pub fn with_json(mut self, key: &str, json: &str) -> Self {
-        let parsed = crate::runtime::json_parse(&Value::Str(json.to_string().into()));
+        let parsed = serde_json::from_str::<serde_json::Value>(json).map(Value::from).unwrap_or(Value::Null);
         let v = if matches!(parsed, Value::Null) { Value::Str(json.to_string().into()) } else { parsed };
         self.entries.insert(key.to_string(), v);
         self

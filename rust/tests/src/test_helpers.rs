@@ -86,7 +86,12 @@ pub fn dump(args: &[Value]) {
 
 // ── JSON ────────────────────────────────────────────────────────────────────
 
-pub fn jsonParse(s: Value)     -> Value { ccxt::runtime::json_parse(&s) }
+pub fn jsonParse(s: Value) -> Value {
+    match &s {
+        Value::Str(raw) => serde_json::from_str::<serde_json::Value>(raw).map(Value::from).unwrap_or(Value::Null),
+        _ => Value::Null,
+    }
+}
 pub fn jsonStringify(v: Value) -> Value { ccxt::runtime::json_stringify(&v) }
 
 // ── file IO ─────────────────────────────────────────────────────────────────
@@ -102,7 +107,7 @@ pub fn ioFileExists(path: Value) -> Value {
 pub fn ioFileRead(path: Value, _optional_args: &[Value]) -> Value {
     let p = match &path { Value::Str(p) => p.clone(), _ => return Value::Null };
     match std::fs::read_to_string(&*p) {
-        Ok(content) => ccxt::runtime::json_parse(&Value::Str(content.into())),
+        Ok(content) => serde_json::from_str::<serde_json::Value>(&content).map(Value::from).unwrap_or(Value::Null),
         Err(_) => Value::Null,
     }
 }

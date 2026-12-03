@@ -152,16 +152,6 @@ pub unsafe fn coerce_value_to_mut<T>(v: &T) -> &mut T {
 
 // ── JSON ────────────────────────────────────────────────────────────────────
 
-pub fn json_parse(v: &Value) -> Value {
-    match v {
-        Value::Str(s) => match serde_json::from_str::<serde_json::Value>(s) {
-            Ok(j)  => Value::from(j),
-            Err(_) => Value::Null,
-        },
-        _ => Value::Null,
-    }
-}
-
 /// Wraps every JSON object number VALUE in quotes, replicating CCXT's
 /// `onJsonResponse` transform `responseBody.replace(/":([+.0-9eE-]+)([,}])/g, '":"$1"$2')`
 /// used when `quoteJsonNumbers` is on (the default). This preserves big
@@ -214,14 +204,6 @@ impl JsonOperand for &Option<crate::value::List> { fn into_json(self) -> serde_j
 
 pub fn json_stringify(v: impl JsonOperand) -> Value {
     Value::Str(serde_json::to_string(&v.into_json()).unwrap_or_default().into())
-}
-
-// ── misc ────────────────────────────────────────────────────────────────────
-
-/// Async equivalent of Promise.all — awaits all futures and collects results.
-/// Currently a stub: takes the already-awaited `Value::Arr` and answers its list (empty for a non-list).
-pub async fn promise_all(v: &Value) -> crate::value::List {
-    if let Value::Arr(a) = v { Arc::clone(a) } else { Arc::default() }
 }
 
 // ── variadic / array helpers ─────────────────────────────────────────────────

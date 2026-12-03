@@ -888,7 +888,7 @@ let containerOpApiFns: Set<string> | undefined;
 const CONTAINER_OP_ENDPOINT = /^self\.(?:[a-z0-9]+_)*(?:public|private)_(?:[a-z0-9]+_)*(?:get|post|put|delete|patch)_\w+\(&\[[^\]]*\]\)\.await$/;
 function containerOpIsEndpoint (raw: string): boolean { if (CONTAINER_OP_ENDPOINT.test (raw)) return true; const m = /^self\.([a-z0-9_]+)\(&\[[^\]]*\]\)\.await$/.exec (raw); return m !== null && containerOpApiFns?.has (m[1]) === true; }
 // Sources that yield a plain JSON tree or a plain container.
-const CONTAINER_OP_JSON_SOURCE = /^(?:crate::value::)?(?:get_value|get_value_k)\(|^[A-Za-z_]\w*\.get\([A-Za-z_]\w*\.as_(?:str|deref)\(\)\.unwrap_or\(""\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$|^self\.(?:safe_\w+|parse_\w+|fetch\w*|to_array|array_concat|extend|omit|(?:public|private)_\w+|(?:[a-z0-9]+_)+(?:public|private)_(?:[a-z0-9]+_)*(?:get|post|put|delete|patch)_\w+)\(|^get_arg\(|^split\(|^json_parse\(|^Value::(?:Map|List|Array|Arr|Str|from)\(|^Value::Null$/;
+const CONTAINER_OP_JSON_SOURCE = /^(?:crate::value::)?(?:get_value|get_value_k)\(|^[A-Za-z_]\w*\.get\([A-Za-z_]\w*\.as_(?:str|deref)\(\)\.unwrap_or\(""\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$|^self\.(?:safe_\w+|parse_\w+|fetch\w*|to_array|array_concat|extend|omit|(?:public|private)_\w+|(?:[a-z0-9]+_)+(?:public|private)_(?:[a-z0-9]+_)*(?:get|post|put|delete|patch)_\w+)\(|^get_arg\(|^split\(|^json_parse\(|^(?:crate::)?serde_json::from_str|^Value::(?:Map|List|Array|Arr|Str|from)\(|^Value::Null$/;
 // Reads that cannot change the stored container shape.
 const CONTAINER_OP_READS = new Set([ 'clone', 'len', 'is_empty', 'as_map', 'as_array', 'as_str', 'as_i64', 'as_f64', 'as_bool', 'is_truthy', 'is_null', 'to_string', 'to_json' ]);
 // `&mut x` sinks that keep the shape (dict insert / list push / dict delete).
@@ -7267,31 +7267,6 @@ function typeWsOhlcvReturns(content: string): string {
     }
     return out + content.slice(last);
 }
-/** `promise_all` answers a `List`: drop the re-wrap of its result, copy it into a `Vec` local, box it for a `Value` slot. */
-function typedPromiseAllResults(content: string): string {
-    if (!content.includes('promise_all(')) return content;
-    const call = /(?<![\w.:])promise_all\(/g;
-    let out = '', last = 0, m: RegExpExecArray | null;
-    while ((m = call.exec(content))) {
-        let i = m.index + m[0].length, depth = 1;
-        while (i < content.length && depth > 0) {
-            const ch = content[i];
-            if (ch === '"') { i++; while (i < content.length && content[i] !== '"') i += content[i] === '\\' ? 2 : 1; } else if (ch === '(') depth++; else if (ch === ')') depth--;
-            i++;
-        }
-        if (!content.startsWith('.await', i)) continue;
-        const end = i + '.await'.length, expr = content.slice(m.index, end), rest = content.slice(end);
-        const line = content.slice(content.lastIndexOf('\n', m.index) + 1, m.index);
-        let rep: string, skip = 0;
-        if (rest.startsWith('.into_list()')) { rep = expr; skip = '.into_list()'.length; }
-        else if (rest.startsWith('.as_array().cloned().unwrap_or_default()')) { rep = expr + '.to_vec()'; skip = '.as_array().cloned().unwrap_or_default()'.length; }
-        else if (/^\s*;/.test(rest) && /^\s*$/.test(line)) { rep = expr; } else { rep = 'Value::Arr(' + expr + ')'; }
-        out += content.slice(last, m.index) + rep;
-        last = end + skip;
-        call.lastIndex = last;
-    }
-    return out + content.slice(last);
-}
 // `if (matches!(&x, Value::Arr(_))) { y = x.into_list();` binds the list in the guard (same Arc moved).
 function rustTypedListReads(content: string): string {
     // also the guard with a comment between, a `[]`-defaulted reader handed straight to a list local, an optional list or that reader, and the list twin of a literal-`false` filter
@@ -8148,7 +8123,6 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     typedWsParseProducers,
     rustTypedLiteralParsers,
     typeWsOhlcvReturns,
-    typedPromiseAllResults,
     rustTypedListReads,
     rustTypedDictProducers,
     typeBaseDeclaredReturns,
@@ -12885,7 +12859,7 @@ impl std::ops::DerefMut for ${coreName} {
             content = content.replace( /\bexchange\.set_markets\(/g, 'crate::live_dispatch::dispatch_set_markets(&mut exchange, ', );
             // Static-WS-test parsedResponse case: `Promise.all([watch, inject])`. The transpiler leaves `callExchangeMethodDynamically(...)` (the watch) un-awaited inside the vec (→ future-in...
             content = content.replace(
-                /let mut promises: Value = Value::(?:List|from)\(vec!\[callExchangeMethodDynamically\(&mut exchange, (.+?)\), (self\.inject_ws_messages\(.+?\))\.await\]\);/,
+                /let mut promises: (?:Value = Value::(?:List|from)\(|Vec<Value> = )vec!\[callExchangeMethodDynamically\(&mut exchange, (.+?)\), (self\.inject_ws_messages\(.+?\))\.await\]\)?;/,
                 'preloadWsMessages(exchange.clone(), url.clone(), messages.clone()); '
                 + 'let mut __w = callExchangeMethodDynamically(&mut exchange, $1).await; '
                 + 'let mut __g = 0; '
@@ -12893,13 +12867,15 @@ impl std::ops::DerefMut for ${coreName} {
                 + 'if matches!(&method, Value::Str(__m) if __m.starts_with("unWatch")) { drainWsMessages(&mut exchange, url.clone()).await; } else { '
                 + 'while is_true(&wsHasQueuedMessages(exchange.clone(), url.clone())) && __g < 500 { '
                 + '__w = callExchangeMethodDynamically(&mut exchange, $1).await; __g += 1; } } '
-                + 'let mut promises: Value = Value::from(vec![__w, Value::Bool(true)]);',
+                + 'let mut promises: Vec<Value> = vec![__w, Value::Bool(true)];',
             );
             // Static-WS-test parsedResponses (sequence) case: inject + watch-loop are both `&mut self` and can't join. Pre-load the mock queue, then run the sequence watcher which drains one ...
             content = content.replace(
-                /let mut promises: Value = Value::(?:List|from)\(vec!\[self\.inject_ws_messages\(.+?\)\.await, (self\.watch_and_assert_sequence\(.+?\))\.await\]\);/,
-                'preloadWsMessages(exchange.clone(), url.clone(), messages.clone()); let mut promises: Value = Value::from(vec![Value::Bool(true), $1.await]);',
+                /let mut promises: (?:Value = Value::(?:List|from)\(|Vec<Value> = )vec!\[self\.inject_ws_messages\(.+?\)\.await, (self\.watch_and_assert_sequence\(.+?\))\.await\]\)?;/,
+                'preloadWsMessages(exchange.clone(), url.clone(), messages.clone()); let mut promises: Vec<Value> = vec![Value::Bool(true), $1.await];',
             );
+            // Re-promote any sync catch_unwind block that gained `.await` from appendAwaitToAsyncCalls or static-WS rewrites above.
+            content = this.upgradeSyncCatchUnwindWithAwait(content);
             // `extend_exchange_options` takes `&mut self` — hoist any arg that also reads the receiver out of the call.
             content = this.hoistExtendExchangeOptionsArg(content);
             // Go's `testExchange{Request,Response}Statically` wraps each per-case call in a try/catch that records the failure and keeps going. `stripCatchBlocks` removed it — re-wrap the `te...
