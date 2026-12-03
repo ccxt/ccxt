@@ -56,42 +56,6 @@ impl Default for Value {
 }
 
 impl Value {
-    /// Mirrors TS `Precise.reduce()`: when this Value is a
-    /// `Precise::new(...)` Map (carries the `__precise` marker), strip
-    /// trailing zeros from `integer` and bump `decimals` down to match.
-    /// Used by phemex's `to_en` after it shifts `decimals` by the
-    /// market's `valueScale`: subtracts decimals, then reduce balances
-    /// the integer side so the final `stringify_param` renders the
-    /// scaled integer correctly (`0.1` × 10^8 → `10000000`).
-    pub fn reduce(&mut self) {
-        let m = match self { Value::Dict(m) if m.contains_key("__precise") => Arc::make_mut(m), _ => return };
-        let mut decimals: i64 = match m.get("decimals") {
-            Some(Value::Int(n)) => *n,
-            _ => return,
-        };
-        let mut integer: String = match m.get("integer") {
-            Some(Value::Str(s)) => s.to_string(),
-            _ => return,
-        };
-        // Negative decimals → pad zeros onto the integer.
-        if decimals < 0 {
-            // careful: a leading '-' (negative number) stays at the front.
-            let (sign, digits) = if let Some(rest) = integer.strip_prefix('-') {
-                ("-", rest.to_string())
-            } else { ("", integer.clone()) };
-            let padded = format!("{digits}{:0<width$}", "", width = (-decimals) as usize);
-            integer = format!("{sign}{padded}");
-            decimals = 0;
-        }
-        // Trim trailing zeros while there are decimal places to consume.
-        while decimals > 0 && integer.ends_with('0') && integer.len() > 1 {
-            integer.pop();
-            decimals -= 1;
-        }
-        m.insert("integer".to_string(),  Value::Str(Cow::Owned(integer)));
-        m.insert("decimals".to_string(), Value::Int(decimals));
-    }
-
     /// `append(item)` on an Array — pushes the item. Mirrors TS
     /// `array.push` shape (single arg, no return).
     ///
@@ -266,10 +230,6 @@ impl Value {
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         crate::pro::ws_client::value_resolve(self, value.into(), hash.into())
     }
-    /// `client.resolve_ohlcv(tick, messageHash)`: the typed OHLCV resolve, routed like `resolve`.
-    pub fn resolve_ohlcv<'k>(&self, tick: crate::pro::cache::OhlcvTick, hash: impl Into<Option<&'k str>>) {
-        crate::pro::ws_client::value_resolve_ohlcv(self, tick, hash.into())
-    }
     /// `client.future(messageHash)` — TS's atomic check-and-insert: opens a
     /// single-flight for the hash (or joins the open one) and hands back a
     /// handle. Registering is the whole point — it is what makes a concurrent
@@ -387,44 +347,6 @@ impl Value {
         }
     }
 
-    /// `exchange.setMarkets(markets)` on a snapshot `Value` — used by the
-    /// prediction test harness to seed event-derived markets. Delegates the
-    /// indexing to the transpiled `Exchange::set_markets`, then writes the
-    /// computed `markets`/`markets_by_id`/`symbols` back onto the `Value`
-    /// handle so later `get_value(exchange, "markets")` reads see them.
-    pub fn set_markets(&mut self, markets: Value) -> Value {
-        #[cfg(feature = "engine")]
-        {
-            // If this snapshot is backed by a live Core (`__live_id`), route to
-            // it so the Core's own `set_markets` runs — for a prediction venue
-            // that's `PredictionExchange::set_markets` (outcome→symbol aliasing +
-            // populateOutcomes), populating the outcome caches on the very
-            // instance the method dispatch uses. Without this, the prediction
-            // static request tests seed markets onto a throwaway snapshot and the
-            // live Core resolves every outcome by (re)fetching events.
-            if let Value::Dict(m) = &*self {
-                if let Some(Value::Str(id)) = m.get("__live_id") {
-                    if let Some(cb) = live_set_markets_get() {
-                        return cb(&id.clone(), markets);
-                    }
-                }
-            }
-            let mut ex = crate::exchange::BaseCore::new(self.snapshot_as_exchange());
-            let result = ex.set_markets(markets, &[]);
-            if let Value::Dict(m) = self {
-                let map = Arc::make_mut(m);
-                map.insert("markets".to_string(), Value::from(&ex.markets));
-                map.insert("markets_by_id".to_string(), Value::from(&ex.markets_by_id));
-                map.insert("symbols".to_string(), Value::Arr(ex.symbols.clone()));
-            }
-            return result;
-        }
-        #[cfg(not(feature = "engine"))]
-        {
-            let _ = markets;
-            Value::Null
-        }
-    }
     /// `side.storeArray(delta)` — insert/update/delete by price (or
     /// by id for the indexed variant). Defined here (rather than next
     /// to `store`) so that derived exchange code which calls
@@ -684,10 +606,6 @@ static LIVE_SET_MARKETS: std::sync::OnceLock<LiveSetMarketsFn> = std::sync::Once
 
 pub fn set_live_set_markets(f: LiveSetMarketsFn) {
     let _ = LIVE_SET_MARKETS.set(f);
-}
-
-fn live_set_markets_get() -> Option<LiveSetMarketsFn> {
-    LIVE_SET_MARKETS.get().copied()
 }
 
 /// The shared map a dict-typed local holds; a non-dict value reads like an empty map.
@@ -2342,6 +2260,10 @@ fn side_store_array(side: &Value, delta: Value) {
     });
 }
 
+pub(crate) fn try_side_store_array(side: &Value, delta: Value) {
+    if side_kind(side).is_some() { side_store_array(side, delta); }
+}
+
 fn side_limit(side: &Value) {
     let m = match side { Value::Dict(d) => d.as_ref(), _ => return };
     let depth = side_depth(m);
@@ -2422,24 +2344,6 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
     }
 }
 
-pub(crate) fn book_update(book: &mut Value, snapshot: Value) {
-    if book_kind(book).is_none() { return; }
-    // Skip stale updates.
-    let new_nonce = match get_value_boxed(&snapshot, &Value::Str("nonce".into())) {
-        Value::Int(n) => Some(n), _ => None,
-    };
-    let cur_nonce = match book {
-        Value::Dict(d) => match book_id_of(d).map(|id| book_meta_get(id, "nonce")) {
-            Some(Value::Int(n)) => Some(n), _ => None,
-        },
-        _ => None,
-    };
-    if let (Some(n), Some(cur)) = (new_nonce, cur_nonce) {
-        if n <= cur { return; }
-    }
-    book_reset(book, snapshot);
-}
-
 pub(crate) fn book_store_array_side(book: &mut Value, side_key: &str, delta: Value) {
     if let Value::Dict(arc) = book {
         let m = Arc::make_mut(arc);
@@ -2494,13 +2398,6 @@ impl Value {
         self.clone()
     }
 
-    /// `book.update(snapshot)` — same as reset but only when the
-    /// supplied nonce moves forward.
-    pub fn update(&mut self, snapshot: Value) -> Value {
-        book_update(self, snapshot);
-        self.clone()
-    }
-
     /// `side.store(price, size)` — convenience that builds a 2-element
     /// delta. Routed through the side's `store_array`. Only useful on a
     /// side marker (returned by `book['bids']`), not the book itself.
@@ -2511,13 +2408,6 @@ impl Value {
         }
     }
 
-    /// Book-level side mutators for transpiled `store_array` rewrites.
-    pub fn store_array_to_bids(&mut self, delta: Value) {
-        book_store_array_side(self, "bids", delta);
-    }
-    pub fn store_array_to_asks(&mut self, delta: Value) {
-        book_store_array_side(self, "asks", delta);
-    }
 }
 
 #[cfg(test)]

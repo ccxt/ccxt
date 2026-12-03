@@ -193,7 +193,7 @@ impl Side {
     /// `side.store(price, size)`.
     pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) { self.0.store(price, size) }
     /// `side.storeArray(delta)`.
-    pub fn store_array(&mut self, delta: Value) { self.0.store_array(delta) }
+    pub fn store_array(&mut self, delta: Value) { crate::value::try_side_store_array(&self.0, delta) }
     /// `side.length`: the level count (`Int(0)` for no side).
     pub fn length(&self) -> Value {
         Value::Int(self.0.len() as i64)

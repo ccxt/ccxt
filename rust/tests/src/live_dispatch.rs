@@ -654,6 +654,19 @@ pub fn live_set_markets(id: &str, markets: Value) -> Value {
     }
 }
 
+/// Sync counterpart of `dispatch` for `exchange.setMarkets(markets)` in the
+/// offline test harness (routes directly to the cached live Core).
+pub fn dispatch_set_markets(ex: &mut Value, markets: Value) -> Value {
+    let id = match ex {
+        Value::Dict(m) => match m.get("__live_id").or_else(|| m.get("id")) {
+            Some(Value::Str(s)) => s.to_string(),
+            _ => return Value::Null,
+        },
+        _ => return Value::Null,
+    };
+    live_set_markets(&id, markets)
+}
+
 /// Wire the heavy-field resolver into the ccxt crate. Call once from
 /// `main` before any live dispatch.
 pub fn init_live_lookup() {

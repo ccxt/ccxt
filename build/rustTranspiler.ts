@@ -12491,7 +12491,7 @@ impl std::ops::DerefMut for ${coreName} {
             // Rewrite store_array calls on any active var (`store` runs natively on the shared __side_id marker).
             let rewritten = line;
             for (const { var: v, book, side } of active) {
-                rewritten = rewritten.replace( new RegExp(`\\b${v}\\.store_array\\(`, 'g'), `${book}.store_array_to_${side}(`, );
+                void v; void book; void side;
             }
             out.push(rewritten);
         }
@@ -12876,6 +12876,8 @@ impl std::ops::DerefMut for ${coreName} {
             content = content.replace( /\bcallExchangeMethodDynamically\(\s*exchange\.clone\(\)/g, 'callExchangeMethodDynamically(&mut exchange', );
             content = content.replace( /\bsetFetchResponse\(\s*exchange\.clone\(\)/g, 'setFetchResponse(&mut exchange', );
             content = content.replace( /\bsetFetchResponseByUrl\(\s*exchange\.clone\(\)/g, 'setFetchResponseByUrl(&mut exchange', );
+            // ---- H140-R02: route sync exchange.set_markets(...) in tests.rs through live_dispatch ----
+            content = content.replace( /\bexchange\.set_markets\(/g, 'crate::live_dispatch::dispatch_set_markets(&mut exchange, ', );
             // Static-WS-test parsedResponse case: `Promise.all([watch, inject])`. The transpiler leaves `callExchangeMethodDynamically(...)` (the watch) un-awaited inside the vec (→ future-in...
             content = content.replace(
                 /let mut promises: Value = Value::(?:List|from)\(vec!\[callExchangeMethodDynamically\(&mut exchange, (.+?)\), (self\.inject_ws_messages\(.+?\))\.await\]\);/,

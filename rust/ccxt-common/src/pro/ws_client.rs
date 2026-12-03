@@ -1195,7 +1195,9 @@ impl ClientHandle {
 
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
-    pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) { value_resolve_ohlcv(&self.value, tick, hash.into()) }
+    pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) {
+        if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_ohlcv(h, tick); } }
+    }
     pub fn resolve_list<'k>(&self, list: List, hash: impl Into<Option<&'k str>>) {
         if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
     }
@@ -1485,15 +1487,6 @@ fn handle_get(map: &Value, key: Option<&str>) -> Value {
     match key {
         Some(k) => map.at(k).to_owned(),
         None => Value::Null,
-    }
-}
-
-/// `client.resolve_ohlcv(tick, messageHash)` routed by URL (no-op without a url or hash).
-pub fn value_resolve_ohlcv(client: &Value, tick: OhlcvTick, hash: Option<&str>) {
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
-        if let Some(c) = get_client(&url) {
-            c.resolve_ohlcv(hash, tick);
-        }
     }
 }
 
@@ -1873,9 +1866,9 @@ mod tests {
         mock_setup(url);
         let client = get_client(url).expect("mock client");
         let h = vec!["ohlcv::x".to_string(), "ohlcv::y".to_string()];
-        client_value(url).resolve_ohlcv(ohlcv_tick("Y"), "ohlcv::y");
-        client_value(url).resolve_ohlcv(ohlcv_tick("Z"), None::<&str>);
-        Value::Null.resolve_ohlcv(ohlcv_tick("N"), "ohlcv::x");
+        ClientHandle::from_value(&client_value(url)).resolve_ohlcv(ohlcv_tick("Y"), "ohlcv::y");
+        ClientHandle::from_value(&client_value(url)).resolve_ohlcv(ohlcv_tick("Z"), None::<&str>);
+        ClientHandle::from_value(&Value::Null).resolve_ohlcv(ohlcv_tick("N"), "ohlcv::x");
         client.note_futures(&h);
         let t = client.take_settled_as::<OhlcvTick>(&h).expect("late").expect("value");
         assert_eq!(t.symbol.as_deref(), Some("Y"));
