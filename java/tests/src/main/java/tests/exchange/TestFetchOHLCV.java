@@ -118,12 +118,17 @@ public class TestFetchOHLCV extends BaseTest {
             {
                 if (i > 0)
                 {
-                    Object previousBarTs = TestHelpers.GetValue(TestHelpers.GetValue(ohlcvs, (((long) i) - 1L)), 0);
-                    Object diffBetweenCurrentAndPrevious = TestHelpers.subtract(barTs, previousBarTs);
-                    Assert(TestHelpers.isGreaterThan(diffBetweenCurrentAndPrevious, 0), ((((("Difference between current bar timestamp (" + String.valueOf(barTs)) + ") and previous bar timestamp (") + String.valueOf(previousBarTs)) + ") should be positive") + logText));
-                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                    Object isRoundNumber = exchange.isRoundNumber(TestHelpers.divide(diffBetweenCurrentAndPrevious, durationMs));
-                    Assert(isRoundNumber, ((((((("Difference between current bar timestamp (" + String.valueOf(barTs)) + ") and previous bar timestamp (") + String.valueOf(previousBarTs)) + ") is not multiplier of duration (") + String.valueOf(durationMs)) + ")") + logText));
+                    Object barTsInt = exchange.safeInteger(ohlcv, 0);
+                    Object previousBarTs = exchange.safeInteger(TestHelpers.GetValue(ohlcvs, (((long) i) - 1L)), 0);
+                    Assert((!java.util.Objects.equals(barTsInt, null)) && (!java.util.Objects.equals(previousBarTs, null)), ("Bar timestamp should be defined" + logText));
+                    if ((!java.util.Objects.equals(barTsInt, null)) && (!java.util.Objects.equals(previousBarTs, null)))
+                    {
+                        Object diffBetweenCurrentAndPrevious = TestHelpers.subtract(barTsInt, previousBarTs);
+                        Assert(TestHelpers.isGreaterThan(diffBetweenCurrentAndPrevious, 0), ((((("Difference between current bar timestamp (" + String.valueOf(barTsInt)) + ") and previous bar timestamp (") + String.valueOf(previousBarTs)) + ") should be positive") + logText));
+                        // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                        Object isRoundNumber = exchange.isRoundNumber(TestHelpers.divide(diffBetweenCurrentAndPrevious, durationMs));
+                        Assert(isRoundNumber, ((((((("Difference between current bar timestamp (" + String.valueOf(barTsInt)) + ") and previous bar timestamp (") + String.valueOf(previousBarTs)) + ") is not multiplier of duration (") + String.valueOf(durationMs)) + ")") + logText));
+                    }
                 }
             }
         }
