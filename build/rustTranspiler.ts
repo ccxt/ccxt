@@ -8060,15 +8060,20 @@ function lendContainerArgs(content: string): string {
         const name = am[1] ?? am[2] ?? am[3];
         if (name === 'self' || name === 'Value') continue;
         const t = rustContainerLocalType(code, fnStarts[fi], open, close, name);
+        const tail = content.slice(callClose + 1, callClose + 1 + 24);
+        if (m[1] === 'is_dictionary') {
+            if (!tail.startsWith('.as_bool() == Some(true)')) continue;
+            const prior = [...code.slice(open, pos).matchAll(new RegExp(`\\blet (?:mut )?${name}\\s*:\\s*([^=;]+)`, 'g'))];
+            const isValue = t === 'Value' || (prior.length > 0 && prior[prior.length - 1][1].trim() === 'Value');
+            if (!isValue) continue;
+            edits.push([pos, callClose + 1 + '.as_bool() == Some(true)'.length, `matches!(&${name}, Value::Dict(_))`]);
+            continue;
+        }
         if (t === undefined || !RUST_CONTAINER_LOCAL_TYPES.has(t)) continue;
         if (am[2] !== undefined && t !== 'crate::value::List') continue;
         if (am[3] !== undefined && t !== 'Option<crate::value::List>') continue;
-        const tail = content.slice(callClose + 1, callClose + 1 + 24);
         const typedContainer = /^(?:crate::value::(?:List|Dict)|Vec<\w+>|indexmap::IndexMap<String, Value>)$/.test(t);
-        if (m[1] === 'is_dictionary') {
-            if (t !== 'Value' || !tail.startsWith('.as_bool() == Some(true)')) continue;
-            edits.push([pos, callClose + 1 + '.as_bool() == Some(true)'.length, `${name}.is_map()`]);
-        } else if (m[1] === 'is_empty' && typedContainer && tail.startsWith('.as_bool() == Some(true)')) {
+        if (m[1] === 'is_empty' && typedContainer && tail.startsWith('.as_bool() == Some(true)')) {
             edits.push([pos, callClose + 1 + '.as_bool() == Some(true)'.length, `${name}.is_empty()`]);
         } else if (arg !== '&' + name && arg !== name) { edits.push([argOpen + argStart, callClose, (split < 0 ? '' : ' ') + '&' + name]); }
     }
@@ -11022,14 +11027,6 @@ export class RustTranspilerBuilder {
                 Err(p) => std::panic::resume_unwind(p),
             }
         })
-    }
-
-    /// \`isDictionary(value)\` — hand-provided base method. The ast-transpiler
-    /// drops \`Exchange.ts\`'s \`typeof value === 'object'\` body, so supply it here
-    /// as a trait default reachable by every Core (used across the base +
-    /// derived exchanges).
-    fn is_dictionary(&self, value: crate::Value) -> crate::Value {
-        crate::Value::Bool(value.is_map())
     }
 
 `;
