@@ -67,7 +67,7 @@ fn test_value_basics() -> Result<(), String> {
     let f = Value::float(1.5);
     let b = Value::bool(true);
     let n = Value::Null;
-    assert_true!(s.is_str()    && s.as_str()  == Some("hi"), "Value::Str");
+    assert_true!(matches!(s, Value::Str(_)) && s.as_str()  == Some("hi"), "Value::Str");
     assert_true!(matches!(i, Value::Int(_)) && i.as_i64() == Some(42), "Value::Int");
     assert_true!(matches!(f, Value::Float(_)) && f.as_f64() == Some(1.5), "Value::Float");
     assert_true!(matches!(b, Value::Bool(_)) && b.as_bool() == Some(true), "Value::Bool");

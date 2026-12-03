@@ -172,7 +172,7 @@ function rustBorrowArgs (m: string, open: number, close: number): Array<[number,
     return out;
 }
 // `&self` methods of the `Value` client/message box (value.rs) a borrowed handler param may call.
-const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'on_pong', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'is_map', 'is_str', 'is_dictionary', 'len', 'is_empty', 'to_json' ]);
+const RUST_BORROW_VALUE_METHODS = new Set([ 'clone', 'resolve', 'reject', 'future', 'reusable_future', 'send', 'url', 'on_pong', 'as_map', 'as_array', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'is_null', 'is_map', 'is_dictionary', 'len', 'is_empty', 'to_json' ]);
 // WS handler `client` / `message` params: a sync `pub fn` param `mut client|message: Value` becomes `&Value` when every definition of that (name, index) in the pro crate qualifies...
 function rustBorrowCallNames (t: string): Set<string> { const out = new Set<string>(); for (const x of rustBorrowMask(t).matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)) out.add(x[1]); return out; }
 function rustBorrowWsHandlerParams (files: Map<string, string>, outside: string | Set<string>): Map<string, string> {
@@ -890,7 +890,7 @@ function containerOpIsEndpoint (raw: string): boolean { if (CONTAINER_OP_ENDPOIN
 // Sources that yield a plain JSON tree or a plain container.
 const CONTAINER_OP_JSON_SOURCE = /^(?:crate::value::)?(?:get_value|get_value_k)\(|^[A-Za-z_]\w*\.get\([A-Za-z_]\w*\.as_(?:str|deref)\(\)\.unwrap_or\(""\)\)\.cloned\(\)\.unwrap_or\(Value::Null\)$|^self\.(?:safe_\w+|parse_\w+|fetch\w*|to_array|array_concat|extend|omit|(?:public|private)_\w+|(?:[a-z0-9]+_)+(?:public|private)_(?:[a-z0-9]+_)*(?:get|post|put|delete|patch)_\w+)\(|^get_arg\(|^split\(|^json_parse\(|^Value::(?:Map|List|Array|Arr|Str|from)\(|^Value::Null$/;
 // Reads that cannot change the stored container shape.
-const CONTAINER_OP_READS = new Set([ 'clone', 'len', 'is_empty', 'as_map', 'as_array', 'as_str', 'as_i64', 'as_f64', 'as_bool', 'is_truthy', 'is_null', 'is_str', 'is_map', 'to_string', 'to_json' ]);
+const CONTAINER_OP_READS = new Set([ 'clone', 'len', 'is_empty', 'as_map', 'as_array', 'as_str', 'as_i64', 'as_f64', 'as_bool', 'is_truthy', 'is_null', 'is_map', 'to_string', 'to_json' ]);
 // `&mut x` sinks that keep the shape (dict insert / list push / dict delete).
 const CONTAINER_OP_SHAPE_WRITES = /(?:(?<![A-Za-z0-9_:.])(?:add_element_to_object|set_value|append_to_array|remove)\(|(?:^|[^A-Za-z0-9_:.])if let (?:Value::(?:Dict|Arr)\(__[a-z]+\)|\(Value::(?:Dict|Arr)\(__[a-z]+\), ?(?:&mut )?[a-z_][A-Za-z0-9_]*\)) = )$/;
 // Blank out string literals and comments, preserving every offset.
