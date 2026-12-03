@@ -9844,7 +9844,7 @@ function overwriteFileAndFolder (path: string, content: string) {
         // runs after the spacing pass: its line-local lexer misreads a `}(args) + x` continuation
         content = alignGoTrailingComments (goGofmtBinarySpacing (content));
     }
-    content = path.endsWith ('.go') ? goTypedRecvLocals (content) : content;  // after every pass keyed on `x := rN.Value`
+    content = path.endsWith ('.go') ? goLateBoolPtrDefaultArgs (goTypedRecvLocals (content)) : content;  // after every pass keyed on `x := rN.Value`
     content = path.endsWith ('.go') ? goInt64RetypeArith (goTypedIsEqualNative (content)) : content;  // re-run after goTypedRecvLocals types `*int64` receives (e.g. loadTimeDifference)
     content = path.endsWith ('.go') ? goTypedNilFoldLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointNilLocals (content) : content;
@@ -10254,6 +10254,80 @@ function goTypedRecvLocalsCheck (ok: SelfTestOk): void {
     ok (out.includes ('\tvar u bool = r.Value\n'), 'tabled bool receive: ' + out);
     ok (out.includes ('\tv := r1.Value\n'), 'untabled receive kept: ' + out);
     ok (out.includes ('\tvar h []any = r2.Value\n'), 'tabled list receive: ' + out);
+}
+
+const GO_BOOL_PTR_DEFAULT_CALL_RE = /(\b(?:this(?:\.\w+)?|exchange)\.(?:HandleOptionBoolAndParams2?Nullable|HandleParamBool2?|HandleTriggerOptionAndParams)\([^\n]*,\s*)([A-Za-z_]\w*)(\)(?=\s*(?:\/\/[^\n]*)?(?:\n|$)))/g;
+
+// Promote `var x any = true|false` written only by chan3 `bool` receives to `bool`, then take `&x` on `bool` locals passed into `*bool` default slots.
+function goLateBoolPtrDefaultArgs (content: string): string {
+    if (!/\b(?:HandleOptionBoolAndParams2?Nullable|HandleParamBool2?|HandleTriggerOptionAndParams)\(/.test (content)) { return content; }
+    const table = goChan3Table ();
+    return content.split (/(?=\nfunc )/).map ((fn) => {
+        if (!/\b(?:HandleOptionBoolAndParams2?Nullable|HandleParamBool2?|HandleTriggerOptionAndParams)\(/.test (fn)) { return fn; }
+        const masked = goMaskGoCode (fn);
+        const funcStart = masked.indexOf ('func ');
+        if (funcStart < 0) { return fn; }
+        const headerEnd = masked.indexOf ('\n', funcStart);
+        if (headerEnd < 0) { return fn; }
+        const header = masked.slice (funcStart, headerEnd);
+        const body = masked.slice (headerEnd + 1);
+        const recvM = /^func \(this \*(\w+)\) /.exec (header);
+        const recv = recvM ? recvM[1] : undefined;
+        let updated = fn;
+        const anyBoolDeclRe = /^([ \t]*)var ([A-Za-z_]\w*) any = (true|false)(?=\n|$)/gm;
+        for (let m = anyBoolDeclRe.exec (body); m !== null; m = anyBoolDeclRe.exec (body)) {
+            const name = m[2];
+            if (new RegExp ('[(,]\\s*' + name + ' [\\w*.\\[\\]]+\\s*[,)]').test (header)) { continue; }
+            const decls = body.match (new RegExp ('\\bvar ' + name + ' [\\w*.\\[\\]]+(?= =|\\n)', 'g')) || [];
+            if (decls.length !== 1) { continue; }
+            if (new RegExp ('(?<![.\\w])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' |&' + name + '\\b').test (body)) { continue; }
+            const assignRe = new RegExp ('(?<![.\\w])' + name + ' = ([^\\n]+)', 'g');
+            let allWritesBool = true;
+            for (let am = assignRe.exec (body); am !== null; am = assignRe.exec (body)) {
+                const rhs = am[1].trim ();
+                if ((rhs === 'true') || (rhs === 'false')) { continue; }
+                const rv = /^(r\d*)\.Value$/.exec (rhs);
+                if (rv === null) { allWritesBool = false; break; }
+                const r = rv[1];
+                const binds = body.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+                const rWrites = body.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+                if ((binds.length !== 1) || (rWrites.length !== 1)) { allWritesBool = false; break; }
+                const asyncM = /:= <-this\.(?:\w+\.)?(\w+)Async\(/.exec (binds[0]);
+                const raw = asyncM ? goChan3LookupRaw (table, recv, asyncM[1]) : undefined;
+                if (raw !== 'bool') { allWritesBool = false; break; }
+            }
+            if (!allWritesBool) { continue; }
+            const stripped = body
+                .replace (new RegExp ('\\bvar ' + name + ' any = (?:true|false)\\b', 'g'), '')
+                .replace (new RegExp ('(?<![.\\w])' + name + ' = [^\\n]+', 'g'), '')
+                .replace (new RegExp ('(?<![.\\w])_ = ' + name + '\\b', 'g'), '')
+                .replace (new RegExp ('(\\b(?:this(?:\\.\\w+)?|exchange)\\.(?:HandleOptionBoolAndParams2?Nullable|HandleParamBool2?|HandleTriggerOptionAndParams)\\([^\\n]*,\\s*)' + name + '(\\))', 'g'), '$1$2');
+            if (new RegExp ('(?<![.\\w])' + name + '(?![.\\w])').test (stripped)) { continue; }
+            updated = updated.replace (new RegExp ('(^|[\\n])([ \\t]*)var ' + name + ' any = (true|false)(?=\\n|$)'), '$1$2var ' + name + ' bool = $3');
+        }
+        const masked2 = goMaskGoCode (updated);
+        const funcStart2 = masked2.indexOf ('func ');
+        const headerEnd2 = masked2.indexOf ('\n', funcStart2);
+        const header2 = masked2.slice (funcStart2, headerEnd2);
+        const body2 = masked2.slice (headerEnd2 + 1);
+        const isBoolIdent = (name: string): boolean => {
+            const decls = body2.match (new RegExp ('\\bvar ' + name + ' ([\\w*.\\[\\]]+)(?= =|\\n)', 'g')) || [];
+            const param = header2.match (new RegExp ('[(,]\\s*' + name + ' ([\\w*.\\[\\]]+)\\s*[,)]'));
+            if ((decls.length + (param ? 1 : 0)) !== 1) { return false; }
+            const type = param ? param[1] : decls[0].replace (/^var \w+ /, '');
+            if (type !== 'bool') { return false; }
+            return !new RegExp ('(?<![.\\w])' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + name + '\\s*(?:,\\s*\\w+\\s*)*:=|\\bfunc\\b[^{\\n]*[(,]\\s*' + name + ' ').test (body2);
+        };
+        return updated.replace (GO_BOOL_PTR_DEFAULT_CALL_RE, (full, prefix: string, arg: string, tail: string) => isBoolIdent (arg) ? `${prefix}&${arg}${tail}` : full);
+    }).join ('');
+}
+
+function goLateBoolPtrDefaultArgsCheck (ok: SelfTestOk): void {
+    const src = 'package ccxt\n\nfunc (this *Kucoin) f(params map[string]any) any {\n\tvar uta any = false\n\tif true {\n\t\tr := <-this.IsUTAEnabledAsync()\n\t\tif r.Err != nil {\n\t\t\tpanic(r.Err)\n\t\t}\n\t\tuta = r.Value\n\t}\n\tu, p := this.HandleOptionBoolAndParamsNullable(params, "fetchCurrencies", "uta", uta)\n\treturn []any{u, p}\n}\n\nfunc (this *Kucoin) g(params map[string]any) any {\n\tr := <-this.IsUTAEnabledAsync()\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n\tvar uta bool = r.Value\n\tu, p := this.HandleOptionBoolAndParamsNullable(params, "fetchAccounts", "uta", uta)\n\treturn []any{u, p}\n}\n';
+    const out = goLateBoolPtrDefaultArgs (src);
+    ok (out.includes ('\tvar uta bool = false\n'), 'any bool join promoted: ' + out);
+    ok (out.includes ('HandleOptionBoolAndParamsNullable(params, "fetchCurrencies", "uta", &uta)'), 'promoted bool takes &: ' + out);
+    ok (out.includes ('HandleOptionBoolAndParamsNullable(params, "fetchAccounts", "uta", &uta)'), 'recv bool takes &: ' + out);
 }
 
 // Methods in CCXT_GO_BOOL_METHOD_NAMES are `: boolean` in ts/src and return a Go bool on every path, so their declared `any` return is retagged `bool`.
@@ -12804,7 +12878,7 @@ async function runMain () {
             goHandleErrorsCodeSelfTest, [ 'credential fields check: ', gb09Check, true ], [ 'P2: ', nativeGuardedListElementReadsSelfTest, true ], [ '', goAnyObjectKeysLengthSelfTest ],
             [ 'gofmt layout ', goGofmtLayoutSelfTest ], [ 'w8-', w8ClientFuturesSelfTest ], goIsEqualBoolMethodCheck, goSafeStringPtrHoistCheck, [ 'promiseAll slots: ', goPromiseAllSlotSelfTest ],
             [ 'promiseAll loop slots: ', goPromiseAllLoopSelfTest ], [ '', goOrderBookSetterCheck ], [ 'addElem retype: ', goTypedAddElemRetypeCheck ], [ 'join locals: ', goJoinStringLocalsCheck ], [ 'join native: ', goJoinNativeCheck ],
-            goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
+            goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'late bool ptr default args: ', goLateBoolPtrDefaultArgsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
             [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
             goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
