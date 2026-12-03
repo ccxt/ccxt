@@ -545816,22 +545816,12 @@ class bingx extends _bingx_js__rspack_import_0/* ["default"] */.A {
         if (marketType === 'swap') {
             request['reqType'] = 'sub';
         }
-        let subscriptionArgs = {};
-        if (this.safeBool(market, 'inverse', false)) {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'count': limit,
-                'params': paramsSubType
-            };
-        } else {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'level': limit,
-                'params': paramsSubType
-            };
-        }
+        const subscriptionArgs = {
+            'id': uuid,
+            'unsubscribe': false,
+            'limit': limit,
+            'params': paramsSubType
+        };
         const orderbook = await this.watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs);
         return orderbook.limit();
     }
