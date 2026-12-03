@@ -8062,11 +8062,15 @@ function lendContainerArgs(content: string): string {
         const t = rustContainerLocalType(code, fnStarts[fi], open, close, name);
         const tail = content.slice(callClose + 1, callClose + 1 + 24);
         if (m[1] === 'is_dictionary') {
-            if (!tail.startsWith('.as_bool() == Some(true)')) continue;
+            const wrappedIsTrue = pos >= 9 && content.slice(pos - 9, pos) === 'is_true(&' && content[callClose + 1] === ')';
+            const hasAsBool = tail.startsWith('.as_bool() == Some(true)');
+            if (!wrappedIsTrue && !hasAsBool) continue;
             const prior = [...code.slice(open, pos).matchAll(new RegExp(`\\blet (?:mut )?${name}\\s*:\\s*([^=;]+)`, 'g'))];
             const isValue = t === 'Value' || (prior.length > 0 && prior[prior.length - 1][1].trim() === 'Value');
             if (!isValue) continue;
-            edits.push([pos, callClose + 1 + '.as_bool() == Some(true)'.length, `matches!(&${name}, Value::Dict(_))`]);
+            const repStart = wrappedIsTrue ? pos - 9 : pos;
+            const repEnd = wrappedIsTrue ? callClose + 2 : callClose + 1 + '.as_bool() == Some(true)'.length;
+            edits.push([repStart, repEnd, `matches!(&${name}, Value::Dict(_))`]);
             continue;
         }
         if (t === undefined || !RUST_CONTAINER_LOCAL_TYPES.has(t)) continue;
