@@ -258,24 +258,6 @@ public class TestHelpers {
         }
     }
 
-    public static Object mathMax(Object a, Object b) {
-        if (a == null || b == null) return null;
-        double first = toDouble(a);
-        double second = toDouble(b);
-        return (first > second) ? a : b;
-    }
-
-    public static Object mathAbs(Object val) {
-        if (val == null) return null;
-        if (val instanceof Integer) return Math.abs((Integer) val);
-        if (val instanceof Long) return Math.abs((Long) val);
-        if (val instanceof Float) return Math.abs((Float) val);
-        if (val instanceof Double) return Math.abs((Double) val);
-        if (val instanceof BigDecimal) return ((BigDecimal) val).abs();
-        if (val instanceof Number) return Math.abs(((Number) val).doubleValue());
-        return null;
-    }
-
     public static CompletableFuture<List<Object>> promiseAll(Object promisesObj) {
         List<?> promises = (List<?>) promisesObj;
         List<CompletableFuture<Object>> futures = new ArrayList<>();
@@ -296,11 +278,6 @@ public class TestHelpers {
                     }
                     return out;
                 });
-    }
-
-    public static Object toStringOrNull(Object value) {
-        if (value == null) return null;
-        return value;
     }
 
     public static String toString(Object value) {
@@ -325,32 +302,6 @@ public class TestHelpers {
         String find = (search == null) ? "" : String.valueOf(search);
         String repl = (replacement == null) ? "" : String.valueOf(replacement);
         return s.replaceFirst(Pattern.quote(find), java.util.regex.Matcher.quoteReplacement(repl));
-    }
-
-    public static Object getArg(Object[] v, int index, Object def) {
-        if (v == null || v.length <= index) return def;
-        return v[index];
-    }
-
-    public static Long toLongOrNull(Object value) {
-        if (value == null) return null;
-        if (value instanceof Long) return (Long) value;
-        if (value instanceof Number) return ((Number) value).longValue();
-        throw new ClassCastException("ccxt: expected a number, got " + value.getClass().getName());
-    }
-
-    public static String toStringArg(Object value) {
-        return value == null ? null : (value instanceof String ? (String) value : String.valueOf(value));
-    }
-
-    public static Map<String, Object> toMapArg(Object value) {
-        if (value == null || value instanceof Map) return (Map<String, Object>) value;
-        throw new ClassCastException("ccxt: expected a dictionary, got " + value.getClass().getName());
-    }
-
-    public static List<String> toStringListArg(Object value) {
-        if (value == null || value instanceof List) return (List<String>) value;
-        throw new ClassCastException("ccxt: expected a list of strings, got " + value.getClass().getName());
     }
 
     public static List<Object> objectKeys(Object target) {

@@ -78,8 +78,8 @@ async function tcoCreateUnfillableOrder (exchange: any, market: Dict, logPrefix:
     try {
         const symbol = market['symbol'];
         const minimunPrices = exchange.safeDict (market['limits'], 'price', {});
-        const minimumPrice = minimunPrices['min'];
-        const maximumPrice = minimunPrices['max'];
+        const minimumPrice = exchange.safeNumber (minimunPrices, 'min');
+        const maximumPrice = exchange.safeNumber (minimunPrices, 'max');
         // below we set limit price, where the order will not be completed.
         // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
         let limitBuyPrice_nonFillable = bestBid / limitPriceSafetyMultiplierFromMedian;

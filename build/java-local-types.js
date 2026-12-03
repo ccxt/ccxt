@@ -1211,8 +1211,8 @@ const RECEIVER_METHOD_LOCAL_ENTRIES = {
 }
 // Math.<name>(...) -> the printer's Java rewrite (see the block comment above)
 const MATH_LOCAL_ENTRIES = {
-    // Helpers.mathAbs(Double.parseDouble(Helpers.toString(a))) — the argument is always a primitive double, so the helper's Double branch runs and Math.abs returns a double box. The h...
-    'abs':   { type: 'Double', cast: '(Double)', prefixes: [ 'Helpers.mathAbs(' ], args: [ 1 ] },
+    // Math.abs(Double.parseDouble(...)) returns primitive double, autoboxing into Double without a cast
+    'abs':   { type: 'Double', prefixes: [ 'Math.abs(' ], args: [ 1 ] },
     'pow':   { type: 'Double', prefixes: [ 'Helpers.mathPow(', 'Math.pow(', '(Math.pow(' ], args: [ 2 ] },
     'floor': { type: 'Double', prefixes: [ '(Math.floor(' ], args: [ 1 ] },
     'ceil':  { type: 'Double', prefixes: [ 'Math.ceil(' ], args: [ 1 ] },

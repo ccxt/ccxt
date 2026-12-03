@@ -37,7 +37,7 @@ public class TestAfterConstructor extends BaseTest
         }
         public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
         {
-            Object shouldBeEnabled = TestHelpers.getArg(optionalArgs, 0, true);
+            Object shouldBeEnabled = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
             Assert(!TestHelpers.isEqual(exchange.urls, null));
             Assert(TestHelpers.inOp(exchange.urls, "test"));
             Assert("GO_SKIP_START");

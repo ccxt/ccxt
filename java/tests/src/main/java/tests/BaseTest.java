@@ -156,10 +156,6 @@ public class BaseTest {
         return TestHelpers.isLessThanOrEqual(a, b);
     }
 
-    public static Object mathMax(Object a, Object b) {
-        return TestHelpers.mathMax(a, b);
-    }
-
     public static Object add(Object a, Object b) {
         return TestHelpers.add(a, b);
     }
@@ -174,10 +170,6 @@ public class BaseTest {
 
     public static Object divide(Object a, Object b) {
         return TestHelpers.divide(a, b);
-    }
-
-    public static Object toStringOrNull(Object a) {
-        return TestHelpers.toStringOrNull(a);
     }
 
     public static boolean isEqual(Object a, Object b) {
@@ -349,7 +341,7 @@ public class BaseTest {
             if (sb.length() > 0) {
                 sb.append(' ');
             }
-            sb.append(TestHelpers.toStringOrNull(obj));
+            sb.append(obj);
         }
         System.out.println(sb.toString());
     }

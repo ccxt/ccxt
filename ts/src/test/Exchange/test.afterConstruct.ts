@@ -59,7 +59,7 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
             if (!exchange.inArray (networkCode, allowedUnifiedAliases)) {
                 assert (exchange.options['networksById'][networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + exchange.options['networksById'][networkId] + '"');
                 // check networkIdToCode conversion back
-                const networkCodeConverted = exchange.networkIdToCode (networkId);
+                const networkCodeConverted = exchange.networkIdToCode (networkIdConverted);
                 assert (networkCode === networkCodeConverted, 'exchange.networkIdToCode ("' + networkId + '")="' + networkCodeConverted + '" does not match key "' + networkCode + '" of exchange.options["networks"]');
             }
         }

@@ -2496,7 +2496,7 @@ class NewTranspiler {
             if (filename === 'test.sharedMethods') {
                 contentIndentend = this.regexAll(contentIndentend, [
                     [/public void /g, 'public static void '], // make tests static
-                    [/public (java\.util\.concurrent\.CompletableFuture<\w+>) /g, 'public static $1 '], // make tests static
+                    [/public (java\.util\.concurrent\.CompletableFuture<[^()\n]+>) /g, 'public static $1 '], // make tests static
                     [/public Object /g, 'public static Object ']
                 ])
                 java = [ ...fileHeaders, contentIndentend, '}' ].join('\n');
@@ -4381,7 +4381,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(newMap|isTrue|isGreaterThan|isLessThan|isGreaterThanOrEqual|isLessThanOrEqual|add|subtract|divide|multiply|getArrayLength|mathMax|mathAbs|promiseAll|toStringOrNull|toString|inOp|replace|getArg|toLongOrNull|toStringArg|toMapArg|toStringListArg|objectKeys|objectValues|opNeg|split|isInstance|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
+    const re = /\bHelpers\.(newMap|isTrue|isGreaterThan|isLessThan|isGreaterThanOrEqual|isLessThanOrEqual|add|subtract|divide|multiply|getArrayLength|promiseAll|toString|inOp|replace|objectKeys|objectValues|opNeg|split|isInstance|isEqual|callDynamically|GetValue|addElementToObject)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');
