@@ -1048,11 +1048,37 @@ func (this *BaseExchange) Clone(object any) any {
 	if derefScalar(object) == nil {
 		return nil
 	}
+	if m, ok := object.(map[string]any); ok {
+		if m == nil {
+			return nil
+		}
+		return this.CloneMap(m)
+	}
 	result := this.DeepCopy(reflect.ValueOf(object))
 	if !result.IsValid() {
 		return nil
 	}
 	return result.Interface()
+}
+
+func (this *BaseExchange) CloneMap(object map[string]any) map[string]any {
+	if object == nil {
+		return nil
+	}
+	copied := make(map[string]any, len(object))
+	for key, val := range object {
+		if val == nil {
+			copied[key] = nil
+			continue
+		}
+		dv := this.DeepCopy(reflect.ValueOf(val))
+		if dv.IsValid() {
+			copied[key] = dv.Interface()
+		} else {
+			copied[key] = nil
+		}
+	}
+	return copied
 }
 
 func (this *BaseExchange) DeepCopy(value reflect.Value) reflect.Value {

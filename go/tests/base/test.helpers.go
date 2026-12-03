@@ -559,118 +559,6 @@ func DerefScalar(v any) any {
 	return v
 }
 
-func AddElementToObject(arrayOrDict interface{}, stringOrInt interface{}, value interface{}) {
-	stringOrInt = DerefScalar(stringOrInt)
-	isUndefined := value == nil
-	value = DerefScalar(value)
-	switch obj := arrayOrDict.(type) {
-	case []string:
-		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
-			obj[index] = fmt.Sprintf("%v", value)
-		}
-	case []int:
-		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
-			if v, ok := value.(int); ok {
-				obj[index] = v
-			}
-		}
-	case []any:
-		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
-			obj[index] = value
-		}
-	case []int64:
-		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
-			if v, ok := value.(int64); ok {
-				obj[index] = v
-			}
-		}
-	case []float64:
-		if index, ok := stringOrInt.(int); ok && index >= 0 && index < len(obj) {
-			if v, ok := value.(float64); ok {
-				obj[index] = v
-			}
-		}
-	case map[string]any:
-		if obj == nil {
-			return
-		}
-		if key, ok := stringOrInt.(string); ok {
-			obj[key] = value
-		}
-	case map[string]map[string]any:
-		if obj == nil {
-			return
-		}
-		if book, ok := value.(map[string]any); ok {
-			if key, ok := stringOrInt.(string); ok {
-				obj[key] = book
-			}
-		}
-	case map[string]map[string]*ccxt.ArrayCacheByTimestamp:
-		if key, ok := stringOrInt.(string); ok {
-			if v, ok := value.(map[string]*ccxt.ArrayCacheByTimestamp); ok {
-				obj[key] = v
-			} else if _, ok := value.(map[string]any); ok {
-				obj[key] = make(map[string]*ccxt.ArrayCacheByTimestamp)
-			}
-		}
-	case map[string]*ccxt.ArrayCacheByTimestamp:
-		if key, ok := stringOrInt.(string); ok {
-			if v, ok := value.(*ccxt.ArrayCacheByTimestamp); ok {
-				obj[key] = v
-			}
-		}
-	case map[string]*ccxt.ArrayCache:
-		if key, ok := stringOrInt.(string); ok {
-			if v, ok := value.(*ccxt.ArrayCache); ok {
-				obj[key] = v
-			}
-		}
-	case map[string]*ccxt.ArrayCacheBySymbolById:
-		if key, ok := stringOrInt.(string); ok {
-			if v, ok := value.(*ccxt.ArrayCacheBySymbolById); ok {
-				obj[key] = v
-			}
-		}
-	case map[string]*ccxt.ArrayCacheBySymbolBySide:
-		if key, ok := stringOrInt.(string); ok {
-			if v, ok := value.(*ccxt.ArrayCacheBySymbolBySide); ok {
-				obj[key] = v
-			}
-		}
-	default:
-		if orderbook, ok := arrayOrDict.(ccxt.OrderBookInterface); ok {
-			val := reflect.ValueOf(orderbook)
-			if val.Kind() == reflect.Interface {
-				val = val.Elem()
-			}
-			if val.Kind() == reflect.Ptr {
-				val = val.Elem()
-			}
-			fieldName := DerefScalar(stringOrInt).(string)
-			if len(fieldName) > 0 {
-				fieldName = strings.ToUpper(fieldName[:1]) + fieldName[1:]
-			}
-			field := val.FieldByName(fieldName)
-			if field.IsValid() && field.CanSet() {
-				if value != nil {
-					valueVal := reflect.ValueOf(value)
-					fieldType := field.Type()
-					if fieldType.Kind() == reflect.Ptr && !valueVal.Type().ConvertibleTo(fieldType) && valueVal.Type().ConvertibleTo(fieldType.Elem()) {
-						ptr := reflect.New(fieldType.Elem())
-						ptr.Elem().Set(valueVal.Convert(fieldType.Elem()))
-						field.Set(ptr)
-					} else if valueVal.Type().ConvertibleTo(fieldType) {
-						field.Set(valueVal.Convert(fieldType))
-					}
-				} else if isUndefined {
-					field.Set(reflect.Zero(field.Type()))
-				}
-			}
-		}
-	}
-}
-
 func InOp(dict interface{}, key interface{}) bool {
 	dict = DerefScalar(dict)
 	key = DerefScalar(key)
@@ -770,20 +658,6 @@ func IsInt(v interface{}) bool {
 	}
 }
 
-func StartsWith(v interface{}, prefix interface{}) bool {
-	s, ok := v.(string)
-	if !ok {
-		if p, pok := v.(*string); pok && p != nil {
-			s = *p
-			ok = true
-		}
-	}
-	if !ok {
-		return false
-	}
-	return strings.HasPrefix(s, ToString(prefix))
-}
-
 func ToString(v interface{}) string {
 	v = DerefScalar(v)
 	switch v := v.(type) {
@@ -835,21 +709,6 @@ func ToString(v interface{}) string {
 			return fmt.Sprintf("%v", v)
 		}
 	}
-}
-
-func ObjectKeys(v interface{}) []string {
-	if v == nil {
-		return nil
-	}
-	rv := reflect.ValueOf(v)
-	if rv.Kind() != reflect.Map || rv.Type().Key().Kind() != reflect.String || rv.IsNil() {
-		return nil
-	}
-	keys := make([]string, 0, rv.Len())
-	for _, k := range rv.MapKeys() {
-		keys = append(keys, k.String())
-	}
-	return keys
 }
 
 func IsArray(v interface{}) bool {

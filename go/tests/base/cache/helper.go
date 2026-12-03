@@ -2,7 +2,6 @@ package cache
 
 import (
 	"encoding/json"
-	"reflect"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
 	"github.com/ccxt/tests/base"
@@ -116,25 +115,6 @@ func DerefScalar(v any) any {
 
 func GetArrayLength(value any) int {
 	return base.GetArrayLength(value)
-}
-
-// the ws cache test ends on Object.keys (cache.hashmap); package `base` resolves
-// the bare ObjectKeys through its own shim, package `cache` needs its own.
-// the nested caches expose Hashmap as map[string]map[string]any, so reflect over
-// any string-keyed map.
-func ObjectKeys(value any) []string {
-	if value == nil {
-		return nil
-	}
-	v := reflect.ValueOf(value)
-	if v.Kind() != reflect.Map || v.Type().Key().Kind() != reflect.String {
-		return nil
-	}
-	keys := make([]string, 0, v.Len())
-	for _, k := range v.MapKeys() {
-		keys = append(keys, k.String())
-	}
-	return keys
 }
 
 func NewOrderBook(ob any, params ...any) *ccxt.WsOrderBook {

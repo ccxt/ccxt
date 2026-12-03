@@ -815,7 +815,7 @@ func ImportTestFile(filePath any) any {
 }
 
 // getTestFilesSync function (empty in JS)
-func GetTestFilesSync(properties any, ws any) any {
+func GetTestFilesSync(properties any, ws any) map[string]any {
 	// Empty in Go, just returning
 	return nil
 }

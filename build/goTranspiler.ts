@@ -9874,7 +9874,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     }
     content = path.endsWith ('.go') ? goLateBoolPtrDefaultArgs (goTypedRecvLocals (content)) : content;  // after every pass keyed on `x := rN.Value`
     content = path.endsWith ('.go') ? goInt64RetypeArith (goTypedIsEqualNative (content)) : content;  // re-run after goTypedRecvLocals types `*int64` receives (e.g. loadTimeDifference)
-    content = path.endsWith ('.go') ? goTypedTestSliceLocals (goTypedNilFoldLocals (content)) : content;
+    content = path.endsWith ('.go') ? h141g06TypedTestMapLocals (goTypedTestSliceLocals (goTypedNilFoldLocals (content))) : content;
     content = path.endsWith ('.go') ? goTypedEndpointNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedPromiseAllNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
@@ -12712,6 +12712,7 @@ func (this *${className}) Init(userConfig map[string]any) {
             // the (?!=) guard keeps the assignment rewrite off == comparisons
             [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
             [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
+            [/exchange\.([A-Z]\w+)\[/g, 'exchange.Get$1()['],
             [/InitOfflineExchange\(exchangeName any, isWs bool\) any\s+{/g, 'InitOfflineExchange(exchangeName any, isWs bool) ccxt.ICoreExchange {'],
             [/assert\(/g, 'Assert('],
             [ /any\sfunc\sEquals.+\n.*\n.+\n.+/gm, '' ],
@@ -12785,6 +12786,7 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/assert/gm, 'Assert'],
                 [/exchange\.(\w+)\s*=(?!=)\s*(.+)/g, 'exchange.Set$1($2)'],
                 [/exchange\.(\w+)(,|;|\)|\s|\+)/g, 'exchange.Get$1()$2'],
+                [/exchange\.([A-Z]\w+)\[/g, 'exchange.Get$1()['],
                 [/Precise\./gm, 'ccxt.Precise.'],
                 // the spawned helper is an async test function, i.e. a suffixed channel trampoline
                 [/Spawn\(createOrderAfterDelay/g, `Spawn(CreateOrderAfterDelay${GO_ASYNC_SUFFIX}`],
@@ -22070,4 +22072,47 @@ function h141g02PromiseAllSelfTest (ok: SelfTestOk): void {
     // 4) negative: unresolved unknown task leaves promiseAll untouched
     const negSrc = hdr + 'func (this *X) f(x any) {\n\tr := <-promiseAll([]any{x})\n\tif r.Err != nil {\n\t\tpanic(r.Err)\n\t}\n}\n';
     ok (h141g02PromiseAllPass ('go/v4/x.go', negSrc) === negSrc, 'negative unresolved task untouched');
+}
+
+// ---- H141-G06: Go test typed map receives (StructBox ToMap & FetchCurrencies) ----
+// In `package base` test files, declare non-rebound StructBox-ToMap locals feeding ObjectKeys and
+// FetchCurrenciesAsync map receives as `map[string]any` so ObjectKeys lowers to native range.
+function h141g06TypedTestMapLocals (content: string): string {
+    if (!content.startsWith ('package base\n')) { return content; }
+    const hasStructBox = /\n\t+var \w+ any = nil\n\t+if !ccxt\.StructAbsent\(r\d*\.Value\) \{\n/.test (content);
+    const hasCurrencies = /\n\t+var \w+ any = nil\n\t+if r\d*\.Value != nil \{\n/.test (content) && content.includes ('FetchCurrenciesAsync(');
+    if (!hasStructBox && !hasCurrencies) { return content; }
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    if (hasStructBox) {
+        const re = /\n(\t+)var (\w+) any = nil\n\1if !ccxt\.StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = ccxt\.StructBox\(\3\.Value, (ccxt\.\w+ToMap)\)\n\1\}(?=\n)/g;
+        for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+            const [ ind, name, r, fnName ] = [ m[1], m[2], m[3], m[4] ];
+            const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+            const fn = masked.substring (fs0, fe0);
+            if (!new RegExp ('\\bObjectKeys\\(' + name + '\\)').test (fn)) { continue; }
+            const offset = m.index - fs0;
+            const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+            if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+            const replacement = '\n' + ind + 'var ' + name + ' map[string]any = nil\n' + ind + 'if !ccxt.StructAbsent(' + r + '.Value) {\n' + ind + '\t' + name + ' = ccxt.StructResultMap(' + r + '.Value, ' + fnName + ')\n' + ind + '}';
+            edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': replacement });
+        }
+    }
+    if (hasCurrencies) {
+        const re = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
+        for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+            const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+            const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+            const fn = masked.substring (fs0, fe0);
+            const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-exchange\\.FetchCurrenciesAsync\\(', 'g')) || [];
+            if (binds.length !== 1) { continue; }
+            const offset = m.index - fs0;
+            const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+            if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+            const declStart = m.index + 1 + ind.length;
+            const declEnd = declStart + ('var ' + name + ' any = nil').length;
+            edits.push ({ 'start': declStart, 'end': declEnd, 'text': 'var ' + name + ' map[string]any = nil' });
+        }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
 }
