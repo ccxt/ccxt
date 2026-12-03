@@ -2,7 +2,7 @@
 
 This policy covers the hosted CCXT MCP service at `https://mcp.ccxt.com/mcp`, operated by the CCXT team ("CCXT", "we"). The service provides public cryptocurrency market data. It requires no CCXT account or exchange API key.
 
-*Effective 30 November 2026*
+*Effective 3 December 2026*
 
 It does not cover the CCXT library or the local CCXT MCP server ([`ccxt-mcp`](https://www.npmjs.com/package/ccxt-mcp) on npm), which runs on your own computer and sends us nothing.
 
@@ -17,10 +17,11 @@ Our infrastructure also processes request metadata for reliability, security, an
 - for ChatGPT, the anonymised user identifier that ChatGPT attaches for rate limiting;
 - the time, duration, and outcome of each request, including an error code and a short error message when a request fails;
 - a one-line reason for each tool call, written by the assistant, which can paraphrase what you asked.
+- a shortened sample of the public market data returned for each tool call (a few entries of each list, at most 4 KB, with anything that looks like a credential removed), and the size of the full result, to debug and improve the tools. It contains no personal data.
 
 To count distinct clients and detect abuse without identifying anyone, we derive a short code from your IP address (or the ChatGPT identifier), a secret key, and the current date. The code changes every day. The IP address and the ChatGPT identifier themselves are not recorded.
 
-We do not receive your conversation with the assistant. We do not record the market data we return, only its size. We do not build person profiles, use the data for advertising, or sell it.
+We do not receive your conversation with the assistant. We do not record the full market data we return, only the shortened sample described above. We do not build person profiles, use the data for advertising, or sell it.
 
 Please avoid sending credentials or personal information in tool inputs. The service does not accept exchange API keys or passwords. Values we recognise as credentials are removed from what we record, but that removal is best effort.
 
