@@ -644,7 +644,7 @@ function tickerExceptionNeedsOhlcv(ex, exchange, ticker) {
     // in the per-lane callers - this tells them whether the probe is needed
     const eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (eMessage.indexOf('percentage should be above') >= 0 || eMessage.indexOf('percentage should be below') >= 0) {
-        const symbol = ticker['symbol'];
+        const symbol = exchange.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             if ((exchange.markets !== undefined) && (symbol in exchange.markets)) {
                 if (exchange.featureValue(symbol, 'fetchOHLCV') !== undefined) {
