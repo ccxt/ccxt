@@ -70,7 +70,7 @@ fn test_value_basics() -> Result<(), String> {
     assert_true!(s.is_str()    && s.as_str()  == Some("hi"), "Value::Str");
     assert_true!(matches!(i, Value::Int(_)) && i.as_i64() == Some(42), "Value::Int");
     assert_true!(matches!(f, Value::Float(_)) && f.as_f64() == Some(1.5), "Value::Float");
-    assert_true!(b.is_bool()   && b.as_bool() == Some(true), "Value::Bool");
+    assert_true!(matches!(b, Value::Bool(_)) && b.as_bool() == Some(true), "Value::Bool");
     assert_true!(n.is_null(),                                "Value::Null");
 
     assert_true!( s.is_truthy(), "non-empty str truthy");
