@@ -71,10 +71,10 @@ func (this *Luno) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -208,10 +208,10 @@ func (this *Luno) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

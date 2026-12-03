@@ -259,7 +259,7 @@ func (this *Revolutx) Sign(path string, optionalArgs ...any) map[string]any {
 	var queryString string = ""
 	var bodyString string = ""
 	if apiName == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		if method == "GET" {
 			queryString = this.Urlencode(query)
@@ -682,7 +682,7 @@ func (this *Revolutx) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -776,7 +776,7 @@ func (this *Revolutx) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -823,7 +823,7 @@ func (this *Revolutx) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -922,7 +922,7 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -977,7 +977,7 @@ func (this *Revolutx) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 	return nil
 }
 
@@ -1053,7 +1053,7 @@ func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1105,7 +1105,7 @@ func (this *Revolutx) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 		result = append(result, TradeToMap(this.ParseTrade(trade, market)))
 	}
 
-	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.FilterBySymbolSinceLimit(this.SortBy(result, "timestamp"), symbol, since, limit))}
+	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.FilterBySymbolSinceLimit(this.SortBy(result, "timestamp"), &symbol, since, limit, false))}
 	return nil
 }
 
@@ -1129,7 +1129,7 @@ func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1356,7 +1356,7 @@ func (this *Revolutx) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1545,7 +1545,7 @@ func (this *Revolutx) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1591,7 +1591,7 @@ func (this *Revolutx) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1630,7 +1630,7 @@ func (this *Revolutx) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1705,7 +1705,7 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1800,7 +1800,7 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 		result = append(result, OrderToMap(this.ParseOrder(order)))
 	}
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
 	return nil
 }
 
@@ -1838,7 +1838,7 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1941,7 +1941,7 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		result = append(result, OrderToMap(this.ParseOrder(order)))
 	}
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
 	return nil
 }
 
@@ -2071,7 +2071,7 @@ func (this *Revolutx) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2174,7 +2174,7 @@ func (this *Revolutx) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

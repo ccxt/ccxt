@@ -1280,12 +1280,12 @@ func (this *Xt) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optiona
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promisesRaw []any = []any{this.PublicSpotGetWalletSupportCurrency(params), this.PublicSpotGetCurrencies(params)}
-	r := <-promiseAll(promisesRaw)
+	var promisesRaw []<-chan EndpointResult[map[string]any] = []<-chan EndpointResult[map[string]any]{this.PublicSpotGetWalletSupportCurrency(params), this.PublicSpotGetCurrencies(params)}
+	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promisesRaw...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var chainsResponsecurrenciesResponseVariable []any = r.Value
+	var chainsResponsecurrenciesResponseVariable []map[string]any = r.Value
 	chainsResponse := chainsResponsecurrenciesResponseVariable[0]
 	currenciesResponse := chainsResponsecurrenciesResponseVariable[1]
 	//
@@ -1340,11 +1340,11 @@ func (this *Xt) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optiona
 	// note: individual network's full data is available on per-currency endpoint: https://www.xt.com/sapi/v4/balance/public/currency/11
 	//
 	var chainsData []any
-	if chainsResponseMap, ok := chainsResponse.(map[string]any); ok {
+	if chainsResponseMap := chainsResponse; chainsResponseMap != nil {
 		chainsData, _ = chainsResponseMap["result"].([]any)
 	}
 	var currenciesResult map[string]any
-	if currenciesResponseMap, ok := currenciesResponse.(map[string]any); ok {
+	if currenciesResponseMap := currenciesResponse; currenciesResponseMap != nil {
 		currenciesResult, _ = currenciesResponseMap["result"].(map[string]any)
 	}
 	var currenciesData []map[string]any = this.SafeListMapsTyped(currenciesResult, "currencies")
@@ -1460,13 +1460,13 @@ func (this *Xt) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optiona
 			panic(r.Err)
 		}
 	}
-	var promisesUnresolved []any = []any{this.FetchSpotMarketsAsync(params), this.FetchSwapAndFutureMarketsAsync(params)}
+	var promisesUnresolved []<-chan AsyncResult[[]MarketInterface] = []<-chan AsyncResult[[]MarketInterface]{this.FetchSpotMarketsAsync(params), this.FetchSwapAndFutureMarketsAsync(params)}
 
-	r1 := <-promiseAll(promisesUnresolved)
+	r1 := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](promisesUnresolved...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var promises []any = r1.Value
+	var promises [][]any = StructListsToLists(r1.Value, MarketInterfaceToMap)
 	var spotMarkets any = promises[0]
 	var swapAndFutureMarkets any = promises[1]
 
@@ -1954,7 +1954,7 @@ func (this *Xt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2074,7 +2074,7 @@ func (this *Xt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opti
 		ohlcvs = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limitResolved))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limitResolved, false))}
 	return nil
 }
 func (this *Xt) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -2140,7 +2140,7 @@ func (this *Xt) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2270,7 +2270,7 @@ func (this *Xt) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, opti
 	_ = params
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2396,13 +2396,13 @@ func (this *Xt) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], optiona
 	_ = params
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
 	var market map[string]any = nil
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	if symbolsNormalized != nil {
 		var normalizedLength int = len(symbolsNormalized)
 		if normalizedLength > 0 {
@@ -2526,12 +2526,12 @@ func (this *Xt) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	var market any = nil
 	if symbolsNormalized != nil {
@@ -2768,7 +2768,7 @@ func (this *Xt) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2884,7 +2884,7 @@ func (this *Xt) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3230,7 +3230,7 @@ func (this *Xt) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ...
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3396,7 +3396,7 @@ func (this *Xt) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], sym
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3457,7 +3457,7 @@ func (this *Xt) createOrderBody(ch chan AsyncResult[Order], symbol string, typeV
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3506,7 +3506,7 @@ func (this *Xt) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, t
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3611,7 +3611,7 @@ func (this *Xt) createContractOrderBody(ch chan AsyncResult[Order], symbol strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3817,7 +3817,7 @@ func (this *Xt) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4082,7 +4082,7 @@ func (this *Xt) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...an
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4310,7 +4310,7 @@ func (this *Xt) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4684,7 +4684,7 @@ func (this *Xt) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status str
 		var parsedOrders []any = this.ParseOrders(orders, market)
 		var filteredOrders []any = this.FilterBy(parsedOrders, "status", status)
 
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(filteredOrders, since, limit))}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySinceLimit(filteredOrders, since, limit, "timestamp", false))}
 		return nil
 	}
 
@@ -4867,7 +4867,7 @@ func (this *Xt) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalA
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5037,7 +5037,7 @@ func (this *Xt) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5187,7 +5187,7 @@ func (this *Xt) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5510,7 +5510,7 @@ func (this *Xt) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArgs
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5659,7 +5659,7 @@ func (this *Xt) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], cod
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5747,7 +5747,7 @@ func (this *Xt) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5836,7 +5836,7 @@ func (this *Xt) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optiona
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5920,7 +5920,7 @@ func (this *Xt) withdrawBody(ch chan AsyncResult[Transaction], code string, amou
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6098,7 +6098,7 @@ func (this *Xt) setLeverageBody(ch chan AsyncResult[map[string]any], leverage in
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6219,7 +6219,7 @@ func (this *Xt) modifyMarginHelperBody(ch chan AsyncResult[MarginModification], 
 	this.CheckRequiredArgument(methodName, positionSide, "positionSide", []any{"LONG", "SHORT"})
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6300,7 +6300,7 @@ func (this *Xt) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optio
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6351,7 +6351,7 @@ func (this *Xt) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], optio
 	if data == nil {
 		data = []any{}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	ch <- AsyncResult[LeverageTiers]{Value: LeverageTiersFromMap(this.ParseLeverageTiers(data, symbolsNormalized, "symbol"))}
 	return nil
@@ -6420,7 +6420,7 @@ func (this *Xt) fetchMarketLeverageTiersBody(ch chan AsyncResult[[]LeverageTier]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6554,7 +6554,7 @@ func (this *Xt) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHis
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6641,7 +6641,7 @@ func (this *Xt) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHis
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 
-	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, this.SafeString(market, "symbol"), since, limit))}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, this.SafeString(market, "symbol"), since, limit, false))}
 	return nil
 }
 
@@ -6694,7 +6694,7 @@ func (this *Xt) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6808,7 +6808,7 @@ func (this *Xt) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -6902,7 +6902,7 @@ func (this *Xt) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface], sy
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -6979,7 +6979,7 @@ func (this *Xt) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeIn
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -7071,7 +7071,7 @@ func (this *Xt) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7137,7 +7137,7 @@ func (this *Xt) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory], o
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 
-	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.FilterBySinceLimit(sorted, since, limit))}
+	ch <- AsyncResult[[]FundingHistory]{Value: FundingHistoriesFromList(this.FilterBySinceLimit(sorted, since, limit, "timestamp", false))}
 	return nil
 }
 func (this *Xt) ParseFundingHistory(contract map[string]any, optionalArgs ...any) map[string]any {
@@ -7227,7 +7227,7 @@ func (this *Xt) fetchPositionBody(ch chan AsyncResult[Position], symbol string, 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7237,7 +7237,7 @@ func (this *Xt) fetchPositionBody(ch chan AsyncResult[Position], symbol string, 
 		"symbol": market["id"],
 	}
 	subType, paramsSubType := this.HandleSubTypeAndParams("fetchPosition", market, params)
-	var promisesUnresolved []any = []any{}
+	var promisesUnresolved []<-chan EndpointResult[map[string]any]
 	if subType != nil && *subType == "inverse" {
 		promisesUnresolved = append(promisesUnresolved, this.PrivateInverseGetFutureUserV1PositionList(this.Extend(request, paramsSubType)))
 		promisesUnresolved = append(promisesUnresolved, this.PrivateInverseGetFutureUserV1PositionBreakList(this.Extend(request, paramsSubType)))
@@ -7246,18 +7246,18 @@ func (this *Xt) fetchPositionBody(ch chan AsyncResult[Position], symbol string, 
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionBreakList(this.Extend(request, paramsSubType)))
 	}
 
-	r1 := <-promiseAll(promisesUnresolved)
+	r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promisesUnresolved...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	var response map[string]any
 	if 0 < len(responses) {
-		response, _ = responses[0].(map[string]any)
+		response = responses[0]
 	}
 	var breakResponse map[string]any
 	if 1 < len(responses) {
-		breakResponse, _ = responses[1].(map[string]any)
+		breakResponse = responses[1]
 	}
 	//
 	// position/list
@@ -7348,13 +7348,13 @@ func (this *Xt) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	subType, paramsSubType := this.HandleSubTypeAndParams("fetchPositions", nil, params)
-	var promisesUnresolved []any = []any{}
+	var promisesUnresolved []<-chan EndpointResult[map[string]any]
 	if subType != nil && *subType == "inverse" {
 		promisesUnresolved = append(promisesUnresolved, this.PrivateInverseGetFutureUserV1PositionList(paramsSubType))
 		promisesUnresolved = append(promisesUnresolved, this.PrivateInverseGetFutureUserV1PositionBreakList(paramsSubType))
@@ -7363,18 +7363,18 @@ func (this *Xt) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalArgs
 		promisesUnresolved = append(promisesUnresolved, this.PrivateLinearGetFutureUserV1PositionBreakList(paramsSubType))
 	}
 
-	r1 := <-promiseAll(promisesUnresolved)
+	r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promisesUnresolved...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	var response map[string]any
 	if 0 < len(responses) {
-		response, _ = responses[0].(map[string]any)
+		response = responses[0]
 	}
 	var breakResponse map[string]any
 	if 1 < len(responses) {
-		breakResponse, _ = responses[1].(map[string]any)
+		breakResponse = responses[1]
 	}
 	//
 	// position/list
@@ -7468,11 +7468,11 @@ func (this *Xt) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], optio
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	var market map[string]any = nil
 	if symbolsNormalized != nil {
@@ -7548,7 +7548,7 @@ func (this *Xt) fetchPositionsHistoryBody(ch chan AsyncResult[[]Position], optio
 	}
 	var positions []any = this.ParsePositions(items, symbolsNormalized)
 
-	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit))}
+	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.FilterBySinceLimit(positions, since, limit, "timestamp", false))}
 	return nil
 }
 func (this *Xt) ParsePosition(position map[string]any, optionalArgs ...any) Position {
@@ -7675,7 +7675,7 @@ func (this *Xt) transferBody(ch chan AsyncResult[TransferEntry], code string, am
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7759,7 +7759,7 @@ func (this *Xt) setMarginModeBody(ch chan AsyncResult[map[string]any], marginMod
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7856,7 +7856,7 @@ func (this *Xt) editOrderBody(ch chan AsyncResult[Order], id string, symbol stri
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -8041,7 +8041,7 @@ func (this *Xt) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var signedBody any = nil
 	if signed {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var recvWindow *string = this.SafeString(query, "recvWindow", this.SafeString(this.Options, "recvWindow", "5000"))
 		var timestamp *string = this.NumberToString(this.Nonce())
 		if (payload == "/v4/order") || (payload == "/future/trade/v1/order/create") || (payload == "/future/trade/v1/entrust/create-plan") || (payload == "/future/trade/v1/entrust/create-profit") || (payload == "/future/trade/v1/order/create-batch") {

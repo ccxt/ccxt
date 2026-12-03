@@ -1,7 +1,19 @@
 package ccxt
 
 func (this *BaseExchange) LoadMarkets(params ...any) (map[string]MarketInterface, error) {
-	r := <-this.LoadMarketsAsync(params...)
+	reload := false
+	if len(params) > 0 {
+		if b, ok := params[0].(bool); ok {
+			reload = b
+		}
+	}
+	paramsMap := map[string]any{}
+	if len(params) > 1 {
+		if m, ok := params[1].(map[string]any); ok && m != nil {
+			paramsMap = m
+		}
+	}
+	r := <-this.LoadMarketsAsync(reload, paramsMap)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -1615,7 +1627,15 @@ func (this *BaseExchange) FetchPaginatedCallDynamic(method string, options ...Fe
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchPaginatedCallDynamicAsync(method, opts.Symbol, opts.Since, opts.Limit, opts.Params, opts.MaxEntriesPerRequest, opts.RemoveRepeated)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	removeRepeatedArg := true
+	if opts.RemoveRepeated != nil {
+		removeRepeatedArg = *opts.RemoveRepeated
+	}
+	r := <-this.FetchPaginatedCallDynamicAsync(method, opts.Symbol, opts.Since, opts.Limit, paramsArg, opts.MaxEntriesPerRequest, removeRepeatedArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

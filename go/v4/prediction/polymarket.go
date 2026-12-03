@@ -736,7 +736,7 @@ func (this *Polymarket) fetchRawEventsBySearchBody(ch chan ccxt.AsyncResult[[]ma
 		for p := 2; int64(p) <= totalPages; p++ {
 			remainingPages = append(remainingPages, p)
 		}
-		var restPromises []any = []any{}
+		var restPromises []<-chan ccxt.EndpointResult[map[string]any]
 		for pi := 0; pi < len(remainingPages); pi++ {
 			var pageRequest map[string]any = map[string]any{
 				"page": remainingPages[pi],
@@ -745,18 +745,18 @@ func (this *Polymarket) fetchRawEventsBySearchBody(ch chan ccxt.AsyncResult[[]ma
 			restPromises = append(restPromises, this.GammaPublicGetPublicSearch(pageRequest))
 		}
 
-		r1 := <-ccxt.PromiseAll(restPromises)
+		r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](restPromises...)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var restResponses []any = r1.Value
+		var restResponses []map[string]any = r1.Value
 		var allEvents []any = []any{}
 		for fi := 0; fi < len(firstEvents); fi++ {
 			allEvents = append(allEvents, firstEvents[fi])
 		}
 		for ri := 0; ri < len(restResponses); ri++ {
 			var pageEvents []any
-			if pageEventsDict, ok := restResponses[ri].(map[string]any); ok {
+			if pageEventsDict := restResponses[ri]; pageEventsDict != nil {
 				pageEvents, _ = pageEventsDict["events"].([]any)
 			}
 			for ei := 0; ei < len(pageEvents); ei++ {
@@ -926,7 +926,7 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 		for p := 1; maxPages > float64(p); p++ {
 			offsets = append(offsets, (int64(p) * *pageSize))
 		}
-		var restPromises []any = []any{}
+		var restPromises []<-chan ccxt.EndpointResult[[]any]
 		for oi := 0; oi < len(offsets); oi++ {
 			var pageRequest map[string]any = map[string]any{
 				"offset": offsets[oi],
@@ -935,13 +935,13 @@ func (this *Polymarket) fetchRawEventsListBody(ch chan ccxt.AsyncResult[[]map[st
 			restPromises = append(restPromises, this.GammaPublicGetEvents(pageRequest))
 		}
 
-		r1 := <-ccxt.PromiseAll(restPromises)
+		r1 := <-ccxt.PromiseAllTyped[[]any, ccxt.EndpointResult[[]any]](restPromises...)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var restPages []any = r1.Value
+		var restPages [][]any = r1.Value
 		for ri := 0; ri < len(restPages); ri++ {
-			var page, _ = restPages[ri].([]any)
+			var page []any = restPages[ri]
 			var pageLength int = len(page)
 			for pi := 0; pi < pageLength; pi++ {
 				allRawEvents = append(allRawEvents, page[pi])
@@ -1406,7 +1406,7 @@ func (this *Polymarket) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1415,18 +1415,18 @@ func (this *Polymarket) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
 	}
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
-	var promises []any = []any{this.ClobPublicGetMidpoint(map[string]any{
+	var promises []<-chan ccxt.EndpointResult[map[string]any] = []<-chan ccxt.EndpointResult[map[string]any]{this.ClobPublicGetMidpoint(map[string]any{
 		"token_id": tokenId,
 	}), this.ClobPublicGetBook(map[string]any{
 		"token_id": tokenId,
 	}), this.ClobPublicGetLastTradePrice(map[string]any{
 		"token_id": tokenId,
 	})}
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var midpointResponsebookResponselastTradeResponseVariable []any = r1.Value
+	var midpointResponsebookResponselastTradeResponseVariable []map[string]any = r1.Value
 	midpointResponse := midpointResponsebookResponselastTradeResponseVariable[0]
 	bookResponse := midpointResponsebookResponselastTradeResponseVariable[1]
 	lastTradeResponse := midpointResponsebookResponselastTradeResponseVariable[2]
@@ -1501,7 +1501,7 @@ func (this *Polymarket) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	}
 	// batch-resolve the uncached outcomes (one gamma request per 50 token ids)
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1532,16 +1532,25 @@ func (this *Polymarket) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 				"token_id": this.SafeString(tokenIds, i),
 			})
 		}
-		var promises []any = []any{this.ClobPublicPostBooks(bookParams), this.ClobPublicPostMidpoints(bookParams), this.ClobPublicPostLastTradesPrices(bookParams)}
+		var task <-chan ccxt.EndpointResult[[]any] = this.ClobPublicPostBooks(bookParams)
+		var task1 <-chan ccxt.EndpointResult[map[string]any] = this.ClobPublicPostMidpoints(bookParams)
+		var task2 <-chan ccxt.EndpointResult[[]any] = this.ClobPublicPostLastTradesPrices(bookParams)
 
-		r1 := <-ccxt.PromiseAll(promises)
+		r1 := <-task
+		r2 := <-task1
+		r3 := <-task2
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var responses []any = r1.Value
-		var midpoints any = responses[1]
-		var books []map[string]any = this.SafeListMapsTyped(responses, 0)
-		var lastTradesByTokenId map[string]any = this.IndexBy(this.SafeList(responses, 2, []any{}), "token_id")
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		if r3.Err != nil {
+			panic(r3.Err)
+		}
+		var midpoints map[string]any = r2.Value
+		var books []map[string]any = ccxt.MapSliceFromList(r1.Value)
+		var lastTradesByTokenId map[string]any = this.IndexBy(r3.Value, "token_id")
 		var booksLength int = len(books)
 		for i := 0; i < booksLength; i++ {
 			var book map[string]any = books[i]
@@ -1705,7 +1714,7 @@ func (this *Polymarket) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predict
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1791,7 +1800,7 @@ func (this *Polymarket) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], o
 		panic(ccxt.BadRequest(this.Id + " fetchOHLCV() unsupported timeframe " + timeframe + ", supported timeframes are " + strings.Join(supportedKeys, ", ")))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2034,7 +2043,7 @@ func (this *Polymarket) fetchOpenInterestBody(ch chan ccxt.AsyncResult[ccxt.Pred
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2113,7 +2122,7 @@ func (this *Polymarket) fetchTradingFeeBody(ch chan ccxt.AsyncResult[ccxt.Predic
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2181,7 +2190,7 @@ func (this *Polymarket) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2264,7 +2273,7 @@ func (this *Polymarket) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	var outcomeObj any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2352,7 +2361,7 @@ func (this *Polymarket) fetchOrderTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 		}
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(result, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(result, since, limit, "timestamp", false))}
 	return nil
 }
 
@@ -2523,7 +2532,7 @@ func (this *Polymarket) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	if outcomes != nil {
 		outcomesLength = len(outcomes)
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2706,7 +2715,7 @@ func (this *Polymarket) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	var outcomeObj any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2903,7 +2912,7 @@ func (this *Polymarket) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		panic(r.Err)
 	}
 
-	r1 := <-this.LoadOutcomeAsync(&outcome)
+	r1 := <-this.LoadOutcomeAsync(&outcome, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2958,7 +2967,7 @@ func (this *Polymarket) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 		}
 	}
 
-	r1 := <-this.LoadOutcomesAsync(orderOutcomes)
+	r1 := <-this.LoadOutcomesAsync(orderOutcomes, false, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -3558,7 +3567,7 @@ func (this *Polymarket) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	if outcome != nil {
 		// scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4572,7 +4581,7 @@ func (this *Polymarket) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBo
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4622,7 +4631,7 @@ func (this *Polymarket) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4666,7 +4675,7 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4787,7 +4796,7 @@ func (this *Polymarket) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var outcomeResolved *string = outcome
 	if outcomeResolved != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcomeResolved)
+		r1 := <-this.LoadOutcomeAsync(outcomeResolved, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4847,7 +4856,7 @@ func (this *Polymarket) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	var outcomeResolved *string = outcome
 	if outcomeResolved != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcomeResolved)
+		r1 := <-this.LoadOutcomeAsync(outcomeResolved, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}

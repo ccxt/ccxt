@@ -29,7 +29,17 @@ func TestParseMarkets() {
 		"base":  "ETH",
 		"quote": nil,
 	}}
-	var parsedMarkets any = exchange.ParseMarkets(markets)
-	assert((IsEqual(GetArrayLength(parsedMarkets), 2)), "Expected 3 parsed markets")
-	assert((GetValue(parsedMarkets, 0) != nil) && (IsEqual(GetValue(GetValue(parsedMarkets, 0), "base"), "BTC")), "Expected BTC as base for the first market")
+	var parsedMarkets []any = exchange.ParseMarkets(markets)
+	assert((len(parsedMarkets) == 2), "Expected 3 parsed markets")
+	assert(!IsEqual(func() any {
+		if 0 >= 0 && 0 < len(parsedMarkets) {
+			return DerefScalar(parsedMarkets[0])
+		}
+		return nil
+	}(), nil) && (IsEqual(GetValue(func() any {
+		if 0 >= 0 && 0 < len(parsedMarkets) {
+			return parsedMarkets[0]
+		}
+		return nil
+	}(), "base"), "BTC")), "Expected BTC as base for the first market")
 }

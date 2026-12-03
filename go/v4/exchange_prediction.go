@@ -417,22 +417,18 @@ func (this *PredictionExchange) EventsList() []any {
 	}
 	return result
 }
-func (this *PredictionExchange) LoadEventsHelperAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionEvent] {
+func (this *PredictionExchange) LoadEventsHelperAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionEvent] {
 	ch := make(chan AsyncResult[map[string]PredictionEvent], 1)
-	go this.loadEventsHelperBody(ch, optionalArgs...)
+	go this.loadEventsHelperBody(ch, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadEventsHelperBody(ch chan AsyncResult[map[string]PredictionEvent], optionalArgs ...any) any {
+func (this *PredictionExchange) loadEventsHelperBody(ch chan AsyncResult[map[string]PredictionEvent], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// note: the cache-hit shortcut ignores params, so events fetched under one scope are
 	// returned for a later differently-scoped call. events are scoped (unlike global
 	// markets), so prefer fetchEvents (params) directly when you need a specific scope
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if !(reload == true) && this.Events != nil {
+	if !reload && this.Events != nil {
 
 		ch <- AsyncResult[map[string]PredictionEvent]{Value: PredictionEventMapFromMap(this.Events)}
 		return nil
@@ -447,22 +443,18 @@ func (this *PredictionExchange) loadEventsHelperBody(ch chan AsyncResult[map[str
 	ch <- AsyncResult[map[string]PredictionEvent]{Value: PredictionEventMapFromMap(this.SetEvents(events))}
 	return nil
 }
-func (this *PredictionExchange) LoadEventsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionEvent] {
+func (this *PredictionExchange) LoadEventsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionEvent] {
 	ch := make(chan AsyncResult[map[string]PredictionEvent], 1)
-	go this.loadEventsBody(ch, optionalArgs...)
+	go this.loadEventsBody(ch, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadEventsBody(ch chan AsyncResult[map[string]PredictionEvent], optionalArgs ...any) any {
+func (this *PredictionExchange) loadEventsBody(ch chan AsyncResult[map[string]PredictionEvent], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
+
 	// cached entry point mirroring loadMarkets. unlike loadMarkets there is no cross-call
 	// promise coalescing: the promise-sharing idiom is not expressible in the transpiled
 	// base, so two truly concurrent first calls may fetch twice (both land in the cache)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-
 	r := <-this.LoadEventsHelperAsync(reload, params)
 	if r.Err != nil {
 		panic(r.Err)
@@ -845,12 +837,12 @@ func (this *PredictionExchange) IndexEventOutcomes(event any) {
 	}
 	this.PopulateOutcomes()
 }
-func (this *PredictionExchange) LoadOutcomesAsync(optionalArgs ...any) <-chan AsyncResult[map[string]PredictionOutcome] {
+func (this *PredictionExchange) LoadOutcomesAsync(outcomes []string, reload bool, params map[string]any) <-chan AsyncResult[map[string]PredictionOutcome] {
 	ch := make(chan AsyncResult[map[string]PredictionOutcome], 1)
-	go this.loadOutcomesBody(ch, optionalArgs...)
+	go this.loadOutcomesBody(ch, outcomes, reload, params)
 	return ch
 }
-func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], optionalArgs ...any) any {
+func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]PredictionOutcome], outcomes []string, reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// outcome-addressed methods call this first, mirroring loadMarkets(). two modes:
@@ -862,18 +854,12 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 	//   cheap request (hyperliquid), or when the user explicitly wants the top-N set
 	// loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
 	// override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
-	// same trade-off as loadOutcome: on venues where the whole universe is one cheap
-	// request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var reload bool = GetArgBool(optionalArgs, 1, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	if outcomes != nil {
 		var wasWarm bool = (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes)
 		var loadAll *bool = this.SafeBool(this.Options, "loadAllOutcomes", false)
-		if (loadAll != nil && *loadAll) && !wasWarm && !(reload == true) {
+		if (loadAll != nil && *loadAll) && !wasWarm && !reload {
+			// same trade-off as loadOutcome: on venues where the whole universe is one cheap
+			// request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
 			var coldMiss bool = false
 			for i := 0; i < len(outcomes); i++ {
 				if !this.HasOutcome(&outcomes[i]) {
@@ -882,7 +868,7 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 			}
 			if coldMiss {
 
-				r := <-this.LoadOutcomesAsync()
+				r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 				if r.Err != nil {
 					panic(r.Err)
 				}
@@ -890,7 +876,7 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 		}
 		var missing []string = []string{}
 		for i := 0; i < len(outcomes); i++ {
-			if (reload == true) || !this.HasOutcome(&outcomes[i]) {
+			if reload || !this.HasOutcome(&outcomes[i]) {
 				missing = append(missing, outcomes[i])
 			}
 		}
@@ -906,7 +892,7 @@ func (this *PredictionExchange) loadOutcomesBody(ch chan AsyncResult[map[string]
 		ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 		return nil
 	}
-	if !(reload == true) && (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes) {
+	if !reload && (this.Outcomes != nil) && !this.IsEmpty(this.Outcomes) {
 
 		ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 		return nil
@@ -949,12 +935,12 @@ func (this *PredictionExchange) fetchOutcomesBody(ch chan AsyncResult[map[string
 	ch <- AsyncResult[map[string]PredictionOutcome]{Value: PredictionOutcomeMapFromMap(this.Outcomes)}
 	return nil
 }
-func (this *PredictionExchange) LoadOutcomeAsync(outcomeSymbol *string, optionalArgs ...any) <-chan AsyncResult[PredictionOutcome] {
+func (this *PredictionExchange) LoadOutcomeAsync(outcomeSymbol *string, reload bool) <-chan AsyncResult[PredictionOutcome] {
 	ch := make(chan AsyncResult[PredictionOutcome], 1)
-	go this.loadOutcomeBody(ch, outcomeSymbol, optionalArgs...)
+	go this.loadOutcomeBody(ch, outcomeSymbol, reload)
 	return ch
 }
-func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol *string, optionalArgs ...any) any {
+func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOutcome], outcomeSymbol *string, reload bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// resolve a single outcome — the per-outcome analogue of loadMarkets()+market(). a cache hit
@@ -964,12 +950,10 @@ func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOu
 	// options.loadAllOutcomes (default false) opts back into the legacy bulk warm-up: the first
 	// miss loads the whole (capped) listing once so later lookups are 0-network hits — only
 	// sane on venues whose full universe is one cheap request (hyperliquid)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
 	if outcomeSymbol == nil {
 		panic(ArgumentsRequired(this.Id + " loadOutcome() requires an outcomeSymbol argument"))
 	}
-	if !(reload == true) {
+	if !reload {
 		if this.HasOutcome(outcomeSymbol) {
 
 			ch <- AsyncResult[PredictionOutcome]{Value: PredictionOutcomeFromMap(this.SafeOutcome(outcomeSymbol))}
@@ -994,7 +978,7 @@ func (this *PredictionExchange) loadOutcomeBody(ch chan AsyncResult[PredictionOu
 			// listed, so fall through to fetchOutcome (a real BadSymbol) rather than refetching
 			// the whole listing (which would mask typos and clobber offline-injected markets)
 
-			r := <-this.LoadOutcomesAsync()
+			r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 			if r.Err != nil {
 				panic(r.Err)
 			}
@@ -2260,7 +2244,7 @@ func (this *PredictionExchange) ParsePredictionOrders(orders any, optionalArgs .
 	}
 	results = this.SortBy(results, "timestamp")
 	var outcomeHandle *string = this.SafeString(outcomeObj, "outcome")
-	return this.FilterByOutcomeSinceLimit(results, outcomeHandle, since, limit)
+	return this.FilterByOutcomeSinceLimit(results, outcomeHandle, since, limit, false)
 }
 
 /**
@@ -2292,26 +2276,10 @@ func (this *PredictionExchange) ParsePredictionPositions(positions any, optional
 	}
 	return results
 }
-func (this *PredictionExchange) FilterByOutcomeSinceLimit(array any, optionalArgs ...any) []any {
-	var outcome *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = outcome
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *PredictionExchange) FilterByOutcomeSinceLimit(array any, outcome *string, since *int64, limit *int64, tail bool) []any {
 	return this.FilterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail)
 }
-func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, optionalArgs ...any) any {
-	var outcomes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = outcomes
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *PredictionExchange) FilterByOutcomesSinceLimit(array any, outcomes []string, since *int64, limit *int64, tail bool) any {
 	var result any = this.FilterByArray(array, "outcome", outcomes, false)
 	return this.FilterBySinceLimit(result, since, limit, "timestamp", tail)
 }

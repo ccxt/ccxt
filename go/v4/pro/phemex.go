@@ -326,7 +326,7 @@ func (this *Phemex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -515,7 +515,7 @@ func (this *Phemex) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var timeframe *string = this.FindTimeframe(interval)
 	if timeframe != nil {
 		var messageHash string = "kline:" + *timeframe + ":" + symbol
-		var ohlcvs []any = this.ParseOHLCVs(candles, market)
+		var ohlcvs []any = this.ParseOHLCVs(candles, market, "1m", nil, nil, false)
 		if this.Ohlcvs[symbol] == nil {
 			this.Ohlcvs[symbol] = map[string]any{}
 		}
@@ -560,7 +560,7 @@ func (this *Phemex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -622,12 +622,12 @@ func (this *Phemex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var first *string = &symbolsNormalized[0]
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(first))
 	var isSwap bool = market.Swap
@@ -703,7 +703,7 @@ func (this *Phemex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -773,7 +773,7 @@ func (this *Phemex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -844,7 +844,7 @@ func (this *Phemex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -941,7 +941,7 @@ func (this *Phemex) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1007,7 +1007,7 @@ func (this *Phemex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1073,7 +1073,7 @@ func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message ma
 				client.Reject(ccxt.ExchangeError(this.Id+" "+this.Json(error)), subscriptionHash)
 				return
 			}
-			this.CleanUnsubscription(ccxt.AsClient(client), subMessageHash, messageHash)
+			this.CleanUnsubscription(ccxt.AsClient(client), subMessageHash, messageHash, false)
 			this.CleanCache(subscription)
 			return
 		}
@@ -1225,7 +1225,7 @@ func (this *Phemex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1448,7 +1448,7 @@ func (this *Phemex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2128,7 +2128,7 @@ func (this *Phemex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], typeVar 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2173,7 +2173,7 @@ func (this *Phemex) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var url *string = this.UrlsApiStrings["ws"]
 	var client ccxt.ClientInterface = this.Client(url)
 	var requestId int64 = this.RequestId()

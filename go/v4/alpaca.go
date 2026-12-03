@@ -855,7 +855,7 @@ func (this *Alpaca) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -973,7 +973,7 @@ func (this *Alpaca) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1078,7 +1078,7 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1228,7 +1228,7 @@ func (this *Alpaca) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 		panic(NotSupported(this.Id + " fetchOHLCV() does not support " + method + ", marketPublicGetV1beta3CryptoLocBars and marketPublicGetV1beta3CryptoLocLatestBars are supported"))
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(ohlcvs, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Alpaca) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1273,7 +1273,7 @@ func (this *Alpaca) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1315,7 +1315,7 @@ func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1328,7 +1328,7 @@ func (this *Alpaca) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	} else {
 		symbolsSorted = symbols
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbolsSorted)
+	var symbolsNormalized []string = this.MarketSymbols(symbolsSorted, nil, true, false, false)
 	var loc *string = this.SafeString(params, "loc", "us")
 	var ids []string = this.MarketIds(symbolsNormalized)
 	var request map[string]any = map[string]any{
@@ -1474,7 +1474,7 @@ func (this *Alpaca) createMarketOrderWithCostBody(ch chan AsyncResult[Order], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1513,7 +1513,7 @@ func (this *Alpaca) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order],
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1552,7 +1552,7 @@ func (this *Alpaca) createMarketSellOrderWithCostBody(ch chan AsyncResult[Order]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1599,7 +1599,7 @@ func (this *Alpaca) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1758,7 +1758,7 @@ func (this *Alpaca) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1798,7 +1798,7 @@ func (this *Alpaca) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1850,7 +1850,7 @@ func (this *Alpaca) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2060,7 +2060,7 @@ func (this *Alpaca) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2256,7 +2256,7 @@ func (this *Alpaca) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2400,7 +2400,7 @@ func (this *Alpaca) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress],
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2475,7 +2475,7 @@ func (this *Alpaca) withdrawBody(ch chan AsyncResult[Transaction], code string, 
 	this.CheckAddress(address, code, tagWithdrawTag)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2535,7 +2535,7 @@ func (this *Alpaca) fetchTransactionsHelperBody(ch chan AsyncResult[[]Transactio
 	defer ReturnPanicError(ch)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2919,7 +2919,7 @@ func (this *Alpaca) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3079,7 +3079,7 @@ func (this *Alpaca) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var headersValue map[string]any = map[string]any{}
 	if api[1] == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		headersValue["APCA-API-KEY-ID"] = this.ApiKey
 		headersValue["APCA-API-SECRET-KEY"] = this.Secret
 	}

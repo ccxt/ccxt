@@ -884,7 +884,7 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -959,7 +959,7 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		var data []any
 		data, _ = responseRaw["data"].([]any)
 
-		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
+		ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 		return nil
 	}
 
@@ -989,21 +989,17 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//         ]
 	//     ]
 	//
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, timeframe, since, limit, false))}
 	return nil
 }
-func (this *Poloniex) LoadMarketsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Poloniex) LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.loadMarketsBody(ch, optionalArgs...)
+	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 
 	r := <-this.Exchange.LoadMarketsAsync(reload, params)
 	if r.Err != nil {
@@ -1011,7 +1007,7 @@ func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], optio
 	}
 	var markets map[string]any = r.Value
 	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
-	if (currenciesByNumericId == nil) || (reload == true) {
+	if (currenciesByNumericId == nil) || reload {
 		this.Options["currenciesByNumericId"] = this.IndexBy(this.Currencies, "numericId")
 	}
 
@@ -1038,13 +1034,13 @@ func (this *Poloniex) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promises []any = []any{this.FetchSpotMarketsAsync(params), this.FetchSwapMarketsAsync(params)}
+	var promises []<-chan AsyncResult[[]MarketInterface] = []<-chan AsyncResult[[]MarketInterface]{this.FetchSpotMarketsAsync(params), this.FetchSwapMarketsAsync(params)}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var results []any = r.Value
+	var results [][]any = StructListsToLists(r.Value, MarketInterfaceToMap)
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(results[0], results[1]))}
 	return nil
@@ -1483,7 +1479,7 @@ func (this *Poloniex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1709,7 +1705,7 @@ func (this *Poloniex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1925,7 +1921,7 @@ func (this *Poloniex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol strin
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2021,14 +2017,14 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false)
 	if paginate {
 
-		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchMyTrades", symbol, since, limit, paramsPaginate)
+		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchMyTrades", symbol, since, limit, paramsPaginate, nil, true)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2401,7 +2397,7 @@ func (this *Poloniex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2547,7 +2543,7 @@ func (this *Poloniex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], option
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2654,7 +2650,7 @@ func (this *Poloniex) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2726,7 +2722,7 @@ func (this *Poloniex) createOrdersBody(ch chan AsyncResult[[]Order], orders []ma
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2976,7 +2972,7 @@ func (this *Poloniex) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3044,7 +3040,7 @@ func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3148,7 +3144,7 @@ func (this *Poloniex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []strin
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3244,7 +3240,7 @@ func (this *Poloniex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optional
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3351,7 +3347,7 @@ func (this *Poloniex) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3427,7 +3423,7 @@ func (this *Poloniex) fetchOrderStatusBody(ch chan AsyncResult[*string], id stri
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3482,7 +3478,7 @@ func (this *Poloniex) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id stri
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3590,7 +3586,7 @@ func (this *Poloniex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3697,7 +3693,7 @@ func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3757,7 +3753,7 @@ func (this *Poloniex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3872,7 +3868,7 @@ func (this *Poloniex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sym
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3981,7 +3977,7 @@ func (this *Poloniex) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4026,7 +4022,7 @@ func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4144,7 +4140,7 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4202,7 +4198,7 @@ func (this *Poloniex) fetchTransferBody(ch chan AsyncResult[TransferEntry], id s
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4260,7 +4256,7 @@ func (this *Poloniex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], o
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4420,7 +4416,7 @@ func (this *Poloniex) fetchTransactionsHelperBody(ch chan AsyncResult[map[string
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4547,7 +4543,7 @@ func (this *Poloniex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4575,7 +4571,7 @@ func (this *Poloniex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	var depositTransactions []any = this.ParseTransactions(deposits, currency, since, limit)
 	var transactions []any = this.ArrayConcat(depositTransactions, withdrawalTransactions)
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(this.SortBy(transactions, "timestamp"), code, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(this.SortBy(transactions, "timestamp"), code, since, limit, false))}
 	return nil
 }
 
@@ -4623,7 +4619,7 @@ func (this *Poloniex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	}
 	var transactions []any = this.ParseTransactions(withdrawals, currency, since, limit)
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
 	return nil
 }
 
@@ -4649,7 +4645,7 @@ func (this *Poloniex) fetchDepositWithdrawFeesBody(ch chan AsyncResult[map[strin
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4872,7 +4868,7 @@ func (this *Poloniex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 	}
 	var transactions []any = this.ParseTransactions(deposits, currency, since, limit)
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterByCurrencySinceLimit(transactions, code, since, limit, false))}
 	return nil
 }
 func (this *Poloniex) ParseTransactionStatus(status *string) *string {
@@ -5004,7 +5000,7 @@ func (this *Poloniex) setLeverageBody(ch chan AsyncResult[map[string]any], lever
 		panic(ArgumentsRequired(this.Id + " setLeverage() requires a symbol argument"))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5059,7 +5055,7 @@ func (this *Poloniex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol st
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5270,11 +5266,11 @@ func (this *Poloniex) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.SwapPrivateGetV3TradePositionOpens(params)
 	if r1.Err != nil {
@@ -5418,7 +5414,7 @@ func (this *Poloniex) modifyMarginHelperBody(ch chan AsyncResult[MarginModificat
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5575,7 +5571,7 @@ func (this *Poloniex) Sign(path string, optionalArgs ...any) map[string]any {
 			url = url + "?" + this.Urlencode(query)
 		}
 	} else {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timestamp *string = this.NumberToString(this.Nonce())
 		var auth string = method + "\n" // eslint-disable-line quotes
 		auth += "/" + implodedPath

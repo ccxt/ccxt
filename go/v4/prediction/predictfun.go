@@ -1438,7 +1438,7 @@ func (this *Predictfun) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predict
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1538,7 +1538,7 @@ func (this *Predictfun) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1732,7 +1732,7 @@ func (this *Predictfun) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1825,7 +1825,7 @@ func (this *Predictfun) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2305,7 +2305,7 @@ func (this *Predictfun) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		panic(r.Err)
 	}
 
-	r1 := <-this.LoadOutcomeAsync(&outcome)
+	r1 := <-this.LoadOutcomeAsync(&outcome, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2525,14 +2525,14 @@ func (this *Predictfun) FetchPositionsAsync(optionalArgs ...any) <-chan ccxt.Asy
 func (this *Predictfun) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionPosition], optionalArgs ...any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	outcomes := ccxt.GetArg(optionalArgs, 0, nil)
+	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
 	_ = outcomes
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var wantedOutcomes []any = []any{}
 	if outcomes != nil {
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2646,7 +2646,7 @@ func (this *Predictfun) fetchPositionBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2834,7 +2834,7 @@ func (this *Predictfun) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2939,7 +2939,7 @@ func (this *Predictfun) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3122,7 +3122,7 @@ func (this *Predictfun) fetchOrdersHelperBody(ch chan ccxt.AsyncResult[[]ccxt.Pr
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3522,7 +3522,7 @@ func (this *Predictfun) approveBody(ch chan ccxt.AsyncResult[any], optionalArgs 
 	var isYieldBearing bool = false
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3660,7 +3660,7 @@ func (this *Predictfun) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBo
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3727,7 +3727,7 @@ func (this *Predictfun) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], out
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3939,7 +3939,7 @@ func (this *Predictfun) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var outcomeResolved *string = outcome
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcomeResolved)
+		r := <-this.LoadOutcomeAsync(outcomeResolved, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3955,7 +3955,7 @@ func (this *Predictfun) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 		// into the cache under the same undefined outcome. the call is idempotent and returns
 		// without a request once the cache is warm
 
-		r1 := <-this.LoadOutcomesAsync()
+		r1 := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4006,7 +4006,7 @@ func (this *Predictfun) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	var outcomeResolved *string = outcome
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcomeResolved)
+		r := <-this.LoadOutcomeAsync(outcomeResolved, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4019,7 +4019,7 @@ func (this *Predictfun) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		// same as watchOrders (): the fills come from the one wallet topic and are resolved by
 		// a synchronous handler, so the cache is warmed here rather than on the first event
 
-		r1 := <-this.LoadOutcomesAsync()
+		r1 := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5013,7 +5013,7 @@ func (this *Predictfun) Sign(path string, optionalArgs ...any) map[string]any {
 	var bodyValue *string = nil
 	if method != "GET" {
 		if !(sandboxMode != nil && *sandboxMode) {
-			this.CheckRequiredCredentials()
+			this.CheckRequiredCredentials(true)
 		}
 		authHeaders["Content-Type"] = "application/json"
 		jsonText := this.Json(params)

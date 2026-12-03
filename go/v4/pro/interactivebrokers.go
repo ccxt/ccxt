@@ -381,7 +381,7 @@ func (this *Interactivebrokers) ibkrUnsubscribeBody(ch chan ccxt.AsyncResult[any
 	for i := 0; i < len(subHashes); i++ {
 		var subHash string = *this.SafeString(subHashes, i, "")
 		var unsubHash string = "unsubscribe::" + subHash
-		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &unsubHash, false)
 	}
 	this.CleanCache(subscription)
 	if request != nil {
@@ -569,11 +569,11 @@ func (this *Interactivebrokers) ibkrWatchMarketDataBody(ch chan ccxt.AsyncResult
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var marketSymbols []string = this.MarketSymbols(symbols, nil, false)
+	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, false, false)
 
 	r1 := <-this.IbkrConnectAsync()
 	if r1.Err != nil {
@@ -722,11 +722,11 @@ func (this *Interactivebrokers) ibkrUnWatchMarketDataBody(ch chan ccxt.AsyncResu
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var marketSymbols []string = this.MarketSymbols(symbols, nil, false)
+	var marketSymbols []string = this.MarketSymbols(symbols, nil, false, false, false)
 
 	r1 := <-this.IbkrConnectAsync()
 	if r1.Err != nil {
@@ -857,7 +857,7 @@ func (this *Interactivebrokers) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.O
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -961,7 +961,7 @@ func (this *Interactivebrokers) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool],
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1063,11 +1063,11 @@ func (this *Interactivebrokers) HandleOHLCV(client ccxt.ClientInterface, message
 		}
 		bars = append(bars, parsed)
 		if lastHistoryTimestamp == nil {
-			lastHistoryTimestampValue := timestamp
-			lastHistoryTimestamp = &lastHistoryTimestampValue
+			lastHistoryTimestampVal := timestamp
+			lastHistoryTimestamp = &lastHistoryTimestampVal
 		} else if lastHistoryTimestamp == nil || timestamp > *lastHistoryTimestamp {
-			lastHistoryTimestampValue2 := timestamp
-			lastHistoryTimestamp = &lastHistoryTimestampValue2
+			lastHistoryTimestampVal := timestamp
+			lastHistoryTimestamp = &lastHistoryTimestampVal
 		}
 	}
 	// the live candles built from smd before the history arrived are kept only when they are newer than the history
@@ -1264,7 +1264,7 @@ func (this *Interactivebrokers) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1333,7 +1333,7 @@ func (this *Interactivebrokers) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bo
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1555,7 +1555,7 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1567,8 +1567,8 @@ func (this *Interactivebrokers) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.
 		if warnIfWithoutSymbol != nil && *warnIfWithoutSymbol {
 			panic(ccxt.ExchangeError(this.Id + " watchOrders() with a symbol argument can miss order updates: the orders from previous sessions are not fetched, and the sor updates of the orders not created on this connection carry only the orderId and the status (no conid), so they can not be matched to a symbol. It is recommended to call watchOrders() without the symbol argument and filter the results by symbol. To proceed with the symbol argument anyway and acknowledge this, set exchange.options[\"watchOrders\"][\"warnIfWithoutSymbol\"] = false"))
 		}
-		symbolText := this.Symbol(symbol)
-		unifiedSymbol = &symbolText
+		unifiedSymbolValue := this.Symbol(symbol)
+		unifiedSymbol = &unifiedSymbolValue
 		messageHash = messageHash + "::" + *unifiedSymbol
 	}
 
@@ -1800,15 +1800,15 @@ func (this *Interactivebrokers) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccx
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var messageHash string = "myTrades"
 	var unifiedSymbol *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		unifiedSymbol = &symbolText
+		unifiedSymbolValue := this.Symbol(symbol)
+		unifiedSymbol = &unifiedSymbolValue
 		messageHash = messageHash + "::" + *unifiedSymbol
 	}
 
@@ -2027,7 +2027,7 @@ func (this *Interactivebrokers) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.B
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}

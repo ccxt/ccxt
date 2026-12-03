@@ -207,7 +207,7 @@ func (this *Onetrading) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -255,12 +255,12 @@ func (this *Onetrading) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var symbolsList []string
 	if symbolsNormalized == nil {
 		symbolsList = []string{}
@@ -283,7 +283,7 @@ func (this *Onetrading) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	}
 	tickers := r1.Value
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArray(tickers, "symbol", symbolsList))}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: ccxt.TickerMapFromMap(this.FilterByArray(tickers, "symbol", symbolsList, true))}
 	return nil
 }
 func (this *Onetrading) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -385,7 +385,7 @@ func (this *Onetrading) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -420,11 +420,11 @@ func (this *Onetrading) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade]
 		panic(r2.Err)
 	}
 	var trades ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2.Value)
-	var limitResolved any = limit
+	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(symbolResolved, limit)
 	}
-	var filtered []any = this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved)
+	var filtered []any = this.FilterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, false)
 	var numTrades int = len(filtered)
 	if numTrades == 0 {
 
@@ -464,7 +464,7 @@ func (this *Onetrading) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -612,7 +612,7 @@ func (this *Onetrading) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -647,11 +647,11 @@ func (this *Onetrading) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 		panic(r2.Err)
 	}
 	var orders ccxt.ArrayCacheInterface = ccxt.AsArrayCache(r2.Value)
-	var limitResolved any = limit
+	var limitResolved *int64 = limit
 	if this.NewUpdates {
 		limitResolved = ccxt.ToGetsLimit(orders).GetLimit(symbolResolved, limit)
 	}
-	var filtered []any = this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved)
+	var filtered []any = this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, false)
 	var numOrders int = len(filtered)
 	if numOrders == 0 {
 
@@ -1291,7 +1291,7 @@ func (this *Onetrading) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1694,7 +1694,7 @@ func (this *Onetrading) authenticateBody(ch chan ccxt.AsyncResult[*string], opti
 	var future *ccxt.Future = client.ReusableFuture("authenticated")
 	var authenticated map[string]any = client.SubscriptionDict(messageHash)
 	if authenticated == nil {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var request map[string]any = map[string]any{
 			"type":      "AUTHENTICATE",
 			"api_token": this.ApiKey,

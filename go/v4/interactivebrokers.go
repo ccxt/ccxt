@@ -1695,26 +1695,48 @@ func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], 
 		// the conids of the positions and orders are resolved to currencies via the markets
 		if this.Markets == nil {
 
-			r1 := <-this.LoadMarketsAsync()
+			r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
 		}
 	}
-	var promises []any = []any{}
-	promises = append(promises, this.WebapiGetV1ApiPortfolioAccountIdLedger(this.Extend(request, query)))
+	var task1 <-chan EndpointResult[[]any]
+	var task2 <-chan AsyncResult[[]map[string]any]
+	var task <-chan EndpointResult[map[string]any] = this.WebapiGetV1ApiPortfolioAccountIdLedger(this.Extend(request, query))
 	if withPositions {
-		promises = append(promises, this.WebapiGetV1ApiPortfolio2AccountIdPositions(request))
+		task1 = this.WebapiGetV1ApiPortfolio2AccountIdPositions(request)
 	}
 	if withOpenOrders {
-		promises = append(promises, this.FetchLiveOrdersRawAsync())
+		task2 = this.FetchLiveOrdersRawAsync()
 	}
 
-	r2 := <-promiseAll(promises)
+	r2 := <-task
+	var r3 EndpointResult[[]any]
+	if task1 != nil {
+		r3 = <-task1
+	}
+	var r4 AsyncResult[[]map[string]any]
+	if task2 != nil {
+		r4 = <-task2
+	}
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var results []any = r2.Value
+	if r3.Err != nil {
+		panic(r3.Err)
+	}
+	if r4.Err != nil {
+		panic(r4.Err)
+	}
+	var results []any = []any{}
+	results = append(results, r2.Value)
+	if task1 != nil {
+		results = append(results, r3.Value)
+	}
+	if task2 != nil {
+		results = append(results, MapSliceToList(r4.Value))
+	}
 	var response map[string]any
 	if 0 < len(results) {
 		response, _ = results[0].(map[string]any)
@@ -1966,18 +1988,14 @@ func (this *Interactivebrokers) BeforeClose() any {
 	this.Options["autoRegainSession"] = 0
 	return nil
 }
-func (this *Interactivebrokers) LoadMarketsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Interactivebrokers) LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.loadMarketsBody(ch, optionalArgs...)
+	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Interactivebrokers) loadMarketsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Interactivebrokers) loadMarketsBody(ch chan AsyncResult[map[string]any], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 
 	r := <-this.AuthenticateAsync()
 	if r.Err != nil {
@@ -2023,7 +2041,7 @@ func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	if types == nil {
 		types = []any{}
 	}
-	var promises []any = []any{}
+	var promises []<-chan AsyncResult[any]
 	// the order matters, on symbol collisions the earlier contract keeps the plain symbol
 	if this.InArray("stock", types) {
 		promises = append(promises, this.FetchStockMarketsAsync(params))
@@ -2045,7 +2063,7 @@ func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 		promises = append(promises, this.FetchBondMarketsAsync(params))
 	}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2132,7 +2150,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]ma
 		return nil
 	}
 	var chunkSize int = 330 // above this number, response becomes unreliable
-	var promises []any = []any{}
+	var promises []<-chan AsyncResult[any]
 	var chunk []string = []string{}
 	for k := 0; k < numDetails; k++ {
 		var detailId string = detailIds[k]
@@ -2147,7 +2165,7 @@ func (this *Interactivebrokers) fetchSecWithDetailsBody(ch chan AsyncResult[[]ma
 		}
 	}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2196,7 +2214,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var forexCurrencies, _ = options["forexCurrencies"].([]any)
-	var promises []any = []any{}
+	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(forexCurrencies); i++ {
 		var fxCurrency string = *this.SafeString(forexCurrencies, i, "")
 		var pairsRequest map[string]any = map[string]any{
@@ -2205,7 +2223,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 		promises = append(promises, this.MarketsEndpointCallAsync(this.Extend(pairsRequest, params), "webapiGetV1ApiIserverCurrencyPairs", map[string]any{}))
 	}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2256,7 +2274,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var cryptoSpotSymbols, _ = options["cryptoSpotSymbols"].([]any)
-	var promises []any = []any{}
+	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(cryptoSpotSymbols); i++ {
 		var cryptoSymbol string = *this.SafeString(cryptoSpotSymbols, i, "")
 		var searchRequest map[string]any = map[string]any{
@@ -2266,7 +2284,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 		promises = append(promises, this.MarketsEndpointCallAsync(this.Extend(searchRequest, params), "webapiPostV1ApiIserverSecdefSearch", []any{}))
 	}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2525,7 +2543,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 	var entries map[string]any = map[string]any{}
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var cfdExchanges, _ = options["cfdExchanges"].([]any)
-	var promises []any = []any{}
+	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(cfdExchanges); i++ {
 		var request map[string]any = map[string]any{
 			"exchange":   this.SafeString(cfdExchanges, i, ""),
@@ -2534,7 +2552,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 		promises = append(promises, this.MarketsEndpointCallAsync(request, "webapiGetV1ApiTrsrvAllConids", []any{}))
 	}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2597,7 +2615,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var bondSymbols, _ = options["bondSymbols"].([]any)
 	var bondFilters, _ = options["bondFilters"].(map[string]any)
-	var searchPromises []any = []any{}
+	var searchPromises []<-chan AsyncResult[any]
 	for i := 0; i < len(bondSymbols); i++ {
 		var searchRequest map[string]any = map[string]any{
 			"symbol":  this.SafeString(bondSymbols, i, ""),
@@ -2606,7 +2624,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 		searchPromises = append(searchPromises, this.MarketsEndpointCallAsync(this.Extend(searchRequest, params), "webapiPostV1ApiIserverSecdefSearch", []any{}))
 	}
 
-	r1 := <-promiseAll(searchPromises)
+	r1 := <-PromiseAllTyped[any, AsyncResult[any]](searchPromises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2626,7 +2644,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 		filterParts = append(filterParts, filterId+":"+filterValue)
 	}
 	var filterPartsLength int = len(filterParts)
-	var contractPromises []any = []any{}
+	var contractPromises []<-chan AsyncResult[any]
 	for i := 0; i < len(searchResults); i++ {
 		var searchResult, _ = searchResults[i].([]any)
 		for j := 0; j < len(searchResult); j++ {
@@ -2647,7 +2665,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 		}
 	}
 
-	r2 := <-promiseAll(contractPromises)
+	r2 := <-PromiseAllTyped[any, AsyncResult[any]](contractPromises...)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -3669,12 +3687,12 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	fields, query := this.HandleOptionAndParams(params, "fetchTickers", "fields")
 	var fieldsList []string = this.SafeStringList([]any{fields}, []any{0})
 	var fieldsString string = ""
@@ -3821,12 +3839,12 @@ func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var fields string = *this.SafeString(params, "fields", "84,85,86,88")
 	var query map[string]any = this.OmitDict(params, "fields")
 
@@ -3874,12 +3892,12 @@ func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[stri
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r2 := <-this.IbkrFetchSnapshotAsync(symbolsNormalized, "31", []string{"31"}, params)
 	if r2.Err != nil {
@@ -3940,12 +3958,12 @@ func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[stri
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r2 := <-this.IbkrFetchSnapshotAsync(symbolsNormalized, "7635", []string{"7635"}, params)
 	if r2.Err != nil {
@@ -3991,12 +4009,12 @@ func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[s
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	for i := 0; i < len(symbolsNormalized); i++ {
 		var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbolsNormalized[i]))
 		if !market.Contract {
@@ -4204,7 +4222,7 @@ func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], sym
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4258,7 +4276,7 @@ func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], sym
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Interactivebrokers) IbkrPeriod(duration int64, limit int64) string {
@@ -4656,7 +4674,7 @@ func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symb
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4712,7 +4730,7 @@ func (this *Interactivebrokers) createTestOrderBody(ch chan AsyncResult[any], sy
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4976,7 +4994,7 @@ func (this *Interactivebrokers) editOrderBody(ch chan AsyncResult[Order], id str
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5044,7 +5062,7 @@ func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id s
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5106,7 +5124,7 @@ func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id st
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5203,7 +5221,7 @@ func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], op
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5223,7 +5241,7 @@ func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], op
 	}
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(parsed, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(parsed, symbol, since, limit, false))}
 	return nil
 }
 
@@ -5377,7 +5395,7 @@ func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncRe
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5404,7 +5422,7 @@ func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncRe
 		}
 	}
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(result, symbol, since, limit, false))}
 	return nil
 }
 
@@ -5443,7 +5461,7 @@ func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResul
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5464,7 +5482,7 @@ func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResul
 	var parsed []any = this.ParseOrders(orders, market, nil, nil)
 	var filtered []any = this.FilterBy(parsed, "status", status)
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(filtered, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(filtered, symbol, since, limit, false))}
 	return nil
 }
 
@@ -5494,7 +5512,7 @@ func (this *Interactivebrokers) fetchLiveOrdersRawBody(ch chan AsyncResult[[]map
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5771,7 +5789,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -6104,7 +6122,7 @@ func (this *Interactivebrokers) fetchPositionsBody(ch chan AsyncResult[[]Positio
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -6178,7 +6196,7 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}

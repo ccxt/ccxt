@@ -1174,7 +1174,7 @@ func (this *Coinbaseinternational) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], 
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchOHLCV", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1263,7 +1263,7 @@ func (this *Coinbaseinternational) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], 
 	}
 	var candles []any = this.ConvertTradingViewToOHLCV(result, "ticks", "open", "high", "low", "close", "volume", true)
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, &limit, false))}
 	return nil
 }
 func (this *Coinbaseinternational) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1317,7 +1317,7 @@ func (this *Coinbaseinternational) fetchFundingRateHistoryBody(ch chan AsyncResu
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1451,12 +1451,12 @@ func (this *Coinbaseinternational) fetchTickersBody(ch chan AsyncResult[map[stri
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchTickers", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved []string = this.MarketSymbols(symbols)
+	var symbolsResolved []string = this.MarketSymbols(symbols, nil, true, false, false)
 	if symbolsResolved == nil {
 		panic(ArgumentsRequired(this.Id + " fetchTickers() requires a symbols argument"))
 	}
@@ -1506,7 +1506,7 @@ func (this *Coinbaseinternational) fetchTickerBody(ch chan AsyncResult[Ticker], 
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchTicker", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1650,7 +1650,7 @@ func (this *Coinbaseinternational) fetchOrderBookBody(ch chan AsyncResult[OrderB
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchOrderBook", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1765,7 +1765,7 @@ func (this *Coinbaseinternational) fetchBalanceBody(ch chan AsyncResult[Balances
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchBalance", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2125,7 +2125,7 @@ func (this *Coinbaseinternational) fetchTransfersBody(ch chan AsyncResult[[]Tran
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2296,7 +2296,7 @@ func (this *Coinbaseinternational) fetchPositionBody(ch chan AsyncResult[Positio
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchPosition", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2467,7 +2467,7 @@ func (this *Coinbaseinternational) fetchPositionsBody(ch chan AsyncResult[[]Posi
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchPositions", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2523,7 +2523,7 @@ func (this *Coinbaseinternational) fetchPositionsBody(ch chan AsyncResult[[]Posi
 		ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(result))}
 		return nil
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(result, symbolsNormalized))}
 	return nil
@@ -2567,7 +2567,7 @@ func (this *Coinbaseinternational) fetchDepositsWithdrawalsBody(ch chan AsyncRes
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2703,7 +2703,7 @@ func (this *Coinbaseinternational) fetchWithdrawalsBody(ch chan AsyncResult[[]Tr
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchWithdrawals", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2758,7 +2758,7 @@ func (this *Coinbaseinternational) fetchDepositsBody(ch chan AsyncResult[[]Trans
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchDeposits", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2905,7 +2905,7 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 	var paramsResolved map[string]any = this.HandleRouteAndParams("createOrder", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3263,7 +3263,7 @@ func (this *Coinbaseinternational) cancelOrderBody(ch chan AsyncResult[Order], i
 	var paramsResolved map[string]any = this.HandleRouteAndParams("cancelOrder", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3352,7 +3352,7 @@ func (this *Coinbaseinternational) cancelAllOrdersBody(ch chan AsyncResult[[]Ord
 	var paramsResolved map[string]any = this.HandleRouteAndParams("cancelAllOrders", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3437,7 +3437,7 @@ func (this *Coinbaseinternational) editOrderBody(ch chan AsyncResult[Order], id 
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3562,7 +3562,7 @@ func (this *Coinbaseinternational) fetchOrderBody(ch chan AsyncResult[Order], id
 	var paramsResolved map[string]any = this.HandleRouteAndParams("fetchOrder", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3661,7 +3661,7 @@ func (this *Coinbaseinternational) fetchOpenOrdersBody(ch chan AsyncResult[[]Ord
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3764,7 +3764,7 @@ func (this *Coinbaseinternational) fetchMyTradesBody(ch chan AsyncResult[[]Trade
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4003,7 +4003,7 @@ func (this *Coinbaseinternational) fetchLeverageBody(ch chan AsyncResult[Leverag
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4101,7 +4101,7 @@ func (this *Coinbaseinternational) setLeverageBody(ch chan AsyncResult[map[strin
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4156,13 +4156,7 @@ func (this *Coinbaseinternational) setLeverageBody(ch chan AsyncResult[map[strin
  * @param {boolean} [useEddsa] true for Ed25519 keys, false for ECDSA PEM keys
  * @returns {string} signed JWT
  */
-func (this *Coinbaseinternational) CreateAuthToken(seconds int64, optionalArgs ...any) any {
-	var method *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = method
-	var url *string = GetArgStringPtr(optionalArgs, 1, nil)
-	_ = url
-	var useEddsa bool = GetArgBool(optionalArgs, 2, false)
-	_ = useEddsa
+func (this *Coinbaseinternational) CreateAuthToken(seconds int64, method *string, url *string, useEddsa bool) any {
 	var uri *string = nil
 	if (url != nil) && (method != nil) {
 		var fullUri string = *method + " " + strings.Replace(*url, "https://", "", 1)
@@ -4177,11 +4171,11 @@ func (this *Coinbaseinternational) CreateAuthToken(seconds int64, optionalArgs .
 	}
 	var nonce string = this.RandomBytes(16)
 	var aud string = "retail_rest_api_proxy"
-	if useEddsa == true {
+	if useEddsa {
 		aud = "cdp_service"
 	}
 	var iss string = "coinbase-cloud"
-	if useEddsa == true {
+	if useEddsa {
 		iss = "cdp"
 	}
 	var request map[string]any = map[string]any{
@@ -4193,13 +4187,13 @@ func (this *Coinbaseinternational) CreateAuthToken(seconds int64, optionalArgs .
 		"iat": seconds,
 	}
 	if uri != nil {
-		if !(useEddsa == true) {
+		if !useEddsa {
 			request["uri"] = uri
 		} else {
 			request["uris"] = []any{uri}
 		}
 	}
-	if useEddsa == true {
+	if useEddsa {
 		var byteArray []byte = this.Base64ToBinary(this.Secret)
 		var seed []any = this.ArraySlice(byteArray, 0, 32)
 		return Jwt(request, seed, sha256, false, map[string]any{
@@ -4328,7 +4322,7 @@ func (this *Coinbaseinternational) Sign(path string, optionalArgs ...any) map[st
 		panic(NotSupported(this.Id + " " + rpcMethod + " is only documented on the Coinbase gateway"))
 	}
 	if (access == "public") && (path == "auth") {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		if isNativeDeribit {
 			requestParams = this.Extend(map[string]any{
 				"grant_type":    "client_credentials",
@@ -4338,11 +4332,11 @@ func (this *Coinbaseinternational) Sign(path string, optionalArgs ...any) map[st
 		} else {
 			requestParams = this.Extend(map[string]any{
 				"grant_type": "coinbase_cdp",
-				"token":      this.CreateAuthToken(this.Seconds(), method, url, this.IsEddsaSecret()),
+				"token":      this.CreateAuthToken(this.Seconds(), &method, &url, this.IsEddsaSecret()),
 			}, requestParams)
 		}
 	} else if (access == "private") && isNativeDeribit {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		var nonce *string = this.NumberToString(this.Nonce())
 		var signedRequest string = "/" + "api/" + this.Version + "/" + access + "/" + path

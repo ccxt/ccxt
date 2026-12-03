@@ -1025,7 +1025,7 @@ func (this *Kalshi) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1163,7 +1163,7 @@ func (this *Kalshi) fetchOpenInterestBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1389,7 +1389,7 @@ func (this *Kalshi) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	}
 	// batch-resolve the uncached outcomes (one markets request per 100 tickers)
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1489,7 +1489,7 @@ func (this *Kalshi) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1620,7 +1620,7 @@ func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1727,7 +1727,7 @@ func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	// parseOHLCV can stamp each candle at its OPEN (the CCXT convention)
 	this.Options["ohlcvCandleDurationSeconds"] = tf
 
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usableCandles, outcomeObj, timeframe, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usableCandles, outcomeObj, timeframe, since, limit, false))}
 	return nil
 }
 
@@ -1815,7 +1815,7 @@ func (this *Kalshi) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1949,7 +1949,7 @@ func (this *Kalshi) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1995,7 +1995,7 @@ func (this *Kalshi) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 		}
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(result, since, limit, "timestamp"))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterBySinceLimit(result, since, limit, "timestamp", false))}
 	return nil
 }
 
@@ -2164,7 +2164,7 @@ func (this *Kalshi) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	if outcomesLength > 0 {
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2248,7 +2248,7 @@ func (this *Kalshi) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2284,7 +2284,7 @@ func (this *Kalshi) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 		}
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionSettlement]{Value: ccxt.PredictionSettlementsFromList(this.FilterBySinceLimit(result, since, limit, "timestamp"))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionSettlement]{Value: ccxt.PredictionSettlementsFromList(this.FilterBySinceLimit(result, since, limit, "timestamp", false))}
 	return nil
 }
 
@@ -2467,7 +2467,7 @@ func (this *Kalshi) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2528,7 +2528,7 @@ func (this *Kalshi) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2603,7 +2603,7 @@ func (this *Kalshi) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		}
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterBySinceLimit(result, since, limit, "timestamp"))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterBySinceLimit(result, since, limit, "timestamp", false))}
 	return nil
 }
 
@@ -2633,7 +2633,7 @@ func (this *Kalshi) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2799,7 +2799,7 @@ func (this *Kalshi) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 		panic(ccxt.ArgumentsRequired(this.Id + " createOrder() requires a price - kalshi has only limit orders (no market orders). For immediate execution pass an aggressive price with params { 'time_in_force': 'immediate_or_cancel' }"))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2933,7 +2933,7 @@ func (this *Kalshi) editOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder]
 		panic(ccxt.ArgumentsRequired(this.Id + " editOrder() requires an amount"))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2976,7 +2976,7 @@ func (this *Kalshi) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	var outcomeObj any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3033,7 +3033,7 @@ func (this *Kalshi) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3765,7 +3765,7 @@ func (this *Kalshi) Sign(path string, optionalArgs ...any) map[string]any {
 	}, existingHeaders)
 	var bodyValue *string = nil
 	if access == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timestamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		// Signing payload: {timestamp}{METHOD}{path}, where path is the full request path
 		// INCLUDING the /trade-api/v2 prefix and any path params substituted in, but NOT

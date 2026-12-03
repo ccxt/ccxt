@@ -170,7 +170,7 @@ func (this *Htx) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -186,7 +186,7 @@ func (this *Htx) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 		"marketId": market["id"],
 	})
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, false, false)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -218,7 +218,7 @@ func (this *Htx) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -327,7 +327,7 @@ func (this *Htx) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -337,7 +337,7 @@ func (this *Htx) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol 
 	var marketId string = *this.SafeString(market, "id", "")
 	var messageHash string = "market." + marketId + ".trade.detail"
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, false, false)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -376,7 +376,7 @@ func (this *Htx) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -473,7 +473,7 @@ func (this *Htx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -484,7 +484,7 @@ func (this *Htx) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol s
 	var marketId string = *this.SafeString(market, "id", "")
 	var messageHash string = "market." + marketId + ".kline." + *interval
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, false, false)
 
 	r1 := <-this.SubscribePublicAsync(url, symbolValue, messageHash, nil, params)
 	if r1.Err != nil {
@@ -527,7 +527,7 @@ func (this *Htx) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -621,7 +621,7 @@ func (this *Htx) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -650,7 +650,7 @@ func (this *Htx) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 		messageHash = "market." + marketId + ".depth.size_" + strconv.FormatInt(limitResolved, 10) + ".high_freq"
 	}
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true, false)
 	var method any = this.HandleOrderBookSubscription
 	var paramsExtended map[string]any = params
 	if !(*this.SafeBool(market, "spot", false)) {
@@ -696,7 +696,7 @@ func (this *Htx) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -856,7 +856,7 @@ func (this *Htx) watchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[ccxt.OrderB
 	var attempts *int64 = this.SafeInteger(subscription, "numAttempts", 0)
 	var market map[string]any = this.Market(symbol)
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, true, false)
 	var requestId int64 = this.RequestId()
 	var request map[string]any = map[string]any{
 		"req": messageHash,
@@ -1162,10 +1162,10 @@ func (this *Htx) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], optio
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1364,7 +1364,7 @@ func (this *Htx) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], optiona
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2040,7 +2040,7 @@ func (this *Htx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2069,7 +2069,7 @@ func (this *Htx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		typeVarStr := "future"
 		typeVar = &typeVarStr
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var paramsPositions map[string]any = this.Extend(map[string]any{}, params)
 	if !hasMarket {
 		paramsPositions = paramsSubType
@@ -2319,7 +2319,7 @@ func (this *Htx) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], optio
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2742,7 +2742,7 @@ func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription 
 					subHash = &s
 				}
 			}
-			this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
+			this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash, false)
 		}
 	}
 	this.CleanCache(subscription)
@@ -3459,15 +3459,7 @@ func (this *Htx) ParseWsTrade(trade any, optionalArgs ...any) map[string]any {
 	}
 	return ccxt.TradeToMap(this.SafeTrade(literal287531, marketResolved))
 }
-func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
-	var isLinear bool = ccxt.GetArgBool(optionalArgs, 0, true)
-	_ = isLinear
-	var isPrivate bool = ccxt.GetArgBool(optionalArgs, 1, false)
-	_ = isPrivate
-	var isFeed bool = ccxt.GetArgBool(optionalArgs, 2, false)
-	_ = isFeed
-	var isV5 bool = ccxt.GetArgBool(optionalArgs, 3, false)
-	_ = isV5
+func (this *Htx) GetUrlByMarketType(typeVar *string, isLinear bool, isPrivate bool, isFeed bool, isV5 bool) any {
 	var api string = *this.SafeString(this.Options, "api", "api")
 	var hostname map[string]any = map[string]any{
 		"hostname": this.Hostname,
@@ -3479,14 +3471,14 @@ func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 	var url any = nil
 	if typeVar != nil && *typeVar == "spot" {
 		var spotUrls, _ = typeUrlsByApi["spot"].(map[string]any)
-		if isPrivate == true {
+		if isPrivate {
 			if derefPtr := this.SafeString(spotUrls, "private"); derefPtr != nil {
 				hostnameURL = *derefPtr
 			} else {
 				hostnameURL = nil
 			}
 		} else {
-			if isFeed == true {
+			if isFeed {
 				if derefPtr := this.SafeString(spotUrls, "feed"); derefPtr != nil {
 					hostnameURL = *derefPtr
 				} else {
@@ -3507,7 +3499,7 @@ func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 			typeUrls, _ = typeUrlsByApi[*typeVar].(map[string]any)
 		}
 		var subTypeUrl map[string]any = nil
-		if isLinear == true {
+		if isLinear {
 			subTypeUrl, _ = typeUrls["linear"].(map[string]any)
 			if subTypeUrl == nil {
 				subTypeUrl = map[string]any{}
@@ -3518,8 +3510,8 @@ func (this *Htx) GetUrlByMarketType(typeVar *string, optionalArgs ...any) any {
 				subTypeUrl = map[string]any{}
 			}
 		}
-		if isPrivate == true {
-			if (isV5 == true) && (isLinear == true) {
+		if isPrivate {
+			if isV5 && isLinear {
 				if derefPtr := this.SafeString2(subTypeUrl, "privateV5", "private"); derefPtr != nil {
 					url = *derefPtr
 				} else {
@@ -3597,7 +3589,7 @@ func (this *Htx) unsubscribePublicBody(ch chan ccxt.AsyncResult[bool], market ma
 		panic(ccxt.ArgumentsRequired(this.Id + " unsubscribePublic() market is required"))
 	}
 	var isLinearMarket bool = (market["linear"] == true)
-	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, isFeed)
+	var url any = this.GetUrlByMarketType(this.SafeString(market, "type"), isLinearMarket, false, isFeed, false)
 	var subscription map[string]any = map[string]any{
 		"unsubscribe":      true,
 		"id":               strconv.FormatInt(requestId, 10),
@@ -3670,7 +3662,7 @@ func (this *Htx) subscribePrivateBody(ch chan ccxt.AsyncResult[any], channel any
 	}
 	var isLinear bool = (subtype != nil && *subtype == "linear")
 	var isV5 *bool = this.SafeBool(subscriptionParams, "isV5", false)
-	var url any = this.GetUrlByMarketType(typeVar, isLinear, true, false, isV5)
+	var url any = this.GetUrlByMarketType(typeVar, isLinear, true, false, *isV5)
 	var hostnames map[string]any
 	hostnames, _ = this.Urls["hostnames"].(map[string]any)
 	var hostname *string = nil
@@ -3716,7 +3708,7 @@ func (this *Htx) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalArg
 	if (url == nil) || (hostname == nil) || (typeVar == nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " authenticate requires a url, hostname and type argument"))
 	}
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var messageHash string = "auth"
 	var relativePath string = strings.Replace(*url, "wss://"+*hostname, "", 1)
 	var client ccxt.ClientInterface = this.Client(url)

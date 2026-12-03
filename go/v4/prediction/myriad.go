@@ -926,7 +926,7 @@ func (this *Myriad) fetchTradeQuoteBody(ch chan ccxt.AsyncResult[map[string]any]
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1160,7 +1160,7 @@ func (this *Myriad) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1411,7 +1411,7 @@ func (this *Myriad) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		}
 	}
 
-	r := <-this.LoadOutcomesAsync(orderOutcomes)
+	r := <-this.LoadOutcomesAsync(orderOutcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1477,7 +1477,7 @@ func (this *Myriad) editOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder]
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1537,7 +1537,7 @@ func (this *Myriad) createAmmOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 		panic(ccxt.ArgumentsRequired(this.Id + " createOrder() requires a privateKey to sign the on-chain transaction"))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2077,7 +2077,7 @@ func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var rowOutcomeId *string = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2153,7 +2153,7 @@ func (this *Myriad) fetchAmmOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	var sorted []any = this.SortBy(result, "timestamp", true)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit, false))}
 	return nil
 }
 
@@ -2256,7 +2256,7 @@ func (this *Myriad) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	var market any = nil
 	if outcome != nil {
 
-		r2 := <-this.LoadOutcomeAsync(outcome)
+		r2 := <-this.LoadOutcomeAsync(outcome, false)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -2300,7 +2300,7 @@ func (this *Myriad) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	var networkId *string = this.SafeString(params, "network_id", this.SafeString(this.Options, "defaultNetworkId", "56"))
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2516,7 +2516,7 @@ func (this *Myriad) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	var market any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2575,7 +2575,7 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	var outcomeSymbol *string = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2655,7 +2655,7 @@ func (this *Myriad) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	// outcome ids — and filter by the requested outcome client-side
 	var orders []any = this.ParsePredictionOrders(data)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit, false))}
 	return nil
 }
 
@@ -3249,7 +3249,7 @@ func (this *Myriad) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3367,7 +3367,7 @@ func (this *Myriad) fetchTradingFeeBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3570,7 +3570,7 @@ func (this *Myriad) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3795,7 +3795,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3925,7 +3925,7 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 		}
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usablePoints, outcomeObj, timeframe, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usablePoints, outcomeObj, timeframe, since, limit, false))}
 	return nil
 }
 
@@ -4011,7 +4011,7 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var result map[string]any = map[string]any{}
 	// resolve the uncached outcomes first, then group by parent market to fetch each market only once
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4035,7 +4035,7 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 		grouped = append(grouped, outcomeObj)
 		outcomesByMarket[key] = grouped
 	}
-	var promises []any = []any{}
+	var promises []<-chan ccxt.EndpointResult[map[string]any]
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
 		var grouped, _ = outcomesByMarket[key].([]any)
@@ -4050,16 +4050,16 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 		}, params)))
 	}
 
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
 		var response map[string]any
 		if (i >= 0) && (i < len(responses)) {
-			response, _ = responses[i].(map[string]any)
+			response = responses[i]
 		}
 		if response == nil {
 			response = map[string]any{}
@@ -4105,7 +4105,7 @@ func (this *Myriad) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4253,16 +4253,16 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 	if queriesLength > 0 {
 		// some markets are only discoverable through the questions search endpoint
 
-		r := <-ccxt.PromiseAll([]any{this.FetchRawMarketsBySearchAsync(queries, rest), this.FetchRawQuestionsBySearchAsync(queries, rest)})
+		r := <-ccxt.PromiseAllTyped[[]map[string]any, ccxt.AsyncResult[[]map[string]any]](this.FetchRawMarketsBySearchAsync(queries, rest), this.FetchRawQuestionsBySearchAsync(queries, rest))
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		responses := r.Value
-		rawMarkets, _ = responses[0].([]any)
+		var responses [][]map[string]any = r.Value
+		rawMarkets = ccxt.MapSliceToList(responses[0])
 		if rawMarkets == nil {
 			rawMarkets = []any{}
 		}
-		rawQuestions, _ = responses[1].([]any)
+		rawQuestions = ccxt.MapSliceToList(responses[1])
 		if rawQuestions == nil {
 			rawQuestions = []any{}
 		}
@@ -4296,16 +4296,16 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 		if requestedTagsLength == 0 {
 			// unscoped mode: fetch bounded open lists from both sources and merge
 
-			r3 := <-ccxt.PromiseAll([]any{this.FetchRawMarketsListAsync(rest), this.FetchRawQuestionsListAsync(rest)})
+			r3 := <-ccxt.PromiseAllTyped[[]map[string]any, ccxt.AsyncResult[[]map[string]any]](this.FetchRawMarketsListAsync(rest), this.FetchRawQuestionsListAsync(rest))
 			if r3.Err != nil {
 				panic(r3.Err)
 			}
-			var listResponses []any = r3.Value
-			rawMarkets, _ = listResponses[0].([]any)
+			var listResponses [][]map[string]any = r3.Value
+			rawMarkets = ccxt.MapSliceToList(listResponses[0])
 			if rawMarkets == nil {
 				rawMarkets = []any{}
 			}
-			rawQuestions, _ = listResponses[1].([]any)
+			rawQuestions = ccxt.MapSliceToList(listResponses[1])
 			if rawQuestions == nil {
 				rawQuestions = []any{}
 			}
@@ -4319,16 +4319,16 @@ func (this *Myriad) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 			// run both searches in parallel; some events are only discoverable from questions,
 			// while market search is still the primary source for market-level data
 
-			r4 := <-ccxt.PromiseAll([]any{this.FetchRawMarketsBySearchAsync(tagQueries, rest), this.FetchRawQuestionsBySearchAsync(tagQueries, rest)})
+			r4 := <-ccxt.PromiseAllTyped[[]map[string]any, ccxt.AsyncResult[[]map[string]any]](this.FetchRawMarketsBySearchAsync(tagQueries, rest), this.FetchRawQuestionsBySearchAsync(tagQueries, rest))
 			if r4.Err != nil {
 				panic(r4.Err)
 			}
-			responses := r4.Value
-			rawMarkets, _ = responses[0].([]any)
+			var responses [][]map[string]any = r4.Value
+			rawMarkets = ccxt.MapSliceToList(responses[0])
 			if rawMarkets == nil {
 				rawMarkets = []any{}
 			}
-			rawQuestions, _ = responses[1].([]any)
+			rawQuestions = ccxt.MapSliceToList(responses[1])
 			if rawQuestions == nil {
 				rawQuestions = []any{}
 			}
@@ -4686,7 +4686,7 @@ func (this *Myriad) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4843,7 +4843,7 @@ func (this *Myriad) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTr
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -4904,7 +4904,7 @@ func (this *Myriad) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 		panic(ccxt.ArgumentsRequired(this.Id + " watchMyTrades() requires a outcome (the trades channel is per-market)"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5061,7 +5061,7 @@ func (this *Myriad) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTick
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5120,7 +5120,7 @@ func (this *Myriad) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 		panic(r.Err)
 	}
 
-	r1 := <-this.LoadOutcomesAsync(outcomes)
+	r1 := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -5288,7 +5288,7 @@ func (this *Myriad) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	var outcomeResolved *string = outcome
 	if outcomeResolved != nil {
 
-		r := <-this.LoadOutcomeAsync(outcomeResolved)
+		r := <-this.LoadOutcomeAsync(outcomeResolved, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5390,7 +5390,7 @@ func (this *Myriad) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	_ = params
 	if outcomes != nil {
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

@@ -25,13 +25,12 @@ func HelperTestInitThrottler() {
 	Assert(exchange.InArray(cost, []any{1, 1}))
 	Assert(!(InOp(tokenBucket, "maxCapacity")) || EvalTruthy(exchange.InArray(GetValue(tokenBucket, "maxCapacity"), []any{1000, 1000})))
 }
-func HelperTestSandboxState(exchange *ccxt.Exchange, optionalArgs ...any) {
-	var expectEnabled bool = ccxt.GetArgBool(optionalArgs, 0, true)
-	_ = expectEnabled
+func HelperTestSandboxState(exchange *ccxt.Exchange, expectEnabled bool) {
 	Assert(!IsEqual(exchange.Urls, nil))
-	Assert(InOp(exchange.Urls, "test"))
+	_, hasIn1 := exchange.Urls["test"]
+	Assert(hasIn1)
 	var isSandboxModeEnabled any = ExchangeProp(exchange, "isSandboxModeEnabled")
-	if expectEnabled == true {
+	if expectEnabled {
 		Assert((isSandboxModeEnabled == true))
 		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "api"), "public"), "https://testnet.org"))
 		Assert(IsEqual(GetValue(GetValue(exchange.Urls, "apiBackup"), "public"), "https://example.com"))
@@ -208,8 +207,8 @@ func HelperTestProperties() {
 		"BCHSV": "BSV",
 	})
 	// fetch history
-	var fetchHistoryCache any = exchange.GetFetchCache()
-	assert((IsEqual(GetArrayLength(fetchHistoryCache), 0)), "fetchHistoryCache should be an empty array")
+	var fetchHistoryCache []map[string]any = exchange.GetFetchCache()
+	assert((len(fetchHistoryCache) == 0), "fetchHistoryCache should be an empty array")
 }
 func TestAfterConstructor() {
 	// here should be added all needed tests

@@ -306,7 +306,7 @@ func (this *Opinion) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOu
 	defer ccxt.ReturnPanicError(ch)
 	if this.OutcomeSearchQuery(outcomeSymbol) == nil {
 
-		r := <-this.LoadOutcomesAsync()
+		r := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -826,7 +826,7 @@ func (this *Opinion) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -835,16 +835,16 @@ func (this *Opinion) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 		outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
 	}
 	var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
-	var promises []any = []any{this.OpinionPublicGetTokenLatestPrice(this.Extend(map[string]any{
+	var promises []<-chan ccxt.EndpointResult[map[string]any] = []<-chan ccxt.EndpointResult[map[string]any]{this.OpinionPublicGetTokenLatestPrice(this.Extend(map[string]any{
 		"token_id": tokenId,
 	}, params)), this.OpinionPublicGetTokenOrderbook(this.Extend(map[string]any{
 		"token_id": tokenId,
 	}, params))}
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var priceResponsebookResponseVariable []any = r1.Value
+	var priceResponsebookResponseVariable []map[string]any = r1.Value
 	priceResponse := priceResponsebookResponseVariable[0]
 	bookResponse := priceResponsebookResponseVariable[1]
 	var response map[string]any = map[string]any{
@@ -952,12 +952,12 @@ func (this *Opinion) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())"))
 	}
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var outcomesLength int = len(outcomes)
-	var promises []any = []any{}
+	var promises []<-chan ccxt.EndpointResult[map[string]any]
 	for i := 0; i < outcomesLength; i++ {
 		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
 		var tokenId *string = this.SafeString(outcomeObj, "outcomeId")
@@ -969,11 +969,11 @@ func (this *Opinion) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 		}, params)))
 	}
 
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	var result map[string]any = map[string]any{}
 	for i := 0; i < outcomesLength; i++ {
 		var outcomeObj map[string]any = this.Outcome(&outcomes[i])
@@ -1018,7 +1018,7 @@ func (this *Opinion) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1103,7 +1103,7 @@ func (this *Opinion) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outc
 		panic(ccxt.BadRequest(this.Id + " fetchOHLCV() unsupported timeframe " + timeframe + ", supported timeframes are " + strings.Join(supportedKeys, ", ")))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1144,7 +1144,7 @@ func (this *Opinion) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outc
 	}
 	var sorted []any = this.SortBy(candles, 0)
 
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(sorted, since, limit, 0))}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(sorted, since, limit, 0, false))}
 	return nil
 }
 
@@ -1396,9 +1396,9 @@ func (this *Opinion) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 
-	r1 := <-this.LoadOutcomeAsync(&outcome)
+	r1 := <-this.LoadOutcomeAsync(&outcome, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1705,7 +1705,7 @@ func (this *Opinion) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	var request map[string]any = map[string]any{}
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1764,7 +1764,7 @@ func (this *Opinion) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	var outcomeObj any = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1924,7 +1924,7 @@ func (this *Opinion) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	}
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2192,7 +2192,7 @@ func (this *Opinion) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if outcomes != nil {
 		outcomesLength = len(outcomes)
 
-		r1 := <-this.LoadOutcomesAsync(outcomes)
+		r1 := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2669,7 +2669,7 @@ func (this *Opinion) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2810,7 +2810,7 @@ func (this *Opinion) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTic
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2898,7 +2898,7 @@ func (this *Opinion) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3004,7 +3004,7 @@ func (this *Opinion) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		panic(ccxt.ArgumentsRequired(this.Id + " watchOrders() requires an outcome (the order update channel is per-market)"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3156,7 +3156,7 @@ func (this *Opinion) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		panic(ccxt.ArgumentsRequired(this.Id + " watchMyTrades() requires an outcome (the trade record channel is per-market)"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}

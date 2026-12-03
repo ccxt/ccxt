@@ -1013,7 +1013,7 @@ func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optiona
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var amount *float64 = this.SafeNumber(params, "amount")
 	if amount == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " approve() requires params.amount - the USDC amount to move into the proxy wallet"))
@@ -1198,9 +1198,9 @@ func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	_ = price
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1505,7 +1505,7 @@ func (this *Sxbet) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var request map[string]any = map[string]any{
 		"orders": []any{map[string]any{
 			"orderId": id,
@@ -1549,7 +1549,7 @@ func (this *Sxbet) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOr
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var idsLength int = len(ids)
 	if idsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " cancelOrders() requires a non-empty ids argument"))
@@ -1616,7 +1616,7 @@ func (this *Sxbet) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var eventId *string = this.SafeString2(params, "eventId", "sportXeventId")
 	var rest map[string]any = this.OmitDict(params, []any{"eventId", "sportXeventId"})
 	var isEventScoped bool = (eventId != nil)
@@ -1824,7 +1824,7 @@ func (this *Sxbet) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1914,14 +1914,14 @@ func (this *Sxbet) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder]
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if false {
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchOrder() requires an id argument"))
 	}
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1980,7 +1980,7 @@ func (this *Sxbet) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTra
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchTrades() requires an outcome argument - the venue requires the trades listing to be scoped"))
 	}
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2040,12 +2040,12 @@ func (this *Sxbet) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var request map[string]any = map[string]any{}
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2253,7 +2253,7 @@ func (this *Sxbet) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	_ = outcomes
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	// copy to a plain list so the transpilers and the strict null checks see one shape
 	var outcomesList []string
 	if outcomes == nil {
@@ -2265,7 +2265,7 @@ func (this *Sxbet) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Prediction
 	var wantedMarkets map[string]any = map[string]any{}
 	if outcomesLength > 0 {
 
-		r := <-this.LoadOutcomesAsync(outcomesList)
+		r := <-this.LoadOutcomesAsync(outcomesList, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2405,14 +2405,14 @@ func (this *Sxbet) fetchSettlementsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var request map[string]any = map[string]any{
 		"status": "SETTLED",
 	}
 	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2607,7 +2607,7 @@ func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2733,7 +2733,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 	for i := 0; i < outcomesLength; i++ {
 		var outcomeItem string = outcomes[i]
 
-		r := <-this.LoadOutcomeAsync(&outcomeItem)
+		r := <-this.LoadOutcomeAsync(&outcomeItem, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2951,7 +2951,7 @@ func (this *Sxbet) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.PredictionOr
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3388,7 +3388,7 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3546,7 +3546,7 @@ func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3682,7 +3682,7 @@ func (this *Sxbet) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionTra
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3809,7 +3809,7 @@ func (this *Sxbet) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionT
 	var messageHash string = "myTrades"
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3885,7 +3885,7 @@ func (this *Sxbet) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionOrd
 	var messageHash string = "orders"
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}

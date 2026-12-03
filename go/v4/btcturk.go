@@ -500,7 +500,7 @@ func (this *Btcturk) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -556,7 +556,7 @@ func (this *Btcturk) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -681,7 +681,7 @@ func (this *Btcturk) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -720,7 +720,7 @@ func (this *Btcturk) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -828,7 +828,7 @@ func (this *Btcturk) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -921,7 +921,7 @@ func (this *Btcturk) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1034,20 +1034,10 @@ func (this *Btcturk) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		})
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(rows, market, timeframe, since, limitResolved))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(rows, market, timeframe, since, limitResolved, false))}
 	return nil
 }
-func (this *Btcturk) ParseOHLCVs(ohlcvs []any, optionalArgs ...any) []any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
-	var timeframe string = GetArgString(optionalArgs, 1, "1m")
-	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 3, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 4, false)
-	_ = tail
+func (this *Btcturk) ParseOHLCVs(ohlcvs []any, market any, timeframe string, since *int64, limit *int64, tail bool) []any {
 	var rows []any = this.ToArray(ohlcvs)
 	var results []any = []any{}
 	for i := 0; i < len(rows); i++ {
@@ -1084,7 +1074,7 @@ func (this *Btcturk) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1194,7 +1184,7 @@ func (this *Btcturk) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1256,7 +1246,7 @@ func (this *Btcturk) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1411,7 +1401,7 @@ func (this *Btcturk) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1492,7 +1482,7 @@ func (this *Btcturk) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var privateHeaders map[string]any = nil
 	if apiName == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)
 		var secret []byte = this.Base64ToBinary(this.Secret)
 		var auth string = this.ApiKey + nonce

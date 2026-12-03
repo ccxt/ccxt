@@ -9,12 +9,12 @@ import "fmt"
 
 import "time"
 
-func TestWatchLiquidationsForSymbolsAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol string) <-chan ccxt.AsyncResult[any] {
+func TestWatchLiquidationsForSymbolsAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testWatchLiquidationsForSymbolsBody(ch, exchange, skippedProperties, symbol)
 	return ch
 }
-func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
+func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "watchLiquidationsForSymbols"

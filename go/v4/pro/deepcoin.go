@@ -109,17 +109,13 @@ func (this *Deepcoin) RequestId() int64 {
 	var newValue int64 = this.NextRequestId("lastRequestId")
 	return newValue
 }
-func (this *Deepcoin) CreatePublicRequest(market map[string]any, requestId any, topicID string, optionalArgs ...any) map[string]any {
-	var suffix string = ccxt.GetArgString(optionalArgs, 0, "")
-	_ = suffix
-	var unWatch bool = ccxt.GetArgBool(optionalArgs, 1, false)
-	_ = unWatch
+func (this *Deepcoin) CreatePublicRequest(market map[string]any, requestId any, topicID string, suffix string, unWatch bool) map[string]any {
 	var marketId string = *this.SafeString(market, "symbol", "") // spot markets use symbol with slash
 	if this.SafeString(market, "type") != nil && *this.SafeString(market, "type") == "swap" {
 		marketId = *this.SafeString(market, "baseId", "") + *this.SafeString(market, "quoteId", "") // swap markets use symbol without slash
 	}
 	var action string = "1" // subscribe
-	if unWatch == true {
+	if unWatch {
 		action = "0" // unsubscribe
 	}
 	var request map[string]any = map[string]any{
@@ -148,7 +144,7 @@ func (this *Deepcoin) watchPublicBody(ch chan ccxt.AsyncResult[any], market map[
 	var marketType string = *this.SafeString(market, "type", "")
 	var url *string = this.SafeString(this.UrlsApiSections["ws"]["public"], marketType, "")
 	var requestId int64 = this.RequestId()
-	var request map[string]any = this.CreatePublicRequest(market, requestId, topicID, suffix)
+	var request map[string]any = this.CreatePublicRequest(market, requestId, topicID, suffix, false)
 	var subscription map[string]any = map[string]any{
 		"subHash": messageHash,
 		"id":      requestId,
@@ -246,7 +242,7 @@ func (this *Deepcoin) authenticateBody(ch chan ccxt.AsyncResult[*string], option
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var time int64 = this.Milliseconds()
 	// single-flight leader election on a never-dialed client, see
 	// https://github.com/ccxt/ccxt/issues/29393: the key rides the private ws url query string, so racing
@@ -392,7 +388,7 @@ func (this *Deepcoin) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -429,7 +425,7 @@ func (this *Deepcoin) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -594,7 +590,7 @@ func (this *Deepcoin) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -637,7 +633,7 @@ func (this *Deepcoin) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -811,7 +807,7 @@ func (this *Deepcoin) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -861,7 +857,7 @@ func (this *Deepcoin) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -993,7 +989,7 @@ func (this *Deepcoin) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1034,7 +1030,7 @@ func (this *Deepcoin) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1257,15 +1253,15 @@ func (this *Deepcoin) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	var messageHash string = "myTrades"
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var symbolResolved *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		symbolResolved = &symbolText
+		symbolResolvedValue := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedValue
 		messageHash = "myTrades" + "::" + *this.SafeString(this.Market(symbol), "symbol", "")
 	}
 
@@ -1377,15 +1373,15 @@ func (this *Deepcoin) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	var messageHash string = "orders"
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var symbolResolved *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		symbolResolved = &symbolText
+		symbolResolvedValue := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedValue
 		messageHash = "orders" + "::" + *this.SafeString(this.Market(symbol), "symbol", "")
 	}
 
@@ -1559,7 +1555,7 @@ func (this *Deepcoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1570,7 +1566,7 @@ func (this *Deepcoin) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 		panic(r1.Err)
 	}
 	var listenKey string = *this.SafeString(this.Options, "listenKey", "")
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var messageHash string = "positions"
 	var messageHashes []string = []string{}
 	if symbolsNormalized != nil {
@@ -1804,7 +1800,7 @@ func (this *Deepcoin) HandleSubscriptionStatus(client ccxt.ClientInterface, mess
 func (this *Deepcoin) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
 	var subHash *string = this.SafeString(subscription, "subHash")
 	var unsubHash *string = this.SafeString(subscription, "unsubHash")
-	this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), subHash, unsubHash, false)
 	this.CleanCache(subscription)
 }
 func (this *Deepcoin) HandleErrorMessage(client ccxt.ClientInterface, message map[string]any) bool {

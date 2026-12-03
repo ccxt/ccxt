@@ -380,7 +380,7 @@ func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promises []any = []any{}
+	var promises []<-chan EndpointResult[map[string]any]
 	promises = append(promises, this.PublicPostGetCurrenciesInfo(params))
 	//
 	//    {
@@ -419,20 +419,20 @@ func (this *Cex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], option
 	//            ...
 	//
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses []any = r.Value
+	var responses []map[string]any = r.Value
 	var dataCurrencies []any
 	if 0 < len(responses) {
-		if dataCurrenciesDict, ok := responses[0].(map[string]any); ok {
+		if dataCurrenciesDict := responses[0]; dataCurrenciesDict != nil {
 			dataCurrencies, _ = dataCurrenciesDict["data"].([]any)
 		}
 	}
 	var dataNetworks map[string]any
 	if 1 < len(responses) {
-		if dataNetworksDict, ok := responses[1].(map[string]any); ok {
+		if dataNetworksDict := responses[1]; dataNetworksDict != nil {
 			dataNetworks, _ = dataNetworksDict["data"].(map[string]any)
 		}
 	}
@@ -699,7 +699,7 @@ func (this *Cex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -743,7 +743,7 @@ func (this *Cex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -849,7 +849,7 @@ func (this *Cex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -957,7 +957,7 @@ func (this *Cex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1039,7 +1039,7 @@ func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opt
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1097,7 +1097,7 @@ func (this *Cex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, opt
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Cex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1126,7 +1126,7 @@ func (this *Cex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeI
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1157,9 +1157,7 @@ func (this *Cex) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingFeeI
 	ch <- AsyncResult[map[string]TradingFeeInterface]{Value: TradingFeeInterfaceMapFromMap(this.ParseTradingFees(fees, true))}
 	return nil
 }
-func (this *Cex) ParseTradingFees(response map[string]any, optionalArgs ...any) map[string]any {
-	var useKeyAsId bool = GetArgBool(optionalArgs, 0, false)
-	_ = useKeyAsId
+func (this *Cex) ParseTradingFees(response map[string]any, useKeyAsId bool) map[string]any {
 	var result map[string]any = map[string]any{}
 	var keys []string = nil
 	if response != nil {
@@ -1171,7 +1169,7 @@ func (this *Cex) ParseTradingFees(response map[string]any, optionalArgs ...any) 
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		var market any = nil
-		if useKeyAsId == true {
+		if useKeyAsId {
 			market = this.SafeMarket(key)
 		}
 		responseDict89049, _ := response[key].(map[string]any)
@@ -1218,7 +1216,7 @@ func (this *Cex) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalArgs 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1409,7 +1407,7 @@ func (this *Cex) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1599,7 +1597,7 @@ func (this *Cex) fetchOpenOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1647,7 +1645,7 @@ func (this *Cex) fetchClosedOrderBody(ch chan AsyncResult[Order], id string, opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1800,7 +1798,7 @@ func (this *Cex) createOrderBody(ch chan AsyncResult[Order], symbol string, type
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1915,7 +1913,7 @@ func (this *Cex) cancelOrderBody(ch chan AsyncResult[Order], id string, optional
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1967,7 +1965,7 @@ func (this *Cex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2033,7 +2031,7 @@ func (this *Cex) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalArg
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2157,7 +2155,7 @@ func (this *Cex) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2325,7 +2323,7 @@ func (this *Cex) transferBetweenMainAndSubAccountBody(ch chan AsyncResult[Transf
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2395,7 +2393,7 @@ func (this *Cex) transferBetweenSubAccountsBody(ch chan AsyncResult[TransferEntr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2496,7 +2494,7 @@ func (this *Cex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2581,7 +2579,7 @@ func (this *Cex) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 	} else {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var seconds string = strconv.FormatInt(this.Seconds(), 10)
 		var bodySigned string = this.Json(query)
 		var auth string = path + seconds + bodySigned

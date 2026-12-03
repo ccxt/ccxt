@@ -7,6 +7,7 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "math"
 import "strconv"
+import "strings"
 
 func LogTemplate(exchange ccxt.ICoreExchange, method any, entry any) any {
 	// there are cases when exchange is undefined (eg. base tests)
@@ -44,7 +45,7 @@ func StringValue(value any) any {
 	}
 	return stringVal
 }
-func AssertType(exchange ccxt.ICoreExchange, skippedProperties any, entry any, key any, format any) any {
+func AssertType(exchange ccxt.ICoreExchange, skippedProperties map[string]any, entry any, key any, format any) any {
 	if InOp(skippedProperties, key) {
 		return nil
 	}
@@ -68,11 +69,7 @@ func AssertType(exchange ccxt.ICoreExchange, skippedProperties any, entry any, k
 	var result bool = (IsEqual(entryKeyVal, nil)) || same_string || same_numeric || same_boolean || same_array || same_object
 	return result
 }
-func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, format any, optionalArgs ...any) {
-	emptyAllowedFor := GetArg(optionalArgs, 0, nil)
-	_ = emptyAllowedFor
-	var deep bool = GetArgBool(optionalArgs, 1, false)
-	_ = deep
+func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, format any, emptyAllowedFor any, deep bool) {
 	var logText any = LogTemplate(exchange, method, entry)
 	Assert((entry != nil), Add("item is null/undefined", logText))
 	// get all expected & predefined keys for this specific item and ensure thos ekeys exist in parsed structure
@@ -113,10 +110,11 @@ func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties any, method 
 		}
 		for i := 0; i < len(keys); i++ {
 			var key string = keys[i]
-			if InOp(skippedProperties, key) {
+			if _, ok := skippedProperties[key]; ok {
 				continue
 			}
-			Assert(func() bool { _, ok := entryDict[key]; return ok }(), Add(Add(Add("\"", StringValue(key)), "\" key is missing from structure"), logText))
+			_, hasIn3 := entryDict[key]
+			Assert(hasIn3, Add(Add(Add("\"", StringValue(key)), "\" key is missing from structure"), logText))
 			var emptyAllowedForThisKey bool = (emptyAllowedFor == nil) || EvalTruthy(exchange.InArray(key, emptyAllowedFor))
 			var value any = entryDict[key]
 			// check when:
@@ -131,7 +129,7 @@ func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties any, method 
 			if key != "info" {
 				var typeAssertion any = AssertType(exchange, map[string]any{}, entry, key, format)
 				Assert((typeAssertion == true), Add(Add(Add("\"", StringValue(key)), "\" key is neither undefined, neither of expected type"), logText))
-				if deep == true {
+				if deep {
 					if dictVal2, isDict2 := value.(map[string]any); (isDict2 && dictVal2 != nil) || IsArray(value) {
 						AssertStructure(exchange, skippedProperties, method, value, formatDict[key], emptyAllowedFor, deep)
 					}
@@ -140,13 +138,7 @@ func AssertStructure(exchange ccxt.ICoreExchange, skippedProperties any, method 
 		}
 	}
 }
-func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, optionalArgs ...any) {
-	nowToCheck := GetArg(optionalArgs, 0, nil)
-	_ = nowToCheck
-	keyNameOrIndex := GetArg(optionalArgs, 1, "timestamp")
-	_ = keyNameOrIndex
-	var allowNull bool = GetArgBool(optionalArgs, 2, true)
-	_ = allowNull
+func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, nowToCheck any, keyNameOrIndex any, allowNull bool) {
 	var logText any = LogTemplate(exchange, method, entry)
 	var skipValue any = exchange.SafeValue(skippedProperties, keyNameOrIndex)
 	if !IsEqual(skipValue, nil) {
@@ -161,43 +153,38 @@ func AssertTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method 
 		Assert(!(IsEqual(exchange.SafeValue(entry, keyNameOrIndex), nil)), Add(Add(Add("timestamp index ", StringValue(keyNameOrIndex)), " is undefined"), logText))
 	}
 	var ts any = exchange.SafeValue(entry, keyNameOrIndex)
-	Assert(!IsEqual(ts, nil) || (allowNull == true), Add("timestamp is null", logText))
+	Assert(!IsEqual(ts, nil) || allowNull, Add("timestamp is null", logText))
 	if !IsEqual(ts, nil) {
 		Assert(IsNumber(ts), Add("timestamp is not numeric", logText))
 		Assert(IsInt(ts), Add("timestamp should be an integer", logText))
-		var tsInt any = exchange.ParseToInt(ts)
-		var minTs int = 1230940800000                                                                                                  // 03 Jan 2009 - first block
-		var maxTs int = 2147483648000                                                                                                  // 19 Jan 2038 - max int
-		Assert(IsGreaterThan(tsInt, minTs), Add("timestamp is impossible to be before "+strconv.Itoa(minTs)+" (03.01.2009)", logText)) // 03 Jan 2009 - first block
-		Assert(IsLessThan(tsInt, maxTs), Add("timestamp more than "+strconv.Itoa(maxTs)+" (19.01.2038)", logText))                     // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+		var tsInt int64 = exchange.ParseToInt(ts)
+		var minTs int64 = 1230940800000                                                                                             // 03 Jan 2009 - first block
+		var maxTs int64 = 2147483648000                                                                                             // 19 Jan 2038 - max int
+		Assert((tsInt > minTs), Add("timestamp is impossible to be before "+strconv.FormatInt(minTs, 10)+" (03.01.2009)", logText)) // 03 Jan 2009 - first block
+		Assert((tsInt < maxTs), Add("timestamp more than "+strconv.FormatInt(maxTs, 10)+" (19.01.2038)", logText))                  // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
 		if nowToCheck != nil {
-			var maxMsOffset int = 60000 // 1 min
-			var nowInt any = exchange.ParseToInt(nowToCheck)
-			Assert(IsLessThan(tsInt, Add(nowInt, maxMsOffset)), Add(Add(Add(Add(Add("returned item timestamp (", exchange.Iso8601(ts)), ") is ahead of the current time ("), exchange.Iso8601(nowToCheck)), ")"), logText))
+			var maxMsOffset int64 = 60000 // 1 min
+			var nowInt int64 = exchange.ParseToInt(nowToCheck)
+			Assert((tsInt < nowInt+maxMsOffset), Add(Add(Add(Add(Add("returned item timestamp (", exchange.Iso8601(ts)), ") is ahead of the current time ("), exchange.Iso8601(nowToCheck)), ")"), logText))
 		}
 	}
 }
-func AssertTimestampAndDatetime(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, optionalArgs ...any) {
-	nowToCheck := GetArg(optionalArgs, 0, nil)
-	_ = nowToCheck
-	keyNameOrIndex := GetArg(optionalArgs, 1, "timestamp")
-	_ = keyNameOrIndex
-	var allowNull bool = GetArgBool(optionalArgs, 2, true)
-	_ = allowNull
+func AssertTimestampAndDatetime(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, nowToCheck any, keyNameOrIndex any, allowNull bool) {
 	var logText any = LogTemplate(exchange, method, entry)
 	var skipValue any = exchange.SafeValue(skippedProperties, keyNameOrIndex)
 	if !IsEqual(skipValue, nil) {
 		return
 	}
-	AssertTimestamp(exchange, skippedProperties, method, entry, nowToCheck, keyNameOrIndex)
+	AssertTimestamp(exchange, skippedProperties, method, entry, nowToCheck, keyNameOrIndex, true)
 	var isDateTimeObject bool = IsString(keyNameOrIndex)
 	// only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
 	if isDateTimeObject {
 		// we also test 'datetime' here because it's certain sibling of 'timestamp'
 		var entryDict map[string]any = exchange.Extend(entry, map[string]any{})
-		Assert((func() bool { _, ok := entryDict["datetime"]; return ok }()), Add("\"datetime\" key is missing from structure", logText))
+		_, hasIn1 := entryDict["datetime"]
+		Assert(hasIn1, Add("\"datetime\" key is missing from structure", logText))
 		var dt any = entryDict["datetime"]
-		Assert(!IsEqual(dt, nil) || (allowNull == true), Add("timestamp is null", logText))
+		Assert(!IsEqual(dt, nil) || allowNull, Add("timestamp is null", logText))
 		if !IsEqual(dt, nil) {
 			Assert(IsString(dt), Add("\"datetime\" key does not have a string value", logText))
 			// there are exceptional cases, like getting microsecond-targeted string '2022-08-08T22:03:19.014680Z', so parsed unified timestamp, which carries only 13 digits (millisecond precision) can not be stringified back to microsecond accuracy, causing the bellow Assertion to fail
@@ -219,16 +206,14 @@ func AssertTimestampAndDatetime(exchange ccxt.ICoreExchange, skippedProperties a
 		}
 	}
 }
-func AssertCurrencyCode(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, actualCode any, optionalArgs ...any) {
-	expectedCode := GetArg(optionalArgs, 0, nil)
-	_ = expectedCode
-	var allowNull bool = GetArgBool(optionalArgs, 1, true)
-	_ = allowNull
-	if (InOp(skippedProperties, "currency")) || (InOp(skippedProperties, "currencyIdAndCode")) {
+func AssertCurrencyCode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, actualCode any, expectedCode any, allowNull bool) {
+	_, has7 := skippedProperties["currency"]
+	_, has8 := skippedProperties["currencyIdAndCode"]
+	if has7 || has8 {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
-	Assert((actualCode != nil) || (allowNull == true), Add("currency code is null", logText))
+	Assert((actualCode != nil) || allowNull, Add("currency code is null", logText))
 	if actualCode != nil {
 		Assert(IsString(actualCode), Add("currency code should be either undefined or a string", logText))
 		Assert((InOp(exchange.GetCurrencies(), actualCode)), Add(Add(Add("currency code (\"", actualCode), "\") should be present in exchange.currencies"), logText))
@@ -237,18 +222,18 @@ func AssertCurrencyCode(exchange ccxt.ICoreExchange, skippedProperties any, meth
 		}
 	}
 }
-func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, currencyId any, currencyCode any, optionalArgs ...any) {
+func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, currencyId any, currencyCode any, allowNull bool) {
 	// this is exclusive exceptional key name to be used in `skip-tests.json`, to skip check for currency id and code
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if (InOp(skippedProperties, "currency")) || (InOp(skippedProperties, "currencyIdAndCode")) {
+	_, has10 := skippedProperties["currency"]
+	_, has11 := skippedProperties["currencyIdAndCode"]
+	if has10 || has11 {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var undefinedValues bool = (currencyId == nil) && (currencyCode == nil)
 	var definedValues bool = (currencyId != nil) && (currencyCode != nil)
 	Assert(undefinedValues || definedValues, Add("currencyId and currencyCode should be either both defined or both undefined", logText))
-	Assert(definedValues || (allowNull == true), Add("currency code and id is not defined", logText))
+	Assert(definedValues || allowNull, Add("currency code and id is not defined", logText))
 	if definedValues {
 		// check by code
 		var currencyByCode any = exchange.Currency(SafeStringPtr(currencyCode))
@@ -258,11 +243,7 @@ func AssertValidCurrencyIdAndCode(exchange ccxt.ICoreExchange, skippedProperties
 		Assert((GetValue(currencyById, "code") == currencyCode), Add(Add(Add(Add("currencyCode ", StringValue(currencyCode)), " does not match currency of id: "), StringValue(currencyId)), logText))
 	}
 }
-func AssertSymbol(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, optionalArgs ...any) {
-	expectedSymbol := GetArg(optionalArgs, 0, nil)
-	_ = expectedSymbol
-	var allowNull bool = GetArgBool(optionalArgs, 1, true)
-	_ = allowNull
+func AssertSymbol(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key any, expectedSymbol any, allowNull bool) {
 	if InOp(skippedProperties, key) {
 		return
 	}
@@ -275,122 +256,107 @@ func AssertSymbol(exchange ccxt.ICoreExchange, skippedProperties any, method any
 		Assert((actualSymbol == expectedSymbol), Add(Add(Add(Add(Add("symbol in response (\"", StringValue(actualSymbol)), "\") should be equal to expected symbol (\""), StringValue(expectedSymbol)), "\")"), logText))
 	}
 	var definedValues bool = (actualSymbol != nil) && (expectedSymbol != nil)
-	Assert(definedValues || (allowNull == true), Add("symbols are not defined", logText))
+	Assert(definedValues || allowNull, Add("symbols are not defined", logText))
 }
-func AssertSymbolInMarkets(exchange ccxt.ICoreExchange, skippedProperties any, method any, symbol any) {
+func AssertSymbolInMarkets(exchange ccxt.ICoreExchange, skippedProperties any, method any, symbol string) {
 	var logText any = LogTemplate(exchange, method, map[string]any{})
-	Assert((!IsEqual(exchange.GetMarkets(), nil)) && (InOp(exchange.GetMarkets(), symbol)), Add("symbol should be present in exchange.symbols", logText))
+	_, hasIn1 := exchange.GetMarkets()[symbol]
+	Assert((!IsEqual(exchange.GetMarkets(), nil)) && hasIn1, Add("symbol should be present in exchange.symbols", logText))
 }
-func AssertGreater(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
+func AssertGreater(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key any, compareTo any, allowNull bool) {
 	if InOp(skippedProperties, key) {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if value != nil {
 		Assert(ccxt.Precise.StringGt(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be > "), StringValue(compareTo)), logText))
 	}
 }
-func AssertGreaterOrEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertGreaterOrEqual(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, compareTo any, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringGe(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be >= "), StringValue(compareTo)), logText))
 	}
 }
-func AssertLess(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertLess(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, compareTo any, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringLt(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be < "), StringValue(compareTo)), logText))
 	}
 }
-func AssertLessOrEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertLessOrEqual(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, compareTo any, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringLe(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be <= "), StringValue(compareTo)), logText))
 	}
 }
-func AssertEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertEqual(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, compareTo any, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if (value != nil) && (compareTo != nil) {
 		Assert(ccxt.Precise.StringEq(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected to be equal to "), StringValue(compareTo)), logText))
 	}
 }
-func AssertUnifiedNetworkCode(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, networkCode any) {
+func AssertUnifiedNetworkCode(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, networkCode any) {
 	// returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
-	if (InOp(skippedProperties, "network")) || (networkCode == nil) {
+	if _, ok := skippedProperties["network"]; ok || (networkCode == nil) {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var unifiedCode any = DerefScalar(exchange.SafeString(exchange.GetNetworkAliases(), networkCode, networkCode))
 	Assert((unifiedCode == networkCode), Add(Add(Add(Add("network code ", networkCode), " is an alias, expected the unified code "), unifiedCode), logText))
 }
-func AssertNonEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, compareTo any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertNonEqual(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, compareTo any, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = DerefScalar(exchange.SafeString(entry, key))
-	Assert((value != nil) || (allowNull == true), Add("value is null", logText))
+	Assert((value != nil) || allowNull, Add("value is null", logText))
 	if value != nil {
 		Assert(!ccxt.Precise.StringEq(value, compareTo), Add(Add(Add(Add(Add(StringValue(key), " key (with a value of "), StringValue(value)), ") was expected not to be equal to "), StringValue(compareTo)), logText))
 	}
 }
-func AssertInArray(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, expectedArray any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
+func AssertInArray(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key any, expectedArray any, allowNull bool) {
 	if InOp(skippedProperties, key) {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	var value any = exchange.SafeValue(entry, key)
-	Assert(!IsEqual(value, nil) || (allowNull == true), Add("value is null", logText))
+	Assert(!IsEqual(value, nil) || allowNull, Add("value is null", logText))
 	// todo: remove undefined check
 	if !IsEqual(value, nil) {
 		var stingifiedArrayValue string = exchange.Json(expectedArray) // don't use expectedArray.join (','), as it bugs in other languages, if values are bool, undefined or etc..
 		Assert(exchange.InArray(value, expectedArray), Add(Add(Add(Add(Add(Add(Add("\"", StringValue(key)), "\" key (value \""), StringValue(value)), "\") is not from the expected list : ["), stingifiedArrayValue), "]"), logText))
 	}
 }
-func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
+func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key any, allowNull bool) {
 	var logText any = LogTemplate(exchange, method, entry)
 	var keyString any = StringValue(key)
 	if IsInt(key) {
 		Assert(IsArray(entry), Add("fee container is expected to be an array", logText))
-		Assert(IsLessThan(exchange.ParseToInt(key), GetArrayLength(entry)), Add(Add(Add("fee key ", keyString), " was expected to be present in entry"), logText))
+		Assert((exchange.ParseToInt(key) < int64(GetArrayLength(entry))), Add(Add(Add("fee key ", keyString), " was expected to be present in entry"), logText))
 	} else {
 		dictVal, isDict := entry.(map[string]any)
 		Assert((isDict && dictVal != nil), Add("fee container is expected to be a dict", logText))
@@ -398,7 +364,7 @@ func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties any, meth
 		Assert(InOp(entryDict, key), Add(Add(Add("fee key \"", key), "\" was expected to be present in entry"), logText))
 	}
 	var feeValue any = exchange.SafeValue(entry, key)
-	Assert(!IsEqual(feeValue, nil) || (allowNull == true), Add("fee object is null", logText))
+	Assert(!IsEqual(feeValue, nil) || allowNull, Add("fee object is null", logText))
 	// todo: remove undefined check to make stricter
 	if !IsEqual(feeValue, nil) {
 		var feeObject any = exchange.SafeDict(entry, key, map[string]any{})
@@ -409,12 +375,10 @@ func AssertFeeStructure(exchange ccxt.ICoreExchange, skippedProperties any, meth
 		Assert(IsNumber(GetValue(feeObject, "cost")), Add(Add(keyString, " \"cost\" must be numeric type"), logText))
 		// AssertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
 		Assert(InOp(feeObject, "currency"), Add(Add(Add("\"", keyString), "\" fee object should contain \"currency\" key"), logText))
-		AssertCurrencyCode(exchange, skippedProperties, method, entry, GetValue(feeObject, "currency"))
+		AssertCurrencyCode(exchange, skippedProperties, method, entry, GetValue(feeObject, "currency"), nil, true)
 	}
 }
-func AssertTimestampOrder(exchange ccxt.ICoreExchange, method any, codeOrSymbol any, items any, optionalArgs ...any) {
-	var ascending bool = GetArgBool(optionalArgs, 0, true)
-	_ = ascending
+func AssertTimestampOrder(exchange ccxt.ICoreExchange, method any, codeOrSymbol any, items any, ascending bool) {
 	for i := 0; i < GetArrayLength(items); i++ {
 		if i > 0 {
 			var currentItem any = exchange.SafeDict(items, i-1, map[string]any{})
@@ -423,13 +387,13 @@ func AssertTimestampOrder(exchange ccxt.ICoreExchange, method any, codeOrSymbol 
 			var nextTs *int64 = exchange.SafeInteger(nextItem, "timestamp")
 			if (currentTs != nil) && (nextTs != nil) {
 				var ascendingOrDescending string
-				if ascending == true {
+				if ascending {
 					ascendingOrDescending = "ascending"
 				} else {
 					ascendingOrDescending = "descending"
 				}
 				var comparison bool
-				if ascending == true {
+				if ascending {
 					comparison = (currentTs == nil || (nextTs != nil && *currentTs <= *nextTs))
 				} else {
 					comparison = (nextTs == nil || (currentTs != nil && *currentTs >= *nextTs))
@@ -439,44 +403,42 @@ func AssertTimestampOrder(exchange ccxt.ICoreExchange, method any, codeOrSymbol 
 		}
 	}
 }
-func AssertInteger(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any, optionalArgs ...any) {
-	var allowNull bool = GetArgBool(optionalArgs, 0, true)
-	_ = allowNull
-	if InOp(skippedProperties, key) {
+func AssertInteger(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string, allowNull bool) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	var logText any = LogTemplate(exchange, method, entry)
 	if entry != nil {
 		var value any = exchange.SafeValue(entry, key)
-		Assert(!IsEqual(value, nil) || (allowNull == true), Add("value is null", logText))
+		Assert(!IsEqual(value, nil) || allowNull, Add("value is null", logText))
 		if !IsEqual(value, nil) {
 			var isInteger bool = IsInt(value)
 			Assert(isInteger, Add(Add(Add(Add(Add("\"", StringValue(key)), "\" key (value \""), StringValue(value)), "\") is not an integer"), logText))
 		}
 	}
 }
-func CheckPrecisionAccuracy(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any) {
-	if InOp(skippedProperties, key) {
+func CheckPrecisionAccuracy(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key string) {
+	if _, ok := skippedProperties[key]; ok {
 		return
 	}
 	if EvalTruthy(exchange.IsTickPrecision()) {
 		// TICK_SIZE should be above zero
-		AssertGreater(exchange, skippedProperties, method, entry, key, "0")
+		AssertGreater(exchange, skippedProperties, method, entry, key, "0", true)
 		// the below array of integers are inexistent tick-sizes (theoretically technically possible, but not in real-world cases), so in our case, such values probably indicate an incorrectly implemented tick-sizes calculation, so we throw error
 		var decimalNumbers []string = []string{"2", "3", "4", "5", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16"}
-		if (key == "amount") && InOp(skippedProperties, "precisionAmountAbnormal") {
+		if _, ok := skippedProperties["precisionAmountAbnormal"]; (key == "amount") && ok {
 			return
 		}
 		for i := 0; i < len(decimalNumbers); i++ {
 			var num string = decimalNumbers[i]
 			var numStr string = num
-			AssertNonEqual(exchange, skippedProperties, method, entry, key, numStr)
+			AssertNonEqual(exchange, skippedProperties, method, entry, key, numStr, true)
 		}
 	} else {
 		// todo: significant-digits return doubles from `this.parseNumber`, so for now can't Assert against integer atm
 		// AssertInteger (exchange, skippedProperties, method, entry, key); // should be integer
-		AssertLessOrEqual(exchange, skippedProperties, method, entry, key, "18")    // should be under 18 decimals
-		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, key, "-8") // in real-world cases, there would not be less than that
+		AssertLessOrEqual(exchange, skippedProperties, method, entry, key, "18", true)    // should be under 18 decimals
+		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, key, "-8", true) // in real-world cases, there would not be less than that
 	}
 }
 func FetchBestBidAskAsync(exchange ccxt.ICoreExchange, method string, symbol string) <-chan ccxt.AsyncResult[any] {
@@ -579,7 +541,7 @@ func fetchOrderBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 		var singularFetchName string = methods_singular[i]
 		if (GetValue(exchange.GetHas(), singularFetchName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), singularFetchName), false)) {
 
-			r := <-callDynamically(singularFetchName, originalId, symbol)
+			r := <-CallExchangeMethodDynamically(exchange, singularFetchName, []any{originalId, symbol})
 			if r.Err != nil {
 				panic(r.Err)
 			}
@@ -599,7 +561,7 @@ func fetchOrderBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, 
 			var pluralFetchName string = methods_plural[i]
 			if (GetValue(exchange.GetHas(), pluralFetchName) != nil) && (!IsEqual(GetValue(exchange.GetHas(), pluralFetchName), false)) {
 
-				r1 := <-callDynamically(pluralFetchName, symbol, sinceTime)
+				r1 := <-CallExchangeMethodDynamically(exchange, pluralFetchName, []any{symbol, sinceTime})
 				if r1.Err != nil {
 					panic(r1.Err)
 				}
@@ -630,22 +592,22 @@ func AssertOrderState(exchange ccxt.ICoreExchange, skippedProperties any, method
 	// note, `strictCheck` is `true` only from "fetchOrder" cases
 	var logText any = LogTemplate(exchange, method, order)
 	var msg any = Add(Add(Add("order should be ", AssertedStatus), ", but it was not Asserted"), logText)
-	var filled any = DerefScalar(exchange.SafeString(order, "filled"))
-	var amount any = DerefScalar(exchange.SafeString(order, "amount"))
+	var filled *string = exchange.SafeString(order, "filled")
+	var amount *string = exchange.SafeString(order, "amount")
 	// shorthand variables
 	var status any = DerefScalar(exchange.SafeString(order, "status"))
 	var statusUndefined bool = (IsEqual(status, nil))
 	var statusOpen bool = (status == "open")
 	var statusClosed bool = (status == "closed")
 	var statusClanceled bool = (status == "canceled")
-	var filledDefined bool = (!IsEqual(filled, nil))
-	var amountDefined bool = (!IsEqual(amount, nil))
+	var filledDefined bool = (filled != nil)
+	var amountDefined bool = (amount != nil)
 	var condition any = nil
 	//
 	// ### OPEN STATUS
 	//
 	// if strict check, then 'status' must be 'open' and filled amount should be less then whole order amount
-	var strictOpen bool = statusOpen && (filledDefined && amountDefined && IsLessThan(filled, amount))
+	var strictOpen bool = statusOpen && (filledDefined && amountDefined && (*filled < *amount))
 	// if non-strict check, then accept & ignore undefined values
 	var nonstrictOpen bool = (statusOpen || statusUndefined) && ((!filledDefined || !amountDefined) || ccxt.Precise.StringLt(filled, amount))
 	// check
@@ -705,11 +667,9 @@ func AssertOrderState(exchange ccxt.ICoreExchange, skippedProperties any, method
 		return
 	}
 }
-func GetActiveMarkets(exchange ccxt.ICoreExchange, optionalArgs ...any) any {
-	var includeUnknown bool = GetArgBool(optionalArgs, 0, true)
-	_ = includeUnknown
+func GetActiveMarkets(exchange ccxt.ICoreExchange, includeUnknown bool) []any {
 	var filteredActive []any = exchange.FilterBy(exchange.GetMarkets(), "active", true)
-	if includeUnknown == true {
+	if includeUnknown {
 		var filteredUndefined []any = exchange.FilterBy(exchange.GetMarkets(), "active", nil)
 		return exchange.ArrayConcat(filteredActive, filteredUndefined)
 	}
@@ -759,11 +719,14 @@ func Concat(optionalArgs ...any) any {
 		return result
 	}
 }
-func AssertDictionaryResponse(exchange ccxt.ICoreExchange, method any, response any, optionalArgs ...any) {
+func AssertDictionaryResponse(exchange ccxt.ICoreExchange, method any, response any, optionalArgs ...string) {
 	// php cannot distinguish an empty dict from an empty list, both are a plain array
 	// there, so an empty array response is shape indeterminate and accepted, observed
 	// as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
-	var hint *string = GetArgStringPtr(optionalArgs, 0, nil)
+	var hint *string = nil
+	if len(optionalArgs) > 0 {
+		hint = &optionalArgs[0]
+	}
 	_ = hint
 	var isEmptyArrayResponse bool = false
 	if IsArray(response) {
@@ -777,20 +740,23 @@ func AssertDictionaryResponse(exchange ccxt.ICoreExchange, method any, response 
 	dictVal, isDict := response.(map[string]any)
 	Assert((isDict && dictVal != nil) || isEmptyArrayResponse, Add(Add(Add(Add(exchange.GetId()+" ", method), hintText), " must return a dict. "), exchange.Json(response)))
 }
-func AssertNonEmtpyArray(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, optionalArgs ...any) {
-	var hint *string = GetArgStringPtr(optionalArgs, 0, nil)
+func AssertNonEmtpyArray(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, optionalArgs ...string) {
+	var hint *string = nil
+	if len(optionalArgs) > 0 {
+		hint = &optionalArgs[0]
+	}
 	_ = hint
 	var logText any = LogTemplate(exchange, method, entry)
 	if hint != nil {
 		logText = Add(Add(logText, " "), hint)
 	}
 	Assert(IsArray(entry), Add("response is expected to be an array", logText))
-	if !(InOp(skippedProperties, "emptyResponse")) {
+	if _, ok := skippedProperties["emptyResponse"]; !ok {
 		return
 	}
 	Assert((GetArrayLength(entry) > 0), Add(Add("response is expected to be a non-empty array", logText), " (add \"emptyResponse\" in skip-tests.json to skip this check)"))
 }
-func AssertRoundMinuteTimestamp(exchange ccxt.ICoreExchange, skippedProperties any, method any, entry any, key any) {
+func AssertRoundMinuteTimestamp(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method any, entry any, key any) {
 	if InOp(skippedProperties, key) {
 		return
 	}
@@ -799,11 +765,11 @@ func AssertRoundMinuteTimestamp(exchange ccxt.ICoreExchange, skippedProperties a
 	Assert(IsEqual(ccxt.Precise.StringMod(ts, "60000"), "0"), Add("timestamp should be a multiple of 60 seconds (1 minute)", logText))
 }
 func DeepEqual(exchange ccxt.ICoreExchange, a any, b any) any {
-	return (JsonStringify(a) == JsonStringify(b))
+	return (exchange.Json(a) == exchange.Json(b))
 }
 func AssertDeepEqual(exchange ccxt.ICoreExchange, skippedProperties any, method any, a any, b any) {
 	var logText any = LogTemplate(exchange, method, map[string]any{})
-	Assert(DeepEqual(exchange, a, b), Add(Add(Add(Add("two dicts do not match: ", JsonStringify(a)), " != "), JsonStringify(b)), logText))
+	Assert(DeepEqual(exchange, a, b), Add("two dicts do not match: "+exchange.Json(a)+" != "+exchange.Json(b), logText))
 }
 func ExchangeProp(exchange ccxt.ICoreExchange, key string, optionalArgs ...any) any {
 	defaultValue := GetArg(optionalArgs, 0, nil)
@@ -820,11 +786,11 @@ func TickerExceptionNeedsOhlcv(ex any, exchange ccxt.ICoreExchange, ticker any) 
 	// pure helper (no awaits): files under test/Exchange/base transpile into a single
 	// sync-flavored php shared by both lanes, so the actual fetchOHLCV await must live
 	// in the per-lane callers - this tells them whether the probe is needed
-	var eMessage any = exchange.ExceptionMessage(ex, false) // typed string so the php transpile uses mb_strpos, not in_array
-	if (GetIndexOf(eMessage, "percentage should be above") >= 0) || (GetIndexOf(eMessage, "percentage should be below") >= 0) {
+	var eMessage string = exchange.ExceptionMessage(ex, false) // typed string so the php transpile uses mb_strpos, not in_array
+	if (strings.Index(eMessage, "percentage should be above") >= 0) || (strings.Index(eMessage, "percentage should be below") >= 0) {
 		var symbol *string = exchange.SafeString(ticker, "symbol")
 		if symbol != nil {
-			if (!IsEqual(exchange.GetMarkets(), nil)) && (InOp(exchange.GetMarkets(), symbol)) {
+			if _, ok := exchange.GetMarkets()[*symbol]; (!IsEqual(exchange.GetMarkets(), nil)) && ok {
 				if !IsEqual(exchange.FeatureValue(*symbol, "fetchOHLCV"), nil) {
 					return true
 				}
@@ -839,12 +805,12 @@ func ValidateTickerExceptionForPercentage(ex any, exchange ccxt.ICoreExchange, t
 	// per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
 	ohlcv := GetArg(optionalArgs, 0, nil)
 	_ = ohlcv
-	var eMessage any = exchange.ExceptionMessage(ex, false) // typed string so the php transpile uses mb_strpos, not in_array
-	if (GetIndexOf(eMessage, "percentage should be above") >= 0) || (GetIndexOf(eMessage, "percentage should be below") >= 0) {
-		var symbol any = DerefScalar(exchange.SafeString(ticker, "symbol"))
+	var eMessage string = exchange.ExceptionMessage(ex, false) // typed string so the php transpile uses mb_strpos, not in_array
+	if (strings.Index(eMessage, "percentage should be above") >= 0) || (strings.Index(eMessage, "percentage should be below") >= 0) {
+		var symbol *string = exchange.SafeString(ticker, "symbol")
 		if symbol != nil {
 			// if it's not in markets, then maybe newly added symbol, so can can compromise there
-			if (IsEqual(exchange.GetMarkets(), nil)) || !(InOp(exchange.GetMarkets(), symbol)) {
+			if _, ok := exchange.GetMarkets()[*symbol]; (IsEqual(exchange.GetMarkets(), nil)) || !ok {
 				return
 			}
 			if ohlcv != nil {

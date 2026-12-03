@@ -101,7 +101,8 @@ func TestExtend() {
 	// --- mutation check: first result must NOT be mutated by second extend ---
 	assert(IsEqual(extended["a"], 2), "extended['a'] was mutated by second extend")
 	assert(IsEqual(GetValue(extended["b"], 0), 3), "extended['b'][0] was mutated by second extend")
-	assert(!(func() bool { _, ok := extended["other3"]; return ok }()), "extended['other3'] should not exist after second extend")
+	_, hasIn3 := extended["other3"]
+	assert(!hasIn3, "extended['other3'] should not exist after second extend")
 	// --- test 3: four-step chained extend on same base object ---
 	var base map[string]any = map[string]any{
 		"x":    0,
@@ -131,8 +132,10 @@ func TestExtend() {
 	assert((base["x"] == 0), "base['x'] was mutated during chain")
 	assert(IsEqual(r1["x"], 1), "r1['x'] was mutated during chain")
 	assert(IsEqual(r2["x"], 2), "r2['x'] was mutated during chain")
-	assert(!(func() bool { _, ok := r1["p3"]; return ok }()), "r1['p3'] leaked into r1")
-	assert(!(func() bool { _, ok := base["p2"]; return ok }()), "base['p2'] leaked into base")
+	_, hasIn4 := r1["p3"]
+	assert(!hasIn4, "r1['p3'] leaked into r1")
+	_, hasIn5 := base["p2"]
+	assert(!hasIn5, "base['p2'] leaked into base")
 	// --- test 4: extend with undefined values does NOT overwrite existing keys ---
 	var withValues map[string]any = map[string]any{
 		"keep1": "A",
@@ -152,18 +155,19 @@ func TestExtend() {
 	assert((withValues["keep1"] == "A"), "withValues['keep1'] was mutated")
 	assert((withValues["keep2"] == "B"), "withValues['keep2'] was mutated")
 }
-func TbfeCheckExtended(extended any, hasSub any) {
-	Assert(IsEqual(GetValue(extended, "a"), 2))
-	Assert(IsEqual(GetValue(GetValue(extended, "b"), 0), 3))
-	Assert(IsEqual(GetValue(GetValue(extended, "b"), 1), 4))
-	Assert(IsEqual(GetValue(GetValue(GetValue(extended, "c"), 0), "test1"), 2))
-	Assert(!(InOp(GetValue(GetValue(extended, "c"), 0), "test2")))
-	Assert(IsEqual(GetValue(GetValue(GetValue(extended, "c"), 0), "test3"), 3))
-	Assert(GetValue(extended, "d") == "not_undefined")
-	Assert(GetValue(extended, "e") == nil)
-	Assert(GetValue(extended, "other1") == "x")
-	Assert(GetValue(extended, "other2") == "y")
+func TbfeCheckExtended(extended map[string]any, hasSub any) {
+	Assert(IsEqual(extended["a"], 2))
+	Assert(IsEqual(GetValue(extended["b"], 0), 3))
+	Assert(IsEqual(GetValue(extended["b"], 1), 4))
+	Assert(IsEqual(GetValue(GetValue(extended["c"], 0), "test1"), 2))
+	Assert(!(InOp(GetValue(extended["c"], 0), "test2")))
+	Assert(IsEqual(GetValue(GetValue(extended["c"], 0), "test3"), 3))
+	Assert(IsEqual(extended["d"], "not_undefined"))
+	Assert(IsEqual(extended["e"], nil))
+	Assert(IsEqual(extended["other1"], "x"))
+	Assert(IsEqual(extended["other2"], "y"))
 	if EvalTruthy(hasSub) {
-		Assert(InOp(extended, "sub"))
+		_, hasIn2 := extended["sub"]
+		Assert(hasIn2)
 	}
 }

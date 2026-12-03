@@ -199,7 +199,7 @@ func (this *Gate) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -249,7 +249,7 @@ func (this *Gate) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ord
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -313,7 +313,7 @@ func (this *Gate) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -328,7 +328,7 @@ func (this *Gate) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], 
 	typeVar, query := this.HandleMarketTypeAndParams("cancelAllOrders", market, paramsOmitted)
 	var request, requestParams map[string]any
 	if typeVar != nil && *typeVar == "spot" {
-		request, requestParams = this.MultiOrderSpotPrepareRequest(market, trigger, query)
+		request, requestParams = this.MultiOrderSpotPrepareRequest(market, (trigger != nil && *trigger), query)
 	} else {
 		request, requestParams = this.PrepareRequest(market, typeVar, query)
 	}
@@ -374,7 +374,7 @@ func (this *Gate) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -390,7 +390,7 @@ func (this *Gate) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 	typeVar, query := this.HandleMarketTypeAndParams("cancelOrder", market, paramsOmitted)
 	var request, requestParams map[string]any
 	if (typeVar != nil && *typeVar == "spot") || (typeVar != nil && *typeVar == "margin") {
-		request, requestParams = this.SpotOrderPrepareRequest(market, trigger, query)
+		request, requestParams = this.SpotOrderPrepareRequest(market, *trigger, query)
 	} else {
 		request, requestParams = this.PrepareRequest(market, typeVar, query)
 	}
@@ -447,7 +447,7 @@ func (this *Gate) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -502,7 +502,7 @@ func (this *Gate) fetchOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -647,7 +647,7 @@ func (this *Gate) fetchOrdersByStatusWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -679,7 +679,7 @@ func (this *Gate) fetchOrdersByStatusWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 	rawOrders := r2.Value
 	var orders []any = this.ParseOrders(rawOrders, market)
 
-	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.FilterBySymbolSinceLimit(orders, symbolResolved, since, limit, false))}
 	return nil
 }
 
@@ -712,7 +712,7 @@ func (this *Gate) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -797,7 +797,7 @@ func (this *Gate) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1126,7 +1126,7 @@ func (this *Gate) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1393,13 +1393,13 @@ func (this *Gate) subscribeWatchTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	callerMethodNameOption, paramsCallerMethodName := this.HandleParamString(params, "callerMethodName", callerMethodName)
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var market map[string]any = this.Market(&symbolsNormalized[0])
 	var messageType string = this.GetTypeByMarket(market)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
@@ -1470,12 +1470,12 @@ func (this *Gate) unSubscribeTickersAndBidsAsksBody(ch chan ccxt.AsyncResult[any
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var market map[string]any = this.Market(&symbolsNormalized[0])
 	var messageType string = this.GetTypeByMarket(market)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
@@ -1616,12 +1616,12 @@ func (this *Gate) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var symbolsNormalizedElem106536 *string = nil
 	if 0 >= 0 && 0 < len(symbolsNormalized) {
@@ -1679,12 +1679,12 @@ func (this *Gate) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var marketIds []string = this.MarketIds(symbolsNormalized)
 	var symbolsNormalizedElem109836 *string = nil
 	if 0 >= 0 && 0 < len(symbolsNormalized) {
@@ -1811,7 +1811,7 @@ func (this *Gate) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1871,7 +1871,7 @@ func (this *Gate) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2072,7 +2072,7 @@ func (this *Gate) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2200,7 +2200,7 @@ func (this *Gate) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2364,13 +2364,13 @@ func (this *Gate) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var market map[string]any = nil
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var payload []any = []any{"!" + "all"}
 	if !this.IsEmpty(symbolsNormalized) {
 		market = this.GetMarketFromSymbols(symbolsNormalized)
@@ -2625,7 +2625,7 @@ func (this *Gate) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2879,12 +2879,12 @@ func (this *Gate) watchMyLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[[]c
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, true, false)
 	var market map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var typeVar *string = nil
 	var query map[string]any = nil
@@ -3269,7 +3269,7 @@ func (this *Gate) HandleUnSubscribe(client ccxt.ClientInterface, message map[str
 							subHash = &s
 						}
 					}
-					this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash)
+					this.CleanUnsubscription(ccxt.AsClient(client), subHash, &unsubHash, false)
 				}
 			}
 			this.CleanCache(subscription)
@@ -3442,12 +3442,10 @@ func (this *Gate) GetTypeByMarket(market map[string]any) string {
 		return "futures"
 	}
 }
-func (this *Gate) GetUrlByMarketType(typeVar *string, optionalArgs ...any) *string {
-	var isInverse bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = isInverse
+func (this *Gate) GetUrlByMarketType(typeVar *string, isInverse bool) *string {
 	if (typeVar != nil && *typeVar == "swap") || (typeVar != nil && *typeVar == "future") {
 		var settleKey string
-		if isInverse == true {
+		if isInverse {
 			settleKey = "btc"
 		} else {
 			settleKey = "usdt"
@@ -3653,7 +3651,7 @@ func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, req
 	defer ccxt.ReturnPanicError(ch)
 	requestId := ccxt.GetArg(optionalArgs, 0, nil)
 	_ = requestId
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	// uid is required for some subscriptions only so it's not a part of required credentials
 	var event string = "api"
 	var requestIdResolved any
@@ -3696,19 +3694,17 @@ func (this *Gate) requestPrivateBody(ch chan ccxt.AsyncResult[any], url any, req
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
 	return nil
 }
-func (this *Gate) SubscribePrivateAsync(url *string, messageHash string, payload any, channel string, params any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Gate) SubscribePrivateAsync(url *string, messageHash string, payload any, channel string, params any, requiresUid bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.subscribePrivateBody(ch, url, messageHash, payload, channel, params, optionalArgs...)
+	go this.subscribePrivateBody(ch, url, messageHash, payload, channel, params, requiresUid)
 	return ch
 }
-func (this *Gate) subscribePrivateBody(ch chan ccxt.AsyncResult[any], url *string, messageHash string, payload any, channel string, params any, optionalArgs ...any) any {
+func (this *Gate) subscribePrivateBody(ch chan ccxt.AsyncResult[any], url *string, messageHash string, payload any, channel string, params any, requiresUid bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var requiresUid bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = requiresUid
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	// uid is required for some subscriptions only so it's not a part of required credentials
-	if requiresUid == true {
+	if requiresUid {
 		if (this.Uid == "") || (len(this.Uid) == 0) {
 			panic(ccxt.ArgumentsRequired(this.Id + " requires uid to subscribe"))
 		}
@@ -3738,7 +3734,7 @@ func (this *Gate) subscribePrivateBody(ch chan ccxt.AsyncResult[any], url *strin
 		"event":   event,
 		"auth":    auth,
 	}
-	if requiresUid == true {
+	if requiresUid {
 		request["payload"] = payloadWithUid
 	} else if !noPayload {
 		request["payload"] = payload

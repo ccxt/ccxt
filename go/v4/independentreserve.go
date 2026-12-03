@@ -430,21 +430,26 @@ func (this *Independentreserve) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var baseCurrenciesPromise any = this.PublicGetGetValidPrimaryCurrencyCodes(params)
+	var baseCurrenciesPromise <-chan EndpointResult[[]any] = this.PublicGetGetValidPrimaryCurrencyCodes(params)
 	//     ['Xbt', 'Eth', 'Usdt', ...]
-	var quoteCurrenciesPromise any = this.PublicGetGetValidSecondaryCurrencyCodes(params)
+	var quoteCurrenciesPromise <-chan EndpointResult[[]any] = this.PublicGetGetValidSecondaryCurrencyCodes(params)
 	//     ['Aud', 'Usd', 'Nzd', 'Sgd']
-	var limitsPromise any = this.PublicGetGetOrderMinimumVolumes(params)
+	var limitsPromise <-chan EndpointResult[map[string]any] = this.PublicGetGetOrderMinimumVolumes(params)
 
-	r := <-promiseAll([]any{baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise})
+	r := <-baseCurrenciesPromise
+	r1 := <-quoteCurrenciesPromise
+	r2 := <-limitsPromise
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses []any = r.Value
-	var limits map[string]any
-	if 2 < len(responses) {
-		limits, _ = responses[2].(map[string]any)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	var limits map[string]any
+	limits = r2.Value
 	//
 	//     {
 	//         "Xbt": 0.0001,
@@ -454,8 +459,8 @@ func (this *Independentreserve) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	//     }
 	//
 	var result []any = []any{}
-	var baseCurrencyIds []any = this.ToArray(this.SafeList(responses, 0))
-	var quoteCurrencyIds []any = this.ToArray(this.SafeList(responses, 1))
+	var baseCurrencyIds []any = this.ToArray(r.Value)
+	var quoteCurrencyIds []any = this.ToArray(r1.Value)
 	for i := 0; i < len(baseCurrencyIds); i++ {
 		var baseId *string = this.SafeString(baseCurrencyIds, i, "")
 		var base *string = this.SafeCurrencyCode(baseId)
@@ -563,7 +568,7 @@ func (this *Independentreserve) fetchBalanceBody(ch chan AsyncResult[Balances], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -602,7 +607,7 @@ func (this *Independentreserve) fetchOrderBookBody(ch chan AsyncResult[OrderBook
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -700,7 +705,7 @@ func (this *Independentreserve) fetchTickerBody(ch chan AsyncResult[Ticker], sym
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -908,7 +913,7 @@ func (this *Independentreserve) fetchOrderBody(ch chan AsyncResult[Order], id st
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -958,7 +963,7 @@ func (this *Independentreserve) fetchOpenOrdersBody(ch chan AsyncResult[[]Order]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1022,7 +1027,7 @@ func (this *Independentreserve) fetchClosedOrdersBody(ch chan AsyncResult[[]Orde
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1086,7 +1091,7 @@ func (this *Independentreserve) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1192,7 +1197,7 @@ func (this *Independentreserve) fetchTradesBody(ch chan AsyncResult[[]Trade], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1238,7 +1243,7 @@ func (this *Independentreserve) fetchTradingFeesBody(ch chan AsyncResult[map[str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1319,7 +1324,7 @@ func (this *Independentreserve) createOrderBody(ch chan AsyncResult[Order], symb
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1388,7 +1393,7 @@ func (this *Independentreserve) cancelOrderBody(ch chan AsyncResult[Order], id s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1443,7 +1448,7 @@ func (this *Independentreserve) fetchDepositAddressBody(ch chan AsyncResult[Depo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1524,7 +1529,7 @@ func (this *Independentreserve) withdrawBody(ch chan AsyncResult[Transaction], c
 	this.CheckAddress(address, code, tagWithdrawTag)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1645,7 +1650,7 @@ func (this *Independentreserve) Sign(path string, optionalArgs ...any) map[strin
 			url += "?" + this.Urlencode(params)
 		}
 	} else {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		// independentreserve requires an increasing nonce
 		var rawNonce int64 = this.IncrementingNonce()
 		var nonce int64 = this.ParseToInt(rawNonce)

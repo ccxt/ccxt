@@ -1398,7 +1398,7 @@ func (this *Paradex) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterface
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1466,7 +1466,7 @@ func (this *Paradex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1549,7 +1549,7 @@ func (this *Paradex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1637,7 +1637,7 @@ func (this *Paradex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		data = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(data, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Paradex) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1679,12 +1679,12 @@ func (this *Paradex) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{
 		"market": this.SummaryMarketId(symbolsNormalized),
 	}
@@ -1807,7 +1807,7 @@ func (this *Paradex) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1934,12 +1934,12 @@ func (this *Paradex) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fundin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{
 		"market": this.SummaryMarketId(symbolsNormalized),
 	}
@@ -1986,7 +1986,7 @@ func (this *Paradex) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symb
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2099,7 +2099,7 @@ func (this *Paradex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2176,7 +2176,7 @@ func (this *Paradex) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2333,7 +2333,7 @@ func (this *Paradex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2457,23 +2457,21 @@ func (this *Paradex) getSystemConfigBody(ch chan AsyncResult[map[string]any]) an
 	ch <- AsyncResult[map[string]any]{Value: optionsDict}
 	return nil
 }
-func (this *Paradex) PrepareParadexDomainAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Paradex) PrepareParadexDomainAsync(l1 bool) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.prepareParadexDomainBody(ch, optionalArgs...)
+	go this.prepareParadexDomainBody(ch, l1)
 	return ch
 }
-func (this *Paradex) prepareParadexDomainBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Paradex) prepareParadexDomainBody(ch chan AsyncResult[map[string]any], l1 bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var l1 bool = GetArgBool(optionalArgs, 0, false)
-	_ = l1
 
 	r := <-this.GetSystemConfigAsync()
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var systemConfig map[string]any = r.Value
-	if l1 == true {
+	if l1 {
 		var l1D map[string]any = map[string]any{
 			"name":    "Paradex",
 			"chainId": this.SafeString(systemConfig, "l1_chain_id"),
@@ -2501,7 +2499,7 @@ func (this *Paradex) retrieveAccountBody(ch chan AsyncResult[map[string]any]) an
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if optionsEntry, _ := this.Options["paradexAccount"].(map[string]any); optionsEntry == nil {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 
 		r := <-this.GetSystemConfigAsync()
 		if r.Err != nil {
@@ -2556,7 +2554,7 @@ func (this *Paradex) onboardingBody(ch chan AsyncResult[map[string]any], optiona
 		"action": "Onboarding",
 	}
 
-	r1 := <-this.PrepareParadexDomainAsync()
+	r1 := <-this.PrepareParadexDomainAsync(false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2623,7 +2621,7 @@ func (this *Paradex) authenticateRestBody(ch chan AsyncResult[*string], optional
 		"expiration": expires,
 	}
 
-	r1 := <-this.PrepareParadexDomainAsync()
+	r1 := <-this.PrepareParadexDomainAsync(false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2956,16 +2954,14 @@ func (this *Paradex) CreateOrderRequest(symbol *string, typeVar *string, side *s
 	var paramsOmitted map[string]any = this.OmitDict(paramsRecvWindow, []any{"reduceOnly", "reduce_only", "clOrdID", "clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice"})
 	return this.Extend(request, paramsOmitted)
 }
-func (this *Paradex) SignOrderRequestAsync(request any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Paradex) SignOrderRequestAsync(request any, modify bool) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.signOrderRequestBody(ch, request, optionalArgs...)
+	go this.signOrderRequestBody(ch, request, modify)
 	return ch
 }
-func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], request any, optionalArgs ...any) any {
+func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], request any, modify bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var modify bool = GetArgBool(optionalArgs, 0, false)
-	_ = modify
 
 	r := <-this.RetrieveAccountAsync()
 	if r.Err != nil {
@@ -3014,7 +3010,7 @@ func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], r
 		"type": "felt",
 	}}
 	var messageTypes map[string]any = map[string]any{}
-	if modify == true {
+	if modify {
 		orderReq["id"] = this.SafeString(request, "id")
 		orderFields = append(orderFields, map[string]any{
 			"name": "id",
@@ -3029,7 +3025,7 @@ func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], r
 		}
 	}
 
-	r1 := <-this.PrepareParadexDomainAsync()
+	r1 := <-this.PrepareParadexDomainAsync(false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -3086,7 +3082,7 @@ func (this *Paradex) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3094,7 +3090,7 @@ func (this *Paradex) createOrderBody(ch chan AsyncResult[Order], symbol string, 
 	var market map[string]any = this.Market(&symbol)
 	var request any = this.CreateOrderRequest(&symbol, &typeVar, &side, &amount, price, params)
 
-	r2 := <-this.SignOrderRequestAsync(request)
+	r2 := <-this.SignOrderRequestAsync(request, false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -3189,7 +3185,7 @@ func (this *Paradex) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3282,7 +3278,7 @@ func (this *Paradex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3303,7 +3299,7 @@ func (this *Paradex) createOrdersBody(ch chan AsyncResult[[]Order], orders []map
 		var extendedParams map[string]any = this.Extend(params, orderParams)
 		var orderRequest any = this.CreateOrderRequest(symbol, typeVar, side, amount, price, extendedParams)
 
-		r2 := <-this.SignOrderRequestAsync(orderRequest)
+		r2 := <-this.SignOrderRequestAsync(orderRequest, false)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -3404,7 +3400,7 @@ func (this *Paradex) cancelOrderBody(ch chan AsyncResult[Order], id string, opti
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3467,7 +3463,7 @@ func (this *Paradex) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3579,7 +3575,7 @@ func (this *Paradex) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3638,7 +3634,7 @@ func (this *Paradex) fetchOrderBody(ch chan AsyncResult[Order], id string, optio
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3732,7 +3728,7 @@ func (this *Paradex) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs 
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3854,7 +3850,7 @@ func (this *Paradex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3938,7 +3934,7 @@ func (this *Paradex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4022,7 +4018,7 @@ func (this *Paradex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArg
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4123,7 +4119,7 @@ func (this *Paradex) fetchPositionBody(ch chan AsyncResult[Position], symbol str
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4187,12 +4183,12 @@ func (this *Paradex) fetchPositionsBody(ch chan AsyncResult[[]Position], optiona
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r2 := <-this.PrivateGetPositions(params)
 	if r2.Err != nil {
@@ -4345,7 +4341,7 @@ func (this *Paradex) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidation],
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4446,7 +4442,7 @@ func (this *Paradex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4464,7 +4460,7 @@ func (this *Paradex) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 		var transactions []any = r2.Value
 		var transactionsOfKind any = this.FilterTransactionsByKind(transactions, "DEPOSIT")
 
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit))}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false))}
 		return nil
 	}
 	var allKinds *bool = this.SafeBool(paramsPaginate, "allKinds", false)
@@ -4558,7 +4554,7 @@ func (this *Paradex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4576,7 +4572,7 @@ func (this *Paradex) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 		var transactions []any = r2.Value
 		var transactionsOfKind any = this.FilterTransactionsByKind(transactions, "WITHDRAWAL")
 
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit))}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.FilterBySinceLimit(transactionsOfKind, since, limit, "timestamp", false))}
 		return nil
 	}
 	var allKinds *bool = this.SafeBool(paramsPaginate, "allKinds", false)
@@ -4670,7 +4666,7 @@ func (this *Paradex) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4908,7 +4904,7 @@ func (this *Paradex) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbol
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4992,7 +4988,7 @@ func (this *Paradex) setMarginModeBody(ch chan AsyncResult[map[string]any], marg
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5061,7 +5057,7 @@ func (this *Paradex) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol str
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5154,7 +5150,7 @@ func (this *Paradex) setLeverageBody(ch chan AsyncResult[map[string]any], levera
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5199,7 +5195,7 @@ func (this *Paradex) fetchGreeksBody(ch chan AsyncResult[Greeks], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5285,7 +5281,7 @@ func (this *Paradex) fetchAllGreeksBody(ch chan AsyncResult[map[string]Greeks], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5436,7 +5432,7 @@ func (this *Paradex) fetchOptionBody(ch chan AsyncResult[Option], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5519,7 +5515,7 @@ func (this *Paradex) fetchOptionChainBody(ch chan AsyncResult[map[string]Option]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5656,7 +5652,7 @@ func (this *Paradex) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistor
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -5788,7 +5784,7 @@ func (this *Paradex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5824,7 +5820,7 @@ func (this *Paradex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 		var pages []any = r1.Value
 		var sortedPages []any = this.SortBy(pages, "timestamp")
 
-		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySinceLimit(sortedPages, since, limit))}
+		ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySinceLimit(sortedPages, since, limit, "timestamp", false))}
 		return nil
 	}
 	var market map[string]any = this.Market(symbol)
@@ -5894,7 +5890,7 @@ func (this *Paradex) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 
-	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, this.SafeString(market, "symbol"), since, limit))}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, this.SafeString(market, "symbol"), since, limit, false))}
 	return nil
 }
 func (this *Paradex) Sign(path string, optionalArgs ...any) map[string]any {

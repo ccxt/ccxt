@@ -829,7 +829,7 @@ func (this *Grvt) signInWithPrivateKeyBody(ch chan AsyncResult[map[string]any], 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var now int64 = this.Milliseconds()
 	// expires in 24 hours as CS suggested
 	var expires int64 = *this.SafeInteger(this.Options, "signInExpiration", 0)
@@ -889,11 +889,11 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 		panic(r.Err)
 	}
 
-	r1 := <-promiseAll([]any{this.PrivateTradingPostFullV1GetAuthorizedBuilders()})
+	r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](this.PrivateTradingPostFullV1GetAuthorizedBuilders())
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var results []any = r1.Value
+	var results []map[string]any = r1.Value
 	//
 	// {
 	//     "results": [{
@@ -905,7 +905,7 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 	//
 	var currentBuilders map[string]any
 	if 0 < len(results) {
-		currentBuilders, _ = results[0].(map[string]any)
+		currentBuilders = results[0]
 	}
 	var approvedBuilder []any
 	approvedBuilder, _ = currentBuilders["results"].([]any)
@@ -995,7 +995,7 @@ func (this *Grvt) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var marketsPromise any = this.PublicMarketPostFullV1AllInstruments(params)
+	var marketsPromise <-chan EndpointResult[map[string]any] = this.PublicMarketPostFullV1AllInstruments(params)
 	//
 	//    {
 	//        "result": [
@@ -1022,20 +1022,24 @@ func (this *Grvt) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optio
 	//            },
 	//            ...
 	//
-	var promises []any = []any{marketsPromise}
+	var task <-chan AsyncResult[any]
 	if !this.IsEmptyString(this.ApiKey) || !this.IsEmptyString(this.PrivateKey) {
-		promises = append(promises, this.SignInAsync())
+		task = this.SignInAsync()
 	}
 
-	r := <-promiseAll(promises)
+	r := <-marketsPromise
+	var r1 AsyncResult[any]
+	if task != nil {
+		r1 = <-task
+	}
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var results []any = r.Value
-	var response map[string]any
-	if 0 < len(results) {
-		response, _ = results[0].(map[string]any)
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
+	var response map[string]any
+	response = r.Value
 	var result []any
 	result, _ = response["result"].([]any)
 	if result == nil {
@@ -1262,7 +1266,7 @@ func (this *Grvt) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1403,7 +1407,7 @@ func (this *Grvt) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1480,7 +1484,7 @@ func (this *Grvt) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1663,7 +1667,7 @@ func (this *Grvt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 	var maxLimit int = 1000
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1733,7 +1737,7 @@ func (this *Grvt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		candles = []any{}
 	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Grvt) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1790,7 +1794,7 @@ func (this *Grvt) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2412,7 +2416,7 @@ func (this *Grvt) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchTransfers", "paginate", false)
 	if paginate {
 
-		r2 := <-this.FetchPaginatedCallDynamicAsync("fetchTransfers", nil, since, limit, paramsPaginate, maxLimit)
+		r2 := <-this.FetchPaginatedCallDynamicAsync("fetchTransfers", nil, since, limit, paramsPaginate, maxLimit, true)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -2476,16 +2480,14 @@ func (this *Grvt) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 	ch <- AsyncResult[[]TransferEntry]{Value: TransferEntriesFromList(this.ToArray(this.SafeList(this.FilterTransfersByType(transfers, "internal", false), 1, []any{})))}
 	return nil
 }
-func (this *Grvt) FilterTransfersByType(transfers []any, transferType string, optionalArgs ...any) []any {
-	var onlyMainAccount bool = GetArgBool(optionalArgs, 0, true)
-	_ = onlyMainAccount
+func (this *Grvt) FilterTransfersByType(transfers []any, transferType string, onlyMainAccount bool) []any {
 	var matchedResults []any = []any{}
 	var nonMatchedResults []any = []any{}
 	for i := 0; i < len(transfers); i++ {
 		var transfer any = transfers[i]
 		var fromAccount string = *this.SafeString(transfer, "fromAccount", "")
 		var toAccount string = *this.SafeString(transfer, "toAccount", "")
-		if ((onlyMainAccount == true) && (fromAccount == "0") && (toAccount == "0")) || (!(onlyMainAccount == true) && ((fromAccount != "0") || (toAccount != "0"))) {
+		if (onlyMainAccount && (fromAccount == "0") && (toAccount == "0")) || (!onlyMainAccount && ((fromAccount != "0") || (toAccount != "0"))) {
 			var metadata *string = this.SafeString(this.SafeDict(transfer, "info", map[string]any{}), "transfer_metadata")
 			var parsedMetadata any = this.ParseJson(metadata)
 			var direction *string = this.SafeString(parsedMetadata, "direction")
@@ -2679,7 +2681,7 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 		ch <- AsyncResult[bool]{Value: false}
 		return nil
 	}
-	var promises []any = []any{}
+	var promises []<-chan EndpointResult[map[string]any]
 	promises = append(promises, this.PrivateTradingPostFullV1AggregatedAccountSummary())
 	//
 	//     {
@@ -2715,14 +2717,14 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 	//     }
 	//
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses []any = r.Value
+	var responses []map[string]any = r.Value
 	var result1 map[string]any
 	if 0 < len(responses) {
-		if m1, ok1 := responses[0].(map[string]any); ok1 {
+		if m1 := responses[0]; m1 != nil {
 			result1, _ = m1["result"].(map[string]any)
 		}
 	}
@@ -2735,7 +2737,7 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 	if accountIsUndefined {
 		var subAccountIds []any
 		if len(responses) > 1 {
-			if subAccountIdsParent, ok := responses[1].(map[string]any); ok {
+			if subAccountIdsParent := responses[1]; subAccountIdsParent != nil {
 				subAccountIds, _ = subAccountIdsParent["sub_account_ids"].([]any)
 			}
 		}
@@ -2933,7 +2935,7 @@ func (this *Grvt) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	}
 	var paramsOmitted2 map[string]any = this.OmitDict(paramsOmitted3, []any{"reduceOnly", "postOnly", "timeInForce"})
 	// Trigger & SL & TP
-	triggerPrice, stopLossPrice, takeProfitPrice, paramsTriggerPrices := this.HandleTriggerPricesAndParams(symbol, paramsOmitted2)
+	triggerPrice, stopLossPrice, takeProfitPrice, paramsTriggerPrices := this.HandleTriggerPricesAndParams(symbol, paramsOmitted2, true)
 	var isTriggerOrder bool = ((triggerPrice != nil) || (stopLossPrice != nil) || (takeProfitPrice != nil))
 	if isTriggerOrder {
 		// trigger price
@@ -3190,7 +3192,7 @@ func (this *Grvt) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs .
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchMyTrades", "paginate", false)
 	if paginate {
 
-		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchMyTrades", symbol, since, limit, paramsPaginate)
+		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchMyTrades", symbol, since, limit, paramsPaginate, nil, true)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3294,7 +3296,7 @@ func (this *Grvt) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalAr
 	var request map[string]any = map[string]any{
 		"sub_account_id": this.GetSubAccountId(params),
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	if symbolsNormalized != nil {
 		var baseIds []any = []any{}
 		var quoteIds []any = []any{}
@@ -3673,7 +3675,7 @@ func (this *Grvt) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory],
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchFundingHistory", "paginate", false)
 	if paginate {
 
-		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchFundingHistory", symbol, since, limit, paramsPaginate, 1000)
+		r1 := <-this.FetchPaginatedCallDynamicAsync("fetchFundingHistory", symbol, since, limit, paramsPaginate, 1000, true)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -4622,7 +4624,7 @@ func (this *Grvt) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var isPrivate bool = strings.HasPrefix(apiName, "private")
 	if isPrivate {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		if queryString != "" {
 			requestPath = path + "?" + queryString
 		}

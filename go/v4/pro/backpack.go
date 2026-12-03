@@ -95,7 +95,7 @@ func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], me
 	}()
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -149,22 +149,14 @@ func (this *Backpack) WsVenueMarketId(methodName string, market map[string]any, 
  * @param {boolean} [unwatch] whether to unsubscribe
  * @returns {object} unified tickers
  */
-func (this *Backpack) SubscribeWsTickersAsync(methodName string, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]ccxt.Ticker] {
+func (this *Backpack) SubscribeWsTickersAsync(methodName string, symbols []string, params map[string]any, bidAsk bool, unwatch bool) <-chan ccxt.AsyncResult[map[string]ccxt.Ticker] {
 	ch := make(chan ccxt.AsyncResult[map[string]ccxt.Ticker], 1)
-	go this.subscribeWsTickersBody(ch, methodName, optionalArgs...)
+	go this.subscribeWsTickersBody(ch, methodName, symbols, params, bidAsk, unwatch)
 	return ch
 }
-func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], methodName string, optionalArgs ...any) any {
+func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticker], methodName string, symbols []string, params map[string]any, bidAsk bool, unwatch bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var symbols []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	var bidAsk bool = ccxt.GetArgBool(optionalArgs, 2, false)
-	_ = bidAsk
-	var unwatch bool = ccxt.GetArgBool(optionalArgs, 3, false)
-	_ = unwatch
 
 	r := <-this.PrepareWsStockParamsAsync(methodName, params)
 	if r.Err != nil {
@@ -174,7 +166,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	var stock *bool = this.SafeBool(query, "stock", false)
 	var explicitSource *string = this.SafeString(query, "source")
 	var channel *string = this.SafeString(query, "channel")
-	var normalized []string = this.MarketSymbols(symbols, nil, false)
+	var normalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var symbolsResolved []string = []string{}
 	var topics []any = []any{}
 	var topicNames []string = []string{}
@@ -184,7 +176,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	var url *string = this.SafeString(wsUrls, "public", "")
 	var client ccxt.ClientInterface = this.Client(url)
 	var kind string
-	if bidAsk == true {
+	if bidAsk {
 		kind = "bidask"
 	} else {
 		kind = "ticker"
@@ -199,7 +191,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 		var source *string = explicitSource
 		if source == nil {
 			var sourceStr string
-			if isRfq && !(bidAsk == true) {
+			if isRfq && !bidAsk {
 				sourceStr = "External"
 			} else {
 				sourceStr = "Venue"
@@ -223,7 +215,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 			var baseId *string = this.SafeString(market, "baseId", "")
 			var ticker string = strings.Replace(*baseId, ".US", "", 1)
 			topic = *channel + "." + ticker
-		} else if bidAsk == true {
+		} else if bidAsk {
 			if (source != nil && *source == "External") || (this.SafeString(market, "executionModel") != nil && *this.SafeString(market, "executionModel") == "rfq") || isRfq {
 				if market["stock"] != true {
 					panic(ccxt.NotSupported(this.Id + " " + methodName + "() RFQ quote streams require a stock market"))
@@ -254,11 +246,11 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 		if subscriptions == nil {
 			subscriptions = map[string]any{}
 		}
-		if unwatch == true {
+		if unwatch {
 			subscriptions = this.OmitDict(subscriptions, messageHash)
 			var unsubHash string = "unsubscribe:" + messageHash
-			this.CleanUnsubscription(ccxt.AsClient(client), &messageHash, &unsubHash)
-			if bidAsk == true {
+			this.CleanUnsubscription(ccxt.AsClient(client), &messageHash, &unsubHash, false)
+			if bidAsk {
 				delete(this.Bidsasks, symbol)
 			} else {
 				delete(this.Tickers, symbol)
@@ -282,7 +274,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 			}
 		}
 		var subscriptionsLength int = len(subscriptionHashes)
-		if !(unwatch == true) || (subscriptionsLength == 0) {
+		if !unwatch || (subscriptionsLength == 0) {
 			if !this.InArray(topic, topics) {
 				topicNames = append(topicNames, topic)
 				topics = append(topics, topic)
@@ -295,7 +287,7 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 		panic(ccxt.ArgumentsRequired(this.Id + " " + methodName + "() requires at least one matching market"))
 	}
 	var payload any = this.Omit(query, []any{"stock", "source", "interval", "channel"})
-	if unwatch == true {
+	if unwatch {
 		var topicsLength int = len(topics)
 		if topicsLength > 0 {
 			var request map[string]any = this.Extend(map[string]any{
@@ -308,12 +300,12 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 		}
 	} else {
 
-		r1 := <-this.WatchPublicAsync(topics, messageHashes, payload)
+		r1 := <-this.WatchPublicAsync(topics, messageHashes, payload, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	if bidAsk == true {
+	if bidAsk {
 
 		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsResolved)}
 		return nil
@@ -322,21 +314,17 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsResolved)}
 	return nil
 }
-func (this *Backpack) WatchPublicAsync(topics any, messageHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Backpack) WatchPublicAsync(topics any, messageHashes []string, params any, unwatch bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.watchPublicBody(ch, topics, messageHashes, optionalArgs...)
+	go this.watchPublicBody(ch, topics, messageHashes, params, unwatch)
 	return ch
 }
-func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any, messageHashes []string, optionalArgs ...any) any {
+func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any, messageHashes []string, params any, unwatch bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	var unwatch bool = ccxt.GetArgBool(optionalArgs, 1, false)
-	_ = unwatch
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -345,7 +333,7 @@ func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any,
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "public", "")
 	var method string = "SUBSCRIBE"
-	if unwatch == true {
+	if unwatch {
 		method = "UNSUBSCRIBE"
 	}
 	var request map[string]any = map[string]any{
@@ -353,7 +341,7 @@ func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any,
 		"params": topics,
 	}
 	var message map[string]any = this.DeepExtend(request, params)
-	if unwatch == true {
+	if unwatch {
 		this.HandleUnsubscriptions(*url, messageHashes, message)
 
 		return nil
@@ -366,26 +354,22 @@ func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any,
 	ch <- ccxt.AsyncResult[any]{Value: r1.Value}
 	return nil
 }
-func (this *Backpack) WatchPrivateAsync(topics any, messageHashes []string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Backpack) WatchPrivateAsync(topics any, messageHashes []string, params any, unwatch bool) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.watchPrivateBody(ch, topics, messageHashes, optionalArgs...)
+	go this.watchPrivateBody(ch, topics, messageHashes, params, unwatch)
 	return ch
 }
-func (this *Backpack) watchPrivateBody(ch chan ccxt.AsyncResult[any], topics any, messageHashes []string, optionalArgs ...any) any {
+func (this *Backpack) watchPrivateBody(ch chan ccxt.AsyncResult[any], topics any, messageHashes []string, params any, unwatch bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
-	_ = params
-	var unwatch bool = ccxt.GetArgBool(optionalArgs, 1, false)
-	_ = unwatch
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var apiUrls map[string]any = this.UrlsApi
 	var wsUrls, _ = apiUrls["ws"].(map[string]any)
 	var url *string = this.SafeString(wsUrls, "private", "")
 	var instruction string = "subscribe"
 	var ts *string = this.NumberToString(this.Nonce())
 	var method string = "SUBSCRIBE"
-	if unwatch == true {
+	if unwatch {
 		method = "UNSUBSCRIBE"
 	}
 	var recvWindow *string = this.SafeString2(this.Options, "recvWindow", "X-Window", "5000")
@@ -399,7 +383,7 @@ func (this *Backpack) watchPrivateBody(ch chan ccxt.AsyncResult[any], topics any
 		"signature": []any{this.ApiKey, signature, ts, recvWindow},
 	}
 	var message map[string]any = this.DeepExtend(request, params)
-	if unwatch == true {
+	if unwatch {
 		this.HandleUnsubscriptions(*url, messageHashes, message)
 
 		return nil
@@ -418,7 +402,7 @@ func (this *Backpack) HandleUnsubscriptions(url string, messageHashes []string, 
 	for i := 0; i < len(messageHashes); i++ {
 		var messageHash string = messageHashes[i]
 		var subMessageHash string = strings.Replace(messageHash, "unsubscribe:", "", 1)
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash, false)
 		if strings.Index(messageHash, "ticker") >= 0 {
 			var symbol string = strings.Replace(messageHash, "unsubscribe:ticker:", "", 1)
 			if _, ok := this.Tickers[symbol]; ok {
@@ -486,7 +470,7 @@ func (this *Backpack) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], sym
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.SubscribeWsTickersAsync("watchTicker", []any{symbol}, params)
+	r := <-this.SubscribeWsTickersAsync("watchTicker", []string{symbol}, params, false, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -520,7 +504,7 @@ func (this *Backpack) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol s
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.SubscribeWsTickersAsync("watchTicker", []any{symbol}, params, false, true)
+	r := <-this.SubscribeWsTickersAsync("watchTicker", []string{symbol}, params, false, true)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -554,7 +538,7 @@ func (this *Backpack) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.SubscribeWsTickersAsync("watchTickers", symbols, params)
+	r := <-this.SubscribeWsTickersAsync("watchTickers", symbols, params, false, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -783,7 +767,7 @@ func (this *Backpack) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.SubscribeWsTickersAsync("watchBidsAsks", symbols, params, true)
+	r := <-this.SubscribeWsTickersAsync("watchBidsAsks", symbols, params, true, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1040,7 +1024,7 @@ func (this *Backpack) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[stri
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1056,7 +1040,7 @@ func (this *Backpack) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[stri
 		topics = append(topics, "kline."+*interval+"."+*this.SafeString(market, "id", ""))
 		messageHashes = append(messageHashes, "candles:"+*this.SafeString(market, "symbol", "")+":"+*interval)
 	}
-	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}))
+	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1107,7 +1091,7 @@ func (this *Backpack) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	}
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1326,12 +1310,12 @@ func (this *Backpack) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var symbolsLength int = len(symbolsNormalized)
 	if symbolsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchTradesForSymbols() requires a non-empty array of symbols"))
@@ -1346,7 +1330,7 @@ func (this *Backpack) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		messageHashes = append(messageHashes, "trades:"+symbol)
 	}
 
-	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}))
+	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1398,12 +1382,12 @@ func (this *Backpack) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var symbolsLength int = len(symbolsNormalized)
 	if symbolsLength == 0 {
 		panic(ccxt.ArgumentsRequired(this.Id + " unWatchTradesForSymbols() requires a non-empty array of symbols"))
@@ -1618,12 +1602,12 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var messageHashes []string = []string{}
 	var topics []string = []string{}
 	for i := 0; i < len(symbolsNormalized); i++ {
@@ -1637,7 +1621,7 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 		}
 	}
 
-	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}))
+	r2 := <-this.WatchPublicAsync(topics, messageHashes, this.Omit(query, []any{"stock", "source"}), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1711,12 +1695,12 @@ func (this *Backpack) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bo
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var messageHashes []string = []string{}
 	var topics []string = []string{}
 	for i := 0; i < len(symbolsNormalized); i++ {
@@ -1906,7 +1890,7 @@ func (this *Backpack) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1936,7 +1920,7 @@ func (this *Backpack) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		topics = append(topics, "account.rfqUpdate")
 	}
 
-	r2 := <-this.WatchPrivateAsync(topics, []string{messageHash}, this.Omit(query, "stock"))
+	r2 := <-this.WatchPrivateAsync(topics, []string{messageHash}, this.Omit(query, "stock"), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1986,7 +1970,7 @@ func (this *Backpack) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 	query := r.Value
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2160,7 +2144,7 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 		}
 	}
 
-	r2 := <-this.WatchPrivateAsync([]any{"account.balanceUpdate"}, []string{"balance"}, this.Omit(query, "stock"))
+	r2 := <-this.WatchPrivateAsync([]any{"account.balanceUpdate"}, []string{"balance"}, this.Omit(query, "stock"), false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -2421,12 +2405,12 @@ func (this *Backpack) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var messageHashes []string = []string{}
 	var topics []any = []any{}
 	if symbolsNormalized != nil {
@@ -2441,7 +2425,7 @@ func (this *Backpack) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 		topics = append(topics, "account.positionUpdate")
 	}
 
-	r1 := <-this.WatchPrivateAsync(topics, messageHashes, params)
+	r1 := <-this.WatchPrivateAsync(topics, messageHashes, params, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2489,12 +2473,12 @@ func (this *Backpack) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], optio
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var messageHashes []string = []string{}
 	var topics []any = []any{}
 	if symbolsNormalized != nil {

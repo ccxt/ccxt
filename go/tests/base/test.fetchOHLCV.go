@@ -7,16 +7,22 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "strconv"
 
-func TestFetchOHLCVAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol string) <-chan ccxt.AsyncResult[any] {
+func TestFetchOHLCVAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testFetchOHLCVBody(ch, exchange, skippedProperties, symbol)
 	return ch
 }
-func testFetchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
+func testFetchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "fetchOHLCV"
-	var timeframeKeys []string = ObjectKeys(exchange.GetTimeframes())
+	var timeframeKeys []string = nil
+	if exchange.GetTimeframes() != nil {
+		timeframeKeys = make([]string, 0, len(exchange.GetTimeframes()))
+		for objectKey := range exchange.GetTimeframes() {
+			timeframeKeys = append(timeframeKeys, objectKey)
+		}
+	}
 	var logText any = LogTemplate(exchange, method, map[string]any{})
 	Assert((len(timeframeKeys) > 0), Add(exchange.GetId()+" "+method+" - no timeframes found", logText)) // prefer 1m timeframe if available, otherwise return the first one
 	var chosenTimeframeKey any = "1m"
@@ -59,7 +65,7 @@ func testFetchOHLCVBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchan
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties any, symbol string, ohlcvs []any, timeframe any, since *int64, limit *int64) {
+func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string, ohlcvs []any, timeframe any, since *int64, limit *int64) {
 	var method string = "fetchOHLCV"
 	var logText any = LogTemplate(exchange, method, map[string]any{})
 	Assert((ohlcvs != nil), Add(exchange.GetId()+" "+method+" must return an array, returned ", logText))
@@ -78,7 +84,7 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties any,
 	if barsLength == 0 {
 		// zero-amount of bars should not be tolerated for major exchanges, because it would indicate implementation issue
 		// so unless the target exchange (probably mostly lower end exchanges) is skipped, we should Assert that
-		if !(InOp(skippedProperties, "compareAmountToZero")) {
+		if _, ok := skippedProperties["compareAmountToZero"]; !ok {
 			Assert((barsLength > 0), Add("Returned bars amount should be more then zero", logText))
 		}
 		// exchange was skipped for zero-bars, then just return and don't do any further check, because there were no ohlcv entries
@@ -90,18 +96,18 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties any,
 		var barTs *int64 = exchange.SafeInteger(ohlcv, 0)
 		if barTs != nil {
 			// if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-			if !(InOp(skippedProperties, "compareTimestampToSince")) {
+			if _, ok := skippedProperties["compareTimestampToSince"]; !ok {
 				if (i == 0) && (since != nil) {
 					Assert((*barTs >= *since), Add("Returned bars earliest timestamp ("+strconv.FormatInt(*barTs, 10)+") is before than requested since ("+strconv.FormatInt(*since, 10)+")", logText))
 				}
 			}
 			// if this is the last bar, then check if it's <= now
 			if i == barsLength-1 {
-				if !(InOp(skippedProperties, "compareToNow")) {
+				if _, ok := skippedProperties["compareToNow"]; !ok {
 					Assert((*barTs <= now), Add("Returned bars latest timestamp ("+strconv.FormatInt(*barTs, 10)+") is after than current timestamp ("+strconv.FormatInt(now, 10)+")", logText))
 				}
 				// and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-				if !(InOp(skippedProperties, "compareTimestampToLimit")) {
+				if _, ok := skippedProperties["compareTimestampToLimit"]; !ok {
 					if (since != nil) && (limit != nil) {
 						var maxExpectedTs int64 = *since + (*limit * durationMs)
 						Assert((*barTs <= maxExpectedTs), Add("Returned bars latest timestamp ("+strconv.FormatInt(*barTs, 10)+") is after than requested since + limit * duration ("+strconv.FormatInt(maxExpectedTs, 10)+")", logText))
@@ -110,7 +116,7 @@ func HelperFetchOHLCVChecker(exchange ccxt.ICoreExchange, skippedProperties any,
 			}
 		}
 		// we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
-		if !(InOp(skippedProperties, "compareDuration")) {
+		if _, ok := skippedProperties["compareDuration"]; !ok {
 			if i > 0 {
 				var barTsInt *int64 = exchange.SafeInteger(ohlcv, 0)
 				var previousBarTs *int64 = exchange.SafeInteger(exchange.SafeList(ohlcvs, i-1), 0)

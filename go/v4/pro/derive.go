@@ -124,7 +124,7 @@ func (this *Derive) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -228,7 +228,7 @@ func (this *Derive) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -280,7 +280,7 @@ func (this *Derive) unWatchTickerBody(ch chan ccxt.AsyncResult[bool], symbol str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -333,12 +333,12 @@ func (this *Derive) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsResolved []string = this.MarketSymbols(symbols, nil, false, false, false)
 	var topics []any = []any{}
 	var messageHashes []any = []any{}
 	for i := 0; i < len(symbolsResolved); i++ {
@@ -471,7 +471,7 @@ func (this *Derive) unWatchOrderBookBody(ch chan ccxt.AsyncResult[bool], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -528,7 +528,7 @@ func (this *Derive) unWatchTradesBody(ch chan ccxt.AsyncResult[bool], symbol str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -608,7 +608,7 @@ func (this *Derive) HandleOrderBookUnSubscription(client ccxt.ClientInterface, t
 		}
 	}
 	var unwatchHash string = "unwatch" + topic
-	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash, false)
 }
 func (this *Derive) HandleTradesUnSubscription(client ccxt.ClientInterface, topic string) {
 	var parsedTopic []string = strings.Split(topic, ".")
@@ -619,7 +619,7 @@ func (this *Derive) HandleTradesUnSubscription(client ccxt.ClientInterface, topi
 		delete(this.Trades, symbol)
 	}
 	var unwatchHash string = "unwatch" + topic
-	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash, false)
 }
 func (this *Derive) HandleTickerUnSubscription(client ccxt.ClientInterface, topic string) {
 	var parsedTopic []string = strings.Split(topic, ".")
@@ -639,7 +639,7 @@ func (this *Derive) HandleTickerUnSubscription(client ccxt.ClientInterface, topi
 		client.Reject(error, bidAskHash)
 	}
 	var unwatchHash string = "unwatch" + topic
-	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash)
+	this.CleanUnsubscription(ccxt.AsClient(client), &topic, &unwatchHash, false)
 }
 func (this *Derive) HandleOrdersUnSubscription(client ccxt.ClientInterface, topic string) {
 	this.Orders = nil
@@ -718,7 +718,7 @@ func (this *Derive) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -751,7 +751,7 @@ func (this *Derive) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 		limitResolved = ccxt.ToGetsLimit(trades).GetLimit(market.Symbol, limit)
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, symbol, since, limitResolved, true))}
+	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.FilterBySymbolSinceLimit(trades, &symbol, since, limitResolved, true))}
 	return nil
 }
 func (this *Derive) HandleTrade(client ccxt.ClientInterface, message map[string]any) {
@@ -786,7 +786,7 @@ func (this *Derive) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var url *string = this.UrlsApiStrings["ws"]
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
@@ -899,7 +899,7 @@ func (this *Derive) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -910,8 +910,8 @@ func (this *Derive) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 	var messageHash string = topic
 	var symbolResolved *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		symbolResolved = &symbolText
+		symbolResolvedValue := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedValue
 		messageHash += ":" + *symbolResolved
 	}
 	var request map[string]any = map[string]any{
@@ -1060,7 +1060,7 @@ func (this *Derive) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1118,7 +1118,7 @@ func (this *Derive) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1129,8 +1129,8 @@ func (this *Derive) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], op
 	var messageHash string = topic
 	var symbolResolved *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		symbolResolved = &symbolText
+		symbolResolvedValue := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedValue
 		messageHash += ":" + *symbolResolved
 	}
 	var request map[string]any = map[string]any{
@@ -1205,7 +1205,7 @@ func (this *Derive) unWatchMyTradesBody(ch chan ccxt.AsyncResult[bool], optional
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1255,7 +1255,7 @@ func (this *Derive) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1339,12 +1339,12 @@ func (this *Derive) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsResolved []string = this.MarketSymbols(symbols, nil, true)
+	var symbolsResolved []string = this.MarketSymbols(symbols, nil, true, false, false)
 	fetchSnapshot, paramsSnapshot := this.HandleOptionBoolAndParams(params, "watchPositions", "fetchPositionsSnapshot", true)
 	subaccountId, paramsDeriveSubaccountId := this.HandleDeriveSubaccountId("watchPositions", paramsSnapshot)
 	if this.IsEmpty(this.PositionsByType) {

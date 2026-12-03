@@ -181,8 +181,8 @@ func TestYymmdd() {
 	Assert((value == "25_06_17"))
 	var value2 string = exchange.Yymmdd(&nowMs)
 	Assert((len(value2) == 6))
-	var intNum any = exchange.ParseToInt(value2)
-	Assert(IsGreaterThan(intNum, 260000) && IsLessThan(intNum, 360000)) // date between 2026 and 2036
+	var intNum int64 = exchange.ParseToInt(value2)
+	Assert((intNum > 260000) && (intNum < 360000)) // date between 2026 and 2036
 }
 func TestYyyymmdd() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
@@ -196,8 +196,8 @@ func TestYyyymmdd() {
 	Assert((value == "2025_06_17"))
 	var value2 string = exchange.Yyyymmdd(&nowMs)
 	Assert((len(value2) == 10))
-	var intNum any = exchange.ParseToInt(strings.Replace((strings.Replace(value2, "-", "", 1)), "-", "", 1))
-	Assert(IsGreaterThan(intNum, 20260000) && IsLessThan(intNum, 20360000)) // date between 2026 and 2036
+	var intNum int64 = exchange.ParseToInt(strings.Replace((strings.Replace(value2, "-", "", 1)), "-", "", 1))
+	Assert((intNum > 20260000) && (intNum < 20360000)) // date between 2026 and 2036
 }
 func TestYmd() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)

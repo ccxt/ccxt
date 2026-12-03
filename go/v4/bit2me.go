@@ -566,13 +566,17 @@ func (this *Bit2me) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	var request map[string]any = map[string]any{
 		"includeTestnet": ternaryStr49930,
 	}
-	var promises []any = []any{this.PublicGetV2CurrencyAssets(this.Extend(request, query)), this.PublicGetV1WalletSettingsAssets(query)}
+	var task <-chan EndpointResult[map[string]any] = this.PublicGetV2CurrencyAssets(this.Extend(request, query))
+	var task1 <-chan EndpointResult[[]any] = this.PublicGetV1WalletSettingsAssets(query)
 
-	r := <-promiseAll(promises)
+	r := <-task
+	r1 := <-task1
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var responses []any = r.Value
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
 	//
 	// assets
 	//
@@ -612,13 +616,9 @@ func (this *Bit2me) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//     ]
 	//
 	var assets map[string]any
-	if 0 < len(responses) {
-		assets, _ = responses[0].(map[string]any)
-	}
+	assets = r.Value
 	var settings []any
-	if 1 < len(responses) {
-		settings, _ = responses[1].([]any)
-	}
+	settings = r1.Value
 	var settingsById map[string]any = this.IndexBy(settings, "symbol")
 	var ids []string = nil
 	if assets != nil {
@@ -758,11 +758,11 @@ func (this *Bit2me) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var marketSymbols []string = this.MarketSymbols(symbols)
+	var marketSymbols []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	responseRecv := <-this.PublicGetV2TradingTickers(params)
 	if responseRecv.Err != nil {
@@ -811,7 +811,7 @@ func (this *Bit2me) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -922,7 +922,7 @@ func (this *Bit2me) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -979,7 +979,7 @@ func (this *Bit2me) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1142,7 +1142,7 @@ func (this *Bit2me) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1202,7 +1202,7 @@ func (this *Bit2me) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, 
 	//         [ 1793631600000, 69334, 69613.8, 68923.4, 69137.8, 22.29039127 ]
 	//     ]
 	//
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, timeframe, since, limit))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(response, market, timeframe, since, limit, false))}
 	return nil
 }
 func (this *Bit2me) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -1234,7 +1234,7 @@ func (this *Bit2me) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1315,7 +1315,7 @@ func (this *Bit2me) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1572,7 +1572,7 @@ func (this *Bit2me) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1643,7 +1643,7 @@ func (this *Bit2me) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1746,7 +1746,7 @@ func (this *Bit2me) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs .
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2106,7 +2106,7 @@ func (this *Bit2me) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2206,7 +2206,7 @@ func (this *Bit2me) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id string
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2277,7 +2277,7 @@ func (this *Bit2me) transferBody(ch chan AsyncResult[TransferEntry], code string
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2358,7 +2358,7 @@ func (this *Bit2me) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], opt
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2513,7 +2513,7 @@ func (this *Bit2me) Sign(path string, optionalArgs ...any) map[string]any {
 		}
 	}
 	if apiName == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		// https://api.bit2me.com/docs/guides/authentication
 		// message = nonce:path[:compactJsonBody] -> sha256 (binary) -> hmac-sha512 (base64)
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)

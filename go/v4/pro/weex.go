@@ -94,20 +94,14 @@ func (this *Weex) RequestId() int64 {
 	var requestId int64 = this.NextRequestId("requestId")
 	return requestId
 }
-func (this *Weex) SubscribePublicAsync(messageHashes any, channels any, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Weex) SubscribePublicAsync(messageHashes any, channels any, isContract bool, params map[string]any, subscription map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.subscribePublicBody(ch, messageHashes, channels, optionalArgs...)
+	go this.subscribePublicBody(ch, messageHashes, channels, isContract, params, subscription)
 	return ch
 }
-func (this *Weex) subscribePublicBody(ch chan ccxt.AsyncResult[any], messageHashes any, channels any, optionalArgs ...any) any {
+func (this *Weex) subscribePublicBody(ch chan ccxt.AsyncResult[any], messageHashes any, channels any, isContract bool, params map[string]any, subscription map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var isContract bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = isContract
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = subscription
 	var id int64 = this.RequestId()
 	var method string = "SUBSCRIBE"
 	var unsubscribe *bool = this.SafeBool(subscription, "unsubscribe", false)
@@ -123,7 +117,7 @@ func (this *Weex) subscribePublicBody(ch chan ccxt.AsyncResult[any], messageHash
 		"id": strconv.FormatInt(id, 10),
 	})
 	var typeVar string = "spot"
-	if isContract == true {
+	if isContract {
 		typeVar = "contract"
 	}
 	var url string = *this.SafeString(this.UrlsApi["ws"], typeVar, "") + "/public"
@@ -135,22 +129,16 @@ func (this *Weex) subscribePublicBody(ch chan ccxt.AsyncResult[any], messageHash
 	ch <- ccxt.AsyncResult[any]{Value: r.Value}
 	return nil
 }
-func (this *Weex) SubscribePrivateAsync(messageHash string, subscribeHash string, channel string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+func (this *Weex) SubscribePrivateAsync(messageHash string, subscribeHash string, channel string, isContract bool, params map[string]any, subscription map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
-	go this.subscribePrivateBody(ch, messageHash, subscribeHash, channel, optionalArgs...)
+	go this.subscribePrivateBody(ch, messageHash, subscribeHash, channel, isContract, params, subscription)
 	return ch
 }
-func (this *Weex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, subscribeHash string, channel string, optionalArgs ...any) any {
+func (this *Weex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHash string, subscribeHash string, channel string, isContract bool, params map[string]any, subscription map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var isContract bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = isContract
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	var subscription map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = subscription
 	var typeVar string = "spot"
-	if isContract == true {
+	if isContract {
 		typeVar = "contract"
 	}
 	var url string = *this.SafeString(this.UrlsApi["ws"], typeVar, "") + "/private"
@@ -178,7 +166,7 @@ func (this *Weex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHas
 	return nil
 }
 func (this *Weex) Authenticate(url string) {
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if _, ok := this.Clients[url]; (this.Clients != nil) && ok {
 		return
 	}
@@ -241,7 +229,7 @@ func (this *Weex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -282,12 +270,12 @@ func (this *Weex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var topic string = "ticker"
@@ -306,7 +294,7 @@ func (this *Weex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 		channels = append(channels, channelName)
 	}
 
-	r1 := <-this.SubscribePublicAsync(messageHashes, channels, isContract, params)
+	r1 := <-this.SubscribePublicAsync(messageHashes, channels, (isContract != nil && *isContract), params, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -379,12 +367,12 @@ func (this *Weex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArg
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var topic string = "ticker"
@@ -413,7 +401,7 @@ func (this *Weex) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArg
 		"topic":            topic,
 	}
 
-	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, isContract, params, subscription)
+	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, (isContract != nil && *isContract), params, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -596,12 +584,12 @@ func (this *Weex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var topic string = "trade"
@@ -620,7 +608,7 @@ func (this *Weex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 		channels = append(channels, channelName)
 	}
 
-	r1 := <-this.SubscribePublicAsync(messageHashes, channels, isContract, params)
+	r1 := <-this.SubscribePublicAsync(messageHashes, channels, (isContract != nil && *isContract), params, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -693,12 +681,12 @@ func (this *Weex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var topic string = "trade"
@@ -727,7 +715,7 @@ func (this *Weex) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], sy
 		"topic":            "trades",
 	}
 
-	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, isContract, params, subscription)
+	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, (isContract != nil && *isContract), params, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -919,7 +907,7 @@ func (this *Weex) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -959,7 +947,7 @@ func (this *Weex) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 		channels = append(channels, channel)
 		messageHashes = append(messageHashes, messageHash)
 	}
-	r1 := <-this.SubscribePublicAsync(messageHashes, channels, isContract, paramsPriceType)
+	r1 := <-this.SubscribePublicAsync(messageHashes, channels, (isContract != nil && *isContract), paramsPriceType, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1032,7 +1020,7 @@ func (this *Weex) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sym
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1083,7 +1071,7 @@ func (this *Weex) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], sym
 		"topic":                "ohlcv",
 	}
 
-	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, isContract, paramsPriceType, subscription)
+	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, (isContract != nil && *isContract), paramsPriceType, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1255,12 +1243,12 @@ func (this *Weex) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var callerMethodName *string = this.SafeString(params, "callerMethodName", "watchOrderBookForSymbols")
@@ -1285,7 +1273,7 @@ func (this *Weex) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 		"limit": limit,
 	}
 
-	r1 := <-this.SubscribePublicAsync(messageHashes, channels, isContract, paramsDepth, subscription)
+	r1 := <-this.SubscribePublicAsync(messageHashes, channels, (isContract != nil && *isContract), paramsDepth, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1349,12 +1337,12 @@ func (this *Weex) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	var isContract *bool = ccxt.SafeBoolPtr(firstMarket["contract"])
 	var callerMethodName *string = this.SafeString(params, "callerMethodName", "unWatchOrderBookForSymbols")
@@ -1386,7 +1374,7 @@ func (this *Weex) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 		"topic":            "orderbook",
 	}
 
-	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, isContract, paramsDepth, subscription)
+	r1 := <-this.SubscribePublicAsync(unSubHashes, channels, (isContract != nil && *isContract), paramsDepth, subscription)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1489,12 +1477,12 @@ func (this *Weex) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	if *this.SafeBool(firstMarket, "contract", false) {
 		panic(ccxt.NotSupported(this.Id + " watchBidsAsks is supported for spot markets only"))
@@ -1514,7 +1502,7 @@ func (this *Weex) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tic
 		channels = append(channels, channelName)
 	}
 
-	r1 := <-this.SubscribePublicAsync(messageHashes, channels, false, params)
+	r1 := <-this.SubscribePublicAsync(messageHashes, channels, false, params, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1557,12 +1545,12 @@ func (this *Weex) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, true, false)
 	var firstMarket map[string]any = this.GetMarketFromSymbols(symbolsNormalized)
 	if *this.SafeBool(firstMarket, "contract", false) {
 		panic(ccxt.NotSupported(this.Id + " unWatchBidsAsks is supported for spot markets only"))
@@ -1691,7 +1679,7 @@ func (this *Weex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1713,7 +1701,7 @@ func (this *Weex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 	}
 	var channel string = "fill"
 
-	r1 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, isContract, paramsMarketType)
+	r1 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, isContract, paramsMarketType, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1967,7 +1955,7 @@ func (this *Weex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1989,7 +1977,7 @@ func (this *Weex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	}
 	var channel string = "orders"
 
-	r1 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, isContract, paramsMarketType)
+	r1 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, isContract, paramsMarketType, map[string]any{})
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2332,7 +2320,7 @@ func (this *Weex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opti
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2361,7 +2349,7 @@ func (this *Weex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], opti
 		}
 	}
 
-	r2 := <-this.SubscribePrivateAsync(*typeVar+":balance", *typeVar, "account", isContract, paramsMarketType)
+	r2 := <-this.SubscribePrivateAsync(*typeVar+":balance", *typeVar, "account", isContract, paramsMarketType, map[string]any{})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -2538,7 +2526,7 @@ func (this *Weex) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2546,7 +2534,7 @@ func (this *Weex) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	var url string = *this.SafeString(this.UrlsApi["ws"], "contract", "") + "/private"
 	this.Authenticate(url)
 	var client ccxt.ClientInterface = this.Client(url)
-	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, "swap", true, false, false)
 	var messageHash string = "positions"
 	var subscriptionHash string = messageHash
 	if symbolsNormalized != nil {
@@ -2568,7 +2556,7 @@ func (this *Weex) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 		return nil
 	}
 
-	r2 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, true, params)
+	r2 := <-this.SubscribePrivateAsync(messageHash, subscriptionHash, channel, true, params, map[string]any{})
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -2819,7 +2807,7 @@ func (this *Weex) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 			for i := 0; i < len(messageHashes); i++ {
 				var unSubHash *string = this.SafeString(messageHashes, i)
 				var subHash *string = this.SafeString(subHashes, i)
-				this.CleanUnsubscription(ccxt.AsClient(client), subHash, unSubHash, subHashIsPrefix)
+				this.CleanUnsubscription(ccxt.AsClient(client), subHash, unSubHash, *subHashIsPrefix)
 			}
 		}
 		this.CleanCache(subscription)

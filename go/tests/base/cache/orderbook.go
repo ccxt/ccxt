@@ -265,14 +265,14 @@ func TestWsOrderBook() {
 		"bids": []any{[]any{100, 1, "a"}, []any{101, 0, "ghost"}, []any{102, 1, "c"}},
 		"asks": []any{[]any{200, 0, "ghost"}, []any{201, 1, "d"}},
 	}, 2)
-	Assert((GetArrayLength(GetValue(noopDeltas, "bids")) == 2))
-	Assert((GetArrayLength(GetValue(noopDeltas, "asks")) == 1))
+	Assert((noopDeltas.Bids.Len() == 2))
+	Assert((noopDeltas.Asks.Len() == 1))
 	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "bids"), 0), nil))
 	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "bids"), 1), nil))
 	Assert(!IsEqual(GetValue(GetValue(noopDeltas, "asks"), 0), nil))
 	noopDeltas.Limit()
-	Assert((GetArrayLength(GetValue(noopDeltas, "bids")) == 2))
-	Assert((GetArrayLength(GetValue(noopDeltas, "asks")) == 1))
+	Assert((noopDeltas.Bids.Len() == 2))
+	Assert((noopDeltas.Asks.Len() == 1))
 
 	// --------------------------------------------------------------------------------------------------------------------
 
@@ -387,13 +387,18 @@ func TestWsOrderBook() {
 	Assert(Equals(desyncBook, desyncTarget))
 	// every row must be a well formed price and amount pair, the php
 	// corruption produced rows holding only an amount
-	var desyncSides []any = []any{GetValue(desyncBook, "bids"), GetValue(desyncBook, "asks")}
+	var desyncSides [][][]any = [][][]any{desyncBook.Bids.GetData(), desyncBook.Asks.GetData()}
 	for i := 0; i < len(desyncSides); i++ {
-		var side any = desyncSides[i]
-		for k := 0; k < GetArrayLength(side); k++ {
-			var row any = GetValue(side, k)
-			Assert((GetArrayLength(row) >= 2))
-			Assert(GetValue(row, 0) != nil)
+		var side [][]any = desyncSides[i]
+		for k := 0; k < len(side); k++ {
+			var row []any = side[k]
+			Assert((len(row) >= 2))
+			Assert(!IsEqual(func() any {
+				if 0 >= 0 && 0 < len(row) {
+					return DerefScalar(row[0])
+				}
+				return nil
+			}(), nil))
 		}
 	}
 

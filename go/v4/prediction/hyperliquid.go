@@ -727,7 +727,7 @@ func (this *Hyperliquid) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -790,7 +790,7 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 		// one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
 		// then identities resolve synchronously
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -805,7 +805,7 @@ func (this *Hyperliquid) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]cc
 	} else {
 		// no filter — warm the whole outcome set so identities resolve from the cache
 
-		r1 := <-this.LoadOutcomesAsync()
+		r1 := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1007,7 +1007,7 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predic
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1095,7 +1095,7 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], 
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1159,7 +1159,7 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], 
 	//         }
 	//     ]
 	//
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limit, false))}
 	return nil
 }
 
@@ -1282,7 +1282,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 		// one warm-up for the whole list (a cold cache bulk-loads once via loadAllOutcomes),
 		// then identities resolve synchronously
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1297,7 +1297,7 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	} else {
 		// no filter — warm the whole outcome set so identities resolve from the cache
 
-		r1 := <-this.LoadOutcomesAsync()
+		r1 := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1310,11 +1310,11 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	// outcome positions are spot token balances under the "+<encoding>" coin form; they carry
 	// the size (total) and entry notional (entryNtl). hyperliquid does not return the position
 	// value / entry price / pnl, so they are computed from the current mid prices
-	var promises []any = []any{this.PublicPostInfo(this.Extend(request, paramsPublicAddress)), this.PublicPostInfo(map[string]any{
+	var promises []<-chan ccxt.AsyncResult[any] = []<-chan ccxt.AsyncResult[any]{this.PublicPostInfo(this.Extend(request, paramsPublicAddress)), this.PublicPostInfo(map[string]any{
 		"type": "allMids",
 	})}
 
-	r2 := <-ccxt.PromiseAll(promises)
+	r2 := <-ccxt.PromiseAllTyped[any, ccxt.AsyncResult[any]](promises...)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1577,7 +1577,7 @@ func (this *Hyperliquid) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 		panic(r1.Err)
 	}
 
-	r2 := <-this.LoadOutcomeAsync(&outcome)
+	r2 := <-this.LoadOutcomeAsync(&outcome, false)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1796,7 +1796,7 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if outcome == nil {
 		panic(ccxt.ArgumentsRequired(this.Id + " cancelOrders() requires an outcome argument"))
 	}
@@ -1806,7 +1806,7 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 		panic(r.Err)
 	}
 
-	r1 := <-this.LoadOutcomeAsync(outcome)
+	r1 := <-this.LoadOutcomeAsync(outcome, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1957,7 +1957,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 	var outcomeHandle *string = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -1965,7 +1965,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 		outcomeHandle = this.SafeString(outcomeObj, "outcome")
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit, false))}
 	return nil
 }
 
@@ -2041,7 +2041,7 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var outcomeHandle *string = nil
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2049,7 +2049,7 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 		outcomeHandle = this.SafeString(outcomeObj, "outcome")
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(this.FilterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit, false))}
 	return nil
 }
 
@@ -2106,7 +2106,7 @@ func (this *Hyperliquid) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 	var parsed map[string]any = this.ParsePredictionOrder(this.Extend(map[string]any{}, orderWrapper), nil)
 	if outcome != nil {
 
-		r1 := <-this.LoadOutcomeAsync(outcome)
+		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2298,7 +2298,7 @@ func (this *Hyperliquid) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2353,7 +2353,7 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	var outcomeHandle *string = nil
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2363,7 +2363,7 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 		// fills identify their outcome only by the raw coin handle (e.g. "#10") — warm the
 		// cache (one market load) so parsePredictionTrade can resolve the unified outcome identity
 
-		r1 := <-this.LoadOutcomesAsync()
+		r1 := <-this.LoadOutcomesAsync(nil, false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -2394,7 +2394,7 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	// requested-outcome fallback would mislabel fills whose market is no longer listed
 	var parsedTrades []any = this.ParsePredictionTrades(fills, nil)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit, false))}
 	return nil
 }
 
@@ -2509,7 +2509,7 @@ func (this *Hyperliquid) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	// outcome cache (hyperliquid re-assigns outcome ids over time; a fresh fetch could
 	// disagree with a previously warmed cache within the same session)
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2749,11 +2749,9 @@ func (this *Hyperliquid) SignHash(hash string, privateKey string) map[string]any
 func (this *Hyperliquid) SignMessage(message any, privateKey string) map[string]any {
 	return this.SignHash(this.HashMessage(message), privateKey[max(len(privateKey)-64, 0):])
 }
-func (this *Hyperliquid) ConstructPhantomAgent(hash any, optionalArgs ...any) map[string]any {
-	var isTestnet bool = ccxt.GetArgBool(optionalArgs, 0, true)
-	_ = isTestnet
+func (this *Hyperliquid) ConstructPhantomAgent(hash any, isTestnet bool) map[string]any {
 	var source string = "a"
-	if isTestnet == true {
+	if isTestnet {
 		source = "b"
 	}
 	return map[string]any{
@@ -2778,10 +2776,10 @@ func (this *Hyperliquid) ActionHash(action map[string]any, vaultAddress *string,
 func (this *Hyperliquid) SignL1Action(action map[string]any, nonce int64, optionalArgs ...any) map[string]any {
 	var vaultAddress *string = ccxt.GetArgStringPtr(optionalArgs, 0, nil)
 	_ = vaultAddress
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var hash any = this.ActionHash(action, vaultAddress, nonce)
 	var isTestnet *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, isTestnet)
+	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, *isTestnet)
 	var zeroAddress *string = this.SafeString(this.Options, "zeroAddress")
 	var domain map[string]any = map[string]any{
 		"chainId":           1337,
@@ -2897,7 +2895,7 @@ func (this *Hyperliquid) initializeClientBody(ch chan ccxt.AsyncResult[bool]) an
 	// resolve the outcome's market and precision. loading them also keeps this method genuinely
 	// async for the PHP and typed transpilers, which mishandle an async body that never suspends
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}

@@ -9,12 +9,12 @@ import "fmt"
 
 import "time"
 
-func TestWatchLiquidationsAsync(exchange ccxt.ICoreExchange, skippedProperties any, symbol string) <-chan ccxt.AsyncResult[any] {
+func TestWatchLiquidationsAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testWatchLiquidationsBody(ch, exchange, skippedProperties, symbol)
 	return ch
 }
-func testWatchLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any, symbol string) any {
+func testWatchLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	// log (symbol.green, 'watching trades...')
@@ -61,7 +61,7 @@ func testWatchLiquidationsBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICor
 				}()
 				// try block:
 
-				r := <-callDynamically(method, symbol)
+				r := <-CallExchangeMethodDynamically(exchange, method, []any{symbol})
 				if r.Err != nil {
 					panic(r.Err)
 				}

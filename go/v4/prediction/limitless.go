@@ -383,7 +383,7 @@ func (this *Limitless) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketIn
 			firstData = []any{}
 		}
 		allRaw = this.ArrayConcat(allRaw, firstData)
-		var promises []any = []any{}
+		var promises []<-chan ccxt.EndpointResult[map[string]any]
 		var cappedPages float64 = math.Ceil(float64(*maxMarkets) / float64(*pageSize))
 		var knownTotal int64 = *this.SafeInteger(firstPageResponse, "totalMarketsCount", 0)
 		var allPages int64 = this.ParseToInt(math.Ceil(float64(knownTotal) / float64(*pageSize)))
@@ -396,20 +396,20 @@ func (this *Limitless) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.MarketIn
 			promises = append(promises, this.LimitlessPublicGetMarketsActive(this.Extend(request, rest)))
 		}
 
-		r2 := <-ccxt.PromiseAll(promises)
+		r2 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var responses []any = r2.Value
+		var responses []map[string]any = r2.Value
 		var length int = len(responses)
 		for j := 0; j < length; j++ {
-			var response, _ = responses[j].(map[string]any)
+			var response map[string]any = responses[j]
 			var data any = this.SafeList(response, "data", []any{})
 			allRaw = this.ArrayConcat(allRaw, data)
 		}
 		var lastPageResponse map[string]any
 		if idx := length - 1; idx >= 0 && idx < len(responses) {
-			lastPageResponse, _ = responses[idx].(map[string]any)
+			lastPageResponse = responses[idx]
 		}
 		var lastPageData []any
 		lastPageData, _ = lastPageResponse["data"].([]any)
@@ -1142,7 +1142,7 @@ func (this *Limitless) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionT
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1151,15 +1151,15 @@ func (this *Limitless) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionT
 	var request map[string]any = map[string]any{
 		"addressOrSlug": slug,
 	}
-	var promises []any = []any{this.LimitlessPublicGetMarketsAddressOrSlug(this.Extend(request, params)), this.LimitlessPublicGetMarketsSlugOrderbook(map[string]any{
+	var promises []<-chan ccxt.EndpointResult[map[string]any] = []<-chan ccxt.EndpointResult[map[string]any]{this.LimitlessPublicGetMarketsAddressOrSlug(this.Extend(request, params)), this.LimitlessPublicGetMarketsSlugOrderbook(map[string]any{
 		"slug": slug,
 	})}
 
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	var response any = responses[0]
 	//
 	//     {
@@ -1452,7 +1452,7 @@ func (this *Limitless) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 	// resolve the uncached outcomes first, then group by parent market to fetch each
 	// market and book only once
 
-	r := <-this.LoadOutcomesAsync(outcomes)
+	r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1480,7 +1480,7 @@ func (this *Limitless) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 			outcomesBySlug[*slug] = grouped
 		}
 	}
-	var promises []any = []any{}
+	var promises []<-chan ccxt.EndpointResult[map[string]any]
 	for i := 0; i < len(slugs); i++ {
 		var slug string = slugs[i]
 		promises = append(promises, this.LimitlessPublicGetMarketsAddressOrSlug(this.Extend(map[string]any{
@@ -1491,11 +1491,11 @@ func (this *Limitless) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt
 		}))
 	}
 
-	r1 := <-ccxt.PromiseAll(promises)
+	r1 := <-ccxt.PromiseAllTyped[map[string]any, ccxt.EndpointResult[map[string]any]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var responses []any = r1.Value
+	var responses []map[string]any = r1.Value
 	for i := 0; i < len(slugs); i++ {
 		var slug string = slugs[i]
 		var detailIndex int64 = int64(i) * 2
@@ -1545,7 +1545,7 @@ func (this *Limitless) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1624,7 +1624,7 @@ func (this *Limitless) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predicti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1741,7 +1741,7 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadOutcomeAsync(&outcome)
+	r := <-this.LoadOutcomeAsync(&outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1903,7 +1903,7 @@ func (this *Limitless) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], ou
 		result = append(result, this.SafeValue(candles, bucketOrder[i]))
 	}
 
-	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(result, since, limit, 0))}
+	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.FilterBySinceLimit(result, since, limit, 0, false))}
 	return nil
 }
 
@@ -1938,7 +1938,7 @@ func (this *Limitless) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchOrders requires an outcome argument"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2015,7 +2015,7 @@ func (this *Limitless) fetchOpenOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchOpenOrders requires an outcome argument"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2067,7 +2067,7 @@ func (this *Limitless) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 		panic(ccxt.ArgumentsRequired(this.Id + " fetchClosedOrders requires an outcome argument"))
 	}
 
-	r := <-this.LoadOutcomeAsync(outcome)
+	r := <-this.LoadOutcomeAsync(outcome, false)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2112,7 +2112,7 @@ func (this *Limitless) fetchOrdersByIdsBody(ch chan ccxt.AsyncResult[[]ccxt.Pred
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2275,7 +2275,7 @@ func (this *Limitless) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOr
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2479,7 +2479,7 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 			feeCost = this.SafeString(totals, "contractsFee")
 		}
 		fee = map[string]any{
-			"cost":     this.ParseNumber(this.ApplyScale(feeCost)),
+			"cost":     this.ParseNumber(this.ApplyScale(feeCost, false)),
 			"currency": feeCurrency,
 		}
 	}
@@ -2503,10 +2503,10 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 		"stopPrice":          nil,
 		"triggerPrice":       nil,
 		"average":            nil,
-		"amount":             this.ApplyScale(amount),
-		"cost":               this.ApplyScale(cost),
-		"filled":             this.ApplyScale(filled),
-		"remaining":          this.ApplyScale(remaining),
+		"amount":             this.ApplyScale(amount, false),
+		"cost":               this.ApplyScale(cost, false),
+		"filled":             this.ApplyScale(filled, false),
+		"remaining":          this.ApplyScale(remaining, false),
 		"fee":                fee,
 		"trades":             []any{},
 	}
@@ -2568,12 +2568,10 @@ func (this *Limitless) ParseOrderSide(side *string) *string {
 	}
 	return this.SafeString(sides, side, side)
 }
-func (this *Limitless) ApplyScale(amount any, optionalArgs ...any) *string {
-	var multiply bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = multiply
+func (this *Limitless) ApplyScale(amount any, multiply bool) *string {
 	var decimals *int64 = this.SafeInteger(this.Options, "usdcDecimals", 6)
 	var scale *string = this.NumberToString(math.Pow(10, float64(*decimals)))
-	if multiply == true {
+	if multiply {
 		return ccxt.Precise.StringMul(amount, scale)
 	} else {
 		return ccxt.Precise.StringDiv(amount, scale)
@@ -2645,13 +2643,13 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadAccountsAsync()
+	r := <-this.LoadAccountsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
 	var accounts []any = ccxt.AccountsToList(r.Value)
 
-	r1 := <-this.LoadOutcomeAsync(&outcome)
+	r1 := <-this.LoadOutcomeAsync(&outcome, false)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -2886,7 +2884,7 @@ func (this *Limitless) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	return nil
 }
 func (this *Limitless) SignOrderRequest(signRequest map[string]any, marketSymbol *string) string {
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.PrivateKey == "" {
 		panic(ccxt.ArgumentsRequired(this.Id + " createOrder() requires a privateKey (the embedded/trading wallet key) to sign orders"))
 	}
@@ -3001,7 +2999,7 @@ func (this *Limitless) approveBody(ch chan ccxt.AsyncResult[map[string]any], opt
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.PrivateKey == "" {
 		panic(ccxt.ArgumentsRequired(this.Id + " approve() requires a privateKey to sign the on-chain transaction"))
 	}
@@ -3068,7 +3066,7 @@ func (this *Limitless) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionO
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3125,7 +3123,7 @@ func (this *Limitless) redeemBody(ch chan ccxt.AsyncResult[ccxt.PredictionSettle
 			panic(ccxt.ArgumentsRequired(this.Id + " redeem() requires an outcome or a params.conditionId"))
 		}
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3178,7 +3176,7 @@ func (this *Limitless) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	_ = params
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3245,7 +3243,7 @@ func (this *Limitless) cancelAllOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predi
 	var slug *string = this.SafeString(paramsValue, "slug")
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3303,7 +3301,7 @@ func (this *Limitless) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	var outcomeSymbol *string = outcome
 	if outcome != nil {
 
-		r := <-this.LoadOutcomeAsync(outcome)
+		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3416,7 +3414,7 @@ func (this *Limitless) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 	}
 	var parsedTrades []any = this.ParsePredictionTrades(trades, nil)
 
-	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcomeSymbol, since, limit))}
+	ch <- ccxt.AsyncResult[[]ccxt.PredictionTrade]{Value: ccxt.PredictionTradesFromList(this.FilterByOutcomeSinceLimit(parsedTrades, outcomeSymbol, since, limit, false))}
 	return nil
 }
 
@@ -3617,7 +3615,7 @@ func (this *Limitless) fetchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	}
 	if symbolsLength > 0 {
 
-		r := <-this.LoadOutcomesAsync(outcomes)
+		r := <-this.LoadOutcomesAsync(outcomes, false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3748,7 +3746,7 @@ func (this *Limitless) GetPositionFromClobEntry(label *string, entry map[string]
 	var slug *string = this.SafeString(rawMarket, "slug")
 	var outcomeObj any = this.GetOutcomeBySlugAndLabel(slug, label)
 	var parsed map[string]any = this.ParsePredictionPosition(position, outcomeObj)
-	parsed["contracts"] = this.ParseNumber(this.ApplyScale(contracts))
+	parsed["contracts"] = this.ParseNumber(this.ApplyScale(contracts, false))
 	var latestTrade, _ = entry["latestTrade"].(map[string]any)
 	var key string = "latestYesPrice"
 	if label != nil && *label == "no" {
@@ -3781,11 +3779,11 @@ func (this *Limitless) ParsePredictionPosition(position map[string]any, optional
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var outcomeSymbol *string = this.SafeString(market, "outcome")
-	var notional *string = this.ApplyScale(this.SafeString(position, "marketValue"))
-	var unrealizedPnl *string = this.ApplyScale(this.SafeString(position, "unrealizedPnl"))
-	var realizedPnl *string = this.ApplyScale(this.SafeString(position, "realisedPnl"))
-	var collateral *string = this.ApplyScale(this.SafeString(position, "cost"))
-	var entryPrice *string = this.ApplyScale(this.SafeString(position, "fillPrice"))
+	var notional *string = this.ApplyScale(this.SafeString(position, "marketValue"), false)
+	var unrealizedPnl *string = this.ApplyScale(this.SafeString(position, "unrealizedPnl"), false)
+	var realizedPnl *string = this.ApplyScale(this.SafeString(position, "realisedPnl"), false)
+	var collateral *string = this.ApplyScale(this.SafeString(position, "cost"), false)
+	var entryPrice *string = this.ApplyScale(this.SafeString(position, "fillPrice"), false)
 	return map[string]any{
 		"id":                          nil,
 		"outcome":                     outcomeSymbol,
@@ -4189,7 +4187,7 @@ func (this *Limitless) Sign(path string, optionalArgs ...any) map[string]any {
 				"Content-Type": "application/json",
 			}, headersValue)
 		}
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var timestamp *string = this.Iso8601(this.Milliseconds())
 		var newline string = "\n" // eslint-disable-line quotes
 		var payload string = *timestamp + newline + method + newline + url + newline + bodyString

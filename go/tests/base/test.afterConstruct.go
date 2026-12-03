@@ -7,49 +7,55 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "strings"
 
-func TestAfterConstructAsync(exchange ccxt.ICoreExchange, skippedProperties any) <-chan ccxt.AsyncResult[any] {
+func TestAfterConstructAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testAfterConstructBody(ch, exchange, skippedProperties)
 	return ch
 }
-func testAfterConstructBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any) any {
+func testAfterConstructBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	if !(InOp(skippedProperties, "networks")) {
+	if _, ok := skippedProperties["networks"]; !ok {
 		TestOptionsNetworks(exchange, skippedProperties)
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
-	if !(InOp(skippedProperties, "networks")) {
+func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties map[string]any) {
+	if _, ok := skippedProperties["networks"]; !ok {
 		// only allow these whitelisted unified networkCodes to be repeated
 		var allowedUnifiedAliases []any = []any{"BTC", "ERC20", "ETH", "TRX", "TRC20", "BRC20", "CRONOS", "CRC20", "CRO", "BEP20", "BSC", "HECO", "HRC20", "HT", "OP", "OPTIMISM", "SOL", "POLYGON", "MATIC", "CARDANO", "ADA", "ATOM", "COSMOS"}
 		// safeDict, not exchange.options['networks']: a direct missing-key access throws
 		// KeyError in Python (e.g. an exchange whose options has no 'networks', like the
 		// hyperliquid prediction market)
-		var networks any = exchange.SafeDict(exchange.GetOptions(), "networks")
-		if IsEqual(networks, nil) {
+		networks, _ := exchange.GetOptions()["networks"].(map[string]any)
+		if networks == nil {
 			return
 		}
 		// 1) ensure 'networks' dictionary exists in options
-		dictVal, isDict := networks.(map[string]any)
-		Assert((isDict && dictVal != nil), "exchange.options[\"networks\"] is not a dict")
-		if networksMap, _ := networks.(map[string]any); len(networksMap) == 0 {
+		Assert((networks != nil), "exchange.options[\"networks\"] is not a dict")
+		if len(networks) == 0 {
 			return
 		}
 		// 2) ensure 'networksById' dictionary exists in options
-		Assert(InOp(exchange.GetOptions(), "networksById"), "exchange.options[\"networksById\"] is not set")
-		dictVal2, isDict2 := GetValue(exchange.GetOptions(), "networksById").(map[string]any)
-		Assert((isDict2 && dictVal2 != nil), "exchange.options[\"networksById\"] is not a dict")
+		_, hasIn2 := exchange.GetOptions()["networksById"]
+		Assert(hasIn2, "exchange.options[\"networksById\"] is not set")
+		dictVal, isDict := GetValue(exchange.GetOptions(), "networksById").(map[string]any)
+		Assert((isDict && dictVal != nil), "exchange.options[\"networksById\"] is not a dict")
 		//
-		var networkCodes []string = ObjectKeys(networks)
+		var networkCodes []string = nil
+		if networks != nil {
+			networkCodes = make([]string, 0, len(networks))
+			for objectKey := range networks {
+				networkCodes = append(networkCodes, objectKey)
+			}
+		}
 		// 3) ensure that the same network-id is not assigned to multiple networkCodes
 		var collectedNetworkIds []any = []any{}
 		for i := 0; i < len(networkCodes); i++ {
 			var networkCode string = networkCodes[i]
-			var networkId any = GetValue(networks, networkCode)
+			var networkId any = networks[networkCode]
 			if !EvalTruthy(exchange.InArray(networkCode, allowedUnifiedAliases)) {
 				Assert(!EvalTruthy(exchange.InArray(networkId, collectedNetworkIds)), Add(Add("exchange.options[\"networks\"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: \"", networkId), "\""))
 			}
@@ -65,12 +71,15 @@ func TestOptionsNetworks(exchange ccxt.ICoreExchange, skippedProperties any) {
 		// 5) test networkCodeToId & networkIdToCode
 		for i := 0; i < len(networkCodes); i++ {
 			var networkCode string = networkCodes[i]
-			var networkId any = GetValue(networks, networkCode)
+			var networkId any = networks[networkCode]
 			// check networkCodeToId
 			var networkIdConverted *string = exchange.NetworkCodeToId(&networkCode)
 			Assert(IsEqual(networkId, networkIdConverted), Add(Add(Add(Add(Add(Add("exchange.GetnetworkCodeToId() (\""+networkCode+"\")=\"", networkIdConverted), "\" does not match exchange.options[\"networks\"][\""), networkCode), "\"]=\""), networkId), "\""))
 			// ensure it exists in networksById
-			var networksById any = exchange.SafeDict(exchange.GetOptions(), "networksById", map[string]any{})
+			networksById, _ := exchange.GetOptions()["networksById"].(map[string]any)
+			if networksById == nil {
+				networksById = map[string]any{}
+			}
 			Assert(InOp(networksById, networkId), Add(Add("exchange.options[\"networksById\"] does not contain networkId \"", networkId), "\""))
 			// ensure networkCode matches for networksById (however, it only works if one mapping is set)
 			if !EvalTruthy(exchange.InArray(networkCode, allowedUnifiedAliases)) {

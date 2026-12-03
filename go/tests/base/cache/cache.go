@@ -644,7 +644,7 @@ func TestWsCache() {
 	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 0), "contracts"), 1) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 0), "symbol"), symbol))
 	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 1), "contracts"), 3) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 1), "symbol"), symbol3))
 	Assert(IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 2), "contracts"), 4) && IsEqual(GetValue(GetValue(cacheSymbolSide4.ToArray(), 2), "symbol"), symbol2))
-	var arrayLength int = GetArrayLength(cacheSymbolSide4.ToArray())
+	var arrayLength int = len(cacheSymbolSide4.ToArray())
 	Assert((arrayLength == 3))
 
 	// ----------------------------------------------------------------------------
@@ -665,7 +665,7 @@ func TestWsCache() {
 		"i":      2,
 	})
 	cacheClearById.Clear()
-	Assert((GetArrayLength(cacheClearById) == 0))
+	Assert((len(cacheClearById.ToArray()) == 0))
 	var limitArg1 int64 = 10
 	Assert(IsEqual(cacheClearById.GetLimit(nil, &limitArg1), 0)) // no phantom updates
 	cacheClearById.Append(map[string]any{
@@ -698,7 +698,7 @@ func TestWsCache() {
 	cacheClearTimestamp.Append([]any{100, 1, 2, 3})
 	cacheClearTimestamp.Append([]any{200, 4, 5, 6})
 	cacheClearTimestamp.Clear()
-	Assert((GetArrayLength(cacheClearTimestamp) == 0))
+	Assert((len(cacheClearTimestamp.ToArray()) == 0))
 	var limitArg2 int64 = 10
 	Assert(IsEqual(cacheClearTimestamp.GetLimit(nil, &limitArg2), 0)) // no phantom updates
 	cacheClearTimestamp.Append([]any{100, 7, 8, 9})
@@ -720,7 +720,7 @@ func TestWsCache() {
 		"contracts": 2,
 	})
 	cacheClearBySide.Clear()
-	var clearedBySideLength int = GetArrayLength(cacheClearBySide)
+	var clearedBySideLength int = len(cacheClearBySide.ToArray())
 	Assert((clearedBySideLength == 0))
 	cacheClearBySide.Append(map[string]any{
 		"symbol":    "BTC/USDT",
@@ -732,7 +732,7 @@ func TestWsCache() {
 		"side":      "long",
 		"contracts": 4,
 	})
-	var reappendedBySideLength int = GetArrayLength(cacheClearBySide)
+	var reappendedBySideLength int = len(cacheClearBySide.ToArray())
 	Assert((reappendedBySideLength == 2))
 	Assert(IsEqual(GetValue(GetValue(cacheClearBySide, 0), "contracts"), 3))
 	Assert(IsEqual(GetValue(GetValue(cacheClearBySide, 1), "contracts"), 4))
@@ -754,7 +754,7 @@ func TestWsCache() {
 		"symbol": "BTC/USDT",
 		"data":   3,
 	})
-	Assert((GetArrayLength(cacheUnbounded) == 3))
+	Assert((len(cacheUnbounded.ToArray()) == 3))
 
 	// ----------------------------------------------------------------------------
 
@@ -774,7 +774,7 @@ func TestWsCache() {
 		"id":     "a1",
 		"status": "closed",
 	})
-	Assert((GetArrayLength(cachePartial) == 1))
+	Assert((len(cachePartial.ToArray()) == 1))
 	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "status"), "closed"))
 	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "amount"), 5))
 	Assert(IsEqual(GetValue(GetValue(cachePartial, 0), "fee"), 7))
@@ -795,7 +795,7 @@ func TestWsCache() {
 		"id":     "12",
 		"i":      2,
 	})
-	Assert((GetArrayLength(cacheColliding) == 2))
+	Assert((len(cacheColliding.ToArray()) == 2))
 	Assert(IsEqual(GetValue(GetValue(cacheColliding, 0), "i"), 1))
 	Assert(IsEqual(GetValue(GetValue(cacheColliding, 1), "i"), 2))
 
@@ -852,7 +852,7 @@ func TestWsCache() {
 	cacheShortOhlcv := NewArrayCacheByTimestamp()
 	cacheShortOhlcv.Append([]any{100, 1, 2, 3, 4, 5})
 	cacheShortOhlcv.Append([]any{100, 9, 9})
-	Assert((GetArrayLength(cacheShortOhlcv) == 1))
+	Assert((len(cacheShortOhlcv.ToArray()) == 1))
 	Assert(Equals(cacheShortOhlcv, []any{[]any{100, 9, 9}}))
 
 	// ----------------------------------------------------------------------------
@@ -911,7 +911,7 @@ func TestWsCache() {
 		"id":     1,
 		"status": "closed",
 	})
-	Assert((GetArrayLength(cacheNumericId) == 1))
+	Assert((len(cacheNumericId.ToArray()) == 1))
 	Assert(IsEqual(GetValue(GetValue(cacheNumericId, 0), "status"), "closed"))
 	Assert(IsEqual(GetValue(GetValue(cacheNumericId, 0), "amount"), 5))
 
@@ -929,9 +929,15 @@ func TestWsCache() {
 			"i":      i,
 		})
 	}
-	var evictedLength int = GetArrayLength(cacheEvictBuckets)
+	var evictedLength int = len(cacheEvictBuckets.ToArray())
 	Assert((evictedLength == 3))
-	var bucketKeys []string = ObjectKeys(cacheEvictBuckets.Hashmap)
+	var bucketKeys []string = nil
+	if cacheEvictBuckets.Hashmap != nil {
+		bucketKeys = make([]string, 0, len(cacheEvictBuckets.Hashmap))
+		for objectKey := range cacheEvictBuckets.Hashmap {
+			bucketKeys = append(bucketKeys, objectKey)
+		}
+	}
 	var bucketCount int = len(bucketKeys)
 	Assert((bucketCount == 3)) // no empty leftover buckets
 

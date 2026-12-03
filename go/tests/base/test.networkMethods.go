@@ -112,7 +112,8 @@ func HelperTestNetworkAliases() {
 		// unified codes are never aliases themselves
 		Assert(!(InOp(exchange.NetworkAliases, aliases[keys[i]])))
 	}
-	Assert(!(InOp(exchange.NetworkAliases, "BTC")))
+	_, hasIn2 := exchange.NetworkAliases["BTC"]
+	Assert(!hasIn2)
 	Assert(IsEqual(exchange.NetworkIdToCode("ETH"), "ERC20"))
 }
 func TestNetworkMethods() {

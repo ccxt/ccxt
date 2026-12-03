@@ -345,7 +345,7 @@ func (this *Kraken) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -446,7 +446,7 @@ func (this *Kraken) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id str
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -505,7 +505,7 @@ func (this *Kraken) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], i
 		panic(ccxt.NotSupported(this.Id + " cancelOrdersWs () does not support cancelling orders for a specific symbol."))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -561,7 +561,7 @@ func (this *Kraken) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 		panic(ccxt.NotSupported(this.Id + " cancelOrderWs () does not support cancelling orders for a specific symbol."))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -632,7 +632,7 @@ func (this *Kraken) cancelAllOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order]
 		panic(ccxt.NotSupported(this.Id + " cancelAllOrdersWs () does not support cancelling orders in a specific market."))
 	}
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -872,7 +872,7 @@ func (this *Kraken) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbo
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -910,11 +910,11 @@ func (this *Kraken) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 
 	r1 := <-this.WatchMultiHelperAsync("ticker", "ticker", symbolsNormalized, nil, params)
 	if r1.Err != nil {
@@ -958,11 +958,11 @@ func (this *Kraken) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
 	params["event_trigger"] = "bbo"
 
 	r1 := <-this.WatchMultiHelperAsync("bidask", "ticker", symbolsNormalized, nil, params)
@@ -1115,7 +1115,7 @@ func (this *Kraken) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1259,7 +1259,7 @@ func (this *Kraken) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1317,7 +1317,7 @@ func (this *Kraken) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1356,18 +1356,14 @@ func (this *Kraken) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol stri
 	ch <- ccxt.AsyncResult[bool]{Value: resolved}
 	return nil
 }
-func (this *Kraken) LoadMarketsAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
+func (this *Kraken) LoadMarketsAsync(reload bool, params map[string]any) <-chan ccxt.AsyncResult[map[string]any] {
 	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
-	go this.loadMarketsBody(ch, optionalArgs...)
+	go this.loadMarketsBody(ch, reload, params)
 	return ch
 }
-func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var reload bool = ccxt.GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 
 	r := <-this.base.LoadMarketsAsync(reload, params)
 	if r.Err != nil {
@@ -1375,7 +1371,7 @@ func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], op
 	}
 	var markets map[string]any = r.Value
 	var marketsByWsName, _ = this.Options["marketsByWsName"].(map[string]any)
-	if (marketsByWsName == nil) || (reload == true) {
+	if (marketsByWsName == nil) || reload {
 		marketsByWsName = map[string]any{}
 		var symbols []string = this.Symbols // do not cast `as string[]`: this.symbols is List<Object> in Java, and List<Object>->List<String> is an illegal cast
 		if symbols != nil {
@@ -1420,7 +1416,7 @@ func (this *Kraken) watchHeartbeatBody(ch chan ccxt.AsyncResult[map[string]any],
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1816,7 +1812,7 @@ func (this *Kraken) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], name strin
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1830,8 +1826,8 @@ func (this *Kraken) watchPrivateBody(ch chan ccxt.AsyncResult[[]any], name strin
 	var messageHash string = name
 	var symbolResolved *string = nil
 	if symbol != nil {
-		symbolText := this.Symbol(symbol)
-		symbolResolved = &symbolText
+		symbolResolvedValue := this.Symbol(symbol)
+		symbolResolved = &symbolResolvedValue
 		messageHash = name + ":" + *symbolResolved
 	}
 	var url *string = this.UrlsApiSectionStrings["ws"]["privateV2"]
@@ -2263,7 +2259,7 @@ func (this *Kraken) watchMultiHelperBody(ch chan ccxt.AsyncResult[any], unifiedN
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2320,7 +2316,7 @@ func (this *Kraken) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -2474,7 +2470,7 @@ func (this *Kraken) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mess
 			"symbols": []any{symbol},
 		})
 		var unsubHash string = "unsubscribe:" + subMessageHash
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubHash, false)
 	} else if channel != nil && *channel == "ohlc" {
 		var interval *string = this.SafeString(result, "interval")
 		var timeframe *string = this.FindTimeframe(interval)
@@ -2484,7 +2480,7 @@ func (this *Kraken) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mess
 			"topic":                "ohlcv",
 			"symbolsAndTimeframes": []any{[]any{symbol, timeframe}},
 		})
-		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubMessageHash)
+		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &unsubMessageHash, false)
 	}
 	return message
 }

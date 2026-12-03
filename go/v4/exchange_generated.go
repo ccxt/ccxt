@@ -746,24 +746,18 @@ func (this *BaseExchange) FindMessageHashes(client *Client, element string) []st
 	}
 	return result
 }
-func (this *BaseExchange) FilterByLimit(array []any, optionalArgs ...any) []any {
-	// a missing key reads as undefined, so no presence test is needed
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = limit
-	key := GetArg(optionalArgs, 1, "timestamp")
-	_ = key
-	var fromStart bool = GetArgBool(optionalArgs, 2, false)
-	_ = fromStart
+func (this *BaseExchange) FilterByLimit(array []any, limit *int64, key any, fromStart bool) []any {
 	if limit != nil {
 		var arrayLength int = len(array)
 		if arrayLength > 0 {
 			var ascending bool = true
+			// a missing key reads as undefined, so no presence test is needed
 			var first *float64 = this.SafeFloat(array[0], key)
 			var last *float64 = this.SafeFloat(array[arrayLength-1], key)
 			if (first != nil) && (last != nil) {
 				ascending = (*last >= *first) // true if array is sorted in ascending order based on 'timestamp'
 			}
-			if fromStart == true {
+			if fromStart {
 				if ascending {
 					var limitResolved any
 					if limit != nil && *limit > int64(arrayLength) {
@@ -781,15 +775,7 @@ func (this *BaseExchange) FilterByLimit(array []any, optionalArgs ...any) []any 
 	}
 	return array
 }
-func (this *BaseExchange) FilterBySinceLimit(array any, optionalArgs ...any) []any {
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	key := GetArg(optionalArgs, 2, "timestamp")
-	_ = key
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *BaseExchange) FilterBySinceLimit(array any, since *int64, limit *int64, key any, tail bool) []any {
 	if array == nil {
 		return []any{}
 	}
@@ -806,25 +792,15 @@ func (this *BaseExchange) FilterBySinceLimit(array any, optionalArgs ...any) []a
 			}
 		}
 	}
-	if (tail == true) && (limit != nil) {
+	if tail && (limit != nil) {
 		return this.ArraySlice(result, (-*limit))
 	}
 	// if the user provided a 'since' argument
 	// we want to limit the result starting from the 'since'
-	var shouldFilterFromStart bool = !(tail == true) && sinceIsDefined
+	var shouldFilterFromStart bool = !tail && sinceIsDefined
 	return this.FilterByLimit(result, limit, key, shouldFilterFromStart)
 }
-func (this *BaseExchange) FilterByValueSinceLimit(array any, field any, optionalArgs ...any) []any {
-	var value *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = value
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var key string = GetArgString(optionalArgs, 3, "timestamp")
-	_ = key
-	var tail bool = GetArgBool(optionalArgs, 4, false)
-	_ = tail
+func (this *BaseExchange) FilterByValueSinceLimit(array any, field any, value *string, since *int64, limit *int64, key string, tail bool) []any {
 	var valueIsDefined bool = this.ValueIsDefined(value)
 	var sinceIsDefined bool = (since != nil)
 	var parsedArray []any = this.ToArray(array)
@@ -846,7 +822,7 @@ func (this *BaseExchange) FilterByValueSinceLimit(array any, field any, optional
 			}
 		}
 	}
-	if (tail == true) && (limit != nil) {
+	if tail && (limit != nil) {
 		return this.ArraySlice(result, (-*limit))
 	}
 	return this.FilterByLimit(result, limit, key, sinceIsDefined)
@@ -3018,7 +2994,7 @@ func (this *BaseExchange) ParseOrders(orders any, optionalArgs ...any) []any {
 	}
 	results = this.SortBy(results, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(results, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(results, symbol, since, limit, false)
 }
 func (this *BaseExchange) CalculateFeeWithRate(symbol string, typeVar string, side string, amount float64, price float64, optionalArgs ...any) any {
 	var takerOrMaker string = GetArgString(optionalArgs, 0, "taker")
@@ -3695,21 +3671,7 @@ func (this *BaseExchange) watchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol st
 	_ = params
 	panic(NotSupported(this.Id + " watchOHLCV() is not supported yet"))
 }
-func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs map[string]any, optionalArgs ...any) []any {
-	var timestamp string = GetArgString(optionalArgs, 0, "t")
-	_ = timestamp
-	var open string = GetArgString(optionalArgs, 1, "o")
-	_ = open
-	var high string = GetArgString(optionalArgs, 2, "h")
-	_ = high
-	var low string = GetArgString(optionalArgs, 3, "l")
-	_ = low
-	var close string = GetArgString(optionalArgs, 4, "c")
-	_ = close
-	var volume string = GetArgString(optionalArgs, 5, "v")
-	_ = volume
-	var ms bool = GetArgBool(optionalArgs, 6, false)
-	_ = ms
+func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs map[string]any, timestamp string, open string, high string, low string, close string, volume string, ms bool) []any {
 	var result []any = []any{}
 	var timestamps, _ = ohlcvs[timestamp].([]any)
 	var opens, _ = ohlcvs[open].([]any)
@@ -3719,7 +3681,7 @@ func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs map[string]any, optio
 	var volumes, _ = ohlcvs[volume].([]any)
 	for i := 0; i < len(timestamps); i++ {
 		var branchValue *int64
-		if ms == true {
+		if ms {
 			branchValue = this.SafeInteger(timestamps, i)
 		} else {
 			branchValue = this.SafeTimestamp(timestamps, i)
@@ -3728,21 +3690,7 @@ func (this *BaseExchange) ConvertTradingViewToOHLCV(ohlcvs map[string]any, optio
 	}
 	return result
 }
-func (this *BaseExchange) ConvertOHLCVToTradingView(ohlcvs [][]any, optionalArgs ...any) any {
-	var timestamp string = GetArgString(optionalArgs, 0, "t")
-	_ = timestamp
-	var open string = GetArgString(optionalArgs, 1, "o")
-	_ = open
-	var high string = GetArgString(optionalArgs, 2, "h")
-	_ = high
-	var low string = GetArgString(optionalArgs, 3, "l")
-	_ = low
-	var close string = GetArgString(optionalArgs, 4, "c")
-	_ = close
-	var volume string = GetArgString(optionalArgs, 5, "v")
-	_ = volume
-	var ms bool = GetArgBool(optionalArgs, 6, false)
-	_ = ms
+func (this *BaseExchange) ConvertOHLCVToTradingView(ohlcvs [][]any, timestamp string, open string, high string, low string, close string, volume string, ms bool) any {
 	var result map[string]any = map[string]any{}
 	result[timestamp] = []any{}
 	result[open] = []any{}
@@ -3753,7 +3701,7 @@ func (this *BaseExchange) ConvertOHLCVToTradingView(ohlcvs [][]any, optionalArgs
 	for i := 0; i < len(ohlcvs); i++ {
 		var rawTs *int64 = this.SafeInteger(ohlcvs[i], 0)
 		var ts any = rawTs
-		if !(ms == true) && (rawTs != nil) {
+		if !ms && (rawTs != nil) {
 			ts = this.ParseToInt(float64(*rawTs) / 1000)
 		}
 		var resultTimestamp, _ = result[timestamp].([]any)
@@ -4125,10 +4073,8 @@ func (this *BaseExchange) HandleNetworkCodeAndParams(params map[string]any) (*st
 	// if it was not defined by user, we should not set it from 'defaultNetworks', because handleNetworkCodeAndParams is for only request-side and thus we do not fill it with anything. We can only use 'defaultNetworks' after parsing response-side
 	return networkCodeInParams, paramsOmitted
 }
-func (this *BaseExchange) SelectNetworkKeyFromNetworks(currencyCode string, networkCode *string, indexedNetworkEntries map[string]any, optionalArgs ...any) *string {
+func (this *BaseExchange) SelectNetworkKeyFromNetworks(currencyCode string, networkCode *string, indexedNetworkEntries map[string]any, isIndexedByUnifiedNetworkCode bool) *string {
 	// this method is used against raw & unparse network entries, which are just indexed by network id
-	var isIndexedByUnifiedNetworkCode bool = GetArgBool(optionalArgs, 0, false)
-	_ = isIndexedByUnifiedNetworkCode
 	var chosenNetworkId *string = nil
 	var availableNetworkIds []string = nil
 	if indexedNetworkEntries != nil {
@@ -4144,7 +4090,7 @@ func (this *BaseExchange) SelectNetworkKeyFromNetworks(currencyCode string, netw
 		} else {
 			// if networkCode was provided by user, we should check it after response, as the referenced exchange doesn't support network-code during request
 			var networkIdOrCode *string
-			if isIndexedByUnifiedNetworkCode == true {
+			if isIndexedByUnifiedNetworkCode {
 				networkIdOrCode = networkCode
 			} else {
 				networkIdOrCode = this.NetworkCodeToId(networkCode, currencyCode)
@@ -4165,7 +4111,7 @@ func (this *BaseExchange) SelectNetworkKeyFromNetworks(currencyCode string, netw
 			// if networkCode was not provided by user, then we try to use the default network (if it was defined in "defaultNetworks"), otherwise, we just return the first network entry
 			var defaultNetworkCode *string = this.SafeString(this.SafeDict(this.Options, "defaultNetworks", map[string]any{}), currencyCode, this.SafeString(this.Options, "defaultNetwork"))
 			var defaultNetworkId *string
-			if isIndexedByUnifiedNetworkCode == true {
+			if isIndexedByUnifiedNetworkCode {
 				defaultNetworkId = defaultNetworkCode
 			} else {
 				defaultNetworkId = this.NetworkCodeToId(defaultNetworkCode, currencyCode)
@@ -4233,17 +4179,7 @@ func (this *BaseExchange) ParseOrderBookL3(orderbook any, symbol any, optionalAr
 		"nonce":     nil,
 	}
 }
-func (this *BaseExchange) ParseOHLCVs(ohlcvs []any, optionalArgs ...any) []any {
-	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
-	_ = market
-	var timeframe string = GetArgString(optionalArgs, 1, "1m")
-	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 3, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 4, false)
-	_ = tail
+func (this *BaseExchange) ParseOHLCVs(ohlcvs []any, market any, timeframe string, since *int64, limit *int64, tail bool) []any {
 	if ohlcvs == nil {
 		return []any{}
 	}
@@ -4260,7 +4196,7 @@ func (this *BaseExchange) ParseLeverageTiers(response any, optionalArgs ...any) 
 	_ = symbols
 	var marketIdKey *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = marketIdKey
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var tiers map[string]any = map[string]any{}
 	var symbolsLength int = 0
 	if symbolsNormalized != nil {
@@ -4313,22 +4249,16 @@ func (this *BaseExchange) ParseLeverageTiers(response any, optionalArgs ...any) 
 	}
 	return tiers
 }
-func (this *BaseExchange) LoadTradingLimitsAsync(optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *BaseExchange) LoadTradingLimitsAsync(symbols []string, reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
-	go this.loadTradingLimitsBody(ch, optionalArgs...)
+	go this.loadTradingLimitsBody(ch, symbols, reload, params)
 	return ch
 }
-func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]any], optionalArgs ...any) any {
+func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]any], symbols []string, reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
-	var reload bool = GetArgBool(optionalArgs, 1, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	if (this.Has["fetchTradingLimits"] != nil) && (this.Has["fetchTradingLimits"] != false) {
-		if _, ok := this.Options["limitsLoaded"]; (reload == true) || !ok {
+		if _, ok := this.Options["limitsLoaded"]; reload || !ok {
 
 			r := <-this.FetchTradingLimitsAsync(symbols)
 			if r.Err != nil {
@@ -4684,7 +4614,7 @@ func (this *BaseExchange) ParsePositions(positions any, optionalArgs ...any) []a
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var positionsArray []any = this.ToArray(positions)
 	var result []any = []any{}
 	for i := 0; i < len(positionsArray); i++ {
@@ -4710,7 +4640,7 @@ func (this *BaseExchange) ParseADLRanks(ranks []any, optionalArgs ...any) []any 
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var ranksArray []any = this.ToArray(ranks)
 	var result []any = []any{}
 	for i := 0; i < len(ranksArray); i++ {
@@ -4757,7 +4687,7 @@ func (this *BaseExchange) ParseTradesHelper(isWs bool, trades any, optionalArgs 
 	}
 	result = this.SortBy2(result, "timestamp", "id")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(result, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(result, symbol, since, limit, false)
 }
 func (this *BaseExchange) ParseTrades(trades any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -4807,7 +4737,7 @@ func (this *BaseExchange) ParseTransactions(transactions any, optionalArgs ...an
 	} else {
 		code = nil
 	}
-	return this.FilterByCurrencySinceLimit(result, code, since, limit)
+	return this.FilterByCurrencySinceLimit(result, code, since, limit, false)
 }
 func (this *BaseExchange) ParseTransfers(transfers any, optionalArgs ...any) []any {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -4835,7 +4765,7 @@ func (this *BaseExchange) ParseTransfers(transfers any, optionalArgs ...any) []a
 	} else {
 		code = nil
 	}
-	return this.FilterByCurrencySinceLimit(result, code, since, limit)
+	return this.FilterByCurrencySinceLimit(result, code, since, limit, false)
 }
 func (this *BaseExchange) ParseLedger(data any, optionalArgs ...any) []any {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -4864,7 +4794,7 @@ func (this *BaseExchange) ParseLedger(data any, optionalArgs ...any) []any {
 	} else {
 		code = nil
 	}
-	return this.FilterByCurrencySinceLimit(result, code, since, limit)
+	return this.FilterByCurrencySinceLimit(result, code, since, limit, false)
 }
 func (this *BaseExchange) Nonce() int64 {
 	return this.Seconds()
@@ -5001,15 +4931,7 @@ func (this *BaseExchange) GetListFromArrayIndex(rows any, index any) []any {
 	}
 	return results
 }
-func (this *BaseExchange) GetSymbolsForMarketType(optionalArgs ...any) any {
-	var marketType *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = marketType
-	var subType *string = GetArgStringPtr(optionalArgs, 1, nil)
-	_ = subType
-	var symbolWithActiveStatus bool = GetArgBool(optionalArgs, 2, true)
-	_ = symbolWithActiveStatus
-	var symbolWithUnknownStatus bool = GetArgBool(optionalArgs, 3, true)
-	_ = symbolWithUnknownStatus
+func (this *BaseExchange) GetSymbolsForMarketType(marketType *string, subType *string, symbolWithActiveStatus bool, symbolWithUnknownStatus bool) any {
 	var filteredMarkets any = this.Markets
 	if marketType != nil {
 		filteredMarkets = this.FilterBy(filteredMarkets, "type", marketType)
@@ -5019,70 +4941,14 @@ func (this *BaseExchange) GetSymbolsForMarketType(optionalArgs ...any) any {
 		filteredMarkets = this.FilterBy(filteredMarkets, "subType", subType)
 	}
 	var activeStatuses []any = []any{}
-	if symbolWithActiveStatus == true {
+	if symbolWithActiveStatus {
 		activeStatuses = append(activeStatuses, true)
 	}
-	if symbolWithUnknownStatus == true {
+	if symbolWithUnknownStatus {
 		activeStatuses = append(activeStatuses, nil)
 	}
 	filteredMarkets = this.FilterByArray(filteredMarkets, "active", activeStatuses, false)
 	return this.GetListFromObjectValues(filteredMarkets, "symbol")
-}
-func (this *BaseExchange) FilterByArray(objects any, key string, optionalArgs ...any) any {
-	values := GetArg(optionalArgs, 0, nil)
-	_ = values
-	var indexed bool = GetArgBool(optionalArgs, 1, true)
-	_ = indexed
-	var objectsValue []any = this.ToArray(objects)
-	// return all of them if no values were passed
-	if (values == nil) || (values == false) || (values == "") {
-		// return indexed ? this.indexBy (objects, key) : objects;
-		if indexed == true {
-			return this.IndexBy(objectsValue, key)
-		} else {
-			return objectsValue
-		}
-	}
-	var results []any = []any{}
-	for i := 0; i < len(objectsValue); i++ {
-		var item, _ = objectsValue[i].(map[string]any)
-		if this.InArray(item[key], values) {
-			results = append(results, objectsValue[i])
-		}
-	}
-	// return indexed ? this.indexBy (results, key) : results;
-	if indexed == true {
-		return this.IndexBy(results, key)
-	}
-	return results
-}
-func (this *BaseExchange) FilterOutByArray(objects any, key string, optionalArgs ...any) any {
-	values := GetArg(optionalArgs, 0, nil)
-	_ = values
-	var indexed bool = GetArgBool(optionalArgs, 1, true)
-	_ = indexed
-	var objectsValue []any = this.ToArray(objects)
-	// return all of them if no values were passed
-	if (values == nil) || (values == false) || (values == "") {
-		// return indexed ? this.indexBy (objects, key) : objects;
-		if indexed == true {
-			return this.IndexBy(objectsValue, key)
-		} else {
-			return objectsValue
-		}
-	}
-	var results []any = []any{}
-	for i := 0; i < len(objectsValue); i++ {
-		var item, _ = objectsValue[i].(map[string]any)
-		if !this.InArray(item[key], values) {
-			results = append(results, objectsValue[i])
-		}
-	}
-	// return indexed ? this.indexBy (results, key) : results;
-	if indexed == true {
-		return this.IndexBy(results, key)
-	}
-	return results
 }
 func (this *BaseExchange) Fetch2Async(path string, optionalArgs ...any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
@@ -5230,19 +5096,15 @@ func (this *BaseExchange) requestBody(ch chan AsyncResult[any], path string, opt
 	ch <- AsyncResult[any]{Value: r.Value}
 	return nil
 }
-func (this *BaseExchange) LoadAccountsAsync(optionalArgs ...any) <-chan AsyncResult[[]Account] {
+func (this *BaseExchange) LoadAccountsAsync(reload bool, params map[string]any) <-chan AsyncResult[[]Account] {
 	ch := make(chan AsyncResult[[]Account], 1)
-	go this.loadAccountsBody(ch, optionalArgs...)
+	go this.loadAccountsBody(ch, reload, params)
 	return ch
 }
-func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], optionalArgs ...any) any {
+func (this *BaseExchange) loadAccountsBody(ch chan AsyncResult[[]Account], reload bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var reload bool = GetArgBool(optionalArgs, 0, false)
-	_ = reload
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
-	if reload == true {
+	if reload {
 
 		r := <-this.DerivedExchange.FetchAccountsAsync(params)
 		if r.Err != nil {
@@ -5401,8 +5263,8 @@ func (this *BaseExchange) ParseTradingViewOHLCV(ohlcvs map[string]any, optionalA
 	_ = since
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 3, nil)
 	_ = limit
-	var result []any = this.ConvertTradingViewToOHLCV(ohlcvs)
-	return this.ParseOHLCVs(result, market, timeframe, since, limit)
+	var result []any = this.ConvertTradingViewToOHLCV(ohlcvs, "t", "o", "h", "l", "c", "v", false)
+	return this.ParseOHLCVs(result, market, timeframe, since, limit, false)
 }
 func (this *BaseExchange) FetchBorrowInterestAsync(optionalArgs ...any) <-chan AsyncResult[[]BorrowInterest] {
 	ch := make(chan AsyncResult[[]BorrowInterest], 1)
@@ -5849,7 +5711,7 @@ func (this *BaseExchange) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorr
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -5883,7 +5745,7 @@ func (this *BaseExchange) fetchIsolatedBorrowRateBody(ch chan AsyncResult[Isolat
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -6175,7 +6037,7 @@ func (this *BaseExchange) fetchPositionADLRankBody(ch chan AsyncResult[ADL], sym
 	_ = params
 	if (this.Has["fetchPositionsADLRank"] != nil) && (this.Has["fetchPositionsADLRank"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6774,17 +6636,13 @@ func (this *BaseExchange) Market(symbol *string) map[string]any {
 func (this *BaseExchange) CreateExpiredOptionMarket(symbol string) map[string]any {
 	panic(NotSupported(this.Id + " createExpiredOptionMarket () is not supported yet"))
 }
-func (this *BaseExchange) IsLeveragedCurrency(currencyCode string, optionalArgs ...any) bool {
-	var checkBaseCoin bool = GetArgBool(optionalArgs, 0, false)
-	_ = checkBaseCoin
-	var existingCurrencies map[string]any = GetArgMap(optionalArgs, 1, nil)
-	_ = existingCurrencies
+func (this *BaseExchange) IsLeveragedCurrency(currencyCode string, checkBaseCoin bool, existingCurrencies map[string]any) bool {
 	var leverageSuffixes []string = []string{"2L", "2S", "3L", "3S", "4L", "4S", "5L", "5S", "UP", "DOWN", "BULL", "BEAR"}
 	for i := 0; i < len(leverageSuffixes); i++ {
 		var leverageSuffix string = leverageSuffixes[i]
 		var endsWithSuffix bool = strings.HasSuffix(currencyCode, leverageSuffix)
 		if endsWithSuffix {
-			if !(checkBaseCoin == true) {
+			if !checkBaseCoin {
 				return true
 			} else {
 				// check if base currency is inside dict
@@ -7028,37 +6886,13 @@ func (this *BaseExchange) SafeCurrencyCode(currencyId *string, optionalArgs ...a
 	var currencyResolved map[string]any = this.SafeCurrency(currencyId, currency)
 	return this.SafeString(currencyResolved, "code")
 }
-func (this *BaseExchange) FilterBySymbolSinceLimit(array any, optionalArgs ...any) []any {
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *BaseExchange) FilterBySymbolSinceLimit(array any, symbol *string, since *int64, limit *int64, tail bool) []any {
 	return this.FilterByValueSinceLimit(array, "symbol", symbol, since, limit, "timestamp", tail)
 }
-func (this *BaseExchange) FilterByCurrencySinceLimit(array any, optionalArgs ...any) []any {
-	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = code
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *BaseExchange) FilterByCurrencySinceLimit(array any, code *string, since *int64, limit *int64, tail bool) []any {
 	return this.FilterByValueSinceLimit(array, "currency", code, since, limit, "timestamp", tail)
 }
-func (this *BaseExchange) FilterBySymbolsSinceLimit(array any, optionalArgs ...any) []any {
-	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = symbols
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var tail bool = GetArgBool(optionalArgs, 3, false)
-	_ = tail
+func (this *BaseExchange) FilterBySymbolsSinceLimit(array any, symbols any, since *int64, limit *int64, tail bool) []any {
 	var result any = this.FilterByArray(array, "symbol", symbols, false)
 	return this.FilterBySinceLimit(result, since, limit, "timestamp", tail)
 }
@@ -7100,7 +6934,7 @@ func (this *BaseExchange) ParseLastPricesList(pricesData []any, optionalArgs ...
 	for i := 0; i < len(pricesData); i++ {
 		results = append(results, this.Extend(this.DerivedExchange.ParseLastPrice(this.Extend(map[string]any{}, pricesData[i])), params))
 	}
-	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
+	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false), false), "symbol")
 }
 func (this *BaseExchange) ParseLastPricesDict(pricesData any, optionalArgs ...any) map[string]any {
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -7122,7 +6956,7 @@ func (this *BaseExchange) ParseLastPricesDict(pricesData any, optionalArgs ...an
 		var market map[string]any = this.DerivedExchange.SafeMarket(marketId)
 		results = append(results, this.Extend(this.DerivedExchange.ParseLastPrice(this.Extend(map[string]any{}, pricesDict[marketId]), market), params))
 	}
-	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
+	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false), false), "symbol")
 }
 func (this *BaseExchange) ParseTickers(tickers any, optionalArgs ...any) map[string]any {
 	//
@@ -7171,7 +7005,7 @@ func (this *BaseExchange) ParseTickersList(tickers any, optionalArgs ...any) map
 		var ticker map[string]any = this.Extend(TickerToMap(this.DerivedExchange.ParseTicker(tickersArrayDict812958)), params)
 		results = append(results, ticker)
 	}
-	return this.FilterByArrayTickers(results, "symbol", this.MarketSymbols(symbols))
+	return this.FilterByArrayTickers(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false))
 }
 func (this *BaseExchange) ParseTickersDict(tickers any, optionalArgs ...any) map[string]any {
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -7199,15 +7033,9 @@ func (this *BaseExchange) ParseTickersDict(tickers any, optionalArgs ...any) map
 		var ticker map[string]any = this.Extend(TickerToMap(this.DerivedExchange.ParseTicker(rawTicker, market)), params)
 		results = append(results, ticker)
 	}
-	return this.FilterByArrayTickers(results, "symbol", this.MarketSymbols(symbols))
+	return this.FilterByArrayTickers(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false))
 }
-func (this *BaseExchange) ParseDepositAddresses(addresses []any, optionalArgs ...any) []any {
-	var codes []string = GetArgStringSlice(optionalArgs, 0, nil)
-	_ = codes
-	var indexed bool = GetArgBool(optionalArgs, 1, true)
-	_ = indexed
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+func (this *BaseExchange) ParseDepositAddresses(addresses []any, codes []string, indexed bool, params map[string]any) []any {
 	var result []any = []any{}
 	for i := 0; i < len(addresses); i++ {
 		addressesDict815267, _ := addresses[i].(map[string]any)
@@ -7220,7 +7048,7 @@ func (this *BaseExchange) ParseDepositAddresses(addresses []any, optionalArgs ..
 	if codes != nil {
 		result = this.ToArray(this.FilterByArray(result, "currency", codes, false))
 	}
-	if indexed == true {
+	if indexed {
 		result = this.ToArray(this.FilterByArray(result, "currency", nil, indexed))
 	}
 	return result
@@ -7243,13 +7071,13 @@ func (this *BaseExchange) ParseBorrowRate(info any, optionalArgs ...any) map[str
 	_ = currency
 	panic(NotSupported(this.Id + " parseBorrowRate() is not supported yet"))
 }
-func (this *BaseExchange) ParseBorrowRateHistory(response []any, code any, since any, limit any) []any {
+func (this *BaseExchange) ParseBorrowRateHistory(response []any, code *string, since *int64, limit *int64) []any {
 	var result []any = []any{}
 	for i := 0; i < len(response); i++ {
 		result = append(result, this.DerivedExchange.ParseBorrowRate(this.SafeDict(response, i)))
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
-	return this.FilterByCurrencySinceLimit(sorted, code, since, limit)
+	return this.FilterByCurrencySinceLimit(sorted, code, since, limit, false)
 }
 func (this *BaseExchange) ParseIsolatedBorrowRates(info []any) map[string]any {
 	var result map[string]any = map[string]any{}
@@ -7279,7 +7107,7 @@ func (this *BaseExchange) ParseFundingRateHistories(response []any, optionalArgs
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false)
 }
 func (this *BaseExchange) SafeSymbol(marketId any, optionalArgs ...any) *string {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -7336,24 +7164,17 @@ func (this *BaseExchange) ParseLongShortRatioHistory(response []any, optionalArg
 	}
 	var sorted []any = this.SortBy(rates, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false)
 }
-func (this *BaseExchange) HandleTriggerDirectionAndParams(params map[string]any, optionalArgs ...any) (*string, map[string]any) {
+func (this *BaseExchange) HandleTriggerDirectionAndParams(params map[string]any, exchangeSpecificKey string, allowEmpty bool) (*string, map[string]any) {
 	/**
 	 * @ignore
 	 * @method
 	 * @returns {[string, object]} the trigger-direction value and omited params
 	 */
-	var exchangeSpecificKey *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = exchangeSpecificKey
-	var allowEmpty bool = GetArgBool(optionalArgs, 1, false)
-	_ = allowEmpty
 	var triggerDirection *string = this.SafeString(params, "triggerDirection")
-	var has1 bool
-	if exchangeSpecificKey != nil {
-		_, has1 = params[*exchangeSpecificKey]
-	}
-	var exchangeSpecificDefined bool = (exchangeSpecificKey != nil) && has1
+	_, has1 := params[exchangeSpecificKey]
+	var exchangeSpecificDefined bool = (exchangeSpecificKey != "") && has1
 	var paramsOmitted map[string]any
 	if triggerDirection != nil {
 		paramsOmitted = this.OmitDict(params, "triggerDirection")
@@ -7363,7 +7184,7 @@ func (this *BaseExchange) HandleTriggerDirectionAndParams(params map[string]any,
 	// throw exception if:
 	// A) if provided value is not unified (support old "up/down" strings too)
 	// B) if exchange specific "trigger direction key" (eg. "stopPriceSide") was not provided
-	if !this.InArray(triggerDirection, []any{"ascending", "descending", "up", "down", "above", "below"}) && !exchangeSpecificDefined && !(allowEmpty == true) {
+	if !this.InArray(triggerDirection, []any{"ascending", "descending", "up", "down", "above", "below"}) && !exchangeSpecificDefined && !allowEmpty {
 		panic(ArgumentsRequired(this.Id + " createOrder() : trigger orders require params[\"triggerDirection\"] to be either \"ascending\" or \"descending\""))
 	}
 	// if old format was provided, overwrite to new
@@ -7535,7 +7356,7 @@ func (this *BaseExchange) ParseOpenInterestsHistory(response []any, optionalArgs
 	}
 	var sorted []any = this.SortBy(interests, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false)
 }
 func (this *BaseExchange) FetchFundingRateAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[FundingRate] {
 	ch := make(chan AsyncResult[FundingRate], 1)
@@ -7549,7 +7370,7 @@ func (this *BaseExchange) fetchFundingRateBody(ch chan AsyncResult[FundingRate],
 	_ = params
 	if (this.Has["fetchFundingRates"] != nil) && (this.Has["fetchFundingRates"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7592,7 +7413,7 @@ func (this *BaseExchange) fetchFundingIntervalBody(ch chan AsyncResult[FundingRa
 	_ = params
 	if (this.Has["fetchFundingIntervals"] != nil) && (this.Has["fetchFundingIntervals"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7959,7 +7780,7 @@ func (this *BaseExchange) ParseIncomes(incomes []any, optionalArgs ...any) []any
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false)
 }
 func (this *BaseExchange) GetMarketFromSymbols(optionalArgs ...any) map[string]any {
 	/**
@@ -8066,26 +7887,14 @@ func (this *BaseExchange) FilterByArrayADLRanks(objects any, key string, optiona
 	_ = values
 	return this.ToArray(this.FilterByArray(objects, key, values, false))
 }
-func (this *BaseExchange) FetchPaginatedCallDynamicAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
+func (this *BaseExchange) FetchPaginatedCallDynamicAsync(method string, symbol any, since *int64, limit *int64, params map[string]any, maxEntriesPerRequest any, removeRepeated bool) <-chan AsyncResult[[]any] {
 	ch := make(chan AsyncResult[[]any], 1)
-	go this.fetchPaginatedCallDynamicBody(ch, method, optionalArgs...)
+	go this.fetchPaginatedCallDynamicBody(ch, method, symbol, since, limit, params, maxEntriesPerRequest, removeRepeated)
 	return ch
 }
-func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]any], method string, optionalArgs ...any) any {
+func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]any], method string, symbol any, since *int64, limit *int64, params map[string]any, maxEntriesPerRequest any, removeRepeated bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	symbol := GetArg(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
-	var maxEntriesPerRequest *int64 = GetArgInt64Ptr(optionalArgs, 4, nil)
-	_ = maxEntriesPerRequest
-	var removeRepeated bool = GetArgBool(optionalArgs, 5, true)
-	_ = removeRepeated
 	maxCallsPaginationCalls, paramsPaginationCalls := this.HandleOptionIntegerAndParams(params, method, "paginationCalls", 10)
 	maxRetriesOption, paramsMaxRetries := this.HandleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", 3)
 	removeRepeatedOption, paramsRemoveRepeated := this.HandleOptionBoolAndParamsNullable(paramsMaxRetries, method, "removeRepeated", &removeRepeated)
@@ -8210,7 +8019,7 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 	}
 	var uniqueResults any = result
 	if removeRepeatedOption != nil && *removeRepeatedOption {
-		uniqueResults = this.RemoveRepeatedElementsFromArray(result)
+		uniqueResults = this.RemoveRepeatedElementsFromArray(result, true)
 	}
 	var key any
 	if method == "fetchOHLCV" {
@@ -8220,7 +8029,7 @@ func (this *BaseExchange) fetchPaginatedCallDynamicBody(ch chan AsyncResult[[]an
 	}
 	var sortedRes []any = this.SortBy(uniqueResults, key)
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sortedRes, since, limit, key)}
+	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sortedRes, since, limit, key, false)}
 	return nil
 }
 func (this *BaseExchange) SafeDeterministicCallAsync(method string, optionalArgs ...any) <-chan AsyncResult[any] {
@@ -8340,7 +8149,7 @@ func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResul
 	// unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
 	var paramsOmitted map[string]any = this.OmitDict(paramsMaxEntriesPerRequest, "paginationDirection")
 	var current int64 = this.Milliseconds()
-	var tasks []any = []any{}
+	var tasks []<-chan AsyncResult[any]
 	var time int64 = this.ParseTimeframe(timeframe) * 1000
 	var maxEntriesPerRequestValue any = this.RequireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required")
 	var step int64 = time * this.ParseToInt(maxEntriesPerRequestValue)
@@ -8380,7 +8189,7 @@ func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResul
 		currentSince = (currentSince + step) - 1
 	}
 
-	r := <-promiseAll(tasks)
+	r := <-PromiseAllTyped[any, AsyncResult[any]](tasks...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -8389,7 +8198,7 @@ func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResul
 	for i := 0; i < len(results); i++ {
 		result = this.ArrayConcat(result, results[i])
 	}
-	var uniqueResults any = this.RemoveRepeatedElementsFromArray(result)
+	var uniqueResults any = this.RemoveRepeatedElementsFromArray(result, true)
 	var key any
 	if method == "fetchOHLCV" {
 		key = 0
@@ -8397,7 +8206,7 @@ func (this *BaseExchange) fetchPaginatedCallDeterministicBody(ch chan AsyncResul
 		key = "timestamp"
 	}
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(uniqueResults, since, limit, key)}
+	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(uniqueResults, since, limit, key, false)}
 	return nil
 }
 
@@ -8579,7 +8388,7 @@ func (this *BaseExchange) fetchPaginatedCallCursorBody(ch chan AsyncResult[[]any
 		key = "timestamp"
 	}
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sorted, since, limit, key)}
+	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(sorted, since, limit, key, false)}
 	return nil
 }
 func (this *BaseExchange) FetchPaginatedCallIncrementalAsync(method string, optionalArgs ...any) <-chan AsyncResult[[]any] {
@@ -8675,7 +8484,7 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 			return 0
 		}
 		return "timestamp"
-	}())}
+	}(), false)}
 	return nil
 }
 func (this *BaseExchange) SortCursorPaginatedResult(result []any) any {
@@ -8693,15 +8502,13 @@ func (this *BaseExchange) SortCursorPaginatedResult(result []any) any {
 	}
 	return result
 }
-func (this *BaseExchange) RemoveRepeatedElementsFromArray(input []any, optionalArgs ...any) any {
-	var fallbackToTimestamp bool = GetArgBool(optionalArgs, 0, true)
-	_ = fallbackToTimestamp
+func (this *BaseExchange) RemoveRepeatedElementsFromArray(input []any, fallbackToTimestamp bool) any {
 	var uniqueDic map[string]any = map[string]any{}
 	var uniqueResult []any = []any{}
 	for i := 0; i < len(input); i++ {
 		var entry any = input[i]
 		var uniqValue *string = this.SafeString(entry, "id")
-		if fallbackToTimestamp == true {
+		if fallbackToTimestamp {
 			uniqValue = this.SafeStringN(entry, []any{"id", "timestamp", 0})
 		}
 		var uniqValueInUniqueDic bool
@@ -8817,7 +8624,7 @@ func (this *BaseExchange) ParseLiquidations(liquidations []any, optionalArgs ...
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	var symbol *string = this.SafeString(market, "symbol")
-	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit)
+	return this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false)
 }
 func (this *BaseExchange) ParseGreeks(greeks map[string]any, optionalArgs ...any) Greeks {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -8851,7 +8658,7 @@ func (this *BaseExchange) ParseAllGreeksList(greeks any, optionalArgs ...any) ma
 		}
 		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksArrayDict924857)), params))
 	}
-	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
+	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false), false), "symbol")
 }
 func (this *BaseExchange) ParseAllGreeksDict(greeks any, optionalArgs ...any) map[string]any {
 	var symbols []string = GetArgStringSlice(optionalArgs, 0, nil)
@@ -8877,7 +8684,7 @@ func (this *BaseExchange) ParseAllGreeksDict(greeks any, optionalArgs ...any) ma
 		}
 		results = append(results, this.Extend(GreeksToMap(this.DerivedExchange.ParseGreeks(greeksDictDict926057, market)), params))
 	}
-	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols), false), "symbol")
+	return this.IndexBy(this.FilterByArray(results, "symbol", this.MarketSymbols(symbols, nil, true, false, false), false), "symbol")
 }
 func (this *BaseExchange) ParseOption(chain map[string]any, optionalArgs ...any) Option {
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -9035,7 +8842,7 @@ func (this *BaseExchange) ParseConversions(conversions any, optionalArgs ...any)
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 	if code == nil {
-		return this.FilterBySinceLimit(sorted, since, limit)
+		return this.FilterBySinceLimit(sorted, since, limit, "timestamp", false)
 	}
 	var currency map[string]any = this.SafeCurrency(code)
 	if currency == nil {
@@ -9045,7 +8852,7 @@ func (this *BaseExchange) ParseConversions(conversions any, optionalArgs ...any)
 	var fromConversion []any = this.FilterBy(sorted, "fromCurrency", currencyCode)
 	var toConversion []any = this.FilterBy(sorted, "toCurrency", currencyCode)
 	var both []any = this.ArrayConcat(fromConversion, toConversion)
-	return this.FilterBySinceLimit(both, since, limit)
+	return this.FilterBySinceLimit(both, since, limit, "timestamp", false)
 }
 func (this *BaseExchange) ParseConversion(conversion any, optionalArgs ...any) Conversion {
 	var fromCurrency map[string]any = GetArgMap(optionalArgs, 0, nil)
@@ -9178,9 +8985,15 @@ func (this *BaseExchange) loadMarketsAndSignInBody(ch chan AsyncResult[bool]) an
 	defer close(ch)
 	defer ReturnPanicError(ch)
 
-	r := <-promiseAll([]any{this.LoadMarketsAsync(), <-this.DerivedExchange.SignInAsync()})
+	var task <-chan AsyncResult[map[string]any] = this.LoadMarketsAsync(false, map[string]any{})
+	var task1 <-chan AsyncResult[any] = this.DerivedExchange.SignInAsync()
+	r := <-task
+	r1 := <-task1
 	if r.Err != nil {
 		panic(r.Err)
+	}
+	if r1.Err != nil {
+		panic(r1.Err)
 	}
 	return nil
 }
@@ -9326,14 +9139,12 @@ func (this *BaseExchange) unWatchBidsAsksBody(ch chan AsyncResult[bool], optiona
 	_ = params
 	panic(NotSupported(this.Id + " unWatchBidsAsks () is not supported yet"))
 }
-func (this *BaseExchange) CleanUnsubscription(client *Client, subHash *string, unsubHash *string, optionalArgs ...any) {
-	var subHashIsPrefix bool = GetArgBool(optionalArgs, 0, false)
-	_ = subHashIsPrefix
+func (this *BaseExchange) CleanUnsubscription(client *Client, subHash *string, unsubHash *string, subHashIsPrefix bool) {
 	if (unsubHash != nil) && (client.SubscriptionHas(unsubHash)) {
 		client.SubscriptionDel(unsubHash)
 	}
 	if subHash != nil {
-		if !(subHashIsPrefix == true) {
+		if !subHashIsPrefix {
 			if client.SubscriptionHas(subHash) {
 				client.SubscriptionDel(subHash)
 			}
@@ -9714,7 +9525,7 @@ func (this *Exchange) fetchMarkPriceBody(ch chan AsyncResult[Ticker], symbol str
 	_ = params
 	if (this.Has["fetchMarkPrices"] != nil) && (this.Has["fetchMarkPrices"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -10653,7 +10464,7 @@ func (this *Exchange) fetchTickerWsBody(ch chan AsyncResult[Ticker], symbol stri
 	_ = params
 	if (this.Has["fetchTickersWs"] != nil) && (this.Has["fetchTickersWs"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -11072,7 +10883,7 @@ func (this *Exchange) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	_ = params
 	if (this.Has["fetchTickers"] != nil) && (this.Has["fetchTickers"] != false) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

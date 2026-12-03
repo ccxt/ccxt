@@ -99,7 +99,7 @@ func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

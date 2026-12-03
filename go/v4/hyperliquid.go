@@ -635,7 +635,7 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface]
 	_ = params
 	var options, _ = this.Options["fetchMarkets"].(map[string]any)
 	var types, _ = options["types"].([]any)
-	var rawPromises []any = []any{}
+	var rawPromises []<-chan AsyncResult[[]MarketInterface]
 	for i := 0; i < len(types); i++ {
 		var marketType *string = this.SafeString(types, i)
 		if marketType != nil && *marketType == "swap" {
@@ -647,11 +647,11 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface]
 		}
 	}
 
-	r := <-promiseAll(rawPromises)
+	r := <-PromiseAllTyped[[]MarketInterface, AsyncResult[[]MarketInterface]](rawPromises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promises []any = r.Value
+	var promises [][]any = StructListsToLists(r.Value, MarketInterfaceToMap)
 	var result []any = []any{}
 	for i := 0; i < len(promises); i++ {
 		result = this.ArrayConcat(result, this.SafeList(promises, i, []any{}))
@@ -744,7 +744,7 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 			fetchDexesList = append(fetchDexesList, dexName)
 		}
 	}
-	var rawPromises []any = []any{}
+	var rawPromises []<-chan AsyncResult[any]
 	for i := 0; i < len(fetchDexesList); i++ {
 		var request map[string]any = map[string]any{
 			"type": "metaAndAssetCtxs",
@@ -753,7 +753,7 @@ func (this *Hyperliquid) fetchHip3MarketsBody(ch chan AsyncResult[[]MarketInterf
 		rawPromises = append(rawPromises, this.PublicPostInfo(this.Extend(request, params)))
 	}
 
-	r1 := <-promiseAll(rawPromises)
+	r1 := <-PromiseAllTyped[any, AsyncResult[any]](rawPromises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -1514,7 +1514,7 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symb
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1596,12 +1596,12 @@ func (this *Hyperliquid) fetchTickersBody(ch chan AsyncResult[map[string]Ticker]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	// at this stage, to get tickers data, we use fetchMarkets endpoints
 	var response []any = []any{}
 	var typeVar *string = this.SafeString(params, "type")
@@ -1704,7 +1704,7 @@ func (this *Hyperliquid) fetchFundingRateBody(ch chan AsyncResult[FundingRate], 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -1751,12 +1751,12 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fu
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var method *string = this.SafeString(TupleSlice(this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")), 0)
 	var paramsMethod map[string]any
 	_, paramsMethod = this.HandleOptionAndParams(params, "fetchFundingRates", "method", "metaAndAssetCtxs")
@@ -2025,7 +2025,7 @@ func (this *Hyperliquid) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol str
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2144,7 +2144,7 @@ func (this *Hyperliquid) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol st
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchTrades", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -2239,11 +2239,9 @@ func (this *Hyperliquid) SignHash(hash string, privateKey string) map[string]any
 func (this *Hyperliquid) SignMessage(message any, privateKey string) map[string]any {
 	return this.SignHash(this.HashMessage(message), privateKey[max(len(privateKey)-64, 0):])
 }
-func (this *Hyperliquid) ConstructPhantomAgent(hash any, optionalArgs ...any) map[string]any {
-	var isTestnet bool = GetArgBool(optionalArgs, 0, true)
-	_ = isTestnet
+func (this *Hyperliquid) ConstructPhantomAgent(hash any, isTestnet bool) map[string]any {
 	var source string
-	if isTestnet == true {
+	if isTestnet {
 		source = "b"
 	} else {
 		source = "a"
@@ -2277,7 +2275,7 @@ func (this *Hyperliquid) SignL1Action(action map[string]any, nonce any, optional
 	_ = expiresAfter
 	var hash any = this.ActionHash(action, vaultAdress, nonce, expiresAfter)
 	var isTestnet *bool = this.SafeBool(this.Options, "sandboxMode", false)
-	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, isTestnet)
+	var phantomAgent map[string]any = this.ConstructPhantomAgent(hash, *isTestnet)
 	// const data: Dict = {
 	//     'domain': {
 	//         'chainId': 1337,
@@ -2472,17 +2470,15 @@ func (this *Hyperliquid) BuildApproveBuilderFeeSig(message map[string]any) map[s
 	}
 	return this.SignUserSignedAction(messageTypes, message)
 }
-func (this *Hyperliquid) SetRefAsync(optionalArgs ...any) <-chan AsyncResult[bool] {
+func (this *Hyperliquid) SetRefAsync(alreadySet bool) <-chan AsyncResult[bool] {
 	ch := make(chan AsyncResult[bool], 1)
-	go this.setRefBody(ch, optionalArgs...)
+	go this.setRefBody(ch, alreadySet)
 	return ch
 }
-func (this *Hyperliquid) setRefBody(ch chan AsyncResult[bool], optionalArgs ...any) any {
+func (this *Hyperliquid) setRefBody(ch chan AsyncResult[bool], alreadySet bool) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var alreadySet bool = GetArgBool(optionalArgs, 0, false)
-	_ = alreadySet
-	if alreadySet == true {
+	if alreadySet {
 
 		ch <- AsyncResult[bool]{Value: true}
 		return nil
@@ -2624,12 +2620,12 @@ func (this *Hyperliquid) initializeClientBody(ch chan AsyncResult[bool]) any {
 				this.Options["builderFee"] = false // disable builder fee if an error occurs
 			}
 
-			r1 := <-this.SetRefAsync(refSet)
+			r1 := <-this.SetRefAsync(*refSet)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
 
-			r2 := <-promiseAll([]any{this.IsUnifiedEnabledAsync("fetchBalance", nil, false, map[string]any{})}) // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+			r2 := <-this.IsUnifiedEnabledAsync("fetchBalance", nil, false, map[string]any{}) // for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
 			if r2.Err != nil {
 				panic(r2.Err)
 			}
@@ -2715,20 +2711,14 @@ func (this *Hyperliquid) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool])
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {bool} enableUnifiedMargin
  */
-func (this *Hyperliquid) IsUnifiedEnabledAsync(method string, optionalArgs ...any) <-chan AsyncResult[MapPair[any]] {
+func (this *Hyperliquid) IsUnifiedEnabledAsync(method string, address *string, shouldRefresh bool, params map[string]any) <-chan AsyncResult[MapPair[any]] {
 	ch := make(chan AsyncResult[MapPair[any]], 1)
-	go this.isUnifiedEnabledBody(ch, method, optionalArgs...)
+	go this.isUnifiedEnabledBody(ch, method, address, shouldRefresh, params)
 	return ch
 }
-func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]], method string, optionalArgs ...any) any {
+func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]], method string, address *string, shouldRefresh bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var address *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = address
-	var shouldRefresh bool = GetArgBool(optionalArgs, 1, false)
-	_ = shouldRefresh
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
 	var publicAddress any = nil
 	var paramsPublicAddress map[string]any = map[string]any{}
 	if address == nil {
@@ -2759,7 +2749,7 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 		return nil
 	}()
 	var enableUnifiedMargin any = enableUnifiedMarginOption
-	if (enableUnifiedMargin == nil) || (shouldRefresh == true) {
+	if (enableUnifiedMargin == nil) || shouldRefresh {
 		var request map[string]any = map[string]any{
 			"type": "userAbstraction",
 			"user": userAddress,
@@ -3026,7 +3016,7 @@ func (this *Hyperliquid) createOrderBody(ch chan AsyncResult[Order], symbol stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3177,7 +3167,7 @@ func (this *Hyperliquid) createTwapOrderBody(ch chan AsyncResult[Order], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
@@ -3276,7 +3266,7 @@ func (this *Hyperliquid) createOrdersBody(ch chan AsyncResult[[]Order], orders [
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3436,7 +3426,7 @@ func (this *Hyperliquid) CreateOrdersRequest(orders []map[string]any, optionalAr
 	 */
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var defaultSlippage *string = this.SafeString(this.Options, "defaultSlippage")
 	defaultSlippage = this.SafeString(params, "slippage", defaultSlippage)
 	var hasClientOrderId bool = false
@@ -3691,13 +3681,13 @@ func (this *Hyperliquid) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []st
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " cancelOrders() requires a symbol argument"))
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3770,7 +3760,7 @@ func (this *Hyperliquid) cancelTwapOrderBody(ch chan AsyncResult[Order], id stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3923,10 +3913,10 @@ func (this *Hyperliquid) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order]
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4052,10 +4042,10 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4106,7 +4096,7 @@ func (this *Hyperliquid) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string
 func (this *Hyperliquid) EditOrdersRequest(orders []map[string]any, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	var hasClientOrderId bool = false
 	var ordersLength int = len(orders)
 	for i := 0; i < ordersLength; i++ {
@@ -4297,7 +4287,7 @@ func (this *Hyperliquid) editOrderBody(ch chan AsyncResult[Order], id string, sy
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4343,7 +4333,7 @@ func (this *Hyperliquid) editOrdersBody(ch chan AsyncResult[[]Order], orders []m
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4427,10 +4417,10 @@ func (this *Hyperliquid) createVaultBody(ch chan AsyncResult[map[string]any], na
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4500,7 +4490,7 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fundi
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4560,7 +4550,7 @@ func (this *Hyperliquid) fetchFundingRateHistoryBody(ch chan AsyncResult[[]Fundi
 	}
 	var sorted []any = this.SortBy(result, "timestamp")
 
-	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit))}
+	ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(this.FilterBySymbolSinceLimit(sorted, symbol, since, limit, false))}
 	return nil
 }
 func (this *Hyperliquid) GetDexFromHip3Symbol(market map[string]any) *string {
@@ -4608,7 +4598,7 @@ func (this *Hyperliquid) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optio
 	method, paramsMethod := this.HandleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders")
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4689,7 +4679,7 @@ func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4702,7 +4692,7 @@ func (this *Hyperliquid) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], opt
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
 	var closedOrders any = this.FilterByArray(orders, "status", []any{"closed"}, false)
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4735,7 +4725,7 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4748,7 +4738,7 @@ func (this *Hyperliquid) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], o
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
 	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled"}, false)
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4781,7 +4771,7 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4794,7 +4784,7 @@ func (this *Hyperliquid) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]
 	var orders []any = OrdersToList(r1.Value) // don't filter here because we don't want to catch open orders
 	var closedOrders any = this.FilterByArray(orders, "status", []any{"canceled", "closed", "rejected"}, false)
 
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBySymbolSinceLimit(closedOrders, symbol, since, limit, false))}
 	return nil
 }
 
@@ -4830,7 +4820,7 @@ func (this *Hyperliquid) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchOrders", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4940,7 +4930,7 @@ func (this *Hyperliquid) fetchOrderBody(ch chan AsyncResult[Order], id string, o
 	userAddress, params2 = this.HandlePublicAddress("fetchOrder", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5267,7 +5257,7 @@ func (this *Hyperliquid) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optiona
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyTrades", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5474,7 +5464,7 @@ func (this *Hyperliquid) fetchMyLiquidationsBody(ch chan AsyncResult[[]Liquidati
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchMyLiquidations", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5672,13 +5662,13 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	userAddress, paramsPublicAddress := this.HandlePublicAddress("fetchPositions", params)
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{
 		"type": "clearinghouseState",
 		"user": userAddress,
@@ -5883,7 +5873,7 @@ func (this *Hyperliquid) setMarginModeBody(ch chan AsyncResult[map[string]any], 
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5962,12 +5952,12 @@ func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTier
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{
 		"type": "meta",
 	}
@@ -6126,7 +6116,7 @@ func (this *Hyperliquid) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6211,7 +6201,7 @@ func (this *Hyperliquid) setLeverageBody(ch chan AsyncResult[map[string]any], le
 	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6338,7 +6328,7 @@ func (this *Hyperliquid) modifyMarginHelperBody(ch chan AsyncResult[MarginModifi
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6447,10 +6437,10 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6527,7 +6517,7 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 	// unified account is active", a unified account has to move balances with sendAsset instead
 	transferMethod, paramsMethod := this.HandleOptionStringAndParams(params, "transfer", "method")
 	masterAddress, paramsAddress := this.HandlePublicAddress("transfer", paramsMethod)
-	var query any = paramsAddress
+	var query map[string]any = paramsAddress
 	var useSendAsset bool = (transferMethod != nil && *transferMethod == "sendAsset")
 	if transferMethod == nil {
 		var isUnified any = nil
@@ -6540,7 +6530,7 @@ func (this *Hyperliquid) transferBody(ch chan AsyncResult[TransferEntry], code s
 		useSendAsset = (isUnified == true)
 	}
 	if useSendAsset {
-		var paramsSendAsset any = query
+		var paramsSendAsset map[string]any = query
 		var sendAssetCurrency map[string]any = this.Currency(&code)
 		var sendAssetCurrencyInfo, _ = sendAssetCurrency["info"].(map[string]any)
 		var sendAssetToken string = *this.SafeString(sendAssetCurrencyInfo, "name", "") + ":" + *this.SafeString(sendAssetCurrencyInfo, "tokenId", "")
@@ -6708,10 +6698,10 @@ func (this *Hyperliquid) withdrawBody(ch chan AsyncResult[Transaction], code str
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	this.CheckRequiredCredentials()
+	this.CheckRequiredCredentials(true)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6848,7 +6838,7 @@ func (this *Hyperliquid) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInter
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6987,7 +6977,7 @@ func (this *Hyperliquid) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], opt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7114,7 +7104,7 @@ func (this *Hyperliquid) fetchDepositsBody(ch chan AsyncResult[[]Transaction], o
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7214,7 +7204,7 @@ func (this *Hyperliquid) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction]
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7303,12 +7293,12 @@ func (this *Hyperliquid) fetchOpenInterestsBody(ch chan AsyncResult[map[string]O
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	var dexName *string = this.GetDexFromSymbols("fetchOpenInterests", symbolsNormalized)
 	if dexName != nil {
@@ -7346,7 +7336,7 @@ func (this *Hyperliquid) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest]
 	var symbolValue string = this.Symbol(&symbol)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7434,7 +7424,7 @@ func (this *Hyperliquid) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHi
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7855,7 +7845,7 @@ func (this *Hyperliquid) spotSendBody(ch chan AsyncResult[any], code string, amo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7995,18 +7985,14 @@ func (this *Hyperliquid) stakingWithdrawBody(ch chan AsyncResult[any], amount an
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a response object
  */
-func (this *Hyperliquid) TokenDelegateAsync(validator any, amount any, optionalArgs ...any) <-chan AsyncResult[any] {
+func (this *Hyperliquid) TokenDelegateAsync(validator any, amount any, isUndelegate bool, params map[string]any) <-chan AsyncResult[any] {
 	ch := make(chan AsyncResult[any], 1)
-	go this.tokenDelegateBody(ch, validator, amount, optionalArgs...)
+	go this.tokenDelegateBody(ch, validator, amount, isUndelegate, params)
 	return ch
 }
-func (this *Hyperliquid) tokenDelegateBody(ch chan AsyncResult[any], validator any, amount any, optionalArgs ...any) any {
+func (this *Hyperliquid) tokenDelegateBody(ch chan AsyncResult[any], validator any, amount any, isUndelegate bool, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var isUndelegate bool = GetArgBool(optionalArgs, 0, false)
-	_ = isUndelegate
-	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
-	_ = params
 	this.CheckAddress(validator)
 	var nonce int64 = this.IncrementingNonce()
 	var messageTypes []any = []any{map[string]any{
@@ -8533,7 +8519,7 @@ func (this *Hyperliquid) fetchCrossBorrowRatesBody(ch chan AsyncResult[map[strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -8607,7 +8593,7 @@ func (this *Hyperliquid) fetchCrossBorrowRateBody(ch chan AsyncResult[CrossBorro
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -8735,7 +8721,7 @@ func (this *Hyperliquid) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInt
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -8790,7 +8776,7 @@ func (this *Hyperliquid) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInt
 	}
 	var parsed []any = this.ParseBorrowInterests(interests)
 
-	ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(this.FilterByCurrencySinceLimit(parsed, code, nil, limit))}
+	ch <- AsyncResult[[]BorrowInterest]{Value: BorrowInterestsFromList(this.FilterByCurrencySinceLimit(parsed, code, nil, limit, false))}
 	return nil
 }
 func (this *Hyperliquid) ParseBorrowInterest(info map[string]any, optionalArgs ...any) BorrowInterest {

@@ -47,7 +47,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((GetArrayLength((exchange.GetFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element")
+	assert((len((exchange.GetFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element")
 
 	{
 		func() (ret_ any) {
@@ -73,7 +73,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
+	assert((len((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
 
 	{
 		func() (ret_ any) {
@@ -99,7 +99,7 @@ func testFetchHistoryBaseBody(ch chan ccxt.AsyncResult[any]) any {
 		}()
 
 	}
-	assert((GetArrayLength((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
+	assert((len((exchange.GetFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements")
 	assert((1+1 < 3), "sample assertion")
 	return nil
 }

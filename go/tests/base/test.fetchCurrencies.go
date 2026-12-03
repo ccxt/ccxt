@@ -7,12 +7,12 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "strconv"
 
-func TestFetchCurrenciesAsync(exchange ccxt.ICoreExchange, skippedProperties any) <-chan ccxt.AsyncResult[any] {
+func TestFetchCurrenciesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go testFetchCurrenciesBody(ch, exchange, skippedProperties)
 	return ch
 }
-func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties any) any {
+func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, skippedProperties map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var method string = "fetchCurrencies"
@@ -21,28 +21,40 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currencies any = nil
-	if r.Value != nil {
-		currencies = r.Value
-	}
+	var currencies map[string]any = r.Value
 	// todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
 	var numInactiveCurrencies int = 0
 	var maxInactiveCurrenciesPercentage *int64 = exchange.SafeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50) // no more than X% currencies should be inactive
 	var requiredActiveCurrencies []any = []any{"BTC", "ETH", "USDT", "USDC"}
-	var features any = exchange.GetFeatures()
-	var featuresSpot any = exchange.SafeDict(features, "spot", map[string]any{})
-	var fetchCurrencies any = exchange.SafeDict(featuresSpot, "fetchCurrencies", map[string]any{})
+	var features map[string]any = exchange.GetFeatures()
+	featuresSpot, _ := features["spot"].(map[string]any)
+	if featuresSpot == nil {
+		featuresSpot = map[string]any{}
+	}
+	fetchCurrencies, _ := featuresSpot["fetchCurrencies"].(map[string]any)
+	if fetchCurrencies == nil {
+		fetchCurrencies = map[string]any{}
+	}
 	var isFetchCurrenciesPrivate any = exchange.SafeValue(fetchCurrencies, "private", false)
 	if isFetchCurrenciesPrivate != true {
-		var values []any = ObjectValues(currencies)
+		var values []any = nil
+		if currencies != nil {
+			values = make([]any, 0, len(currencies))
+			for _, objectValue := range currencies {
+				values = append(values, objectValue)
+			}
+		}
 		AssertNonEmtpyArray(exchange, skippedProperties, method, values)
 		var currenciesLength int = len(values)
 		// ensure exchange returns enough length of currencies
-		var skipAmount bool = (InOp(skippedProperties, "amountOfCurrencies"))
+		_, hasIn1 := skippedProperties["amountOfCurrencies"]
+		var skipAmount bool = hasIn1
 		Assert(skipAmount || (currenciesLength > 5), exchange.GetId()+" "+method+" must return at least several currencies, but it returned "+strconv.Itoa(currenciesLength))
 		// allow skipped exchanges
-		var skipActive bool = (InOp(skippedProperties, "activeCurrenciesQuota"))
-		var skipMajorCurrencyCheck bool = (InOp(skippedProperties, "activeMajorCurrencies"))
+		_, hasIn2 := skippedProperties["activeCurrenciesQuota"]
+		var skipActive bool = hasIn2
+		_, hasIn3 := skippedProperties["activeMajorCurrencies"]
+		var skipMajorCurrencyCheck bool = hasIn3
 		// loop
 		for i := 0; i < currenciesLength; i++ {
 			var currency any = values[i]
@@ -71,19 +83,28 @@ func testFetchCurrenciesBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreE
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil
 }
-func DetectCurrencyConflicts(exchange ccxt.ICoreExchange, currencyValues any) any {
+func DetectCurrencyConflicts(exchange ccxt.ICoreExchange, currencyValues map[string]any) any {
 	// detect if there are currencies with different ids for the same code
 	var ids map[string]any = map[string]any{}
-	var keys []string = ObjectKeys(currencyValues)
+	var keys []string = nil
+	if currencyValues != nil {
+		keys = make([]string, 0, len(currencyValues))
+		for objectKey := range currencyValues {
+			keys = append(keys, objectKey)
+		}
+	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var currency any = exchange.SafeDict(currencyValues, key, map[string]any{})
-		var code any = GetValue(currency, "code")
-		if !(InOp(ids, code)) {
-			AddElementToObject(ids, code, GetValue(currency, "id"))
+		currency, _ := currencyValues[key].(map[string]any)
+		if currency == nil {
+			currency = map[string]any{}
+		}
+		var code string = *exchange.SafeString(currency, "code", "")
+		if _, ok := ids[code]; !ok {
+			ids[code] = currency["id"]
 		} else {
-			var isDifferent bool = !IsEqual(GetValue(ids, code), GetValue(currency, "id"))
-			Assert(!isDifferent, Add(Add(Add(Add(Add(exchange.GetId()+" fetchCurrencies() has different ids for the same code: ", code), " "), GetValue(ids, code)), " "), GetValue(currency, "id")))
+			var isDifferent bool = !IsEqual(ids[code], currency["id"])
+			Assert(!isDifferent, Add(Add(Add(exchange.GetId()+" fetchCurrencies() has different ids for the same code: "+code+" ", ids[code]), " "), currency["id"]))
 		}
 	}
 	return true

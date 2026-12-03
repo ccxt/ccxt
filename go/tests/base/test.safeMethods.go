@@ -437,7 +437,7 @@ func TestCacheSafeCalls() {
 		"id":     "order1",
 		"price":  50000,
 	})
-	Assert((GetArrayLength(arrayCache) > 0))
+	Assert((len(arrayCache.ToArray()) > 0))
 	// Test cache types - ccxt.ArrayCacheByTimestamp
 	arrayCacheByTimestamp := ccxt.NewArrayCacheByTimestamp(100)
 	arrayCacheByTimestamp.Append([]any{1000, 50000, 1, 2, 3})

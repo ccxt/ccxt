@@ -7,7 +7,7 @@ import "github.com/ccxt/ccxt/go/v4"
 
 import "strings"
 
-func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method string, entry any, symbol any) {
+func TestTicker(exchange ccxt.ICoreExchange, skippedProperties map[string]any, method string, entry any, symbol any) {
 	// prediction outcomes are keyed by an outcome handle (not a `symbol`) and trade thin 0..1
 	// books where bid==ask and a stale `last` far from the median are normal — skip the
 	// crypto-oriented price-relationship checks for them. the PredictionTicker type also
@@ -51,8 +51,8 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 		emptyAllowedFor = append(emptyAllowedFor, "bid")
 		emptyAllowedFor = append(emptyAllowedFor, "ask")
 	}
-	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor)
-	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry)
+	AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor, false)
+	AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, nil, "timestamp", true)
 	var logText any = LogTemplate(exchange, method, entry)
 	// check market
 	var market any = nil
@@ -72,12 +72,12 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 		}
 	}
 	// temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
-	if !(InOp(skippedProperties, "checkInactiveMarkets")) {
+	if _, ok := skippedProperties["checkInactiveMarkets"]; !ok {
 		if !IsEqual(market, nil) && (GetValue(market, "active") == false) {
 			return
 		}
 	}
-	if InOp(skippedProperties, "skipNonActiveMarkets") {
+	if _, ok := skippedProperties["skipNonActiveMarkets"]; ok {
 		if IsEqual(market, nil) || (GetValue(market, "active") != true) {
 			return
 		}
@@ -85,21 +85,21 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	// only check "above zero" values if exchange is not supposed to have exotic index markets
 	var isStandardMarket bool = (!IsEqual(market, nil) && EvalTruthy(exchange.InArray(GetValue(market, "type"), []any{"spot", "swap", "future", "option"})))
 	var valuesShouldBePositive bool = isStandardMarket // || (market === undefined) atm, no check for index markets
-	if valuesShouldBePositive && !(InOp(skippedProperties, "positiveValues")) {
-		AssertGreater(exchange, skippedProperties, method, entry, "open", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "high", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "low", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "close", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "ask", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "bid", "0")
-		AssertGreater(exchange, skippedProperties, method, entry, "average", "0")
-		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "vwap", "0")
+	if _, ok := skippedProperties["positiveValues"]; valuesShouldBePositive && !ok {
+		AssertGreater(exchange, skippedProperties, method, entry, "open", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "high", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "low", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "close", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "ask", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "bid", "0", true)
+		AssertGreater(exchange, skippedProperties, method, entry, "average", "0", true)
+		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "vwap", "0", true)
 	}
 	// volume can not be negative
-	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "askVolume", "0")
-	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "bidVolume", "0")
-	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "baseVolume", "0")
-	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "quoteVolume", "0")
+	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "askVolume", "0", true)
+	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "bidVolume", "0", true)
+	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "baseVolume", "0", true)
+	AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "quoteVolume", "0", true)
 	//
 	// close price
 	//
@@ -116,7 +116,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	var low *string = exchange.OmitZero(exchange.SafeString(entry, "low"))
 	var open *string = exchange.OmitZero(exchange.SafeString(entry, "open"))
 	var close *string = exchange.OmitZero(exchange.SafeString(entry, "close"))
-	if !(InOp(skippedProperties, "compareQuoteVolumeBaseVolume")) {
+	if _, ok := skippedProperties["compareQuoteVolumeBaseVolume"]; !ok {
 		// Assert (baseVolumeDefined === quoteVolumeDefined, 'baseVolume or quoteVolume should be either both defined or both undefined' + logText); // No, exchanges might not report both values
 		// skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
 		// volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
@@ -165,7 +165,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	// percentage is `(change/open) * 100`
 	var changeString any = DerefScalar(exchange.SafeString(entry, "change"))
 	var percentageString any = DerefScalar(exchange.SafeString(entry, "percentage"))
-	if (changeString != nil) && (open != nil) && (close != nil) && !(InOp(skippedProperties, "compareChange")) {
+	if _, ok := skippedProperties["compareChange"]; (changeString != nil) && (open != nil) && (close != nil) && !ok {
 		// the window is the larger of two roundings: float residue on a change
 		// safeTicker derived, which needs a part per million of the price, and an
 		// exchange's own rounding, which its reported decimals reveal
@@ -188,7 +188,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 		var difference *string = ccxt.Precise.StringAbs(ccxt.Precise.StringSub(changeString, ccxt.Precise.StringSub(close, open)))
 		Assert(ccxt.Precise.StringLe(difference, changeWindow), Add("`change` should be `last - open`", logText))
 	}
-	if (changeString != nil) && (percentageString != nil) && (open != nil) && !(InOp(skippedProperties, "comparePercentage")) {
+	if _, ok := skippedProperties["comparePercentage"]; (changeString != nil) && (percentageString != nil) && (open != nil) && !ok {
 		var derived *string = ccxt.Precise.StringMul(ccxt.Precise.StringDiv(changeString, open), "100")
 		// exchanges round the percentage, so allow one part in fifty of the derived
 		// value plus a floor for moves near zero. a ratio where a percentage
@@ -199,7 +199,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 		Assert(ccxt.Precise.StringLe(gap, allowed), Add("`percentage` should be `(change/open) * 100`", logText))
 	}
 	// open and close should be between High & Low
-	if (high != nil) && (low != nil) && !(InOp(skippedProperties, "compareOHLC")) {
+	if _, ok := skippedProperties["compareOHLC"]; (high != nil) && (low != nil) && !ok {
 		if open != nil {
 			Assert(ccxt.Precise.StringGe(open, low), Add("open should be >= low", logText))
 			Assert(ccxt.Precise.StringLe(open, high), Add("open should be <= high", logText))
@@ -229,13 +229,13 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	}
 	var askString any = DerefScalar(exchange.SafeString(entry, "ask"))
 	var bidString any = DerefScalar(exchange.SafeString(entry, "bid"))
-	if (askString != nil) && (bidString != nil) && !(InOp(skippedProperties, "spread")) {
+	if _, ok := skippedProperties["spread"]; (askString != nil) && (bidString != nil) && !ok {
 		// greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
-		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "ask", exchange.SafeString(entry, "bid"))
+		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "ask", exchange.SafeString(entry, "bid"), true)
 	}
 	// last price should be within 1% of the bid/ask median price, but let's check only targeted fetchTicker (where tests use major pair like BTC/USDT) to ensure the precision
 	var allowedPercentageVariation string = "0.01"
-	if isFetchTickerCalled && (lastString != nil) && (bidString != nil) && (askString != nil) && !(InOp(skippedProperties, "lastBetweenBidAsk")) {
+	if _, ok := skippedProperties["lastBetweenBidAsk"]; isFetchTickerCalled && (lastString != nil) && (bidString != nil) && (askString != nil) && !ok {
 		var medianPrice *string = ccxt.Precise.StringDiv(ccxt.Precise.StringAdd(bidString, askString), "2")
 		var medianLow *string = ccxt.Precise.StringMul(medianPrice, ccxt.Precise.StringSub("1", allowedPercentageVariation))
 		var medianHigh *string = ccxt.Precise.StringMul(medianPrice, ccxt.Precise.StringAdd("1", allowedPercentageVariation))
@@ -251,7 +251,7 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	// intrinsic). the floors stay: a long option cannot lose more than its
 	// premium, so percentage >= -100 and change >= -open hold for options too
 	var isOptionMarket any = DerefScalar(exchange.SafeBool(market, "option", false))
-	if !(InOp(skippedProperties, "maxIncrease")) && !isUnrecognizedSymbol {
+	if _, ok := skippedProperties["maxIncrease"]; !ok && !isUnrecognizedSymbol {
 		//
 		// percentage
 		//
@@ -300,5 +300,5 @@ func TestTicker(exchange ccxt.ICoreExchange, skippedProperties any, method strin
 	// else {
 	//    Assert ((askString === undefined) && (bidString === undefined), 'ask & bid should be both defined or both undefined' + logText);
 	// }
-	AssertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol)
+	AssertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol, true)
 }
