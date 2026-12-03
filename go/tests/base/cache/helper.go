@@ -116,10 +116,6 @@ func IsGreaterThan(a any, b any) bool {
 	return base.IsGreaterThan(a, b)
 }
 
-func ToString(value any) string {
-	return base.ToString(value)
-}
-
 func IsEqual(a any, b any) bool {
 	return base.IsEqual(a, b)
 }

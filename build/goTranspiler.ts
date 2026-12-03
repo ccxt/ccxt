@@ -9868,7 +9868,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     }
     content = path.endsWith ('.go') ? goLateBoolPtrDefaultArgs (goTypedRecvLocals (content)) : content;  // after every pass keyed on `x := rN.Value`
     content = path.endsWith ('.go') ? goInt64RetypeArith (goTypedIsEqualNative (content)) : content;  // re-run after goTypedRecvLocals types `*int64` receives (e.g. loadTimeDifference)
-    content = path.endsWith ('.go') ? goTypedNilFoldLocals (content) : content;
+    content = path.endsWith ('.go') ? goTypedTestSliceLocals (goTypedNilFoldLocals (content)) : content;
     content = path.endsWith ('.go') ? goTypedEndpointNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedPromiseAllNilLocals (content) : content;
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
@@ -9978,6 +9978,29 @@ function goTypedNilFoldLocals (content: string): string {
         if (!safe || new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
         const start = m.index + 1;
         edits.push ({ start, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' ' + type + ' = ' + content.substring (m.index + m[0].lastIndexOf ('= ') + 2, m.index + m[0].lastIndexOf ('\n')) });
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+// In Go test files (`package base`), `var x any = nil; if rN.Value != nil { x = ccxt.<X>ToList(rN.Value) }`
+// holds either nil or []any: declare x as `[]any` (keeping the nil guard so nil r.Value stays a nil slice).
+function goTypedTestSliceLocals (content: string): string {
+    if (!content.startsWith ('package base\n') || !/\n\t+var \w+ any = nil\n\t+if r\d*\.Value != nil \{\n/.test (content)) { return content; }
+    const masked = goMaskGoCode (content);
+    const re = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = ccxt\.\w+ToList\(\3\.Value\)\n\1\}(?=\n)/g;
+    const edits: Edit[] = [];
+    for (let m = re.exec (masked); m !== null; m = re.exec (masked)) {
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-exchange\\.(?:\\(ccxt\\.I\\w+\\)\\.)?\\w+Async\\(', 'g')) || [];
+        if (binds.length !== 1) { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const declStart = m.index + 1 + ind.length;
+        const declEnd = declStart + ('var ' + name + ' any = nil').length;
+        edits.push ({ 'start': declStart, 'end': declEnd, 'text': 'var ' + name + ' []any = nil' });
     }
     return edits.length ? goChan3Splice (content, edits) : content;
 }
@@ -10695,7 +10718,7 @@ class NewTranspiler {
                 "predictionUnifiedFloat64Params": { "createOrder": [ 3 ] },
                 // the two base files declare their own stdlib imports (declareBaseFileStdlibImports); the test
                 // writers cut every @SKIP_START_GO..@SKIP_END_GO span out of the printed Go
-                "baseFileStdlibImportSeamPaths": '(?:base/Exchange(?:\\.nooverloads\\.\\d+)?|base/PredictionExchange)\\.ts$',
+                "baseFileStdlibImportSeamPaths": '(?:base/Exchange(?:\\.nooverloads\\.\\d+)?|base/PredictionExchange|base/test\\.cache)\\.ts$',
                 "excisedSpanMarkers": [ '@SKIP_START_GO', '@SKIP_END_GO' ],
                 // base methods whose printed body the writer drops for a hand-written Go twin (exchange.go / exchange_options.go)
                 "handWrittenBaseMethods": [ 'loadOrderBook', 'checkRequiredCredentials' ],
@@ -12495,7 +12518,8 @@ func (this *${className}) Init(userConfig map[string]any) {
         this.transpileGoTestFile (jsFile, goFile, stage, force, 'Transpiling from', 'package cache', (content: string) => {
             const splitParts = content.split(separator);
             splitParts.shift();
-            return this.regexAll (this.normalizeSectionSeparators (splitParts.join('\n' + separator + '\n'), separator), regexes);
+            const body = this.regexAll (this.normalizeSectionSeparators (splitParts.join('\n' + separator + '\n'), separator), regexes);
+            return /\bstrconv\./.test (body) ? ('import "strconv"\n\n' + body) : body;
         });
     }
 

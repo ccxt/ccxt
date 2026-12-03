@@ -64,10 +64,10 @@ func predictionRun(body func()) <-chan ccxt.AsyncResult[any] {
 	return ch
 }
 
-func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTicker"
-		r := <-predictionAs[iPredictionFetchTicker](exchange, method).FetchTickerAsync(ToString(outcome))
+		r := <-predictionAs[iPredictionFetchTicker](exchange, method).FetchTickerAsync(outcome)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -75,11 +75,11 @@ func TestPredictionFetchTickerAsync(exchange ccxt.ICoreExchange, skippedProperti
 	})
 }
 
-func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTickers"
 		// prediction venues have no all-tickers endpoint: query by the outcome handle
-		r := <-predictionAs[iPredictionFetchTickers](exchange, method).FetchTickersAsync([]string{ToString(outcome)})
+		r := <-predictionAs[iPredictionFetchTickers](exchange, method).FetchTickersAsync([]string{outcome})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -93,10 +93,10 @@ func TestPredictionFetchTickersAsync(exchange ccxt.ICoreExchange, skippedPropert
 	})
 }
 
-func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchOrderBook"
-		r := <-predictionAs[iPredictionFetchOrderBook](exchange, method).FetchOrderBookAsync(ToString(outcome))
+		r := <-predictionAs[iPredictionFetchOrderBook](exchange, method).FetchOrderBookAsync(outcome)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -123,10 +123,10 @@ func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperti
 	})
 }
 
-func TestPredictionFetchTradingFeeAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTradingFeeAsync(exchange ccxt.ICoreExchange, skippedProperties any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTradingFee"
-		r := <-predictionAs[iPredictionFetchTradingFee](exchange, method).FetchTradingFeeAsync(ToString(outcome))
+		r := <-predictionAs[iPredictionFetchTradingFee](exchange, method).FetchTradingFeeAsync(outcome)
 		if r.Err != nil {
 			panic(r.Err)
 		}

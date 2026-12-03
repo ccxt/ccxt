@@ -99,10 +99,6 @@ func ToOrderBook(ob any) map[string]any {
 // 	return ccxt.IsTrue(a)
 // }
 
-// func OpNeg(a any) any {
-// 	return ccxt.OpNeg(a)
-// }
-
 // func ParseFloat(num any) any {
 // 	return ccxt.ParseFloat(num)
 // }

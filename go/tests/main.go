@@ -31,7 +31,7 @@ func main() {
 	argvMethod := base.GetCliPositionalArg(2)
 
 	res := <-tests.InitAsync(argvExchange, argvSymbol, argvMethod)
-	base.Print("Got res: " + base.ToString(res.Value))
+	fmt.Printf("Got res: %v\n", res.Value)
 	if res.Err != nil {
 		panic(res.Err)
 	}
