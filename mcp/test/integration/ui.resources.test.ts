@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { buildViewCatalog, readUiAsset, viewUri, VIEW_SOURCES } from '../../ts/ui.js';
-import { connect, UI_META_KEYS, UI_MIME, UI_TOOLS, uiUri } from '../helpers/ui-client.js';
+import { connect, UI_EXTENSION, UI_META_KEYS, UI_MIME, UI_TOOLS, uiUri } from '../helpers/ui-client.js';
 
 // MCP Apps UI (io.modelcontextprotocol/ui), over a real client <-> server pair (see
 // test/helpers/ui-client.ts). What the server advertises: the show_* tools and their
@@ -73,6 +73,10 @@ for (const era of [ 'legacy', 'modern' ] as const) {
 test ('resources/list: one versioned ui:// resource per view, with the MCP Apps mime type', async () => {
     const client = await connect ();
     assert.ok (client.getServerCapabilities ()?.resources !== undefined, 'server must advertise the resources capability');
+    assert.deepEqual ((client.getServerCapabilities () as any)?.extensions, { [UI_EXTENSION]: { 'mimeTypes': [ UI_MIME ] } }, 'the server declares the MCP Apps extension too');
+    const off = await connect ({ 'server': { 'ui': { 'mode': 'off' } } });
+    assert.equal ((off.getServerCapabilities () as any)?.extensions, undefined, 'with views off nothing is declared');
+    await off.close ();
     const { resources } = await client.listResources ();
     const ui = resources.filter ((resource: any) => resource.uri.startsWith ('ui://'));
     assert.deepEqual (ui.map ((resource: any) => resource.uri).sort (), Object.keys (UI_TOOLS).map (uiUri).sort ());

@@ -9,7 +9,7 @@ import { createLocalLiveHub } from './live/local.js';
 import { registerAllTools, SERVER_INSTRUCTIONS } from './tools/index.js';
 import { installRegistrationGuard, type ToolProfile } from './tools/access.js';
 import { NamedToolProfile, profileInstructions } from './tools/profile.js';
-import { defaultViewCatalog, uiModeFromEnv, requestClientCapabilities, type UiPolicy, type ViewCatalog } from './ui.js';
+import { defaultViewCatalog, uiModeFromEnv, requestClientCapabilities, UI_EXTENSION_ID, UI_MIME_TYPE, type UiPolicy, type ViewCatalog } from './ui.js';
 import { RouteCache, createRouter } from './tools/route.js';
 import { currentRequestScope } from './request-scope.js';
 import { log } from './logging.js';
@@ -123,11 +123,16 @@ export function buildServer (shared: SharedState, options: BuildServerOptions = 
     // the instructions are fixed at construction and must not promise a tool the profile
     // hides; a deployment with its own profile brings its own wording
     const instructions = options.instructions ?? ((profile instanceof NamedToolProfile) ? profileInstructions (SERVER_INSTRUCTIONS, profile) : SERVER_INSTRUCTIONS);
+    const uiMode = options.ui?.mode ?? uiModeFromEnv ();
     const server = new McpServer ({
         'name': 'ccxt-mcp',
         'version': shared.version,
     }, {
         instructions,
+        // The server says it serves MCP Apps views, mirroring what a client declares. The
+        // extension is negotiated from the client's side, but a host may also look for it
+        // here before it loads a view; with views off nothing is declared.
+        ...((uiMode === 'off') ? {} : { 'capabilities': { 'extensions': { [UI_EXTENSION_ID]: { 'mimeTypes': [ UI_MIME_TYPE ] } } } }),
         // 2026-07-28 results say how long a client may reuse them; without hints every one
         // is "ttlMs 0, private". Hosted lists are the same for every caller (a fixed profile,
         // no per-caller auth in phase 1), so they are public; the TTL stays short because a
@@ -151,7 +156,7 @@ export function buildServer (shared: SharedState, options: BuildServerOptions = 
         'authInfo': options.authInfo,
         'ui': {
             'policy': {
-                'mode': options.ui?.mode ?? uiModeFromEnv (),
+                'mode': uiMode,
                 'whenUnknown': options.ui?.whenUnknown ?? (hosted ? 'attach' : 'omit'),
             },
             'views': shared.views,
