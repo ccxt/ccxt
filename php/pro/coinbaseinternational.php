@@ -1725,7 +1725,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string} $symbol unified $symbol of the $market to create an $order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount number of contracts for native Deribit derivatives, otherwise the exchange $order $amount (base currency for spot)
+         * @param {float} $amount number of contracts for derivatives, the base currency $amount for spot
          * @param {float} [$price] the $price at which the $order is to be fulfilled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -1741,10 +1741,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             'amount' => $this->parse_number($this->getOrderAmount($market, $amount)),
             'type' => $type,
         );
-        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price', 'trigger_price' ));
         if ($triggerPrice !== null) {
             $request['type'] = ($type === 'limit') ? 'stop_limit' : 'stop_market';
             $request['trigger_price'] = $triggerPrice;
+            $request['trigger'] = $this->safe_string($paramsResolved, 'trigger', 'last_price');
         }
         if ($type === 'limit') {
             if ($price === null) {
@@ -1753,11 +1754,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $request['price'] = $this->parse_number($this->price_to_precision($symbol, $price));
         }
         $postOnly = $this->safe_bool_2($paramsResolved, 'postOnly', 'post_only');
-        if ($this->isNativeDeribitCredentials() === true) {
-            $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
-            if ($reduceOnly !== null) {
-                $request['reduce_only'] = $reduceOnly;
-            }
+        $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
+        if ($reduceOnly !== null) {
+            $request['reduce_only'] = $reduceOnly;
         }
         if ($postOnly !== null) {
             $request['post_only'] = $postOnly;
@@ -1782,10 +1781,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 $request['label'] = $brokerId . '-' . $this->uuid22();
             }
         }
-        $paramsRequest = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price' ));
-        if ($this->isNativeDeribitCredentials() === true) {
-            $paramsRequest = $this->omit($paramsRequest, array( 'reduceOnly', 'reduce_only' ));
-        }
+        $paramsRequest = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only' ));
         $result = Async\await($this->request_ws('private/' . $side, $this->extend($request, $paramsRequest), true));
         $order = $this->safe_dict($result, 'order', array());
         $order['trades'] = $this->safe_list($result, 'trades', array());
@@ -1807,7 +1803,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string} $symbol unified $market $symbol
          * @param {string} $type not used by coinbaseinternational editOrderWs
          * @param {string} $side not used by coinbaseinternational editOrderWs
-         * @param {float} [$amount] new $order $amount, in contracts for native Deribit derivatives
+         * @param {float} [$amount] new $order $amount, in contracts for derivatives
          * @param {float} [$price] new $order $price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
