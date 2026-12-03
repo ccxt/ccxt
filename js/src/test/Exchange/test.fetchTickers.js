@@ -25,7 +25,8 @@ async function fetchTickersHelperTest(exchange, skippedProperties, argSymbols, a
     const method = 'fetchTickers';
     const response = await exchange.fetchTickers(argSymbols, argParams);
     testSharedMethods.assertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
-    const values = Object.values(response);
+    const responseDict = exchange.extend(response, {});
+    const values = Object.values(responseDict);
     let checkedSymbol = undefined;
     if (argSymbols !== undefined && argSymbols.length === 1) {
         checkedSymbol = argSymbols[0];
@@ -49,7 +50,8 @@ async function fetchTickersHelperTest(exchange, skippedProperties, argSymbols, a
     return response;
 }
 function fetchTickersAmountsTest(exchange, skippedProperties, tickers) {
-    const tickersValues = Object.values(tickers);
+    const tickersDict = exchange.extend(tickers, {});
+    const tickersValues = Object.values(tickersDict);
     if (!('checkActiveSymbols' in skippedProperties)) {
         //
         // ensure all "active" symbols have tickers

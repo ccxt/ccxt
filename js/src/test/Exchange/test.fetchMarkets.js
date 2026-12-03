@@ -23,7 +23,7 @@ function detectMarketConflicts(exchange, marketValues) {
     // detect if there are markets with different ids for the same symbol
     const ids = {};
     for (let i = 0; i < marketValues.length; i++) {
-        const market = marketValues[i];
+        const market = exchange.safeDict(marketValues, i, {});
         const symbol = market['symbol'];
         if (!(symbol in ids)) {
             ids[symbol] = market['id'];

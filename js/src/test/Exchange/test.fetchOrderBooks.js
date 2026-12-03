@@ -18,7 +18,7 @@ async function testFetchOrderBooks(exchange, skippedProperties) {
     assert(orderBookKeys.length > 0, exchange.id + ' ' + method + ' returned 0 length data');
     for (let i = 0; i < orderBookKeys.length; i++) {
         const symbolInner = orderBookKeys[i];
-        testOrderBook(exchange, skippedProperties, method, orderBooks[symbolInner], symbolInner);
+        testOrderBook(exchange, skippedProperties, method, exchange.safeValue(orderBooks, symbolInner), symbolInner);
     }
     return true;
 }

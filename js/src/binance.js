@@ -3438,6 +3438,7 @@ export default class binance extends Exchange {
      */
     async fetchMarkets(params = {}) {
         const promisesRaw = [];
+        const marginPromises = [];
         let rawFetchMarkets = undefined;
         const defaultTypes = ['spot', 'linear', 'inverse'];
         const fetchMarketsOptions = this.safeDict(this.options, 'fetchMarkets');
@@ -3475,8 +3476,8 @@ export default class binance extends Exchange {
             if (marketType === 'spot') {
                 promisesRaw.push(this.publicGetExchangeInfo(params));
                 if ((fetchMargins) && this.checkRequiredCredentials(false) && (!isDemoEnv)) {
-                    promisesRaw.push(this.sapiGetMarginAllPairs(params));
-                    promisesRaw.push(this.sapiGetMarginIsolatedAllPairs(params));
+                    marginPromises.push(this.sapiGetMarginAllPairs(params));
+                    marginPromises.push(this.sapiGetMarginIsolatedAllPairs(params));
                 }
             }
             else if (marketType === 'linear') {
@@ -3498,27 +3499,27 @@ export default class binance extends Exchange {
             }
         }
         const results = await Promise.all(promisesRaw);
+        const marginResults = await Promise.all(marginPromises);
         let markets = [];
         this.options['crossMarginPairsData'] = [];
         this.options['isolatedMarginPairsData'] = [];
         let crossMarginStored = false;
         for (let i = 0; i < results.length; i++) {
-            const res = this.safeValue(results, i);
-            if ((fetchMargins) && Array.isArray(res)) {
-                const resBySymbol = this.indexBy(res, 'symbol');
-                const keysList = Object.keys(resBySymbol);
-                // first one is the cross-margin promise
-                if (!crossMarginStored) {
-                    this.options['crossMarginPairsData'] = keysList;
-                    crossMarginStored = true;
-                }
-                else {
-                    this.options['isolatedMarginPairsData'] = keysList;
-                }
+            const res = this.safeDict(results, i, {});
+            const resultMarkets = this.safeList2(res, 'symbols', 'optionSymbols', []);
+            markets = this.arrayConcat(markets, resultMarkets);
+        }
+        for (let i = 0; i < marginResults.length; i++) {
+            const res = this.safeList(marginResults, i, []);
+            const resBySymbol = this.indexBy(res, 'symbol');
+            const keysList = Object.keys(resBySymbol);
+            // first one is the cross-margin promise
+            if (!crossMarginStored) {
+                this.options['crossMarginPairsData'] = keysList;
+                crossMarginStored = true;
             }
             else {
-                const resultMarkets = this.safeList2(res, 'symbols', 'optionSymbols', []);
-                markets = this.arrayConcat(markets, resultMarkets);
+                this.options['isolatedMarginPairsData'] = keysList;
             }
         }
         //

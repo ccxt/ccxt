@@ -35,7 +35,7 @@ async function testWatchPositions(exchange, skippedProperties, symbol) {
             testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
             now = exchange.milliseconds();
             for (let i = 0; i < response.length; i++) {
-                testPosition(exchange, skippedProperties, method, response[i], undefined, now);
+                testPosition(exchange, skippedProperties, method, exchange.safeValue(response, i), undefined, now);
             }
             testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
         }

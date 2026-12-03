@@ -61,7 +61,7 @@ async function helperTestFetchTradesSideSequence(exchange, skippedProperties, sy
     let lastSide = undefined;
     let lastTrade = undefined;
     for (let i = 0; i < trades.length; i++) {
-        const trade = trades[i];
+        const trade = exchange.safeDict(trades, i, {});
         const ts = trade['timestamp'];
         const price = exchange.safeString(trade, 'price');
         const side = trade['side'];

@@ -832,7 +832,8 @@ class bitrue extends bitrue$1["default"] {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchMarkets(params = {}) {
-        const promisesRaw = [];
+        const spotPromises = [];
+        const contractPromises = [];
         let types = undefined;
         const defaultTypes = ['spot', 'linear', 'inverse'];
         const fetchMarketsOptions = this.safeDict(this.options, 'fetchMarkets');
@@ -846,22 +847,23 @@ class bitrue extends bitrue$1["default"] {
         for (let i = 0; i < types.length; i++) {
             const marketType = this.safeString(types, i, '');
             if (marketType === 'spot') {
-                promisesRaw.push(this.spotV1PublicGetExchangeInfo(params));
+                spotPromises.push(this.spotV1PublicGetExchangeInfo(params));
             }
             else if (marketType === 'linear') {
-                promisesRaw.push(this.fapiV1PublicGetContracts(params));
+                contractPromises.push(this.fapiV1PublicGetContracts(params));
             }
             else if (marketType === 'inverse') {
-                promisesRaw.push(this.dapiV1PublicGetContracts(params));
+                contractPromises.push(this.dapiV1PublicGetContracts(params));
             }
             else {
                 throw new errors.ExchangeError(this.id + ' fetchMarkets() this.options fetchMarkets "' + marketType + '" is not a supported market type');
             }
         }
-        const promises = await Promise.all(promisesRaw);
-        const futureMarkets = this.safeList(promises, 1, []);
-        const deliveryMarkets = this.safeList(promises, 2, []);
-        let markets = this.arrayConcat(this.safeList(this.safeDict(promises, 0), 'symbols', []), futureMarkets);
+        const spotResponses = await Promise.all(spotPromises);
+        const contractResponses = await Promise.all(contractPromises);
+        const futureMarkets = this.safeList(contractResponses, 0, []);
+        const deliveryMarkets = this.safeList(contractResponses, 1, []);
+        let markets = this.arrayConcat(this.safeList(this.safeDict(spotResponses, 0), 'symbols', []), futureMarkets);
         markets = this.arrayConcat(markets, deliveryMarkets);
         //
         // spot

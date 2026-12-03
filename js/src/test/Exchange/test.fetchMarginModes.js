@@ -13,7 +13,7 @@ async function testFetchMarginModes(exchange, skippedProperties, symbol) {
     const marginModeKeys = Object.keys(marginModes);
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol);
     for (let i = 0; i < marginModeKeys.length; i++) {
-        const marginMode = marginModes[marginModeKeys[i]];
+        const marginMode = exchange.safeValue(marginModes, marginModeKeys[i]);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol);
         testMarginMode(exchange, skippedProperties, method, marginMode);
     }

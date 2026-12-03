@@ -84,7 +84,8 @@ function assertStructure(exchange, skippedProperties, method, entry, format, emp
     else {
         assert(exchange.isDictionary(entry), 'entry is not a dict' + logText);
         const entryDict = exchange.extend(entry, {});
-        const keys = Object.keys(format);
+        const formatDict = exchange.extend(format, {});
+        const keys = Object.keys(formatDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (key in skippedProperties) {
@@ -94,7 +95,7 @@ function assertStructure(exchange, skippedProperties, method, entry, format, emp
             }
             assert(key in entryDict, '"' + stringValue(key) + '" key is missing from structure' + logText);
             const emptyAllowedForThisKey = (emptyAllowedFor === undefined) || exchange.inArray(key, emptyAllowedFor);
-            const value = entry[key];
+            const value = entryDict[key];
             // check when:
             // - it's not inside "allowed empty values" list
             // - it's not undefined
@@ -109,7 +110,7 @@ function assertStructure(exchange, skippedProperties, method, entry, format, emp
                 assert(typeAssertion === true, '"' + stringValue(key) + '" key is neither undefined, neither of expected type' + logText);
                 if (deep) {
                     if (exchange.isDictionary(value) || Array.isArray(value)) {
-                        assertStructure(exchange, skippedProperties, method, value, format[key], emptyAllowedFor, deep);
+                        assertStructure(exchange, skippedProperties, method, value, formatDict[key], emptyAllowedFor, deep);
                     }
                 }
             }
@@ -129,9 +130,9 @@ function assertTimestamp(exchange, skippedProperties, method, entry, nowToCheck 
     }
     else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert(!(entry[keyNameOrIndex] === undefined), 'timestamp index ' + stringValue(keyNameOrIndex) + ' is undefined' + logText);
+        assert(!(exchange.safeValue(entry, keyNameOrIndex) === undefined), 'timestamp index ' + stringValue(keyNameOrIndex) + ' is undefined' + logText);
     }
-    const ts = entry[keyNameOrIndex];
+    const ts = exchange.safeValue(entry, keyNameOrIndex);
     assert(ts !== undefined || allowNull, 'timestamp is null' + logText);
     if (ts !== undefined) {
         assert(typeof ts === 'number', 'timestamp is not numeric' + logText);
@@ -356,8 +357,10 @@ function assertFeeStructure(exchange, skippedProperties, method, entry, key, all
 function assertTimestampOrder(exchange, method, codeOrSymbol, items, ascending = true) {
     for (let i = 0; i < items.length; i++) {
         if (i > 0) {
-            const currentTs = items[i - 1]['timestamp'];
-            const nextTs = items[i]['timestamp'];
+            const currentItem = exchange.safeDict(items, i - 1, {});
+            const nextItem = exchange.safeDict(items, i, {});
+            const currentTs = exchange.safeInteger(currentItem, 'timestamp');
+            const nextTs = exchange.safeInteger(nextItem, 'timestamp');
             if (currentTs !== undefined && nextTs !== undefined) {
                 const ascendingOrDescending = ascending ? 'ascending' : 'descending';
                 const comparison = ascending ? (currentTs <= nextTs) : (currentTs >= nextTs);
@@ -457,7 +460,7 @@ async function fetchOrder(exchange, symbol, orderId, skippedProperties) {
         if ((exchange.has[singularFetchName] !== undefined) && (exchange.has[singularFetchName] !== false)) {
             const currentOrder = await exchange[singularFetchName](originalId, symbol);
             // if there is an id inside the order, it means the order was fetched successfully
-            if (currentOrder['id'] === originalId) {
+            if (exchange.safeString(currentOrder, 'id') === originalId) {
                 fetchedOrder = currentOrder;
                 break;
             }
@@ -470,11 +473,12 @@ async function fetchOrder(exchange, symbol, orderId, skippedProperties) {
         for (let i = 0; i < methods_plural.length; i++) {
             const pluralFetchName = methods_plural[i];
             if ((exchange.has[pluralFetchName] !== undefined) && (exchange.has[pluralFetchName] !== false)) {
-                const orders = await exchange[pluralFetchName](symbol, sinceTime);
+                const ordersRaw = await exchange[pluralFetchName](symbol, sinceTime);
+                const orders = exchange.safeList({ 'orders': ordersRaw }, 'orders', []);
                 let found = false;
                 for (let j = 0; j < orders.length; j++) {
-                    const currentOrder = orders[j];
-                    if (currentOrder['id'] === originalId) {
+                    const currentOrder = exchange.safeValue(orders, j);
+                    if (exchange.safeString(currentOrder, 'id') === originalId) {
                         fetchedOrder = currentOrder;
                         found = true;
                         break;
@@ -495,10 +499,11 @@ function assertOrderState(exchange, skippedProperties, method, order, assertedSt
     const filled = exchange.safeString(order, 'filled');
     const amount = exchange.safeString(order, 'amount');
     // shorthand variables
-    const statusUndefined = (order['status'] === undefined);
-    const statusOpen = (order['status'] === 'open');
-    const statusClosed = (order['status'] === 'closed');
-    const statusClanceled = (order['status'] === 'canceled');
+    const status = exchange.safeString(order, 'status');
+    const statusUndefined = (status === undefined);
+    const statusOpen = (status === 'open');
+    const statusClosed = (status === 'closed');
+    const statusClanceled = (status === 'canceled');
     const filledDefined = (filled !== undefined);
     const amountDefined = (amount !== undefined);
     let condition = undefined;
@@ -670,14 +675,15 @@ function validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv = unde
     // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
     const eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (eMessage.indexOf('percentage should be above') >= 0 || eMessage.indexOf('percentage should be below') >= 0) {
-        const symbol = ticker['symbol'];
+        const symbol = exchange.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             // if it's not in markets, then maybe newly added symbol, so can can compromise there
             if ((exchange.markets === undefined) || !(symbol in exchange.markets)) {
                 return;
             }
             if (ohlcv !== undefined) {
-                const ohlcvLength = ohlcv.length;
+                const ohlcvList = exchange.safeList({ 'ohlcv': ohlcv }, 'ohlcv', []);
+                const ohlcvLength = ohlcvList.length;
                 if (ohlcvLength <= 1) {
                     // if only 1 day of listing, then allow it
                     return;

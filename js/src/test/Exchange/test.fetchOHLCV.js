@@ -61,24 +61,26 @@ function helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, ti
     }
     // else we continue and check timestamps
     for (let i = 0; i < barsLength; i++) {
-        const ohlcv = ohlcvs[i];
-        const barTs = ohlcv[0];
-        // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if (!('compareTimestampToSince' in skippedProperties)) {
-            if (i === 0 && since !== undefined) {
-                assert(barTs >= since, 'Returned bars earliest timestamp (' + barTs.toString() + ') is before than requested since (' + since.toString() + ')' + logText);
+        const ohlcv = exchange.safeList(ohlcvs, i, []);
+        const barTs = exchange.safeInteger(ohlcv, 0);
+        if (barTs !== undefined) {
+            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if (!('compareTimestampToSince' in skippedProperties)) {
+                if (i === 0 && since !== undefined) {
+                    assert(barTs >= since, 'Returned bars earliest timestamp (' + barTs.toString() + ') is before than requested since (' + since.toString() + ')' + logText);
+                }
             }
-        }
-        // if this is the last bar, then check if it's <= now
-        if (i === barsLength - 1) {
-            if (!('compareToNow' in skippedProperties)) {
-                assert(barTs <= now, 'Returned bars latest timestamp (' + barTs.toString() + ') is after than current timestamp (' + now.toString() + ')' + logText);
-            }
-            // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if (!('compareTimestampToLimit' in skippedProperties)) {
-                if (since !== undefined && limit !== undefined) {
-                    const maxExpectedTs = since + (limit * durationMs);
-                    assert(barTs <= maxExpectedTs, 'Returned bars latest timestamp (' + barTs.toString() + ') is after than requested since + limit * duration (' + maxExpectedTs.toString() + ')' + logText);
+            // if this is the last bar, then check if it's <= now
+            if (i === barsLength - 1) {
+                if (!('compareToNow' in skippedProperties)) {
+                    assert(barTs <= now, 'Returned bars latest timestamp (' + barTs.toString() + ') is after than current timestamp (' + now.toString() + ')' + logText);
+                }
+                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if (!('compareTimestampToLimit' in skippedProperties)) {
+                    if (since !== undefined && limit !== undefined) {
+                        const maxExpectedTs = since + (limit * durationMs);
+                        assert(barTs <= maxExpectedTs, 'Returned bars latest timestamp (' + barTs.toString() + ') is after than requested since + limit * duration (' + maxExpectedTs.toString() + ')' + logText);
+                    }
                 }
             }
         }
@@ -86,7 +88,7 @@ function helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, ti
         if (!('compareDuration' in skippedProperties)) {
             if (i > 0) {
                 const barTsInt = exchange.safeInteger(ohlcv, 0);
-                const previousBarTs = exchange.safeInteger(ohlcvs[i - 1], 0);
+                const previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, i - 1), 0);
                 assert((barTsInt !== undefined) && (previousBarTs !== undefined), 'Bar timestamp should be defined' + logText);
                 if ((barTsInt !== undefined) && (previousBarTs !== undefined)) {
                     const diffBetweenCurrentAndPrevious = barTsInt - previousBarTs;

@@ -207422,6 +207422,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
      * @returns {object[]} an array of objects representing market data
      */ async fetchMarkets(params = {}) {
         const promisesRaw = [];
+        const marginPromises = [];
         let rawFetchMarkets = undefined;
         const defaultTypes = [
             'spot',
@@ -207462,8 +207463,8 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             if (marketType === 'spot') {
                 promisesRaw.push(this.publicGetExchangeInfo(params));
                 if (fetchMargins && this.checkRequiredCredentials(false) && !isDemoEnv) {
-                    promisesRaw.push(this.sapiGetMarginAllPairs(params));
-                    promisesRaw.push(this.sapiGetMarginIsolatedAllPairs(params));
+                    marginPromises.push(this.sapiGetMarginAllPairs(params));
+                    marginPromises.push(this.sapiGetMarginIsolatedAllPairs(params));
                 }
             } else if (marketType === 'linear') {
                 promisesRaw.push(this.fapiPublicGetExchangeInfo(params));
@@ -207480,25 +207481,26 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             }
         }
         const results = await Promise.all(promisesRaw);
+        const marginResults = await Promise.all(marginPromises);
         let markets = [];
         this.options['crossMarginPairsData'] = [];
         this.options['isolatedMarginPairsData'] = [];
         let crossMarginStored = false;
         for(let i = 0; i < results.length; i++){
-            const res = this.safeValue(results, i);
-            if (fetchMargins && Array.isArray(res)) {
-                const resBySymbol = this.indexBy(res, 'symbol');
-                const keysList = Object.keys(resBySymbol);
-                // first one is the cross-margin promise
-                if (!crossMarginStored) {
-                    this.options['crossMarginPairsData'] = keysList;
-                    crossMarginStored = true;
-                } else {
-                    this.options['isolatedMarginPairsData'] = keysList;
-                }
+            const res = this.safeDict(results, i, {});
+            const resultMarkets = this.safeList2(res, 'symbols', 'optionSymbols', []);
+            markets = this.arrayConcat(markets, resultMarkets);
+        }
+        for(let i = 0; i < marginResults.length; i++){
+            const res = this.safeList(marginResults, i, []);
+            const resBySymbol = this.indexBy(res, 'symbol');
+            const keysList = Object.keys(resBySymbol);
+            // first one is the cross-margin promise
+            if (!crossMarginStored) {
+                this.options['crossMarginPairsData'] = keysList;
+                crossMarginStored = true;
             } else {
-                const resultMarkets = this.safeList2(res, 'symbols', 'optionSymbols', []);
-                markets = this.arrayConcat(markets, resultMarkets);
+                this.options['isolatedMarginPairsData'] = keysList;
             }
         }
         //
@@ -261009,7 +261011,8 @@ class bitrue extends _abstract_bitrue_js__rspack_import_0/* ["default"] */.A {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */ async fetchMarkets(params = {}) {
-        const promisesRaw = [];
+        const spotPromises = [];
+        const contractPromises = [];
         let types = undefined;
         const defaultTypes = [
             'spot',
@@ -261026,19 +261029,20 @@ class bitrue extends _abstract_bitrue_js__rspack_import_0/* ["default"] */.A {
         for(let i = 0; i < types.length; i++){
             const marketType = this.safeString(types, i, '');
             if (marketType === 'spot') {
-                promisesRaw.push(this.spotV1PublicGetExchangeInfo(params));
+                spotPromises.push(this.spotV1PublicGetExchangeInfo(params));
             } else if (marketType === 'linear') {
-                promisesRaw.push(this.fapiV1PublicGetContracts(params));
+                contractPromises.push(this.fapiV1PublicGetContracts(params));
             } else if (marketType === 'inverse') {
-                promisesRaw.push(this.dapiV1PublicGetContracts(params));
+                contractPromises.push(this.dapiV1PublicGetContracts(params));
             } else {
                 throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' fetchMarkets() this.options fetchMarkets "' + marketType + '" is not a supported market type');
             }
         }
-        const promises = await Promise.all(promisesRaw);
-        const futureMarkets = this.safeList(promises, 1, []);
-        const deliveryMarkets = this.safeList(promises, 2, []);
-        let markets = this.arrayConcat(this.safeList(this.safeDict(promises, 0), 'symbols', []), futureMarkets);
+        const spotResponses = await Promise.all(spotPromises);
+        const contractResponses = await Promise.all(contractPromises);
+        const futureMarkets = this.safeList(contractResponses, 0, []);
+        const deliveryMarkets = this.safeList(contractResponses, 1, []);
+        let markets = this.arrayConcat(this.safeList(this.safeDict(spotResponses, 0), 'symbols', []), futureMarkets);
         markets = this.arrayConcat(markets, deliveryMarkets);
         //
         // spot

@@ -13,7 +13,7 @@ async function testFetchTradingFees(exchange, skippedProperties) {
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, symbols);
     for (let i = 0; i < symbols.length; i++) {
         const symbol = symbols[i];
-        testTradingFee(exchange, skippedProperties, method, symbol, fees[symbol]);
+        testTradingFee(exchange, skippedProperties, method, symbol, exchange.safeValue(fees, symbol));
     }
     return true;
 }
