@@ -7817,7 +7817,7 @@ export class BaseExchange {
             }
             // temporary support for old futures
             if (symbol.indexOf ('-') >= 0) {
-                const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ' ]
+                const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ' ];
                 for (let i = 0; i < futureTypes.length; i++) {
                     const typeString = '-' + futureTypes[i];
                     // if requested symbol is correct format (i.e. A/B:C-Wxxxxxx) then skip
