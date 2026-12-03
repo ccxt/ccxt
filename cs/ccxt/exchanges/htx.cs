@@ -2445,7 +2445,7 @@ public partial class htx : Exchange
         types = typesparamsTypesVariable[0];
         paramsTypes = typesparamsTypesVariable[1];
         List<object> allMarkets = new List<object>() {};
-        List<object> promises = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
         Dictionary<string, object> typesDict = this.extend(new Dictionary<string, object>() {}, types);
         List<object> keys = new List<object>(typesDict.Keys);
         for (int i = 0; i < keys.Count; i++)
@@ -2466,7 +2466,7 @@ public partial class htx : Exchange
                 }
             }
         }
-        List<object> responses = await promiseAll(promises);
+        List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
         for (int i = 0; i < (responses?.Count ?? 0); i++)
         {
             allMarkets = this.arrayConcat(allMarkets, responses[i]);

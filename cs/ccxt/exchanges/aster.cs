@@ -1205,9 +1205,13 @@ public partial class aster : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promises = new List<object> {this.sapiPublicGetV3ExchangeInfo(parameters), this.fapiPublicGetV3ExchangeInfo(parameters)};
-        promises.Add(this.signIn());
-        List<object> results = await promiseAll(promises);
+
+
+        var hxauTask47468_0 = this.sapiPublicGetV3ExchangeInfo(parameters);
+        var hxauTask47468_1 = this.fapiPublicGetV3ExchangeInfo(parameters);
+        var hxauTask47468_2 = this.signIn();
+        await Task.WhenAll(hxauTask47468_0, hxauTask47468_1, hxauTask47468_2);
+        List<object> results = new List<object> { hxauTask47468_0.Result, hxauTask47468_1.Result, hxauTask47468_2.Result };
         IDictionary<string, object> sapiResult = this.safeDict(results, 0, new Dictionary<string, object>() {});
         List<object> sapiRows = this.safeList(sapiResult, "symbols", new List<object>() {});
         IDictionary<string, object> fapiResult = this.safeDict(results, 1, new Dictionary<string, object>() {});

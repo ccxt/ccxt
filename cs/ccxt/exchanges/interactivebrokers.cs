@@ -1445,7 +1445,7 @@ public partial class interactivebrokers : Exchange
         string? accountId = accountIdFromParams;
         if ((accountId == null))
         {
-            ccxt.BaseExchange.FromAccountList(await this.FetchAccounts());
+            await this.FetchAccounts();
             accountId = this.safeString(this.options, "accountId");
         }
         if ((accountId == null))
@@ -1493,17 +1493,26 @@ public partial class interactivebrokers : Exchange
                 await this.loadMarkets();
             }
         }
-        List<object> promises = new List<object>() {};
-        promises.Add(this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query)));
+        List<Task> promises = new List<Task>() {};
+        Task<List<object>> hxauTask69883_1 = null;
+        Task<List<object>> hxauTask69883_2 = null;
+        var hxauTask69883_0 = this.webapiGetV1ApiPortfolioAccountIdLedger(this.extend(request, query));
+        promises.Add(hxauTask69883_0);
         if ((withPositions == true))
         {
-            promises.Add(this.webapiGetV1ApiPortfolio2AccountIdPositions(request));
+            hxauTask69883_1 = this.webapiGetV1ApiPortfolio2AccountIdPositions(request);
+            promises.Add(hxauTask69883_1);
         }
         if ((withOpenOrders == true))
         {
-            promises.Add(this.fetchLiveOrdersRaw());
+            hxauTask69883_2 = this.fetchLiveOrdersRaw();
+            promises.Add(hxauTask69883_2);
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object>() {};
+        results.Add(hxauTask69883_0.Result);
+        if (hxauTask69883_1 != null) { results.Add(hxauTask69883_1.Result); }
+        if (hxauTask69883_2 != null) { results.Add(hxauTask69883_2.Result); }
         IDictionary<string, object> response = this.safeDict(results, 0, new Dictionary<string, object>() {});
         //
         //     {
@@ -1757,34 +1766,53 @@ public partial class interactivebrokers : Exchange
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> types = this.safeList(options, "types", new List<object>() {});
-        List<object> promises = new List<object>() {};
+        List<Task> promises = new List<Task>() {};
+        Task<IList<object>> hxauTask82262_0 = null;
+        Task<IList<object>> hxauTask82262_1 = null;
+        Task<IList<object>> hxauTask82262_2 = null;
+        Task<List<object>> hxauTask82262_3 = null;
+        Task<IList<object>> hxauTask82262_4 = null;
+        Task<List<object>> hxauTask82262_5 = null;
         // the order matters, on symbol collisions the earlier contract keeps the plain symbol
         if (this.inArray("stock", types))
         {
-            promises.Add(this.fetchStockMarkets(parameters));
+            hxauTask82262_0 = this.fetchStockMarkets(parameters);
+            promises.Add(hxauTask82262_0);
         }
         if (this.inArray("crypto", types))
         {
-            promises.Add(this.fetchCryptoMarkets(parameters));
+            hxauTask82262_1 = this.fetchCryptoMarkets(parameters);
+            promises.Add(hxauTask82262_1);
         }
         if (this.inArray("forex", types))
         {
-            promises.Add(this.fetchForexMarkets(parameters));
+            hxauTask82262_2 = this.fetchForexMarkets(parameters);
+            promises.Add(hxauTask82262_2);
         }
         if (this.inArray("swap", types) || this.inArray("future", types))
         {
             // the swaps and the futures come from the same scans and requests
-            promises.Add(this.fetchFuturesAndSwapMarkets(parameters));
+            hxauTask82262_3 = this.fetchFuturesAndSwapMarkets(parameters);
+            promises.Add(hxauTask82262_3);
         }
         if (this.inArray("cfd", types))
         {
-            promises.Add(this.fetchCfdMarkets(parameters));
+            hxauTask82262_4 = this.fetchCfdMarkets(parameters);
+            promises.Add(hxauTask82262_4);
         }
         if (this.inArray("bond", types))
         {
-            promises.Add(this.fetchBondMarkets(parameters));
+            hxauTask82262_5 = this.fetchBondMarkets(parameters);
+            promises.Add(hxauTask82262_5);
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object>() {};
+        if (hxauTask82262_0 != null) { results.Add(hxauTask82262_0.Result); }
+        if (hxauTask82262_1 != null) { results.Add(hxauTask82262_1.Result); }
+        if (hxauTask82262_2 != null) { results.Add(hxauTask82262_2.Result); }
+        if (hxauTask82262_3 != null) { results.Add(hxauTask82262_3.Result); }
+        if (hxauTask82262_4 != null) { results.Add(hxauTask82262_4.Result); }
+        if (hxauTask82262_5 != null) { results.Add(hxauTask82262_5.Result); }
         List<object> markets = this.arraysConcat(results);
         return ccxt.BaseExchange.ToMarketInterfaceList(this.ibkrDisambiguateContractSymbols(markets));
     }
@@ -1852,7 +1880,7 @@ public partial class interactivebrokers : Exchange
             return entries;
         }
         int chunkSize = 330; // above this number, response becomes unreliable
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         List<object> chunk = new List<object>() {};
         for (int k = 0; k < numDetails; k++)
         {
@@ -1868,7 +1896,7 @@ public partial class interactivebrokers : Exchange
                 chunk = new List<object>() {};
             }
         }
-        List<object> responses = await promiseAll(promises);
+        List<object> responses = new List<object>(await Task.WhenAll(promises));
         //
         //     {
         //         "secdef": [
@@ -1898,13 +1926,13 @@ public partial class interactivebrokers : Exchange
         return entries;
     }
 
-    public async virtual Task<object> fetchForexMarkets(IDictionary<string, object>? parameters = null)
+    public async virtual Task<IList<object>> fetchForexMarkets(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> forexCurrencies = this.safeList(options, "forexCurrencies", new List<object>() {});
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         for (int i = 0; i < forexCurrencies.Count; i++)
         {
             string? fxCurrency = this.safeString(forexCurrencies, i, "");
@@ -1913,7 +1941,7 @@ public partial class interactivebrokers : Exchange
             };
             promises.Add(this.marketsEndpointCall(this.extend(pairsRequest, parameters), "webapiGetV1ApiIserverCurrencyPairs", new Dictionary<string, object>() {}));
         }
-        List<object> fxResults = await promiseAll(promises);
+        List<object> fxResults = new List<object>(await Task.WhenAll(promises));
         for (int i = 0; i < (fxResults?.Count ?? 0); i++)
         {
             object pairsResponse = fxResults[i];
@@ -1933,13 +1961,13 @@ public partial class interactivebrokers : Exchange
         return this.parseMarkets(detailMarkets);
     }
 
-    public async virtual Task<object> fetchCryptoMarkets(IDictionary<string, object>? parameters = null)
+    public async virtual Task<IList<object>> fetchCryptoMarkets(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> cryptoSpotSymbols = this.safeList(options, "cryptoSpotSymbols", new List<object>() {});
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         for (int i = 0; i < cryptoSpotSymbols.Count; i++)
         {
             string? cryptoSymbol = this.safeString(cryptoSpotSymbols, i, "");
@@ -1949,7 +1977,7 @@ public partial class interactivebrokers : Exchange
             };
             promises.Add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new List<object>() {}));
         }
-        List<object> results = await promiseAll(promises);
+        List<object> results = new List<object>(await Task.WhenAll(promises));
         List<object> neededSecTypes = new List<object>() {"CRYPTO"}; // CFD, OPT - they should already be fetched in other calls
         for (int i = 0; i < (results?.Count ?? 0); i++)
         {
@@ -2143,13 +2171,13 @@ public partial class interactivebrokers : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async virtual Task<object> fetchCfdMarkets(IDictionary<string, object>? parameters = null)
+    public async virtual Task<IList<object>> fetchCfdMarkets(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> cfdExchanges = this.safeList(options, "cfdExchanges", new List<object>() {});
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         for (int i = 0; i < cfdExchanges.Count; i++)
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -2158,7 +2186,7 @@ public partial class interactivebrokers : Exchange
             };
             promises.Add(this.marketsEndpointCall(request, "webapiGetV1ApiTrsrvAllConids", new List<object>() {}));
         }
-        List<object> responses = await promiseAll(promises);
+        List<object> responses = new List<object>(await Task.WhenAll(promises));
         for (int i = 0; i < (responses?.Count ?? 0); i++)
         {
             List<object> cfds = this.safeList(responses, i, new List<object>() {});
@@ -2206,7 +2234,7 @@ public partial class interactivebrokers : Exchange
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> bondSymbols = this.safeList(options, "bondSymbols", new List<object>() {});
         IDictionary<string, object> bondFilters = this.safeDict(options, "bondFilters", new Dictionary<string, object>() {});
-        List<object> searchPromises = new List<object>() {};
+        List<Task<object>> searchPromises = new List<Task<object>>() {};
         for (int i = 0; i < bondSymbols.Count; i++)
         {
             Dictionary<string, object> searchRequest = new Dictionary<string, object>() {
@@ -2215,7 +2243,7 @@ public partial class interactivebrokers : Exchange
             };
             searchPromises.Add(this.marketsEndpointCall(this.extend(searchRequest, parameters), "webapiPostV1ApiIserverSecdefSearch", new List<object>() {}));
         }
-        List<object> searchResults = await promiseAll(searchPromises);
+        List<object> searchResults = new List<object>(await Task.WhenAll(searchPromises));
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         List<object> filterIds = new List<object>(bondFilters.Keys);
         List<object> filterParts = new List<object>() {};
@@ -2226,7 +2254,7 @@ public partial class interactivebrokers : Exchange
             filterParts.Add(((filterId + ":") + filterValue));
         }
         int filterPartsLength = (filterParts?.Count ?? 0);
-        List<object> contractPromises = new List<object>() {};
+        List<Task<object>> contractPromises = new List<Task<object>>() {};
         for (int i = 0; i < (searchResults?.Count ?? 0); i++)
         {
             List<object> searchResult = this.safeList(searchResults, i, new List<object>() {});
@@ -2247,7 +2275,7 @@ public partial class interactivebrokers : Exchange
                 }
             }
         }
-        List<object> contractResults = await promiseAll(contractPromises);
+        List<object> contractResults = new List<object>(await Task.WhenAll(contractPromises));
         //
         //  [
         //    {
@@ -2543,7 +2571,7 @@ public partial class interactivebrokers : Exchange
         return result;
     }
 
-    public async virtual Task<object> fetchStockMarkets(IDictionary<string, object>? parameters = null)
+    public async virtual Task<IList<object>> fetchStockMarkets(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> entries = new Dictionary<string, object>() {};

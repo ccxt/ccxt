@@ -670,8 +670,11 @@ public partial class bigone : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promises = new List<object> {this.publicGetAssetPairs(parameters), this.contractPublicGetSymbols(parameters)};
-        List<object> promisesResult = await promiseAll(promises);
+
+        var hxauTask27558_0 = this.publicGetAssetPairs(parameters);
+        var hxauTask27558_1 = this.contractPublicGetSymbols(parameters);
+        await Task.WhenAll(hxauTask27558_0, hxauTask27558_1);
+        List<object> promisesResult = new List<object> { hxauTask27558_0.Result, hxauTask27558_1.Result };
         IDictionary<string, object> response = this.safeDict(promisesResult, 0);
         List<object> contractMarkets = this.safeList(promisesResult, 1, new List<object>() {});
         //

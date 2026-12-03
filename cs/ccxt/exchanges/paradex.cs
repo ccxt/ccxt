@@ -4031,8 +4031,8 @@ public partial class paradex : Exchange
         {
             // the endpoint always sets the leverage too, keep the current one instead of resetting it
             string? leverageSymbol = this.safeString(market, "symbol", "");
-            Dictionary<string, object> currentLeverage = ccxt.BaseExchange.FromLeverage(await this.FetchLeverage(leverageSymbol));
-            leverage = this.safeInteger(currentLeverage, "longLeverage");
+            ccxt.Leverage currentLeverage = await this.FetchLeverage(leverageSymbol);
+            leverage = ((currentLeverage.longLeverage != null) ? Convert.ToInt64(currentLeverage.longLeverage.Value) : default(Int64?));
             if ((leverage == null))
             {
                 throw new ArgumentsRequired ((((this.id + " setMarginMode() requires a params.leverage argument, the current leverage of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " could not be fetched")) ;
@@ -4258,9 +4258,9 @@ public partial class paradex : Exchange
         // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
         if ((this.safeString(request, "market") == "ALL"))
         {
-            return ccxt.BaseExchange.ToAllGreeks(this.parseAllGreeks(this.filterLoadedSummaries(results, "option"), symbolsNormalized));
+            return this.parseAllGreeks(this.filterLoadedSummaries(results, "option"), symbolsNormalized);
         }
-        return ccxt.BaseExchange.ToAllGreeks(this.parseAllGreeks(results, symbolsNormalized));
+        return this.parseAllGreeks(results, symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -4424,7 +4424,7 @@ public partial class paradex : Exchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToOptionChain(result);
+        return new ccxt.OptionChain(result);
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

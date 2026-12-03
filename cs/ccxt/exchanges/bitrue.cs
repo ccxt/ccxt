@@ -912,7 +912,8 @@ public partial class bitrue : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promisesRaw = new List<object>() {};
+        List<Task<Dictionary<string, object>>> spotPromises = new List<Task<Dictionary<string, object>>>() {};
+        List<Task<List<object>>> contractPromises = new List<Task<List<object>>>() {};
         List<object> types = null;
         List<object> defaultTypes = new List<object>() {"spot", "linear", "inverse"};
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets");
@@ -929,22 +930,23 @@ public partial class bitrue : Exchange
             string? marketType = this.safeString(types, i, "");
             if (marketType == "spot")
             {
-                promisesRaw.Add(this.spotV1PublicGetExchangeInfo(parameters));
+                spotPromises.Add(this.spotV1PublicGetExchangeInfo(parameters));
             } else if (marketType == "linear")
             {
-                promisesRaw.Add(this.fapiV1PublicGetContracts(parameters));
+                contractPromises.Add(this.fapiV1PublicGetContracts(parameters));
             } else if (marketType == "inverse")
             {
-                promisesRaw.Add(this.dapiV1PublicGetContracts(parameters));
+                contractPromises.Add(this.dapiV1PublicGetContracts(parameters));
             } else
             {
                 throw new ExchangeError ((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type")) ;
             }
         }
-        List<object> promises = await promiseAll(promisesRaw);
-        List<object> futureMarkets = this.safeList(promises, 1, new List<object>() {});
-        List<object> deliveryMarkets = this.safeList(promises, 2, new List<object>() {});
-        List<object> markets = this.arrayConcat(this.safeList(this.safeDict(promises, 0), "symbols", new List<object>() {}), futureMarkets);
+        List<object> spotResponses = new List<object>(await Task.WhenAll(spotPromises));
+        List<object> contractResponses = new List<object>(await Task.WhenAll(contractPromises));
+        List<object> futureMarkets = this.safeList(contractResponses, 0, new List<object>() {});
+        List<object> deliveryMarkets = this.safeList(contractResponses, 1, new List<object>() {});
+        List<object> markets = this.arrayConcat(this.safeList(this.safeDict(spotResponses, 0), "symbols", new List<object>() {}), futureMarkets);
         markets = this.arrayConcat(markets, deliveryMarkets);
         //
         // spot

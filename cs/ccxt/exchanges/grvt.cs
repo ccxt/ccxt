@@ -897,7 +897,7 @@ public partial class grvt : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Task<Dictionary<string, object>> marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
+        var marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
         //
         //    {
         //        "result": [
@@ -924,12 +924,13 @@ public partial class grvt : Exchange
         //            },
         //            ...
         //
-        List<object> promises = new List<object>() {marketsPromise};
+        List<Task> promises = new List<Task>() {marketsPromise};
         if (!this.isEmptyString(this.apiKey) || !this.isEmptyString(this.privateKey))
         {
             promises.Add(this.signIn());
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object> { marketsPromise.Result };
         IDictionary<string, object> response = this.safeDict(results, 0);
         List<object> result = this.safeList(response, "result", new List<object>() {});
         return ccxt.BaseExchange.ToMarketInterfaceList(this.parseMarkets(result));

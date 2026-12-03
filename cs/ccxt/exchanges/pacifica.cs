@@ -3470,13 +3470,13 @@ public partial class pacifica : Exchange
             await this.loadMarkets();
         }
         string? symbolValue = this.symbol(symbol);
-        Dictionary<string, object> ois = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters));
-        IDictionary<string, object> oi = this.safeDict(ois, symbolValue);
+        ccxt.OpenInterests ois = await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters);
+        ccxt.OpenInterest? oi = (ois.openInterests != null && symbolValue != null && ois.openInterests.ContainsKey(symbolValue)) ? ois.openInterests[symbolValue] : default(ccxt.OpenInterest?);
         if ((oi == null))
         {
             throw new BadSymbol (((this.id + " fetchOpenInterest() could not find open interest for ") + symbolValue)) ;
         }
-        return ccxt.BaseExchange.ToOpenInterest(oi);
+        return oi.Value;
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)

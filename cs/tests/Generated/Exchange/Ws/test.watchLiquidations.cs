@@ -33,7 +33,7 @@ public partial class testMainClass : BaseTest
         {
             try
             {
-                response = await ((Task<object>)callDynamically(exchange, method, new object[] { symbol }));
+                response = await invokeExchangeDynamically(exchange, method, symbol);
                 now = (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds();
                 bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
                 assert(isArray, "response must be an array");

@@ -13715,7 +13715,7 @@ public partial class bitget : Exchange
         List<object> data = this.safeList(response, "data", new List<object>() {});
         IDictionary<string, object> first = this.safeDict(data, 0, new Dictionary<string, object>() {});
         first["timestamp"] = timestamp;
-        return ccxt.BaseExchange.ToIsolatedBorrowRate(this.parseIsolatedBorrowRate(first, market));
+        return new ccxt.IsolatedBorrowRate(this.parseIsolatedBorrowRate(first, market));
     }
 
     public override Dictionary<string, object> parseIsolatedBorrowRate(IDictionary<string, object> info, IDictionary<string, object> market = null)

@@ -532,8 +532,11 @@ public partial class bit2me : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "includeTestnet", (includeTestnet == true) ? "true" : "false" },
         };
-        List<object> promises = new List<object> {this.publicGetV2CurrencyAssets(this.extend(request, query)), this.publicGetV1WalletSettingsAssets(query)};
-        List<object> responses = await promiseAll(promises);
+
+        var hxauTask23611_0 = this.publicGetV2CurrencyAssets(this.extend(request, query));
+        var hxauTask23611_1 = this.publicGetV1WalletSettingsAssets(query);
+        await Task.WhenAll(hxauTask23611_0, hxauTask23611_1);
+        List<object> responses = new List<object> { hxauTask23611_0.Result, hxauTask23611_1.Result };
         //
         // assets
         //

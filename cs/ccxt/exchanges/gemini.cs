@@ -774,10 +774,10 @@ public partial class gemini : Exchange
         string? method = this.safeString(this.options, "fetchMarketsMethod", "fetch_markets_from_api");
         if (method == "fetch_markets_from_web")
         {
-            List<object> promises = new List<object>() {};
+            List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
             promises.Add(this.FetchMarketsFromWeb(parameters)); // get usd markets
             promises.Add(this.FetchUSDTMarkets(parameters)); // get usdt markets
-            List<object> promisesResult = await promiseAll(promises);
+            List<List<ccxt.MarketInterface>> promisesResult = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat((promisesResult != null && 0 < promisesResult.Count ? promisesResult[0] : null), (promisesResult != null && 1 < promisesResult.Count ? promisesResult[1] : null)));
         }
         return await this.FetchMarketsFromAPI(parameters);
@@ -1308,9 +1308,9 @@ public partial class gemini : Exchange
         await this.loadMarkets();
         Task<ccxt.Ticker> tickerPromiseA = this.FetchTickerV1(symbol, parameters);
         Task<ccxt.Ticker> tickerPromiseB = this.FetchTickerV2(symbol, parameters);
-        var tickerAtickerBVariable = await promiseAll(new List<object>() {tickerPromiseA, tickerPromiseB});
-        var tickerA = ((IList<object>) tickerAtickerBVariable)[0];
-        var tickerB = ((IList<object>) tickerAtickerBVariable)[1];
+        ccxt.Ticker[] tickerAtickerBVariable = await Task.WhenAll(new List<Task<ccxt.Ticker>>() {tickerPromiseA, tickerPromiseB});
+        var tickerA = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[0]);
+        var tickerB = ccxt.BaseExchange.FromTicker(tickerAtickerBVariable[1]);
         return ccxt.BaseExchange.ToTicker(this.deepExtend(tickerA, new Dictionary<string, object>() {             { "open", this.safeString(tickerB, "open") },             { "high", this.safeString(tickerB, "high") },             { "low", this.safeString(tickerB, "low") },             { "change", this.safeString(tickerB, "change") },             { "percentage", this.safeString(tickerB, "percentage") },             { "average", this.safeString(tickerB, "average") },             { "info", this.safeDict(tickerB, "info") },         }));
     }
 

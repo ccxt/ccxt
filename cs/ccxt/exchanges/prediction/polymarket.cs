@@ -1426,8 +1426,12 @@ public partial class polymarket : PredictionExchange
                     { "token_id", this.safeString(tokenIds, i) },
                 });
             }
-            List<object> promises = new List<object> {this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)};
-            List<object> responses = await promiseAll(promises);
+
+            var hxauTask58619_0 = this.clobPublicPostBooks(bookParams);
+            var hxauTask58619_1 = this.clobPublicPostMidpoints(bookParams);
+            var hxauTask58619_2 = this.clobPublicPostLastTradesPrices(bookParams);
+            await Task.WhenAll(hxauTask58619_0, hxauTask58619_1, hxauTask58619_2);
+            List<object> responses = new List<object> { hxauTask58619_0.Result, hxauTask58619_1.Result, hxauTask58619_2.Result };
             object midpoints = (responses != null && 1 < responses.Count ? responses[1] : null);
             List<object> books = this.safeList(responses, 0, new List<object>() {});
             Dictionary<string, object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new List<object>() {}), "token_id");
@@ -1977,13 +1981,13 @@ public partial class polymarket : PredictionExchange
         // the /data/trades endpoint has no order filter, so fetch the user's trades and keep
         // the ones where this order was the taker or one of the matched makers
         parameters ??= new Dictionary<string, object>();
-        List<object> trades = ccxt.BaseExchange.FromPredictionTradeList(await this.FetchMyTrades(outcome, null, null, parameters));
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionTrade> trades = await this.FetchMyTrades(outcome, null, null, parameters);
+        List<ccxt.PredictionTrade> result = new List<ccxt.PredictionTrade>() {};
         for (int i = 0; i < (trades?.Count ?? 0); i++)
         {
-            IDictionary<string, object> trade = ((IDictionary<string, object>)trades[i]);
-            IDictionary<string, object> info = this.safeDict(trade, "info", new Dictionary<string, object>() {});
-            bool belongs = ((this.safeString(trade, "order") == id)) || ((this.safeString(info, "taker_order_id") == id));
+            ccxt.PredictionTrade trade = trades[i];
+            IDictionary<string, object> info = (trade.info ?? new Dictionary<string, object>() {});
+            bool belongs = (((!string.IsNullOrEmpty(trade.order) ? trade.order : null) == id)) || ((this.safeString(info, "taker_order_id") == id));
             List<object> makerOrders = this.safeList(info, "maker_orders", new List<object>() {});
             for (int j = 0; j < makerOrders.Count; j++)
             {
@@ -1998,7 +2002,7 @@ public partial class polymarket : PredictionExchange
                 result.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterBySinceLimit(result, since, limit));
+        return this.filterBySinceLimit(result, since, limit);
     }
 
     /**
@@ -2198,8 +2202,8 @@ public partial class polymarket : PredictionExchange
     public async override Task<ccxt.PredictionPosition> FetchPosition(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> positions = ccxt.BaseExchange.FromPredictionPositionList(await this.FetchPositions(new List<object>() {outcome}, parameters));
-        return ccxt.BaseExchange.ToPredictionPosition(this.safeDict(positions, 0));
+        List<ccxt.PredictionPosition> positions = await this.FetchPositions(new List<object>() {outcome}, parameters);
+        return (positions != null && positions.Count > 0) ? positions[0] : default(ccxt.PredictionPosition);
     }
 
     /**

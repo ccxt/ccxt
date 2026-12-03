@@ -516,7 +516,7 @@ public partial class Exchange
         {
             throw new ArgumentsRequired ((this.id + " editOrderWs() requires an amount argument")) ;
         }
-        ccxt.BaseExchange.FromOrder(await this.CancelOrderWs(id, symbol));
+        await this.CancelOrderWs(id, symbol);
         return await this.CreateOrderWs(symbol,type,side, (amount ?? 0d), price, parameters);
     }
 
@@ -666,9 +666,9 @@ public partial class Exchange
         parameters ??= new Dictionary<string, object>();
         if (!((this.has.ContainsKey("fetchOpenInterests") ? this.has["fetchOpenInterests"] : null) == null) && (((this.has.ContainsKey("fetchOpenInterests") ? this.has["fetchOpenInterests"] : null) as bool?) != false))
         {
-            Dictionary<string, object> openInterests = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbol}, parameters));
-            IDictionary<string, object> openInterest = this.safeDict(openInterests, symbol);
-            return ccxt.BaseExchange.ToOpenInterest(openInterest);
+            ccxt.OpenInterests openInterests = await this.FetchOpenInterests(new List<object>() {symbol}, parameters);
+            ccxt.OpenInterest openInterest = (openInterests.openInterests != null && symbol != null && openInterests.openInterests.ContainsKey(symbol)) ? openInterests.openInterests[symbol] : default(ccxt.OpenInterest);
+            return openInterest;
         } else
         {
             throw new NotSupported ((this.id + " fetchOpenInterest() is not supported yet")) ;
@@ -707,7 +707,7 @@ public partial class Exchange
         {
             throw new ArgumentsRequired ((this.id + " editOrder() requires an amount argument")) ;
         }
-        ccxt.BaseExchange.FromOrder(await this.CancelOrder(id, symbol));
+        await this.CancelOrder(id, symbol);
         return await this.CreateOrder(symbol,type,side, (amount ?? 0d), price, parameters);
     }
 
@@ -1317,9 +1317,9 @@ public partial class Exchange
         {
             throw new NotSupported ((this.id + " fetchTradingFee() is not supported yet")) ;
         }
-        Dictionary<string, object> fees = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(parameters));
-        IDictionary<string, object> fee = this.safeDict(fees, symbol);
-        return ccxt.BaseExchange.ToTradingFeeInterface(fee);
+        ccxt.TradingFees fees = await this.FetchTradingFees(parameters);
+        ccxt.TradingFeeInterface fee = (fees.tradingFees != null && symbol != null && fees.tradingFees.ContainsKey(symbol)) ? fees.tradingFees[symbol] : default(ccxt.TradingFeeInterface);
+        return fee;
     }
 
 }

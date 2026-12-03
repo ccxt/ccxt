@@ -2154,14 +2154,22 @@ public partial class kucoin : Exchange
         }
         bool fetchSpotMarkets = this.inArray("spot", types);
         fetchTickersFees = (fetchTickersFees == true) && fetchSpotMarkets; // tickers and fees are only fetched for spot markets
-        List<object> promises = new List<object>() {};
+        List<Task> promises = new List<Task>() {};
+        Task<Dictionary<string, object>> hxauTask101465_0 = null;
+        Task<Dictionary<string, object>> hxauTask101465_1 = null;
+        Task<Dictionary<string, object>> hxauTask101465_2 = null;
+        Task<Dictionary<string, object>> hxauTask101465_3 = null;
+        Task<List<ccxt.MarketInterface>> hxauTask101465_4 = null;
+        Task<bool> hxauTask101465_5 = null;
         if (fetchSpotMarkets)
         {
-            promises.Add(this.publicGetSymbols(paramsRequest));
+            hxauTask101465_0 = this.publicGetSymbols(paramsRequest);
+            promises.Add(hxauTask101465_0);
         }
         if (requestMarginables)
         {
-            promises.Add(this.privateGetMarginSymbols(paramsRequest)); // cross margin symbols
+            hxauTask101465_1 = this.privateGetMarginSymbols(paramsRequest);
+            promises.Add(hxauTask101465_1); // cross margin symbols
             //
             //    {
             //        "code": "200000",
@@ -2173,7 +2181,8 @@ public partial class kucoin : Exchange
             //                    "minFunds": "0.1"
             //                },
             //
-            promises.Add(this.privateGetIsolatedSymbols(paramsRequest)); // isolated margin symbols
+            hxauTask101465_2 = this.privateGetIsolatedSymbols(paramsRequest);
+            promises.Add(hxauTask101465_2); // isolated margin symbols
         }
         if ((fetchTickersFees == true))
         {
@@ -2202,18 +2211,28 @@ public partial class kucoin : Exchange
             //                     "makerCoefficient": "1" // Maker Fee Coefficient
             //                 }
             //
-            promises.Add(this.publicGetMarketAllTickers(paramsRequest));
+            hxauTask101465_3 = this.publicGetMarketAllTickers(paramsRequest);
+            promises.Add(hxauTask101465_3);
         }
         if (fetchContractMarkets)
         {
-            promises.Add(this.FetchContractMarkets(paramsRequest));
+            hxauTask101465_4 = this.FetchContractMarkets(paramsRequest);
+            promises.Add(hxauTask101465_4);
         }
         if (credentialsSet)
         {
             // load migration status for account
-            promises.Add(this.loadMigrationStatus());
+            hxauTask101465_5 = this.loadMigrationStatus();
+            promises.Add(hxauTask101465_5);
         }
-        List<object> responses = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> responses = new List<object>() {};
+        if (hxauTask101465_0 != null) { responses.Add(hxauTask101465_0.Result); }
+        if (hxauTask101465_1 != null) { responses.Add(hxauTask101465_1.Result); }
+        if (hxauTask101465_2 != null) { responses.Add(hxauTask101465_2.Result); }
+        if (hxauTask101465_3 != null) { responses.Add(hxauTask101465_3.Result); }
+        if (hxauTask101465_4 != null) { responses.Add(ccxt.BaseExchange.FromMarketInterfaceList(hxauTask101465_4.Result)); }
+        if (hxauTask101465_5 != null) { responses.Add(hxauTask101465_5.Result); }
         List<object> symbolsData = new List<object>() {};
         if (fetchSpotMarkets)
         {
@@ -2519,45 +2538,9 @@ public partial class kucoin : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchUTAMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
-        promises.Add(this.utaGetMarketInstrument(this.extend(parameters, new Dictionary<string, object>() {
-            { "tradeType", "SPOT" },
-        })));
-        //
-        //     {
-        //         "code": "200000",
-        //         "data": {
-        //             "tradeType": "SPOT",
-        //             "list": [
-        //                 {
-        //                     "symbol": "AVA-USDT",
-        //                     "name": "AVA-USDT",
-        //                     "baseCurrency": "AVA",
-        //                     "quoteCurrency": "USDT",
-        //                     "market": "USDS",
-        //                     "minBaseOrderSize": "0.1",
-        //                     "minQuoteOrderSize": "0.1",
-        //                     "maxBaseOrderSize": "10000000000",
-        //                     "maxQuoteOrderSize": "99999999",
-        //                     "baseOrderStep": "0.01",
-        //                     "quoteOrderStep": "0.0001",
-        //                     "tickSize": "0.0001",
-        //                     "feeCurrency": "USDT",
-        //                     "tradingStatus": "1",
-        //                     "marginMode": "2",
-        //                     "priceLimitRatio": "0.05",
-        //                     "feeCategory": 1,
-        //                     "makerFeeCoefficient": "1.00",
-        //                     "takerFeeCoefficient": "1.00",
-        //                     "st": false
-        //                 },
-        //             ]
-        //         }
-        //     }
-        //
-        promises.Add(this.utaGetMarketInstrument(this.extend(parameters, new Dictionary<string, object>() {
-            { "tradeType", "FUTURES" },
-        })));
+
+
+
         //
         //     {
         //         "code": "200000",
@@ -2595,7 +2578,14 @@ public partial class kucoin : Exchange
         //         }
         //     }
         //
-        List<object> responses = new List<object>(await Task.WhenAll(promises));
+        var hxauTask116014_0 = this.utaGetMarketInstrument(this.extend(parameters, new Dictionary<string, object>() {
+    { "tradeType", "SPOT" },
+}));
+        var hxauTask116014_1 = this.utaGetMarketInstrument(this.extend(parameters, new Dictionary<string, object>() {
+    { "tradeType", "FUTURES" },
+}));
+        await Task.WhenAll(hxauTask116014_0, hxauTask116014_1);
+        List<object> responses = new List<object> { hxauTask116014_0.Result, hxauTask116014_1.Result };
         IDictionary<string, object> data = this.safeDict((responses != null && 0 < responses.Count ? responses[0] : null), "data", new Dictionary<string, object>() {});
         IDictionary<string, object> contractData = this.safeDict((responses != null && 1 < responses.Count ? responses[1] : null), "data", new Dictionary<string, object>() {});
         List<object> spotData = this.safeList(data, "list", new List<object>() {});
@@ -13056,9 +13046,9 @@ public partial class kucoin : Exchange
         IDictionary<string, object> paramsUta = (utaOptionparamsUtaVariable.Item2);
         if ((utaOption == true))
         {
-            Dictionary<string, object> result = ccxt.BaseExchange.FromLeverageTiers(await this.FetchLeverageTiers(new List<object>() {symbol}, paramsUta));
-            List<object> tiers = this.safeList(result, symbol, new List<object>() {});
-            return ccxt.BaseExchange.ToLeverageTierList(tiers);
+            ccxt.LeverageTiers result = await this.FetchLeverageTiers(new List<object>() {symbol}, paramsUta);
+            List<ccxt.LeverageTier> tiers = (result.tiers != null && symbol != null && result.tiers.ContainsKey(symbol)) ? result.tiers[symbol] : new List<ccxt.LeverageTier>();
+            return tiers;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },

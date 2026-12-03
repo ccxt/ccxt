@@ -551,13 +551,13 @@ public partial class deepcoin : Exchange
         {
             types = this.safeList(this.options, "fetchMarkets", types); // backward-support
         }
-        List<object> promises = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
         List<object> result = new List<object>() {};
         for (int i = 0; i < (types?.Count ?? 0); i++)
         {
             promises.Add(this.FetchMarketsByType(this.safeString(types, i), parameters));
         }
-        List<object> responses = await promiseAll(promises);
+        List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
         for (int i = 0; i < (responses?.Count ?? 0); i++)
         {
             result = this.arrayConcat(result, responses[i]);
@@ -1483,7 +1483,7 @@ public partial class deepcoin : Exchange
             network = this.safeString(this.networkAliases, network, network);
         }
         IDictionary<string, object> paramsOmitted = ((network != null)) ? this.omit(parameters, "network") : parameters;
-        List<object> addressess = ccxt.BaseExchange.FromDepositAddressList(await this.FetchDepositAddresses(new List<object>() {code}, paramsOmitted));
+        List<ccxt.DepositAddress> addressess = await this.FetchDepositAddresses(new List<object>() {code}, paramsOmitted);
         int length = (addressess?.Count ?? 0);
         int index = 0;
         if (((network != null)) && (length > 1))
@@ -1491,14 +1491,14 @@ public partial class deepcoin : Exchange
             // the last entry on the requested network wins
             for (int i = 0; i < length; i++)
             {
-                string? entryNetwork = this.safeString(this.safeDict(addressess, i, new Dictionary<string, object>() {}), "network");
+                string? entryNetwork = ((addressess != null && i >= 0 && i < addressess.Count && !string.IsNullOrEmpty(addressess[i].network)) ? addressess[i].network : null);
                 if ((entryNetwork == network))
                 {
                     index = i;
                 }
             }
         }
-        return ccxt.BaseExchange.ToDepositAddress(this.safeDict(addressess, index, new Dictionary<string, object>() {}));
+        return (addressess != null && index >= 0 && index < addressess.Count) ? addressess[index] : new ccxt.DepositAddress(new Dictionary<string, object>() {});
     }
 
     public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> response, Dictionary<string, object> currency = null)

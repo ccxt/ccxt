@@ -1251,13 +1251,13 @@ public partial class polymarket : Exchange
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        Dictionary<string, object> openInterests = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbolResolved}, parameters));
-        IDictionary<string, object> openInterest = this.safeDict(openInterests, symbolResolved);
+        ccxt.OpenInterests openInterests = await this.FetchOpenInterests(new List<object>() {symbolResolved}, parameters);
+        ccxt.OpenInterest? openInterest = (openInterests.openInterests != null && symbolResolved != null && openInterests.openInterests.ContainsKey(symbolResolved)) ? openInterests.openInterests[symbolResolved] : default(ccxt.OpenInterest?);
         if ((openInterest == null))
         {
             throw new BadSymbol (((this.id + " fetchOpenInterest() could not find the open interest for ") + symbolResolved)) ;
         }
-        return ccxt.BaseExchange.ToOpenInterest(openInterest);
+        return openInterest.Value;
     }
 
     /**
@@ -2690,8 +2690,8 @@ public partial class polymarket : Exchange
     public async override Task<ccxt.MarginMode> FetchMarginMode(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> leverage = ccxt.BaseExchange.FromLeverage(await this.FetchLeverage(symbol, parameters));
-        return ccxt.BaseExchange.ToMarginMode(new Dictionary<string, object>() {             { "info", this.safeDict(leverage, "info") },             { "symbol", this.safeString(leverage, "symbol") },             { "marginMode", this.safeString(leverage, "marginMode") },         });
+        ccxt.Leverage leverage = await this.FetchLeverage(symbol, parameters);
+        return ccxt.BaseExchange.ToMarginMode(new Dictionary<string, object>() {             { "info", leverage.info },             { "symbol", (!string.IsNullOrEmpty(leverage.symbol) ? leverage.symbol : null) },             { "marginMode", (!string.IsNullOrEmpty(leverage.marginMode) ? leverage.marginMode : null) },         });
     }
 
     /**

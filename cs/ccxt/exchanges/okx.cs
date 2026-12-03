@@ -2684,13 +2684,13 @@ public partial class okx : Exchange
         {
             types = this.safeList(this.options, "fetchMarkets", types); // backward-support
         }
-        List<object> promises = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> promises = new List<Task<List<ccxt.MarketInterface>>>() {};
         List<object> result = new List<object>() {};
         for (int i = 0; i < (types?.Count ?? 0); i++)
         {
             promises.Add(this.FetchMarketsByType(this.safeString(types, i, ""), parameters));
         }
-        List<object> responses = await promiseAll(promises);
+        List<List<ccxt.MarketInterface>> responses = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promises));
         for (int i = 0; i < (responses?.Count ?? 0); i++)
         {
             result = this.arrayConcat(result, responses[i]);
@@ -8950,7 +8950,7 @@ public partial class okx : Exchange
                 rates[(string)code] = rate;
             }
         }
-        return ccxt.BaseExchange.ToCrossBorrowRates(rates);
+        return new ccxt.CrossBorrowRates(rates);
     }
 
     /**
@@ -10606,7 +10606,7 @@ public partial class okx : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToAllGreeks(this.parseAllGreeks(data, symbolsNormalized));
+        return this.parseAllGreeks(data, symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -10840,7 +10840,7 @@ public partial class okx : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToOptionChain(this.parseOptionChain(result, null, "instId"));
+        return this.parseOptionChain(result, null, "instId");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

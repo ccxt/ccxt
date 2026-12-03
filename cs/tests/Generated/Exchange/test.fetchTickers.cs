@@ -17,9 +17,10 @@ public partial class testMainClass : BaseTest
             object predictionResult = await fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
             return new List<object>() {predictionResult};
         }
-        object withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, null);
-        object withSymbol = fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
-        List<object> results = await promiseAll(new List<object>() {withoutSymbol, withSymbol});
+        var withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, null);
+        var withSymbol = fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
+        await Task.WhenAll(withoutSymbol, withSymbol);
+        List<object> results = new List<object> { withoutSymbol.Result, withSymbol.Result };
         fetchTickersAmountsTest(exchange, skippedProperties, (results != null && 0 < results.Count ? results[0] : null));
         return results;
     }
@@ -29,7 +30,8 @@ public partial class testMainClass : BaseTest
         string method = "fetchTickers";
         object response = await invokeExchangeDynamically(exchange, "fetchTickers", argSymbols, argParams);
         testSharedMethods.assertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
-        List<object> values = new List<object>(((IDictionary<string,object>)response).Values);
+        Dictionary<string, object> responseDict = exchange.extend(response, new Dictionary<string, object>() {});
+        List<object> values = new List<object>(((IDictionary<string,object>)responseDict).Values);
         object checkedSymbol = null;
         if ((argSymbols != null) && ((argSymbols?.Count ?? 0) == 1))
         {
@@ -58,7 +60,8 @@ public partial class testMainClass : BaseTest
     }
     public static void fetchTickersAmountsTest(BaseExchange exchange, object skippedProperties, object tickers)
     {
-        List<object> tickersValues = new List<object>(((IDictionary<string,object>)tickers).Values);
+        Dictionary<string, object> tickersDict = exchange.extend(tickers, new Dictionary<string, object>() {});
+        List<object> tickersValues = new List<object>(((IDictionary<string,object>)tickersDict).Values);
         if (!(inOp(skippedProperties, "checkActiveSymbols")))
         {
             //

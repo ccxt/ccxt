@@ -1492,7 +1492,7 @@ public partial class binance : PredictionExchange
         List<object> positions = this.safeList(response, "positions", new List<object>() {});
         List<object> parsedPositions = this.parsePredictionPositions(positions);
         IList<object> filteredPositions = this.filterByOutcomeSinceLimit(parsedPositions, outcome, null, null);
-        return ccxt.BaseExchange.ToPredictionPosition(this.safeDict(filteredPositions, 0));
+        return new ccxt.PredictionPosition(this.safeDict(filteredPositions, 0));
     }
 
     /**

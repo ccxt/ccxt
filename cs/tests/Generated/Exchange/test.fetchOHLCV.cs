@@ -71,30 +71,33 @@ public partial class testMainClass : BaseTest
         // else we continue and check timestamps
         for (object i = 0; isLessThan(i, barsLength); postFixIncrement(ref i))
         {
-            object ohlcv = getValue(ohlcvs, i);
-            object barTs = getValue(ohlcv, 0);
-            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-            if (!(inOp(skippedProperties, "compareTimestampToSince")))
+            List<object> ohlcv = exchange.safeList(ohlcvs, i, new List<object>() {});
+            Int64? barTs = exchange.safeInteger(ohlcv, 0);
+            if ((barTs != null))
             {
-                if (isEqual(i, 0) && !(since == null))
+                // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+                if (!(inOp(skippedProperties, "compareTimestampToSince")))
                 {
-                    assert(isGreaterThanOrEqual(barTs, since), ((((("Returned bars earliest timestamp (" + ((object)barTs).ToString()) + ") is before than requested since (") + ((object)since).ToString()) + ")") + (logText)));
-                }
-            }
-            // if this is the last bar, then check if it's <= now
-            if (isEqual(i, (barsLength - 1)))
-            {
-                if (!(inOp(skippedProperties, "compareToNow")))
-                {
-                    assert(isLessThanOrEqual(barTs, now), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than current timestamp (") + ((object)now).ToString()) + ")") + (logText)));
-                }
-                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-                if (!(inOp(skippedProperties, "compareTimestampToLimit")))
-                {
-                    if (!(since == null) && !(limit == null))
+                    if (isEqual(i, 0) && !(since == null))
                     {
-                        object maxExpectedTs = add(since, (multiply(limit, durationMs)));
-                        assert(isLessThanOrEqual(barTs, maxExpectedTs), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than requested since + limit * duration (") + ((object)maxExpectedTs).ToString()) + ")") + (logText)));
+                        assert(isGreaterThanOrEqual(barTs, since), ((((("Returned bars earliest timestamp (" + ((object)barTs).ToString()) + ") is before than requested since (") + ((object)since).ToString()) + ")") + (logText)));
+                    }
+                }
+                // if this is the last bar, then check if it's <= now
+                if (isEqual(i, (barsLength - 1)))
+                {
+                    if (!(inOp(skippedProperties, "compareToNow")))
+                    {
+                        assert(barTs.Value <= now, ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than current timestamp (") + ((object)now).ToString()) + ")") + (logText)));
+                    }
+                    // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                    if (!(inOp(skippedProperties, "compareTimestampToLimit")))
+                    {
+                        if (!(since == null) && !(limit == null))
+                        {
+                            object maxExpectedTs = add(since, (multiply(limit, durationMs)));
+                            assert(isLessThanOrEqual(barTs, maxExpectedTs), ((((("Returned bars latest timestamp (" + ((object)barTs).ToString()) + ") is after than requested since + limit * duration (") + ((object)maxExpectedTs).ToString()) + ")") + (logText)));
+                        }
                     }
                 }
             }
@@ -104,7 +107,7 @@ public partial class testMainClass : BaseTest
                 if (isGreaterThan(i, 0))
                 {
                     Int64? barTsInt = exchange.safeInteger(ohlcv, 0);
-                    Int64? previousBarTs = exchange.safeInteger(getValue(ohlcvs, subtract(i, 1)), 0);
+                    Int64? previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, subtract(i, 1)), 0);
                     assert(((barTsInt != null)) && ((previousBarTs != null)), ("Bar timestamp should be defined" + (logText)));
                     if (((barTsInt != null)) && ((previousBarTs != null)))
                     {

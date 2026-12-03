@@ -67,15 +67,15 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            object currency = getValue(currencyValues, key);
-            object code = getValue(currency, "code");
+            IDictionary<string, object> currency = exchange.safeDict(currencyValues, key, new Dictionary<string, object>() {});
+            object code = (currency.ContainsKey("code") ? currency["code"] : null);
             if (!((code is string inOpKey0 && ids.ContainsKey(inOpKey0))))
             {
-                ids[(string)code] = getValue(currency, "id");
+                ids[(string)code] = (currency.ContainsKey("id") ? currency["id"] : null);
             } else
             {
-                bool isDifferent = !isEqual((ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null), getValue(currency, "id"));
-                assert(!isDifferent, add(add(add(add(add(add(exchange.id, " fetchCurrencies() has different ids for the same code: "), code), " "), (ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null)), " "), getValue(currency, "id")));
+                bool isDifferent = !isEqual((ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null), (currency.ContainsKey("id") ? currency["id"] : null));
+                assert(!isDifferent, add(add(add(add(add(add(exchange.id, " fetchCurrencies() has different ids for the same code: "), code), " "), (ids != null && code != null && ids.ContainsKey((string)code) ? ids[(string)code] : null)), " "), (currency.ContainsKey("id") ? currency["id"] : null)));
             }
         }
         return true;

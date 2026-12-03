@@ -1469,7 +1469,10 @@ public partial class whitebit : Exchange
             await this.loadMarkets();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        List<object> responses = await promiseAll(new List<object> {this.fetchCurrencies(), this.v4PublicGetFee(parameters)});
+        var hxauTask59857_0 = this.fetchCurrencies();
+        var hxauTask59857_1 = this.v4PublicGetFee(parameters);
+        await Task.WhenAll(hxauTask59857_0, hxauTask59857_1);
+        List<object> responses = new List<object> { hxauTask59857_0.Result, hxauTask59857_1.Result };
         IDictionary<string, object> currenciesData = this.safeDict(responses, 0, new Dictionary<string, object>() {});
         IDictionary<string, object> feesData = this.safeDict(responses, 1, new Dictionary<string, object>() {});
         //
@@ -2803,9 +2806,9 @@ public partial class whitebit : Exchange
             await this.loadMarkets();
         }
         // Fetch both open and closed orders in parallel
-        var openOrdersclosedOrdersVariable = await promiseAll(new List<object> {this.FetchOpenOrders(symbol, since, limit, parameters), this.FetchClosedOrders(symbol, since, limit, parameters)});
-        var openOrders = ((IList<object>) openOrdersclosedOrdersVariable)[0];
-        var closedOrders = ((IList<object>) openOrdersclosedOrdersVariable)[1];
+        List<ccxt.Order>[] openOrdersclosedOrdersVariable = await Task.WhenAll(new List<Task<List<ccxt.Order>>> {this.FetchOpenOrders(symbol, since, limit, parameters), this.FetchClosedOrders(symbol, since, limit, parameters)});
+        var openOrders = ccxt.BaseExchange.FromOrderList(openOrdersclosedOrdersVariable[0]);
+        var closedOrders = ccxt.BaseExchange.FromOrderList(openOrdersclosedOrdersVariable[1]);
         List<object> allOrders = this.arrayConcat(openOrders, closedOrders);
         // Sort by timestamp (most recent first)
         List<object> sortedOrders = this.sortBy(allOrders, "timestamp", true);

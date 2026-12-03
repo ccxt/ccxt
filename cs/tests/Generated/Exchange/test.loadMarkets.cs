@@ -20,7 +20,8 @@ public partial class testMainClass : BaseTest
         assert(symbolsLength > 0, ".symbols count <= 0 (less than or equal to zero)");
         assert(marketKeysLength > 0, ".markets objects keys length <= 0 (less than or equal to zero)");
         assert((symbolsLength == marketKeysLength), "number of .symbols is not equal to the number of .markets");
-        List<object> marketValues = new List<object>(((IDictionary<string,object>)markets).Values);
+        Dictionary<string, object> marketsDict = exchange.extend(markets, new Dictionary<string, object>() {});
+        List<object> marketValues = new List<object>(((IDictionary<string,object>)marketsDict).Values);
         for (int i = 0; i < marketValues.Count; i++)
         {
             testMarket(exchange, skippedProperties, method, marketValues[i]);
@@ -31,10 +32,10 @@ public partial class testMainClass : BaseTest
         List<object> allMarkets = new List<object>(((IDictionary<string,object>)exchange.markets).Values);
         for (int i = 0; i < allMarkets.Count; i++)
         {
-            object market = allMarkets[i];
-            if (!isTrue(exchange.inArray(getValue(market, "type"), collectedTypes)))
+            IDictionary<string, object> market = exchange.safeDict(allMarkets, i, new Dictionary<string, object>() {});
+            if (!isTrue(exchange.inArray((market.ContainsKey("type") ? market["type"] : null), collectedTypes)))
             {
-                collectedTypes.Add(getValue(market, "type"));
+                collectedTypes.Add((market.ContainsKey("type") ? market["type"] : null));
             }
         }
         for (int i = 0; i < (marketTypes?.Count ?? 0); i++)

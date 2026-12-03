@@ -1868,7 +1868,7 @@ public partial class hitbtc : Exchange
             Int64? timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
             result[(string)symbol] = ccxt.BaseExchange.FromOrderBook(this.parseOrderBook(orderbook, symbol, timestamp, "bid", "ask"));
         }
-        return ccxt.BaseExchange.ToOrderBooks(result);
+        return new ccxt.OrderBooks(result);
     }
 
     /**

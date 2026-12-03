@@ -679,13 +679,15 @@ public partial class kraken : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promises = new List<object>() {};
-        promises.Add(this.publicGetAssetPairs(parameters));
+        List<Task> promises = new List<Task>() {};
+        var hxauTask29541_0 = this.publicGetAssetPairs(parameters);
+        promises.Add(hxauTask29541_0);
         if ((this.safeBool(this.options, "adjustForTimeDifference", false) == true))
         {
             promises.Add(this.loadTimeDifference());
         }
-        List<object> responses = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> responses = new List<object> { hxauTask29541_0.Result };
         IDictionary<string, object> assetsResponse = this.safeDict(responses, 0);
         //
         //     {
@@ -1566,9 +1568,9 @@ public partial class kraken : Exchange
     public async override Task<ccxt.LedgerEntry> FetchLedgerEntry(string id, string code = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> items = ccxt.BaseExchange.FromLedgerEntryList(await this.FetchLedgerEntriesByIds(new List<object>() {id},code, parameters));
-        IDictionary<string, object> entry = this.safeDict(items, 0);
-        return ccxt.BaseExchange.ToLedgerEntry(entry);
+        List<ccxt.LedgerEntry> items = await this.FetchLedgerEntriesByIds(new List<object>() {id},code, parameters);
+        ccxt.LedgerEntry? entry = (items != null && 0 >= 0 && 0 < items.Count) ? items[0] : default(ccxt.LedgerEntry?);
+        return entry ?? new ccxt.LedgerEntry(new Dictionary<string, object>() {});
     }
 
     public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)

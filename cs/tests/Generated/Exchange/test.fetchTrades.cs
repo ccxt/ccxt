@@ -64,13 +64,13 @@ public partial class testMainClass : BaseTest
         object lastTs = null;
         string? lastPrice = null;
         object lastSide = null;
-        object lastTrade = null;
+        IDictionary<string, object> lastTrade = null;
         for (int i = 0; i < getArrayLength(trades); i++)
         {
-            object trade = getValue(trades, i);
-            object ts = getValue(trade, "timestamp");
+            IDictionary<string, object> trade = exchange.safeDict(trades, i, new Dictionary<string, object>() {});
+            object ts = (trade != null && trade.ContainsKey("timestamp") ? trade["timestamp"] : null);
             string? price = exchange.safeString(trade, "price");
-            object side = getValue(trade, "side");
+            object side = (trade != null && trade.ContainsKey("side") ? trade["side"] : null);
             //
             bool isSameTs = isEqual(ts, lastTs);
             bool isSamePrice = Precise.stringEq(price, lastPrice);

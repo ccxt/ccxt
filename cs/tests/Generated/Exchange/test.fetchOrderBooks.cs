@@ -20,7 +20,7 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < orderBookKeys.Count; i++)
         {
             string? symbolInner = ((string)orderBookKeys[i]);
-            testOrderBook(exchange, skippedProperties, method, getValue(orderBooks, symbolInner), symbolInner);
+            testOrderBook(exchange, skippedProperties, method, exchange.safeValue(orderBooks, symbolInner), symbolInner);
         }
         return true;
     }

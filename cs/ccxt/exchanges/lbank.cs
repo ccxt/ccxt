@@ -641,8 +641,8 @@ public partial class lbank : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> marketsPromises = new List<object> {this.FetchSpotMarkets(parameters), this.FetchSwapMarkets(parameters)};
-        List<object> resolvedMarkets = await promiseAll(marketsPromises);
+        List<Task<List<ccxt.MarketInterface>>> marketsPromises = new List<Task<List<ccxt.MarketInterface>>> {this.FetchSpotMarkets(parameters), this.FetchSwapMarkets(parameters)};
+        List<List<ccxt.MarketInterface>> resolvedMarkets = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(marketsPromises));
         List<object> spotMarkets = this.safeList(resolvedMarkets, 0, new List<object>() {});
         List<object> swapMarkets = this.safeList(resolvedMarkets, 1, new List<object>() {});
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat(spotMarkets, swapMarkets));
@@ -1761,9 +1761,9 @@ public partial class lbank : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
-        Dictionary<string, object> result = ccxt.BaseExchange.FromTradingFees(await this.FetchTradingFees(this.extend(parameters, new Dictionary<string, object>() { { "category", (market.ContainsKey("id") ? market["id"] : null) }, })));
-        IDictionary<string, object> fee = this.safeDict(result, symbol);
-        return ccxt.BaseExchange.ToTradingFeeInterface(fee);
+        ccxt.TradingFees result = await this.FetchTradingFees(this.extend(parameters, new Dictionary<string, object>() { { "category", (market.ContainsKey("id") ? market["id"] : null) }, }));
+        ccxt.TradingFeeInterface fee = (result.tradingFees != null && symbol != null && result.tradingFees.ContainsKey(symbol)) ? result.tradingFees[symbol] : default(ccxt.TradingFeeInterface);
+        return fee;
     }
 
     /**
@@ -2548,15 +2548,15 @@ public partial class lbank : Exchange
         string? defaultMethod = this.safeString(options, "method", "fetchDepositAddressDefault");
         string? method = this.safeString(parameters, "method", defaultMethod);
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "method");
-        object response = null;
+        ccxt.DepositAddress response = default(ccxt.DepositAddress);
         if (method == "fetchDepositAddressSupplement")
         {
-            response = ccxt.BaseExchange.FromDepositAddress(await this.FetchDepositAddressSupplement(code, paramsOmitted));
+            response = await this.FetchDepositAddressSupplement(code, paramsOmitted);
         } else
         {
-            response = ccxt.BaseExchange.FromDepositAddress(await this.FetchDepositAddressDefault(code, paramsOmitted));
+            response = await this.FetchDepositAddressDefault(code, paramsOmitted);
         }
-        return ccxt.BaseExchange.ToDepositAddress(response);
+        return response;
     }
 
     public async virtual Task<ccxt.DepositAddress> FetchDepositAddressDefault(string code, IDictionary<string, object>? parameters = null)

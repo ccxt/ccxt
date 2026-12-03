@@ -277,13 +277,14 @@ public partial class testMainClass : BaseTest
             }
         }
         // check limits
-        List<object> limitsKeys = new List<object>(((IDictionary<string,object>)getValue(market, "limits")).Keys);
+        IDictionary<string, object> limits = exchange.safeDict(market, "limits", new Dictionary<string, object>() {});
+        List<object> limitsKeys = new List<object>(((IDictionary<string,object>)limits).Keys);
         int limitsKeysLength = limitsKeys.Count;
         assert(limitsKeysLength >= 3, ("limits should have \"amount\", \"price\" and \"cost\" keys at least" + (logText)));
         for (int i = 0; i < limitsKeys.Count; i++)
         {
             string? key = ((string)limitsKeys[i]);
-            object limitEntry = getValue(getValue(market, "limits"), key);
+            object limitEntry = (limits != null && key != null && limits.ContainsKey(key) ? limits[key] : null);
             if (isInactiveMarket)
             {
                 continue;

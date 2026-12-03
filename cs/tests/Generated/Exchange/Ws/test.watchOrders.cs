@@ -44,7 +44,7 @@ public partial class testMainClass : BaseTest
                 now = exchange.milliseconds();
                 for (int i = 0; i < getArrayLength(response); i++)
                 {
-                    testOrder(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                    testOrder(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }
                 testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }

@@ -1619,14 +1619,14 @@ public partial class bingx : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> requests = new List<object> {this.FetchSwapMarkets(parameters)};
+        List<Task<List<ccxt.MarketInterface>>> requests = new List<Task<List<ccxt.MarketInterface>>> {this.FetchSwapMarkets(parameters)};
         bool? isSandbox = this.safeBool(this.options, "sandboxMode", false);
         if (isSandbox != true)
         {
             requests.Add(this.FetchInverseSwapMarkets(parameters));
             requests.Add(this.FetchSpotMarkets(parameters)); // sandbox is swap only
         }
-        List<object> promises = await promiseAll(requests);
+        List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(requests));
         List<object> linearSwapMarkets = this.safeList(promises, 0, new List<object>() {});
         List<object> inverseSwapMarkets = this.safeList(promises, 1, new List<object>() {});
         List<object> spotMarkets = this.safeList(promises, 2, new List<object>() {});

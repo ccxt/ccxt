@@ -2098,7 +2098,7 @@ public partial class gate : Exchange
         {
             await this.loadUnifiedStatus();
         }
-        List<object> rawPromises = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> rawPromises = new List<Task<List<ccxt.MarketInterface>>>() {};
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets");
         List<object> types = this.safeList(fetchMarketsOptions, "types", new List<object>() {"spot", "swap", "future", "option"});
         for (int i = 0; i < types.Count; i++)
@@ -2120,7 +2120,7 @@ public partial class gate : Exchange
                 rawPromises.Add(this.FetchOptionMarkets(parameters));
             }
         }
-        List<object> results = await promiseAll(rawPromises);
+        List<List<ccxt.MarketInterface>> results = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(rawPromises));
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arraysConcat(results));
     }
 
@@ -10214,7 +10214,7 @@ public partial class gate : Exchange
         //         },
         //     ]
         //
-        return ccxt.BaseExchange.ToOptionChain(this.parseOptionChain(response, null, "name"));
+        return this.parseOptionChain(response, null, "name");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

@@ -2854,7 +2854,7 @@ public partial class bybit : Exchange
         {
             await this.loadTimeDifference();
         }
-        List<object> promisesUnresolved = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> promisesUnresolved = new List<Task<List<ccxt.MarketInterface>>>() {};
         List<object> types = null;
         List<object> defaultTypes = new List<object>() {"spot", "linear", "inverse", "option"};
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets");
@@ -2897,7 +2897,7 @@ public partial class bybit : Exchange
                 throw new ExchangeError ((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type")) ;
             }
         }
-        List<object> promises = await promiseAll(promisesUnresolved);
+        List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promisesUnresolved));
         List<object> result = new List<object>() {};
         for (int i = 0; i < (promises?.Count ?? 0); i++)
         {
@@ -10414,7 +10414,7 @@ public partial class bybit : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> data = this.safeList(result, "list", new List<object>() {});
-        return ccxt.BaseExchange.ToAllGreeks(this.parseAllGreeks(data, symbolsNormalized));
+        return this.parseAllGreeks(data, symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -11034,7 +11034,7 @@ public partial class bybit : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> resultList = this.safeList(result, "list", new List<object>() {});
-        return ccxt.BaseExchange.ToOptionChain(this.parseOptionChain(resultList, null, "symbol"));
+        return this.parseOptionChain(resultList, null, "symbol");
     }
 
     public override Dictionary<string, object> parseOption(IDictionary<string, object> chain, Dictionary<string, object> currency = null, IDictionary<string, object> market = null)

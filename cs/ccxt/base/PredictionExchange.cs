@@ -1041,7 +1041,10 @@ public partial class PredictionExchange : BaseExchange
             Int64? searchLimit = this.safeInteger(this.options, "fetchOutcomeSearchLimit", 10);
             try
             {
-                ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(new Dictionary<string, object>() { { "query", searchQuery }, { "limit", searchLimit }, }));
+                await this.FetchEvents(new Dictionary<string, object>() {
+                    { "query", searchQuery },
+                    { "limit", searchLimit },
+                });
             } catch(Exception e)
             {
                 // a query with zero matches surfaces as BadSymbol on some venues — treat it as a

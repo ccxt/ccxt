@@ -934,10 +934,10 @@ public partial class derive : Exchange
         Task<List<ccxt.MarketInterface>> spotMarketsPromise = this.FetchSpotMarkets(parameters);
         Task<List<ccxt.MarketInterface>> swapMarketsPromise = this.FetchSwapMarkets(parameters);
         Task<List<ccxt.MarketInterface>> optionMarketsPromise = this.FetchOptionMarkets(parameters);
-        var spotMarketsswapMarketsoptionMarketsVariable = await promiseAll(new List<object>() {spotMarketsPromise, swapMarketsPromise, optionMarketsPromise});
-        var spotMarkets = ((IList<object>) spotMarketsswapMarketsoptionMarketsVariable)[0];
-        var swapMarkets = ((IList<object>) spotMarketsswapMarketsoptionMarketsVariable)[1];
-        var optionMarkets = ((IList<object>) spotMarketsswapMarketsoptionMarketsVariable)[2];
+        List<ccxt.MarketInterface>[] spotMarketsswapMarketsoptionMarketsVariable = await Task.WhenAll(new List<Task<List<ccxt.MarketInterface>>>() {spotMarketsPromise, swapMarketsPromise, optionMarketsPromise});
+        var spotMarkets = spotMarketsswapMarketsoptionMarketsVariable[0];
+        var swapMarkets = spotMarketsswapMarketsoptionMarketsVariable[1];
+        var optionMarkets = spotMarketsswapMarketsoptionMarketsVariable[2];
         //
         //     {
         //         "id": "dd959aa7-d878-45b8-926d-3a247376de90",

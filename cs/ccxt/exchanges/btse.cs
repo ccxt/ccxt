@@ -1365,9 +1365,9 @@ public partial class btse : Exchange
         {
             throw new BadRequest ((this.id + " fetchMarketLeverageTiers() supports contract markets only")) ;
         }
-        Dictionary<string, object> result = ccxt.BaseExchange.FromLeverageTiers(await this.FetchLeverageTiers(new List<object>() {symbol}, parameters));
-        List<object> tiers = this.safeList(result, symbol);
-        return ccxt.BaseExchange.ToLeverageTierList(tiers);
+        ccxt.LeverageTiers result = await this.FetchLeverageTiers(new List<object>() {symbol}, parameters);
+        List<ccxt.LeverageTier> tiers = (result.tiers != null && symbol != null && result.tiers.ContainsKey(symbol)) ? result.tiers[symbol] : null;
+        return tiers;
     }
 
     /**

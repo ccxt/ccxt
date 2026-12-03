@@ -1594,8 +1594,8 @@ public partial class apex : Exchange
         string? accountId = this.safeString(this.options, "accountId", "0");
         if (accountId == "0")
         {
-            Dictionary<string, object> accountData = ccxt.BaseExchange.FromAccount(await this.FetchAccount());
-            this.options["accountId"] = this.safeString(accountData, "id", "0");
+            ccxt.Account accountData = await this.FetchAccount();
+            this.options["accountId"] = (!string.IsNullOrEmpty(accountData.id) ? accountData.id : "0");
         }
         return this.safeString(this.options, "accountId");
     }

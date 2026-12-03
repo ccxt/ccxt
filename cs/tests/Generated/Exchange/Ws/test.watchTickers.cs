@@ -10,9 +10,9 @@ public partial class testMainClass : BaseTest
 {
     async static public Task testWatchTickers(Exchange exchange, object skippedProperties, object symbol)
     {
-        object withoutSymbol = testWatchTickersHelper(exchange, skippedProperties, null);
-        object withSymbol = testWatchTickersHelper(exchange, skippedProperties, new List<object>() {symbol});
-        await promiseAll(new List<object>() {withSymbol, withoutSymbol});
+        Task<object> withoutSymbol = testWatchTickersHelper(exchange, skippedProperties, null);
+        Task<object> withSymbol = testWatchTickersHelper(exchange, skippedProperties, new List<object>() {symbol});
+        await Task.WhenAll(new List<Task<object>>() {withSymbol, withoutSymbol});
     }
     async static public Task<object> testWatchTickersHelper(Exchange exchange, object skippedProperties, IList<object> argSymbols, object argParams = null)
     {

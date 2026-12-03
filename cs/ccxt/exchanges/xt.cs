@@ -1412,8 +1412,8 @@ public partial class xt : Exchange
         {
             await this.loadTimeDifference();
         }
-        List<object> promisesUnresolved = new List<object> {this.FetchSpotMarkets(parameters), this.FetchSwapAndFutureMarkets(parameters)};
-        List<object> promises = await promiseAll(promisesUnresolved);
+        List<Task<List<ccxt.MarketInterface>>> promisesUnresolved = new List<Task<List<ccxt.MarketInterface>>> {this.FetchSpotMarkets(parameters), this.FetchSwapAndFutureMarkets(parameters)};
+        List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promisesUnresolved));
         object spotMarkets = (promises != null && 0 < promises.Count ? promises[0] : null);
         object swapAndFutureMarkets = (promises != null && 1 < promises.Count ? promises[1] : null);
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat(spotMarkets, swapAndFutureMarkets));

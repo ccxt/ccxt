@@ -168,7 +168,7 @@ public partial class testMainClass
     public virtual void loadCredentialsFromEnv(BaseExchange exchange)
     {
         object exchangeId = exchange.id;
-        object reqCreds = getExchangeProp(exchange, ("re" + "quiredCredentials")); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        object reqCreds = exchange.extend(getExchangeProp(exchange, ("re" + "quiredCredentials")), new Dictionary<string, object>() {}); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
         List<object> objkeys = new List<object>(((IDictionary<string,object>)reqCreds).Keys);
         for (int i = 0; i < objkeys.Count; i++)
         {
@@ -540,7 +540,7 @@ public partial class testMainClass
 
     public async virtual Task<object> runPublicTests(BaseExchange exchange, object symbols)
     {
-        object primarySymbol = getValue(symbols, 0);
+        object primarySymbol = exchange.safeString(symbols, 0);
         Dictionary<string, object> tests = new Dictionary<string, object>() {
             { "features", new List<object>() {} },
             { "afterConstruct", new List<object>() {} },
@@ -595,7 +595,7 @@ public partial class testMainClass
     public async virtual Task<object> runTests(BaseExchange exchange, object tests, bool? isPublicTest)
     {
         List<object> testNames = new List<object>(((IDictionary<string,object>)tests).Keys);
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         for (int i = 0; i < testNames.Count; i++)
         {
             string? testName = ((string)testNames[i]);
@@ -604,7 +604,7 @@ public partial class testMainClass
         }
         // todo - not yet ready in other langs too
         // promises.push (testThrottle ());
-        List<object> results = await promiseAll(promises);
+        List<object> results = new List<object>(await Task.WhenAll(promises));
         // now count which test-methods retuned `false` from "testSafe" and dump that info below
         List<object> failedMethods = new List<object>() {};
         for (int i = 0; i < testNames.Count; i++)
@@ -696,7 +696,7 @@ public partial class testMainClass
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            object market = getValue(markets, key);
+            object market = exchange.safeDict(markets, key, new Dictionary<string, object>() {});
             if (spot == true && (isEqual(getValue(market, "spot"), true)))
             {
                 res[(string)getValue(market, "symbol")] = market;
@@ -837,7 +837,8 @@ public partial class testMainClass
         object quote = exchange.safeString(defaultMarket, "quote");
         object settle = exchange.safeString(defaultMarket, "settle");
         List<object> candidates = new List<object>() {};
-        List<object> tickerSymbols = new List<object>(((IDictionary<string,object>)tickers).Keys);
+        object tickersDict = exchange.extend(tickers, new Dictionary<string, object>() {});
+        List<object> tickerSymbols = new List<object>(((IDictionary<string,object>)tickersDict).Keys);
         for (int i = 0; i < tickerSymbols.Count; i++)
         {
             string? tickerSymbol = ((string)tickerSymbols[i]);
@@ -1383,7 +1384,7 @@ public partial class testMainClass
         // mirrors runPublicTests: the caller always passes the selected symbols as an array
         // (even a CLI-provided symbol arrives as a one-element array), and private tests run
         // on the primary symbol per market type
-        object symbol = getValue(symbols, 0);
+        object symbol = exchange.safeString(symbols, 0);
         if (!isEqual(exchange.checkRequiredCredentials(false), true))
         {
             dump("[INFO] Skipping private tests", "Keys not found");
@@ -1744,7 +1745,7 @@ public partial class testMainClass
     // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     public virtual object isEmptyOutputValue(BaseExchange exchange, object value)
     {
-        if (((value == null)) || (isEqual(value, false)) || (isEqual(value, "")))
+        if (((value == null)) || isTrue(isNullValue(value)) || (isEqual(value, false)) || (isEqual(value, "")))
         {
             return true;
         }
@@ -1758,7 +1759,8 @@ public partial class testMainClass
         }
         // whatever is left is numeric - compare with inequalities so that int and float zero
         // are both detected in every language
-        return (isLessThanOrEqual(value, 0)) && (isGreaterThanOrEqual(value, 0));
+        object numericValue = exchange.parseNumber(exchange.numberToString(value));
+        return ((numericValue != null)) && (isLessThanOrEqual(numericValue, 0)) && (isGreaterThanOrEqual(numericValue, 0));
     }
 
     public virtual object isVacantValue(BaseExchange exchange, object value)
@@ -1776,11 +1778,11 @@ public partial class testMainClass
         {
             return true;
         }
-        if ((value is System.Collections.IList hxList80260 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((value is System.Collections.IList hxList80567 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList80260.Count; i++)
+            for (int i = 0; i < hxList80567.Count; i++)
             {
-                if (!isTrue(this.isVacantValue(exchange, hxList80260[i])))
+                if (!isTrue(this.isVacantValue(exchange, hxList80567[i])))
                 {
                     return false;
                 }
@@ -1789,10 +1791,11 @@ public partial class testMainClass
         }
         if (isTrue(exchange.isDictionary(value)))
         {
-            List<object> keys = new List<object>(((IDictionary<string,object>)value).Keys);
+            object valueDict = exchange.extend(value, new Dictionary<string, object>() {});
+            List<object> keys = new List<object>(((IDictionary<string,object>)valueDict).Keys);
             for (int i = 0; i < keys.Count; i++)
             {
-                if (!isTrue(this.isVacantValue(exchange, getValue(value, keys[i]))))
+                if (!isTrue(this.isVacantValue(exchange, exchange.safeValue(valueDict, keys[i]))))
                 {
                     return false;
                 }
@@ -1811,7 +1814,7 @@ public partial class testMainClass
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
-            if (!isTrue((exchange.inArray(key, otherKeys))) && isTrue(this.isVacantValue(exchange, getValue(target, key))))
+            if (!isTrue((exchange.inArray(key, otherKeys))) && isTrue(this.isVacantValue(exchange, exchange.safeValue(target, key))))
             {
                 continue;
             }
@@ -1870,8 +1873,10 @@ public partial class testMainClass
         }
         if (isTrue(exchange.isDictionary(storedOutput)) && isTrue(exchange.isDictionary(newOutput)))
         {
-            List<object> storedOutputKeys = new List<object>(((IDictionary<string,object>)storedOutput).Keys);
-            List<object> newOutputKeys = new List<object>(((IDictionary<string,object>)newOutput).Keys);
+            object storedOutputDict = exchange.extend(storedOutput, new Dictionary<string, object>() {});
+            object newOutputDict = exchange.extend(newOutput, new Dictionary<string, object>() {});
+            List<object> storedOutputKeys = new List<object>(((IDictionary<string,object>)storedOutputDict).Keys);
+            List<object> newOutputKeys = new List<object>(((IDictionary<string,object>)newOutputDict).Keys);
             object storedKeysLength = storedOutputKeys.Count;
             object newKeysLength = newOutputKeys.Count;
             if ((isEqual(this.lang, "C#")) || (isEqual(this.lang, "GO")))
@@ -1879,8 +1884,8 @@ public partial class testMainClass
                 // the unified types are structs there, so an unpopulated field still
                 // comes back (as an explicit null) and a unified key with no struct
                 // field cannot come back at all; count only the keys that carry data
-                storedKeysLength = this.countSignificantKeys(exchange, storedOutput, newOutputKeys);
-                newKeysLength = this.countSignificantKeys(exchange, newOutput, storedOutputKeys);
+                storedKeysLength = this.countSignificantKeys(exchange, storedOutputDict, newOutputKeys);
+                newKeysLength = this.countSignificantKeys(exchange, newOutputDict, storedOutputKeys);
             }
             this.assertStaticError(isEqual(storedKeysLength, newKeysLength), "output length mismatch", storedOutput, newOutput);
             // iterate over the keys
@@ -1889,7 +1894,7 @@ public partial class testMainClass
                 object key = storedOutputKeys[i];
                 if (!isTrue((exchange.inArray(key, newOutputKeys))))
                 {
-                    if (((isEqual(this.lang, "C#")) || (isEqual(this.lang, "GO"))) && isTrue(this.isVacantValue(exchange, getValue(storedOutput, key))))
+                    if (((isEqual(this.lang, "C#")) || (isEqual(this.lang, "GO"))) && isTrue(this.isVacantValue(exchange, exchange.safeValue(storedOutput, key))))
                     {
                         continue;
                     }
@@ -1899,8 +1904,8 @@ public partial class testMainClass
                 {
                     continue;
                 }
-                object storedValue = getValue(storedOutput, key);
-                object newValue = getValue(newOutput, key);
+                object storedValue = exchange.safeValue(storedOutput, key);
+                object newValue = exchange.safeValue(newOutput, key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -2206,12 +2211,12 @@ public partial class testMainClass
     {
         if ((isEqual(method, "fetchPosition")) || (isEqual(method, "fetchPositions")) || (isEqual(method, "fetchPositionsForSymbol")) || (isEqual(method, "fetchPositionsRisk")))
         {
-            if ((output is System.Collections.IList hxList101992 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((output is System.Collections.IList hxList102627 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                int outputLength = hxList101992.Count;
+                int outputLength = hxList102627.Count;
                 for (int i = 0; i < outputLength; i++)
                 {
-                    this.assertStaticIsolatedPosition(exchange, (i < hxList101992.Count ? hxList101992[i] : null));
+                    this.assertStaticIsolatedPosition(exchange, (i < hxList102627.Count ? hxList102627[i] : null));
                 }
             } else if (isTrue(exchange.isDictionary(output)))
             {
@@ -2503,16 +2508,16 @@ public partial class testMainClass
                 // worker could execute it inline on the blocked stack and the
                 // rejection loop would then wait on the very watch side it is
                 // buried on top of
-                List<object> promises = new List<object> {this.injectWsMessages(exchange, url, messages, true), this.watchAndAssertSequence(exchange, url, method, input, skipKeys, expectedResults)};
-                await promiseAll(promises);
+                List<Task<object>> promises = new List<Task<object>> {this.injectWsMessages(exchange, url, messages, true), this.watchAndAssertSequence(exchange, url, method, input, skipKeys, expectedResults)};
+                await Task.WhenAll(promises);
                 this.assertWsSentMessages(exchange, url, data);
             } else
             {
                 // 'parsedResponse' asserts the final state after every frame
                 // was replayed — live structures like orderbooks keep updating
                 // after the first resolution, so serialize only at the end
-                List<object> promises = new List<object> {callExchangeMethodDynamically(exchange, method, input), this.injectWsMessages(exchange, url, messages)};
-                List<object> results = await promiseAll(promises);
+                List<Task<object>> promises = new List<Task<object>> {callExchangeMethodDynamically(exchange, method, input), this.injectWsMessages(exchange, url, messages)};
+                List<object> results = new List<object>(await Task.WhenAll(promises));
                 object unifiedResult = jsonParse(jsonStringify((results != null && 0 < results.Count ? results[0] : null)));
                 this.assertStaticResponseOutput(exchange, skipKeys, unifiedResult, getValue(data, "parsedResponse"));
                 this.assertWsSentMessages(exchange, url, data);
@@ -2529,16 +2534,17 @@ public partial class testMainClass
 
     public async virtual Task<object> testExchangeWsStatically(object exchangeName, object exchangeData, object testName = null)
     {
-        object globalOptions = isEqual(getValue(exchangeData, "options"), null) ? new Dictionary<string, object>() {} : getValue(exchangeData, "options");
-        object methods = isEqual(getValue(exchangeData, "methods"), null) ? new Dictionary<string, object>() {} : getValue(exchangeData, "methods");
+        BaseExchange exchange = this.initOfflineExchange(exchangeName, true);
+        object globalOptions = exchange.safeDict(exchangeData, "options", new Dictionary<string, object>() {});
+        object methods = exchange.safeDict(exchangeData, "methods", new Dictionary<string, object>() {});
         List<object> methodsNames = new List<object>(((IDictionary<string,object>)methods).Keys);
         for (int i = 0; i < methodsNames.Count; i++)
         {
             string? method = ((string)methodsNames[i]);
-            object results = getValue(methods, method);
+            object results = exchange.safeList(methods, method, new List<object>() {});
             for (int j = 0; j < getArrayLength(results); j++)
             {
-                object result = getValue(results, j);
+                object result = exchange.safeDict(results, j, new Dictionary<string, object>() {});
                 object description = getValue(result, "description");
                 if (((testName != null)) && (!isEqual(testName, description)))
                 {
@@ -2547,7 +2553,7 @@ public partial class testMainClass
                 // a fresh exchange per entry: ws caches (trades, orderbooks,
                 // ohlcvs) and request-id counters survive between watch calls
                 // and would leak state across entries otherwise
-                BaseExchange exchange = this.initOfflineExchange(exchangeName, true);
+                exchange = this.initOfflineExchange(exchangeName, true);
                 object isDisabled = exchange.safeBool(result, "disabled", false);
                 if (isTrue(isDisabled))
                 {
@@ -3028,7 +3034,7 @@ public partial class testMainClass
         }
         List<object> exchanges = new List<object>(((IDictionary<string,object>)staticData).Keys);
         Exchange exchange = ((Exchange)initExchange("Exchange", new Dictionary<string, object>() {})); // tmp to do the calculations until we have the ast-transpiler transpiling this code
-        List<object> promises = new List<object>() {};
+        List<Task<object>> promises = new List<Task<object>>() {};
         object sum = 0;
         if ((targetExchange != null) && !isEqual(targetExchange, ""))
         {
@@ -3062,7 +3068,7 @@ public partial class testMainClass
         }
         try
         {
-            await promiseAll(promises);
+            await Task.WhenAll(promises);
         } catch(Exception e)
         {
             if (isEqual(type, "request"))
@@ -3119,8 +3125,8 @@ public partial class testMainClass
         //  -----------------------------------------------------------------------------
         //  --- Init of brokerId tests functions-----------------------------------------
         //  -----------------------------------------------------------------------------
-        List<object> promises = new List<object> {this.testBinance(), this.testOkx(), this.testCryptocom(), this.testBybit(), this.testKucoin(), this.testKucoinfutures(), this.testBitget(), this.testMexc(), this.testHtx(), this.testWoo(), this.testBingx(), this.testPhemex(), this.testBlofin(), this.testHyperliquid(), this.testCoinbaseinternational(), this.testCoinbaseAdvanced(), this.testWoofiPro(), this.testXT(), this.testParadex(), this.testHashkey(), this.testCryptomus(), this.testDerive(), this.testModeTrade(), this.testBackpack(), this.testToobit(), this.testWeex(), this.testFoxbit(), this.testBithumb(), this.testExtended(), this.testBit2me()};
-        await promiseAll(promises);
+        List<Task> promises = new List<Task> {this.testBinance(), this.testOkx(), this.testCryptocom(), this.testBybit(), this.testKucoin(), this.testKucoinfutures(), this.testBitget(), this.testMexc(), this.testHtx(), this.testWoo(), this.testBingx(), this.testPhemex(), this.testBlofin(), this.testHyperliquid(), this.testCoinbaseinternational(), this.testCoinbaseAdvanced(), this.testWoofiPro(), this.testXT(), this.testParadex(), this.testHashkey(), this.testCryptomus(), this.testDerive(), this.testModeTrade(), this.testBackpack(), this.testToobit(), this.testWeex(), this.testFoxbit(), this.testBithumb(), this.testExtended(), this.testBit2me()};
+        await Task.WhenAll(promises);
         string successMessage = (("[" + (this.lang)) + "][TEST_SUCCESS] brokerId tests passed.");
         dump(("[INFO]" + successMessage));
         exitScript(0);
@@ -3296,7 +3302,7 @@ public partial class testMainClass
         object batchOrders = exchange.safeList(createOrdersRequest, "batchOrders", new List<object>() {});
         for (int i = 0; i < getArrayLength(batchOrders); i++)
         {
-            object current = getValue(batchOrders, i);
+            object current = exchange.safeDict(batchOrders, i, new Dictionary<string, object>() {});
             object currentClientOrderId = getValue(current, "newClientOrderId");
             assert((((string)currentClientOrderId).StartsWith(((string)swapId)) == true), ((("binance createOrders - clientOrderId: " + (currentClientOrderId)) + " does not start with swapId") + swapId));
         }
@@ -3858,10 +3864,11 @@ public partial class testMainClass
         {
             spotOrderRequest = jsonParse(exchange.last_request_body);
         }
-        object clientOrderId = getValue(getValue(spotOrderRequest, 0), "clOrdId"); // returns order inside array
+        object spotOrder = exchange.safeDict(spotOrderRequest, 0, new Dictionary<string, object>() {});
+        object clientOrderId = getValue(spotOrder, "clOrdId"); // returns order inside array
         string idString = ((object)id).ToString();
         assert((((string)clientOrderId).StartsWith(((string)idString)) == true), ((("okx - spot clientOrderId: " + (clientOrderId)) + " does not start with id: ") + idString));
-        object spotTag = getValue(getValue(spotOrderRequest, 0), "tag");
+        object spotTag = getValue(spotOrder, "tag");
         assert(isEqual(spotTag, id), ((("okx - id: " + id) + " different from spot tag: ") + (spotTag)));
         object swapOrderRequest = new Dictionary<string, object>() {};
         try
@@ -3871,9 +3878,10 @@ public partial class testMainClass
         {
             swapOrderRequest = jsonParse(exchange.last_request_body);
         }
-        object clientOrderIdSwap = getValue(getValue(swapOrderRequest, 0), "clOrdId");
+        object swapOrder = exchange.safeDict(swapOrderRequest, 0, new Dictionary<string, object>() {});
+        object clientOrderIdSwap = getValue(swapOrder, "clOrdId");
         assert((((string)clientOrderIdSwap).StartsWith(((string)idString)) == true), ((("okx - swap clientOrderId: " + (clientOrderIdSwap)) + " does not start with id: ") + idString));
-        object swapTag = getValue(getValue(swapOrderRequest, 0), "tag");
+        object swapTag = getValue(swapOrder, "tag");
         assert(isEqual(swapTag, id), ((("okx - id: " + id) + " different from swap tag: ") + (swapTag)));
         if (!isTrue(isSync()))
         {
@@ -3895,7 +3903,8 @@ public partial class testMainClass
         {
             request = jsonParse(exchange.last_request_body);
         }
-        object brokerId = getValue(getValue(request, "params"), "broker_id");
+        object requestParams = exchange.safeDict(request, "params", new Dictionary<string, object>() {});
+        object brokerId = getValue(requestParams, "broker_id");
         assert(isEqual(brokerId, id), ((("cryptocom - id: " + id) + " different from  broker_id: ") + (brokerId)));
         if (!isTrue(isSync()))
         {
@@ -4049,12 +4058,15 @@ public partial class testMainClass
         Exchange exchange = ((Exchange)this.initOfflineExchange("kucoin"));
         ((IDictionary<string,object>)exchange.options)["uta"] = false; // prevents fetching account mode inside createOrder
         object reqHeaders = new Dictionary<string, object>() {};
-        object spotId = getValue(getValue(getValue(exchange.options, "partner"), "spot"), "id");
-        object spotKey = getValue(getValue(getValue(exchange.options, "partner"), "spot"), "key");
+        object partner = exchange.safeDict(exchange.options, "partner", new Dictionary<string, object>() {});
+        object partnerSpot = exchange.safeDict(partner, "spot", new Dictionary<string, object>() {});
+        object partnerFuture = exchange.safeDict(partner, "future", new Dictionary<string, object>() {});
+        object spotId = getValue(partnerSpot, "id");
+        object spotKey = getValue(partnerSpot, "key");
         assert(isEqual(spotId, "ccxt"), (("kucoin - id: " + (spotId)) + " not in options"));
         assert(isEqual(spotKey, "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), (("kucoin - key: " + (spotKey)) + " not in options."));
-        object futureId = getValue(getValue(getValue(exchange.options, "partner"), "future"), "id");
-        object futureKey = getValue(getValue(getValue(exchange.options, "partner"), "future"), "key");
+        object futureId = getValue(partnerFuture, "id");
+        object futureKey = getValue(partnerFuture, "key");
         assert(isEqual(futureId, "ccxtfutures"), (("kucoin - id: " + (futureId)) + " not in options."));
         assert(isEqual(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (("kucoin - key: " + (futureKey)) + " not in options."));
         try
@@ -4108,8 +4120,10 @@ public partial class testMainClass
         Exchange exchange = ((Exchange)this.initOfflineExchange("kucoinfutures"));
         object reqHeaders = new Dictionary<string, object>() {};
         string id = "ccxtfutures";
-        object futureId = getValue(getValue(getValue(exchange.options, "partner"), "future"), "id");
-        object futureKey = getValue(getValue(getValue(exchange.options, "partner"), "future"), "key");
+        object partner = exchange.safeDict(exchange.options, "partner", new Dictionary<string, object>() {});
+        object partnerFuture = exchange.safeDict(partner, "future", new Dictionary<string, object>() {});
+        object futureId = getValue(partnerFuture, "id");
+        object futureKey = getValue(partnerFuture, "key");
         assert(isEqual(futureId, id), (("kucoinfutures - id: " + (futureId)) + " not in options."));
         assert(isEqual(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (("kucoinfutures - key: " + (futureKey)) + " not in options."));
         try
@@ -4339,7 +4353,9 @@ public partial class testMainClass
         {
             request = jsonParse(exchange.last_request_body);
         }
-        string brokerId = ((object)(getValue(getValue(getValue(request, "action"), "builder"), "b"))).ToString();
+        object action = exchange.safeDict(request, "action", new Dictionary<string, object>() {});
+        object builder = exchange.safeDict(action, "builder", new Dictionary<string, object>() {});
+        string brokerId = ((object)(getValue(builder, "b"))).ToString();
         assert((brokerId == id), ((("hyperliquid - brokerId: " + brokerId) + " does not start with id: ") + id));
         if (!isTrue(isSync()))
         {

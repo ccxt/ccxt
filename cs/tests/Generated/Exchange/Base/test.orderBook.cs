@@ -30,11 +30,11 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertSymbol(exchange, skippedProperties, method, orderbook, "symbol", symbol);
         object logText = testSharedMethods.logTemplate(exchange, method, orderbook);
         // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-        object bids = getValue(orderbook, "bids");
-        int bidsLength = getArrayLength(bids);
+        List<object> bids = exchange.safeList(orderbook, "bids", new List<object>() {});
+        int bidsLength = (bids?.Count ?? 0);
         for (int i = 0; i < bidsLength; i++)
         {
-            string? currentBidString = exchange.safeString(getValue(bids, i), 0);
+            string? currentBidString = exchange.safeString((bids != null && i < bids.Count ? bids[i] : null), 0);
             if (!(inOp(skippedProperties, "compareToNextItem")))
             {
                 Int64 nextI = (i + 1L);
@@ -47,15 +47,15 @@ public partial class testMainClass : BaseTest
             if (!(inOp(skippedProperties, "compareToZero")))
             {
                 // compare price & volume to zero
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, getValue(bids, i), 0, "0");
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, getValue(bids, i), 1, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i < bids.Count ? bids[i] : null), 0, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (bids != null && i < bids.Count ? bids[i] : null), 1, "0");
             }
         }
-        object asks = getValue(orderbook, "asks");
-        int asksLength = getArrayLength(asks);
+        List<object> asks = exchange.safeList(orderbook, "asks", new List<object>() {});
+        int asksLength = (asks?.Count ?? 0);
         for (int i = 0; i < asksLength; i++)
         {
-            string? currentAskString = exchange.safeString(getValue(asks, i), 0);
+            string? currentAskString = exchange.safeString((asks != null && i < asks.Count ? asks[i] : null), 0);
             if (!(inOp(skippedProperties, "compareToNextItem")))
             {
                 Int64 nextI = (i + 1L);
@@ -68,16 +68,16 @@ public partial class testMainClass : BaseTest
             if (!(inOp(skippedProperties, "compareToZero")))
             {
                 // compare price & volume to zero
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, getValue(asks, i), 0, "0");
-                testSharedMethods.assertGreater(exchange, skippedProperties, method, getValue(asks, i), 1, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i < asks.Count ? asks[i] : null), 0, "0");
+                testSharedMethods.assertGreater(exchange, skippedProperties, method, (asks != null && i < asks.Count ? asks[i] : null), 1, "0");
             }
         }
         if (!(inOp(skippedProperties, "spread")))
         {
             if ((bidsLength > 0) && (asksLength > 0))
             {
-                string? firstBid = exchange.safeString(getValue(bids, 0), 0);
-                string? firstAsk = exchange.safeString(getValue(asks, 0), 0);
+                string? firstBid = exchange.safeString((bids != null && 0 < bids.Count ? bids[0] : null), 0);
+                string? firstAsk = exchange.safeString((asks != null && 0 < asks.Count ? asks[0] : null), 0);
                 // check bid-ask spread
                 assert(Precise.stringLt(firstBid, firstAsk), ((((("bids[0][0] (" + firstBid) + ") should be < than asks[0][0] (") + firstAsk) + ")") + (logText)));
             }

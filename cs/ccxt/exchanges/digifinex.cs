@@ -4031,7 +4031,7 @@ public partial class digifinex : Exchange
         //     }
         //
         List<object> result = this.safeList(response, "list", new List<object>() {});
-        return ccxt.BaseExchange.ToCrossBorrowRates(this.parseBorrowRates(result, "currency"));
+        return new ccxt.CrossBorrowRates(this.parseBorrowRates(result, "currency"));
     }
 
     public override Dictionary<string, object> parseBorrowRate(object info, Dictionary<string, object> currency = null)

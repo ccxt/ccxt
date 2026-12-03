@@ -1774,20 +1774,20 @@ public partial class coinbase : Exchange
         //    }
         //
         List<object> promises = new List<object>(await Task.WhenAll(spotUnresolvedPromises));
-        List<object> unresolvedContractPromises = new List<object>() {};
+        List<Task<Dictionary<string, object>>> unresolvedContractPromises = new List<Task<Dictionary<string, object>>>() {};
         try
         {
-            unresolvedContractPromises = new List<object> {this.v3PublicGetBrokerageMarketProducts(this.extend(paramsUsePrivate, new Dictionary<string, object>() {
+            unresolvedContractPromises = new List<Task<Dictionary<string, object>>> {this.v3PublicGetBrokerageMarketProducts(this.extend(paramsUsePrivate, new Dictionary<string, object>() {
     { "product_type", "FUTURE" },
 }))};
         } catch(Exception e)
         {
-            unresolvedContractPromises = new List<object>() {}; // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
+            unresolvedContractPromises = new List<Task<Dictionary<string, object>>>() {}; // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
         }
         List<object> contractPromises = null;
         try
         {
-            contractPromises = await promiseAll(unresolvedContractPromises); // some users don't have access to contracts
+            contractPromises = new List<object>(await Task.WhenAll(unresolvedContractPromises)); // some users don't have access to contracts
         } catch(Exception e)
         {
             contractPromises = new List<object>() {};

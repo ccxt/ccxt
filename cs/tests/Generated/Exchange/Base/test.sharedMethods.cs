@@ -52,9 +52,9 @@ public partial class testMainClass : BaseTest
             // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
             // returns false for an empty {} format marker — accept a dict entry against an empty-array format
             bool formatIsEmptyArray = false;
-            if ((((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && formatKeyVal is System.Collections.IList hxLen2307))
+            if ((((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && formatKeyVal is System.Collections.IList hxLen2301))
             {
-                int formatLen = hxLen2307.Count;
+                int formatLen = hxLen2301.Count;
                 formatIsEmptyArray = ((formatLen == 0));
             }
             bool same_object = isTrue(exchange.isDictionary(entryKeyVal)) && (isTrue(exchange.isDictionary(formatKeyVal)) || formatIsEmptyArray);
@@ -72,13 +72,13 @@ public partial class testMainClass : BaseTest
             {
                 emptyAllowedFor = concat(emptyAllowedFor, allowEmptySkips);
             }
-            if ((((format is IList<object>) || (format is not null && format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && format is System.Collections.IList hxLen3353))
+            if ((((format is IList<object>) || (format is not null && format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && format is System.Collections.IList hxLen3347))
             {
                 assert(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("entry is not an array" + (logText)));
                 int realLength = getArrayLength(entry);
-                int expectedLength = hxLen3353.Count;
+                int expectedLength = hxLen3347.Count;
                 assert((realLength == expectedLength), (("entry length is not equal to expected length of " + ((object)expectedLength).ToString()) + (logText)));
-                for (int i = 0; i < hxLen3353.Count; i++)
+                for (int i = 0; i < hxLen3347.Count; i++)
                 {
                     bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || isTrue(exchange.inArray(i, emptyAllowedFor));
                     object value = getValue(entry, i);
@@ -98,7 +98,8 @@ public partial class testMainClass : BaseTest
             {
                 assert(exchange.isDictionary(entry), ("entry is not a dict" + (logText)));
                 Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
-                List<object> keys = new List<object>(((IDictionary<string,object>)format).Keys);
+                Dictionary<string, object> formatDict = exchange.extend(format, new Dictionary<string, object>() {});
+                List<object> keys = new List<object>(((IDictionary<string,object>)formatDict).Keys);
                 for (int i = 0; i < keys.Count; i++)
                 {
                     string? key = ((string)keys[i]);
@@ -108,7 +109,7 @@ public partial class testMainClass : BaseTest
                     }
                     assert(((key != null) && (entryDict?.ContainsKey(key) == true)), ((("\"" + (stringValue(key))) + "\" key is missing from structure") + (logText)));
                     bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || isTrue(exchange.inArray(key, emptyAllowedFor));
-                    object value = getValue(entry, key);
+                    object value = (entryDict != null && key != null && entryDict.ContainsKey(key) ? entryDict[key] : null);
                     // check when:
                     // - it's not inside "allowed empty values" list
                     // - it's not undefined
@@ -127,7 +128,7 @@ public partial class testMainClass : BaseTest
                         {
                             if (isTrue(exchange.isDictionary(value)) || ((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
                             {
-                                assertStructure(exchange, skippedProperties, method, value, getValue(format, key), emptyAllowedFor, deep);
+                                assertStructure(exchange, skippedProperties, method, value, (formatDict != null && key != null && formatDict.ContainsKey(key) ? formatDict[key] : null), emptyAllowedFor, deep);
                             }
                         }
                     }
@@ -152,9 +153,9 @@ public partial class testMainClass : BaseTest
             } else
             {
                 // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-                assert(!((getValue(entry, keyNameOrIndex) == null)), ((("timestamp index " + (stringValue(keyNameOrIndex))) + " is undefined") + (logText)));
+                assert(!(isEqual(exchange.safeValue(entry, keyNameOrIndex), null)), ((("timestamp index " + (stringValue(keyNameOrIndex))) + " is undefined") + (logText)));
             }
-            object ts = getValue(entry, keyNameOrIndex);
+            object ts = exchange.safeValue(entry, keyNameOrIndex);
             assert((ts != null) || isTrue(allowNull), ("timestamp is null" + (logText)));
             if ((ts != null))
             {
@@ -442,12 +443,14 @@ public partial class testMainClass : BaseTest
             {
                 if (isGreaterThan(i, 0))
                 {
-                    object currentTs = getValue(getValue(items, subtract(i, 1)), "timestamp");
-                    object nextTs = getValue(getValue(items, i), "timestamp");
+                    IDictionary<string, object> currentItem = exchange.safeDict(items, subtract(i, 1), new Dictionary<string, object>() {});
+                    IDictionary<string, object> nextItem = exchange.safeDict(items, i, new Dictionary<string, object>() {});
+                    Int64? currentTs = exchange.safeInteger(currentItem, "timestamp");
+                    Int64? nextTs = exchange.safeInteger(nextItem, "timestamp");
                     if ((currentTs != null) && (nextTs != null))
                     {
                         string ascendingOrDescending = isTrue(ascending) ? "ascending" : "descending";
-                        bool comparison = isTrue(ascending) ? (isLessThanOrEqual(currentTs, nextTs)) : (isGreaterThanOrEqual(currentTs, nextTs));
+                        bool comparison = isTrue(ascending) ? (currentTs.Value <= nextTs.Value) : (currentTs.Value >= nextTs.Value);
                         assert(comparison, add(add(add(add(add(add(add(add(add(add(add(add(exchange.id, " "), method), " "), stringValue(codeOrSymbol)), " must return a "), ascendingOrDescending), " sorted array of items by timestamp, but "), ((object)currentTs).ToString()), " is opposite with its next "), ((object)nextTs).ToString()), " "), exchange.json(items)));
                     }
                 }
@@ -557,9 +560,9 @@ public partial class testMainClass : BaseTest
                 string? singularFetchName = ((string)methods_singular[i]);
                 if ((!(getValue(exchange.has, singularFetchName) == null)) && (!(getValue(exchange.has, singularFetchName) is false)))
                 {
-                    object currentOrder = await ((Task<object>)callDynamically(exchange, singularFetchName, new object[] { originalId, symbol }));
+                    object currentOrder = await invokeExchangeDynamically(exchange, singularFetchName, originalId, symbol);
                     // if there is an id inside the order, it means the order was fetched successfully
-                    if (isEqual(getValue(currentOrder, "id"), originalId))
+                    if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
                     {
                         fetchedOrder = currentOrder;
                         break;
@@ -576,12 +579,15 @@ public partial class testMainClass : BaseTest
                     string? pluralFetchName = ((string)methods_plural[i]);
                     if ((!(getValue(exchange.has, pluralFetchName) == null)) && (!(getValue(exchange.has, pluralFetchName) is false)))
                     {
-                        object orders = await ((Task<object>)callDynamically(exchange, pluralFetchName, new object[] { symbol, sinceTime }));
+                        object ordersRaw = await invokeExchangeDynamically(exchange, pluralFetchName, symbol, sinceTime);
+                        object orders = exchange.safeList(new Dictionary<string, object>() {
+                            { "orders", ordersRaw },
+                        }, "orders", new List<object>() {});
                         bool found = false;
                         for (int j = 0; j < getArrayLength(orders); j++)
                         {
-                            object currentOrder = getValue(orders, j);
-                            if (isEqual(getValue(currentOrder, "id"), originalId))
+                            object currentOrder = exchange.safeValue(orders, j);
+                            if (isEqual(exchange.safeString(currentOrder, "id"), originalId))
                             {
                                 fetchedOrder = currentOrder;
                                 found = true;
@@ -605,10 +611,11 @@ public partial class testMainClass : BaseTest
             object filled = exchange.safeString(order, "filled");
             object amount = exchange.safeString(order, "amount");
             // shorthand variables
-            bool statusUndefined = ((getValue(order, "status") == null));
-            bool statusOpen = ((getValue(order, "status") is "open"));
-            bool statusClosed = ((getValue(order, "status") is "closed"));
-            bool statusClanceled = ((getValue(order, "status") is "canceled"));
+            object status = exchange.safeString(order, "status");
+            bool statusUndefined = ((status == null));
+            bool statusOpen = ((status is "open"));
+            bool statusClosed = ((status is "closed"));
+            bool statusClanceled = ((status is "canceled"));
             bool filledDefined = ((filled != null));
             bool amountDefined = ((amount != null));
             bool? condition = null;
@@ -729,9 +736,9 @@ public partial class testMainClass : BaseTest
             // there, so an empty array response is shape indeterminate and accepted, observed
             // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
             bool isEmptyArrayResponse = false;
-            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen34935))
+            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen35358))
             {
-                int responseLength = hxLen34935.Count;
+                int responseLength = hxLen35358.Count;
                 isEmptyArrayResponse = ((responseLength == 0));
             }
             string hintText = "";
@@ -815,7 +822,7 @@ public partial class testMainClass : BaseTest
             object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
             if (((string)eMessage).IndexOf("percentage should be above", StringComparison.Ordinal) >= 0 || ((string)eMessage).IndexOf("percentage should be below", StringComparison.Ordinal) >= 0)
             {
-                object symbol = getValue(ticker, "symbol");
+                string? symbol = exchange.safeString(ticker, "symbol");
                 if ((symbol != null))
                 {
                     // if it's not in markets, then maybe newly added symbol, so can can compromise there
@@ -825,7 +832,10 @@ public partial class testMainClass : BaseTest
                     }
                     if ((ohlcv != null))
                     {
-                        int ohlcvLength = getArrayLength(ohlcv);
+                        List<object> ohlcvList = exchange.safeList(new Dictionary<string, object>() {
+                            { "ohlcv", ohlcv },
+                        }, "ohlcv", new List<object>() {});
+                        int ohlcvLength = (ohlcvList?.Count ?? 0);
                         if (ohlcvLength <= 1)
                         {
                             // if only 1 day of listing, then allow it

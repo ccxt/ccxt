@@ -554,7 +554,7 @@ public partial class hyperliquid : Exchange
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> options = this.safeDict(this.options, "fetchMarkets", new Dictionary<string, object>() {});
         List<object> types = this.safeList(options, "types", new List<object>() {});
-        List<object> rawPromises = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> rawPromises = new List<Task<List<ccxt.MarketInterface>>>() {};
         for (int i = 0; i < types.Count; i++)
         {
             string? marketType = this.safeString(types, i);
@@ -569,7 +569,7 @@ public partial class hyperliquid : Exchange
                 rawPromises.Add(this.FetchHip3Markets(parameters));
             }
         }
-        List<object> promises = await promiseAll(rawPromises);
+        List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(rawPromises));
         List<object> result = new List<object>() {};
         for (int i = 0; i < (promises?.Count ?? 0); i++)
         {
@@ -6090,9 +6090,9 @@ public partial class hyperliquid : Exchange
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> ois = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters));
-        IDictionary<string, object> openInterest = this.safeDict(ois, symbolValue);
-        return ccxt.BaseExchange.ToOpenInterest(openInterest);
+        ccxt.OpenInterests ois = await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters);
+        ccxt.OpenInterest openInterest = (ois.openInterests != null && symbolValue != null && ois.openInterests.ContainsKey(symbolValue)) ? ois.openInterests[symbolValue] : default(ccxt.OpenInterest);
+        return openInterest;
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -6982,7 +6982,7 @@ public partial class hyperliquid : Exchange
             string? code = this.safeString(rate, "currency", "");
             rates[(string)code] = rate;
         }
-        return ccxt.BaseExchange.ToCrossBorrowRates(rates);
+        return new ccxt.CrossBorrowRates(rates);
     }
 
     /**

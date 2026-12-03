@@ -4972,7 +4972,8 @@ public partial class binance : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promisesRaw = new List<object>() {};
+        List<Task<Dictionary<string, object>>> promisesRaw = new List<Task<Dictionary<string, object>>>() {};
+        List<Task<List<object>>> marginPromises = new List<Task<List<object>>>() {};
         List<object> rawFetchMarkets = null;
         List<object> defaultTypes = new List<object>() {"spot", "linear", "inverse"};
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets");
@@ -5019,8 +5020,8 @@ public partial class binance : Exchange
                 promisesRaw.Add(this.publicGetExchangeInfo(parameters));
                 if ((fetchMargins == true) && this.checkRequiredCredentials(false) && (!isDemoEnv))
                 {
-                    promisesRaw.Add(this.sapiGetMarginAllPairs(parameters));
-                    promisesRaw.Add(this.sapiGetMarginIsolatedAllPairs(parameters));
+                    marginPromises.Add(this.sapiGetMarginAllPairs(parameters));
+                    marginPromises.Add(this.sapiGetMarginIsolatedAllPairs(parameters));
                 }
             } else if (marketType == "linear")
             {
@@ -5042,31 +5043,31 @@ public partial class binance : Exchange
                 throw new ExchangeError ((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type")) ;
             }
         }
-        List<object> results = await promiseAll(promisesRaw);
+        List<object> results = new List<object>(await Task.WhenAll(promisesRaw));
+        List<object> marginResults = new List<object>(await Task.WhenAll(marginPromises));
         List<object> markets = new List<object>() {};
         this.options["crossMarginPairsData"] = new List<object>() {};
         this.options["isolatedMarginPairsData"] = new List<object>() {};
         bool crossMarginStored = false;
         for (int i = 0; i < (results?.Count ?? 0); i++)
         {
-            object res = this.safeValue(results, i);
-            if ((fetchMargins == true) && ((res is IList<object>) || (res is not null && res.GetType().IsGenericType && res.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            IDictionary<string, object> res = this.safeDict(results, i, new Dictionary<string, object>() {});
+            List<object> resultMarkets = this.safeList2(res, "symbols", "optionSymbols", new List<object>() {});
+            markets = this.arrayConcat(markets, resultMarkets);
+        }
+        for (int i = 0; i < (marginResults?.Count ?? 0); i++)
+        {
+            List<object> res = this.safeList(marginResults, i, new List<object>() {});
+            Dictionary<string, object> resBySymbol = this.indexBy(res, "symbol");
+            List<object> keysList = new List<object>(resBySymbol.Keys);
+            // first one is the cross-margin promise
+            if (!crossMarginStored)
             {
-                Dictionary<string, object> resBySymbol = this.indexBy(res, "symbol");
-                List<object> keysList = new List<object>(resBySymbol.Keys);
-                // first one is the cross-margin promise
-                if (!crossMarginStored)
-                {
-                    this.options["crossMarginPairsData"] = keysList;
-                    crossMarginStored = true;
-                } else
-                {
-                    this.options["isolatedMarginPairsData"] = keysList;
-                }
+                this.options["crossMarginPairsData"] = keysList;
+                crossMarginStored = true;
             } else
             {
-                List<object> resultMarkets = this.safeList2(res, "symbols", "optionSymbols", new List<object>() {});
-                markets = this.arrayConcat(markets, resultMarkets);
+                this.options["isolatedMarginPairsData"] = keysList;
             }
         }
         //
@@ -16246,10 +16247,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752292))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752413))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752292.Count;
+            int arrayLength = hxLen752413.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);
@@ -16502,9 +16503,9 @@ public partial class binance : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", symbol },
         };
-        Dictionary<string, object> borrowRates = ccxt.BaseExchange.FromIsolatedBorrowRates(await this.FetchIsolatedBorrowRates(this.extend(request, parameters)));
-        IDictionary<string, object> rate = this.safeDict(borrowRates, symbol);
-        return ccxt.BaseExchange.ToIsolatedBorrowRate(rate);
+        ccxt.IsolatedBorrowRates borrowRates = await this.FetchIsolatedBorrowRates(this.extend(request, parameters));
+        ccxt.IsolatedBorrowRate? rate = (borrowRates.isolatedBorrowRates != null && symbol != null && borrowRates.isolatedBorrowRates.ContainsKey(symbol)) ? borrowRates.isolatedBorrowRates[symbol] : default(ccxt.IsolatedBorrowRate?);
+        return rate ?? new ccxt.IsolatedBorrowRate(new Dictionary<string, object>() {});
     }
 
     /**
@@ -17509,10 +17510,10 @@ public partial class binance : Exchange
         if ((rows != null))
         {
             liquidationsList = rows;
-        } else if ((response is IList<object> hxList804269))
+        } else if ((response is IList<object> hxList804390))
         {
             // linear and inverse return the bare array, margin wraps it in 'rows'
-            liquidationsList = hxList804269;
+            liquidationsList = hxList804390;
         }
         return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(liquidationsList, market, since, limit));
     }
@@ -17690,7 +17691,7 @@ public partial class binance : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToAllGreeks(this.parseAllGreeks(response, symbolsNormalized));
+        return this.parseAllGreeks(response, symbolsNormalized);
     }
 
     public override Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -17893,9 +17894,9 @@ public partial class binance : Exchange
             return ccxt.BaseExchange.ToMarginMode(this.parseMarginMode(this.safeDict(response, 0, new Dictionary<string, object>() {}), market));
         } else if ((subType == "inverse"))
         {
-            Dictionary<string, object> fetchMarginModesResponse = ccxt.BaseExchange.FromMarginModes(await this.FetchMarginModes(new List<object>() {symbol}, paramsSubType));
-            IDictionary<string, object> marginMode = this.safeDict(fetchMarginModesResponse, symbol);
-            return ccxt.BaseExchange.ToMarginMode(marginMode);
+            ccxt.MarginModes fetchMarginModesResponse = await this.FetchMarginModes(new List<object>() {symbol}, paramsSubType);
+            ccxt.MarginMode marginMode = (fetchMarginModesResponse.marginModes != null && symbol != null && fetchMarginModesResponse.marginModes.ContainsKey(symbol)) ? fetchMarginModesResponse.marginModes[symbol] : default(ccxt.MarginMode);
+            return marginMode;
         } else
         {
             throw new BadRequest ((this.id + " fetchMarginMode () supports linear and inverse subTypes only")) ;

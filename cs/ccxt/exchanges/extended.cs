@@ -2820,8 +2820,8 @@ public partial class extended : Exchange
         {
             return this.safeDict(this.options, "account", new Dictionary<string, object>() {});
         }
-        Dictionary<string, object> accountData = ccxt.BaseExchange.FromAccount(await this.FetchAccount(parameters));
-        this.options["account"] = this.safeDict(accountData, "info", new Dictionary<string, object>() {});
+        ccxt.Account accountData = await this.FetchAccount(parameters);
+        this.options["account"] = (accountData.info ?? new Dictionary<string, object>() {});
         return this.safeDict(this.options, "account", new Dictionary<string, object>() {});
     }
 

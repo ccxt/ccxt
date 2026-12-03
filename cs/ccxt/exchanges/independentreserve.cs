@@ -414,12 +414,13 @@ public partial class independentreserve : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Task<List<object>> baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
+        var baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
         //     ['Xbt', 'Eth', 'Usdt', ...]
-        Task<List<object>> quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
+        var quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
-        Task<Dictionary<string, object>> limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
-        List<object> responses = await promiseAll(new List<object>() {baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise});
+        var limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
+        await Task.WhenAll(baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise);
+        List<object> responses = new List<object> { baseCurrenciesPromise.Result, quoteCurrenciesPromise.Result, limitsPromise.Result };
         IDictionary<string, object> limits = this.safeDict(responses, 2);
         //
         //     {

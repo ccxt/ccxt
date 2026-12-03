@@ -419,7 +419,7 @@ public partial class zebpay : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> promisesUnresolved = new List<object>() {};
+        List<Task<List<ccxt.MarketInterface>>> promisesUnresolved = new List<Task<List<ccxt.MarketInterface>>>() {};
         IDictionary<string, object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets");
         List<object> defaultMarkets = new List<object>() {"spot", "swap"};
         List<object> types = this.safeList(fetchMarketsOptions, "types", defaultMarkets);
@@ -437,7 +437,7 @@ public partial class zebpay : Exchange
                 throw new ExchangeError ((((this.id + " fetchMarkets() this.options fetchMarkets \"") + type) + "\" is not a supported market type")) ;
             }
         }
-        List<object> promises = await promiseAll(promisesUnresolved);
+        List<List<ccxt.MarketInterface>> promises = new List<List<ccxt.MarketInterface>>(await Task.WhenAll(promisesUnresolved));
         List<object> spotMarkets = this.safeList(promises, 0, new List<object>() {});
         List<object> futureMarkets = this.safeList(promises, 1, new List<object>() {});
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat(spotMarkets, futureMarkets));

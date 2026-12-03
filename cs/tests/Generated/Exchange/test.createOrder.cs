@@ -35,8 +35,10 @@ public partial class testMainClass : BaseTest
         bool hasFetchBalance = (!(getValue(exchange.has, "fetchBalance") == null)) && (!(getValue(exchange.has, "fetchBalance") is false));
         assert(hasFetchBalance, ((object)(logPrefix == null ? null : logPrefix + " does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...")));
         object balance = await invokeExchangeDynamically(exchange, "fetchBalance");
-        object initialBaseBalance = getValue(getValue(balance, getValue(market, "base")), "free");
-        object initialQuoteBalance = getValue(getValue(balance, getValue(market, "quote")), "free");
+        object baseBalance = exchange.safeDict(balance, getValue(market, "base"), new Dictionary<string, object>() {});
+        object quoteBalance = exchange.safeDict(balance, getValue(market, "quote"), new Dictionary<string, object>() {});
+        object initialBaseBalance = getValue(baseBalance, "free");
+        object initialQuoteBalance = getValue(quoteBalance, "free");
         assert((initialQuoteBalance != null), ((object)(logPrefix == null ? null : logPrefix + " - testing account not have balance of" + (string)(object)(getValue(market, "quote")) + " in fetchBalance() which is required to test")));
         tcoDebug(exchange, symbol, ((((((((("fetched balance for " + (symbol)) + " : ") + ((object)initialBaseBalance).ToString()) + " ") + (getValue(market, "base"))) + "/") + (initialQuoteBalance)) + " ") + (getValue(market, "quote"))));
         object bestBidAsk = await testSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol);
@@ -133,7 +135,8 @@ public partial class testMainClass : BaseTest
             // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
             await tcoTryCancelOrder(exchange, symbol, entryorderFilled, skippedProperties);
             // now, as order is closed/canceled, we can reliably fetch the order information
-            object entryorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, getValue(entryorderFilled, "id"), skippedProperties);
+            object entryorderId = exchange.safeString(entryorderFilled, "id");
+            object entryorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, entryorderId, skippedProperties);
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, entryorderFilled, entryorderFetched, entrySide, entryAmount);
             //
             // ### close the traded position ###
@@ -147,7 +150,8 @@ public partial class testMainClass : BaseTest
             }
             object exitorderPriceArg = ((getValue(market, "spot") is true)) ? null : exitorderPrice;
             object exitorderFilled = await tcoCreateOrderSafe(exchange, symbol, "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties);
-            object exitorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, getValue(exitorderFilled, "id"), skippedProperties);
+            object exitorderId = exchange.safeString(exitorderFilled, "id");
+            object exitorderFetched = await testSharedMethods.fetchOrder(exchange, symbol, exitorderId, skippedProperties);
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
         } catch(Exception e)
         {
@@ -270,12 +274,13 @@ public partial class testMainClass : BaseTest
         }
         finalAmount = add(finalAmount, amountPrecision);
         finalAmount = multiply(finalAmount, 1.1); // add around 10% to ensure "cost" is enough
-        finalAmount = parseFloat(((string)exchange.decimalToPrecision(finalAmount, 2, getValue(getValue(market, "precision"), "amount"), exchange.precisionMode))); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+        finalAmount = parseFloat(((string)exchange.decimalToPrecision(finalAmount, 2, exchange.safeValue(getValue(market, "precision"), "amount"), exchange.precisionMode))); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
         return finalAmount;
     }
     async static public Task<object> tcoTryCancelOrder(BaseExchange exchange, object symbol, object order, object skippedProperties)
     {
-        object orderFetched = await testSharedMethods.fetchOrder(exchange, symbol, getValue(order, "id"), skippedProperties);
+        object orderId = exchange.safeString(order, "id");
+        object orderFetched = await testSharedMethods.fetchOrder(exchange, symbol, orderId, skippedProperties);
         if ((orderFetched == null))
         {
             return true;
@@ -287,7 +292,7 @@ public partial class testMainClass : BaseTest
             tcoDebug(exchange, symbol, "trying to cancel the remaining amount of partially filled order...");
             try
             {
-                await tcoCancelOrder(exchange, symbol, getValue(order, "id"));
+                await tcoCancelOrder(exchange, symbol, orderId);
             } catch(Exception e)
             {
                 // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception

@@ -1555,9 +1555,9 @@ public partial class mexc : Exchange
         }
         Task<List<ccxt.MarketInterface>> spotMarketPromise = this.FetchSpotMarkets(parameters);
         Task<List<ccxt.MarketInterface>> swapMarketPromise = this.FetchSwapMarkets(parameters);
-        var spotMarketswapMarketVariable = await promiseAll(new List<object>() {spotMarketPromise, swapMarketPromise});
-        var spotMarket = ((IList<object>) spotMarketswapMarketVariable)[0];
-        var swapMarket = ((IList<object>) spotMarketswapMarketVariable)[1];
+        List<ccxt.MarketInterface>[] spotMarketswapMarketVariable = await Task.WhenAll(new List<Task<List<ccxt.MarketInterface>>>() {spotMarketPromise, swapMarketPromise});
+        var spotMarket = spotMarketswapMarketVariable[0];
+        var swapMarket = spotMarketswapMarketVariable[1];
         return ccxt.BaseExchange.ToMarketInterfaceList(this.arrayConcat(spotMarket, swapMarket));
     }
 

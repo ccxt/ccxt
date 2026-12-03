@@ -2373,10 +2373,10 @@ public partial class predictfun : PredictionExchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "marketId", this.safeString(info, "marketId") },
         };
-        List<object> positions = ccxt.BaseExchange.FromPredictionPositionList(await this.FetchPositions(new List<object>() {outcome}, this.extend(request, parameters)));
+        List<ccxt.PredictionPosition> positions = await this.FetchPositions(new List<object>() {outcome}, this.extend(request, parameters));
         // holding none of an outcome is an ordinary read, so the empty slot is returned rather
         // than raised - the same shape polymarket and binance answer with
-        return ccxt.BaseExchange.ToPredictionPosition(this.safeDict(positions, 0));
+        return (positions != null && positions.Count > 0) ? positions[0] : default(ccxt.PredictionPosition);
     }
 
     /**

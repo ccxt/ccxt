@@ -1133,7 +1133,7 @@ public partial class myriad : PredictionExchange
             }
         }
         await this.loadOutcomes(orderOutcomes);
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < ordersLength; i++)
         {
             IDictionary<string, object> o = this.safeDict(orders, i);
@@ -1143,10 +1143,10 @@ public partial class myriad : PredictionExchange
             double? amount = this.safeNumber(o, "amount");
             double? price = this.safeNumber(o, "price");
             IDictionary<string, object> orderParams = this.safeDict(o, "params", new Dictionary<string, object>() {});
-            Dictionary<string, object> placed = ccxt.BaseExchange.FromPredictionOrder(await this.CreateOrderbookOrder(outcome,type,side, amount, price, this.extend(orderParams, parameters)));
+            ccxt.PredictionOrder placed = await this.CreateOrderbookOrder(outcome,type,side, amount, price, this.extend(orderParams, parameters));
             result.Add(placed);
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(result);
+        return result;
     }
 
     /**
@@ -1171,7 +1171,7 @@ public partial class myriad : PredictionExchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
-        ccxt.BaseExchange.FromPredictionOrder(await this.CancelOrder(id,outcome, parameters));
+        await this.CancelOrder(id,outcome, parameters);
         return await this.CreateOrderbookOrder(outcome,type,side, amount, price, parameters);
     }
 
@@ -3771,7 +3771,7 @@ public partial class myriad : PredictionExchange
     public async virtual Task seedOrderBook(string? outcome, string? sym, Int64? limit = null)
     {
         // the order book channel streams deltas only, so seed the live book from the REST snapshot
-        Dictionary<string, object> snapshot = ccxt.BaseExchange.FromPredictionOrderBook(await this.FetchOrderBook(outcome, limit));
+        ccxt.PredictionOrderBook snapshot = await this.FetchOrderBook(outcome, limit);
         ccxt.pro.OrderBook orderbook = this.orderBook(new Dictionary<string, object>() {});
         (orderbook as IOrderBook).reset(snapshot);
         ((IDictionary<string,object>)this.orderbooks)[(string)sym] = orderbook;
@@ -4283,16 +4283,16 @@ public partial class myriad : PredictionExchange
 
     public async virtual Task seedPositionBalances(string? trader)
     {
-        List<object> positions = ccxt.BaseExchange.FromPredictionPositionList(await this.FetchPositions(null, new Dictionary<string, object>() { { "address", trader }, }));
+        List<ccxt.PredictionPosition> positions = await this.FetchPositions(null, new Dictionary<string, object>() { { "address", trader }, });
         Dictionary<string, object> balances = new Dictionary<string, object>() {};
         int positionsLength = (positions?.Count ?? 0);
         for (int i = 0; i < positionsLength; i++)
         {
-            IDictionary<string, object> p = this.safeDict(positions, i);
-            string? id = this.safeString(p, "id");
+            ccxt.PredictionPosition p = positions[i];
+            string? id = p.id;
             if ((id != null))
             {
-                balances[(string)id] = this.numberToString(this.safeNumber(p, "contracts", 0));
+                balances[(string)id] = this.numberToString((p.contracts ?? 0));
             }
         }
         this.options["positionBalances"] = balances;

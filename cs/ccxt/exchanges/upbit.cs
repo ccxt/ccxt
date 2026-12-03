@@ -816,7 +816,7 @@ public partial class upbit : Exchange
                 { "nonce", null },
             };
         }
-        return ccxt.BaseExchange.ToOrderBooks(result);
+        return new ccxt.OrderBooks(result);
     }
 
     /**
@@ -833,9 +833,9 @@ public partial class upbit : Exchange
     public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> orderbooks = ccxt.BaseExchange.FromOrderBooks(await this.FetchOrderBooks(new List<object>() {symbol}, limit, parameters));
-        IDictionary<string, object> orderbook = this.safeDict(orderbooks, symbol);
-        return ccxt.BaseExchange.ToOrderBook(orderbook);
+        ccxt.OrderBooks orderbooks = await this.FetchOrderBooks(new List<object>() {symbol}, limit, parameters);
+        ccxt.OrderBook? orderbook = (orderbooks.orderbooks != null && symbol != null && orderbooks.orderbooks.ContainsKey(symbol)) ? orderbooks.orderbooks[symbol] : default(ccxt.OrderBook?);
+        return orderbook ?? new ccxt.OrderBook(new Dictionary<string, object>() {});
     }
 
     public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)

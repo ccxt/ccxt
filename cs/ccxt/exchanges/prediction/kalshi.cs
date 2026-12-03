@@ -542,7 +542,9 @@ public partial class kalshi : PredictionExchange
             {
                 try
                 {
-                    ccxt.BaseExchange.FromPredictionEventList(await this.FetchEvents(new Dictionary<string, object>() { { "series_ticker", seriesTicker }, }));
+                    await this.FetchEvents(new Dictionary<string, object>() {
+                        { "series_ticker", seriesTicker },
+                    });
                 } catch(Exception e)
                 {
                     // an unknown series is a plain miss — the free-text fallback below still runs;
@@ -2473,7 +2475,7 @@ public partial class kalshi : PredictionExchange
             throw new ArgumentsRequired ((this.id + " editOrder() requires an amount")) ;
         }
         await this.loadOutcome(outcome);
-        ccxt.BaseExchange.FromPredictionOrder(await this.CancelOrder(id,outcome));
+        await this.CancelOrder(id,outcome);
         return await this.CreateOrder(outcome,type,side, (amount ?? 0d), price, parameters);
     }
 

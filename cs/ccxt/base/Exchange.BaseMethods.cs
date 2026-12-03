@@ -1163,9 +1163,9 @@ public partial class BaseExchange
         parameters ??= new Dictionary<string, object>();
         if (!((this.has.ContainsKey("fetchMarginModes") ? this.has["fetchMarginModes"] : null) == null) && (((this.has.ContainsKey("fetchMarginModes") ? this.has["fetchMarginModes"] : null) as bool?) != false))
         {
-            Dictionary<string, object> marginModes = ccxt.BaseExchange.FromMarginModes(await this.FetchMarginModes(new List<object>() {symbol}, parameters));
-            IDictionary<string, object> marginMode = this.safeDict(marginModes, symbol);
-            return ccxt.BaseExchange.ToMarginMode(marginMode);
+            ccxt.MarginModes marginModes = await this.FetchMarginModes(new List<object>() {symbol}, parameters);
+            ccxt.MarginMode marginMode = (marginModes.marginModes != null && symbol != null && marginModes.marginModes.ContainsKey(symbol)) ? marginModes.marginModes[symbol] : default(ccxt.MarginMode);
+            return marginMode;
         } else
         {
             throw new NotSupported ((this.id + " fetchMarginMode() is not supported yet")) ;
@@ -1409,9 +1409,9 @@ public partial class BaseExchange
         parameters ??= new Dictionary<string, object>();
         if (!((this.has.ContainsKey("fetchLeverages") ? this.has["fetchLeverages"] : null) == null) && (((this.has.ContainsKey("fetchLeverages") ? this.has["fetchLeverages"] : null) as bool?) != false))
         {
-            Dictionary<string, object> leverages = ccxt.BaseExchange.FromLeverages(await this.FetchLeverages(new List<object>() {symbol}, parameters));
-            IDictionary<string, object> leverage = this.safeDict(leverages, symbol);
-            return ccxt.BaseExchange.ToLeverage(leverage);
+            ccxt.Leverages leverages = await this.FetchLeverages(new List<object>() {symbol}, parameters);
+            ccxt.Leverage? leverage = (leverages.leverages != null && symbol != null && leverages.leverages.ContainsKey(symbol)) ? leverages.leverages[symbol] : default(ccxt.Leverage?);
+            return leverage ?? new ccxt.Leverage(new Dictionary<string, object>() {});
         } else
         {
             throw new NotSupported ((this.id + " fetchLeverage() is not supported yet")) ;
@@ -3880,7 +3880,7 @@ public partial class BaseExchange
         }));
     }
 
-    public virtual object parseOrderBookL3(object orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
+    public virtual ccxt.OrderBookL3 parseOrderBookL3(object orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
     {
         bidsKey ??= "bids";
         asksKey ??= "asks";
@@ -3889,14 +3889,14 @@ public partial class BaseExchange
         countOrIdKey ??= 2;
         List<object> bids = ((List<object>)this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, bidsKey, new List<object>() {}), priceKey, amountKey, countOrIdKey));
         List<object> asks = ((List<object>)this.parseOrderBookBidsAsksL3(this.safeValue(orderbook, asksKey, new List<object>() {}), priceKey, amountKey, countOrIdKey));
-        return ((object)new Dictionary<string, object>() {
+        return new ccxt.OrderBookL3(((object)new Dictionary<string, object>() {
             { "symbol", symbol },
             { "bids", this.sortBy(bids, 0, true) },
             { "asks", this.sortBy(asks, 0) },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
             { "nonce", null },
-        });
+        }));
     }
 
     public virtual IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, Int64? since = null, Int64? limit = null, bool? tail = null)
@@ -5203,8 +5203,8 @@ public partial class BaseExchange
     public async virtual Task<ccxt.Balance> FetchPartialBalance(object part, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> balance = ccxt.BaseExchange.FromBalances(await this.FetchBalance(parameters));
-        return ccxt.BaseExchange.ToBalance((balance != null && part != null && balance.ContainsKey((string)part) ? balance[(string)part] : null));
+        ccxt.Balances balance = await this.FetchBalance(parameters);
+        return (balance.balances != null && part is string partKey && balance.balances.ContainsKey(partKey)) ? balance.balances[partKey] : new ccxt.Balance(new Dictionary<string, object>() {});
     }
 
     public async virtual Task<ccxt.Balance> FetchFreeBalance(IDictionary<string, object> parameters = null)
@@ -5260,8 +5260,8 @@ public partial class BaseExchange
         {
             throw new NotSupported ((this.id + " fetchDepositWithdrawFee() is not supported yet")) ;
         }
-        Dictionary<string, object> fees = ccxt.BaseExchange.FromDepositWithdrawFees(await this.FetchDepositWithdrawFees(new List<object>() {code}, parameters));
-        return ccxt.BaseExchange.ToDepositWithdrawFee(this.safeDict(fees, code));
+        ccxt.DepositWithdrawFees fees = await this.FetchDepositWithdrawFees(new List<object>() {code}, parameters);
+        return (fees.depositWithdrawFees != null && code != null && fees.depositWithdrawFees.ContainsKey(code)) ? fees.depositWithdrawFees[code] : new ccxt.DepositWithdrawFee(new Dictionary<string, object>() {});
     }
 
     public virtual string getSupportedMapping(object key, Dictionary<string, object> mapping = null)
@@ -5289,13 +5289,13 @@ public partial class BaseExchange
         {
             throw new NotSupported ((this.id + " fetchCrossBorrowRate() is not supported yet")) ;
         }
-        Dictionary<string, object> borrowRates = ccxt.BaseExchange.FromCrossBorrowRates(await this.FetchCrossBorrowRates(parameters));
-        IDictionary<string, object> rate = this.safeDict(borrowRates, code);
+        ccxt.CrossBorrowRates borrowRates = await this.FetchCrossBorrowRates(parameters);
+        ccxt.CrossBorrowRate? rate = (borrowRates.crossBorrowRates != null && code != null && borrowRates.crossBorrowRates.ContainsKey(code)) ? borrowRates.crossBorrowRates[code] : default(ccxt.CrossBorrowRate?);
         if ((rate == null))
         {
             throw new ExchangeError (((this.id + " fetchCrossBorrowRate() could not find the borrow rate for currency code ") + code)) ;
         }
-        return ccxt.BaseExchange.ToCrossBorrowRate(rate);
+        return rate ?? new ccxt.CrossBorrowRate(new Dictionary<string, object>() {});
     }
 
     public async virtual Task<ccxt.IsolatedBorrowRate> FetchIsolatedBorrowRate(string symbol, IDictionary<string, object> parameters = null)
@@ -5306,13 +5306,13 @@ public partial class BaseExchange
         {
             throw new NotSupported ((this.id + " fetchIsolatedBorrowRate() is not supported yet")) ;
         }
-        Dictionary<string, object> borrowRates = ccxt.BaseExchange.FromIsolatedBorrowRates(await this.FetchIsolatedBorrowRates(parameters));
-        IDictionary<string, object> rate = this.safeDict(borrowRates, symbol);
+        ccxt.IsolatedBorrowRates borrowRates = await this.FetchIsolatedBorrowRates(parameters);
+        ccxt.IsolatedBorrowRate? rate = (borrowRates.isolatedBorrowRates != null && symbol != null && borrowRates.isolatedBorrowRates.ContainsKey(symbol)) ? borrowRates.isolatedBorrowRates[symbol] : default(ccxt.IsolatedBorrowRate?);
         if ((rate == null))
         {
             throw new ExchangeError (((this.id + " fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ") + symbol)) ;
         }
-        return ccxt.BaseExchange.ToIsolatedBorrowRate(rate);
+        return rate ?? new ccxt.IsolatedBorrowRate(new Dictionary<string, object>() {});
     }
 
     /* eslint-disable no-unused-vars */
@@ -5667,14 +5667,14 @@ public partial class BaseExchange
             await this.loadMarkets();
             Dictionary<string, object> market = this.market(symbol);
             string? symbolResolved = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-            List<object> ranks = ccxt.BaseExchange.FromADLList(await this.FetchPositionsADLRank(new List<object>() {symbolResolved}, parameters));
-            IDictionary<string, object> rank = this.safeDict(ranks, 0);
+            List<ccxt.ADL> ranks = await this.FetchPositionsADLRank(new List<object>() {symbolResolved}, parameters);
+            ccxt.ADL? rank = (ranks != null && 0 >= 0 && 0 < ranks.Count) ? ranks[0] : default(ccxt.ADL?);
             if ((rank == null))
             {
                 throw new NullResponse (((this.id + " fetchPositionsADLRank() could not find a rank for ") + symbolResolved)) ;
             } else
             {
-                return ccxt.BaseExchange.ToADL(rank);
+                return rank ?? new ccxt.ADL(new Dictionary<string, object>() {});
             }
         } else
         {
@@ -5889,13 +5889,13 @@ public partial class BaseExchange
         parameters ??= new Dictionary<string, object>();
         if (!((this.has.ContainsKey("fetchDepositAddresses") ? this.has["fetchDepositAddresses"] : null) == null) && (((this.has.ContainsKey("fetchDepositAddresses") ? this.has["fetchDepositAddresses"] : null) as bool?) != false))
         {
-            List<object> depositAddressesList = ccxt.BaseExchange.FromDepositAddressList(await this.FetchDepositAddresses(new List<object>() {code}, parameters));
-            Dictionary<string, object> depositAddresses = this.indexBy(depositAddressesList, "currency");
-            if ((this.safeDict(depositAddresses, code) == null))
+            List<ccxt.DepositAddress> depositAddressesList = await this.FetchDepositAddresses(new List<object>() {code}, parameters);
+            Dictionary<string, ccxt.DepositAddress> depositAddresses = this.indexBy(depositAddressesList, "currency");
+            if ((((depositAddresses != null && code != null && depositAddresses.ContainsKey(code)) ? depositAddresses[code] : default(ccxt.DepositAddress?)) == null))
             {
                 throw new InvalidAddress ((((this.id + " fetchDepositAddress() could not find a deposit address for ") + code) + ", make sure you have created a corresponding deposit address in your wallet on the exchange website")) ;
             }
-            return ccxt.BaseExchange.ToDepositAddress(this.safeDict(depositAddresses, code));
+            return (depositAddresses != null && code != null && depositAddresses.ContainsKey(code)) ? depositAddresses[code] : new ccxt.DepositAddress(new Dictionary<string, object>() {});
         } else if (!((this.has.ContainsKey("fetchDepositAddressesByNetwork") ? this.has["fetchDepositAddressesByNetwork"] : null) == null) && (((this.has.ContainsKey("fetchDepositAddressesByNetwork") ? this.has["fetchDepositAddressesByNetwork"] : null) as bool?) != false))
         {
             string? network = this.safeString(parameters, "network");
@@ -6294,9 +6294,9 @@ public partial class BaseExchange
             {
                 throw new BadSymbol ((this.id + " fetchMarketLeverageTiers() supports contract markets only")) ;
             }
-            Dictionary<string, object> tiers = ccxt.BaseExchange.FromLeverageTiers(await this.FetchLeverageTiers(new List<object>() {symbol}));
-            List<object> marketTiers = this.safeList(tiers, symbol);
-            return ccxt.BaseExchange.ToLeverageTierList(marketTiers);
+            ccxt.LeverageTiers tiers = await this.FetchLeverageTiers(new List<object>() {symbol});
+            List<ccxt.LeverageTier> marketTiers = (tiers.tiers != null && symbol != null && tiers.tiers.ContainsKey(symbol)) ? tiers.tiers[symbol] : null;
+            return marketTiers;
         } else
         {
             throw new NotSupported ((this.id + " fetchMarketLeverageTiers() is not supported yet")) ;
@@ -7837,7 +7837,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseGreeks () is not supported yet")) ;
     }
 
-    public virtual object parseAllGreeks(IList<object> greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual ccxt.AllGreeks parseAllGreeks(IList<object> greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         //
         // the value of greeks is either a dict or a list
@@ -7845,12 +7845,12 @@ public partial class BaseExchange
         parameters ??= new Dictionary<string, object>();
         if (((greeks is IList<object>) || (greeks is not null && greeks.GetType().IsGenericType && greeks.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
-            return this.parseAllGreeksList(greeks, symbols, parameters);
+            return new ccxt.AllGreeks(this.parseAllGreeksList(greeks, symbols, parameters));
         }
-        return this.parseAllGreeksDict(greeks, symbols, parameters);
+        return new ccxt.AllGreeks(this.parseAllGreeksDict(greeks, symbols, parameters));
     }
 
-    public virtual object parseAllGreeksList(IList<object> greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> parseAllGreeksList(IList<object> greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> results = new List<object>() {};
@@ -7862,7 +7862,7 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(results, "symbol", this.marketSymbols(symbols), false), "symbol");
     }
 
-    public virtual object parseAllGreeksDict(object greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> parseAllGreeksDict(object greeks, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> results = new List<object>() {};
@@ -7882,7 +7882,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseOption () is not supported yet")) ;
     }
 
-    public virtual Dictionary<string, object> parseOptionChain(IList<object> response, string? currencyKey = null, string? symbolKey = null)
+    public virtual ccxt.OptionChain parseOptionChain(IList<object> response, string? currencyKey = null, string? symbolKey = null)
     {
         Dictionary<string, object> optionStructures = new Dictionary<string, object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
@@ -7894,7 +7894,7 @@ public partial class BaseExchange
             string? optionSymbol = this.safeString(market, "symbol", "");
             optionStructures[(string)optionSymbol] = this.parseOption(this.safeDict(response, i, new Dictionary<string, object>() {}), currency, market);
         }
-        return optionStructures;
+        return new ccxt.OptionChain(optionStructures);
     }
 
     public virtual Dictionary<string, object> parseMarginModes(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null)

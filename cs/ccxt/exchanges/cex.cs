@@ -364,23 +364,9 @@ public partial class cex : Exchange
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
-        promises.Add(this.publicPostGetCurrenciesInfo(parameters));
-        //
-        //    {
-        //        "ok": "ok",
-        //        "data": [
-        //            {
-        //                "currency": "ZAP",
-        //                "fiat": false,
-        //                "precision": "8",
-        //                "walletPrecision": "6",
-        //                "walletDeposit": true,
-        //                "walletWithdrawal": true
-        //            },
-        //            ...
-        //
-        promises.Add(this.publicPostGetProcessingInfo(parameters));
+
+
+
         //
         //    {
         //        "ok": "ok",
@@ -402,7 +388,10 @@ public partial class cex : Exchange
         //            },
         //            ...
         //
-        List<object> responses = new List<object>(await Task.WhenAll(promises));
+        var hxauTask15186_0 = this.publicPostGetCurrenciesInfo(parameters);
+        var hxauTask15186_1 = this.publicPostGetProcessingInfo(parameters);
+        await Task.WhenAll(hxauTask15186_0, hxauTask15186_1);
+        List<object> responses = new List<object> { hxauTask15186_0.Result, hxauTask15186_1.Result };
         List<object> dataCurrencies = this.safeList((responses != null && 0 < responses.Count ? responses[0] : null), "data", new List<object>() {});
         IDictionary<string, object> dataNetworks = this.safeDict((responses != null && 1 < responses.Count ? responses[1] : null), "data", new Dictionary<string, object>() {});
         Dictionary<string, object> currenciesIndexed = this.indexBy(dataCurrencies, "currency");
@@ -1829,13 +1818,13 @@ public partial class cex : Exchange
     public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object transfer = null;
+        ccxt.TransferEntry transfer = default(ccxt.TransferEntry);
         if ((toAccount != "") && (fromAccount != ""))
         {
-            transfer = ccxt.BaseExchange.FromTransferEntry(await this.TransferBetweenSubAccounts(code, amount,fromAccount,toAccount, parameters));
+            transfer = await this.TransferBetweenSubAccounts(code, amount,fromAccount,toAccount, parameters);
         } else
         {
-            transfer = ccxt.BaseExchange.FromTransferEntry(await this.TransferBetweenMainAndSubAccount(code, amount,fromAccount,toAccount, parameters));
+            transfer = await this.TransferBetweenMainAndSubAccount(code, amount,fromAccount,toAccount, parameters);
         }
         bool fillResponseFromRequest = ((bool)this.handleOption("transfer", "fillResponseFromRequest", true));
         Dictionary<string, object> filled = new Dictionary<string, object>() {};
@@ -1844,7 +1833,7 @@ public partial class cex : Exchange
             filled["fromAccount"] = fromAccount;
             filled["toAccount"] = toAccount;
         }
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(transfer, filled));
+        return this.extend(transfer, filled);
     }
 
     public async virtual Task<ccxt.TransferEntry> TransferBetweenMainAndSubAccount(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
