@@ -86,15 +86,33 @@ public class Helpers {
      *     });
      * }</pre>
      */
-    public static Throwable unwrap(Throwable t) {
-        while (t instanceof CompletionException && t.getCause() != null) {
-            t = t.getCause();
+    private static boolean isBridgeCause(Throwable cause) {
+        for (int i = 0; cause != null && i < 8; i++) {
+            if (cause instanceof io.github.ccxt.errors.BaseError
+                    || cause instanceof CompletionException
+                    || cause instanceof java.util.concurrent.ExecutionException
+                    || cause instanceof java.lang.reflect.InvocationTargetException) {
+                return true;
+            }
+            if (cause.getClass() != RuntimeException.class) return false;
+            cause = cause.getCause();
         }
-        // peel transpile-bridge RuntimeException wrappers
-        while (t != null
-                && t.getClass() == RuntimeException.class
-                && t.getCause() instanceof io.github.ccxt.errors.BaseError) {
-            t = t.getCause();
+        return false;
+    }
+
+    public static Throwable unwrap(Throwable t) {
+        int depth = 0;
+        while (t != null && t.getCause() != null && depth < 16) {
+            Throwable cause = t.getCause();
+            if (t instanceof CompletionException
+                    || t instanceof java.util.concurrent.ExecutionException
+                    || t instanceof java.lang.reflect.InvocationTargetException
+                    || (t.getClass() == RuntimeException.class && isBridgeCause(cause))) {
+                t = cause;
+                depth++;
+                continue;
+            }
+            break;
         }
         return t;
     }
