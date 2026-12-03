@@ -3,28 +3,105 @@
     "skipKeys": [],
     "outputType": "urlencoded",
     "methods": {
+        "fetchCurrencies": [
+            {
+                "description": "default",
+                "method": "fetchCurrencies",
+                "url": "https://www.bitstamp.net/api/v2/markets/",
+                "input": [],
+                "output": null
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "default",
+                "method": "fetchMyTrades",
+                "url": "https://www.bitstamp.net/api/v2/user_transactions/linkusd/",
+                "input": [
+                    "LINK/USD"
+                ],
+                "output": "foo=bar"
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "+limit +since",
+                "method": "fetchFundingRateHistory",
+                "url": "https://www.bitstamp.net/api/v2/funding_rate_history/ethusd-perp/?since_timestamp=1770000000&limit=2",
+                "input": [
+                    "ETH/USD:USD",
+                    1770000000000,
+                    2],
+                "output": null
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "default",
+                "method": "fetchFundingRate",
+                "url": "https://www.bitstamp.net/api/v2/funding_rate/ethusd-perp/",
+                "input": [
+                    "ETH/USD:USD"
+                ],
+                "output": null
+            }
+        ],
         "fetchBalance": [
             {
-                "description": "Fetch spot Balance",
+                "description": "Fetch main balance",
                 "method": "fetchBalance",
-                "url": "https://www.bitstamp.net/api/v2/balance/",
-                "input": [
-                    {
-                        "type": "spot"
-                    }
-                ],
-                "output": "type=spot"
-            },
+                "url": "https://www.bitstamp.net/api/v2/account_balances/",
+                "input": [],
+                "output": "foo=bar"
+            }
+        ],
+        "fetchTradingFee": [
             {
-                "description": "Fetch swap Balance",
-                "method": "fetchBalance",
-                "url": "https://www.bitstamp.net/api/v2/balance/",
+                "description": "Fetch trading fee",
+                "method": "fetchTradingFee",
+                "url": "https://www.bitstamp.net/api/v2/fees/trading/",
                 "input": [
-                    {
-                        "type": "swap"
-                    }
+                    "BTC/USDT"
                 ],
-                "output": "type=swap"
+                "output": "market_symbol=btcusdt"
+            }
+        ],
+        "fetchTradingFees": [
+            {
+                "description": "Fetch trading fees",
+                "method": "fetchTradingFees",
+                "url": "https://www.bitstamp.net/api/v2/fees/trading/",
+                "input": [],
+                "output": "foo=bar"
+            }
+        ],
+        "fetchTransactionFees": [
+            {
+                "description": "Fetch transaction fees",
+                "method": "fetchTransactionFees",
+                "url": "https://www.bitstamp.net/api/v2/fees/withdrawal/",
+                "input": [],
+                "output": "foo=bar"
+            }
+        ],
+        "fetchDepositWithdrawFees": [
+            {
+                "description": "Fetch deposit withdraw fees",
+                "method": "fetchDepositWithdrawFees",
+                "url": "https://www.bitstamp.net/api/v2/fees/withdrawal/",
+                "input": [],
+                "output": "foo=bar"
+            }
+        ],
+        "fetchDepositWithdrawFee": [
+            {
+                "description": "Fetch deposit withdraw fee",
+                "method": "fetchDepositWithdrawFee",
+                "url": "https://www.bitstamp.net/api/v2/fees/withdrawal/",
+                "input": [
+                    "USDC"
+                ],
+                "output": "foo=bar"
             }
         ],
         "fetchLedger": [
@@ -139,9 +216,156 @@
                 "description": "cancel All Orders",
                 "method": "cancelAllOrders",
                 "url": "https://www.bitstamp.net/api/v2/cancel_all_orders/",
-                "input": [
-                ],
+                "input": [],
                 "output": "foo=bar"
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "spot fetchTrades",
+                "method": "fetchTrades",
+                "url": "https://www.bitstamp.net/api/v2/transactions/btcusdt/?time=hour",
+                "input": [
+                    "BTC/USDT"
+                ]
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "spot orderbook",
+                "method": "fetchOrderBook",
+                "url": "https://www.bitstamp.net/api/v2/order_book/btcusdt/",
+                "input": [
+                    "BTC/USDT"
+                ]
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "spot ticker",
+                "method": "fetchTicker",
+                "url": "https://www.bitstamp.net/api/v2/ticker/btcusdt/",
+                "input": [
+                    "BTC/USDT"
+                ]
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "spot tickers",
+                "method": "fetchTickers",
+                "url": "https://www.bitstamp.net/api/v2/ticker/",
+                "input": [
+                    [
+                        "BTC/USDT",
+                        "ETH/USDT"
+                    ]
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "spot ohlcv",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=60&limit=1000",
+                "input": [
+                    "BTC/USDT"
+                ]
+            },
+            {
+                "description": "fetchOHLCV with limit",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&limit=4",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  null,
+                  4
+                ]
+            },
+            {
+                "description": "fetchOHLCV with until",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&limit=1000&start=1732348799&end=1735948800",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  null,
+                  null,
+                  {
+                    "until": 1735948800000
+                  }
+                ]
+            },
+            {
+                "description": "fetchOHLCV with since, and until",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&start=1735862400&end=1735948800&limit=1000",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  1735862400000,
+                  null,
+                  {
+                    "until": 1735948800000
+                  }
+                ]
+            },
+            {
+                "description": "fetchOHLCV with limit and until",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&end=1735948800&start=1735934399&limit=4",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  null,
+                  4,
+                  {
+                    "until": 1735948800000
+                  }
+                ]
+            },
+            {
+                "description": "fetchOHLCV with since, limit and until",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&start=1735862400&end=1735876799&limit=4",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  1735862400000,
+                  4,
+                  {
+                    "until": 1735948800000
+                  }
+                ]
+            },
+            {
+                "description": "fetchOHLCV with since, limit and an earlier until",
+                "method": "fetchOHLCV",
+                "url": "https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=3600&start=1735862400&end=1735869600&limit=4",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  1735862400000,
+                  4,
+                  {
+                    "until": 1735869600000
+                  }
+                ]
+            }
+        ],
+        "transfer": [
+            {
+                "description": "transfer from main to subAccount or from subAccount to main",
+                "method": "transfer",
+                "url": "https://www.bitstamp.net/api/v2/transfer-from-main/",
+                "input": [
+                    "USDT",
+                    1,
+                    "main",
+                    "93482781"
+                ],
+                "output": "amount=1&currency=USDT&subAccount=93482781"
             }
         ]
     }

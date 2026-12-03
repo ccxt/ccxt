@@ -1,27 +1,38 @@
 ﻿namespace Example;
+
 using ccxt;
+
 using System;
 using System.Threading.Tasks;
+
 using dict = Dictionary<string, object>;
 using list = List<object>;
+
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 public static class Program
 {
 
     public static bool verbose = false;
+    public static bool noLoadMarkets = false;
 
     public class Options
     {
         public bool Verbose { get; set; }
         public bool Sandbox { get; set; }
+        public bool NoLoadMarkets { get; set; }
+        public bool Demo { get; set; }
     }
     public static string exchangesPath = System.AppDomain.CurrentDomain.BaseDirectory + "../../../../.." + "/exchanges.json"; // when using debugguer
 
     public static List<string> exchangesId;
+    // prediction-only ids (not present in the regular namespace) carry their own watch*
+    // methods, so the ccxt.pro prefix must not be applied to them
+    public static List<string> predictionOnlyIds = new List<string>();
     public static List<Exchange> exchanges = new List<Exchange>();
 
-    public static void InitOptions(Exchange instance, IEnumerable<string> args)
+    public static void InitOptions(BaseExchange instance, IEnumerable<string> args)
     {
         if (args.Contains("--verbose"))
         {
@@ -32,10 +43,62 @@ public static class Program
         {
             instance.setSandboxMode(true);
         }
+        if (args.Contains("--no-load-markets"))
+        {
+            noLoadMarkets = true;
+        }
+
+        if (args.Contains("--demo"))
+        {
+            instance.enableDemoTrading(true);
+        }
     }
 
-    public static void SetCredentials(Exchange instance)
+    // mirrors cli.ts loadSettingsAndCreateExchange: keys.json provides the defaults,
+    // keys.local.json overrides it (shallow, per top-level exchange entry), and the
+    // whole entry (credentials AND options etc.) goes into the exchange constructor
+    public static dict LoadSettings(string exchangeId)
     {
+        var allSettings = new dict();
+        var fileNames = new string[] { "keys.json", "keys.local.json" };
+        foreach (var fileName in fileNames)
+        {
+            // repo root (cwd of `npm run cli.cs`) first, then ../../ for runs from cs/cli
+            var candidatePaths = new string[] { fileName, "./../../" + fileName };
+            foreach (var candidatePath in candidatePaths)
+            {
+                if (!File.Exists(candidatePath))
+                {
+                    continue;
+                }
+                try
+                {
+                    var parsed = JsonHelper.Deserialize(File.ReadAllText(candidatePath)) as dict;
+                    if (parsed != null)
+                    {
+                        foreach (var entry in parsed)
+                        {
+                            allSettings[entry.Key] = entry.Value;
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"Error parsing {candidatePath}: {e.Message}");
+                }
+            }
+        }
+        if (allSettings.ContainsKey(exchangeId) && allSettings[exchangeId] is dict exchangeSettings)
+        {
+            return exchangeSettings;
+        }
+        return new dict();
+    }
+
+    public static void SetCredentials(BaseExchange instance)
+    {
+        // keys.json / keys.local.json are applied through the constructor (LoadSettings),
+        // this only fills credentials still missing from environment variables
         var credentials = instance.requiredCredentials as dict;
         foreach (var credential in credentials)
         {
@@ -44,11 +107,30 @@ public static class Program
             var boolValue = (bool)value;
             if (boolValue)
             {
-                var parsedKey = instance.id.ToUpper() + "_" + key.ToUpper();
-                var env = Environment.GetEnvironmentVariable(parsedKey);
-                if (env != null)
+                var property = instance.GetType().GetProperty(key);
+                if (property == null)
                 {
-                    instance.GetType().GetProperty(key).SetValue(instance, env, null);
+                    continue;
+                }
+                var currentValue = property.GetValue(instance) as string;
+                if (!string.IsNullOrEmpty(currentValue))
+                {
+                    continue;
+                }
+                var parsedKey = instance.id.ToUpper() + "_" + key.ToUpper();
+                // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+                var credentialValue = Environment.GetEnvironmentVariable("CCXT_" + parsedKey);
+                if (string.IsNullOrEmpty(credentialValue))
+                {
+                    credentialValue = Environment.GetEnvironmentVariable(parsedKey);
+                }
+                if (credentialValue != null && credentialValue.StartsWith("-----BEGIN"))
+                {
+                    credentialValue = credentialValue.Replace("\\n", "\n");
+                }
+                if (credentialValue != null)
+                {
+                    property.SetValue(instance, credentialValue, null);
                 }
             }
         }
@@ -57,12 +139,25 @@ public static class Program
 
     public static void Main(string[] args)
     {
-
-        var file = File.ReadAllText(exchangesPath);
-        var converted = (dict)JsonHelper.Deserialize(file);
-        var ids = (list)converted["ids"];
-        List<string> strings = ids.Select(s => (string)s).ToList();
-        exchangesId = strings;
+        if (File.Exists(exchangesPath))
+        {
+            var file = File.ReadAllText(exchangesPath);
+            var converted = (dict)JsonHelper.Deserialize(file);
+            var ids = (list)converted["ids"];
+            List<string> strings = ids.Select(s => (string)s).ToList();
+            if (converted.ContainsKey("prediction"))
+            {
+                var predictionIds = (list)converted["prediction"];
+                var predictionStrings = predictionIds.Select(s => (string)s).ToList();
+                predictionOnlyIds = predictionStrings.Where(s => !strings.Contains(s)).ToList();
+                strings.AddRange(predictionStrings);
+            }
+            exchangesId = strings;
+        }
+        else
+        {
+            exchangesId = null;
+        }
 
         // if (true || args.Contains("--ws"))
         // {
@@ -87,7 +182,7 @@ public static class Program
         var methodName = args[1];
 
 
-        if (!exchangesId.Contains(exchangeName.ToLower()))
+        if (exchangesId != null && !exchangesId.Contains(exchangeName.ToLower()))
         {
             Helper.Red($"Exchange {exchangeName} not found!");
             return;
@@ -120,8 +215,16 @@ public static class Program
 
         var isWsMethod = methodName.StartsWith("watch") || methodName.StartsWith("Watch");
         var isWsCrudeMethod = methodName.EndsWith("Ws");
-        var exchangeNameAdapted = (isWsMethod || isWsCrudeMethod) ? "ccxt.pro." + exchangeName : exchangeName;
-        var instance = Exchange.DynamicallyCreateInstance(exchangeNameAdapted);
+        // --prediction forces the prediction-markets namespace for ids present in both
+        // (e.g. hyperliquid); prediction-only ids resolve there automatically. prediction
+        // classes carry their own watch* methods, so the ccxt.pro prefix does not apply
+        var forcePrediction = args.Contains("--prediction") || args.Contains("-p");
+        // prediction-only ids (e.g. polymarket) resolve from ccxt.prediction and merge REST+WS
+        // in one class — never route them through ccxt.pro even for watch* methods
+        var isPredictionOnly = predictionOnlyIds.Contains(exchangeName);
+        var exchangeNameAdapted = ((isWsMethod || isWsCrudeMethod) && !forcePrediction && !isPredictionOnly) ? "ccxt.pro." + exchangeName : exchangeName;
+        var settings = LoadSettings(exchangeName.ToLower());
+        var instance = Exchange.DynamicallyCreateInstance(exchangeNameAdapted, settings, false, forcePrediction);
 
         InitOptions(instance, flags);
         SetCredentials(instance);
@@ -131,14 +234,24 @@ public static class Program
         try
         {
             Console.WriteLine(JsonConvert.SerializeObject(parameters, Formatting.Indented));
-            var task = instance.loadMarkets();
-            task.Wait();
+            if (!noLoadMarkets)
+            {
+                var task = instance.loadMarkets();
+                task.Wait();
+            }
             if (verbose)
             {
                 instance.verbose = true;
             }
             // instance.verbose = true; // hardcoded verboe log
-            var method = instance.GetType().GetMethod(methodName);
+            // exchanges expose PascalCase typed methods (FetchBalance), so resolve
+            // case-insensitively like DynamicallyCallMethod does
+            var method = BaseExchange.ResolveMethod(instance.GetType(), methodName);
+            if (method == null)
+            {
+                Helper.Red($"Method {methodName} not found on {exchangeName}!");
+                return;
+            }
             var parametersNumber = method.GetParameters().Length;
             var missing = parametersNumber - parameters.Count;
             if (missing > 0)
@@ -151,7 +264,7 @@ public static class Program
             while (true)
             {
 
-                var result = method.Invoke(instance, parameters.ToArray());
+                var result = method.Invoke(instance, BaseExchange.coerceArgs(method, parameters.ToArray()));
                 var resultNew = result.GetType().GetProperty("Result").GetValue(result, null);
                 // var resultNew = instance.watchOrders("LTC/USDT");
                 // resultNew.Wait();

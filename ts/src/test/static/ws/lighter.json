@@ -1,0 +1,210 @@
+{
+    "exchange": "lighter",
+    "skipKeys": [],
+    "options": {},
+    "methods": {
+        "watchOrderBook": [
+            {
+                "description": "an id-less 30003 Already Subscribed notice must not reject an unrelated pending watch",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://mainnet.zklighter.elliot.ai/stream",
+                "messages": [
+                    {
+                        "error": {
+                            "code": 30003,
+                            "message": "Already Subscribed to : market_stats:all"
+                        }
+                    },
+                    {
+                        "channel": "order_book:0",
+                        "offset": 11413309,
+                        "order_book": {
+                            "code": 0,
+                            "asks": [
+                                {
+                                    "price": "2979.64",
+                                    "size": "61.9487"
+                                }
+                            ],
+                            "bids": [
+                                {
+                                    "price": "2979.36",
+                                    "size": "12.3456"
+                                }
+                            ],
+                            "offset": 11413309,
+                            "nonce": 3107818665
+                        },
+                        "timestamp": 1763448665923,
+                        "type": "subscribed/order_book"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "channel": "order_book/0"
+                    }
+                ],
+                "parsedResponse": {
+                    "symbol": "ETH/USDC:USDC",
+                    "bids": [
+                        [
+                            2979.36,
+                            12.3456
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            2979.64,
+                            61.9487
+                        ]
+                    ],
+                    "timestamp": 1763448665923,
+                    "datetime": "2025-11-18T06:51:05.923Z",
+                    "nonce": 11413309
+                }
+            }
+        ],
+        "unWatchOrderBook": [
+            {
+                "description": "an id-less 30002 Not Subscribed notice resolves only the unsubscribe of the channel it names",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://mainnet.zklighter.elliot.ai/stream",
+                "messages": [
+                    {
+                        "error": {
+                            "code": 30002,
+                            "message": "Not Subscribed to : order_book:0"
+                        }
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "unsubscribe",
+                        "channel": "order_book/0"
+                    }
+                ],
+                "parsedResponse": true
+            }
+        ],
+        "watchTrades": [
+            {
+                "description": "each watchTrades resolution returns only the trades that are new since the previous call",
+                "input": [
+                    "ETH/USDC:USDC"
+                ],
+                "url": "wss://mainnet.zklighter.elliot.ai/stream",
+                "messages": [
+                    {
+                        "channel": "trade:0",
+                        "liquidation_trades": [],
+                        "nonce": 1,
+                        "trades": [
+                            {
+                                "trade_id": 1001,
+                                "type": "trade",
+                                "market_id": 0,
+                                "size": "0.01",
+                                "price": "3000.00",
+                                "usd_amount": "30.00",
+                                "is_maker_ask": false,
+                                "timestamp": 1763623734215
+                            }
+                        ],
+                        "type": "subscribed/trade"
+                    },
+                    {
+                        "channel": "trade:0",
+                        "liquidation_trades": [],
+                        "nonce": 2,
+                        "trades": [
+                            {
+                                "trade_id": 1002,
+                                "type": "trade",
+                                "market_id": 0,
+                                "size": "0.01",
+                                "price": "3001.00",
+                                "usd_amount": "30.00",
+                                "is_maker_ask": false,
+                                "timestamp": 1763623735215
+                            }
+                        ],
+                        "type": "update/trade"
+                    }
+                ],
+                "sentMessages": [
+                    {
+                        "type": "subscribe",
+                        "channel": "trade/0"
+                    }
+                ],
+                "parsedResponses": [
+                    [
+                        {
+                            "info": {
+                                "trade_id": 1001,
+                                "type": "trade",
+                                "market_id": 0,
+                                "size": "0.01",
+                                "price": "3000.00",
+                                "usd_amount": "30.00",
+                                "is_maker_ask": false,
+                                "timestamp": 1763623734215
+                            },
+                            "id": "1001",
+                            "order": null,
+                            "timestamp": 1763623734215,
+                            "datetime": "2025-11-20T07:28:54.215Z",
+                            "symbol": "ETH/USDC:USDC",
+                            "type": null,
+                            "side": "sell",
+                            "takerOrMaker": "taker",
+                            "price": 3000.0,
+                            "amount": 0.01,
+                            "cost": 30.0,
+                            "fee": {
+                                "cost": null,
+                                "currency": null
+                            },
+                            "fees": []
+                        }
+                    ],
+                    [
+                        {
+                            "info": {
+                                "trade_id": 1002,
+                                "type": "trade",
+                                "market_id": 0,
+                                "size": "0.01",
+                                "price": "3001.00",
+                                "usd_amount": "30.00",
+                                "is_maker_ask": false,
+                                "timestamp": 1763623735215
+                            },
+                            "id": "1002",
+                            "order": null,
+                            "timestamp": 1763623735215,
+                            "datetime": "2025-11-20T07:28:55.215Z",
+                            "symbol": "ETH/USDC:USDC",
+                            "type": null,
+                            "side": "sell",
+                            "takerOrMaker": "taker",
+                            "price": 3001.0,
+                            "amount": 0.01,
+                            "cost": 30.0,
+                            "fee": {
+                                "cost": null,
+                                "currency": null
+                            },
+                            "fees": []
+                        }
+                    ]
+                ]
+            }
+        ]
+    }
+}

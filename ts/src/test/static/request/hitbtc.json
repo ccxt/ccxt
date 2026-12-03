@@ -3,97 +3,106 @@
     "skipKeys": [],
     "outputType": "json",
     "methods": {
+        "fetchCurrencies": [
+            {
+                "description": "default",
+                "method": "fetchCurrencies",
+                "url": "https://api.hitbtc.com/api/3/public/currency",
+                "input": [],
+                "output": null
+            }
+        ],
         "createOrder": [
-          {
-            "description": "Spot market buy",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/spot/order",
-            "input": [
-              "TRX/USDT",
-              "market",
-              "buy",
-              10
-            ],
-            "output": "{\"type\":\"market\",\"side\":\"buy\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT\"}"
-          },
-          {
-            "description": "Spot market sell",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/spot/order",
-            "input": [
-              "TRX/USDT",
-              "market",
-              "sell",
-              10
-            ],
-            "output": "{\"type\":\"market\",\"side\":\"sell\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT\"}"
-          },
-          {
-            "description": "Spot limit buy",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/spot/order",
-            "input": [
-              "TRX/USDT",
-              "limit",
-              "buy",
-              10,
-              0.05
-            ],
-            "output": "{\"type\":\"limit\",\"side\":\"buy\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT\",\"price\":\"0.05\"}"
-          },
-          {
-            "description": "Swap market buy",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/futures/order",
-            "input": [
-              "TRX/USDT:USDT",
-              "market",
-              "buy",
-              10
-            ],
-            "output": "{\"type\":\"market\",\"side\":\"buy\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT_PERP\",\"margin_mode\":\"cross\"}"
-          },
-          {
-            "description": "Swap market sell",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/futures/order",
-            "input": [
-              "TRX/USDT:USDT",
-              "market",
-              "sell",
-              10
-            ],
-            "output": "{\"type\":\"market\",\"side\":\"sell\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT_PERP\",\"margin_mode\":\"cross\"}"
-          },
-          {
-            "description": "Swap limit buy",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/futures/order",
-            "input": [
-              "TRX/USDT:USDT",
-              "limit",
-              "buy",
-              10,
-              0.05
-            ],
-            "output": "{\"type\":\"limit\",\"side\":\"buy\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT_PERP\",\"margin_mode\":\"cross\",\"price\":\"0.05\"}"
-          },
-          {
-            "description": "Spot margin limit buy",
-            "method": "createOrder",
-            "url": "https://api.hitbtc.com/api/3/margin/order",
-            "input": [
-              "TRX/USDT",
-              "limit",
-              "buy",
-              10,
-              0.05,
-              {
-                "marginMode": "cross"
-              }
-            ],
-            "output": "{\"type\":\"limit\",\"side\":\"buy\",\"quantity\":\"10\",\"symbol\":\"TRXUSDT\",\"price\":\"0.05\"}"
-        }
+            {
+                "description": "Spot market buy",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/spot/order",
+                "input": [
+                    "TRX/USDT",
+                    "market",
+                    "buy",
+                    10
+                ],
+                "output": { "type": "market", "side": "buy", "quantity": "10", "symbol": "TRXUSDT" }
+            },
+            {
+                "description": "Spot market sell",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/spot/order",
+                "input": [
+                    "TRX/USDT",
+                    "market",
+                    "sell",
+                    10
+                ],
+                "output": { "type": "market", "side": "sell", "quantity": "10", "symbol": "TRXUSDT" }
+            },
+            {
+                "description": "Spot limit buy",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/spot/order",
+                "input": [
+                    "TRX/USDT",
+                    "limit",
+                    "buy",
+                    10,
+                    0.05
+                ],
+                "output": { "type": "limit", "side": "buy", "quantity": "10", "symbol": "TRXUSDT", "price": "0.05" }
+            },
+            {
+                "description": "Swap market buy",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/futures/order",
+                "input": [
+                    "TRX/USDT:USDT",
+                    "market",
+                    "buy",
+                    10
+                ],
+                "output": { "type": "market", "side": "buy", "quantity": "10", "symbol": "TRXUSDT_PERP", "margin_mode": "cross" }
+            },
+            {
+                "description": "Swap market sell",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/futures/order",
+                "input": [
+                    "TRX/USDT:USDT",
+                    "market",
+                    "sell",
+                    10
+                ],
+                "output": { "type": "market", "side": "sell", "quantity": "10", "symbol": "TRXUSDT_PERP", "margin_mode": "cross" }
+            },
+            {
+                "description": "Swap limit buy",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/futures/order",
+                "input": [
+                    "TRX/USDT:USDT",
+                    "limit",
+                    "buy",
+                    10,
+                    0.05
+                ],
+                "output": { "type": "limit", "side": "buy", "quantity": "10", "symbol": "TRXUSDT_PERP", "margin_mode": "cross", "price": "0.05" }
+            },
+            {
+                "description": "Spot margin limit buy",
+                "method": "createOrder",
+                "url": "https://api.hitbtc.com/api/3/margin/order",
+                "input": [
+                    "TRX/USDT",
+                    "limit",
+                    "buy",
+                    10,
+                    0.05,
+                    {
+                        "marginMode": "cross"
+                    }
+                ],
+                "output": { "type": "limit", "side": "buy", "quantity": "10", "symbol": "TRXUSDT", "price": "0.05" }
+            }
         ],
         "cancelOrder": [
             {
@@ -104,7 +113,7 @@
                     "8PYnj6rAdX_-vPV5nJSROzMf85B8rTQS",
                     "TRX/USDT"
                 ],
-                "output": "{\"client_order_id\":\"8PYnj6rAdX_-vPV5nJSROzMf85B8rTQS\"}"
+                "output": { "client_order_id": "8PYnj6rAdX_-vPV5nJSROzMf85B8rTQS" }
             },
             {
                 "description": "Cancel swap order",
@@ -114,20 +123,20 @@
                     "47a240fa3cfb4949b4abf349c1ad079e",
                     "TRX/USDT:USDT"
                 ],
-                "output": "{\"client_order_id\":\"47a240fa3cfb4949b4abf349c1ad079e\"}"
+                "output": { "client_order_id": "47a240fa3cfb4949b4abf349c1ad079e" }
             },
             {
                 "description": "Cancel spot-margin order",
                 "method": "cancelOrder",
                 "url": "https://api.hitbtc.com/api/3/margin/order/ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn",
                 "input": [
-                  "ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn",
-                  "LTC/USDT",
-                  {
-                    "marginMode": "isolated"
-                  }
+                    "ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn",
+                    "LTC/USDT",
+                    {
+                        "marginMode": "isolated"
+                    }
                 ],
-                "output": "{\"client_order_id\":\"ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn\"}"
+                "output": { "client_order_id": "ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn" }
             }
         ],
         "editOrder": [
@@ -143,7 +152,7 @@
                     10,
                     0.05
                 ],
-                "output": "{\"client_order_id\":\"8PYnj6rAdX_-vPV5nJSROzMf85B8rTQS\",\"quantity\":\"10\",\"price\":\"0.05\"}"
+                "output": { "client_order_id": "8PYnj6rAdX_-vPV5nJSROzMf85B8rTQS", "quantity": "10", "price": "0.05" }
             },
             {
                 "description": "editOrder - swap",
@@ -157,7 +166,7 @@
                     10,
                     0.05
                 ],
-                "output": "{\"client_order_id\":\"47a240fa3cfb4949b4abf349c1ad079e\",\"quantity\":\"10\",\"price\":\"0.05\"}"
+                "output": { "client_order_id": "47a240fa3cfb4949b4abf349c1ad079e", "quantity": "10", "price": "0.05" }
             },
             {
                 "description": "editOrder - margin",
@@ -174,7 +183,7 @@
                         "marginMode": "isolated"
                     }
                 ],
-                "output": "{\"client_order_id\":\"ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn\",\"quantity\":\"10\",\"price\":\"0.05\"}"
+                "output": { "client_order_id": "ZKO-jmnZ_VVSrZRP4XlqTnt-A33m5HOn", "quantity": "10", "price": "0.05" }
             }
         ],
         "fetchOrder": [
@@ -328,7 +337,7 @@
                 "input": [
                     "LTC/USDT:USDT"
                 ],
-                "output": "{\"symbol\":\"LTCUSDT_PERP\"}"
+                "output": { "symbol": "LTCUSDT_PERP" }
             },
             {
                 "description": "Cancel spot orders",
@@ -337,7 +346,7 @@
                 "input": [
                     "LTC/USDT"
                 ],
-                "output": "{\"symbol\":\"LTCUSDT\"}"
+                "output": { "symbol": "LTCUSDT" }
             },
             {
                 "description": "Cancel margin orders",
@@ -349,7 +358,7 @@
                         "margin": true
                     }
                 ],
-                "output": "{}"
+                "output": {}
             }
         ],
         "fetchBalance": [
@@ -577,17 +586,17 @@
                         "leverage": 5
                     }
                 ],
-                "output": "{\"symbol\":\"TRXUSDT_PERP\",\"margin_balance\":\"10\",\"leverage\":5}"
+                "output": { "symbol": "TRXUSDT_PERP", "margin_balance": "10", "leverage": 5 }
             },
             {
                 "description": "Add margin to spot-margin pair",
                 "method": "addMargin",
                 "url": "https://api.hitbtc.com/api/3/margin/account/isolated/TRXUSDT",
                 "input": [
-                  "TRX/USDT",
-                  5
+                    "TRX/USDT",
+                    5
                 ],
-                "output": "{\"symbol\":\"TRXUSDT\",\"margin_balance\":\"5\"}"
+                "output": { "symbol": "TRXUSDT", "margin_balance": "5" }
             }
         ],
         "reduceMargin": [
@@ -602,17 +611,17 @@
                         "leverage": 5
                     }
                 ],
-                "output": "{\"symbol\":\"TRXUSDT_PERP\",\"margin_balance\":\"0\",\"leverage\":5}"
+                "output": { "symbol": "TRXUSDT_PERP", "margin_balance": "0", "leverage": 5 }
             },
             {
                 "description": "Remove margin from the spot-margin pair",
                 "method": "reduceMargin",
                 "url": "https://api.hitbtc.com/api/3/margin/account/isolated/TRXUSDT",
                 "input": [
-                  "TRX/USDT",
-                  0
+                    "TRX/USDT",
+                    0
                 ],
-                "output": "{\"symbol\":\"TRXUSDT\",\"margin_balance\":\"0\"}"
+                "output": { "symbol": "TRXUSDT", "margin_balance": "0" }
             }
         ],
         "fetchLeverage": [
@@ -650,9 +659,9 @@
                 "method": "closePosition",
                 "url": "https://api.hitbtc.com/api/3/futures/position/cross/TRXUSDT_PERP",
                 "input": [
-                  "TRX/USDT:USDT"
+                    "TRX/USDT:USDT"
                 ],
-                "output": "{\"symbol\":\"TRXUSDT_PERP\",\"margin_mode\":\"cross\"}"
+                "output": { "symbol": "TRXUSDT_PERP", "margin_mode": "cross" }
             }
         ],
         "fetchMarginModes": [
@@ -661,12 +670,12 @@
                 "method": "fetchMarginModes",
                 "url": "https://api.hitbtc.com/api/3/futures/config",
                 "input": [
-                  [
-                    "BTC/USDT:USDT"
-                  ],
-                  {
-                    "type": "swap"
-                  }
+                    [
+                        "BTC/USDT:USDT"
+                    ],
+                    {
+                        "type": "swap"
+                    }
                 ]
             },
             {
@@ -674,10 +683,10 @@
                 "method": "fetchMarginModes",
                 "url": "https://api.hitbtc.com/api/3/futures/config",
                 "input": [
-                  null,
-                  {
-                    "type": "swap"
-                  }
+                    null,
+                    {
+                        "type": "swap"
+                    }
                 ]
             },
             {
@@ -685,12 +694,12 @@
                 "method": "fetchMarginModes",
                 "url": "https://api.hitbtc.com/api/3/margin/config",
                 "input": [
-                  [
-                    "BTC/USDT"
-                  ],
-                  {
-                    "type": "margin"
-                  }
+                    [
+                        "BTC/USDT"
+                    ],
+                    {
+                        "type": "margin"
+                    }
                 ]
             },
             {
@@ -698,10 +707,171 @@
                 "method": "fetchMarginModes",
                 "url": "https://api.hitbtc.com/api/3/margin/config",
                 "input": [
-                  null,
-                  {
-                    "type": "margin"
-                  }
+                    null,
+                    {
+                        "type": "margin"
+                    }
+                ]
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "spot fetchTrades",
+                "method": "fetchTrades",
+                "url": "https://api.hitbtc.com/api/3/public/trades/BTCUSDT",
+                "input": [
+                    "BTC/USDT"
+                ]
+            },
+            {
+                "description": "swap fetchTrades",
+                "method": "fetchTrades",
+                "url": "https://api.hitbtc.com/api/3/public/trades/BTCUSDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "spot orderbook",
+                "method": "fetchOrderBook",
+                "url": "https://api.hitbtc.com/api/3/public/orderbook/BTCUSDT",
+                "input": [
+                    "BTC/USDT"
+                ]
+            },
+            {
+                "description": "swap orderbook",
+                "method": "fetchOrderBook",
+                "url": "https://api.hitbtc.com/api/3/public/orderbook/BTCUSDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "Swap ticker",
+                "method": "fetchTicker",
+                "url": "https://api.hitbtc.com/api/3/public/ticker/BTCUSDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            },
+            {
+                "description": "spot ticker",
+                "method": "fetchTicker",
+                "url": "https://api.hitbtc.com/api/3/public/ticker/BTCUSDT",
+                "input": [
+                    "BTC/USDT"
+                ]
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "spot tickers",
+                "method": "fetchTickers",
+                "url": "https://api.hitbtc.com/api/3/public/ticker?symbols=BTCUSDT%2CETHUSDT",
+                "input": [
+                    [
+                        "BTC/USDT",
+                        "ETH/USDT"
+                    ]
+                ]
+            },
+            {
+                "description": "swap tickers",
+                "method": "fetchTickers",
+                "url": "https://api.hitbtc.com/api/3/public/ticker?symbols=BTCUSDT_PERP%2CETHUSDT_PERP",
+                "input": [
+                    [
+                        "BTC/USDT:USDT",
+                        "ETH/USDT:USDT"
+                    ]
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "spot ohlcv",
+                "method": "fetchOHLCV",
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=M1",
+                "input": [
+                    "BTC/USDT"
+                ]
+            },
+            {
+                "description": "swap ohlcv",
+                "method": "fetchOHLCV",
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT_PERP?period=M1",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            },
+            {
+                "description": "fetch OHLCV with since",
+                "method": "fetchOHLCV",
+                "url": "https://api.hitbtc.com/api/3/public/candles/BTCUSDT?period=H1&from=2024-01-10T14%3A11%3A22.000Z",
+                "input": [
+                  "BTC/USDT",
+                  "1h",
+                  1704895882000
+                ]
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "fundingRateHistory",
+                "method": "fetchFundingRateHistory",
+                "url": "https://api.hitbtc.com/api/3/public/futures/history/funding?symbols=BTCUSDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            },
+            {
+                "description": "fundingRateHistory with since and until",
+                "method": "fetchFundingRateHistory",
+                "url": "https://api.hitbtc.com/api/3/public/futures/history/funding?till=1792454399000&symbols=BTCUSDT_PERP&from=1792368000000&limit=3",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1792368000000,
+                    3,
+                    {
+                        "until": 1792454399000
+                    }
+                ]
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "fundingRate",
+                "method": "fetchFundingRate",
+                "url": "https://api.hitbtc.com/api/3/public/futures/info/BTCUSDT_PERP",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "fetchOpenInterest": [
+            {
+                "description": "fetch open interest",
+                "method": "fetchOpenInterest",
+                "url": "https://api.hitbtc.com/api/3/public/futures/info/BTCUSDT_PERP",
+                "input": [
+                  "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "fetchOpenInterests": [
+            {
+                "description": "linear swap fetch open interests with a symbols argument",
+                "method": "fetchOpenInterests",
+                "url": "https://api.hitbtc.com/api/3/public/futures/info?symbols=BTCUSDT_PERP",
+                "input": [
+                  [
+                    "BTC/USDT:USDT"
+                  ]
                 ]
             }
         ]

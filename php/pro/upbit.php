@@ -6,22 +6,31 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\NotSupported;
+use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
+use ccxt\pro\ArrayCache;
+use ccxt\pro\ArrayCacheBySymbolById;
 
 class upbit extends \ccxt\async\upbit {
-
-    public function describe() {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
                 'watchOrderBook' => true,
                 'watchTicker' => true,
+                'watchTickers' => true,
                 'watchTrades' => true,
+                'watchTradesForSymbols' => true,
+                'watchOHLCV' => true,
+                'watchOrders' => true,
+                'watchMyTrades' => true,
+                'watchBalance' => true,
             ),
             'urls' => array(
                 'api' => array(
-                    'ws' => 'wss://api.upbit.com/websocket/v1',
+                    'ws' => 'wss://{hostname}/websocket/v1',
                 ),
             ),
             'options' => array(
@@ -30,217 +39,756 @@ class upbit extends \ccxt\async\upbit {
         ));
     }
 
-    public function watch_public(string $symbol, $channel, $params = array ()) {
-        return Async\async(function () use ($symbol, $channel, $params) {
+    public function watch_public_multiple(?array $symbols, ?string $channel, $params = array()) {
+        return Async\async(self::do_watch_public_multiple(...))($symbols, $channel, $params);
+    }
+
+    private function do_watch_public_multiple(?array $symbols, ?string $channel, $params = array()) {
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $marketId = $market['id'];
-            $url = $this->urls['api']['ws'];
-            $this->options[$channel] = $this->safe_value($this->options, $channel, array());
-            $this->options[$channel][$symbol] = true;
-            $symbols = is_array($this->options[$channel]) ? array_keys($this->options[$channel]) : array();
-            $marketIds = $this->market_ids($symbols);
-            $request = array(
-                array(
-                    'ticket' => $this->uuid(),
-                ),
-                array(
+        }
+        $symbolsRequested = ($symbols === null) ? $this->symbols : $symbols;
+        $symbolsNormalized = $this->market_symbols($symbolsRequested);
+        $marketIds = $this->market_ids($symbolsNormalized);
+        $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(
+            'hostname' => $this->hostname,
+        ));
+        $client = $this->client($url);
+        $subscriptionsKey = 'upbitPublicSubscriptions';
+        if (!(is_array($client->subscriptions) && array_key_exists($subscriptionsKey ?? '', $client->subscriptions))) {
+            $client->subscriptions[$subscriptionsKey] = $this->create_safe_dictionary(true);
+        }
+        $subscriptions = $this->safe_dict($client->subscriptions, $subscriptionsKey, array());
+        $messageHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $marketId = $this->safe_string($marketIds, $i, '');
+            $symbol = $this->safe_string($symbolsNormalized, $i, '');
+            $messageHash = $channel . ':' . $symbol;
+            $messageHashes[] = $messageHash;
+            if (!(is_array($subscriptions) && array_key_exists($messageHash ?? '', $subscriptions))) {
+                $subscriptions[$messageHash] = array(
                     'type' => $channel,
-                    'codes' => $marketIds,
-                    // 'isOnlySnapshot' => false,
-                    // 'isOnlyRealtime' => false,
-                ),
-            );
-            $messageHash = $channel . ':' . $marketId;
-            return Async\await($this->watch($url, $messageHash, $request, $messageHash));
-        }) ();
-    }
-
-    public function watch_ticker(string $symbol, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-             * @param {string} $symbol unified $symbol of the market to fetch the ticker for
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structure~
-             */
-            return Async\await($this->watch_public($symbol, 'ticker'));
-        }) ();
-    }
-
-    public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * get the list of most recent $trades for a particular $symbol
-             * @param {string} $symbol unified $symbol of the market to fetch $trades for
-             * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-             * @param {int} [$limit] the maximum amount of $trades to fetch
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/#/?id=public-$trades trade structures~
-             */
-            Async\await($this->load_markets());
-            $symbol = $this->symbol($symbol);
-            $trades = Async\await($this->watch_public($symbol, 'trade'));
-            if ($this->newUpdates) {
-                $limit = $trades->getLimit ($symbol, $limit);
+                    'codes' => array( $marketId ),
+                );
             }
-            return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
-        }) ();
+        }
+        $finalMessage = array(
+            array(
+                'ticket' => $this->uuid(),
+            ),
+        );
+        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        for ($i = 0; $i < count($channelKeys); $i++) {
+            $key = $channelKeys[$i];
+            $finalMessage[] = $subscriptions[$key];
+        }
+        return Async\await($this->watch_multiple($url, $messageHashes, $finalMessage, $messageHashes));
     }
 
-    public function watch_order_book(string $symbol, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $limit, $params) {
-            /**
-             * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-             * @param {string} $symbol unified $symbol of the market to fetch the order book for
-             * @param {int} [$limit] the maximum amount of order book entries to return
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} A dictionary of ~@link https://docs.ccxt.com/#/?id=order-book-structure order book structures~ indexed by market symbols
-             */
-            $orderbook = Async\await($this->watch_public($symbol, 'orderbook'));
-            return $orderbook->limit ();
-        }) ();
+    public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        /**
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-ticker
+         *
+         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         */
+        return $this->watch_public_multiple(array( $symbol ), 'ticker');
     }
 
-    public function handle_ticker(Client $client, $message) {
+    public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_tickers(...))($symbols, $params);
+    }
+
+    private function do_watch_tickers(?array $symbols = null, $params = array()) {
+        /**
+         * watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-ticker
+         *
+         * @param {string[]} $symbols unified symbol of the market to fetch the ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         */
+        $newTickers = Async\await($this->watch_public_multiple($symbols, 'ticker'));
+        if ($this->newUpdates) {
+            $tickers = array();
+            $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
+            if ($newTickersSymbol !== null) {
+                $tickers[$newTickersSymbol] = $newTickers;
+            }
+            return $tickers;
+        }
+        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+    }
+
+    public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * get the list of most recent trades for a particular $symbol
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-trade
+         *
+         * @param {string} $symbol unified $symbol of the market to fetch trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum amount of trades to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
+         */
+        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
+    }
+
+    public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades_for_symbols(...))($symbols, $since, $limit, $params);
+    }
+
+    private function do_watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * get the list of most recent $trades for a list of $symbols
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-trade
+         *
+         * @param {string[]} $symbols unified symbol of the market to fetch $trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         */
+        $trades = Async\await($this->watch_public_multiple($symbols, 'trade'));
+        $first = $this->safe_dict($trades, 0);
+        $tradeSymbol = $this->safe_string($first, 'symbol');
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $trades->getLimit($tradeSymbol, $limit);
+        }
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
+    }
+
+    public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
+        /**
+         * watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-$orderbook
+         *
+         * @param {string} $symbol unified $symbol of the market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         */
+        $orderbook = Async\await($this->watch_public_multiple(array( $symbol ), 'orderbook'));
+        return $orderbook->limit();
+    }
+
+    public function watch_ohlcv(string $symbol, string $timeframe = '1s', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
+    }
+
+    private function do_watch_ohlcv(string $symbol, string $timeframe = '1s', ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watches information an OHLCV with timestamp, openingPrice, highPrice, lowPrice, tradePrice, baseVolume in 1s.
+         *
+         * @see https://docs.upbit.com/kr/reference/websocket-candle for Upbit KR
+         * @see https://global-docs.upbit.com/reference/websocket-candle for Upbit Global
+         *
+         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {string} $timeframe specifies the OHLCV candle interval to watch. As of now, Upbit only supports 1s candles.
+         * @param {int} [$since] the earliest time in ms to fetch orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {OHLCV[]} a list of ~@link https://docs.ccxt.com/?id=ohlcv-structure OHLCV structures~
+         */
+        if ($timeframe !== '1s') {
+            throw new NotSupported($this->id . ' watchOHLCV does not support' . $timeframe . ' candle.');
+        }
+        $timeFrameOHLCV = 'candle.' . $timeframe;
+        return Async\await($this->watch_public_multiple(array( $symbol ), $timeFrameOHLCV));
+    }
+
+    public function handle_ticker(Client $client, array $message) {
         // 2020-03-17T23:07:36.511Z "onMessage" <Buffer 7b 22 74 79 70 65 22 3a 22 74 69 63 6b 65 72 22 2c 22 63 6f 64 65 22 3a 22 42 54 43 2d 45 54 48 22 2c 22 6f 70 65 6e 69 6e 67 5f 70 72 69 63 65 22 3a ... >
-        // { type => "ticker",
-        //   "code" => "BTC-ETH",
-        //   "opening_price" => 0.02295092,
-        //   "high_price" => 0.02295092,
-        //   "low_price" => 0.02161249,
-        //   "trade_price" => 0.02161249,
-        //   "prev_closing_price" => 0.02185802,
-        //   "acc_trade_price" => 2.32732482,
-        //   "change" => "FALL",
-        //   "change_price" => 0.00024553,
-        //   "signed_change_price" => -0.00024553,
-        //   "change_rate" => 0.0112329479,
-        //   "signed_change_rate" => -0.0112329479,
-        //   "ask_bid" => "ASK",
-        //   "trade_volume" => 2.12,
-        //   "acc_trade_volume" => 106.11798418,
-        //   "trade_date" => "20200317",
-        //   "trade_time" => "215843",
-        //   "trade_timestamp" => 1584482323000,
-        //   "acc_ask_volume" => 90.16935908,
-        //   "acc_bid_volume" => 15.9486251,
-        //   "highest_52_week_price" => 0.03537414,
-        //   "highest_52_week_date" => "2019-04-08",
-        //   "lowest_52_week_price" => 0.01614901,
-        //   "lowest_52_week_date" => "2019-09-06",
-        //   "trade_status" => null,
-        //   "market_state" => "ACTIVE",
-        //   "market_state_for_ios" => null,
-        //   "is_trading_suspended" => false,
-        //   "delisting_date" => null,
-        //   "market_warning" => "NONE",
-        //   "timestamp" => 1584482323378,
-        //   "acc_trade_price_24h" => 2.5955306323568927,
-        //   "acc_trade_volume_24h" => 118.38798416,
-        //   "stream_type" => "SNAPSHOT" }
-        $marketId = $this->safe_string($message, 'code');
-        $messageHash = 'ticker:' . $marketId;
+        // { type: "ticker",
+        //   "code": "BTC-ETH",
+        //   "opening_price": 0.02295092,
+        //   "high_price": 0.02295092,
+        //   "low_price": 0.02161249,
+        //   "trade_price": 0.02161249,
+        //   "prev_closing_price": 0.02185802,
+        //   "acc_trade_price": 2.32732482,
+        //   "change": "FALL",
+        //   "change_price": 0.00024553,
+        //   "signed_change_price": -0.00024553,
+        //   "change_rate": 0.0112329479,
+        //   "signed_change_rate": -0.0112329479,
+        //   "ask_bid": "ASK",
+        //   "trade_volume": 2.12,
+        //   "acc_trade_volume": 106.11798418,
+        //   "trade_date": "20200317",
+        //   "trade_time": "215843",
+        //   "trade_timestamp": 1584482323000,
+        //   "acc_ask_volume": 90.16935908,
+        //   "acc_bid_volume": 15.9486251,
+        //   "highest_52_week_price": 0.03537414,
+        //   "highest_52_week_date": "2019-04-08",
+        //   "lowest_52_week_price": 0.01614901,
+        //   "lowest_52_week_date": "2019-09-06",
+        //   "trade_status": null,
+        //   "market_state": "ACTIVE",
+        //   "market_state_for_ios": null,
+        //   "is_trading_suspended": false,
+        //   "delisting_date": null,
+        //   "market_warning": "NONE",
+        //   "timestamp": 1584482323378,
+        //   "acc_trade_price_24h": 2.5955306323568927,
+        //   "acc_trade_volume_24h": 118.38798416,
+        //   "stream_type": "SNAPSHOT" }
         $ticker = $this->parse_ticker($message);
         $symbol = $ticker['symbol'];
-        $this->tickers[$symbol] = $ticker;
-        $client->resolve ($ticker, $messageHash);
+        if ($symbol !== null) {
+            $this->tickers[$symbol] = $ticker;
+        }
+        $messageHash = 'ticker:' . $symbol;
+        $client->resolve($ticker, $messageHash);
     }
 
-    public function handle_order_book(Client $client, $message) {
-        // { $type => "orderbook",
-        //   "code" => "BTC-ETH",
-        //   "timestamp" => 1584486737444,
-        //   "total_ask_size" => 16.76384456,
-        //   "total_bid_size" => 168.9020623,
+    public function handle_order_book(Client $client, array $message) {
+        // { type: "orderbook",
+        //   "code": "BTC-ETH",
+        //   "timestamp": 1584486737444,
+        //   "total_ask_size": 16.76384456,
+        //   "total_bid_size": 168.9020623,
         //   "orderbook_units":
-        //    array( array( $ask_price => 0.02295077,
-        //        "bid_price" => 0.02161249,
-        //        "ask_size" => 3.57100696,
-        //        "bid_size" => 22.5303265 ),
-        //      array( $ask_price => 0.02295078,
-        //        "bid_price" => 0.02152658,
-        //        "ask_size" => 0.52451651,
-        //        "bid_size" => 2.30355128 ),
-        //      array( $ask_price => 0.02295086,
-        //        "bid_price" => 0.02150802,
-        //        "ask_size" => 1.585,
-        //        "bid_size" => 5 ), ... ),
-        //   "stream_type" => "SNAPSHOT" }
+        //    [ { ask_price: 0.02295077,
+        //        "bid_price": 0.02161249,
+        //        "ask_size": 3.57100696,
+        //        "bid_size": 22.5303265 },
+        //      { ask_price: 0.02295078,
+        //        "bid_price": 0.02152658,
+        //        "ask_size": 0.52451651,
+        //        "bid_size": 2.30355128 },
+        //      { ask_price: 0.02295086,
+        //        "bid_price": 0.02150802,
+        //        "ask_size": 1.585,
+        //        "bid_size": 5 }, ... ],
+        //   "stream_type": "SNAPSHOT" }
         $marketId = $this->safe_string($message, 'code');
         $symbol = $this->safe_symbol($marketId, null, '-');
         $type = $this->safe_string($message, 'stream_type');
-        $options = $this->safe_value($this->options, 'watchOrderBook', array());
+        $options = $this->safe_dict($this->options, 'watchOrderBook', array());
         $limit = $this->safe_integer($options, 'limit', 15);
-        if ($type === 'SNAPSHOT') {
+        if (($type === 'SNAPSHOT') && !(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
         }
         $orderbook = $this->orderbooks[$symbol];
         // upbit always returns a snapshot of 15 topmost entries
         // the "REALTIME" deltas are not incremental
-        // therefore we reset the $orderbook on each update
+        // therefore we reset the orderbook on each update
         // and reinitialize it again with new bidasks
-        $orderbook->reset (array());
-        $orderbook['symbol'] = $symbol;
-        $bids = $orderbook['bids'];
-        $asks = $orderbook['asks'];
-        $data = $this->safe_value($message, 'orderbook_units', array());
-        for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
-            $ask_price = $this->safe_float($entry, 'ask_price');
-            $ask_size = $this->safe_float($entry, 'ask_size');
-            $bid_price = $this->safe_float($entry, 'bid_price');
-            $bid_size = $this->safe_float($entry, 'bid_size');
-            $asks->store ($ask_price, $ask_size);
-            $bids->store ($bid_price, $bid_size);
-        }
+        $data = $this->safe_list($message, 'orderbook_units', array());
         $timestamp = $this->safe_integer($message, 'timestamp');
-        $datetime = $this->iso8601($timestamp);
-        $orderbook['timestamp'] = $timestamp;
-        $orderbook['datetime'] = $datetime;
-        $messageHash = 'orderbook:' . $marketId;
-        $client->resolve ($orderbook, $messageHash);
+        $bidsSnapshot = array();
+        $asksSnapshot = array();
+        for ($i = 0; $i < count($data); $i++) {
+            $entry = $this->safe_dict($data, $i);
+            $bidPrice = $this->safe_number($entry, 'bid_price');
+            $bidSize = $this->safe_number($entry, 'bid_size');
+            $askPrice = $this->safe_number($entry, 'ask_price');
+            $askSize = $this->safe_number($entry, 'ask_size');
+            if (($bidPrice !== null) && ($bidSize !== null)) {
+                $bidsSnapshot[] = array( $bidPrice, $bidSize );
+            }
+            if (($askPrice !== null) && ($askSize !== null)) {
+                $asksSnapshot[] = array( $askPrice, $askSize );
+            }
+        }
+        $snapshot = $this->parse_order_book(array( 'bids' => $bidsSnapshot, 'asks' => $asksSnapshot ), $symbol, $timestamp);
+        $orderbook->reset($snapshot);
+        $messageHash = 'orderbook:' . $symbol;
+        $client->resolve($orderbook, $messageHash);
     }
 
-    public function handle_trades(Client $client, $message) {
-        // { type => "trade",
-        //   "code" => "KRW-BTC",
-        //   "timestamp" => 1584508285812,
-        //   "trade_date" => "2020-03-18",
-        //   "trade_time" => "05:11:25",
-        //   "trade_timestamp" => 1584508285000,
-        //   "trade_price" => 6747000,
-        //   "trade_volume" => 0.06499468,
-        //   "ask_bid" => "ASK",
-        //   "prev_closing_price" => 6774000,
-        //   "change" => "FALL",
-        //   "change_price" => 27000,
-        //   "sequential_id" => 1584508285000002,
-        //   "stream_type" => "REALTIME" }
+    public function handle_trades(Client $client, array $message) {
+        // { type: "trade",
+        //   "code": "KRW-BTC",
+        //   "timestamp": 1584508285812,
+        //   "trade_date": "2020-03-18",
+        //   "trade_time": "05:11:25",
+        //   "trade_timestamp": 1584508285000,
+        //   "trade_price": 6747000,
+        //   "trade_volume": 0.06499468,
+        //   "ask_bid": "ASK",
+        //   "prev_closing_price": 6774000,
+        //   "change": "FALL",
+        //   "change_price": 27000,
+        //   "sequential_id": 1584508285000002,
+        //   "stream_type": "REALTIME" }
         $trade = $this->parse_trade($message);
         $symbol = $trade['symbol'];
+        if ($symbol === null) {
+            return;
+        }
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache ($limit);
+            $stored = new ArrayCache($limit);
             $this->trades[$symbol] = $stored;
         }
-        $stored->append ($trade);
-        $marketId = $this->safe_string($message, 'code');
-        $messageHash = 'trade:' . $marketId;
-        $client->resolve ($stored, $messageHash);
+        $stored->append($trade);
+        $messageHash = 'trade:' . $symbol;
+        $client->resolve($stored, $messageHash);
     }
 
-    public function handle_message(Client $client, $message) {
+    public function handle_ohlcv(Client $client, array $message) {
+        // {
+        //     type: 'candle.1s',
+        //     code: 'KRW-USDT',
+        //     candle_date_time_utc: '2025-04-22T09:50:34',
+        //     candle_date_time_kst: '2025-04-22T18:50:34',
+        //     opening_price: 1438,
+        //     high_price: 1438,
+        //     low_price: 1438,
+        //     trade_price: 1438,
+        //     candle_acc_trade_volume: 1145.8935,
+        //     candle_acc_trade_price: 1647794.853,
+        //     timestamp: 1745315434125,
+        //     stream_type: 'REALTIME'
+        //   }
+        $marketId = $this->safe_string($message, 'code');
+        $symbol = $this->safe_symbol($marketId);
+        $messageHash = 'candle.1s:' . $symbol;
+        $ohlcv = $this->parse_ohlcv($message);
+        $client->resolve($ohlcv, $messageHash);
+    }
+
+    public function authenticate($params = array()) {
+        $this->check_required_credentials();
+        $wsOptions = $this->safe_dict($this->options, 'ws', array());
+        $authenticated = $this->safe_string($wsOptions, 'token');
+        if ($authenticated === null) {
+            $auth = array(
+                'access_key' => $this->apiKey,
+                'nonce' => $this->uuid(),
+            );
+            $token = $this->jwt($auth, $this->encode($this->secret), 'sha256', false);
+            $wsOptions['token'] = $token;
+            $wsOptions['options'] = array(
+                'headers' => array(
+                    'authorization' => 'Bearer ' . $token,
+                ),
+            );
+            $this->options['ws'] = $wsOptions;
+        }
+    }
+
+    public function watch_private(?string $symbol, string $channel, string $messageHash, $params = array()) {
+        return Async\async(self::do_watch_private(...))($symbol, $channel, $messageHash, $params);
+    }
+
+    private function do_watch_private(?string $symbol, string $channel, string $messageHash, $params = array()) {
+        $this->authenticate();
+        $request = array(
+            'type' => $channel,
+        );
+        $messageHashResolved = $messageHash;
+        $channelKey = $channel;
+        if ($symbol !== null) {
+            Async\await($this->load_markets());
+            $market = $this->market($symbol);
+            $symbolResolved = $this->safe_string($market, 'symbol', '');
+            $request['codes'] = $this->market_ids(array( $symbolResolved ));
+            $messageHashResolved = $messageHash . ':' . $symbolResolved;
+            $channelKey = $channel . ':' . $symbolResolved;
+        }
+        $url = $this->implode_params($this->safe_string($this->urls['api'], 'ws'), array(
+            'hostname' => $this->hostname,
+        )) . '/private';
+        $client = $this->client($url);
+        // Track private channel subscriptions to support multiple concurrent watches
+        $subscriptionsKey = 'upbitPrivateSubscriptions';
+        if (!(is_array($client->subscriptions) && array_key_exists($subscriptionsKey ?? '', $client->subscriptions))) {
+            $client->subscriptions[$subscriptionsKey] = $this->create_safe_dictionary(true);
+        }
+        $subscriptions = $this->safe_dict($client->subscriptions, $subscriptionsKey, array());
+        $isNewChannel = !(is_array($subscriptions) && array_key_exists($channelKey ?? '', $subscriptions));
+        if ($isNewChannel) {
+            $subscriptions[$channelKey] = $request;
+        }
+        // Build subscription message with all requested private channels
+        // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
+        $message = array(
+            array(
+                'ticket' => $this->uuid(),
+            ),
+        );
+        $channelKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        for ($i = 0; $i < count($channelKeys); $i++) {
+            $message[] = $subscriptions[$channelKeys[$i]];
+        }
+        return Async\await($this->watch($url, $messageHashResolved, $message, $messageHashResolved));
+    }
+
+    public function watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watches information on multiple $orders made by the user
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-myorder
+         *
+         * @param {string} $symbol unified market $symbol of the market $orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $channel = 'myOrder';
+        $messageHash = 'myOrder';
+        $orders = Async\await($this->watch_private($symbol, $channel, $messageHash));
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $orders->getLimit($symbol, $limit);
+        }
+        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limitResolved, true);
+    }
+
+    public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_my_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watches information on multiple $trades made by the user
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-myorder
+         *
+         * @param {string} $symbol unified market $symbol of the market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $channel = 'myOrder';
+        $messageHash = 'myTrades';
+        $trades = Async\await($this->watch_private($symbol, $channel, $messageHash));
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $trades->getLimit($symbol, $limit);
+        }
+        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limitResolved, true);
+    }
+
+    public function parse_ws_order_status(?string $status): ?string {
+        $statuses = array(
+            'wait' => 'open',
+            'done' => 'closed',
+            'cancel' => 'canceled',
+            'watch' => 'open', // not sure what this status means
+            'trade' => 'open',
+        );
+        if ($status === null) {
+            return null;
+        }
+        return $this->safe_string($statuses, $status, $status);
+    }
+
+    public function parse_ws_order(array $order, ?array $market = null): array {
+        //
+        // {
+        //     "type": "myOrder",
+        //     "code": "SGD-XRP",
+        //     "uuid": "ac2dc2a3-fce9-40a2-a4f6-5987c25c438f",
+        //     "ask_bid": "BID",
+        //     "order_type": "limit",
+        //     "state": "trade",
+        //     "trade_uuid": "68315169-fba4-4175-ade3-aff14a616657",
+        //     "price": 0.001453,                 // order price, or the fill price when state is trade
+        //     "avg_price": 0.00145372,
+        //     "volume": 30925891.29839369,       // order volume, or the fill volume when state is trade
+        //     "remaining_volume": 29968038.09235948,
+        //     "executed_volume": 30925891.29839369,
+        //     "trades_count": 1,
+        //     "reserved_fee": 44.23943970238218,
+        //     "remaining_fee": 21.77177967409916,
+        //     "paid_fee": 22.467660028283017,    // cumulative
+        //     "locked": 43565.33112787242,
+        //     "executed_funds": 44935.32005656603,
+        //     "time_in_force": null,
+        //     "trade_fee": 22.467660028283017,   // fee of the fill, null unless state is trade
+        //     "is_maker": true,                  // null unless state is trade
+        //     "identifier": "test-1",
+        //     "smp_type": "cancel_maker",
+        //     "prevented_volume": 1.174291929,
+        //     "prevented_locked": 0.001706246173,
+        //     "trade_timestamp": 1710751590421,
+        //     "order_timestamp": 1710751590000,
+        //     "timestamp": 1710751597500,
+        //     "stream_type": "REALTIME"
+        // }
+        //
+        $id = $this->safe_string($order, 'uuid');
+        $side = $this->safe_string_lower($order, 'ask_bid');
+        if ($side === 'bid') {
+            $side = 'buy';
+        } elseif ($side === 'ask') {
+            $side = 'sell';
+        }
+        $timestamp = $this->safe_integer($order, 'order_timestamp');
+        $rawStatus = $this->safe_string($order, 'state');
+        $status = $this->parse_ws_order_status($rawStatus);
+        $marketId = $this->safe_string($order, 'code');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $fee = null;
+        $feeCost = $this->safe_string($order, 'paid_fee');
+        if ($feeCost !== null) {
+            $fee = array(
+                'currency' => $marketResolved['quote'],
+                'cost' => $feeCost,
+            );
+        }
+        // when state is trade the price and volume fields describe the fill, not the order:
+        // fall back to the average fill price and let the order volume derive from filled + remaining
+        $isTrade = ($rawStatus === 'trade');
+        $price = $isTrade ? $this->safe_string($order, 'avg_price') : $this->safe_string($order, 'price');
+        $amount = $isTrade ? null : $this->safe_string($order, 'volume');
+        return $this->safe_order(array(
+            'info' => $order,
+            'id' => $id,
+            'clientOrderId' => $this->safe_string($order, 'identifier'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'lastTradeTimestamp' => $this->safe_integer($order, 'trade_timestamp'),
+            'lastUpdateTimestamp' => $this->safe_integer($order, 'timestamp'),
+            'symbol' => $marketResolved['symbol'],
+            'type' => $this->safe_string($order, 'order_type'),
+            'timeInForce' => $this->safe_string($order, 'time_in_force'),
+            'postOnly' => null,
+            'side' => $side,
+            'price' => $price,
+            'stopPrice' => null,
+            'triggerPrice' => null,
+            'cost' => $this->safe_string($order, 'executed_funds'),
+            'average' => $this->safe_string($order, 'avg_price'),
+            'amount' => $amount,
+            'filled' => $this->safe_string($order, 'executed_volume'),
+            'remaining' => $this->safe_string($order, 'remaining_volume'),
+            'status' => $status,
+            'fee' => $fee,
+            'trades' => null,
+        ));
+    }
+
+    public function parse_ws_trade(array $trade, ?array $market = null): array {
+        // see: parseWsOrder
+        $side = $this->safe_string_lower($trade, 'ask_bid');
+        if ($side === 'bid') {
+            $side = 'buy';
+        } elseif ($side === 'ask') {
+            $side = 'sell';
+        }
+        $timestamp = $this->safe_integer($trade, 'trade_timestamp');
+        $marketId = $this->safe_string($trade, 'code');
+        $marketResolved = $this->safe_market($marketId, $market);
+        // price and volume describe the fill when state is trade
+        $price = $this->safe_string($trade, 'price');
+        $amount = $this->safe_string($trade, 'volume');
+        $cost = null;
+        if (($price !== null) && ($amount !== null)) {
+            $cost = Precise::string_mul($price, $amount);
+        }
+        $takerOrMaker = null;
+        $isMaker = $this->safe_bool($trade, 'is_maker');
+        if ($isMaker !== null) {
+            $takerOrMaker = $isMaker ? 'maker' : 'taker';
+        }
+        $fee = null;
+        $feeCost = $this->safe_string($trade, 'trade_fee');
+        if ($feeCost !== null) {
+            $fee = array(
+                'currency' => $marketResolved['quote'],
+                'cost' => $feeCost,
+            );
+        }
+        return $this->safe_trade(array(
+            'id' => $this->safe_string($trade, 'trade_uuid'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'symbol' => $marketResolved['symbol'],
+            'side' => $side,
+            'price' => $price,
+            'amount' => $amount,
+            'cost' => $cost,
+            'order' => $this->safe_string($trade, 'uuid'),
+            'takerOrMaker' => $takerOrMaker,
+            'type' => $this->safe_string($trade, 'order_type'),
+            'fee' => $fee,
+            'info' => $trade,
+        ), $marketResolved);
+    }
+
+    public function handle_my_order(Client $client, array $message) {
+        // see: parseWsOrder
+        $tradeId = $this->safe_string($message, 'trade_uuid');
+        if ($tradeId !== null) {
+            $this->handle_my_trade($client, $message);
+        }
+        $this->handle_order($client, $message);
+    }
+
+    public function handle_my_trade(Client $client, array $message) {
+        // see: parseWsOrder
+        if ($this->myTrades === null) {
+            $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
+            $this->myTrades = new ArrayCacheBySymbolById($limit);
+        }
+        $myTrades = $this->myTrades;
+        $trade = $this->parse_ws_trade($message);
+        $myTrades->append($trade);
+        $messageHash = 'myTrades';
+        $client->resolve($myTrades, $messageHash);
+        $client->resolve($myTrades, 'myTrades:' . $this->safe_string($trade, 'symbol', ''));
+    }
+
+    public function handle_order(Client $client, array $message) {
+        $parsed = $this->parse_ws_order($message);
+        $symbol = $this->safe_string($parsed, 'symbol');
+        $orderId = $this->safe_string($parsed, 'id');
+        if ($this->orders === null) {
+            $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
+            $this->orders = new ArrayCacheBySymbolById($limit);
+        }
+        $cachedOrders = $this->orders;
+        $orders = ($symbol === null) ? array() : $this->safe_dict($cachedOrders->hashmap, $symbol, array());
+        $order = ($orderId === null) ? null : $this->safe_dict($orders, $orderId);
+        if ($order !== null) {
+            // paid_fee is cumulative, so the cached fee is only a fallback
+            $parsedFee = $this->safe_dict($parsed, 'fee');
+            if ($parsedFee === null) {
+                $fee = $this->safe_value($order, 'fee');
+                if ($fee !== null) {
+                    $parsed['fee'] = $fee;
+                }
+                $fees = $this->safe_list($order, 'fees');
+                if ($fees !== null) {
+                    $parsed['fees'] = $fees;
+                }
+            }
+            $parsed['trades'] = $this->safe_value($order, 'trades');
+            $lastTradeTimestamp = $this->safe_integer($parsed, 'lastTradeTimestamp');
+            if ($lastTradeTimestamp === null) {
+                $parsed['lastTradeTimestamp'] = $this->safe_integer($order, 'lastTradeTimestamp');
+            }
+            $timestamp = $this->safe_integer($parsed, 'timestamp');
+            if ($timestamp === null) {
+                $parsed['timestamp'] = $this->safe_integer($order, 'timestamp');
+                $parsed['datetime'] = $this->safe_string($order, 'datetime');
+            }
+            // fill updates carry the fill price and volume instead of the order's
+            $rawStatus = $this->safe_string($message, 'state');
+            if ($rawStatus === 'trade') {
+                $cachedPrice = $this->safe_number($order, 'price');
+                if ($cachedPrice !== null) {
+                    $parsed['price'] = $cachedPrice;
+                }
+                $cachedAmount = $this->safe_number($order, 'amount');
+                if ($cachedAmount !== null) {
+                    $parsed['amount'] = $cachedAmount;
+                }
+            }
+        }
+        $cachedOrders->append($parsed);
+        $messageHash = 'myOrder';
+        $client->resolve($this->orders, $messageHash);
+        $client->resolve($this->orders, $messageHash . ':' . $this->safe_string($parsed, 'symbol', ''));
+    }
+
+    public function watch_balance($params = array()): PromiseInterface {
+        return Async\async(self::do_watch_balance(...))($params);
+    }
+
+    private function do_watch_balance($params = array()) {
+        /**
+         *
+         * @see https://global-docs.upbit.com/reference/websocket-myasset
+         *
+         * query for balance and get the amount of funds available for trading or funds locked in orders
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $channel = 'myAsset';
+        $messageHash = 'myAsset';
+        return Async\await($this->watch_private(null, $channel, $messageHash));
+    }
+
+    public function handle_balance(Client $client, array $message) {
+        //
+        // {
+        //     "type": "myAsset",
+        //     "asset_uuid": "e635f223-1609-4969-8fb6-4376937baad6",
+        //     "assets": [
+        //       {
+        //         "currency": "SGD",
+        //         "balance": 1386929.37231066771348207123,
+        //         "locked": 10329.670127489597585685
+        //       }
+        //     ],
+        //     "asset_timestamp": 1710146517259,
+        //     "timestamp": 1710146517267,
+        //     "stream_type": "REALTIME"
+        // }
+        //
+        $data = $this->safe_list($message, 'assets', array());
+        $timestamp = $this->safe_integer($message, 'timestamp');
+        $this->balance['timestamp'] = $timestamp;
+        $this->balance['datetime'] = $this->iso8601($timestamp);
+        for ($i = 0; $i < count($data); $i++) {
+            $balance = $this->safe_dict($data, $i);
+            $currencyId = $this->safe_string($balance, 'currency');
+            $code = $this->safe_currency_code($currencyId);
+            $available = $this->safe_string($balance, 'balance');
+            $frozen = $this->safe_string($balance, 'locked');
+            $account = $this->account();
+            $account['free'] = $available;
+            $account['used'] = $frozen;
+            if ($code !== null) {
+                $this->balance[$code] = $account;
+            }
+            $this->balance = $this->safe_balance($this->balance);
+        }
+        $messageHash = $this->safe_string($message, 'type');
+        $client->resolve($this->balance, $messageHash);
+    }
+
+    public function handle_message(Client $client, array $message) {
         $methods = array(
             'ticker' => array($this, 'handle_ticker'),
             'orderbook' => array($this, 'handle_order_book'),
             'trade' => array($this, 'handle_trades'),
+            'myOrder' => array($this, 'handle_my_order'),
+            'myAsset' => array($this, 'handle_balance'),
+            'candle.1s' => array($this, 'handle_ohlcv'),
         );
         $methodName = $this->safe_string($message, 'type');
         $method = $this->safe_value($methods, $methodName);
-        if ($method) {
+        if ($method !== null) {
             $method($client, $message);
         }
     }

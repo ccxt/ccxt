@@ -1,27 +1,33 @@
 'use strict';
 
+Object.defineProperty(exports, '__esModule', { value: true });
+
+var sha2_js = require('@noble/hashes/sha2.js');
 var xt$1 = require('./abstract/xt.js');
 var Precise = require('./base/Precise.js');
 var number = require('./base/functions/number.js');
 var errors = require('./base/errors.js');
-var sha256 = require('./static_dependencies/noble-hashes/sha256.js');
 
+// ----------------------------------------------------------------------------
 //  ---------------------------------------------------------------------------
-//  ---------------------------------------------------------------------------
-class xt extends xt$1 {
+/**
+ * @class xt
+ * @augments Exchange
+ */
+class xt extends xt$1["default"] {
     describe() {
         return this.deepExtend(super.describe(), {
             'id': 'xt',
             'name': 'XT',
-            'countries': ['SC'],
+            'countries': ['SC'], // Seychelles
             // spot api ratelimits are undefined, 10/s/ip, 50/s/ip, 100/s/ip or 200/s/ip
             // futures 3 requests per second => 1000ms / (100 * 3.33) = 3.003 (get assets -> fetchMarkets & fetchCurrencies)
             // futures 10 requests per second => 1000ms / (100 * 1) = 10 (all other)
             // futures 1000 times per minute for each single IP -> Otherwise account locked for 10min
             'rateLimit': 100,
             'version': 'v4',
-            'certified': true,
-            'pro': false,
+            'certified': false,
+            'pro': true,
             'has': {
                 'CORS': false,
                 'spot': true,
@@ -35,11 +41,14 @@ class xt extends xt$1 {
                 'cancelOrder': true,
                 'cancelOrders': true,
                 'createDepositAddress': false,
+                'createMarketBuyOrderWithCost': true,
+                'createMarketSellOrderWithCost': false,
                 'createOrder': true,
-                'createPostOnlyOrder': false,
+                'createPostOnlyOrder': true,
                 'createReduceOnlyOrder': true,
-                'editOrder': false,
+                'editOrder': true,
                 'fetchAccounts': false,
+                'fetchAllGreeks': false,
                 'fetchBalance': true,
                 'fetchBidsAsks': true,
                 'fetchBorrowInterest': false,
@@ -52,14 +61,19 @@ class xt extends xt$1 {
                 'fetchCurrencies': true,
                 'fetchDeposit': false,
                 'fetchDepositAddress': true,
+                'fetchDepositAddresses': false,
+                'fetchDepositAddressesByNetwork': false,
                 'fetchDeposits': true,
                 'fetchDepositWithdrawals': false,
                 'fetchDepositWithdrawFee': false,
                 'fetchDepositWithdrawFees': false,
                 'fetchFundingHistory': true,
+                'fetchFundingInterval': true,
+                'fetchFundingIntervals': false,
                 'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
                 'fetchFundingRates': false,
+                'fetchGreeks': false,
                 'fetchIndexOHLCV': false,
                 'fetchL3OrderBook': false,
                 'fetchLedger': true,
@@ -71,9 +85,11 @@ class xt extends xt$1 {
                 'fetchMarkOHLCV': false,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
-                'fetchOpenInterest': false,
+                'fetchOpenInterest': true,
                 'fetchOpenInterestHistory': false,
                 'fetchOpenOrders': true,
+                'fetchOption': false,
+                'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
                 'fetchOrderBooks': false,
@@ -82,6 +98,7 @@ class xt extends xt$1 {
                 'fetchOrderTrades': false,
                 'fetchPosition': true,
                 'fetchPositions': true,
+                'fetchPositionsHistory': true,
                 'fetchPremiumIndexOHLCV': false,
                 'fetchSettlementHistory': false,
                 'fetchStatus': false,
@@ -89,14 +106,15 @@ class xt extends xt$1 {
                 'fetchTickers': true,
                 'fetchTime': true,
                 'fetchTrades': true,
-                'fetchTradingFee': false,
-                'fetchTradingFees': false,
+                'fetchTradingFee': true,
+                'fetchTradingFees': true,
                 'fetchTradingLimits': false,
                 'fetchTransactionFee': false,
                 'fetchTransactionFees': false,
                 'fetchTransactions': false,
                 'fetchTransfer': false,
                 'fetchTransfers': false,
+                'fetchVolatilityHistory': false,
                 'fetchWithdrawal': false,
                 'fetchWithdrawals': true,
                 'fetchWithdrawalWhitelist': false,
@@ -104,7 +122,7 @@ class xt extends xt$1 {
                 'repayMargin': false,
                 'setLeverage': true,
                 'setMargin': false,
-                'setMarginMode': false,
+                'setMarginMode': true,
                 'setPositionMode': false,
                 'signIn': false,
                 'transfer': true,
@@ -112,7 +130,7 @@ class xt extends xt$1 {
             },
             'precisionMode': number.TICK_SIZE,
             'urls': {
-                'logo': 'https://user-images.githubusercontent.com/14319357/232636712-466df2fc-560a-4ca4-aab2-b1d954a58e24.jpg',
+                'logo': 'https://github.com/user-attachments/assets/1f916564-6507-4549-af96-22837bb0a0c7',
                 'api': {
                     'spot': 'https://sapi.xt.com',
                     'linear': 'https://fapi.xt.com',
@@ -131,194 +149,249 @@ class xt extends xt$1 {
                 'public': {
                     'spot': {
                         'get': {
-                            'currencies': 1,
-                            'depth': 0.05,
-                            'kline': 0.1,
-                            'symbol': 1,
-                            'ticker': 1,
-                            'ticker/book': 1,
-                            'ticker/price': 1,
-                            'ticker/24h': 1,
-                            'time': 1,
-                            'trade/history': 0.1,
-                            'trade/recent': 0.1,
-                            'wallet/support/currency': 1,
+                            'currencies': { 'cost': 1 },
+                            'depth': { 'cost': 10 },
+                            'kline': { 'cost': 1 },
+                            'symbol': { 'cost': 1 }, // 1 for a single symbol
+                            'ticker': { 'cost': 1 }, // 1 for a single symbol
+                            'ticker/book': { 'cost': 1 }, // 1 for a single symbol
+                            'ticker/price': { 'cost': 1 }, // 1 for a single symbol
+                            'ticker/24h': { 'cost': 1 }, // 1 for a single symbol
+                            'time': { 'cost': 1 },
+                            'trade/history': { 'cost': 1 },
+                            'trade/recent': { 'cost': 1 },
+                            'wallet/support/currency': { 'cost': 1 },
                         },
                     },
                     'linear': {
                         'get': {
-                            'future/market/v1/public/contract/risk-balance': 1,
-                            'future/market/v1/public/contract/open-interest': 1,
-                            'future/market/v1/public/leverage/bracket/detail': 1,
-                            'future/market/v1/public/leverage/bracket/list': 1,
-                            'future/market/v1/public/q/agg-ticker': 1,
-                            'future/market/v1/public/q/agg-tickers': 1,
-                            'future/market/v1/public/q/deal': 1,
-                            'future/market/v1/public/q/depth': 1,
-                            'future/market/v1/public/q/funding-rate': 1,
-                            'future/market/v1/public/q/funding-rate-record': 1,
-                            'future/market/v1/public/q/index-price': 1,
-                            'future/market/v1/public/q/kline': 1,
-                            'future/market/v1/public/q/mark-price': 1,
-                            'future/market/v1/public/q/symbol-index-price': 1,
-                            'future/market/v1/public/q/symbol-mark-price': 1,
-                            'future/market/v1/public/q/ticker': 1,
-                            'future/market/v1/public/q/tickers': 1,
-                            'future/market/v1/public/symbol/coins': 3.33,
-                            'future/market/v1/public/symbol/detail': 3.33,
-                            'future/market/v1/public/symbol/list': 1,
+                            'future/market/v1/public/contract/risk-balance': { 'cost': 1 },
+                            'future/market/v1/public/contract/open-interest': { 'cost': 1 },
+                            'future/market/v1/public/leverage/bracket/detail': { 'cost': 1 },
+                            'future/market/v1/public/leverage/bracket/list': { 'cost': 1 },
+                            'future/market/v1/public/q/agg-ticker': { 'cost': 1 },
+                            'future/market/v1/public/q/agg-tickers': { 'cost': 1 },
+                            'future/market/v1/public/q/deal': { 'cost': 1 },
+                            'future/market/v1/public/q/depth': { 'cost': 1 },
+                            'future/market/v1/public/q/funding-rate': { 'cost': 1 },
+                            'future/market/v1/public/q/funding-rate-record': { 'cost': 1 },
+                            'future/market/v1/public/q/index-price': { 'cost': 1 },
+                            'future/market/v1/public/q/kline': { 'cost': 1 },
+                            'future/market/v1/public/q/mark-price': { 'cost': 1 },
+                            'future/market/v1/public/q/symbol-index-price': { 'cost': 1 },
+                            'future/market/v1/public/q/symbol-mark-price': { 'cost': 1 },
+                            'future/market/v1/public/q/ticker': { 'cost': 1 },
+                            'future/market/v1/public/q/ticker/books': { 'cost': 1 },
+                            'future/market/v1/public/q/tickers': { 'cost': 1 },
+                            'future/market/v1/public/symbol/coins': { 'cost': 3.33 },
+                            'future/market/v1/public/symbol/detail': { 'cost': 3.33 },
+                            'future/market/v1/public/symbol/list': { 'cost': 1 },
                         },
                     },
                     'inverse': {
                         'get': {
-                            'future/market/v1/public/contract/risk-balance': 1,
-                            'future/market/v1/public/contract/open-interest': 1,
-                            'future/market/v1/public/leverage/bracket/detail': 1,
-                            'future/market/v1/public/leverage/bracket/list': 1,
-                            'future/market/v1/public/q/agg-ticker': 1,
-                            'future/market/v1/public/q/agg-tickers': 1,
-                            'future/market/v1/public/q/deal': 1,
-                            'future/market/v1/public/q/depth': 1,
-                            'future/market/v1/public/q/funding-rate': 1,
-                            'future/market/v1/public/q/funding-rate-record': 1,
-                            'future/market/v1/public/q/index-price': 1,
-                            'future/market/v1/public/q/kline': 1,
-                            'future/market/v1/public/q/mark-price': 1,
-                            'future/market/v1/public/q/symbol-index-price': 1,
-                            'future/market/v1/public/q/symbol-mark-price': 1,
-                            'future/market/v1/public/q/ticker': 1,
-                            'future/market/v1/public/q/tickers': 1,
-                            'future/market/v1/public/symbol/coins': 3.33,
-                            'future/market/v1/public/symbol/detail': 3.33,
-                            'future/market/v1/public/symbol/list': 1,
+                            'future/market/v1/public/contract/risk-balance': { 'cost': 1 },
+                            'future/market/v1/public/contract/open-interest': { 'cost': 1 },
+                            'future/market/v1/public/leverage/bracket/detail': { 'cost': 1 },
+                            'future/market/v1/public/leverage/bracket/list': { 'cost': 1 },
+                            'future/market/v1/public/q/agg-ticker': { 'cost': 1 },
+                            'future/market/v1/public/q/agg-tickers': { 'cost': 1 },
+                            'future/market/v1/public/q/deal': { 'cost': 1 },
+                            'future/market/v1/public/q/depth': { 'cost': 1 },
+                            'future/market/v1/public/q/funding-rate': { 'cost': 1 },
+                            'future/market/v1/public/q/funding-rate-record': { 'cost': 1 },
+                            'future/market/v1/public/q/index-price': { 'cost': 1 },
+                            'future/market/v1/public/q/kline': { 'cost': 1 },
+                            'future/market/v1/public/q/mark-price': { 'cost': 1 },
+                            'future/market/v1/public/q/symbol-index-price': { 'cost': 1 },
+                            'future/market/v1/public/q/symbol-mark-price': { 'cost': 1 },
+                            'future/market/v1/public/q/ticker': { 'cost': 1 },
+                            'future/market/v1/public/q/ticker/books': { 'cost': 1 },
+                            'future/market/v1/public/q/tickers': { 'cost': 1 },
+                            'future/market/v1/public/symbol/coins': { 'cost': 3.33 },
+                            'future/market/v1/public/symbol/detail': { 'cost': 3.33 },
+                            'future/market/v1/public/symbol/list': { 'cost': 1 },
                         },
                     },
                 },
                 'private': {
                     'spot': {
                         'get': {
-                            'balance': 1,
-                            'balances': 1,
-                            'batch-order': 1,
-                            'deposit/address': 1,
-                            'deposit/history': 1,
-                            'history-order': 1,
-                            'open-order': 1,
-                            'order': 1,
-                            'order/{orderId}': 1,
-                            'trade': 1,
-                            'withdraw/history': 1,
+                            'balance': { 'cost': 1 },
+                            'balances': { 'cost': 1 },
+                            'batch-order': { 'cost': 1 },
+                            'deposit/address': { 'cost': 1 },
+                            'deposit/history': { 'cost': 1 },
+                            'history-order': { 'cost': 1 },
+                            'open-order': { 'cost': 1 },
+                            'order': { 'cost': 1 },
+                            'order/{orderId}': { 'cost': 1 },
+                            'trade': { 'cost': 1 },
+                            'withdraw/history': { 'cost': 1 },
                         },
                         'post': {
-                            'order': 0.2,
-                            'withdraw': 1,
-                            'balance/transfer': 1,
-                            'balance/account/transfer': 1,
+                            'order': { 'cost': 0.2 },
+                            'withdraw': { 'cost': 10 },
+                            'balance/transfer': { 'cost': 1 },
+                            'balance/account/transfer': { 'cost': 1 },
+                            'ws-token': { 'cost': 1 },
                         },
                         'delete': {
-                            'batch-order': 1,
-                            'open-order': 1,
-                            'order/{orderId}': 1,
+                            'batch-order': { 'cost': 1 },
+                            'open-order': { 'cost': 1 },
+                            'order/{orderId}': { 'cost': 1 },
+                        },
+                        'put': {
+                            'order/{orderId}': { 'cost': 1 },
                         },
                     },
                     'linear': {
                         'get': {
-                            'future/trade/v1/entrust/plan-detail': 1,
-                            'future/trade/v1/entrust/plan-list': 1,
-                            'future/trade/v1/entrust/plan-list-history': 1,
-                            'future/trade/v1/entrust/profit-detail': 1,
-                            'future/trade/v1/entrust/profit-list': 1,
-                            'future/trade/v1/order/detail': 1,
-                            'future/trade/v1/order/list': 1,
-                            'future/trade/v1/order/list-history': 1,
-                            'future/trade/v1/order/trade-list': 1,
-                            'future/user/v1/account/info': 1,
-                            'future/user/v1/balance/bills': 1,
-                            'future/user/v1/balance/detail': 1,
-                            'future/user/v1/balance/funding-rate-list': 1,
-                            'future/user/v1/balance/list': 1,
-                            'future/user/v1/position/adl': 1,
-                            'future/user/v1/position/list': 1,
-                            'future/user/v1/user/collection/list': 1,
-                            'future/user/v1/user/listen-key': 1,
+                            'future/copytrade/user/v1/copy-trade/current-following-v2': { 'cost': 1 },
+                            'future/copytrade/user/v1/copy-trade/follower-balance-bill': { 'cost': 1 },
+                            'future/copytrade/user/v1/copy-trade/follower-position': { 'cost': 1 },
+                            'future/trade/v1/entrust/plan-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/plan-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/plan-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/reverse-plan-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/reverse-plan-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-list-history': { 'cost': 1 },
+                            'future/trade/v1/order-entrust/list': { 'cost': 1 },
+                            'future/trade/v1/order/detail': { 'cost': 1 },
+                            'future/trade/v1/order/list': { 'cost': 1 },
+                            'future/trade/v1/order/list-history': { 'cost': 1 },
+                            'future/trade/v1/order/trade-history': { 'cost': 1 },
+                            'future/trade/v1/position/list-history': { 'cost': 1 },
+                            'future/trade/v1/position/cross-margin/{symbol}': { 'cost': 1 },
+                            'future/trade/v1/position/leverage/list': { 'cost': 1 },
+                            'future/trade/v1/position/list/active': { 'cost': 1 },
+                            'future/trade/v1/order/trade-list': { 'cost': 1 },
+                            'future/trade/v1/order/trade-list-all': { 'cost': 1 },
+                            'future/user/v1/account/info': { 'cost': 1 },
+                            'future/user/v1/auto-deleverage/history': { 'cost': 1 },
+                            'future/user/v1/balance/bills': { 'cost': 1 },
+                            'future/user/v1/balance/detail': { 'cost': 1 },
+                            'future/user/v1/balance/funding-rate-list': { 'cost': 1 },
+                            'future/user/v1/balance/list': { 'cost': 1 },
+                            'future/user/v1/compat/balance/{coin}': { 'cost': 1 },
+                            'future/user/v1/position/adl': { 'cost': 1 },
+                            'future/user/v1/position/break-list': { 'cost': 1 },
+                            'future/user/v1/position/list': { 'cost': 1 },
+                            'future/user/v1/taker-over/list': { 'cost': 1 },
+                            'future/user/v1/user/step-rate': { 'cost': 1 },
+                            'future/user/v1/user/collection/list': { 'cost': 1 },
+                            'future/user/v1/user/listen-key': { 'cost': 1 },
                         },
                         'post': {
-                            'future/trade/v1/entrust/cancel-all-plan': 1,
-                            'future/trade/v1/entrust/cancel-all-profit-stop': 1,
-                            'future/trade/v1/entrust/cancel-plan': 1,
-                            'future/trade/v1/entrust/cancel-profit-stop': 1,
-                            'future/trade/v1/entrust/create-plan': 1,
-                            'future/trade/v1/entrust/create-profit': 1,
-                            'future/trade/v1/entrust/update-profit-stop': 1,
-                            'future/trade/v1/order/cancel': 1,
-                            'future/trade/v1/order/cancel-all': 1,
-                            'future/trade/v1/order/create': 1,
-                            'future/trade/v1/order/create-batch': 1,
-                            'future/user/v1/account/open': 1,
-                            'future/user/v1/position/adjust-leverage': 1,
-                            'future/user/v1/position/auto-margin': 1,
-                            'future/user/v1/position/close-all': 1,
-                            'future/user/v1/position/margin': 1,
-                            'future/user/v1/user/collection/add': 1,
-                            'future/user/v1/user/collection/cancel': 1,
+                            'future/trade/v1/entrust/cancel-all-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-all-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-all-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-profit': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/update-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/order/cancel': { 'cost': 1 },
+                            'future/trade/v1/order/cancel-all': { 'cost': 1 },
+                            'future/trade/v1/order/create': { 'cost': 1 },
+                            'future/trade/v1/order/create-batch': { 'cost': 1 },
+                            'future/trade/v1/order/update': { 'cost': 1 },
+                            'future/user/v1/account/open': { 'cost': 1 },
+                            'future/user/v1/position/adjust-leverage': { 'cost': 1 },
+                            'future/user/v1/position/auto-margin': { 'cost': 1 },
+                            'future/user/v1/position/close-all': { 'cost': 1 },
+                            'future/user/v1/position/margin': { 'cost': 1 },
+                            'future/user/v1/user/collection/add': { 'cost': 1 },
+                            'future/user/v1/user/collection/cancel': { 'cost': 1 },
+                            'future/user/v1/position/change-type': { 'cost': 1 },
                         },
                     },
                     'inverse': {
                         'get': {
-                            'future/trade/v1/entrust/plan-detail': 1,
-                            'future/trade/v1/entrust/plan-list': 1,
-                            'future/trade/v1/entrust/plan-list-history': 1,
-                            'future/trade/v1/entrust/profit-detail': 1,
-                            'future/trade/v1/entrust/profit-list': 1,
-                            'future/trade/v1/order/detail': 1,
-                            'future/trade/v1/order/list': 1,
-                            'future/trade/v1/order/list-history': 1,
-                            'future/trade/v1/order/trade-list': 1,
-                            'future/user/v1/account/info': 1,
-                            'future/user/v1/balance/bills': 1,
-                            'future/user/v1/balance/detail': 1,
-                            'future/user/v1/balance/funding-rate-list': 1,
-                            'future/user/v1/balance/list': 1,
-                            'future/user/v1/position/adl': 1,
-                            'future/user/v1/position/list': 1,
-                            'future/user/v1/user/collection/list': 1,
-                            'future/user/v1/user/listen-key': 1,
+                            'future/trade/v1/entrust/plan-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/plan-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/plan-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/profit-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/reverse-plan-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/reverse-plan-list-history': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-detail': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-list': { 'cost': 1 },
+                            'future/trade/v1/entrust/track-list-history': { 'cost': 1 },
+                            'future/trade/v1/order-entrust/list': { 'cost': 1 },
+                            'future/trade/v1/order/detail': { 'cost': 1 },
+                            'future/trade/v1/order/list': { 'cost': 1 },
+                            'future/trade/v1/order/list-history': { 'cost': 1 },
+                            'future/trade/v1/order/trade-history': { 'cost': 1 },
+                            'future/trade/v1/position/list-history': { 'cost': 1 },
+                            'future/trade/v1/position/cross-margin/{symbol}': { 'cost': 1 },
+                            'future/trade/v1/position/leverage/list': { 'cost': 1 },
+                            'future/trade/v1/position/list/active': { 'cost': 1 },
+                            'future/trade/v1/order/trade-list': { 'cost': 1 },
+                            'future/trade/v1/order/trade-list-all': { 'cost': 1 },
+                            'future/user/v1/account/info': { 'cost': 1 },
+                            'future/user/v1/auto-deleverage/history': { 'cost': 1 },
+                            'future/user/v1/balance/bills': { 'cost': 1 },
+                            'future/user/v1/balance/detail': { 'cost': 1 },
+                            'future/user/v1/balance/funding-rate-list': { 'cost': 1 },
+                            'future/user/v1/balance/list': { 'cost': 1 },
+                            'future/user/v1/compat/balance/{coin}': { 'cost': 1 },
+                            'future/user/v1/position/adl': { 'cost': 1 },
+                            'future/user/v1/position/break-list': { 'cost': 1 },
+                            'future/user/v1/position/list': { 'cost': 1 },
+                            'future/user/v1/taker-over/list': { 'cost': 1 },
+                            'future/user/v1/user/step-rate': { 'cost': 1 },
+                            'future/user/v1/user/collection/list': { 'cost': 1 },
+                            'future/user/v1/user/listen-key': { 'cost': 1 },
                         },
                         'post': {
-                            'future/trade/v1/entrust/cancel-all-plan': 1,
-                            'future/trade/v1/entrust/cancel-all-profit-stop': 1,
-                            'future/trade/v1/entrust/cancel-plan': 1,
-                            'future/trade/v1/entrust/cancel-profit-stop': 1,
-                            'future/trade/v1/entrust/create-plan': 1,
-                            'future/trade/v1/entrust/create-profit': 1,
-                            'future/trade/v1/entrust/update-profit-stop': 1,
-                            'future/trade/v1/order/cancel': 1,
-                            'future/trade/v1/order/cancel-all': 1,
-                            'future/trade/v1/order/create': 1,
-                            'future/trade/v1/order/create-batch': 1,
-                            'future/user/v1/account/open': 1,
-                            'future/user/v1/position/adjust-leverage': 1,
-                            'future/user/v1/position/auto-margin': 1,
-                            'future/user/v1/position/close-all': 1,
-                            'future/user/v1/position/margin': 1,
-                            'future/user/v1/user/collection/add': 1,
-                            'future/user/v1/user/collection/cancel': 1,
+                            'future/trade/v1/entrust/cancel-all-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-all-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-all-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-plan': { 'cost': 1 },
+                            'future/trade/v1/entrust/cancel-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-profit': { 'cost': 1 },
+                            'future/trade/v1/entrust/create-track': { 'cost': 1 },
+                            'future/trade/v1/entrust/update-profit-stop': { 'cost': 1 },
+                            'future/trade/v1/order/cancel': { 'cost': 1 },
+                            'future/trade/v1/order/cancel-all': { 'cost': 1 },
+                            'future/trade/v1/order/create': { 'cost': 1 },
+                            'future/trade/v1/order/create-batch': { 'cost': 1 },
+                            'future/trade/v1/order/update': { 'cost': 1 },
+                            'future/user/v1/account/open': { 'cost': 1 },
+                            'future/user/v1/position/adjust-leverage': { 'cost': 1 },
+                            'future/user/v1/position/auto-margin': { 'cost': 1 },
+                            'future/user/v1/position/close-all': { 'cost': 1 },
+                            'future/user/v1/position/margin': { 'cost': 1 },
+                            'future/user/v1/user/collection/add': { 'cost': 1 },
+                            'future/user/v1/user/collection/cancel': { 'cost': 1 },
+                            'future/user/v1/position/change-type': { 'cost': 1 },
                         },
                     },
                     'user': {
                         'get': {
-                            'user/account': 1,
-                            'user/account/api-key': 1,
+                            'user/account': { 'cost': 1 },
+                            'user/account/api-key': { 'cost': 1 },
                         },
                         'post': {
-                            'user/account': 1,
-                            'user/account/api-key': 1,
+                            'user/account': { 'cost': 1 },
+                            'user/account/api-key': { 'cost': 1 },
                         },
                         'put': {
-                            'user/account/api-key': 1,
+                            'user/account/api-key': { 'cost': 1 },
                         },
                         'delete': {
-                            'user/account/{apikeyId}': 1,
+                            'user/account/{apiKeyId}': { 'cost': 1 },
                         },
                     },
                 },
@@ -399,117 +472,119 @@ class xt extends xt$1 {
             },
             'exceptions': {
                 'exact': {
-                    '400': errors.NetworkError,
-                    '404': errors.ExchangeError,
-                    '429': errors.RateLimitExceeded,
-                    '500': errors.ExchangeError,
-                    '502': errors.ExchangeError,
-                    '503': errors.OnMaintenance,
-                    'AUTH_001': errors.AuthenticationError,
-                    'AUTH_002': errors.AuthenticationError,
-                    'AUTH_003': errors.AuthenticationError,
-                    'AUTH_004': errors.AuthenticationError,
-                    'AUTH_005': errors.AuthenticationError,
-                    'AUTH_006': errors.AuthenticationError,
-                    'AUTH_007': errors.AuthenticationError,
-                    'AUTH_101': errors.AuthenticationError,
-                    'AUTH_102': errors.AuthenticationError,
-                    'AUTH_103': errors.AuthenticationError,
-                    'AUTH_104': errors.AuthenticationError,
-                    'AUTH_105': errors.AuthenticationError,
-                    'AUTH_106': errors.PermissionDenied,
-                    'SYMBOL_001': errors.BadSymbol,
-                    'SYMBOL_002': errors.BadSymbol,
-                    'SYMBOL_003': errors.BadSymbol,
-                    'SYMBOL_004': errors.BadSymbol,
-                    'SYMBOL_005': errors.BadSymbol,
-                    'ORDER_001': errors.InvalidOrder,
-                    'ORDER_002': errors.InsufficientFunds,
-                    'ORDER_003': errors.InvalidOrder,
-                    'ORDER_004': errors.InvalidOrder,
-                    'ORDER_005': errors.InvalidOrder,
-                    'ORDER_006': errors.InvalidOrder,
-                    'ORDER_007': errors.PermissionDenied,
-                    'ORDER_F0101': errors.InvalidOrder,
-                    'ORDER_F0102': errors.InvalidOrder,
-                    'ORDER_F0103': errors.InvalidOrder,
-                    'ORDER_F0201': errors.InvalidOrder,
-                    'ORDER_F0202': errors.InvalidOrder,
-                    'ORDER_F0203': errors.InvalidOrder,
-                    'ORDER_F0301': errors.InvalidOrder,
-                    'ORDER_F0401': errors.InvalidOrder,
-                    'ORDER_F0501': errors.InvalidOrder,
-                    'ORDER_F0502': errors.InvalidOrder,
-                    'ORDER_F0601': errors.InvalidOrder,
-                    'COMMON_001': errors.ExchangeError,
-                    'COMMON_002': errors.ExchangeError,
-                    'COMMON_003': errors.BadRequest,
-                    'CURRENCY_001': errors.BadRequest,
-                    'DEPOSIT_001': errors.BadRequest,
-                    'DEPOSIT_002': errors.PermissionDenied,
-                    'DEPOSIT_003': errors.BadRequest,
-                    'DEPOSIT_004': errors.BadRequest,
-                    'DEPOSIT_005': errors.BadRequest,
-                    'DEPOSIT_006': errors.BadRequest,
-                    'DEPOSIT_007': errors.BadRequest,
-                    'DEPOSIT_008': errors.BadRequest,
-                    'WITHDRAW_001': errors.BadRequest,
-                    'WITHDRAW_002': errors.BadRequest,
-                    'WITHDRAW_003': errors.PermissionDenied,
-                    'WITHDRAW_004': errors.BadRequest,
-                    'WITHDRAW_005': errors.BadRequest,
-                    'WITHDRAW_006': errors.BadRequest,
-                    'WITHDRAW_008': errors.PermissionDenied,
-                    'WITHDRAW_009': errors.PermissionDenied,
-                    'WITHDRAW_010': errors.BadRequest,
-                    'WITHDRAW_011': errors.InsufficientFunds,
-                    'WITHDRAW_012': errors.PermissionDenied,
-                    'WITHDRAW_013': errors.PermissionDenied,
-                    'WITHDRAW_014': errors.BadRequest,
-                    'WITHDRAW_015': errors.BadRequest,
-                    'WITHDRAW_016': errors.BadRequest,
-                    'WITHDRAW_017': errors.BadRequest,
-                    'WITHDRAW_018': errors.BadRequest,
-                    'WITHDRAW_019': errors.BadRequest,
-                    'WITHDRAW_020': errors.PermissionDenied,
-                    'WITHDRAW_021': errors.PermissionDenied,
-                    'WITHDRAW_022': errors.BadRequest,
-                    'WITHDRAW_023': errors.BadRequest,
-                    'WITHDRAW_024': errors.BadRequest,
-                    'WITHDRAW_025': errors.BadRequest,
-                    'FUND_001': errors.BadRequest,
-                    'FUND_002': errors.InsufficientFunds,
-                    'FUND_003': errors.BadRequest,
-                    'FUND_004': errors.ExchangeError,
-                    'FUND_005': errors.PermissionDenied,
-                    'FUND_014': errors.BadRequest,
-                    'FUND_015': errors.BadRequest,
-                    'FUND_016': errors.BadRequest,
-                    'FUND_017': errors.BadRequest,
-                    'FUND_018': errors.BadRequest,
-                    'FUND_019': errors.BadRequest,
-                    'FUND_020': errors.BadRequest,
-                    'FUND_021': errors.BadRequest,
-                    'FUND_022': errors.BadRequest,
-                    'FUND_044': errors.BadRequest,
-                    'TRANSFER_001': errors.BadRequest,
-                    'TRANSFER_002': errors.InsufficientFunds,
-                    'TRANSFER_003': errors.BadRequest,
-                    'TRANSFER_004': errors.PermissionDenied,
-                    'TRANSFER_005': errors.PermissionDenied,
-                    'TRANSFER_006': errors.PermissionDenied,
-                    'TRANSFER_007': errors.RequestTimeout,
-                    'TRANSFER_008': errors.BadRequest,
-                    'TRANSFER_009': errors.BadRequest,
-                    'TRANSFER_010': errors.PermissionDenied,
-                    'TRANSFER_011': errors.PermissionDenied,
-                    'TRANSFER_012': errors.PermissionDenied,
-                    'symbol_not_support_trading_via_api': errors.BadSymbol,
+                    '400': errors.NetworkError, // {"returnCode":1,"msgInfo":"failure","error":{"code":"400","msg":"Connection refused: /10.0.26.71:8080"},"result":null}
+                    '404': errors.ExchangeError, // interface does not exist
+                    '429': errors.RateLimitExceeded, // The request is too frequent, please control the request rate according to the speed limit requirement
+                    '500': errors.ExchangeError, // Service exception
+                    '502': errors.ExchangeError, // Gateway exception
+                    '503': errors.OnMaintenance, // Service unavailable, please try again later
+                    'AUTH_001': errors.AuthenticationError, // missing request header xt-validate-appkey
+                    'AUTH_002': errors.AuthenticationError, // missing request header xt-validate-timestamp
+                    'AUTH_003': errors.AuthenticationError, // missing request header xt-validate-recvwindow
+                    'AUTH_004': errors.AuthenticationError, // bad request header xt-validate-recvwindow
+                    'AUTH_005': errors.AuthenticationError, // missing request header xt-validate-algorithms
+                    'AUTH_006': errors.AuthenticationError, // bad request header xt-validate-algorithms
+                    'AUTH_007': errors.AuthenticationError, // missing request header xt-validate-signature
+                    'AUTH_101': errors.AuthenticationError, // ApiKey does not exist
+                    'AUTH_102': errors.AuthenticationError, // ApiKey is not activated
+                    'AUTH_103': errors.AuthenticationError, // Signature error, {"rc":1,"mc":"AUTH_103","ma":[],"result":null}
+                    'AUTH_104': errors.AuthenticationError, // Unbound IP request
+                    'AUTH_105': errors.AuthenticationError, // outdated message
+                    'AUTH_106': errors.PermissionDenied, // Exceeded apikey permission
+                    'SYMBOL_001': errors.BadSymbol, // Symbol not exist
+                    'SYMBOL_002': errors.BadSymbol, // Symbol offline
+                    'SYMBOL_003': errors.BadSymbol, // Symbol suspend trading
+                    'SYMBOL_004': errors.BadSymbol, // Symbol country disallow trading
+                    'SYMBOL_005': errors.BadSymbol, // The symbol does not support trading via API
+                    'ORDER_001': errors.InvalidOrder, // Platform rejection
+                    'ORDER_002': errors.InsufficientFunds, // insufficient funds
+                    'ORDER_003': errors.InvalidOrder, // Trading Pair Suspended
+                    'ORDER_004': errors.InvalidOrder, // no transaction
+                    'ORDER_005': errors.InvalidOrder, // Order not exist
+                    'ORDER_006': errors.InvalidOrder, // Too many open orders
+                    'ORDER_007': errors.PermissionDenied, // The sub-account has no transaction authority
+                    'ORDER_F0101': errors.InvalidOrder, // Trigger Price Filter - Min
+                    'ORDER_F0102': errors.InvalidOrder, // Trigger Price Filter - Max
+                    'ORDER_F0103': errors.InvalidOrder, // Trigger Price Filter - Step Value
+                    'ORDER_F0201': errors.InvalidOrder, // Trigger Quantity Filter - Min
+                    'ORDER_F0202': errors.InvalidOrder, // Trigger Quantity Filter - Max
+                    'ORDER_F0203': errors.InvalidOrder, // Trigger Quantity Filter - Step Value
+                    'ORDER_F0301': errors.InvalidOrder, // Trigger QUOTE_QTY Filter - Min Value
+                    'ORDER_F0401': errors.InvalidOrder, // Trigger PROTECTION_ONLINE Filter
+                    'ORDER_F0501': errors.InvalidOrder, // Trigger PROTECTION_LIMIT Filter - Buy Max Deviation
+                    'ORDER_F0502': errors.InvalidOrder, // Trigger PROTECTION_LIMIT Filter - Sell Max Deviation
+                    'ORDER_F0601': errors.InvalidOrder, // Trigger PROTECTION_MARKET Filter
+                    'COMMON_001': errors.ExchangeError, // The user does not exist
+                    'COMMON_002': errors.ExchangeError, // System busy, please try it later
+                    'COMMON_003': errors.BadRequest, // Operation failed, please try it later
+                    'CURRENCY_001': errors.BadRequest, // Information of currency is abnormal
+                    'DEPOSIT_001': errors.BadRequest, // Deposit is not open
+                    'DEPOSIT_002': errors.PermissionDenied, // The current account security level is low, please bind any two security verifications in mobile phone/email/Google Authenticator before deposit
+                    'DEPOSIT_003': errors.BadRequest, // The format of address is incorrect, please enter again
+                    'DEPOSIT_004': errors.BadRequest, // The address is already exists, please enter again
+                    'DEPOSIT_005': errors.BadRequest, // Can not find the address of offline wallet
+                    'DEPOSIT_006': errors.BadRequest, // No deposit address, please try it later
+                    'DEPOSIT_007': errors.BadRequest, // Address is being generated, please try it later
+                    'DEPOSIT_008': errors.BadRequest, // Deposit is not available
+                    'WITHDRAW_001': errors.BadRequest, // Withdraw is not open
+                    'WITHDRAW_002': errors.BadRequest, // The withdrawal address is invalid
+                    'WITHDRAW_003': errors.PermissionDenied, // The current account security level is low, please bind any two security verifications in mobile phone/email/Google Authenticator before withdraw
+                    'WITHDRAW_004': errors.BadRequest, // The withdrawal address is not added
+                    'WITHDRAW_005': errors.BadRequest, // The withdrawal address cannot be empty
+                    'WITHDRAW_006': errors.BadRequest, // Memo cannot be empty
+                    'WITHDRAW_008': errors.PermissionDenied, // Risk control is triggered, withdraw of this currency is not currently supported
+                    'WITHDRAW_009': errors.PermissionDenied, // Withdraw failed, some assets in this withdraw are restricted by T+1 withdraw
+                    'WITHDRAW_010': errors.BadRequest, // The precision of withdrawal is invalid
+                    'WITHDRAW_011': errors.InsufficientFunds, // free balance is not enough
+                    'WITHDRAW_012': errors.PermissionDenied, // Withdraw failed, your remaining withdrawal limit today is not enough
+                    'WITHDRAW_013': errors.PermissionDenied, // Withdraw failed, your remaining withdrawal limit today is not enough, the withdrawal amount can be increased by completing a higher level of real-name authentication
+                    'WITHDRAW_014': errors.BadRequest, // This withdrawal address cannot be used in the internal transfer function, please cancel the internal transfer function before submitting
+                    'WITHDRAW_015': errors.BadRequest, // The withdrawal amount is not enough to deduct the handling fee
+                    'WITHDRAW_016': errors.BadRequest, // This withdrawal address is already exists
+                    'WITHDRAW_017': errors.BadRequest, // This withdrawal has been processed and cannot be canceled
+                    'WITHDRAW_018': errors.BadRequest, // Memo must be a number
+                    'WITHDRAW_019': errors.BadRequest, // Memo is incorrect, please enter again
+                    'WITHDRAW_020': errors.PermissionDenied, // Your withdrawal amount has reached the upper limit for today, please try it tomorrow
+                    'WITHDRAW_021': errors.PermissionDenied, // Your withdrawal amount has reached the upper limit for today, you can only withdraw up to {0} this time
+                    'WITHDRAW_022': errors.BadRequest, // Withdrawal amount must be greater than {0}
+                    'WITHDRAW_023': errors.BadRequest, // Withdrawal amount must be less than {0}
+                    'WITHDRAW_024': errors.BadRequest, // Withdraw is not supported
+                    'WITHDRAW_025': errors.BadRequest, // Please create a FIO address in the deposit page
+                    'FUND_001': errors.BadRequest, // Duplicate request (a bizId can only be requested once)
+                    'FUND_002': errors.InsufficientFunds, // Insufficient account balance
+                    'FUND_003': errors.BadRequest, // Transfer operations are not supported (for example, sub-accounts do not support financial transfers)
+                    'FUND_004': errors.ExchangeError, // Unfreeze failed
+                    'FUND_005': errors.PermissionDenied, // Transfer prohibited
+                    'FUND_014': errors.BadRequest, // The transfer-in account id and transfer-out account ID cannot be the same
+                    'FUND_015': errors.BadRequest, // From and to business types cannot be the same
+                    'FUND_016': errors.BadRequest, // Leverage transfer, symbol cannot be empty
+                    'FUND_017': errors.BadRequest, // Parameter error
+                    'FUND_018': errors.BadRequest, // Invalid freeze record
+                    'FUND_019': errors.BadRequest, // Freeze users not equal
+                    'FUND_020': errors.BadRequest, // Freeze currency are not equal
+                    'FUND_021': errors.BadRequest, // Operation not supported
+                    'FUND_022': errors.BadRequest, // Freeze record does not exist
+                    'FUND_044': errors.BadRequest, // The maximum length of the amount is 113 and cannot exceed the limit
+                    'TRANSFER_001': errors.BadRequest, // Duplicate request (a bizId can only be requested once)
+                    'TRANSFER_002': errors.InsufficientFunds, // Insufficient account balance
+                    'TRANSFER_003': errors.BadRequest, // User not registered
+                    'TRANSFER_004': errors.PermissionDenied, // The currency is not allowed to be transferred
+                    'TRANSFER_005': errors.PermissionDenied, // The user’s currency is not allowed to be transferred
+                    'TRANSFER_006': errors.PermissionDenied, // Transfer prohibited
+                    'TRANSFER_007': errors.RequestTimeout, // Request timed out
+                    'TRANSFER_008': errors.BadRequest, // Transferring to a leveraged account is abnormal
+                    'TRANSFER_009': errors.BadRequest, // Departing from a leveraged account is abnormal
+                    'TRANSFER_010': errors.PermissionDenied, // Leverage cleared, transfer prohibited
+                    'TRANSFER_011': errors.PermissionDenied, // Leverage with borrowing, transfer prohibited
+                    'TRANSFER_012': errors.PermissionDenied, // Currency transfer prohibited
+                    'symbol_not_support_trading_via_api': errors.BadSymbol, // {"returnCode":1,"msgInfo":"failure","error":{"code":"symbol_not_support_trading_via_api","msg":"The symbol does not support trading via API"},"result":null}
                     'open_order_min_nominal_value_limit': errors.InvalidOrder, // {"returnCode":1,"msgInfo":"failure","error":{"code":"open_order_min_nominal_value_limit","msg":"Exceeds the minimum notional value of a single order"},"result":null}
+                    'insufficient_balance': errors.InsufficientFunds,
                 },
                 'broad': {
-                    'The symbol does not support trading via API': errors.BadSymbol,
+                    'The symbol does not support trading via API': errors.BadSymbol, // {"returnCode":1,"msgInfo":"failure","error":{"code":"symbol_not_support_trading_via_api","msg":"The symbol does not support trading via API"},"result":null}
                     'Exceeds the minimum notional value of a single order': errors.InvalidOrder, // {"returnCode":1,"msgInfo":"failure","error":{"code":"open_order_min_nominal_value_limit","msg":"Exceeds the minimum notional value of a single order"},"result":null}
+                    'insufficient balance': errors.InsufficientFunds,
                 },
             },
             'timeframes': {
@@ -517,13 +592,13 @@ class xt extends xt$1 {
                 '5m': '5m',
                 '15m': '15m',
                 '30m': '30m',
-                '1h': '1h',
-                '2h': '2h',
+                '1h': '1h', // spot only
+                '2h': '2h', // spot only
                 '4h': '4h',
-                '6h': '6h',
-                '8h': '8h',
+                '6h': '6h', // spot only
+                '8h': '8h', // spot only
                 '1d': '1d',
-                '3d': '3d',
+                '3d': '3d', // spot only
                 '1w': '1w',
                 '1M': '1M', // spot only
             },
@@ -545,9 +620,6 @@ class xt extends xt$1 {
                     'TRC20': 'Tron',
                     'BEP20': 'BNB Smart Chain',
                     'BEP2': 'BNB-BEP2',
-                    'ETH': 'Ethereum',
-                    'TRON': 'Tron',
-                    'BNB': 'BNB Smart Chain',
                     'AVAX': 'AVAX C-Chain',
                     'GAL': 'GAL(FT)',
                     'ALEO': 'ALEO(IOU)',
@@ -662,20 +734,159 @@ class xt extends xt$1 {
                 'createMarketBuyOrderRequiresPrice': true,
                 'recvWindow': '5000', // in milliseconds, spot only
             },
+            'features': {
+                'default': {
+                    'sandbox': false,
+                    'createOrder': {
+                        'marginMode': true,
+                        'triggerPrice': false,
+                        'triggerDirection': false,
+                        'triggerPriceType': undefined,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined,
+                        'timeInForce': {
+                            'IOC': true,
+                            'FOK': true,
+                            'PO': true,
+                            'GTD': false,
+                        },
+                        'hedged': false,
+                        'trailing': false,
+                        'leverage': false,
+                        'marketBuyByCost': true,
+                        'marketBuyRequiresPrice': false,
+                        'selfTradePrevention': false,
+                        'iceberg': false,
+                    },
+                    'createOrders': undefined,
+                    'fetchMyTrades': {
+                        'marginMode': true,
+                        'limit': 100,
+                        'daysBack': 100000, // todo
+                        'untilDays': 100000, // todo
+                        'marketType': true,
+                        'subType': true,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': true, // todo TPSL kind
+                        'trailing': false,
+                        'marketType': true,
+                        'subType': true,
+                        'symbolRequired': false,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': true,
+                        'limit': 100,
+                        'trigger': true, // todo TPSL
+                        'trailing': false,
+                        'marketType': true,
+                        'subType': true,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrders': {
+                        'marginMode': true,
+                        'limit': 100,
+                        'daysBack': 100000, // todo
+                        'untilDays': 100000, // todo
+                        'trigger': true, // todo TPSL
+                        'trailing': false,
+                        'marketType': true,
+                        'subType': true,
+                        'symbolRequired': false,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': true,
+                        'limit': 100,
+                        'daysBack': 100000, // todo
+                        'daysBackCanceled': 1, // todo
+                        'untilDays': 100000, // todo
+                        'trigger': true, // todo TPSL
+                        'trailing': false,
+                        'marketType': true,
+                        'subType': true,
+                        'symbolRequired': false,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1000, // todo for derivatives
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forDerivatives': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'marginMode': false,
+                        'triggerPrice': true,
+                        // todo
+                        'triggerPriceType': {
+                            'last': true,
+                            'mark': true,
+                            'index': true,
+                        },
+                        'stopLossPrice': true,
+                        'takeProfitPrice': true,
+                    },
+                    'fetchMyTrades': {
+                        'daysBack': undefined,
+                        'untilDays': undefined,
+                    },
+                    'fetchOrder': {
+                        'trailing': true,
+                    },
+                    'fetchOpenOrders': {
+                        'trailing': true,
+                    },
+                    'fetchOrders': {
+                        'trailing': true,
+                    },
+                    'fetchClosedOrders': {
+                        'trailing': true,
+                    },
+                    'fetchCanceledOrders': {
+                        'trailing': true,
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                        'createOrder': {
+                            'trailing': true,
+                        },
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
+                        'createOrder': {
+                            'trailing': true,
+                        },
+                    },
+                },
+                'future': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
+                    },
+                },
+            },
         });
     }
     nonce() {
-        return this.milliseconds() - this.options['timeDifference'];
+        return this.milliseconds() - this.safeInteger(this.options, 'timeDifference', 0);
     }
+    /**
+     * @method
+     * @name xt#fetchTime
+     * @description fetches the current integer timestamp in milliseconds from the xt server
+     * @see https://doc.xt.com/docs/spot/Market/GetServerTime
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {int} the current integer timestamp in milliseconds from the xt server
+     */
     async fetchTime(params = {}) {
-        /**
-         * @method
-         * @name xt#fetchTime
-         * @description fetches the current integer timestamp in milliseconds from the xt server
-         * @see https://doc.xt.com/#market1serverInfo
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {int} the current integer timestamp in milliseconds from the xt server
-         */
         const response = await this.publicSpotGetTime(params);
         //
         //     {
@@ -687,18 +898,18 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result');
+        const data = this.safeDict(response, 'result');
         return this.safeInteger(data, 'serverTime');
     }
+    /**
+     * @method
+     * @name xt#fetchCurrencies
+     * @description fetches all available currencies on an exchange
+     * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetSupportedCurrencies
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} an associative dictionary of currencies
+     */
     async fetchCurrencies(params = {}) {
-        /**
-         * @method
-         * @name xt#fetchCurrencies
-         * @description fetches all available currencies on an exchange
-         * @see https://doc.xt.com/#deposit_withdrawalsupportedCurrenciesGet
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} an associative dictionary of currencies
-         */
         const promisesRaw = [this.publicSpotGetWalletSupportCurrency(params), this.publicSpotGetCurrencies(params)];
         const [chainsResponse, currenciesResponse] = await Promise.all(promisesRaw);
         //
@@ -752,59 +963,78 @@ class xt extends xt$1 {
         //
         // note: individual network's full data is available on per-currency endpoint: https://www.xt.com/sapi/v4/balance/public/currency/11
         //
-        const chainsData = this.safeValue(chainsResponse, 'result', []);
-        const currenciesResult = this.safeValue(currenciesResponse, 'result', []);
-        const currenciesData = this.safeValue(currenciesResult, 'currencies', []);
+        const chainsData = this.safeList(chainsResponse, 'result', []);
+        const currenciesResult = this.safeDict(currenciesResponse, 'result', {});
+        const currenciesData = this.safeList(currenciesResult, 'currencies', []);
         const chainsDataIndexed = this.indexBy(chainsData, 'currency');
         const result = {};
         for (let i = 0; i < currenciesData.length; i++) {
             const entry = currenciesData[i];
             const currencyId = this.safeString(entry, 'currency');
             const code = this.safeCurrencyCode(currencyId);
-            const minPrecision = this.parseNumber(this.parsePrecision(this.safeString(entry, 'maxPrecision')));
-            const networkEntry = this.safeValue(chainsDataIndexed, currencyId, {});
-            const rawNetworks = this.safeValue(networkEntry, 'supportChains', []);
+            const networkEntry = this.safeDict(chainsDataIndexed, currencyId, {});
+            const rawNetworks = this.safeList(networkEntry, 'supportChains', []);
             const networks = {};
-            let minWithdrawString = undefined;
-            let minWithdrawFeeString = undefined;
-            let active = false;
-            let deposit = false;
-            let withdraw = false;
             for (let j = 0; j < rawNetworks.length; j++) {
                 const rawNetwork = rawNetworks[j];
                 const networkId = this.safeString(rawNetwork, 'chain');
-                const network = this.networkIdToCode(networkId);
-                const depositEnabled = this.safeValue(rawNetwork, 'depositEnabled');
-                deposit = (depositEnabled) ? depositEnabled : deposit;
-                const withdrawEnabled = this.safeValue(rawNetwork, 'withdrawEnabled');
-                withdraw = (withdrawEnabled) ? withdrawEnabled : withdraw;
-                const networkActive = depositEnabled && withdrawEnabled;
-                active = (networkActive) ? networkActive : active;
-                const withdrawFeeString = this.safeString(rawNetwork, 'withdrawFeeAmount');
-                if (withdrawFeeString !== undefined) {
-                    minWithdrawFeeString = (minWithdrawFeeString === undefined) ? withdrawFeeString : Precise["default"].stringMin(withdrawFeeString, minWithdrawFeeString);
+                const networkCode = this.networkIdToCode(networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'info': rawNetwork,
+                        'id': networkId,
+                        'network': networkCode,
+                        'name': undefined,
+                        'active': undefined,
+                        'fee': this.safeNumber(rawNetwork, 'withdrawFeeAmount'),
+                        'precision': undefined,
+                        'deposit': this.safeBool(rawNetwork, 'depositEnabled'),
+                        'withdraw': this.safeBool(rawNetwork, 'withdrawEnabled'),
+                        'limits': {
+                            'amount': {
+                                'min': undefined,
+                                'max': undefined,
+                            },
+                            'withdraw': {
+                                'min': this.safeNumber(rawNetwork, 'withdrawMinAmount'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': undefined,
+                                'max': undefined,
+                            },
+                        },
+                    };
                 }
-                const minNetworkWithdrawString = this.safeString(rawNetwork, 'withdrawMinAmount');
-                if (minNetworkWithdrawString !== undefined) {
-                    minWithdrawString = (minWithdrawString === undefined) ? minNetworkWithdrawString : Precise["default"].stringMin(minNetworkWithdrawString, minWithdrawString);
-                }
-                networks[network] = {
-                    'info': rawNetwork,
-                    'id': networkId,
-                    'network': network,
-                    'name': undefined,
-                    'active': networkActive,
-                    'fee': this.parseNumber(withdrawFeeString),
-                    'precision': minPrecision,
-                    'deposit': depositEnabled,
-                    'withdraw': withdrawEnabled,
+            }
+            const typeRaw = this.safeString(entry, 'type');
+            let type = undefined;
+            if (typeRaw === 'FT') {
+                type = 'crypto';
+            }
+            else {
+                type = 'other';
+            }
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'info': entry,
+                    'id': currencyId,
+                    'code': code,
+                    'name': this.safeString(entry, 'fullName'),
+                    'active': undefined,
+                    'fee': undefined,
+                    'precision': this.parseNumber(this.parsePrecision(this.safeString(entry, 'maxPrecision'))),
+                    'deposit': this.safeString(entry, 'depositStatus') === '1',
+                    'withdraw': this.safeString(entry, 'withdrawStatus') === '1',
+                    'networks': networks,
+                    'type': type,
                     'limits': {
                         'amount': {
                             'min': undefined,
                             'max': undefined,
                         },
                         'withdraw': {
-                            'min': this.parseNumber(minNetworkWithdrawString),
+                            'min': undefined,
                             'max': undefined,
                         },
                         'deposit': {
@@ -812,48 +1042,22 @@ class xt extends xt$1 {
                             'max': undefined,
                         },
                     },
-                };
+                });
             }
-            result[code] = {
-                'info': entry,
-                'id': currencyId,
-                'code': code,
-                'name': this.safeString(entry, 'fullName'),
-                'active': active,
-                'fee': this.parseNumber(minWithdrawFeeString),
-                'precision': undefined,
-                'deposit': deposit,
-                'withdraw': withdraw,
-                'networks': networks,
-                'limits': {
-                    'amount': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'withdraw': {
-                        'min': this.parseNumber(minWithdrawString),
-                        'max': undefined,
-                    },
-                    'deposit': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                },
-            };
         }
         return result;
     }
+    /**
+     * @method
+     * @name xt#fetchMarkets
+     * @description retrieves data on all markets for xt
+     * @see https://doc.xt.com/docs/spot/Market/GetSymbolInformation
+     * @see https://doc.xt.com/docs/futures/MarketData/get-configuration-information-for-listed-and-tradeable-symbols
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of objects representing market data
+     */
     async fetchMarkets(params = {}) {
-        /**
-         * @method
-         * @name xt#fetchMarkets
-         * @description retrieves data on all markets for xt
-         * @see https://doc.xt.com/#market2symbol
-         * @see https://doc.xt.com/#futures_quotesgetSymbols
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} an array of objects representing market data
-         */
-        if (this.options['adjustForTimeDifference']) {
+        if (this.safeBool(this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference();
         }
         const promisesUnresolved = [
@@ -919,8 +1123,8 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const symbols = this.safeValue(data, 'symbols', []);
+        const data = this.safeDict(response, 'result', {});
+        const symbols = this.safeList(data, 'symbols', []);
         return this.parseMarkets(symbols);
     }
     async fetchSwapAndFutureMarkets(params = {}) {
@@ -987,13 +1191,16 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const swapAndFutureMarkets = this.arrayConcat(this.safeValue(markets[0], 'result', []), this.safeValue(markets[1], 'result', []));
+        const swapAndFutureMarkets = this.arrayConcat(this.safeList(markets[0], 'result', []), this.safeList(markets[1], 'result', []));
         return this.parseMarkets(swapAndFutureMarkets);
     }
     parseMarkets(markets) {
         const result = [];
         for (let i = 0; i < markets.length; i++) {
-            result.push(this.parseMarket(markets[i]));
+            const parsed = this.parseMarket(this.safeValue(markets, i));
+            if (parsed !== undefined) {
+                result.push(parsed);
+            }
         }
         return result;
     }
@@ -1119,21 +1326,26 @@ class xt extends xt$1 {
         const quoteId = this.safeString2(market, 'quoteCurrency', 'quoteCoin');
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const state = this.safeString(market, 'state');
         let symbol = base + '/' + quote;
-        const filters = this.safeValue(market, 'filters', []);
+        const filters = this.safeList(market, 'filters', []);
         let minAmount = undefined;
         let maxAmount = undefined;
         let minCost = undefined;
         let maxCost = undefined;
         let minPrice = undefined;
         let maxPrice = undefined;
+        let amountPrecision = undefined;
         for (let i = 0; i < filters.length; i++) {
-            const entry = filters[i];
+            const entry = this.safeDict(filters, i);
             const filter = this.safeString(entry, 'filter');
             if (filter === 'QUANTITY') {
                 minAmount = this.safeNumber(entry, 'min');
                 maxAmount = this.safeNumber(entry, 'max');
+                amountPrecision = this.safeNumber(entry, 'tickSize');
             }
             if (filter === 'QUOTE_QTY') {
                 minCost = this.safeNumber(entry, 'min');
@@ -1142,6 +1354,9 @@ class xt extends xt$1 {
                 minPrice = this.safeNumber(entry, 'min');
                 maxPrice = this.safeNumber(entry, 'max');
             }
+        }
+        if (amountPrecision === undefined) {
+            amountPrecision = this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityPrecision')));
         }
         const underlyingType = this.safeString(market, 'underlyingType');
         let linear = undefined;
@@ -1190,14 +1405,14 @@ class xt extends xt$1 {
         }
         let isActive = false;
         if (contract) {
-            isActive = this.safeValue(market, 'isOpenApi', false);
+            isActive = this.safeBool(market, 'isOpenApi', false);
         }
         else {
-            if ((state === 'ONLINE') && (this.safeValue(market, 'tradingEnabled')) && (this.safeValue(market, 'openapiEnabled'))) {
+            if ((state === 'ONLINE') && (this.safeBool(market, 'tradingEnabled', false)) && (this.safeBool(market, 'openapiEnabled', false))) {
                 isActive = true;
             }
         }
-        return {
+        return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
             'base': base,
@@ -1216,8 +1431,8 @@ class xt extends xt$1 {
             'contract': contract,
             'linear': linear,
             'inverse': inverse,
-            'taker': this.safeNumber(market, 'takerFee'),
-            'maker': this.safeNumber(market, 'makerFee'),
+            'taker': this.safeNumber2(market, 'takerFee', 'takerFeeRate'),
+            'maker': this.safeNumber2(market, 'makerFee', 'makerFeeRate'),
             'contractSize': this.safeNumber(market, 'contractSize'),
             'expiry': expiry,
             'expiryDatetime': this.iso8601(expiry),
@@ -1225,7 +1440,7 @@ class xt extends xt$1 {
             'optionType': undefined,
             'precision': {
                 'price': this.parseNumber(this.parsePrecision(this.safeString(market, 'pricePrecision'))),
-                'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityPrecision'))),
+                'amount': amountPrecision,
                 'base': this.parseNumber(this.parsePrecision(this.safeString(market, 'baseCoinPrecision'))),
                 'quote': this.parseNumber(this.parsePrecision(this.safeString(market, 'quoteCoinPrecision'))),
             },
@@ -1248,43 +1463,66 @@ class xt extends xt$1 {
                 },
             },
             'info': market,
-        };
+        });
     }
+    /**
+     * @method
+     * @name xt#fetchOHLCV
+     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+     * @see https://doc.xt.com/docs/spot/Market/GetKlineData
+     * @see https://doc.xt.com/docs/futures/MarketData/get-trading-pair-information-of-kline
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchOHLCV
-         * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @see https://doc.xt.com/#market4kline
-         * @see https://doc.xt.com/#futures_quotesgetKLine
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {int|undefined} since timestamp in ms of the earliest candle to fetch
-         * @param {int|undefined} limit the maximum amount of candles to fetch
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[[int]]} A list of candles ordered as timestamp, open, high, low, close, volume
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000);
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
             'interval': this.safeString(this.timeframes, timeframe, timeframe),
         };
         if (since !== undefined) {
-            request['startTime'] = since;
+            // xt rounds startTime down to the candle boundary, which makes a mid-candle
+            // window start return one pre-since candle, shifting paginated windows and
+            // dropping one candle per page - align up so the rounding is a no-op, see https://github.com/ccxt/ccxt/issues/25285
+            const duration = this.parseTimeframe(timeframe) * 1000;
+            request['startTime'] = this.parseToInt(Math.ceil(since / duration)) * duration;
         }
+        let limitResolved = limit;
         if (limit !== undefined) {
-            request['limit'] = limit;
-        }
-        let response = undefined;
-        if (market['linear']) {
-            response = await this.publicLinearGetFutureMarketV1PublicQKline(this.extend(request, params));
-        }
-        else if (market['inverse']) {
-            response = await this.publicInverseGetFutureMarketV1PublicQKline(this.extend(request, params));
+            const maxLimit = (this.safeBool(market, 'spot', false)) ? 1000 : 1500; // spot : derivatives max limit
+            limitResolved = Math.min(limit, maxLimit);
+            request['limit'] = limitResolved;
         }
         else {
-            response = await this.publicSpotGetKline(this.extend(request, params));
+            request['limit'] = 1000;
+        }
+        const until = this.safeInteger(paramsPaginate, 'until');
+        const paramsOmitted = this.omit(paramsPaginate, ['until']);
+        if (until !== undefined) {
+            request['endTime'] = until;
+        }
+        let response = undefined;
+        if (this.safeBool(market, 'linear', false)) {
+            response = await this.publicLinearGetFutureMarketV1PublicQKline(this.extend(request, paramsOmitted));
+        }
+        else if (this.safeBool(market, 'inverse', false)) {
+            response = await this.publicInverseGetFutureMarketV1PublicQKline(this.extend(request, paramsOmitted));
+        }
+        else {
+            response = await this.publicSpotGetKline(this.extend(request, paramsOmitted));
         }
         //
         // spot
@@ -1327,8 +1565,8 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const ohlcvs = this.safeValue(response, 'result', []);
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit);
+        const ohlcvs = this.safeList(response, 'result', []);
+        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limitResolved);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -1358,35 +1596,41 @@ class xt extends xt$1 {
         //         "v": "702461.58895"
         //     }
         //
-        const volumeIndex = (market['inverse']) ? 'v' : 'a';
+        const isInverse = this.safeBool(market, 'inverse', false);
+        let volumeIndex = 'a';
+        if (isInverse) {
+            volumeIndex = 'v';
+        }
         return [
             this.safeInteger(ohlcv, 't'),
             this.safeNumber(ohlcv, 'o'),
             this.safeNumber(ohlcv, 'h'),
             this.safeNumber(ohlcv, 'l'),
             this.safeNumber(ohlcv, 'c'),
-            this.safeNumber2(ohlcv, volumeIndex, 'v'),
+            this.safeNumber2(ohlcv, 'q', volumeIndex),
         ];
     }
+    /**
+     * @method
+     * @name xt#fetchOrderBook
+     * @see https://doc.xt.com/docs/spot/Market/GetDepthData
+     * @see https://doc.xt.com/docs/futures/MarketData/get-depth-data-of-trading-pairs
+     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @param {string} symbol unified market symbol to fetch the order book for
+     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure}
+     */
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchOrderBook
-         * @see https://doc.xt.com/#market3depth
-         * @see https://doc.xt.com/#futures_quotesgetDepth
-         * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} symbol unified market symbol to fetch the order book for
-         * @param {int|undefined} limit the maximum amount of order book entries to return
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-book-structure} indexed by market symbols
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
         };
         let response = undefined;
-        if (market['spot']) {
+        if (this.safeBool(market, 'spot', false)) {
             if (limit !== undefined) {
                 request['limit'] = Math.min(limit, 500);
             }
@@ -1399,10 +1643,10 @@ class xt extends xt$1 {
             else {
                 request['level'] = 50;
             }
-            if (market['linear']) {
+            if (this.safeBool(market, 'linear', false)) {
                 response = await this.publicLinearGetFutureMarketV1PublicQDepth(this.extend(request, params));
             }
-            else if (market['inverse']) {
+            else if (this.safeBool(market, 'inverse', false)) {
                 response = await this.publicInverseGetFutureMarketV1PublicQDepth(this.extend(request, params));
             }
         }
@@ -1452,34 +1696,40 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const orderBook = this.safeValue(response, 'result', {});
+        const orderBook = this.safeDict(response, 'result', {});
         const timestamp = this.safeInteger2(orderBook, 'timestamp', 't');
-        if (market['spot']) {
-            return this.parseOrderBook(orderBook, symbol, timestamp);
+        if (this.safeBool(market, 'spot', false)) {
+            const ob = this.parseOrderBook(orderBook, symbol, timestamp);
+            ob['nonce'] = this.safeInteger(orderBook, 'lastUpdateId');
+            return ob;
         }
-        return this.parseOrderBook(orderBook, symbol, timestamp, 'b', 'a');
+        const swapOb = this.parseOrderBook(orderBook, symbol, timestamp, 'b', 'a');
+        swapOb['nonce'] = this.safeInteger2(orderBook, 'u', 'lastUpdateId');
+        return swapOb;
     }
+    /**
+     * @method
+     * @name xt#fetchTicker
+     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+     * @see https://doc.xt.com/docs/spot/Market/Get24hStatisticsTicker
+     * @see https://doc.xt.com/docs/futures/MarketData/get-aggregated-market-information-for-specific-trading-pair
+     * @param {string} symbol unified market symbol to fetch the ticker for
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
+     */
     async fetchTicker(symbol, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchTicker
-         * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @see https://doc.xt.com/#market10ticker24h
-         * @see https://doc.xt.com/#futures_quotesgetAggTicker
-         * @param {string} symbol unified market symbol to fetch the ticker for
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
         };
         let response = undefined;
-        if (market['linear']) {
+        if (this.safeBool(market, 'linear', false)) {
             response = await this.publicLinearGetFutureMarketV1PublicQAggTicker(this.extend(request, params));
         }
-        else if (market['inverse']) {
+        else if (this.safeBool(market, 'inverse', false)) {
             response = await this.publicInverseGetFutureMarketV1PublicQAggTicker(this.extend(request, params));
         }
         else {
@@ -1531,43 +1781,44 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const ticker = this.safeValue(response, 'result');
-        if (market['spot']) {
-            return this.parseTicker(ticker[0], market);
+        if (this.safeBool(market, 'spot', false)) {
+            const tickers = this.safeList(response, 'result', []);
+            return this.parseTicker(tickers[0], market);
         }
+        const ticker = this.safeDict(response, 'result', {});
         return this.parseTicker(ticker, market);
     }
+    /**
+     * @method
+     * @name xt#fetchTickers
+     * @description fetches price tickers for multiple markets, statistical calculations with the information calculated over the past 24 hours each market
+     * @see https://doc.xt.com/docs/spot/Market/Get24hStatisticsTicker
+     * @see https://doc.xt.com/docs/futures/MarketData/get_aggregated_market_information_for_all_trading_pairs
+     * @param {string} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
+     */
     async fetchTickers(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchTickers
-         * @description fetches price tickers for multiple markets, statistical calculations with the information calculated over the past 24 hours each market
-         * @see https://doc.xt.com/#market10ticker24h
-         * @see https://doc.xt.com/#futures_quotesgetAggTickers
-         * @param {[string]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
-        if (symbols !== undefined) {
-            symbols = this.marketSymbols(symbols);
-            market = this.market(symbols[0]);
+        const symbolsNormalized = this.marketSymbols(symbols);
+        if (symbolsNormalized !== undefined) {
+            market = this.market(symbolsNormalized[0]);
         }
         const request = {};
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchTickers', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchTickers', market, params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchTickers', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchTickers', market, paramsMarketType);
         if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQAggTickers(this.extend(request, params));
+            response = await this.publicInverseGetFutureMarketV1PublicQAggTickers(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.publicLinearGetFutureMarketV1PublicQAggTickers(this.extend(request, params));
+            response = await this.publicLinearGetFutureMarketV1PublicQAggTickers(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.publicSpotGetTicker24h(this.extend(request, params));
+            response = await this.publicSpotGetTicker24h(this.extend(request, paramsSubType));
         }
         //
         // spot
@@ -1617,38 +1868,54 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const tickers = this.safeValue(response, 'result', []);
+        const tickers = this.safeList(response, 'result', []);
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
             const ticker = this.parseTicker(tickers[i], market);
             const symbol = ticker['symbol'];
-            result[symbol] = ticker;
+            if (symbol !== undefined) {
+                result[symbol] = ticker;
+            }
         }
-        return this.filterByArray(result, 'symbol', symbols);
+        return this.filterByArrayTickers(result, 'symbol', symbolsNormalized);
     }
+    /**
+     * @method
+     * @name xt#fetchBidsAsks
+     * @description fetches the bid and ask price and volume for multiple markets
+     * @see https://doc.xt.com/docs/spot/Market/GetBestPendingOrderTicker
+     * @see https://doc.xt.com/docs/futures/MarketData/get-ask-bid-market-information-for-all-trading-pairs
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
+     */
     async fetchBidsAsks(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchBidsAsks
-         * @description fetches the bid and ask price and volume for multiple markets
-         * @see https://doc.xt.com/#market9tickerBook
-         * @param {[string]|undefined} symbols unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/en/latest/manual.html#ticker-structure}
-         */
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
         const request = {};
         let market = undefined;
-        if (symbols !== undefined) {
-            market = this.market(symbols[0]);
+        if (symbolsNormalized !== undefined) {
+            market = this.market(symbolsNormalized[0]);
         }
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchBidsAsks', market, params);
-        if (subType !== undefined) {
-            throw new errors.NotSupported(this.id + ' fetchBidsAsks() is not available for swap and future markets, only spot markets are supported');
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchBidsAsks', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchBidsAsks', market, paramsMarketType);
+        const isInverse = (subType === 'inverse');
+        const isLinear = (subType === 'linear') || (type === 'swap') || (type === 'future');
+        const isContract = isInverse || isLinear;
+        let response = undefined;
+        if (isInverse) {
+            response = await this.publicInverseGetFutureMarketV1PublicQTickerBooks(this.extend(request, paramsSubType));
         }
-        const response = await this.publicSpotGetTickerBook(this.extend(request, params));
+        else if (isLinear) {
+            response = await this.publicLinearGetFutureMarketV1PublicQTickerBooks(this.extend(request, paramsSubType));
+        }
+        else {
+            response = await this.publicSpotGetTickerBook(this.extend(request, paramsSubType));
+        }
+        //
+        // spot
         //
         //     {
         //         "rc": 0,
@@ -1666,8 +1933,43 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const tickers = this.safeValue(response, 'result', []);
-        return this.parseTickers(tickers, symbols);
+        // swap and future
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "msgInfo": "success",
+        //         "error": null,
+        //         "result": [
+        //             {
+        //                 "s": "btc_usdt",
+        //                 "t": 1785928174370,
+        //                 "ap": "64085.5",
+        //                 "aq": "101843",
+        //                 "bp": "64085.3",
+        //                 "bq": "121042"
+        //             },
+        //         ]
+        //     }
+        //
+        const tickers = this.safeList(response, 'result', []);
+        const result = {};
+        for (let i = 0; i < tickers.length; i++) {
+            const rawTicker = tickers[i];
+            // the spot and contract payloads share the same field names, so
+            // the market type cannot be inferred from the entry itself
+            const marketId = this.safeString(rawTicker, 's');
+            let marketType = 'spot';
+            if (isContract) {
+                marketType = 'contract';
+            }
+            const marketInner = this.safeMarket(marketId, market, '_', marketType);
+            const ticker = this.parseTicker(rawTicker, marketInner);
+            const symbol = ticker['symbol'];
+            if (symbol !== undefined) {
+                result[symbol] = ticker;
+            }
+        }
+        return this.filterByArrayTickers(result, 'symbol', symbolsNormalized);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1716,13 +2018,37 @@ class xt extends xt$1 {
         //     }
         //
         const marketId = this.safeString(ticker, 's');
-        let marketType = (market !== undefined) ? market['type'] : undefined;
+        let marketType = this.safeString(market, 'type');
+        const hasSpotKeys = (this.safeString(ticker, 'cv') !== undefined) || (this.safeString(ticker, 'aq') !== undefined);
         if (marketType === undefined) {
-            marketType = ('cv' in ticker) || ('aq' in ticker) ? 'spot' : 'contract';
+            marketType = hasSpotKeys ? 'spot' : 'contract';
         }
-        market = this.safeMarket(marketId, market, '_', marketType);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market, '_', marketType);
+        const symbol = marketResolved['symbol'];
         const timestamp = this.safeInteger(ticker, 't');
+        const open = this.safeString(ticker, 'o');
+        // spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
+        let percentage = this.safeString(ticker, 'r');
+        if (open === undefined) {
+            percentage = this.safeString2(ticker, 'cr', 'r');
+        }
+        if (percentage !== undefined) {
+            percentage = Precise["default"].stringMul(percentage, '100');
+        }
+        let baseVolume = this.safeString2(ticker, 'a', 'q');
+        let quoteVolume = this.safeString(ticker, 'v');
+        const contractSize = this.safeString(marketResolved, 'contractSize');
+        if ((this.safeBool(marketResolved, 'contract', false)) && (contractSize !== undefined)) {
+            // 'a' counts contracts, 'v' is in the settle currency
+            const contractVolume = Precise["default"].stringMul(baseVolume, contractSize);
+            if (this.safeBool(marketResolved, 'inverse', false)) {
+                baseVolume = quoteVolume;
+                quoteVolume = contractVolume;
+            }
+            else {
+                baseVolume = contractVolume;
+            }
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -1734,51 +2060,53 @@ class xt extends xt$1 {
             'ask': this.safeNumber(ticker, 'ap'),
             'askVolume': this.safeNumber(ticker, 'aq'),
             'vwap': undefined,
-            'open': this.safeString(ticker, 'o'),
+            'open': open,
             'close': this.safeString(ticker, 'c'),
             'last': this.safeString(ticker, 'c'),
             'previousClose': undefined,
-            'change': this.safeNumber(ticker, 'cv'),
-            'percentage': this.safeNumber2(ticker, 'cr', 'r'),
+            'change': undefined,
+            'percentage': this.parseNumber(percentage),
             'average': undefined,
-            'baseVolume': undefined,
-            'quoteVolume': this.safeNumber2(ticker, 'a', 'v'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
+    /**
+     * @method
+     * @name xt#fetchTrades
+     * @description get the list of most recent trades for a particular symbol
+     * @see https://doc.xt.com/docs/spot/Market/QueryRecentTransactions
+     * @see https://doc.xt.com/docs/futures/MarketData/get-latest-transaction-information-of-trading-pairs
+     * @param {string} symbol unified market symbol to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
+     */
     async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchTrades
-         * @description get the list of most recent trades for a particular symbol
-         * @see https://doc.xt.com/#market5tradeRecent
-         * @see https://doc.xt.com/#futures_quotesgetDeal
-         * @param {string} symbol unified market symbol to fetch trades for
-         * @param {int|undefined} since timestamp in ms of the earliest trade to fetch
-         * @param {int|undefined} limit the maximum amount of trades to fetch
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
         };
         let response = undefined;
-        if (market['spot']) {
+        if (this.safeBool(market, 'spot', false)) {
             if (limit !== undefined) {
-                request['limit'] = limit;
+                request['limit'] = Math.min(limit, 1000);
             }
             response = await this.publicSpotGetTradeRecent(this.extend(request, params));
         }
         else {
             if (limit !== undefined) {
-                request['num'] = limit;
+                request['num'] = Math.min(limit, 1000);
             }
-            if (market['linear']) {
+            if (this.safeBool(market, 'linear', false)) {
                 response = await this.publicLinearGetFutureMarketV1PublicQDeal(this.extend(request, params));
             }
-            else if (market['inverse']) {
+            else if (this.safeBool(market, 'inverse', false)) {
                 response = await this.publicInverseGetFutureMarketV1PublicQDeal(this.extend(request, params));
             }
         }
@@ -1818,23 +2146,25 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const trades = this.safeValue(response, 'result', []);
+        const trades = this.safeList(response, 'result', []);
         return this.parseTrades(trades, market);
     }
+    /**
+     * @method
+     * @name xt#fetchMyTrades
+     * @description fetch all trades made by the user
+     * @see https://doc.xt.com/docs/spot/Trade/QueryTrade
+     * @see https://doc.xt.com/docs/futures/Order/see-transaction-details
+     * @param {string} [symbol] unified market symbol to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
+     */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchMyTrades
-         * @description fetch all trades made by the user
-         * @see https://doc.xt.com/#tradetradeGet
-         * @see https://doc.xt.com/#futures_ordergetTrades
-         * @param {string|undefined} symbol unified market symbol to fetch trades for
-         * @param {int|undefined} since timestamp in ms of the earliest trade to fetch
-         * @param {int|undefined} limit the maximum amount of trades to fetch
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [trade structures]{@link https://docs.ccxt.com/en/latest/manual.html?#public-trades}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
@@ -1844,31 +2174,31 @@ class xt extends xt$1 {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchMyTrades', market, params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchMyTrades', market, paramsMarketType);
         if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
             if (limit !== undefined) {
                 request['size'] = limit;
             }
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1OrderTradeList(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1OrderTradeList(this.extend(request, paramsSubType));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1OrderTradeList(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1OrderTradeList(this.extend(request, paramsSubType));
             }
         }
         else {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('fetchMyTrades', params);
-            const marginOrSpotRequest = (marginMode !== undefined) ? 'LEVER' : 'SPOT';
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchMyTrades', paramsSubType);
+            let marginOrSpotRequest = 'SPOT';
+            if (marginMode !== undefined) {
+                marginOrSpotRequest = 'LEVER';
+            }
             request['bizType'] = marginOrSpotRequest;
             if (limit !== undefined) {
                 request['limit'] = limit;
             }
-            response = await this.privateSpotGetTrade(this.extend(request, params));
+            response = await this.privateSpotGetTrade(this.extend(request, paramsMarginMode));
         }
         //
         // spot and margin
@@ -1928,8 +2258,8 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const trades = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const trades = this.safeList(data, 'items', []);
         return this.parseTrades(trades, market, since, limit);
     }
     parseTrade(trade, market = undefined) {
@@ -1944,6 +2274,29 @@ class xt extends xt$1 {
         //         "v": "21.55395618",
         //         "b": true
         //     }
+        //
+        // spot: watchTrades
+        //
+        //    {
+        //        s: 'btc_usdt',
+        //        i: '228825383103928709',
+        //        t: 1684258222702,
+        //        p: '27003.65',
+        //        q: '0.000796',
+        //        b: true
+        //    }
+        //
+        // spot: watchMyTrades
+        //
+        //    {
+        //        "s": "btc_usdt",                // symbol
+        //        "t": 1656043204763,             // time
+        //        "i": "6316559590087251233",     // tradeId
+        //        "oi": "6216559590087220004",    // orderId
+        //        "p": "30000",                   // trade price
+        //        "q": "3",                       // qty quantity
+        //        "v": "90000"                    // volume trade amount
+        //    }
         //
         // swap and future: fetchTrades
         //
@@ -1989,21 +2342,69 @@ class xt extends xt$1 {
         //         "takerMaker": "TAKER"
         //     }
         //
+        // contract watchMyTrades
+        //
+        //    {
+        //        "symbol": 'btc_usdt',
+        //        "orderSide": 'SELL',
+        //        "positionSide": 'LONG',
+        //        "orderId": '231485367663419328',
+        //        "price": '27152.7',
+        //        "quantity": '33',
+        //        "marginUnfrozen": '2.85318000',
+        //        "timestamp": 1684892412565
+        //    }
+        //
+        // watchMyTrades (ws, swap)
+        //
+        //    {
+        //        'fee': '0.04080840',
+        //        'isMaker': False,
+        //        'marginUnfrozen': '0.75711984',
+        //        'orderId': '376172779053188416',
+        //        'orderSide': 'BUY',
+        //        'positionSide': 'LONG',
+        //        'price': '3400.70',
+        //        'quantity': '2',
+        //        'symbol': 'eth_usdt',
+        //        'timestamp': 1719388579622
+        //    }
+        //
         const marketId = this.safeString2(trade, 's', 'symbol');
-        let marketType = (market !== undefined) ? market['type'] : undefined;
+        let marketType = this.safeString(market, 'type');
+        const hasSpotKeys = (this.safeBool(trade, 'b') !== undefined) || (this.safeString(trade, 'bizType') !== undefined) || (this.safeString(trade, 'oi') !== undefined);
         if (marketType === undefined) {
-            marketType = ('b' in trade) || ('bizType' in trade) ? 'spot' : 'contract';
+            marketType = hasSpotKeys ? 'spot' : 'contract';
         }
-        market = this.safeMarket(marketId, market, '_', marketType);
-        const bidOrAsk = this.safeString(trade, 'm');
-        let side = this.safeStringLower(trade, 'orderSide');
-        if (bidOrAsk !== undefined) {
-            side = (bidOrAsk === 'BID') ? 'buy' : 'sell';
+        const marketResolved = this.safeMarket(marketId, market, '_', marketType);
+        let side = undefined;
+        let takerOrMaker = undefined;
+        const isBuyerMaker = this.safeBool(trade, 'b');
+        if (isBuyerMaker !== undefined) {
+            side = isBuyerMaker ? 'sell' : 'buy';
+            takerOrMaker = 'taker'; // public trades always taker
         }
-        const buyerMaker = this.safeValue(trade, 'b');
-        let takerOrMaker = this.safeStringLower(trade, 'takerMaker');
-        if (buyerMaker !== undefined) {
-            takerOrMaker = buyerMaker ? 'maker' : 'taker';
+        else {
+            const takerMaker = this.safeStringLower(trade, 'takerMaker');
+            if (takerMaker !== undefined) {
+                takerOrMaker = takerMaker;
+            }
+            else {
+                const isMaker = this.safeBool(trade, 'isMaker');
+                if (isMaker !== undefined) {
+                    takerOrMaker = isMaker ? 'maker' : 'taker';
+                }
+            }
+            const orderSide = this.safeStringLower(trade, 'orderSide');
+            if (orderSide !== undefined) {
+                side = orderSide;
+            }
+            else {
+                const bidOrAsk = this.safeString(trade, 'm');
+                if (bidOrAsk !== undefined) {
+                    side = (bidOrAsk === 'BID') ? 'buy' : 'sell';
+                }
+            }
         }
         const timestamp = this.safeIntegerN(trade, ['t', 'time', 'timestamp']);
         const quantity = this.safeString2(trade, 'q', 'quantity');
@@ -2013,10 +2414,10 @@ class xt extends xt$1 {
         }
         else {
             if (quantity === undefined) {
-                amount = Precise["default"].stringMul(this.safeString(trade, 'a'), this.numberToString(market['contractSize']));
+                amount = Precise["default"].stringMul(this.safeString(trade, 'a'), this.numberToString(marketResolved['contractSize']));
             }
             else {
-                amount = Precise["default"].stringMul(quantity, this.numberToString(market['contractSize']));
+                amount = Precise["default"].stringMul(quantity, this.numberToString(marketResolved['contractSize']));
             }
         }
         return this.safeTrade({
@@ -2024,8 +2425,8 @@ class xt extends xt$1 {
             'id': this.safeStringN(trade, ['i', 'tradeId', 'execId']),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': market['symbol'],
-            'order': this.safeString(trade, 'orderId'),
+            'symbol': marketResolved['symbol'],
+            'order': this.safeString2(trade, 'orderId', 'oi'),
             'type': this.safeStringLower(trade, 'orderType'),
             'side': side,
             'takerOrMaker': takerOrMaker,
@@ -2035,35 +2436,34 @@ class xt extends xt$1 {
             'fee': {
                 'currency': this.safeCurrencyCode(this.safeString2(trade, 'feeCurrency', 'feeCoin')),
                 'cost': this.safeString(trade, 'fee'),
-                'rate': undefined,
             },
-        }, market);
+        }, marketResolved);
     }
+    /**
+     * @method
+     * @name xt#fetchBalance
+     * @description query for balance and get the amount of funds available for trading or funds locked in orders
+     * @see https://doc.xt.com/docs/spot/Balance/GetBalances
+     * @see https://doc.xt.com/docs/futures/User/GetUserFunds
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure}
+     */
     async fetchBalance(params = {}) {
-        /**
-         * @method
-         * @name xt#fetchBalance
-         * @description query for balance and get the amount of funds available for trading or funds locked in orders
-         * @see https://doc.xt.com/#balancebalancesGet
-         * @see https://doc.xt.com/#futures_usergetBalances
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [balance structure]{@link https://docs.ccxt.com/en/latest/manual.html?#balance-structure}
-         */
-        await this.loadMarkets();
-        let type = undefined;
-        let subType = undefined;
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchBalance', undefined, params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchBalance', undefined, paramsMarketType);
         const isContractWallet = ((type === 'swap') || (type === 'future'));
         if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceList(params);
+            response = await this.privateInverseGetFutureUserV1BalanceList(paramsSubType);
         }
         else if ((subType === 'linear') || isContractWallet) {
-            response = await this.privateLinearGetFutureUserV1BalanceList(params);
+            response = await this.privateLinearGetFutureUserV1BalanceList(paramsSubType);
         }
         else {
-            response = await this.privateSpotGetBalances(params);
+            response = await this.privateSpotGetBalances(paramsSubType);
         }
         //
         // spot
@@ -2111,15 +2511,15 @@ class xt extends xt$1 {
         //
         let balances = undefined;
         if ((subType !== undefined) || isContractWallet) {
-            balances = this.safeValue(response, 'result', []);
+            balances = this.safeList(response, 'result', []);
         }
         else {
-            const data = this.safeValue(response, 'result', {});
-            balances = this.safeValue(data, 'assets', []);
+            const data = this.safeDict(response, 'result', {});
+            balances = this.safeList(data, 'assets', []);
         }
-        return this.parseBalance(balances);
+        return this.parseBalanceList(balances);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         //
         // spot
         //
@@ -2148,7 +2548,7 @@ class xt extends xt$1 {
         //
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
-            const balance = response[i];
+            const balance = this.safeDict(response, i);
             const currencyId = this.safeString2(balance, 'currency', 'coin');
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
@@ -2162,45 +2562,86 @@ class xt extends xt$1 {
             account['free'] = free;
             account['used'] = used;
             account['total'] = total;
-            result[code] = account;
+            if (code !== undefined) {
+                result[code] = account;
+            }
         }
         return this.safeBalance(result);
     }
-    async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#createOrder
-         * @description create a trade order
-         * @see https://doc.xt.com/#orderorderPost
-         * @see https://doc.xt.com/#futures_ordercreate
-         * @see https://doc.xt.com/#futures_entrustcreatePlan
-         * @see https://doc.xt.com/#futures_entrustcreateProfit
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float|undefined} price the price to fulfill the order, in units of the quote currency, can be ignored in market orders
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {string|undefined} params.timeInForce 'GTC', 'IOC', 'FOK' or 'GTX'
-         * @param {string|undefined} params.entrustType 'TAKE_PROFIT', 'STOP', 'TAKE_PROFIT_MARKET', 'STOP_MARKET', 'TRAILING_STOP_MARKET', required if stopPrice is defined, currently isn't functioning on xt's side
-         * @param {string|undefined} params.triggerPriceType 'INDEX_PRICE', 'MARK_PRICE', 'LATEST_PRICE', required if stopPrice is defined
-         * @param {float|undefined} params.stopPrice price to trigger a stop order
-         * @param {float|undefined} params.stopLoss price to set a stop-loss on an open position
-         * @param {float|undefined} params.takeProfit price to set a take-profit on an open position
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+    /**
+     * @method
+     * @name xt#createMarketBuyOrderWithCost
+     * @see https://doc.xt.com/docs/spot/Order/SubmitOrder
+     * @description create a market buy order by providing the symbol and cost
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {float} cost how much you want to trade in units of the quote currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async createMarketBuyOrderWithCost(symbol, cost, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        if (market['spot']) {
-            return await this.createSpotOrder(symbol, type, side, amount, price, params);
+        if (!this.safeBool(market, 'spot', false)) {
+            throw new errors.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
+        }
+        return await this.createOrder(symbol, 'market', 'buy', cost, 1, params);
+    }
+    /**
+     * @method
+     * @name xt#createOrder
+     * @description create a trade order
+     * @see https://doc.xt.com/docs/spot/Order/SubmitOrder
+     * @see https://doc.xt.com/docs/futures/Order/Create%20Orders
+     * @see https://doc.xt.com/docs/futures/Entrust/CreateTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/CreateStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/CreateTrack
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price to fulfill the order, in units of the quote currency, can be ignored in market orders
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.timeInForce] 'GTC', 'IOC', 'FOK', 'PO' or 'GTX'
+     * @param {bool} [params.postOnly] true or false whether the order is post-only, mapped to timeInForce GTX
+     * @param {string} [params.entrustType] 'TAKE_PROFIT', 'STOP', 'TAKE_PROFIT_MARKET', 'STOP_MARKET', 'TRAILING_STOP_MARKET', required if stopPrice is defined, currently isn't functioning on xt's side
+     * @param {string} [params.triggerPriceType] 'INDEX_PRICE', 'MARK_PRICE', 'LATEST_PRICE', required if stopPrice is defined
+     * @param {float} [params.triggerPrice] price to trigger a stop order
+     * @param {float} [params.stopPrice] alias for triggerPrice
+     * @param {float} [params.stopLoss] price to set a stop-loss on an open position
+     * @param {float} [params.takeProfit] price to set a take-profit on an open position
+     * @param {float} [params.trailingPercent] the percent to trail away from the current market price, swap markets only
+     * @param {float} [params.trailingAmount] the quote amount to trail away from the current market price, swap markets only
+     * @param {float} [params.trailingTriggerPrice] the price to activate a trailing order, swap markets only
+     * @param {string} [params.marginMode] 'cross' or 'isolated', for trailing orders only, default is 'cross'
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
+    async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const symbolValue = market['symbol'];
+        if (this.safeBool(market, 'spot', false)) {
+            const isTrailing = ('trailingPercent' in params) || ('trailingAmount' in params) || ('trailingTriggerPrice' in params);
+            if (isTrailing) {
+                // do not silently place a regular spot order when a trailing order was requested
+                throw new errors.NotSupported(this.id + ' createOrder() trailing orders are only supported on swap markets');
+            }
+            return await this.createSpotOrder(symbolValue, type, side, amount, price, params);
         }
         else {
-            return await this.createContractOrder(symbol, type, side, amount, price, params);
+            return await this.createContractOrder(symbolValue, type, side, amount, price, params);
         }
     }
     async createSpotOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        await this.loadMarkets();
+        if (side === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
@@ -2208,39 +2649,59 @@ class xt extends xt$1 {
             'type': type.toUpperCase(),
         };
         let timeInForce = undefined;
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('createOrder', params);
-        const marginOrSpotRequest = (marginMode !== undefined) ? 'LEVER' : 'SPOT';
+        const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', params);
+        let marginOrSpotRequest = 'SPOT';
+        if (marginMode !== undefined) {
+            marginOrSpotRequest = 'LEVER';
+        }
         request['bizType'] = marginOrSpotRequest;
         if (type === 'market') {
-            timeInForce = this.safeStringUpper(params, 'timeInForce', 'FOK');
+            timeInForce = this.safeStringUpper(paramsMarginMode, 'timeInForce', 'FOK');
             if (side === 'buy') {
-                const createMarketBuyOrderRequiresPrice = this.safeValue(this.options, 'createMarketBuyOrderRequiresPrice', true);
+                const cost = this.safeString(paramsMarginMode, 'cost');
+                const createMarketBuyOrderRequiresPrice = this.safeBool(this.options, 'createMarketBuyOrderRequiresPrice', true);
                 if (createMarketBuyOrderRequiresPrice) {
-                    if (price === undefined) {
-                        throw new errors.InvalidOrder(this.id + ' createOrder() requires a price argument for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option to false and pass in the cost to spend into the amount parameter');
+                    if (price === undefined && (cost === undefined)) {
+                        throw new errors.InvalidOrder(this.id + ' createOrder() requires a price argument or cost in params for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option to false and pass in the cost to spend into the amount parameter');
                     }
                     else {
                         const amountString = this.numberToString(amount);
                         const priceString = this.numberToString(price);
-                        const cost = this.parseNumber(Precise["default"].stringMul(amountString, priceString));
-                        request['quoteQty'] = this.costToPrecision(symbol, cost);
+                        let costCalculated = undefined;
+                        if (price !== undefined) {
+                            costCalculated = Precise["default"].stringMul(amountString, priceString);
+                        }
+                        else {
+                            costCalculated = cost;
+                        }
+                        request['quoteQty'] = this.costToPrecision(symbol, costCalculated);
                     }
                 }
                 else {
-                    request['quoteQty'] = this.amountToPrecision(symbol, amount);
+                    const amountCost = (cost !== undefined) ? cost : amount;
+                    request['quoteQty'] = this.costToPrecision(symbol, amountCost);
                 }
             }
         }
         else {
-            timeInForce = this.safeStringUpper(params, 'timeInForce', 'GTC');
+            timeInForce = this.safeStringUpper(paramsMarginMode, 'timeInForce', 'GTC');
             request['price'] = this.priceToPrecision(symbol, price);
         }
+        const isMarketBuy = (type === 'market') && (side === 'buy');
+        let paramsWithoutCost = paramsMarginMode;
+        if (isMarketBuy) {
+            paramsWithoutCost = this.omit(paramsMarginMode, 'cost');
+        }
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(type === 'market', timeInForce === 'GTX', paramsWithoutCost);
+        if (postOnly) {
+            timeInForce = 'GTX';
+        }
+        const paramsOmitted = this.omit(paramsPostOnly, ['timeInForce', 'postOnly']);
         if ((side === 'sell') || (type === 'limit')) {
             request['quantity'] = this.amountToPrecision(symbol, amount);
         }
         request['timeInForce'] = timeInForce;
-        const response = await this.privateSpotPostOrder(this.extend(request, params));
+        const response = await this.privateSpotPostOrder(this.extend(request, paramsOmitted));
         //
         //     {
         //         "rc": 0,
@@ -2251,54 +2712,105 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const order = this.safeValue(response, 'result', {});
+        const order = this.safeDict(response, 'result', {});
         return this.parseOrder(order, market);
     }
     async createContractOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
             'origQty': this.amountToPrecision(symbol, amount),
         };
-        const timeInForce = this.safeStringUpper(params, 'timeInForce');
+        let timeInForce = this.safeStringUpper(params, 'timeInForce');
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(type === 'market', timeInForce === 'GTX', params);
+        if (postOnly) {
+            timeInForce = 'GTX';
+        }
+        const paramsOmitted4 = this.omit(paramsPostOnly, ['timeInForce', 'postOnly']);
         if (timeInForce !== undefined) {
             request['timeInForce'] = timeInForce;
         }
-        const reduceOnly = this.safeValue(params, 'reduceOnly', false);
+        const reduceOnly = this.safeBool(paramsOmitted4, 'reduceOnly', false);
         if (side === 'buy') {
-            const requestType = (reduceOnly) ? 'SHORT' : 'LONG';
+            let requestType = 'LONG';
+            if (reduceOnly) {
+                requestType = 'SHORT';
+            }
             request['positionSide'] = requestType;
         }
         else {
-            const requestType = (reduceOnly) ? 'LONG' : 'SHORT';
+            let requestType = 'SHORT';
+            if (reduceOnly) {
+                requestType = 'LONG';
+            }
             request['positionSide'] = requestType;
         }
-        let response = undefined;
-        const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeNumber2(params, 'stopLoss', 'triggerStopPrice');
-        const takeProfit = this.safeNumber2(params, 'takeProfit', 'triggerProfitPrice');
+        let response = {};
+        const triggerPrice = this.safeNumber2(paramsOmitted4, 'triggerPrice', 'stopPrice');
+        const stopLoss = this.safeNumber2(paramsOmitted4, 'stopLoss', 'triggerStopPrice');
+        const takeProfit = this.safeNumber2(paramsOmitted4, 'takeProfit', 'triggerProfitPrice');
+        const trailingPercent = this.safeString(paramsOmitted4, 'trailingPercent');
+        const trailingAmount = this.safeString(paramsOmitted4, 'trailingAmount');
+        const trailingTriggerPrice = this.safeNumber(paramsOmitted4, 'trailingTriggerPrice');
         const isTrigger = (triggerPrice !== undefined);
         const isStopLoss = (stopLoss !== undefined);
         const isTakeProfit = (takeProfit !== undefined);
+        const isTrailing = (trailingPercent !== undefined) || (trailingAmount !== undefined);
+        if (isTrailing && (!this.safeBool(market, 'swap', false))) {
+            throw new errors.NotSupported(this.id + ' createOrder() trailing orders are only supported on swap markets');
+        }
+        if ((trailingTriggerPrice !== undefined) && !isTrailing) {
+            // do not silently place a regular order when a trailing activation price was requested
+            throw new errors.ArgumentsRequired(this.id + ' createOrder() trailingTriggerPrice requires trailingPercent or trailingAmount');
+        }
         if (price !== undefined) {
-            if (!(isStopLoss) && !(isTakeProfit)) {
+            if (!(isStopLoss) && !(isTakeProfit) && !(isTrailing)) {
                 request['price'] = this.priceToPrecision(symbol, price);
             }
         }
-        if (isTrigger) {
-            request['timeInForce'] = this.safeStringUpper(params, 'timeInForce', 'GTC');
-            request['triggerPriceType'] = this.safeString(params, 'triggerPriceType', 'LATEST_PRICE');
+        if (isTrailing) {
+            request['orderSide'] = side.toUpperCase();
+            request['triggerPriceType'] = this.safeString(paramsOmitted4, 'triggerPriceType', 'LATEST_PRICE');
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', paramsOmitted4, 'cross');
+            request['positionType'] = (marginMode === 'isolated') ? 'ISOLATED' : 'CROSSED';
+            if (trailingPercent !== undefined) {
+                request['callback'] = 'PROPORTION';
+                request['callbackVal'] = this.parseToNumeric(Precise["default"].stringDiv(trailingPercent, '100'));
+            }
+            else {
+                request['callback'] = 'FIXED';
+                request['callbackVal'] = this.parseToNumeric(trailingAmount);
+            }
+            if (trailingTriggerPrice !== undefined) {
+                request['activationPrice'] = this.priceToPrecision(symbol, trailingTriggerPrice);
+            }
+            const paramsOmitted3 = this.omit(paramsMarginMode, ['trailingPercent', 'trailingAmount', 'trailingTriggerPrice']);
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.privateLinearPostFutureTradeV1EntrustCreateTrack(this.extend(request, paramsOmitted3));
+            }
+            else if (this.safeBool(market, 'inverse', false)) {
+                response = await this.privateInversePostFutureTradeV1EntrustCreateTrack(this.extend(request, paramsOmitted3));
+            }
+        }
+        else if (isTrigger) {
+            request['timeInForce'] = (timeInForce === undefined) ? 'GTC' : timeInForce;
+            request['triggerPriceType'] = this.safeString(paramsOmitted4, 'triggerPriceType', 'LATEST_PRICE');
             request['orderSide'] = side.toUpperCase();
             request['stopPrice'] = this.priceToPrecision(symbol, triggerPrice);
-            const entrustType = (type === 'market') ? 'STOP_MARKET' : 'STOP';
-            request['entrustType'] = entrustType;
-            params = this.omit(params, 'triggerPrice');
-            if (market['linear']) {
-                response = await this.privateLinearPostFutureTradeV1EntrustCreatePlan(this.extend(request, params));
+            let entrustType = 'STOP';
+            if (type === 'market') {
+                entrustType = 'STOP_MARKET';
             }
-            else if (market['inverse']) {
-                response = await this.privateInversePostFutureTradeV1EntrustCreatePlan(this.extend(request, params));
+            request['entrustType'] = entrustType;
+            const paramsOmitted2 = this.omit(paramsOmitted4, 'triggerPrice');
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.privateLinearPostFutureTradeV1EntrustCreatePlan(this.extend(request, paramsOmitted2));
+            }
+            else if (this.safeBool(market, 'inverse', false)) {
+                response = await this.privateInversePostFutureTradeV1EntrustCreatePlan(this.extend(request, paramsOmitted2));
             }
         }
         else if (isStopLoss || isTakeProfit) {
@@ -2308,22 +2820,22 @@ class xt extends xt$1 {
             else {
                 request['triggerProfitPrice'] = this.priceToPrecision(symbol, takeProfit);
             }
-            params = this.omit(params, ['stopLoss', 'takeProfit']);
-            if (market['linear']) {
-                response = await this.privateLinearPostFutureTradeV1EntrustCreateProfit(this.extend(request, params));
+            const paramsOmitted = this.omit(paramsOmitted4, ['stopLoss', 'takeProfit']);
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.privateLinearPostFutureTradeV1EntrustCreateProfit(this.extend(request, paramsOmitted));
             }
-            else if (market['inverse']) {
-                response = await this.privateInversePostFutureTradeV1EntrustCreateProfit(this.extend(request, params));
+            else if (this.safeBool(market, 'inverse', false)) {
+                response = await this.privateInversePostFutureTradeV1EntrustCreateProfit(this.extend(request, paramsOmitted));
             }
         }
         else {
             request['orderSide'] = side.toUpperCase();
             request['orderType'] = type.toUpperCase();
-            if (market['linear']) {
-                response = await this.privateLinearPostFutureTradeV1OrderCreate(this.extend(request, params));
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.privateLinearPostFutureTradeV1OrderCreate(this.extend(request, paramsOmitted4));
             }
-            else if (market['inverse']) {
-                response = await this.privateInversePostFutureTradeV1OrderCreate(this.extend(request, params));
+            else if (this.safeBool(market, 'inverse', false)) {
+                response = await this.privateInversePostFutureTradeV1OrderCreate(this.extend(request, paramsOmitted4));
             }
         }
         //
@@ -2336,70 +2848,91 @@ class xt extends xt$1 {
         //
         return this.parseOrder(response, market);
     }
+    /**
+     * @method
+     * @name xt#fetchOrder
+     * @description fetches information on an order made by the user
+     * @see https://doc.xt.com/docs/spot/Order/GetSingleOrder
+     * @see https://doc.xt.com/docs/futures/Order/see-orders-by-id
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrdersByEntrustId
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeStopLimitByProfitId
+     * @see https://doc.xt.com/docs/futures/Entrust/GetSingleTrackDetail
+     * @param {string} id order id
+     * @param {string} [symbol] unified symbol of the market the order was made in
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the order is a trailing order or not
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async fetchOrder(id, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchOrder
-         * @description fetches information on an order made by the user
-         * @see https://doc.xt.com/#orderorderGet
-         * @see https://doc.xt.com/#futures_ordergetById
-         * @see https://doc.xt.com/#futures_entrustgetPlanById
-         * @see https://doc.xt.com/#futures_entrustgetProfitById
-         * @param {string} id order id
-         * @param {string|undefined} symbol unified symbol of the market the order was made in
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
         const request = {};
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchOrder', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchOrder', market, params);
-        const stop = this.safeValue(params, 'stop');
-        const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-        if (stop) {
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrder', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOrder', market, paramsMarketType);
+        const trigger = this.safeBool2(paramsSubType, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool(paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new errors.NotSupported(this.id + ' fetchOrder() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
             request['entrustId'] = id;
         }
         else if (stopLossTakeProfit) {
             request['profitId'] = id;
         }
+        else if (trailing) {
+            request['trackId'] = id;
+        }
         else {
             request['orderId'] = id;
         }
-        if (stop) {
-            params = this.omit(params, 'stop');
+        if (trigger === true) {
+            const paramsOmitted3 = this.omit(paramsSubType, ['trigger', 'stop']);
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanDetail(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1EntrustPlanDetail(this.extend(request, paramsOmitted3));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanDetail(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1EntrustPlanDetail(this.extend(request, paramsOmitted3));
             }
         }
         else if (stopLossTakeProfit) {
-            params = this.omit(params, 'stopLossTakeProfit');
+            const paramsOmitted2 = this.omit(paramsSubType, 'stopLossTakeProfit');
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustProfitDetail(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1EntrustProfitDetail(this.extend(request, paramsOmitted2));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1EntrustProfitDetail(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1EntrustProfitDetail(this.extend(request, paramsOmitted2));
+            }
+        }
+        else if (trailing) {
+            const paramsOmitted = this.omit(paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                response = await this.privateInverseGetFutureTradeV1EntrustTrackDetail(this.extend(request, paramsOmitted));
+            }
+            else {
+                response = await this.privateLinearGetFutureTradeV1EntrustTrackDetail(this.extend(request, paramsOmitted));
             }
         }
         else if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureTradeV1OrderDetail(this.extend(request, params));
+            response = await this.privateInverseGetFutureTradeV1OrderDetail(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureTradeV1OrderDetail(this.extend(request, params));
+            response = await this.privateLinearGetFutureTradeV1OrderDetail(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.privateSpotGetOrderOrderId(this.extend(request, params));
+            response = await this.privateSpotGetOrderOrderId(this.extend(request, paramsSubType));
         }
         //
         // spot
@@ -2518,25 +3051,29 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const order = this.safeValue(response, 'result', {});
+        const order = this.safeDict(response, 'result', {});
         return this.parseOrder(order, market);
     }
+    /**
+     * @method
+     * @name xt#fetchOrders
+     * @description fetches information on multiple orders made by the user
+     * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
+     * @see https://doc.xt.com/docs/futures/Order/see-order-history
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrdersHistory
+     * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
+     * @param {string} [symbol] unified market symbol of the market the orders were made in
+     * @param {int} [since] timestamp in ms of the earliest order
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.trailing] if the orders are trailing orders or not
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async fetchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchOrders
-         * @description fetches information on multiple orders made by the user
-         * @see https://doc.xt.com/#orderhistoryOrderGet
-         * @see https://doc.xt.com/#futures_ordergetHistory
-         * @see https://doc.xt.com/#futures_entrustgetPlanHistory
-         * @param {string|undefined} symbol unified market symbol of the market the orders were made in
-         * @param {int|undefined} since timestamp in ms of the earliest order
-         * @param {int|undefined} limit the maximum number of order structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @returns {[object]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
@@ -2549,33 +3086,49 @@ class xt extends xt$1 {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchOrders', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchOrders', market, params);
-        const stop = this.safeValue(params, 'stop');
-        if (stop) {
-            params = this.omit(params, 'stop');
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrders', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOrders', market, paramsMarketType);
+        const trigger = this.safeBool2(paramsSubType, 'trigger', 'stop');
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new errors.NotSupported(this.id + ' fetchOrders() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            const paramsOmitted2 = this.omit(paramsSubType, ['trigger', 'stop']);
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanListHistory(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1EntrustPlanListHistory(this.extend(request, paramsOmitted2));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanListHistory(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1EntrustPlanListHistory(this.extend(request, paramsOmitted2));
+            }
+        }
+        else if (trailing) {
+            const paramsOmitted = this.omit(paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                response = await this.privateInverseGetFutureTradeV1EntrustTrackListHistory(this.extend(request, paramsOmitted));
+            }
+            else {
+                response = await this.privateLinearGetFutureTradeV1EntrustTrackListHistory(this.extend(request, paramsOmitted));
             }
         }
         else if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureTradeV1OrderListHistory(this.extend(request, params));
+            response = await this.privateInverseGetFutureTradeV1OrderListHistory(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureTradeV1OrderListHistory(this.extend(request, params));
+            response = await this.privateLinearGetFutureTradeV1OrderListHistory(this.extend(request, paramsSubType));
         }
         else {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('fetchOrders', params);
-            const marginOrSpotRequest = (marginMode !== undefined) ? 'LEVER' : 'SPOT';
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchOrders', paramsSubType);
+            let marginOrSpotRequest = 'SPOT';
+            if (marginMode !== undefined) {
+                marginOrSpotRequest = 'LEVER';
+            }
             request['bizType'] = marginOrSpotRequest;
-            response = await this.privateSpotGetHistoryOrder(this.extend(request, params));
+            response = await this.privateSpotGetHistoryOrder(this.extend(request, paramsMarginMode));
         }
         //
         //  spot and margin
@@ -2687,35 +3240,52 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const orders = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const orders = this.safeList(data, 'items', []);
         return this.parseOrders(orders, market, since, limit);
     }
     async fetchOrdersByStatus(status, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        await this.loadMarkets();
-        const request = {};
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        let request = {};
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
         }
-        let type = undefined;
-        let subType = undefined;
+        if (limit !== undefined) {
+            request['size'] = limit;
+        }
+        if (since !== undefined) {
+            request['startTime'] = since;
+        }
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchOrdersByStatus', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchOrdersByStatus', market, params);
-        const stop = this.safeValue(params, 'stop');
-        const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-        if (status === 'open') {
-            if (stop || stopLossTakeProfit) {
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrdersByStatus', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOrdersByStatus', market, paramsMarketType);
+        const trigger = this.safeBool2(paramsSubType, 'stop', 'trigger');
+        const stopLossTakeProfit = this.safeBool(paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new errors.NotSupported(this.id + ' fetchOrdersByStatus() trailing orders are only supported on swap and future markets');
+            }
+            // the track endpoints do not accept a state filter, and a server-side
+            // size would truncate the mixed-state page before the local status
+            // filter runs, so the limit is only applied locally after filtering
+            request = this.omit(request, ['state', 'size']);
+        }
+        else if (status === 'open') {
+            if ((trigger === true) || stopLossTakeProfit) {
                 request['state'] = 'NOT_TRIGGERED';
             }
-            else if (subType !== undefined) {
-                request['state'] = 'NEW';
+            else if (type === 'swap') {
+                request['state'] = 'UNFINISHED'; // NEW & PARTIALLY_FILLED
             }
         }
         else if (status === 'closed') {
-            if (stop || stopLossTakeProfit) {
+            if ((trigger === true) || stopLossTakeProfit) {
                 request['state'] = 'TRIGGERED';
             }
             else {
@@ -2723,7 +3293,7 @@ class xt extends xt$1 {
             }
         }
         else if (status === 'canceled') {
-            if (stop || stopLossTakeProfit) {
+            if ((trigger === true) || stopLossTakeProfit) {
                 request['state'] = 'USER_REVOCATION';
             }
             else {
@@ -2733,56 +3303,78 @@ class xt extends xt$1 {
         else {
             request['state'] = status;
         }
-        if (stop || stopLossTakeProfit || (subType !== undefined) || (type === 'swap') || (type === 'future')) {
+        if ((trigger === true) || stopLossTakeProfit || (subType !== undefined) || (type === 'swap') || (type === 'future')) {
             if (since !== undefined) {
                 request['startTime'] = since;
             }
-            if (limit !== undefined) {
+            if ((limit !== undefined) && !trailing) {
                 request['size'] = limit;
             }
         }
-        if (stop) {
-            params = this.omit(params, 'stop');
+        if (trigger === true) {
+            const paramsOmitted3 = this.omit(paramsSubType, ['stop', 'trigger']);
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustPlanList(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1EntrustPlanList(this.extend(request, paramsOmitted3));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1EntrustPlanList(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1EntrustPlanList(this.extend(request, paramsOmitted3));
             }
         }
         else if (stopLossTakeProfit) {
-            params = this.omit(params, 'stopLossTakeProfit');
+            const paramsOmitted2 = this.omit(paramsSubType, 'stopLossTakeProfit');
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1EntrustProfitList(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1EntrustProfitList(this.extend(request, paramsOmitted2));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1EntrustProfitList(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1EntrustProfitList(this.extend(request, paramsOmitted2));
+            }
+        }
+        else if (trailing) {
+            const paramsOmitted = this.omit(paramsSubType, 'trailing');
+            if (status === 'open') {
+                if (subType === 'inverse') {
+                    response = await this.privateInverseGetFutureTradeV1EntrustTrackList(this.extend(request, paramsOmitted));
+                }
+                else {
+                    response = await this.privateLinearGetFutureTradeV1EntrustTrackList(this.extend(request, paramsOmitted));
+                }
+            }
+            else {
+                if (subType === 'inverse') {
+                    response = await this.privateInverseGetFutureTradeV1EntrustTrackListHistory(this.extend(request, paramsOmitted));
+                }
+                else {
+                    response = await this.privateLinearGetFutureTradeV1EntrustTrackListHistory(this.extend(request, paramsOmitted));
+                }
             }
         }
         else if ((subType !== undefined) || (type === 'swap') || (type === 'future')) {
             if (subType === 'inverse') {
-                response = await this.privateInverseGetFutureTradeV1OrderList(this.extend(request, params));
+                response = await this.privateInverseGetFutureTradeV1OrderList(this.extend(request, paramsSubType));
             }
             else {
-                response = await this.privateLinearGetFutureTradeV1OrderList(this.extend(request, params));
+                response = await this.privateLinearGetFutureTradeV1OrderList(this.extend(request, paramsSubType));
             }
         }
         else {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('fetchOrdersByStatus', params);
-            const marginOrSpotRequest = (marginMode !== undefined) ? 'LEVER' : 'SPOT';
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchOrdersByStatus', paramsSubType);
+            let marginOrSpotRequest = 'SPOT';
+            if (marginMode !== undefined) {
+                marginOrSpotRequest = 'LEVER';
+            }
             request['bizType'] = marginOrSpotRequest;
             if (status !== 'open') {
                 if (since !== undefined) {
                     request['startTime'] = since;
                 }
                 if (limit !== undefined) {
+                    request = this.omit(request, 'size');
                     request['limit'] = limit;
                 }
-                response = await this.privateSpotGetHistoryOrder(this.extend(request, params));
+                response = await this.privateSpotGetHistoryOrder(this.extend(request, paramsMarginMode));
             }
             else {
-                response = await this.privateSpotGetOpenOrder(this.extend(request, params));
+                response = await this.privateSpotGetOpenOrder(this.extend(request, paramsMarginMode));
             }
         }
         //
@@ -2963,132 +3555,172 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const isSpotOpenOrders = ((status === 'open') && (subType === undefined));
-        const data = this.safeValue(response, 'result', {});
-        const orders = isSpotOpenOrders ? this.safeValue(response, 'result', []) : this.safeValue(data, 'items', []);
+        let orders = [];
+        const resultDict = this.safeDict(response, 'result');
+        if (resultDict !== undefined) {
+            orders = this.safeList(resultDict, 'items', []);
+        }
+        else {
+            orders = this.safeList(response, 'result', []);
+        }
+        if (trailing) {
+            // the track endpoints do not support a server-side state filter
+            // and return entries in every state, so filter by status first,
+            // otherwise since/limit could cut off matching rows
+            const parsedOrders = this.parseOrders(orders, market);
+            const filteredOrders = this.filterBy(parsedOrders, 'status', status);
+            return this.filterBySinceLimit(filteredOrders, since, limit);
+        }
         return this.parseOrders(orders, market, since, limit);
     }
+    /**
+     * @method
+     * @name xt#fetchOpenOrders
+     * @description fetch all unfilled currently open orders
+     * @see https://doc.xt.com/docs/spot/Order/QueryOpenOrders
+     * @see https://doc.xt.com/docs/futures/Order/see-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/getTrackList
+     * @param {string} [symbol] unified market symbol of the market the orders were made in
+     * @param {int} [since] timestamp in ms of the earliest order
+     * @param {int} [limit] the maximum number of open order structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the orders are trailing orders or not
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchOpenOrders
-         * @description fetch all unfilled currently open orders
-         * @see https://doc.xt.com/#orderopenOrderGet
-         * @see https://doc.xt.com/#futures_ordergetOrders
-         * @see https://doc.xt.com/#futures_entrustgetPlan
-         * @see https://doc.xt.com/#futures_entrustgetProfit
-         * @param {string|undefined} symbol unified market symbol of the market the orders were made in
-         * @param {int|undefined} since timestamp in ms of the earliest order
-         * @param {int|undefined} limit the maximum number of open order structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {[object]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
         return await this.fetchOrdersByStatus('open', symbol, since, limit, params);
     }
+    /**
+     * @method
+     * @name xt#fetchClosedOrders
+     * @description fetches information on multiple closed orders made by the user
+     * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
+     * @see https://doc.xt.com/docs/futures/Order/see-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
+     * @param {string} [symbol] unified market symbol of the market the orders were made in
+     * @param {int} [since] timestamp in ms of the earliest order
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the orders are trailing orders or not
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchClosedOrders
-         * @description fetches information on multiple closed orders made by the user
-         * @see https://doc.xt.com/#orderhistoryOrderGet
-         * @see https://doc.xt.com/#futures_ordergetOrders
-         * @see https://doc.xt.com/#futures_entrustgetPlan
-         * @see https://doc.xt.com/#futures_entrustgetProfit
-         * @param {string|undefined} symbol unified market symbol of the market the orders were made in
-         * @param {int|undefined} since timestamp in ms of the earliest order
-         * @param {int|undefined} limit the maximum number of order structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {[object]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
         return await this.fetchOrdersByStatus('closed', symbol, since, limit, params);
     }
+    /**
+     * @method
+     * @name xt#fetchCanceledOrders
+     * @description fetches information on multiple canceled orders made by the user
+     * @see https://doc.xt.com/docs/spot/Order/QueryHistoricalOrders
+     * @see https://doc.xt.com/docs/futures/Order/see-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/SeeStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/GetHistoryTrackListInactive
+     * @param {string} [symbol] unified market symbol of the market the orders were made in
+     * @param {int} [since] timestamp in ms of the earliest order
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the orders are trailing orders or not
+     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchCanceledOrders
-         * @description fetches information on multiple canceled orders made by the user
-         * @see https://doc.xt.com/#orderhistoryOrderGet
-         * @see https://doc.xt.com/#futures_ordergetOrders
-         * @see https://doc.xt.com/#futures_entrustgetPlan
-         * @see https://doc.xt.com/#futures_entrustgetProfit
-         * @param {string|undefined} symbol unified market symbol of the market the orders were made in
-         * @param {int|undefined} since timestamp in ms of the earliest order
-         * @param {int|undefined} limit the maximum number of order structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
         return await this.fetchOrdersByStatus('canceled', symbol, since, limit, params);
     }
+    /**
+     * @method
+     * @name xt#cancelOrder
+     * @description cancels an open order
+     * @see https://doc.xt.com/docs/spot/Order/CancelOrder
+     * @see https://doc.xt.com/docs/futures/Order/cancel-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelSingleTrack
+     * @param {string} id order id
+     * @param {string} [symbol] unified symbol of the market the order was made in
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the order is a trailing order or not
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async cancelOrder(id, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#cancelOrder
-         * @description cancels an open order
-         * @see https://doc.xt.com/#orderorderDel
-         * @see https://doc.xt.com/#futures_ordercancel
-         * @see https://doc.xt.com/#futures_entrustcancelPlan
-         * @see https://doc.xt.com/#futures_entrustcancelProfit
-         * @param {string} id order id
-         * @param {string|undefined} symbol unified symbol of the market the order was made in
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {object} An [order structure]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
         const request = {};
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('cancelOrder', market, params);
-        [subType, params] = this.handleSubTypeAndParams('cancelOrder', market, params);
-        const stop = this.safeValue(params, 'stop');
-        const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-        if (stop) {
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrder', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('cancelOrder', market, paramsMarketType);
+        const trigger = this.safeBool2(paramsSubType, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool(paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new errors.NotSupported(this.id + ' cancelOrder() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
             request['entrustId'] = id;
         }
         else if (stopLossTakeProfit) {
             request['profitId'] = id;
         }
+        else if (trailing) {
+            request['trackId'] = id;
+        }
         else {
             request['orderId'] = id;
         }
-        if (stop) {
-            params = this.omit(params, 'stop');
+        if (trigger === true) {
+            const paramsOmitted3 = this.omit(paramsSubType, ['trigger', 'stop']);
             if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelPlan(this.extend(request, params));
+                response = await this.privateInversePostFutureTradeV1EntrustCancelPlan(this.extend(request, paramsOmitted3));
             }
             else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelPlan(this.extend(request, params));
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelPlan(this.extend(request, paramsOmitted3));
             }
         }
         else if (stopLossTakeProfit) {
-            params = this.omit(params, 'stopLossTakeProfit');
+            const paramsOmitted2 = this.omit(paramsSubType, 'stopLossTakeProfit');
             if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelProfitStop(this.extend(request, params));
+                response = await this.privateInversePostFutureTradeV1EntrustCancelProfitStop(this.extend(request, paramsOmitted2));
             }
             else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelProfitStop(this.extend(request, params));
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelProfitStop(this.extend(request, paramsOmitted2));
+            }
+        }
+        else if (trailing) {
+            const paramsOmitted = this.omit(paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                response = await this.privateInversePostFutureTradeV1EntrustCancelTrack(this.extend(request, paramsOmitted));
+            }
+            else {
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelTrack(this.extend(request, paramsOmitted));
             }
         }
         else if (subType === 'inverse') {
-            response = await this.privateInversePostFutureTradeV1OrderCancel(this.extend(request, params));
+            response = await this.privateInversePostFutureTradeV1OrderCancel(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearPostFutureTradeV1OrderCancel(this.extend(request, params));
+            response = await this.privateLinearPostFutureTradeV1OrderCancel(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.privateSpotDeleteOrderOrderId(this.extend(request, params));
+            response = await this.privateSpotDeleteOrderOrderId(this.extend(request, paramsSubType));
         }
         //
         // spot
@@ -3112,68 +3744,88 @@ class xt extends xt$1 {
         //     }
         //
         const isContractResponse = ((subType !== undefined) || (type === 'swap') || (type === 'future'));
-        const order = isContractResponse ? response : this.safeValue(response, 'result', {});
+        const order = isContractResponse ? response : this.safeDict(response, 'result', {});
         return this.parseOrder(order, market);
     }
+    /**
+     * @method
+     * @name xt#cancelAllOrders
+     * @description cancel all open orders in a market
+     * @see https://doc.xt.com/docs/spot/Order/CancelCurrentPendingOrder
+     * @see https://doc.xt.com/docs/futures/Order/cancel-all-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelAllTriggerOrders
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelAllStopLimit
+     * @see https://doc.xt.com/docs/futures/Entrust/CancelAllTrack
+     * @param {string} [symbol] unified market symbol of the market to cancel orders in
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] if the order is a trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] if the order is a stop-loss or take-profit order
+     * @param {bool} [params.trailing] if the orders are trailing orders or not
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async cancelAllOrders(symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#cancelAllOrders
-         * @description cancel all open orders in a market
-         * @see https://doc.xt.com/#orderopenOrderDel
-         * @see https://doc.xt.com/#futures_ordercancelBatch
-         * @see https://doc.xt.com/#futures_entrustcancelPlanBatch
-         * @see https://doc.xt.com/#futures_entrustcancelProfitBatch
-         * @param {string|undefined} symbol unified market symbol of the market to cancel orders in
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {bool|undefined} params.stop if the order is a stop trigger order or not
-         * @param {bool|undefined} params.stopLossTakeProfit if the order is a stop-loss or take-profit order
-         * @returns {[object]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
         }
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
-        [subType, params] = this.handleSubTypeAndParams('cancelAllOrders', market, params);
-        const stop = this.safeValue(params, 'stop');
-        const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-        if (stop) {
-            params = this.omit(params, 'stop');
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('cancelAllOrders', market, paramsMarketType);
+        const trigger = this.safeBool2(paramsSubType, 'trigger', 'stop');
+        const stopLossTakeProfit = this.safeBool(paramsSubType, 'stopLossTakeProfit', false);
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        if (trailing) {
+            const isContract = (subType !== undefined) || (type === 'swap') || (type === 'future');
+            if (!isContract) {
+                throw new errors.NotSupported(this.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets');
+            }
+        }
+        if (trigger === true) {
+            const paramsOmitted3 = this.omit(paramsSubType, ['trigger', 'stop']);
             if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelAllPlan(this.extend(request, params));
+                response = await this.privateInversePostFutureTradeV1EntrustCancelAllPlan(this.extend(request, paramsOmitted3));
             }
             else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllPlan(this.extend(request, params));
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllPlan(this.extend(request, paramsOmitted3));
             }
         }
         else if (stopLossTakeProfit) {
-            params = this.omit(params, 'stopLossTakeProfit');
+            const paramsOmitted2 = this.omit(paramsSubType, 'stopLossTakeProfit');
             if (subType === 'inverse') {
-                response = await this.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(this.extend(request, params));
+                response = await this.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(this.extend(request, paramsOmitted2));
             }
             else {
-                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(this.extend(request, params));
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(this.extend(request, paramsOmitted2));
+            }
+        }
+        else if (trailing) {
+            const paramsOmitted = this.omit(paramsSubType, 'trailing');
+            if (subType === 'inverse') {
+                response = await this.privateInversePostFutureTradeV1EntrustCancelAllTrack(this.extend(request, paramsOmitted));
+            }
+            else {
+                response = await this.privateLinearPostFutureTradeV1EntrustCancelAllTrack(this.extend(request, paramsOmitted));
             }
         }
         else if (subType === 'inverse') {
-            response = await this.privateInversePostFutureTradeV1OrderCancelAll(this.extend(request, params));
+            response = await this.privateInversePostFutureTradeV1OrderCancelAll(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearPostFutureTradeV1OrderCancelAll(this.extend(request, params));
+            response = await this.privateLinearPostFutureTradeV1OrderCancelAll(this.extend(request, paramsSubType));
         }
         else {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('cancelAllOrders', params);
-            const marginOrSpotRequest = (marginMode !== undefined) ? 'LEVER' : 'SPOT';
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('cancelAllOrders', paramsSubType);
+            let marginOrSpotRequest = 'SPOT';
+            if (marginMode !== undefined) {
+                marginOrSpotRequest = 'LEVER';
+            }
             request['bizType'] = marginOrSpotRequest;
-            response = await this.privateSpotDeleteOpenOrder(this.extend(request, params));
+            response = await this.privateSpotDeleteOpenOrder(this.extend(request, paramsMarginMode));
         }
         //
         // spot and margin
@@ -3194,20 +3846,24 @@ class xt extends xt$1 {
         //         "result": true
         //     }
         //
-        return response;
+        return [
+            this.safeOrder(response),
+        ];
     }
+    /**
+     * @method
+     * @name xt#cancelOrders
+     * @description cancel multiple orders
+     * @see https://doc.xt.com/docs/spot/Order/CancelBatchOrder
+     * @param {string[]} ids order ids
+     * @param {string} [symbol] unified market symbol of the market to cancel orders in
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
+     */
     async cancelOrders(ids, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#cancelOrders
-         * @description cancel multiple orders
-         * @see https://doc.xt.com/#orderbatchOrderDel
-         * @param {[string]} ids order ids
-         * @param {string|undefined} symbol unified market symbol of the market to cancel orders in
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [order structures]{@link https://docs.ccxt.com/en/latest/manual.html#order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {
             'orderIds': ids,
         };
@@ -3215,12 +3871,11 @@ class xt extends xt$1 {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('cancelOrders', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('cancelOrders', market, params);
         if (subType !== undefined) {
             throw new errors.NotSupported(this.id + ' cancelOrders() does not support swap and future orders, only spot orders are accepted');
         }
-        const response = await this.privateSpotDeleteBatchOrder(this.extend(request, params));
+        const response = await this.privateSpotDeleteBatchOrder(this.extend(request, paramsSubType));
         //
         // spot
         //
@@ -3231,7 +3886,9 @@ class xt extends xt$1 {
         //         "result": null
         //     }
         //
-        return response;
+        return [
+            this.safeOrder(response),
+        ];
     }
     parseOrder(order, market = undefined) {
         //
@@ -3247,7 +3904,7 @@ class xt extends xt$1 {
         //         "cancelId": "208322474307982720"
         //     }
         //
-        // swap and future: createOrder, cancelOrder
+        // swap and future: createOrder, cancelOrder, editOrder
         //
         //     {
         //         "returnCode": 0,
@@ -3352,37 +4009,80 @@ class xt extends xt$1 {
         //         "createdTime": 1681273420039
         //     }
         //
+        // spot editOrder
+        //
+        //     {
+        //         "orderId": "484203027161892224",
+        //         "modifyId": "484203544105344000",
+        //         "clientModifyId": null
+        //     }
+        //
         const marketId = this.safeString(order, 'symbol');
         const marketType = ('result' in order) || ('positionSide' in order) ? 'contract' : 'spot';
-        market = this.safeMarket(marketId, market, undefined, marketType);
-        const symbol = this.safeSymbol(marketId, market, undefined, marketType);
+        const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
+        const symbol = this.safeSymbol(marketId, marketResolved, undefined, marketType);
         const timestamp = this.safeInteger2(order, 'time', 'createdTime');
-        const quantity = this.safeNumber(order, 'origQty');
-        const amount = (marketType === 'spot') ? quantity : Precise["default"].stringMul(this.numberToString(quantity), this.numberToString(market['contractSize']));
-        const filledQuantity = this.safeNumber(order, 'executedQty');
-        const filled = (marketType === 'spot') ? filledQuantity : Precise["default"].stringMul(this.numberToString(filledQuantity), this.numberToString(market['contractSize']));
+        const contractSize = this.safeString(marketResolved, 'contractSize');
+        const quantity = this.safeString(order, 'origQty');
+        // on spot market buy orders executedQty is denominated in the quote
+        // currency, so the filled base amount is only correct in tradeBase
+        const filledQuantity = this.safeString2(order, 'tradeBase', 'executedQty');
+        const amount = (marketType === 'spot') ? quantity : Precise["default"].stringMul(quantity, contractSize);
+        const filled = (marketType === 'spot') ? filledQuantity : Precise["default"].stringMul(filledQuantity, contractSize);
+        // leavingQty follows executedQty and is quote-denominated on the same
+        // spot market buy shape, so it is only read when the order carries a
+        // base-denominated origQty - otherwise safeOrder derives it from filled
+        let remaining = undefined;
+        if (quantity !== undefined) {
+            remaining = this.safeString(order, 'leavingQty');
+        }
         const lastUpdatedTimestamp = this.safeInteger(order, 'updatedTime');
+        let timeInForce = this.safeString(order, 'timeInForce');
+        let postOnly = undefined;
+        if (timeInForce !== undefined) {
+            if (timeInForce === 'GTX') {
+                // GTX means "Good Till Crossing" and is an equivalent way of saying Post Only
+                timeInForce = 'PO';
+            }
+            postOnly = (timeInForce === 'PO');
+        }
+        let side = this.safeStringLower2(order, 'side', 'orderSide');
+        if (side === undefined) {
+            // the stop loss and take profit entries carry only the position
+            // side, they close the position, so a long position closes with a
+            // sell and a short position closes with a buy
+            // see https://github.com/ccxt/ccxt/issues/25288
+            const positionSide = this.safeString(order, 'positionSide');
+            if (positionSide !== undefined) {
+                if (positionSide === 'LONG') {
+                    side = 'sell';
+                }
+                else {
+                    side = 'buy';
+                }
+            }
+        }
         return this.safeOrder({
             'info': order,
-            'id': this.safeStringN(order, ['orderId', 'result', 'cancelId', 'entrustId', 'profitId']),
-            'clientOrderId': this.safeString(order, 'clientOrderId'),
+            'id': this.safeStringN(order, ['orderId', 'result', 'cancelId', 'entrustId', 'profitId', 'trackId']),
+            'clientOrderId': this.safeString2(order, 'clientOrderId', 'clientModifyId'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': lastUpdatedTimestamp,
             'lastUpdateTimestamp': lastUpdatedTimestamp,
             'symbol': symbol,
-            'type': this.safeStringLower2(order, 'type', 'orderType'),
-            'timeInForce': this.safeString(order, 'timeInForce'),
-            'postOnly': undefined,
-            'side': this.safeStringLower2(order, 'side', 'orderSide'),
+            'type': this.parseOrderType(this.safeStringLowerN(order, ['type', 'orderType', 'entrustType'])),
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
+            'side': side,
             'price': this.safeNumber(order, 'price'),
-            'stopPrice': this.safeNumber(order, 'stopPrice'),
-            'stopLoss': this.safeNumber(order, 'triggerStopPrice'),
-            'takeProfit': this.safeNumber(order, 'triggerProfitPrice'),
+            'triggerPrice': this.safeNumber(order, 'stopPrice'),
+            'stopLossPrice': this.safeNumber(order, 'triggerStopPrice'),
+            'takeProfitPrice': this.safeNumber(order, 'triggerProfitPrice'),
             'amount': amount,
             'filled': filled,
-            'remaining': this.safeNumber(order, 'leavingQty'),
-            'cost': undefined,
+            'remaining': remaining,
+            'cost': this.safeString(order, 'tradeQuote'),
             'average': this.safeNumber(order, 'avgPrice'),
             'status': this.parseOrderStatus(this.safeString(order, 'state')),
             'fee': {
@@ -3390,7 +4090,17 @@ class xt extends xt$1 {
                 'cost': this.safeNumber(order, 'fee'),
             },
             'trades': undefined,
-        }, market);
+        }, marketResolved);
+    }
+    parseOrderType(type) {
+        const types = {
+            'stop': 'limit',
+            'stop_market': 'market',
+            'take_profit': 'limit',
+            'take_profit_market': 'market',
+            'trailing_stop_market': 'market',
+        };
+        return this.safeString(types, type, type);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -3401,28 +4111,32 @@ class xt extends xt$1 {
             'REJECTED': 'rejected',
             'EXPIRED': 'expired',
             'UNFINISHED': 'open',
+            'NOT_ACTIVATION': 'open',
             'NOT_TRIGGERED': 'open',
             'TRIGGERING': 'open',
             'TRIGGERED': 'closed',
             'USER_REVOCATION': 'canceled',
             'PLATFORM_REVOCATION': 'rejected',
+            'DELEGATION_FAILED': 'rejected',
             'HISTORY': 'expired',
         };
         return this.safeString(statuses, status, status);
     }
+    /**
+     * @method
+     * @name xt#fetchLedger
+     * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
+     * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Account%20Flow%20Information
+     * @param {string} [code] unified currency code
+     * @param {int} [since] timestamp in ms of the earliest ledger entry
+     * @param {int} [limit] max number of ledger entries to return
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/en/latest/manual.html#ledger-structure}
+     */
     async fetchLedger(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchLedger
-         * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
-         * @see https://doc.xt.com/#futures_usergetBalanceBill
-         * @param {string|undefined} code unified currency code
-         * @param {int|undefined} since timestamp in ms of the earliest ledger entry
-         * @param {int|undefined} limit max number of ledger entries to return
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/en/latest/manual.html#ledger-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let currency = undefined;
         if (code !== undefined) {
@@ -3434,16 +4148,14 @@ class xt extends xt$1 {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let type = undefined;
-        let subType = undefined;
         let response = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchLedger', undefined, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchLedger', undefined, params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchLedger', undefined, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchLedger', undefined, paramsMarketType);
         if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceBills(this.extend(request, params));
+            response = await this.privateInverseGetFutureUserV1BalanceBills(this.extend(request, paramsSubType));
         }
         else if ((subType === 'linear') || (type === 'swap') || (type === 'future')) {
-            response = await this.privateLinearGetFutureUserV1BalanceBills(this.extend(request, params));
+            response = await this.privateLinearGetFutureUserV1BalanceBills(this.extend(request, paramsSubType));
         }
         else {
             throw new errors.NotSupported(this.id + ' fetchLedger() does not support spot transactions, only swap and future wallet transactions are supported');
@@ -3458,7 +4170,7 @@ class xt extends xt$1 {
         //             "hasNext": false,
         //             "items": [
         //                 {
-        //                     "id": "207260567109387524",
+        //                     "id": "207260567109387525",
         //                     "coin": "usdt",
         //                     "symbol": "btc_usdt",
         //                     "type": "FEE",
@@ -3471,8 +4183,8 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const ledger = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const ledger = this.safeList(data, 'items', []);
         return this.parseLedger(ledger, currency, since, limit);
     }
     parseLedgerEntry(item, currency = undefined) {
@@ -3489,17 +4201,22 @@ class xt extends xt$1 {
         //     }
         //
         const side = this.safeString(item, 'side');
-        const direction = (side === 'ADD') ? 'in' : 'out';
+        let direction = 'out';
+        if (side === 'ADD') {
+            direction = 'in';
+        }
         const currencyId = this.safeString(item, 'coin');
+        const currencyResolved = this.safeCurrency(currencyId, currency);
         const timestamp = this.safeInteger(item, 'createdTime');
-        return {
+        return this.safeLedgerEntry({
+            'info': item,
             'id': this.safeString(item, 'id'),
             'direction': direction,
             'account': undefined,
             'referenceId': undefined,
             'referenceAccount': undefined,
             'type': this.parseLedgerEntryType(this.safeString(item, 'type')),
-            'currency': this.safeCurrencyCode(currencyId, currency),
+            'currency': this.safeCurrencyCode(currencyId, currencyResolved),
             'amount': this.safeNumber(item, 'amount'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -3510,8 +4227,7 @@ class xt extends xt$1 {
                 'currency': undefined,
                 'cost': undefined,
             },
-            'info': item,
-        };
+        }, currencyResolved);
     }
     parseLedgerEntryType(type) {
         const ledgerType = {
@@ -3526,20 +4242,21 @@ class xt extends xt$1 {
         };
         return this.safeString(ledgerType, type, type);
     }
+    /**
+     * @method
+     * @name xt#fetchDepositAddress
+     * @description fetch the deposit address for a currency associated with this account
+     * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetDepositAddress
+     * @param {string} code unified currency code
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} params.network required network id
+     * @returns {object} an [address structure]{@link https://docs.ccxt.com/en/latest/manual.html#address-structure}
+     */
     async fetchDepositAddress(code, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchDepositAddress
-         * @description fetch the deposit address for a currency associated with this account
-         * @see https://doc.xt.com/#deposit_withdrawaldepositAddressGet
-         * @param {string} code unified currency code
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {string} params.network required network id
-         * @returns {object} an [address structure]{@link https://docs.ccxt.com/en/latest/manual.html#address-structure}
-         */
-        await this.loadMarkets();
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         const currency = this.currency(code);
         const networkId = this.networkCodeToId(networkCode, code);
         this.checkRequiredArgument('fetchDepositAddress', networkId, 'network');
@@ -3547,7 +4264,7 @@ class xt extends xt$1 {
             'currency': currency['id'],
             'chain': networkId,
         };
-        const response = await this.privateSpotGetDepositAddress(this.extend(request, params));
+        const response = await this.privateSpotGetDepositAddress(this.extend(request, paramsNetworkCode));
         //
         //     {
         //         "rc": 0,
@@ -3559,7 +4276,7 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const result = this.safeValue(response, 'result', {});
+        const result = this.safeDict(response, 'result', {});
         return this.parseDepositAddress(result, currency);
     }
     parseDepositAddress(depositAddress, currency = undefined) {
@@ -3572,26 +4289,28 @@ class xt extends xt$1 {
         const address = this.safeString(depositAddress, 'address');
         this.checkAddress(address);
         return {
+            'info': depositAddress,
             'currency': this.safeCurrencyCode(undefined, currency),
+            'network': undefined,
             'address': address,
             'tag': this.safeString(depositAddress, 'memo'),
-            'network': undefined,
-            'info': depositAddress,
         };
     }
+    /**
+     * @method
+     * @name xt#fetchDeposits
+     * @description fetch all deposits made to an account
+     * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/GetDepositHistory
+     * @param {string} [code] unified currency code
+     * @param {int} [since] the earliest time in ms to fetch deposits for
+     * @param {int} [limit] the maximum number of transaction structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
+     */
     async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchDeposits
-         * @description fetch all deposits made to an account
-         * @see https://doc.xt.com/#deposit_withdrawalhistoryDepositGet
-         * @param {string|undefined} code unified currency code
-         * @param {int|undefined} since the earliest time in ms to fetch deposits for
-         * @param {int|undefined} limit the maximum number of transaction structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let currency = undefined;
         if (code !== undefined) {
@@ -3631,23 +4350,25 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const deposits = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const deposits = this.safeList(data, 'items', []);
         return this.parseTransactions(deposits, currency, since, limit, params);
     }
+    /**
+     * @method
+     * @name xt#fetchWithdrawals
+     * @description fetch all withdrawals made from an account
+     * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/WithdrawHistory
+     * @param {string} [code] unified currency code
+     * @param {int} [since] the earliest time in ms to fetch withdrawals for
+     * @param {int} [limit] the maximum number of transaction structures to retrieve
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
+     */
     async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchWithdrawals
-         * @description fetch all withdrawals made from an account
-         * @see https://doc.xt.com/#deposit_withdrawalwithdrawHistory
-         * @param {string|undefined} code unified currency code
-         * @param {int|undefined} since the earliest time in ms to fetch withdrawals for
-         * @param {int|undefined} limit the maximum number of transaction structures to retrieve
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [transaction structures]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let currency = undefined;
         if (code !== undefined) {
@@ -3687,30 +4408,31 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const withdrawals = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const withdrawals = this.safeList(data, 'items', []);
         return this.parseTransactions(withdrawals, currency, since, limit, params);
     }
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#withdraw
-         * @description make a withdrawal
-         * @see https://doc.xt.com/#deposit_withdrawalwithdraw
-         * @param {string} code unified currency code
-         * @param {float} amount the amount to withdraw
-         * @param {string} address the address to withdraw to
-         * @param {string|undefined} tag
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
-         */
-        this.checkAddress(address);
-        await this.loadMarkets();
+    /**
+     * @method
+     * @name xt#withdraw
+     * @description make a withdrawal
+     * @see https://doc.xt.com/docs/spot/Deposit&Withdrawal/Withdraw
+     * @param {string} code unified currency code
+     * @param {float} amount the amount to withdraw
+     * @param {string} address the address to withdraw to
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
+     */
+    async withdraw(code, amount, address, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
-        const networkIdsByCodes = this.safeValue(this.options, 'networks', {});
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        const networkIdsByCodes = this.safeDict(this.options, 'networks', {});
         const networkId = this.safeString2(networkIdsByCodes, networkCode, code, code);
         const request = {
             'currency': currency['id'],
@@ -3718,10 +4440,10 @@ class xt extends xt$1 {
             'amount': this.currencyToPrecision(code, amount),
             'address': address,
         };
-        if (tag !== undefined) {
-            request['memo'] = tag;
+        if (tagWithdrawTag !== undefined) {
+            request['memo'] = tagWithdrawTag;
         }
-        const response = await this.privateSpotPostWithdraw(this.extend(request, params));
+        const response = await this.privateSpotPostWithdraw(this.extend(request, paramsNetworkCode));
         //
         //     {
         //         "rc": 0,
@@ -3732,7 +4454,7 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const result = this.safeValue(response, 'result', {});
+        const result = this.safeDict(response, 'result', {});
         return this.parseTransaction(result, currency);
     }
     parseTransaction(transaction, currency = undefined) {
@@ -3775,7 +4497,7 @@ class xt extends xt$1 {
         //         "id": 950898
         //     }
         //
-        const type = ('fromAddr' in transaction) ? 'deposit' : 'withdraw';
+        const type = (this.safeString(transaction, 'fromAddr') !== undefined) ? 'deposit' : 'withdraw';
         const timestamp = this.safeInteger(transaction, 'createdTime');
         const address = this.safeString(transaction, 'address');
         const memo = this.safeString(transaction, 'memo');
@@ -3807,6 +4529,7 @@ class xt extends xt$1 {
                 'cost': fee,
                 'rate': undefined,
             },
+            'internal': undefined,
         };
     }
     parseTransactionStatus(status) {
@@ -3821,42 +4544,45 @@ class xt extends xt$1 {
         };
         return this.safeString(statuses, status, status);
     }
+    /**
+     * @method
+     * @name xt#setLeverage
+     * @description set the level of leverage for a market
+     * @see https://doc.xt.com/docs/futures/User/Adjust%20Leverage
+     * @param {float} leverage the rate of leverage
+     * @param {string} symbol unified market symbol
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} params.positionSide 'LONG' or 'SHORT'
+     * @returns {object} response from the exchange
+     */
     async setLeverage(leverage, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#setLeverage
-         * @description set the level of leverage for a market
-         * @see https://doc.xt.com/#futures_useradjustLeverage
-         * @param {float} leverage the rate of leverage
-         * @param {string} symbol unified market symbol
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {string} params.positionSide 'LONG' or 'SHORT'
-         * @returns {object} response from the exchange
-         */
-        this.checkRequiredSymbol('setLeverage', symbol);
+        if (symbol === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' setLeverage() requires a symbol argument');
+        }
         const positionSide = this.safeString(params, 'positionSide');
         this.checkRequiredArgument('setLeverage', positionSide, 'positionSide', ['LONG', 'SHORT']);
         if ((leverage < 1) || (leverage > 125)) {
             throw new errors.BadRequest(this.id + ' setLeverage() leverage should be between 1 and 125');
         }
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        if (!(market['contract'])) {
-            throw new errors.BadSymbol(this.id + ' setLeverage() supports contract markets only');
+        if (!this.safeBool(market, 'contract', false)) {
+            throw new errors.NotSupported(this.id + ' setLeverage() supports contract markets only');
         }
         const request = {
             'symbol': market['id'],
             'positionSide': positionSide,
             'leverage': leverage,
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('setLeverage', market, params);
-        let response = undefined;
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('setLeverage', market, params);
+        let response;
         if (subType === 'inverse') {
-            response = await this.privateInversePostFutureUserV1PositionAdjustLeverage(this.extend(request, params));
+            response = await this.privateInversePostFutureUserV1PositionAdjustLeverage(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.privateLinearPostFutureUserV1PositionAdjustLeverage(this.extend(request, params));
+            response = await this.privateLinearPostFutureUserV1PositionAdjustLeverage(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -3868,38 +4594,44 @@ class xt extends xt$1 {
         //
         return response;
     }
+    /**
+     * @method
+     * @name xt#addMargin
+     * @description add margin to a position
+     * @see https://doc.xt.com/docs/futures/User/Alter%20Margin
+     * @param {string} symbol unified market symbol
+     * @param {float} amount amount of margin to add
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} params.positionSide 'LONG' or 'SHORT'
+     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+     */
     async addMargin(symbol, amount, params = {}) {
-        /**
-         * @method
-         * @name xt#addMargin
-         * @description add margin to a position
-         * @see https://doc.xt.com/#futures_useradjustMargin
-         * @param {string} symbol unified market symbol
-         * @param {float} amount amount of margin to add
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {string} params.positionSide 'LONG' or 'SHORT'
-         * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=add-margin-structure}
-         */
         return await this.modifyMarginHelper(symbol, amount, 'ADD', params);
     }
+    /**
+     * @method
+     * @name xt#reduceMargin
+     * @description remove margin from a position
+     * @see https://doc.xt.com/docs/futures/User/Alter%20Margin
+     * @param {string} symbol unified market symbol
+     * @param {float} amount the amount of margin to remove
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} params.positionSide 'LONG' or 'SHORT'
+     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+     */
     async reduceMargin(symbol, amount, params = {}) {
-        /**
-         * @method
-         * @name xt#reduceMargin
-         * @description remove margin from a position
-         * @see https://doc.xt.com/#futures_useradjustMargin
-         * @param {string} symbol unified market symbol
-         * @param {float} amount the amount of margin to remove
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @param {string} params.positionSide 'LONG' or 'SHORT'
-         * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=reduce-margin-structure}
-         */
         return await this.modifyMarginHelper(symbol, amount, 'SUB', params);
     }
     async modifyMarginHelper(symbol, amount, addOrReduce, params = {}) {
         const positionSide = this.safeString(params, 'positionSide');
-        this.checkRequiredArgument('setLeverage', positionSide, 'positionSide', ['LONG', 'SHORT']);
-        await this.loadMarkets();
+        let methodName = 'reduceMargin';
+        if (addOrReduce === 'ADD') {
+            methodName = 'addMargin';
+        }
+        this.checkRequiredArgument(methodName, positionSide, 'positionSide', ['LONG', 'SHORT']);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
@@ -3907,14 +4639,13 @@ class xt extends xt$1 {
             'type': addOrReduce,
             'positionSide': positionSide,
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('modifyMarginHelper', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('modifyMarginHelper', market, params);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.privateInversePostFutureUserV1PositionMargin(this.extend(request, params));
+            response = await this.privateInversePostFutureUserV1PositionMargin(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.privateLinearPostFutureUserV1PositionMargin(this.extend(request, params));
+            response = await this.privateLinearPostFutureUserV1PositionMargin(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -3934,27 +4665,32 @@ class xt extends xt$1 {
             'code': undefined,
             'symbol': this.safeSymbol(undefined, market),
             'status': undefined,
+            'marginMode': undefined,
+            'total': undefined,
+            'timestamp': undefined,
+            'datetime': undefined,
         };
     }
+    /**
+     * @method
+     * @name xt#fetchLeverageTiers
+     * @description retrieve information on the maximum leverage for different trade sizes
+     * @see https://doc.xt.com/docs/futures/MarketData/see-leverage-stratification-of-single-trading-pair
+     * @param {string} [symbols] a list of unified market symbols
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
+     */
     async fetchLeverageTiers(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchLeverageTiers
-         * @see https://doc.xt.com/#futures_quotesgetLeverageBrackets
-         * @description retrieve information on the maximum leverage for different trade sizes
-         * @param {[string]|undefined} symbols a list of unified market symbols
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/#/?id=leverage-tiers-structure}
-         */
-        await this.loadMarkets();
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchLeverageTiers', undefined, params);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchLeverageTiers', undefined, params);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketList(params);
+            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketList(paramsSubType);
         }
         else {
-            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketList(params);
+            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketList(paramsSubType);
         }
         //
         //     {
@@ -3980,9 +4716,9 @@ class xt extends xt$1 {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'result', []);
-        symbols = this.marketSymbols(symbols);
-        return this.parseLeverageTiers(data, symbols, 'symbol');
+        const data = this.safeList(response, 'result', []);
+        const symbolsNormalized = this.marketSymbols(symbols);
+        return this.parseLeverageTiers(data, symbolsNormalized, 'symbol');
     }
     parseLeverageTiers(response, symbols = undefined, marketIdKey = undefined) {
         //
@@ -4004,7 +4740,7 @@ class xt extends xt$1 {
         //
         const result = {};
         for (let i = 0; i < response.length; i++) {
-            const entry = response[i];
+            const entry = this.safeDict(response, i);
             const marketId = this.safeString(entry, 'symbol');
             const market = this.safeMarket(marketId, undefined, '_', 'contract');
             const symbol = this.safeSymbol(marketId, market);
@@ -4014,34 +4750,35 @@ class xt extends xt$1 {
                 }
             }
             else {
-                result[symbol] = this.parseMarketLeverageTiers(response[i], market);
+                result[symbol] = this.parseMarketLeverageTiers(entry, market);
             }
         }
         return result;
     }
+    /**
+     * @method
+     * @name xt#fetchMarketLeverageTiers
+     * @description retrieve information on the maximum leverage for different trade sizes of a single market
+     * @see https://doc.xt.com/docs/futures/MarketData/see-leverage-stratification-of-single-trading-pair
+     * @param {string} symbol unified market symbol
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
+     */
     async fetchMarketLeverageTiers(symbol, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchMarketLeverageTiers
-         * @see https://doc.xt.com/#futures_quotesgetLeverageBracket
-         * @description retrieve information on the maximum leverage for different trade sizes of a single market
-         * @param {string} symbol unified market symbol
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/#/?id=leverage-tiers-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchMarketLeverageTiers', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchMarketLeverageTiers', market, params);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, params));
+            response = await this.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, params));
+            response = await this.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -4065,7 +4802,7 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
+        const data = this.safeDict(response, 'result', {});
         return this.parseMarketLeverageTiers(data, market);
     }
     parseMarketLeverageTiers(info, market = undefined) {
@@ -4087,15 +4824,17 @@ class xt extends xt$1 {
         //     }
         //
         const tiers = [];
-        const brackets = this.safeValue(info, 'leverageBrackets', []);
+        const brackets = this.safeList(info, 'leverageBrackets', []);
         for (let i = 0; i < brackets.length; i++) {
-            const tier = brackets[i];
+            const tier = this.safeDict(brackets, i);
             const marketId = this.safeString(info, 'symbol');
-            market = this.safeMarket(marketId, market, '_', 'contract');
+            const marketResolved = this.safeMarket(marketId, market, '_', 'contract');
+            const minNotional = this.safeNumber(this.safeDict(brackets, i - 1), 'maxNominalValue', 0);
             tiers.push({
                 'tier': this.safeInteger(tier, 'bracket'),
-                'currency': market['settle'],
-                'minNotional': this.safeNumber(brackets[i - 1], 'maxNominalValue', 0),
+                'symbol': this.safeSymbol(marketId, marketResolved, '_', 'contract'),
+                'currency': marketResolved['settle'],
+                'minNotional': minNotional,
                 'maxNotional': this.safeNumber(tier, 'maxNominalValue'),
                 'maintenanceMarginRate': this.safeNumber(tier, 'maintMarginRate'),
                 'maxLeverage': this.safeNumber(tier, 'maxLeverage'),
@@ -4104,23 +4843,32 @@ class xt extends xt$1 {
         }
         return tiers;
     }
+    /**
+     * @method
+     * @name xt#fetchFundingRateHistory
+     * @description fetches historical funding rates
+     * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-records
+     * @param {string} [symbol] unified symbol of the market to fetch the funding rate history for
+     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+     * @param {int} [limit] the maximum amount of [funding rate structures] to fetch
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {bool} params.paginate true/false whether to use the pagination helper to aumatically paginate through the results
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/en/latest/manual.html?#funding-rate-history-structure}
+     */
     async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchFundingRateHistory
-         * @description fetches historical funding rates
-         * @see https://doc.xt.com/#futures_quotesgetFundingRateRecord
-         * @param {string|undefined} symbol unified symbol of the market to fetch the funding rate history for
-         * @param {int|undefined} since timestamp in ms of the earliest funding rate to fetch
-         * @param {int|undefined} limit the maximum amount of [funding rate structures] to fetch
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [funding rate structures]{@link https://docs.ccxt.com/en/latest/manual.html?#funding-rate-history-structure}
-         */
-        this.checkRequiredSymbol('fetchFundingRateHistory', symbol);
-        await this.loadMarkets();
+        if (symbol === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'id', 'id', 1, 200);
+        }
         const market = this.market(symbol);
-        if (!market['swap']) {
-            throw new errors.BadSymbol(this.id + ' fetchFundingRateHistory() supports swap contracts only');
+        if (!this.safeBool(market, 'swap', false)) {
+            throw new errors.NotSupported(this.id + ' fetchFundingRateHistory() supports swap contracts only');
         }
         const request = {
             'symbol': market['id'],
@@ -4128,14 +4876,16 @@ class xt extends xt$1 {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchFundingRateHistory', market, params);
+        else {
+            request['limit'] = 200; // max
+        }
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchFundingRateHistory', market, paramsPaginate);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQFundingRateRecord(this.extend(request, params));
+            response = await this.publicInverseGetFutureMarketV1PublicQFundingRateRecord(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.publicLinearGetFutureMarketV1PublicQFundingRateRecord(this.extend(request, params));
+            response = await this.publicLinearGetFutureMarketV1PublicQFundingRateRecord(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -4157,8 +4907,8 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const result = this.safeValue(response, 'result', {});
-        const items = this.safeValue(result, 'items', []);
+        const result = this.safeDict(response, 'result', {});
+        const items = this.safeList(result, 'items', []);
         const rates = [];
         for (let i = 0; i < items.length; i++) {
             const entry = items[i];
@@ -4174,34 +4924,47 @@ class xt extends xt$1 {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
     }
+    /**
+     * @method
+     * @name xt#fetchFundingInterval
+     * @description fetch the current funding rate interval
+     * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    async fetchFundingInterval(symbol, params = {}) {
+        return await this.fetchFundingRate(symbol, params);
+    }
+    /**
+     * @method
+     * @name xt#fetchFundingRate
+     * @description fetch the current funding rate
+     * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
+     * @param {string} symbol unified market symbol
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
     async fetchFundingRate(symbol, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchFundingRate
-         * @description fetch the current funding rate
-         * @see https://doc.xt.com/#futures_quotesgetFundingRate
-         * @param {string} symbol unified market symbol
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        if (!market['swap']) {
-            throw new errors.BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
+        if (!this.safeBool(market, 'swap', false)) {
+            throw new errors.NotSupported(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request = {
             'symbol': market['id'],
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchFundingRate', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchFundingRate', market, params);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.publicInverseGetFutureMarketV1PublicQFundingRate(this.extend(request, params));
+            response = await this.publicInverseGetFutureMarketV1PublicQFundingRate(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.publicLinearGetFutureMarketV1PublicQFundingRate(this.extend(request, params));
+            response = await this.publicLinearGetFutureMarketV1PublicQFundingRate(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -4216,7 +4979,7 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const result = this.safeValue(response, 'result', {});
+        const result = this.safeDict(response, 'result', {});
         return this.parseFundingRate(result, market);
     }
     parseFundingRate(contract, market = undefined) {
@@ -4231,6 +4994,8 @@ class xt extends xt$1 {
         const marketId = this.safeString(contract, 'symbol');
         const symbol = this.safeSymbol(marketId, market, '_', 'swap');
         const timestamp = this.safeInteger(contract, 'nextCollectionTime');
+        const collectionInterval = this.safeString(contract, 'collectionInternal');
+        const interval = (collectionInterval !== undefined) ? (collectionInterval + 'h') : undefined;
         return {
             'info': contract,
             'symbol': symbol,
@@ -4249,24 +5014,185 @@ class xt extends xt$1 {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
+            'interval': interval,
         };
     }
-    async fetchFundingHistory(symbol, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchFundingHistory
-         * @description fetch the funding history
-         * @see https://doc.xt.com/#futures_usergetFunding
-         * @param {string} symbol unified market symbol
-         * @param {int|undefined} since the starting timestamp in milliseconds
-         * @param {int|undefined} limit the number of entries to return
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [funding history structures]{@link https://docs.ccxt.com/#/?id=funding-history-structure}
-         */
+    /**
+     * @method
+     * @name xt#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://doc.xt.com/docs/futures/MarketData/get-the-open-position-of-a-trading-pair
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    async fetchOpenInterest(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (!market['swap']) {
-            throw new errors.BadSymbol(this.id + ' fetchFundingHistory() supports swap contracts only');
+        if (!this.safeBool(market, 'swap', false)) {
+            throw new errors.NotSupported(this.id + ' fetchOpenInterest() supports swap contracts only');
+        }
+        const request = {
+            'symbol': market['id'],
+        };
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOpenInterest', market, params);
+        let response = undefined;
+        if (subType === 'inverse') {
+            response = await this.publicInverseGetFutureMarketV1PublicContractOpenInterest(this.extend(request, paramsSubType));
+        }
+        else {
+            response = await this.publicLinearGetFutureMarketV1PublicContractOpenInterest(this.extend(request, paramsSubType));
+        }
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "msgInfo": "success",
+        //         "error": null,
+        //         "result": {
+        //             "symbol": "btc_usdt",
+        //             "openInterest": "21005.8646",
+        //             "openInterestUsd": "1120726916.46709",
+        //             "time": 1785925443734
+        //         }
+        //     }
+        //
+        const result = this.safeDict(response, 'result', {});
+        return this.parseOpenInterest(result, market);
+    }
+    parseOpenInterest(interest, market = undefined) {
+        //
+        //     {
+        //         "symbol": "btc_usdt",
+        //         "openInterest": "21005.8646",
+        //         "openInterestUsd": "1120726916.46709",
+        //         "time": 1785925443734
+        //     }
+        //
+        const marketId = this.safeString(interest, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
+        const timestamp = this.safeInteger(interest, 'time');
+        return this.safeOpenInterest({
+            'symbol': marketResolved['symbol'],
+            'openInterestAmount': this.safeNumber(interest, 'openInterest'),
+            'openInterestValue': this.safeNumber(interest, 'openInterestUsd'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'info': interest,
+        }, marketResolved);
+    }
+    /**
+     * @method
+     * @name xt#fetchTradingFee
+     * @description fetch the trading fees for a contract market, the same account-level rate applies to all contract markets of the same subtype
+     * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Step%20Rate
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
+     */
+    async fetchTradingFee(symbol, params = {}) {
+        await this.loadMarkets();
+        const market = this.market(symbol);
+        if (!this.safeBool(market, 'contract', false)) {
+            throw new errors.NotSupported(this.id + ' fetchTradingFee() supports contract markets only');
+        }
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchTradingFee', market, params);
+        let response = undefined;
+        if (subType === 'inverse') {
+            response = await this.privateInverseGetFutureUserV1UserStepRate(paramsSubType);
+        }
+        else {
+            response = await this.privateLinearGetFutureUserV1UserStepRate(paramsSubType);
+        }
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "msgInfo": "success",
+        //         "error": null,
+        //         "result": {
+        //             "specialType": false,
+        //             "vipProType": false,
+        //             "stepRateProName": null,
+        //             "discountLevel": 0,
+        //             "makerFee": "0.0002",
+        //             "takerFee": "0.0006",
+        //             "levelReturnDay": 90,
+        //             "totalTradeVolume": "78.708",
+        //             "walletBalance": "21.95",
+        //             "nextLvTradeVolume": "200000",
+        //             "nextLvMakerFee": "0.00018",
+        //             "nextLvTakerFee": "0.00054",
+        //             "feeSource": "step_rate"
+        //         }
+        //     }
+        //
+        const result = this.safeDict(response, 'result', {});
+        return this.parseTradingFee(result, market);
+    }
+    /**
+     * @method
+     * @name xt#fetchTradingFees
+     * @description fetch the trading fees for multiple markets, the same account-level rate applies to all contract markets of the requested subtype
+     * @see https://doc.xt.com/docs/futures/User/Get%20User's%20Step%20Rate
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.subType] 'linear' (default) or 'inverse'
+     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbol
+     */
+    async fetchTradingFees(params = {}) {
+        await this.loadMarkets();
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchTradingFees', undefined, params);
+        const isInverse = (subType === 'inverse');
+        let response = undefined;
+        if (isInverse) {
+            response = await this.privateInverseGetFutureUserV1UserStepRate(paramsSubType);
+        }
+        else {
+            response = await this.privateLinearGetFutureUserV1UserStepRate(paramsSubType);
+        }
+        //
+        // same response as fetchTradingFee
+        //
+        const fee = this.safeDict(response, 'result', {});
+        const result = {};
+        const symbols = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
+            const market = this.market(symbol);
+            const matchesSubType = (isInverse) ? market['inverse'] : market['linear'];
+            if ((this.safeBool(market, 'contract', false)) && (matchesSubType === true)) {
+                result[symbol] = this.parseTradingFee(fee, market);
+            }
+        }
+        return result;
+    }
+    parseTradingFee(fee, market = undefined) {
+        const symbol = this.safeString(market, 'symbol');
+        return {
+            'info': fee,
+            'symbol': symbol,
+            'maker': this.safeNumber(fee, 'makerFee'),
+            'taker': this.safeNumber(fee, 'takerFee'),
+            'percentage': undefined,
+            'tierBased': true,
+        };
+    }
+    /**
+     * @method
+     * @name xt#fetchFundingHistory
+     * @description fetch the funding history
+     * @see https://doc.xt.com/docs/futures/User/Get%20Fund%20Fee%20Information
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the starting timestamp in milliseconds
+     * @param {int} [limit] the number of entries to return
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
+     */
+    async fetchFundingHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        if (!this.safeBool(market, 'swap', false)) {
+            throw new errors.NotSupported(this.id + ' fetchFundingHistory() supports swap contracts only');
         }
         const request = {
             'symbol': market['id'],
@@ -4277,14 +5203,13 @@ class xt extends xt$1 {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchFundingHistory', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchFundingHistory', market, params);
         let response = undefined;
         if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1BalanceFundingRateList(this.extend(request, params));
+            response = await this.privateInverseGetFutureUserV1BalanceFundingRateList(this.extend(request, paramsSubType));
         }
         else {
-            response = await this.privateLinearGetFutureUserV1BalanceFundingRateList(this.extend(request, params));
+            response = await this.privateLinearGetFutureUserV1BalanceFundingRateList(this.extend(request, paramsSubType));
         }
         //
         //     {
@@ -4307,11 +5232,11 @@ class xt extends xt$1 {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'result', {});
-        const items = this.safeValue(data, 'items', []);
+        const data = this.safeDict(response, 'result', {});
+        const items = this.safeList(data, 'items', []);
         const result = [];
         for (let i = 0; i < items.length; i++) {
-            const entry = items[i];
+            const entry = this.safeDict(items, i);
             result.push(this.parseFundingHistory(entry, market));
         }
         const sorted = this.sortBy(result, 'timestamp');
@@ -4343,30 +5268,70 @@ class xt extends xt$1 {
             'amount': this.safeNumber(contract, 'cast'),
         };
     }
+    /**
+     * @ignore
+     * @method
+     * @param {object[]} breakList the "result" array of a position/break-list response
+     */
+    indexPositionBreakList(breakList) {
+        const breakBySymbolSide = {};
+        for (let i = 0; i < breakList.length; i++) {
+            const breakEntry = breakList[i];
+            // xt is hedge-mode only (positionSide is always 'LONG'/'SHORT' on every
+            // endpoint, including here and on position/list; there is no one-way/net
+            // mode that would report 'BOTH', see setLeverage()/setMarginMode() which
+            // both validate positionSide against exactly ['LONG', 'SHORT'])
+            breakBySymbolSide[this.safeString(breakEntry, 'symbol', '') + '_' + this.safeString(breakEntry, 'positionSide', '')] = breakEntry;
+        }
+        return breakBySymbolSide;
+    }
+    /**
+     * @ignore
+     * @method
+     * @param {object} entry a single entry from a position/list response
+     * @param {object} breakBySymbolSide the result of indexPositionBreakList()
+     */
+    mergePositionBreakInfo(entry, breakBySymbolSide) {
+        const breakEntry = this.safeDict(breakBySymbolSide, this.safeString(entry, 'symbol', '') + '_' + this.safeString(entry, 'positionSide', ''));
+        if (breakEntry === undefined) {
+            return entry;
+        }
+        return this.extend(entry, {
+            'breakPrice': this.safeString(breakEntry, 'breakPrice'),
+            'calMarkPrice': this.safeString(breakEntry, 'calMarkPrice'),
+        });
+    }
+    /**
+     * @method
+     * @name xt#fetchPosition
+     * @description fetch data on a single open contract trade position
+     * @see https://doc.xt.com/docs/futures/User/Get%20Position%20Information
+     * @see https://doc.xt.com/docs/futures/User/Get%20Margin%20Call%20Information
+     * @param {string} symbol unified market symbol of the market the position is held in
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
     async fetchPosition(symbol, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchPosition
-         * @description fetch data on a single open contract trade position
-         * @see https://doc.xt.com/#futures_usergetPosition
-         * @param {string} symbol unified market symbol of the market the position is held in
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {object} a [position structure]{@link https://docs.ccxt.com/#/?id=position-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchPosition', market, params);
-        let response = undefined;
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchPosition', market, params);
+        const promisesUnresolved = [];
         if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1PositionList(this.extend(request, params));
+            promisesUnresolved.push(this.privateInverseGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
+            promisesUnresolved.push(this.privateInverseGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
         else {
-            response = await this.privateLinearGetFutureUserV1PositionList(this.extend(request, params));
+            promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
+            promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
+        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        //
+        // position/list
         //
         //     {
         //         "returnCode": 0,
@@ -4387,46 +5352,67 @@ class xt extends xt$1 {
         //                 "openOrderMarginFrozen": "0",
         //                 "realizedProfit": "-0.00130138",
         //                 "autoMargin": false,
-        //                 "leverage": 25
+        //                 "leverage": 25,
+        //                 "markPrice": "27050"
         //             },
         //         ]
         //     }
         //
-        const positions = this.safeValue(response, 'result', []);
+        // position/break-list
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "result": [
+        //             {
+        //                 "symbol": "btc_usdt",
+        //                 "positionSide": "SHORT",
+        //                 "breakPrice": "0",
+        //                 "calMarkPrice": "27050"
+        //             },
+        //         ]
+        //     }
+        //
+        const positions = this.safeList(response, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
             const marketId = this.safeString(entry, 'symbol');
             const marketInner = this.safeMarket(marketId, undefined, undefined, 'contract');
             const positionSize = this.safeString(entry, 'positionSize');
             if (positionSize !== '0') {
-                return this.parsePosition(entry, marketInner);
+                const merged = this.mergePositionBreakInfo(entry, breakBySymbolSide);
+                return this.parsePosition(merged, marketInner);
             }
         }
-        return undefined;
+        throw new errors.NullResponse(this.id + ' fetchPosition() could not find a position for ' + symbol);
     }
+    /**
+     * @method
+     * @name xt#fetchPositions
+     * @description fetch all open positions
+     * @see https://doc.xt.com/docs/futures/User/Get%20Position%20Information
+     * @see https://doc.xt.com/docs/futures/User/Get%20Margin%20Call%20Information
+     * @param {string} [symbols] list of unified market symbols, not supported with xt
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
     async fetchPositions(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name xt#fetchPositions
-         * @description fetch all open positions
-         * @see https://doc.xt.com/#futures_usergetPosition
-         * @param {[string]|undefined} symbols list of unified market symbols, not supported with xt
-         * @param {object} params extra parameters specific to the xt api endpoint
-         * @returns {[object]} a list of [position structure]{@link https://docs.ccxt.com/#/?id=position-structure}
-         */
-        await this.loadMarkets();
-        if (symbols !== undefined) {
-            throw new errors.BadRequest(this.id + ' fetchPositions() only supports the symbols argument as undefined');
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchPositions', undefined, params);
-        let response = undefined;
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchPositions', undefined, params);
+        const promisesUnresolved = [];
         if (subType === 'inverse') {
-            response = await this.privateInverseGetFutureUserV1PositionList(params);
+            promisesUnresolved.push(this.privateInverseGetFutureUserV1PositionList(paramsSubType));
+            promisesUnresolved.push(this.privateInverseGetFutureUserV1PositionBreakList(paramsSubType));
         }
         else {
-            response = await this.privateLinearGetFutureUserV1PositionList(params);
+            promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(paramsSubType));
+            promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(paramsSubType));
         }
+        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        //
+        // position/list
         //
         //     {
         //         "returnCode": 0,
@@ -4447,22 +5433,119 @@ class xt extends xt$1 {
         //                 "openOrderMarginFrozen": "0",
         //                 "realizedProfit": "-0.00130138",
         //                 "autoMargin": false,
-        //                 "leverage": 25
+        //                 "leverage": 25,
+        //                 "markPrice": "27050"
         //             },
         //         ]
         //     }
         //
-        const positions = this.safeValue(response, 'result', []);
+        // position/break-list
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "result": [
+        //             {
+        //                 "symbol": "btc_usdt",
+        //                 "positionSide": "SHORT",
+        //                 "breakPrice": "0",
+        //                 "calMarkPrice": "27050"
+        //             },
+        //         ]
+        //     }
+        //
+        const positions = this.safeList(response, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
         const result = [];
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
             const marketId = this.safeString(entry, 'symbol');
             const marketInner = this.safeMarket(marketId, undefined, undefined, 'contract');
-            result.push(this.parsePosition(entry, marketInner));
+            const merged = this.mergePositionBreakInfo(entry, breakBySymbolSide);
+            result.push(this.parsePosition(merged, marketInner));
         }
-        return this.filterByArray(result, 'symbol', undefined, false);
+        return this.filterByArrayPositions(result, 'symbol', symbols);
+    }
+    /**
+     * @method
+     * @name xt#fetchPositionsHistory
+     * @description fetches historical closed positions
+     * @see https://doc.xt.com/docs/futures/Entrust/GetPositionHistory
+     * @param {string[]} [symbols] unified market symbols, all closed positions are returned if not assigned
+     * @param {int} [since] timestamp in ms of the earliest position to fetch
+     * @param {int} [limit] the maximum amount of records to fetch, default=10
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest position to fetch
+     * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
+     */
+    async fetchPositionsHistory(symbols = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.loadMarkets();
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const request = {};
+        let market = undefined;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
+            if (symbolsLength === 1) {
+                market = this.market(symbolsNormalized[0]);
+                request['symbol'] = market['id'];
+            }
+        }
+        if (since !== undefined) {
+            request['startTime'] = since;
+        }
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchPositionsHistory', market, paramsUntil);
+        let response = undefined;
+        if (subType === 'inverse') {
+            response = await this.privateInverseGetFutureTradeV1PositionListHistory(this.extend(requestUntil, paramsSubType));
+        }
+        else {
+            response = await this.privateLinearGetFutureTradeV1PositionListHistory(this.extend(requestUntil, paramsSubType));
+        }
+        //
+        //     {
+        //         "returnCode": 0,
+        //         "msgInfo": "success",
+        //         "error": null,
+        //         "result": {
+        //             "hasPrev": false,
+        //             "hasNext": false,
+        //             "items": [
+        //                 {
+        //                     "id": "654559911738263296",
+        //                     "positionSide": "LONG",
+        //                     "contractType": "PERPETUAL",
+        //                     "symbol": "xrp_usdt",
+        //                     "positionType": 2,
+        //                     "closeProfit": "0.001",
+        //                     "closePositionSize": "1",
+        //                     "closeOpenPrice": "1.0651",
+        //                     "closePrice": "1.0652",
+        //                     "maxPositionSize": "1",
+        //                     "openTime": 1785761266645,
+        //                     "closeTime": 1785761266645,
+        //                     "startLeverage": 10,
+        //                     "endLeverage": 10,
+        //                     "working": false,
+        //                     "force": false,
+        //                     "forceMarkPrice": null,
+        //                     "totalFee": "0.0063",
+        //                     "totalFundFee": "0"
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        const result = this.safeDict(response, 'result', {});
+        const items = this.safeList(result, 'items', []);
+        const positions = this.parsePositions(items, symbolsNormalized);
+        return this.filterBySinceLimit(positions, since, limit);
     }
     parsePosition(position, market = undefined) {
+        //
+        // position/list
         //
         //     {
         //         "symbol": "btc_usdt",
@@ -4478,57 +5561,103 @@ class xt extends xt$1 {
         //         "openOrderMarginFrozen": "0",
         //         "realizedProfit": "-0.00130138",
         //         "autoMargin": false,
-        //         "leverage": 25
+        //         "leverage": 25,
+        //         "markPrice": "27050"
+        //     }
+        //
+        // position/break-list
+        //
+        //     {
+        //         "symbol": "btc_usdt",
+        //         "positionSide": "SHORT",
+        //         "breakPrice": "0",
+        //         "calMarkPrice": "27050"
+        //     }
+        //
+        // position/list-history
+        //
+        //     {
+        //         "id": "654559911738263296",
+        //         "positionSide": "LONG",
+        //         "contractType": "PERPETUAL",
+        //         "symbol": "xrp_usdt",
+        //         "positionType": 2,
+        //         "closeProfit": "0.001",
+        //         "closePositionSize": "1",
+        //         "closeOpenPrice": "1.0651",
+        //         "closePrice": "1.0652",
+        //         "maxPositionSize": "1",
+        //         "openTime": 1785761266645,
+        //         "closeTime": 1785761266645,
+        //         "startLeverage": 10,
+        //         "endLeverage": 10,
+        //         "working": false,
+        //         "force": false,
+        //         "forceMarkPrice": null,
+        //         "totalFee": "0.0063",
+        //         "totalFundFee": "0"
         //     }
         //
         const marketId = this.safeString(position, 'symbol');
-        market = this.safeMarket(marketId, market, undefined, 'contract');
-        const symbol = this.safeSymbol(marketId, market, undefined, 'contract');
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
+        const symbol = this.safeSymbol(marketId, marketResolved, undefined, 'contract');
+        // "ISOLATED"/"CROSSED" on position/list, 1 = cross / 2 = isolated on position/list-history
         const positionType = this.safeString(position, 'positionType');
-        const marginMode = (positionType === 'CROSSED') ? 'cross' : 'isolated';
+        const isCross = (positionType === 'CROSSED') || (positionType === '1');
+        let marginMode = 'isolated';
+        if (isCross) {
+            marginMode = 'cross';
+        }
         const collateral = this.safeNumber(position, 'isolatedMargin');
+        // history entries carry the liquidation price in forceMarkPrice when force is true
+        const liquidationPriceString = this.omitZero(this.safeString2(position, 'breakPrice', 'forceMarkPrice'));
+        const timestamp = this.safeInteger(position, 'closeTime');
         return this.safePosition({
             'info': position,
-            'id': undefined,
+            'id': this.safeString(position, 'id'),
             'symbol': symbol,
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'hedged': undefined,
             'side': this.safeStringLower(position, 'positionSide'),
-            'contracts': this.safeNumber(position, 'positionSize'),
-            'contractSize': market['contractSize'],
-            'entryPrice': this.safeNumber(position, 'entryPrice'),
-            'markPrice': undefined,
+            'contracts': this.safeNumber2(position, 'positionSize', 'closePositionSize'),
+            'contractSize': marketResolved['contractSize'],
+            'entryPrice': this.safeNumber2(position, 'entryPrice', 'closeOpenPrice'),
+            'markPrice': this.safeNumber2(position, 'markPrice', 'calMarkPrice'),
+            'lastPrice': this.safeNumber(position, 'closePrice'),
             'notional': undefined,
-            'leverage': this.safeInteger(position, 'leverage'),
+            'leverage': this.safeInteger2(position, 'leverage', 'endLeverage'),
             'collateral': collateral,
             'initialMargin': collateral,
             'maintenanceMargin': undefined,
             'initialMarginPercentage': undefined,
             'maintenanceMarginPercentage': undefined,
             'unrealizedPnl': undefined,
-            'liquidationPrice': undefined,
+            'realizedPnl': this.safeNumber2(position, 'realizedProfit', 'closeProfit'),
+            'liquidationPrice': this.parseNumber(liquidationPriceString),
             'marginMode': marginMode,
             'percentage': undefined,
             'marginRatio': undefined,
         });
     }
+    /**
+     * @method
+     * @name xt#transfer
+     * @description transfer currency internally between wallets on the same account
+     * @see https://doc.xt.com/docs/spot/Transfer/TransferBetweenUserSystems
+     * @param {string} code unified currency code
+     * @param {float} amount amount to transfer
+     * @param {string} fromAccount account to transfer from -  spot, swap, leverage, finance
+     * @param {string} toAccount account to transfer to - spot, swap, leverage, finance
+     * @param {object} params extra parameters specific to the exchange API endpoint
+     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        /**
-         * @method
-         * @name xt#transfer
-         * @description transfer currency internally between wallets on the same account
-         * @see https://doc.xt.com/#transfersubTransferPost
-         * @param {string} code unified currency code
-         * @param {float} amount amount to transfer
-         * @param {string} fromAccount account to transfer from -  spot, swap, leverage, finance
-         * @param {string} toAccount account to transfer to - spot, swap, leverage, finance
-         * @param {object} params extra parameters specific to the whitebit api endpoint
-         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/#/?id=transfer-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
-        const accountsByType = this.safeValue(this.options, 'accountsById');
+        const accountsByType = this.safeDict(this.options, 'accountsById');
         const fromAccountId = this.safeString(accountsByType, fromAccount, fromAccount);
         const toAccountId = this.safeString(accountsByType, toAccount, toAccount);
         const amountString = this.currencyToPrecision(code, amount);
@@ -4567,6 +5696,165 @@ class xt extends xt$1 {
             'toAccount': undefined,
             'status': undefined,
         };
+    }
+    /**
+     * @method
+     * @name xt#setMarginMode
+     * @description set margin mode to 'cross' or 'isolated'
+     * @see https://doc.xt.com/docs/futures/User/Change%20Position%20Type
+     * @param {string} marginMode 'cross' or 'isolated'
+     * @param {string} [symbol] required
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.positionSide] *required* "long" or "short"
+     * @returns {object} response from the exchange
+     */
+    async setMarginMode(marginMode, symbol = undefined, params = {}) {
+        if (symbol === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' setMarginMode() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        if (this.safeBool(market, 'spot', false)) {
+            throw new errors.NotSupported(this.id + ' setMarginMode() supports contract markets only');
+        }
+        const marginModeLower = marginMode.toLowerCase();
+        if (marginModeLower !== 'isolated' && marginModeLower !== 'cross') {
+            throw new errors.BadRequest(this.id + ' setMarginMode() marginMode argument should be isolated or cross');
+        }
+        const positionType = (marginModeLower === 'cross') ? 'CROSSED' : 'ISOLATED';
+        const posSide = this.safeStringUpper(params, 'positionSide');
+        this.checkRequiredArgument('setMarginMode', posSide, 'positionSide', ['LONG', 'SHORT']);
+        const paramsOmitted = this.omit(params, 'positionSide');
+        const request = {
+            'positionType': positionType,
+            'positionSide': posSide,
+            'symbol': market['id'],
+        };
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('setMarginMode', market, paramsOmitted);
+        let response;
+        if (subType === 'inverse') {
+            response = await this.privateInversePostFutureUserV1PositionChangeType(this.extend(request, paramsSubType));
+        }
+        else {
+            response = await this.privateLinearPostFutureUserV1PositionChangeType(this.extend(request, paramsSubType));
+        }
+        //
+        // {
+        //     "error": {
+        //       "code": "",
+        //       "msg": ""
+        //     },
+        //     "msgInfo": "",
+        //     "result": {},
+        //     "returnCode": 0
+        // }
+        //
+        return response; // unify return type
+    }
+    /**
+     * @method
+     * @name xt#editOrder
+     * @description cancels an order and places a new order
+     * @see https://doc.xt.com/docs/spot/Order/UpdateOrderLimit
+     * @see https://doc.xt.com/docs/futures/Order/update-orders
+     * @see https://doc.xt.com/docs/futures/Entrust/AlterStopLimit
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much of the currency you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.stopLoss] price to set a stop-loss on an open position
+     * @param {float} [params.takeProfit] price to set a take-profit on an open position
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const request = {};
+        const stopLoss = this.safeNumber2(params, 'stopLoss', 'triggerStopPrice');
+        const takeProfit = this.safeNumber2(params, 'takeProfit', 'triggerProfitPrice');
+        const paramsOmitted = this.omit(params, ['stopLoss', 'takeProfit']);
+        const isStopLoss = (stopLoss !== undefined);
+        const isTakeProfit = (takeProfit !== undefined);
+        if (isStopLoss || isTakeProfit) {
+            request['profitId'] = id;
+        }
+        else {
+            request['orderId'] = id;
+            request['price'] = this.priceToPrecision(symbol, price);
+        }
+        let response = undefined;
+        if (this.safeBool(market, 'swap', false)) {
+            if (isStopLoss) {
+                request['triggerStopPrice'] = this.priceToPrecision(symbol, stopLoss);
+            }
+            else if (takeProfit !== undefined) {
+                request['triggerProfitPrice'] = this.priceToPrecision(symbol, takeProfit);
+            }
+            else {
+                request['origQty'] = this.amountToPrecision(symbol, amount);
+            }
+            const [subType, paramsSubType] = this.handleSubTypeAndParams('editOrder', market, paramsOmitted);
+            if (subType === 'inverse') {
+                if (isStopLoss || isTakeProfit) {
+                    response = await this.privateInversePostFutureTradeV1EntrustUpdateProfitStop(this.extend(request, paramsSubType));
+                }
+                else {
+                    response = await this.privateInversePostFutureTradeV1OrderUpdate(this.extend(request, paramsSubType));
+                    //
+                    //     {
+                    //         "returnCode": 0,
+                    //         "msgInfo": "success",
+                    //         "error": null,
+                    //         "result": "483869474947826752"
+                    //     }
+                    //
+                }
+            }
+            else {
+                if (isStopLoss || isTakeProfit) {
+                    response = await this.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(this.extend(request, paramsSubType));
+                }
+                else {
+                    response = await this.privateLinearPostFutureTradeV1OrderUpdate(this.extend(request, paramsSubType));
+                    //
+                    //     {
+                    //         "returnCode": 0,
+                    //         "msgInfo": "success",
+                    //         "error": null,
+                    //         "result": "483869474947826752"
+                    //     }
+                    //
+                }
+            }
+        }
+        else {
+            request['quantity'] = this.amountToPrecision(symbol, amount);
+            response = await this.privateSpotPutOrderOrderId(this.extend(request, paramsOmitted));
+            //
+            //     {
+            //         "rc": 0,
+            //         "mc": "SUCCESS",
+            //         "ma": [],
+            //         "result": {
+            //             "orderId": "484203027161892224",
+            //             "modifyId": "484203544105344000",
+            //             "clientModifyId": null
+            //         }
+            //     }
+            //
+        }
+        const result = (this.safeBool(market, 'swap', false)) ? response : this.safeDict(response, 'result', {});
+        return this.parseOrder(result, market);
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         //
@@ -4618,10 +5906,13 @@ class xt extends xt$1 {
         //         "result": {}
         //     }
         //
+        // {"returnCode":1,"msgInfo":"failure","error":{"code":"insufficient_balance","msg":"insufficient balance","args":[]},"result":null}
+        //
+        //
         const status = this.safeStringUpper2(response, 'msgInfo', 'mc');
         if (status !== undefined && status !== 'SUCCESS') {
             const feedback = this.id + ' ' + body;
-            const error = this.safeValue(response, 'error', {});
+            const error = this.safeDict(response, 'error', {});
             const spotErrorCode = this.safeString(response, 'mc');
             const errorCode = this.safeString(error, 'code', spotErrorCode);
             const spotMessage = this.safeString(response, 'msgInfo');
@@ -4632,7 +5923,7 @@ class xt extends xt$1 {
         }
         return undefined;
     }
-    sign(path, api = [], method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = [], method = 'GET', params = {}) {
         const signed = api[0] === 'private';
         const endpoint = api[1];
         const request = '/' + this.implodeParams(path, params);
@@ -4648,74 +5939,81 @@ class xt extends xt$1 {
         else {
             payload = request;
         }
-        let url = this.urls['api'][endpoint] + payload;
-        const query = this.omit(params, this.extractParams(path));
+        const apiUrl = this.safeString(this.urls['api'], endpoint);
+        if (apiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + payload;
+        const query = this.extend(this.omit(params, this.extractParams(path)));
         const urlencoded = this.urlencode(this.keysort(query));
-        headers = {
+        const headersValue = {
             'Content-Type': 'application/json',
         };
+        let signedBody = undefined;
         if (signed) {
             this.checkRequiredCredentials();
-            const defaultRecvWindow = this.safeString(this.options, 'recvWindow');
-            const recvWindow = this.safeString(query, 'recvWindow', defaultRecvWindow);
+            const recvWindow = this.safeString(query, 'recvWindow', this.safeString(this.options, 'recvWindow', '5000'));
             const timestamp = this.numberToString(this.nonce());
-            body = query;
             if ((payload === '/v4/order') || (payload === '/future/trade/v1/order/create') || (payload === '/future/trade/v1/entrust/create-plan') || (payload === '/future/trade/v1/entrust/create-profit') || (payload === '/future/trade/v1/order/create-batch')) {
                 const id = 'CCXT';
                 if (payload.indexOf('future') > -1) {
-                    body['clientMedia'] = id;
+                    query['clientMedia'] = id;
                 }
                 else {
-                    body['media'] = id;
+                    query['media'] = id;
                 }
             }
-            const isUndefinedBody = ((method === 'GET') || (path === 'order/{orderId}'));
-            body = isUndefinedBody ? undefined : this.json(body);
-            let payloadString = undefined;
+            let isUndefinedBody = ((method === 'GET') || (path === 'order/{orderId}') || (path === 'ws-token'));
+            if ((method === 'PUT') && (endpoint === 'spot')) {
+                isUndefinedBody = false;
+            }
+            const jsonBody = this.json(query);
+            signedBody = isUndefinedBody ? undefined : jsonBody;
+            let payloadString = '';
+            const timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
             if ((endpoint === 'spot') || (endpoint === 'user')) {
-                payloadString = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp;
+                const spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart;
                 if (isUndefinedBody) {
-                    if (urlencoded) {
-                        url += '?' + urlencoded;
-                        payloadString += '#' + method + '#' + payload + '#' + urlencoded;
+                    if (urlencoded !== '') {
+                        url = apiUrl + payload + '?' + urlencoded;
+                        payloadString = spotPrefix + '#' + method + '#' + payload + '#' + this.rawencode(this.keysort(query));
                     }
                     else {
-                        payloadString += '#' + method + '#' + payload;
+                        payloadString = spotPrefix + '#' + method + '#' + payload;
                     }
                 }
                 else {
-                    payloadString += '#' + method + '#' + payload + '#' + body;
+                    payloadString = spotPrefix + '#' + method + '#' + payload + '#' + jsonBody;
                 }
-                headers['xt-validate-algorithms'] = 'HmacSHA256';
-                headers['xt-validate-recvwindow'] = recvWindow;
+                headersValue['xt-validate-algorithms'] = 'HmacSHA256';
+                headersValue['xt-validate-recvwindow'] = recvWindow;
             }
             else {
-                payloadString = 'xt-validate-appkey=' + this.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
+                const futurePrefix = 'xt-validate-appkey=' + this.apiKey + timestampPart;
                 if (method === 'GET') {
-                    if (urlencoded) {
-                        url += '?' + urlencoded;
-                        payloadString += '#' + payload + '#' + urlencoded;
+                    if (urlencoded !== '') {
+                        url = apiUrl + payload + '?' + urlencoded;
+                        payloadString = futurePrefix + '#' + payload + '#' + urlencoded;
                     }
                     else {
-                        payloadString += '#' + payload;
+                        payloadString = futurePrefix + '#' + payload;
                     }
                 }
                 else {
-                    payloadString += '#' + payload + '#' + body;
+                    payloadString = futurePrefix + '#' + payload + '#' + jsonBody;
                 }
             }
-            const signature = this.hmac(this.encode(payloadString), this.encode(this.secret), sha256.sha256);
-            headers['xt-validate-appkey'] = this.apiKey;
-            headers['xt-validate-timestamp'] = timestamp;
-            headers['xt-validate-signature'] = signature;
+            headersValue['xt-validate-appkey'] = this.apiKey;
+            headersValue['xt-validate-timestamp'] = timestamp;
+            headersValue['xt-validate-signature'] = this.hmac(this.encode(payloadString), this.encode(this.secret), sha2_js.sha256);
         }
         else {
-            if (urlencoded) {
-                url += '?' + urlencoded;
+            if (urlencoded !== '') {
+                url = apiUrl + payload + '?' + urlencoded;
             }
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': signedBody, 'headers': headersValue };
     }
 }
 
-module.exports = xt;
+exports["default"] = xt;

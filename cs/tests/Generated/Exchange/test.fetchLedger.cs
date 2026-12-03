@@ -7,17 +7,18 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchLedger(Exchange exchange, object skippedProperties, object code)
+    async static public Task<object> testFetchLedger(BaseExchange exchange, object skippedProperties, object code)
     {
-        object method = "fetchLedger";
-        object items = await exchange.fetchLedger(code);
-        assert(((items is IList<object>) || (items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), code), " must return an array. "), exchange.json(items)));
-        object now = exchange.milliseconds();
-        for (object i = 0; isLessThan(i, getArrayLength(items)); postFixIncrement(ref i))
+        string method = "fetchLedger";
+        object items = await invokeExchangeDynamically(exchange, "fetchLedger", code);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, items, code);
+        Int64 now = exchange.milliseconds();
+        for (int i = 0; i < getArrayLength(items); i++)
         {
             testLedgerEntry(exchange, skippedProperties, method, getValue(items, i), code, now);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, code, items);
+        return true;
     }
 
 }

@@ -5,7 +5,7 @@ namespace ccxt;
 
 public partial class hollaex : Exchange
 {
-    public override object describe()
+    public override Dictionary<string, object> describe()
     {
         return this.deepExtend(base.describe(), new Dictionary<string, object>() {
             { "id", "hollaex" },
@@ -38,12 +38,15 @@ public partial class hollaex : Exchange
                 { "fetchBorrowRateHistories", false },
                 { "fetchBorrowRateHistory", false },
                 { "fetchClosedOrders", true },
+                { "fetchConvertQuote", true },
                 { "fetchCrossBorrowRate", false },
                 { "fetchCrossBorrowRates", false },
                 { "fetchCurrencies", true },
                 { "fetchDepositAddress", "emulated" },
                 { "fetchDepositAddresses", true },
+                { "fetchDepositAddressesByNetwork", false },
                 { "fetchDeposits", true },
+                { "fetchDepositWithdrawFees", true },
                 { "fetchFundingHistory", false },
                 { "fetchFundingRate", false },
                 { "fetchFundingRateHistory", false },
@@ -69,6 +72,7 @@ public partial class hollaex : Exchange
                 { "fetchPositions", false },
                 { "fetchPositionsRisk", false },
                 { "fetchPremiumIndexOHLCV", false },
+                { "fetchStatus", true },
                 { "fetchTicker", true },
                 { "fetchTickers", true },
                 { "fetchTrades", true },
@@ -80,6 +84,7 @@ public partial class hollaex : Exchange
                 { "fetchWithdrawal", true },
                 { "fetchWithdrawals", true },
                 { "reduceMargin", false },
+                { "sandbox", true },
                 { "setLeverage", false },
                 { "setMarginMode", false },
                 { "setPositionMode", false },
@@ -115,44 +120,186 @@ public partial class hollaex : Exchange
             { "api", new Dictionary<string, object>() {
                 { "public", new Dictionary<string, object>() {
                     { "get", new Dictionary<string, object>() {
-                        { "health", 1 },
-                        { "constants", 1 },
-                        { "kit", 1 },
-                        { "tiers", 1 },
-                        { "ticker", 1 },
-                        { "tickers", 1 },
-                        { "orderbook", 1 },
-                        { "orderbooks", 1 },
-                        { "trades", 1 },
-                        { "chart", 1 },
-                        { "charts", 1 },
-                        { "minicharts", 1 },
-                        { "oracle/prices", 1 },
-                        { "quick-trade", 1 },
-                        { "udf/config", 1 },
-                        { "udf/history", 1 },
-                        { "udf/symbols", 1 },
+                        { "health", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "constants", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "kit", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "tiers", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "ticker", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "tickers", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "orderbook", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "orderbooks", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "trades", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "chart", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "charts", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "minicharts", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "oracle/prices", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "quick-trade", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "udf/config", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "udf/history", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "udf/symbols", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                     } },
                 } },
                 { "private", new Dictionary<string, object>() {
                     { "get", new Dictionary<string, object>() {
-                        { "user", 1 },
-                        { "user/balance", 1 },
-                        { "user/deposits", 1 },
-                        { "user/withdrawals", 1 },
-                        { "user/withdrawal/fee", 1 },
-                        { "user/trades", 1 },
-                        { "orders", 1 },
-                        { "order", 1 },
+                        { "user", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "user/balance", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "user/deposits", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "user/withdrawals", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "user/withdrawal/fee", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "subaccounts", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "user/trades", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "orders", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "order", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                     } },
                     { "post", new Dictionary<string, object>() {
-                        { "user/withdrawal", 1 },
-                        { "order", 1 },
+                        { "user/withdrawal", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "subaccount/transfer", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "order", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                     } },
                     { "delete", new Dictionary<string, object>() {
-                        { "order/all", 1 },
-                        { "order", 1 },
+                        { "order/all", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
+                        { "order", new Dictionary<string, object>() {
+                            { "cost", 1 },
+                        } },
                     } },
+                } },
+            } },
+            { "features", new Dictionary<string, object>() {
+                { "spot", new Dictionary<string, object>() {
+                    { "sandbox", true },
+                    { "createOrder", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "triggerPrice", true },
+                        { "triggerPriceType", null },
+                        { "triggerDirection", false },
+                        { "stopLossPrice", false },
+                        { "takeProfitPrice", false },
+                        { "attachedStopLossTakeProfit", null },
+                        { "timeInForce", new Dictionary<string, object>() {
+                            { "IOC", false },
+                            { "FOK", false },
+                            { "PO", true },
+                            { "GTD", false },
+                        } },
+                        { "hedged", false },
+                        { "selfTradePrevention", false },
+                        { "trailing", false },
+                        { "leverage", false },
+                        { "marketBuyByCost", false },
+                        { "marketBuyRequiresPrice", false },
+                        { "iceberg", false },
+                    } },
+                    { "createOrders", null },
+                    { "fetchMyTrades", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", 100 },
+                        { "daysBack", 100000 },
+                        { "untilDays", 100000 },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchOrder", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchOpenOrders", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", 100 },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchOrders", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", 100 },
+                        { "daysBack", 100000 },
+                        { "untilDays", 100000 },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchClosedOrders", new Dictionary<string, object>() {
+                        { "marginMode", false },
+                        { "limit", 100 },
+                        { "daysBack", 100000 },
+                        { "daysBackCanceled", 1 },
+                        { "untilDays", 100000 },
+                        { "trigger", false },
+                        { "trailing", false },
+                        { "symbolRequired", false },
+                    } },
+                    { "fetchOHLCV", new Dictionary<string, object>() {
+                        { "limit", 1000 },
+                    } },
+                } },
+                { "swap", new Dictionary<string, object>() {
+                    { "linear", null },
+                    { "inverse", null },
+                } },
+                { "future", new Dictionary<string, object>() {
+                    { "linear", null },
+                    { "inverse", null },
                 } },
             } },
             { "fees", new Dictionary<string, object>() {
@@ -165,6 +312,7 @@ public partial class hollaex : Exchange
             } },
             { "exceptions", new Dictionary<string, object>() {
                 { "broad", new Dictionary<string, object>() {
+                    { "API request is expired", typeof(InvalidNonce) },
                     { "Invalid token", typeof(AuthenticationError) },
                     { "Order not found", typeof(OrderNotFound) },
                     { "Insufficient balance", typeof(InsufficientFunds) },
@@ -182,34 +330,65 @@ public partial class hollaex : Exchange
                 } },
             } },
             { "options", new Dictionary<string, object>() {
-                { "api-expires", this.parseToInt(divide(this.timeout, 1000)) },
+                { "api-expires", this.parseToInt(((double?)this.parseToInt(this.timeout) / 1000)) },
                 { "networks", new Dictionary<string, object>() {
                     { "BTC", "btc" },
-                    { "ETH", "eth" },
                     { "ERC20", "eth" },
-                    { "TRX", "trx" },
                     { "TRC20", "trx" },
                     { "XRP", "xrp" },
                     { "XLM", "xlm" },
                     { "BNB", "bnb" },
                     { "MATIC", "matic" },
                 } },
+                { "networksById", new Dictionary<string, object>() {
+                    { "eth", "ERC20" },
+                    { "ETH", "ERC20" },
+                    { "ERC20", "ERC20" },
+                    { "trx", "TRC20" },
+                    { "TRX", "TRC20" },
+                    { "TRC20", "TRC20" },
+                } },
             } },
         });
     }
 
-    public async override Task<object> fetchMarkets(object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://apidocs.hollaex.com/#health
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */
+    public async override Task<ccxt.Status> FetchStatus(IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchMarkets
-        * @description retrieves data on all markets for hollaex
-        * @see https://apidocs.hollaex.com/#constants
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object[]} an array of objects representing market data
-        */
         parameters ??= new Dictionary<string, object>();
-        object response = await this.publicGetConstants(parameters);
+        Dictionary<string, object> response = await this.publicGetHealth(parameters);
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+    }
+
+    /**
+     * @method
+     * @name hollaex#fetchMarkets
+     * @description retrieves data on all markets for hollaex
+     * @see https://apidocs.hollaex.com/#constants
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of objects representing market data
+     */
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        Dictionary<string, object> response = await this.publicGetConstants(parameters);
         //
         //     {
         //         "coins": {
@@ -254,22 +433,22 @@ public partial class hollaex : Exchange
         //         "status": true
         //     }
         //
-        object pairs = this.safeValue(response, "pairs", new Dictionary<string, object>() {});
-        object keys = new List<object>(((IDictionary<string,object>)pairs).Keys);
-        object result = new List<object>() {};
-        for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+        IDictionary<string, object> pairs = this.safeDict(response, "pairs", new Dictionary<string, object>() {});
+        List<object> keys = new List<object>(pairs.Keys);
+        List<object> result = new List<object>() {};
+        for (int i = 0; i < keys.Count; i++)
         {
-            object key = getValue(keys, i);
-            object market = getValue(pairs, key);
-            object baseId = this.safeString(market, "pair_base");
-            object quoteId = this.safeString(market, "pair_2");
-            object bs = this.commonCurrencyCode(((string)baseId).ToUpper());
-            object quote = this.commonCurrencyCode(((string)quoteId).ToUpper());
-            ((IList<object>)result).Add(new Dictionary<string, object>() {
+            string? key = ((string)keys[i]);
+            IDictionary<string, object> market = this.safeDict(pairs, key);
+            string? baseId = this.safeString(market, "pair_base");
+            string? quoteId = this.safeString(market, "pair_2");
+            string? baseCode = this.commonCurrencyCode(baseId.ToUpper());
+            string? quoteCode = this.commonCurrencyCode(quoteId.ToUpper());
+            result.Add(new Dictionary<string, object>() {
                 { "id", this.safeString(market, "name") },
-                { "symbol", add(add(bs, "/"), quote) },
-                { "base", bs },
-                { "quote", quote },
+                { "symbol", (baseCode == null ? null : baseCode + "/" + quoteCode) },
+                { "base", baseCode },
+                { "quote", quoteCode },
                 { "settle", null },
                 { "baseId", baseId },
                 { "quoteId", quoteId },
@@ -280,7 +459,7 @@ public partial class hollaex : Exchange
                 { "swap", false },
                 { "future", false },
                 { "option", false },
-                { "active", this.safeValue(market, "active") },
+                { "active", this.safeBool(market, "active") },
                 { "contract", false },
                 { "linear", null },
                 { "inverse", null },
@@ -315,147 +494,210 @@ public partial class hollaex : Exchange
                 { "info", market },
             });
         }
-        return result;
+        return ccxt.BaseExchange.ToMarketInterfaceList(result);
     }
 
-    public async override Task<object> fetchCurrencies(object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchCurrencies
+     * @description fetches all available currencies on an exchange
+     * @see https://apidocs.hollaex.com/#constants
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an associative dictionary of currencies
+     */
+    public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchCurrencies
-        * @description fetches all available currencies on an exchange
-        * @see https://apidocs.hollaex.com/#constants
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} an associative dictionary of currencies
-        */
         parameters ??= new Dictionary<string, object>();
-        object response = await this.publicGetConstants(parameters);
+        Dictionary<string, object> response = await this.publicGetConstants(parameters);
         //
-        //     {
-        //         "coins":{
-        //             "bch":{
-        //                 "id":4,
-        //                 "fullname":"Bitcoin Cash",
-        //                 "symbol":"bch",
-        //                 "active":true,
-        //                 "verified":true,
-        //                 "allow_deposit":true,
-        //                 "allow_withdrawal":true,
-        //                 "withdrawal_fee":0.0001,
-        //                 "min":0.001,
-        //                 "max":100000,
-        //                 "increment_unit":0.001,
-        //                 "logo":"https://bitholla.s3.ap-northeast-2.amazonaws.com/icon/BCH-hollaex-asset-01.svg",
-        //                 "code":"bch",
-        //                 "is_public":true,
-        //                 "meta":{},
-        //                 "estimated_price":null,
-        //                 "description":null,
-        //                 "type":"blockchain",
-        //                 "network":null,
-        //                 "standard":null,
-        //                 "issuer":"HollaEx",
-        //                 "withdrawal_fees":null,
-        //                 "created_at":"2019-08-09T10:45:43.367Z",
-        //                 "updated_at":"2021-12-13T03:08:32.372Z",
-        //                 "created_by":1,
-        //                 "owner_id":1
-        //             },
+        //    {
+        //        "coins": {
+        //            "usdt": {
+        //                "id": "6",
+        //                "fullname": "USD Tether",
+        //                "symbol": "usdt",
+        //                "active": true,
+        //                "verified": true,
+        //                "allow_deposit": true,
+        //                "allow_withdrawal": true,
+        //                "withdrawal_fee": "20",
+        //                "min": "1",
+        //                "max": "10000000",
+        //                "increment_unit": "0.0001",
+        //                "logo": "https://hollaex-resources.s3.ap-southeast-1.amazonaws.com/icons/usdt.svg",
+        //                "code": "usdt",
+        //                "is_public": true,
+        //                "meta": {
+        //                    "color": "#27a17a",
+        //                    "website": "https://tether.to",
+        //                    "explorer": "https://blockchair.com/tether",
+        //                    "decimal_points": "6"
+        //                },
+        //                "estimated_price": "1",
+        //                "description": "<p>Tether (USDT) is a stablecoin pegged 1:1 to the US dollar. It is a digital currency that aims to maintain its value while allowing for fast and secure transfer of funds. It was the first stablecoin, and is the most widely used due stablecoin due to its stability and low volatility compared to other cryptocurrencies. It was launched in 2014 by Tether Limited.</p>",
+        //                "type": "blockchain",
+        //                "network": "eth,trx,bnb,matic",
+        //                "standard": "",
+        //                "issuer": "HollaEx",
+        //                "withdrawal_fees": {
+        //                    "bnb": {
+        //                        "value": "0.8",
+        //                        "active": true,
+        //                        "symbol": "usdt"
+        //                    },
+        //                    "eth": {
+        //                        "value": "1.5",
+        //                        "active": true,
+        //                        "symbol": "usdt"
+        //                    },
+        //                    "trx": {
+        //                        "value": "4",
+        //                        "active": true,
+        //                        "symbol": "usdt"
+        //                    },
+        //                    "matic": {
+        //                        "value": "0.3",
+        //                        "active": true,
+        //                        "symbol": "usdt"
+        //                    }
+        //                },
+        //                "display_name": null,
+        //                "deposit_fees": null,
+        //                "is_risky": false,
+        //                "market_cap": "144568098696.29",
+        //                "category": "stable",
+        //                "created_at": "2019-08-09T10:45:43.367Z",
+        //                "updated_at": "2025-03-25T17:12:37.970Z",
+        //                "created_by": "168",
+        //                "owner_id": "1"
+        //            },
         //         },
         //         "network":"https://api.hollaex.network"
         //     }
         //
-        object coins = this.safeValue(response, "coins", new Dictionary<string, object>() {});
-        object keys = new List<object>(((IDictionary<string,object>)coins).Keys);
-        object result = new Dictionary<string, object>() {};
-        for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+        IDictionary<string, object> coins = this.safeDict(response, "coins", new Dictionary<string, object>() {});
+        List<object> values = new List<object>(coins.Values);
+        return this.parseCurrencies(values);
+    }
+
+    public override Dictionary<string, object> parseCurrency(object rawCurrency)
+    {
+        string? id = this.safeString(rawCurrency, "symbol");
+        string? code = this.safeCurrencyCode(id);
+        List<object> withdrawalLimits = this.safeList(rawCurrency, "withdrawal_limits", new List<object>() {});
+        string? rawType = this.safeString(rawCurrency, "type");
+        string type = "other";
+        if (rawType == "blockchain")
         {
-            object key = getValue(keys, i);
-            object currency = getValue(coins, key);
-            object id = this.safeString(currency, "symbol");
-            object numericId = this.safeInteger(currency, "id");
-            object code = this.safeCurrencyCode(id);
-            object name = this.safeString(currency, "fullname");
-            object depositEnabled = this.safeValue(currency, "allow_deposit");
-            object withdrawEnabled = this.safeValue(currency, "allow_withdrawal");
-            object isActive = this.safeValue(currency, "active");
-            object active = isTrue(isTrue(isActive) && isTrue(depositEnabled)) && isTrue(withdrawEnabled);
-            object fee = this.safeNumber(currency, "withdrawal_fee");
-            object withdrawalLimits = this.safeValue(currency, "withdrawal_limits", new List<object>() {});
-            ((IDictionary<string,object>)result)[(string)code] = new Dictionary<string, object>() {
-                { "id", id },
-                { "numericId", numericId },
-                { "code", code },
-                { "info", currency },
-                { "name", name },
-                { "active", active },
-                { "deposit", depositEnabled },
-                { "withdraw", withdrawEnabled },
-                { "fee", fee },
-                { "precision", this.safeNumber(currency, "increment_unit") },
-                { "limits", new Dictionary<string, object>() {
-                    { "amount", new Dictionary<string, object>() {
-                        { "min", this.safeNumber(currency, "min") },
-                        { "max", this.safeNumber(currency, "max") },
+            type = "crypto";
+        }
+        IDictionary<string, object> rawNetworks = this.safeDict(rawCurrency, "withdrawal_fees", new Dictionary<string, object>() {});
+        Dictionary<string, object> networks = new Dictionary<string, object>() {};
+        List<object> networkIds = new List<object>(rawNetworks.Keys);
+        for (int j = 0; j < networkIds.Count; j++)
+        {
+            string? networkId = ((string)networkIds[j]);
+            IDictionary<string, object> networkEntry = this.safeDict(rawNetworks, networkId);
+            string? networkCode = this.networkIdToCode(networkId, code);
+            if ((networkCode != null))
+            {
+                networks[(string)networkCode] = new Dictionary<string, object>() {
+                    { "id", networkId },
+                    { "network", networkCode },
+                    { "active", this.safeBool(networkEntry, "active") },
+                    { "deposit", null },
+                    { "withdraw", null },
+                    { "fee", this.safeNumber(networkEntry, "value") },
+                    { "precision", null },
+                    { "limits", new Dictionary<string, object>() {
+                        { "withdraw", new Dictionary<string, object>() {
+                            { "min", null },
+                            { "max", null },
+                        } },
                     } },
-                    { "withdraw", new Dictionary<string, object>() {
-                        { "min", null },
-                        { "max", this.safeValue(withdrawalLimits, 0) },
-                    } },
+                    { "info", networkEntry },
+                };
+            }
+        }
+        return this.safeCurrencyStructure(new Dictionary<string, object>() {
+            { "id", id },
+            { "numericId", this.safeInteger(rawCurrency, "id") },
+            { "code", code },
+            { "info", rawCurrency },
+            { "name", this.safeString(rawCurrency, "fullname") },
+            { "active", this.safeBool(rawCurrency, "active") },
+            { "deposit", this.safeBool(rawCurrency, "allow_deposit") },
+            { "withdraw", this.safeBool(rawCurrency, "allow_withdrawal") },
+            { "fee", this.safeNumber(rawCurrency, "withdrawal_fee") },
+            { "precision", this.safeNumber(rawCurrency, "increment_unit") },
+            { "limits", new Dictionary<string, object>() {
+                { "amount", new Dictionary<string, object>() {
+                    { "min", this.safeNumber(rawCurrency, "min") },
+                    { "max", this.safeNumber(rawCurrency, "max") },
                 } },
-                { "networks", new Dictionary<string, object>() {} },
-            };
-        }
-        return result;
+                { "withdraw", new Dictionary<string, object>() {
+                    { "min", null },
+                    { "max", this.safeNumber(withdrawalLimits, 0) },
+                } },
+            } },
+            { "networks", networks },
+            { "type", type },
+        });
     }
 
-    public async override Task<object> fetchOrderBooks(object symbols = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOrderBooks
+     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
+     * @see https://apidocs.hollaex.com/#orderbooks
+     * @param {string[]|undefined} symbols not used by fetchOrderBooks ()
+     * @param {int} [limit] not used by fetchOrderBooks ()
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbol
+     */
+    public async override Task<ccxt.OrderBooks> FetchOrderBooks(IList<object> symbols = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOrderBooks
-        * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data for multiple markets
-        * @see https://apidocs.hollaex.com/#orderbooks
-        * @param {string[]|undefined} symbols not used by hollaex fetchOrderBooks ()
-        * @param {int} [limit] not used by hollaex fetchOrderBooks ()
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure} indexed by market symbol
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object response = await this.publicGetOrderbooks(parameters);
-        object result = new Dictionary<string, object>() {};
-        object marketIds = new List<object>(((IDictionary<string,object>)response).Keys);
-        for (object i = 0; isLessThan(i, getArrayLength(marketIds)); postFixIncrement(ref i))
+        if ((this.markets == null))
         {
-            object marketId = getValue(marketIds, i);
-            object orderbook = getValue(response, marketId);
-            object symbol = this.safeSymbol(marketId, null, "-");
-            object timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
-            ((IDictionary<string,object>)result)[(string)symbol] = this.parseOrderBook(getValue(response, marketId), symbol, timestamp);
+            await this.loadMarkets();
         }
-        return result;
+        Dictionary<string, object> response = await this.publicGetOrderbooks(parameters);
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        List<object> marketIds = new List<object>(response.Keys);
+        for (int i = 0; i < marketIds.Count; i++)
+        {
+            string? marketId = ((string)marketIds[i]);
+            IDictionary<string, object> orderbook = this.safeDict(response, marketId, new Dictionary<string, object>() {});
+            string? symbol = this.safeSymbol(marketId, null, "-");
+            Int64? timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
+            result[(string)symbol] = ccxt.BaseExchange.FromOrderBook(this.parseOrderBook(orderbook, symbol, timestamp));
+        }
+        return ccxt.BaseExchange.ToOrderBooks(result);
     }
 
-    public async override Task<object> fetchOrderBook(object symbol, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOrderBook
+     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://apidocs.hollaex.com/#orderbook
+     * @param {string} symbol unified symbol of the market to fetch the order book for
+     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOrderBook
-        * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-        * @see https://apidocs.hollaex.com/#orderbook
-        * @param {string} symbol unified symbol of the market to fetch the order book for
-        * @param {int} [limit] the maximum amount of order book entries to return
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure} indexed by market symbols
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object request = new Dictionary<string, object>() {
-            { "symbol", getValue(market, "id") },
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.publicGetOrderbook(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.publicGetOrderbook(this.extend(request, parameters));
         //
         //     {
         //         "btc-usdt": {
@@ -475,29 +717,32 @@ public partial class hollaex : Exchange
         //         // ...
         //     }
         //
-        object orderbook = this.safeValue(response, getValue(market, "id"));
-        object timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
-        return this.parseOrderBook(orderbook, getValue(market, "symbol"), timestamp);
+        IDictionary<string, object> orderbook = this.safeDict(response, (market.ContainsKey("id") ? market["id"] : null));
+        Int64? timestamp = this.parse8601(this.safeString(orderbook, "timestamp"));
+        return this.parseOrderBook(orderbook, (market.ContainsKey("symbol") ? market["symbol"] : null), timestamp);
     }
 
-    public async override Task<object> fetchTicker(object symbol, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchTicker
+     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+     * @see https://apidocs.hollaex.com/#ticker
+     * @param {string} symbol unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchTicker
-        * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        * @see https://apidocs.hollaex.com/#ticker
-        * @param {string} symbol unified symbol of the market to fetch the ticker for
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object request = new Dictionary<string, object>() {
-            { "symbol", getValue(market, "id") },
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.publicGetTicker(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.publicGetTicker(this.extend(request, parameters));
         //
         //     {
         //         "open": 8615.55,
@@ -506,27 +751,30 @@ public partial class hollaex : Exchange
         //         "low": 8607,
         //         "last": 8841.05,
         //         "volume": 20.2802,
-        //         "timestamp": "2020-03-03T03:11:18.964Z"
+        //         "timestamp": "2020-03-03T03:11:18.965Z"
         //     }
         //
         return this.parseTicker(response, market);
     }
 
-    public async override Task<object> fetchTickers(object symbols = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchTickers
+     * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+     * @see https://apidocs.hollaex.com/#tickers
+     * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchTickers
-        * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-        * @see https://apidocs.hollaex.com/#tickers
-        * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        object response = await this.publicGetTickers(parameters);
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        Dictionary<string, object> response = await this.publicGetTickers(parameters);
         //
         //     {
         //         "bch-usdt": {
@@ -542,27 +790,27 @@ public partial class hollaex : Exchange
         //         // ...
         //     }
         //
-        return this.parseTickers(response, symbols);
+        return ccxt.BaseExchange.ToTickers(this.parseTickers(response, symbolsNormalized));
     }
 
-    public override object parseTickers(object response, object symbols = null, object parameters = null)
+    public override Dictionary<string, ccxt.Ticker> parseTickers(object tickers, IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object result = new Dictionary<string, object>() {};
-        object keys = new List<object>(((IDictionary<string,object>)response).Keys);
-        for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        List<object> keys = new List<object>(((IDictionary<string,object>)tickers).Keys);
+        for (int i = 0; i < keys.Count; i++)
         {
-            object key = getValue(keys, i);
-            object ticker = getValue(response, key);
-            object marketId = this.safeString(ticker, "symbol", key);
-            object market = this.safeMarket(marketId, null, "-");
-            object symbol = getValue(market, "symbol");
-            ((IDictionary<string,object>)result)[(string)symbol] = this.extend(this.parseTicker(ticker, market), parameters);
+            string? key = ((string)keys[i]);
+            IDictionary<string, object> ticker = this.safeDict(tickers, key, new Dictionary<string, object>() {});
+            string? marketId = this.safeString(ticker, "symbol", key);
+            Dictionary<string, object> market = this.safeMarket(marketId, null, "-");
+            string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            result[(string)symbol] = this.extend(ccxt.BaseExchange.FromTicker(this.parseTicker(ticker, market)), parameters);
         }
-        return this.filterByArrayTickers(result, "symbol", symbols);
+        return new ccxt.Tickers(this.filterByArrayTickers(result, "symbol", symbols)).tickers;
     }
 
-    public override object parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(object ticker, object market = null)
     {
         //
         // fetchTicker
@@ -590,11 +838,11 @@ public partial class hollaex : Exchange
         //         "symbol": "bch-usdt"
         //     }
         //
-        object marketId = this.safeString(ticker, "symbol");
-        market = this.safeMarket(marketId, market, "-");
-        object symbol = getValue(market, "symbol");
-        object timestamp = this.parse8601(this.safeString2(ticker, "time", "timestamp"));
-        object close = this.safeString(ticker, "close");
+        string? marketId = this.safeString(ticker, "symbol");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
+        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Int64? timestamp = this.parse8601(this.safeString2(ticker, "time", "timestamp"));
+        string? close = this.safeString(ticker, "close");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
             { "info", ticker },
@@ -616,29 +864,32 @@ public partial class hollaex : Exchange
             { "average", null },
             { "baseVolume", this.safeString(ticker, "volume") },
             { "quoteVolume", null },
-        }, market);
+        }, marketResolved);
     }
 
-    public async override Task<object> fetchTrades(object symbol, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchTrades
+     * @description get the list of most recent trades for a particular symbol
+     * @see https://apidocs.hollaex.com/#trades
+     * @param {string} symbol unified symbol of the market to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+     */
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchTrades
-        * @description get the list of most recent trades for a particular symbol
-        * @see https://apidocs.hollaex.com/#trades
-        * @param {string} symbol unified symbol of the market to fetch trades for
-        * @param {int} [since] timestamp in ms of the earliest trade to fetch
-        * @param {int} [limit] the maximum amount of trades to fetch
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object request = new Dictionary<string, object>() {
-            { "symbol", getValue(market, "id") },
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object response = await this.publicGetTrades(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.publicGetTrades(this.extend(request, parameters));
         //
         //     {
         //         "btc-usdt": [
@@ -652,11 +903,11 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object trades = this.safeValue(response, getValue(market, "id"), new List<object>() {});
+        List<object> trades = this.safeList(response, (market.ContainsKey("id") ? market["id"] : null), new List<object>() {});
         return this.parseTrades(trades, market, since, limit);
     }
 
-    public override object parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // fetchTrades (public)
@@ -676,25 +927,27 @@ public partial class hollaex : Exchange
         //      "price":0.147411,
         //      "timestamp":"2022-01-26T17:53:34.650Z",
         //      "order_id":"cba78ecb-4187-4da2-9d2f-c259aa693b5a",
-        //      "fee":0.01031877,"fee_coin":"usdt"
+        //      "fee":0.01031877,
+        //      "fee_coin":"usdt"
         //  }
         //
-        object marketId = this.safeString(trade, "symbol");
-        market = this.safeMarket(marketId, market, "-");
-        object symbol = getValue(market, "symbol");
-        object datetime = this.safeString(trade, "timestamp");
-        object timestamp = this.parse8601(datetime);
-        object side = this.safeString(trade, "side");
-        object orderId = this.safeString(trade, "order_id");
-        object priceString = this.safeString(trade, "price");
-        object amountString = this.safeString(trade, "size");
-        object feeCostString = this.safeString(trade, "fee");
-        object fee = null;
-        if (isTrue(!isEqual(feeCostString, null)))
+        string? marketId = this.safeString(trade, "symbol");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
+        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? datetime = this.safeString(trade, "timestamp");
+        Int64? timestamp = this.parse8601(datetime);
+        string? side = this.safeString(trade, "side");
+        string? orderId = this.safeString(trade, "order_id");
+        string? priceString = this.safeString(trade, "price");
+        string? amountString = this.safeString(trade, "size");
+        string? feeCostString = this.safeString(trade, "fee");
+        string? feeCoin = this.safeString(trade, "fee_coin");
+        Dictionary<string, object> fee = null;
+        if ((feeCostString != null))
         {
             fee = new Dictionary<string, object>() {
                 { "cost", feeCostString },
-                { "currency", getValue(market, "quote") },
+                { "currency", this.safeCurrencyCode(feeCoin) },
             };
         }
         return this.safeTrade(new Dictionary<string, object>() {
@@ -711,22 +964,25 @@ public partial class hollaex : Exchange
             { "amount", amountString },
             { "cost", null },
             { "fee", fee },
-        }, market);
+        }, marketResolved);
     }
 
-    public async override Task<object> fetchTradingFees(object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchTradingFees
+     * @description fetch the trading fees for multiple markets
+     * @see https://apidocs.hollaex.com/#tiers
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
+     */
+    public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchTradingFees
-        * @description fetch the trading fees for multiple markets
-        * @see https://apidocs.hollaex.com/#tiers
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/#/?id=fee-structure} indexed by market symbols
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object response = await this.publicGetTiers(parameters);
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> response = await this.publicGetTiers(parameters);
         //
         //     {
         //         "1": {
@@ -755,18 +1011,19 @@ public partial class hollaex : Exchange
         //         ...
         //     }
         //
-        object firstTier = this.safeValue(response, "1", new Dictionary<string, object>() {});
-        object fees = this.safeValue(firstTier, "fees", new Dictionary<string, object>() {});
-        object makerFees = this.safeValue(fees, "maker", new Dictionary<string, object>() {});
-        object takerFees = this.safeValue(fees, "taker", new Dictionary<string, object>() {});
-        object result = new Dictionary<string, object>() {};
-        for (object i = 0; isLessThan(i, getArrayLength(this.symbols)); postFixIncrement(ref i))
+        IDictionary<string, object> firstTier = this.safeDict(response, "1", new Dictionary<string, object>() {});
+        IDictionary<string, object> fees = this.safeDict(firstTier, "fees", new Dictionary<string, object>() {});
+        IDictionary<string, object> makerFees = this.safeDict(fees, "maker", new Dictionary<string, object>() {});
+        IDictionary<string, object> takerFees = this.safeDict(fees, "taker", new Dictionary<string, object>() {});
+        Dictionary<string, object> result = new Dictionary<string, object>() {};
+        List<object> symbols = this.symbols;
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
-            object symbol = getValue(this.symbols, i);
-            object market = this.market(symbol);
-            object makerString = this.safeString(makerFees, getValue(market, "id"));
-            object takerString = this.safeString(takerFees, getValue(market, "id"));
-            ((IDictionary<string,object>)result)[(string)symbol] = new Dictionary<string, object>() {
+            string? symbol = ((string)symbols[i]);
+            Dictionary<string, object> market = this.market(symbol);
+            string? makerString = this.safeString(makerFees, (market.ContainsKey("id") ? market["id"] : null));
+            string? takerString = this.safeString(takerFees, (market.ContainsKey("id") ? market["id"] : null));
+            result[(string)symbol] = new Dictionary<string, object>() {
                 { "info", fees },
                 { "symbol", symbol },
                 { "maker", this.parseNumber(Precise.stringDiv(makerString, "100")) },
@@ -775,56 +1032,59 @@ public partial class hollaex : Exchange
                 { "tierBased", true },
             };
         }
-        return result;
+        return ccxt.BaseExchange.ToTradingFees(result);
     }
 
-    public async override Task<object> fetchOHLCV(object symbol, object timeframe = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOHLCV
+     * @description hollaex has large gaps between candles, so it's recommended to specify since
+     * @see https://apidocs.hollaex.com/#chart
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch (max 500)
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOHLCV
-        * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-        * @see https://apidocs.hollaex.com/#chart
-        * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-        * @param {string} timeframe the length of time each candle represents
-        * @param {int} [since] timestamp in ms of the earliest candle to fetch
-        * @param {int} [limit] the maximum amount of candles to fetch
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-        */
-        timeframe ??= "1m";
+        string timeframeVar = timeframe;
+        timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object request = new Dictionary<string, object>() {
-            { "symbol", getValue(market, "id") },
-            { "resolution", this.safeString(this.timeframes, timeframe, timeframe) },
-        };
-        object duration = this.parseTimeframe(timeframe);
-        if (isTrue(isEqual(since, null)))
+        if ((this.markets == null))
         {
-            if (isTrue(isEqual(limit, null)))
-            {
-                limit = 1000; // they have no defaults and can actually provide tens of thousands of bars in one request, but we should cap "default" at generous amount
-            }
-            object end = this.seconds();
-            object start = subtract(end, multiply(duration, limit));
-            ((IDictionary<string,object>)request)["to"] = end;
-            ((IDictionary<string,object>)request)["from"] = start;
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
+            { "resolution", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
+        };
+        bool paginate = false;
+        int maxLimit = 500;
+        (bool?, IDictionary<string, object>) paginateOptionparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", paginate);
+        bool? paginateOption = paginateOptionparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateOptionparamsPaginateVariable.Item2);
+        if ((paginateOption == true))
+        {
+            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+        }
+        Int64 now = this.milliseconds();
+        // the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
+        Int64? until = this.safeInteger(paramsPaginate, "until", now);
+        Int64 timeDelta = (((Int64)this.parseTimeframe(timeframeVar) * maxLimit) * 1000);
+        if ((since == null))
+        {
+            request["from"] = this.parseToInt(((double?)((until - timeDelta)) / 1000)); // convert to seconds
         } else
         {
-            if (isTrue(isEqual(limit, null)))
-            {
-                ((IDictionary<string,object>)request)["from"] = this.parseToInt(divide(since, 1000));
-                ((IDictionary<string,object>)request)["to"] = this.seconds();
-            } else
-            {
-                object start = this.parseToInt(divide(since, 1000));
-                ((IDictionary<string,object>)request)["from"] = start;
-                ((IDictionary<string,object>)request)["to"] = this.sum(start, multiply(duration, limit));
-            }
+            request["from"] = this.parseToInt(((double?)since / 1000)); // convert to seconds
         }
-        object response = await this.publicGetChart(this.extend(request, parameters));
+        request["to"] = this.parseToInt(((double?)until / 1000)); // convert to seconds
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "until");
+        List<object> response = await this.publicGetChart(this.extend(request, paramsOmitted));
         //
         //     [
         //         {
@@ -838,10 +1098,10 @@ public partial class hollaex : Exchange
         //         },
         //     ]
         //
-        return this.parseOHLCVs(response, market, timeframe, since, limit);
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(this.toArray(response), market,timeframeVar, since, limit));
     }
 
-    public override object parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, object market = null)
     {
         //
         //     {
@@ -857,40 +1117,111 @@ public partial class hollaex : Exchange
         return new List<object> {this.parse8601(this.safeString(ohlcv, "time")), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume")};
     }
 
-    public override object parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(object response)
     {
-        object timestamp = this.parse8601(this.safeString(response, "updated_at"));
-        object result = new Dictionary<string, object>() {
+        Int64? timestamp = this.parse8601(this.safeString(response, "updated_at"));
+        Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
         };
-        object currencyIds = new List<object>(((IDictionary<string,object>)this.currencies_by_id).Keys);
-        for (object i = 0; isLessThan(i, getArrayLength(currencyIds)); postFixIncrement(ref i))
+        if ((this.currencies_by_id == null))
         {
-            object currencyId = getValue(currencyIds, i);
-            object code = this.safeCurrencyCode(currencyId);
-            object account = this.account();
-            ((IDictionary<string,object>)account)["free"] = this.safeString(response, add(currencyId, "_available"));
-            ((IDictionary<string,object>)account)["total"] = this.safeString(response, add(currencyId, "_balance"));
-            ((IDictionary<string,object>)result)[(string)code] = account;
+            throw new ExchangeError ((this.id + " currencies not loaded")) ;
+        }
+        IDictionary<string, object> currenciesById = this.currencies_by_id;
+        List<object> currencyIds = new List<object>(currenciesById.Keys);
+        for (int i = 0; i < currencyIds.Count; i++)
+        {
+            string currencyId = this.safeString(currencyIds, i, "");
+            string? code = this.safeCurrencyCode(currencyId);
+            Dictionary<string, object> account = this.account();
+            account["free"] = this.safeString(response, (currencyId + "_available"));
+            account["total"] = this.safeString(response, (currencyId + "_balance"));
+            if ((code != null))
+            {
+                result[(string)code] = account;
+            }
         }
         return this.safeBalance(result);
     }
 
-    public async override Task<object> fetchBalance(object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchConvertQuote
+     * @description fetch a quote for converting from one currency to another
+     * @see https://apidocs.hollaex.com/#convert-quote
+     * @param {string} fromCode the currency that you want to sell and convert from
+     * @param {string} toCode the currency that you want to buy and convert into
+     * @param {float} [amount] how much you want to trade in units of the from currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+     */
+    public async override Task<ccxt.Conversion> FetchConvertQuote(object fromCode, object toCode, double? amount = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchBalance
-        * @description query for balance and get the amount of funds available for trading or funds locked in orders
-        * @see https://apidocs.hollaex.com/#get-balance
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
-        */
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        object response = await this.privateGetUserBalance(parameters);
+        Dictionary<string, object> fromCurrency = this.currency(((string)fromCode));
+        Dictionary<string, object> toCurrency = this.currency(((string)toCode));
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "spending_currency", (fromCurrency != null && fromCurrency.ContainsKey("id") ? fromCurrency["id"] : null) },
+            { "receiving_currency", (toCurrency != null && toCurrency.ContainsKey("id") ? toCurrency["id"] : null) },
+        };
+        if ((amount != null))
+        {
+            request["spending_amount"] = this.numberToString(amount);
+        }
+        Dictionary<string, object> response = await this.publicGetQuickTrade(this.extend(request, parameters));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return ccxt.BaseExchange.ToConversion(this.parseConversion(response, fromCurrency, toCurrency));
+    }
+
+    public override object parseConversion(object conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
+    {
+        Int64? timestamp = this.parse8601(this.safeString(conversion, "expiry"));
+        string? fromCoin = this.safeString(conversion, "spending_currency");
+        string? toCoin = this.safeString(conversion, "receiving_currency");
+        return new Dictionary<string, object>() {
+            { "info", conversion },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "id", null },
+            { "fromCurrency", this.safeCurrencyCode(fromCoin, fromCurrency) },
+            { "fromAmount", this.safeNumber(conversion, "spending_amount") },
+            { "toCurrency", this.safeCurrencyCode(toCoin, toCurrency) },
+            { "toAmount", this.safeNumber(conversion, "receiving_amount") },
+            { "price", null },
+            { "fee", null },
+        };
+    }
+
+    /**
+     * @method
+     * @name hollaex#fetchBalance
+     * @description query for balance and get the amount of funds available for trading or funds locked in orders
+     * @see https://apidocs.hollaex.com/#get-balance
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+     */
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> response = await this.privateGetUserBalance(parameters);
         //
         //     {
         //         "updated_at": "2020-03-02T22:27:38.428Z",
@@ -903,27 +1234,30 @@ public partial class hollaex : Exchange
         //         // ...
         //     }
         //
-        return this.parseBalance(response);
+        return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
     }
 
-    public async virtual Task<object> fetchOpenOrder(object id, object symbol = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOpenOrder
+     * @description fetch an open order by it's id
+     * @see https://apidocs.hollaex.com/#get-order
+     * @param {string} id order id
+     * @param {string} symbol not used by fetchOpenOrder ()
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async virtual Task<ccxt.Order> FetchOpenOrder(string id, string symbol = null, IDictionary<string, object>? parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOpenOrder
-        * @description fetch an open order by it's id
-        * @see https://apidocs.hollaex.com/#get-order
-        * @param {string} id order id
-        * @param {string} symbol not used by hollaex fetchOpenOrder ()
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order_id", id },
         };
-        object response = await this.privateGetOrder(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetOrder(this.extend(request, parameters));
         //
         //     {
         //         "id": "string",
@@ -951,63 +1285,67 @@ public partial class hollaex : Exchange
         return this.parseOrder(response);
     }
 
-    public async override Task<object> fetchOpenOrders(object symbol = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOpenOrders
+     * @description fetch all unfilled currently open orders
+     * @see https://apidocs.hollaex.com/#get-all-orders
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch open orders for
+     * @param {int} [limit] the maximum number of  open orders structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOpenOrders
-        * @description fetch all unfilled currently open orders
-        * @see https://apidocs.hollaex.com/#get-all-orders
-        * @param {string} symbol unified market symbol
-        * @param {int} [since] the earliest time in ms to fetch open orders for
-        * @param {int} [limit] the maximum number of  open orders structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        object request = new Dictionary<string, object>() {
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "open", true },
         };
-        return await this.fetchOrders(symbol, since, limit, this.extend(request, parameters));
+        return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
-    public async override Task<object> fetchClosedOrders(object symbol = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchClosedOrders
+     * @description fetches information on multiple closed orders made by the user
+     * @see https://apidocs.hollaex.com/#get-all-orders
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchClosedOrders
-        * @description fetches information on multiple closed orders made by the user
-        * @see https://apidocs.hollaex.com/#get-all-orders
-        * @param {string} symbol unified market symbol of the market orders were made in
-        * @param {int} [since] the earliest time in ms to fetch orders for
-        * @param {int} [limit] the maximum number of order structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        object request = new Dictionary<string, object>() {
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "open", false },
         };
-        return await this.fetchOrders(symbol, since, limit, this.extend(request, parameters));
+        return await this.FetchOrders(symbol, since, limit, this.extend(request, parameters));
     }
 
-    public async override Task<object> fetchOrder(object id, object symbol = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOrder
+     * @description fetches information on an order made by the user
+     * @see https://apidocs.hollaex.com/#get-order
+     * @param {string} id
+     * @param {string} symbol unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOrder
-        * @description fetches information on an order made by the user
-        * @see https://apidocs.hollaex.com/#get-order
-        * @param {string} symbol unified symbol of the market the order was made in
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order_id", id },
         };
-        object response = await this.privateGetOrder(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetOrder(this.extend(request, parameters));
         //             {
         //                 "id": "string",
         //                 "side": "sell",
@@ -1030,45 +1368,47 @@ public partial class hollaex : Exchange
         //                     "exchange_id": 176
         //                 }
         //             }
-        object order = response;
-        if (isTrue(isEqual(order, null)))
+        if ((response == null))
         {
-            throw new OrderNotFound ((string)add(add(this.id, " fetchOrder() could not find order id "), id)) ;
+            throw new OrderNotFound (((this.id + " fetchOrder() could not find order id ") + id)) ;
         }
-        return this.parseOrder(order);
+        return this.parseOrder(response);
     }
 
-    public async override Task<object> fetchOrders(object symbol = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchOrders
+     * @description fetches information on multiple orders made by the user
+     * @see https://apidocs.hollaex.com/#get-all-orders
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchOrders
-        * @description fetches information on multiple orders made by the user
-        * @see https://apidocs.hollaex.com/#get-all-orders
-        * @param {string} symbol unified market symbol of the market orders were made in
-        * @param {int} [since] the earliest time in ms to fetch orders for
-        * @param {int} [limit] the maximum number of order structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = null;
-        object request = new Dictionary<string, object>() {};
-        if (isTrue(!isEqual(symbol, null)))
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IDictionary<string, object> market = null;
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        if ((symbol != null))
         {
             market = this.market(symbol);
-            ((IDictionary<string,object>)request)["symbol"] = getValue(market, "id");
+            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
         }
-        if (isTrue(!isEqual(since, null)))
+        if ((since != null))
         {
-            ((IDictionary<string,object>)request)["start_date"] = this.iso8601(since);
+            request["start_date"] = this.iso8601(since);
         }
-        if (isTrue(!isEqual(limit, null)))
+        if ((limit != null))
         {
-            ((IDictionary<string,object>)request)["limit"] = limit; // default 50, max 100
+            request["limit"] = limit; // default 50, max 100
         }
-        object response = await this.privateGetOrders(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetOrders(this.extend(request, parameters));
         //
         //     {
         //         "count": 1,
@@ -1098,13 +1438,13 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object data = this.safeValue(response, "data", new List<object>() {});
+        List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseOrders(data, market, since, limit);
     }
 
-    public virtual object parseOrderStatus(object status)
+    public virtual string? parseOrderStatus(string? status)
     {
-        object statuses = new Dictionary<string, object>() {
+        Dictionary<string, object> statuses = new Dictionary<string, object>() {
             { "new", "open" },
             { "pfilled", "open" },
             { "filled", "closed" },
@@ -1113,7 +1453,7 @@ public partial class hollaex : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override object parseOrder(object order, object market = null)
+    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
     {
         //
         // createOrder, fetchOpenOrder, fetchOpenOrders
@@ -1143,19 +1483,18 @@ public partial class hollaex : Exchange
         //          "updated_at":"2022-05-31T08:14:23.727Z"
         //      }
         //
-        object marketId = this.safeString(order, "symbol");
-        object symbol = this.safeSymbol(marketId, market, "-");
-        object id = this.safeString(order, "id");
-        object timestamp = this.parse8601(this.safeString(order, "created_at"));
-        object type = this.safeString(order, "type");
-        object side = this.safeString(order, "side");
-        object price = this.safeString(order, "price");
-        object stopPrice = this.safeString(order, "stop");
-        object amount = this.safeString(order, "size");
-        object filled = this.safeString(order, "filled");
-        object status = this.parseOrderStatus(this.safeString(order, "status"));
-        object meta = this.safeValue(order, "meta", new Dictionary<string, object>() {});
-        object postOnly = this.safeBool(meta, "post_only", false);
+        string? marketId = this.safeString(order, "symbol");
+        string? symbol = this.safeSymbol(marketId, market, "-");
+        string? id = this.safeString(order, "id");
+        Int64? timestamp = this.parse8601(this.safeString(order, "created_at"));
+        string? type = this.safeString(order, "type");
+        string? side = this.safeString(order, "side");
+        string? price = this.safeString(order, "price");
+        string? amount = this.safeString(order, "size");
+        string? filled = this.safeString(order, "filled");
+        string? status = this.parseOrderStatus(this.safeString(order, "status"));
+        IDictionary<string, object> meta = this.safeDict(order, "meta", new Dictionary<string, object>() {});
+        bool? postOnly = this.safeBool(meta, "post_only", false);
         return this.safeOrder(new Dictionary<string, object>() {
             { "id", id },
             { "clientOrderId", null },
@@ -1169,8 +1508,7 @@ public partial class hollaex : Exchange
             { "postOnly", postOnly },
             { "side", side },
             { "price", price },
-            { "stopPrice", stopPrice },
-            { "triggerPrice", stopPrice },
+            { "triggerPrice", this.safeString(order, "stop") },
             { "amount", amount },
             { "filled", filled },
             { "remaining", null },
@@ -1182,55 +1520,56 @@ public partial class hollaex : Exchange
         }, market);
     }
 
-    public async override Task<object> createOrder(object symbol, object type, object side, object amount, object price = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#createOrder
+     * @description create a trade order
+     * @see https://apidocs.hollaex.com/#create-order
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much of currency you want to trade in units of base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.triggerPrice] the price at which a trigger order is triggered at
+     * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#createOrder
-        * @description create a trade order
-        * @see https://apidocs.hollaex.com/#create-order
-        * @param {string} symbol unified symbol of the market to create an order in
-        * @param {string} type 'market' or 'limit'
-        * @param {string} side 'buy' or 'sell'
-        * @param {float} amount how much of currency you want to trade in units of base currency
-        * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @param {float} [params.triggerPrice] the price at which a trigger order is triggered at
-        * @param {bool} [params.postOnly] if true, the order will only be posted to the order book and not executed immediately
-        * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object convertedAmount = parseFloat(this.amountToPrecision(symbol, amount));
-        object request = new Dictionary<string, object>() {
-            { "symbol", getValue(market, "id") },
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "side", side },
-            { "size", this.normalizeNumberIfNeeded(convertedAmount) },
+            { "size", this.amountToPrecision(symbol, amount) },
             { "type", type },
         };
-        object stopPrice = this.safeNumberN(parameters, new List<object>() {"triggerPrice", "stopPrice", "stop"});
-        object meta = this.safeValue(parameters, "meta", new Dictionary<string, object>() {});
-        object exchangeSpecificParam = this.safeBool(meta, "post_only", false);
-        object isMarketOrder = isEqual(type, "market");
-        object postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificParam, parameters);
-        if (!isTrue(isMarketOrder))
+        double? triggerPrice = this.safeNumberN(parameters, new List<object>() {"triggerPrice", "stopPrice", "stop"});
+        IDictionary<string, object> meta = this.safeDict(parameters, "meta", new Dictionary<string, object>() {});
+        bool? exchangeSpecificParam = this.safeBool(meta, "post_only", false);
+        bool isMarketOrder = (type == "market");
+        bool postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificParam, parameters);
+        if (!isMarketOrder)
         {
-            object convertedPrice = parseFloat(this.priceToPrecision(symbol, price));
-            ((IDictionary<string,object>)request)["price"] = this.normalizeNumberIfNeeded(convertedPrice);
+            request["price"] = this.priceToPrecision(symbol, price);
         }
-        if (isTrue(!isEqual(stopPrice, null)))
+        if ((triggerPrice != null))
         {
-            ((IDictionary<string,object>)request)["stop"] = this.normalizeNumberIfNeeded(parseFloat(this.priceToPrecision(symbol, stopPrice)));
+            request["stop"] = this.priceToPrecision(symbol, triggerPrice);
         }
-        if (isTrue(postOnly))
+        if (postOnly)
         {
-            ((IDictionary<string,object>)request)["meta"] = new Dictionary<string, object>() {
+            request["meta"] = new Dictionary<string, object>() {
                 { "post_only", true },
             };
         }
-        parameters = this.omit(parameters, new List<object>() {"postOnly", "timeInForce", "stopPrice", "triggerPrice", "stop"});
-        object response = await this.privatePostOrder(this.extend(request, parameters));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"postOnly", "timeInForce", "stopPrice", "triggerPrice", "stop"});
+        Dictionary<string, object> response = await this.privatePostOrder(this.extend(request, paramsOmitted));
         //
         //     {
         //         "fee": 0,
@@ -1257,24 +1596,27 @@ public partial class hollaex : Exchange
         return this.parseOrder(response, market);
     }
 
-    public async override Task<object> cancelOrder(object id, object symbol = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#cancelOrder
+     * @description cancels an open order
+     * @see https://apidocs.hollaex.com/#cancel-order
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#cancelOrder
-        * @description cancels an open order
-        * @see https://apidocs.hollaex.com/#cancel-order
-        * @param {string} id order id
-        * @param {string} symbol unified symbol of the market the order was made in
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order_id", id },
         };
-        object response = await this.privateDeleteOrder(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateDeleteOrder(this.extend(request, parameters));
         //
         //     {
         //         "title": "string",
@@ -1291,28 +1633,31 @@ public partial class hollaex : Exchange
         return this.parseOrder(response);
     }
 
-    public async override Task<object> cancelAllOrders(object symbol = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#cancelAllOrders
+     * @description cancel all open orders in a market
+     * @see https://apidocs.hollaex.com/#cancel-all-orders
+     * @param {string} symbol unified market symbol of the market to cancel orders in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#cancelAllOrders
-        * @description cancel all open orders in a market
-        * @see https://apidocs.hollaex.com/#cancel-all-orders
-        * @param {string} symbol unified market symbol of the market to cancel orders in
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        if (isTrue(isEqual(symbol, null)))
+        if ((symbol == null))
         {
-            throw new ArgumentsRequired ((string)add(this.id, " cancelAllOrders() requires a symbol argument")) ;
+            throw new ArgumentsRequired ((this.id + " cancelAllOrders() requires a symbol argument")) ;
         }
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {};
-        object market = null;
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        IDictionary<string, object> market = null;
         market = this.market(symbol);
-        ((IDictionary<string,object>)request)["symbol"] = getValue(market, "id");
-        object response = await this.privateDeleteOrderAll(this.extend(request, parameters));
+        request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
+        List<object> response = await this.privateDeleteOrderAll(this.extend(request, parameters));
         //
         //     [
         //         {
@@ -1331,37 +1676,40 @@ public partial class hollaex : Exchange
         return this.parseOrders(response, market);
     }
 
-    public async override Task<object> fetchMyTrades(object symbol = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchMyTrades
+     * @description fetch all trades made by the user
+     * @see https://apidocs.hollaex.com/#get-trades
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [limit] the maximum number of trades structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+     */
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchMyTrades
-        * @description fetch all trades made by the user
-        * @see https://apidocs.hollaex.com/#get-trades
-        * @param {string} symbol unified market symbol
-        * @param {int} [since] the earliest time in ms to fetch trades for
-        * @param {int} [limit] the maximum number of trades structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {};
-        object market = null;
-        if (isTrue(!isEqual(symbol, null)))
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        IDictionary<string, object> market = null;
+        if ((symbol != null))
         {
             market = this.market(symbol);
-            ((IDictionary<string,object>)request)["symbol"] = getValue(market, "id");
+            request["symbol"] = (market.ContainsKey("id") ? market["id"] : null);
         }
-        if (isTrue(!isEqual(limit, null)))
+        if ((limit != null))
         {
-            ((IDictionary<string,object>)request)["limit"] = limit; // default 50, max 100
+            request["limit"] = limit; // default 50, max 100
         }
-        if (isTrue(!isEqual(since, null)))
+        if ((since != null))
         {
-            ((IDictionary<string,object>)request)["start_date"] = this.iso8601(since);
+            request["start_date"] = this.iso8601(since);
         }
-        object response = await this.privateGetUserTrades(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetUserTrades(this.extend(request, parameters));
         //
         //     {
         //         "count": 1,
@@ -1377,11 +1725,11 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object data = this.safeValue(response, "data", new List<object>() {});
+        List<object> data = this.safeList(response, "data", new List<object>() {});
         return this.parseTrades(data, market, since, limit);
     }
 
-    public override object parseDepositAddress(object depositAddress, object currency = null)
+    public override Dictionary<string, object> parseDepositAddress(object depositAddress, Dictionary<string, object> currency = null)
     {
         //
         //     {
@@ -1393,43 +1741,46 @@ public partial class hollaex : Exchange
         //         "created_at":"2021-05-12T02:43:05.446Z"
         //     }
         //
-        object address = this.safeString(depositAddress, "address");
-        object tag = null;
-        if (isTrue(!isEqual(address, null)))
+        string? address = this.safeString(depositAddress, "address");
+        string? tag = null;
+        if ((address != null))
         {
-            object parts = ((string)address).Split(new [] {((string)":")}, StringSplitOptions.None).ToList<object>();
+            List<object> parts = address.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
             address = this.safeString(parts, 0);
             tag = this.safeString(parts, 1);
         }
         this.checkAddress(address);
-        object currencyId = this.safeString(depositAddress, "currency");
-        currency = this.safeCurrency(currencyId, currency);
-        object network = this.safeString(depositAddress, "network");
+        string? currencyId = this.safeString(depositAddress, "currency");
+        Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
+        string? networkId = this.safeString(depositAddress, "network");
         return new Dictionary<string, object>() {
-            { "currency", getValue(currency, "code") },
+            { "info", depositAddress },
+            { "currency", (currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null) },
+            { "network", this.networkIdToCode(networkId, (currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null)) },
             { "address", address },
             { "tag", tag },
-            { "network", network },
-            { "info", depositAddress },
         };
     }
 
-    public async override Task<object> fetchDepositAddresses(object codes = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchDepositAddresses
+     * @description fetch deposit addresses for multiple currencies and chain types
+     * @see https://apidocs.hollaex.com/#get-user
+     * @param {string[]|undefined} codes list of unified currency codes, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
+     */
+    public async override Task<List<ccxt.DepositAddress>> FetchDepositAddresses(IList<object> codes = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchDepositAddresses
-        * @description fetch deposit addresses for multiple currencies and chain types
-        * @see https://apidocs.hollaex.com/#get-user
-        * @param {string[]|undefined} codes list of unified currency codes, default is undefined
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/#/?id=address-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object network = this.safeString(parameters, "network");
-        parameters = this.omit(parameters, "network");
-        object response = await this.privateGetUser(parameters);
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        string? network = this.safeString(parameters, "network");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "network");
+        Dictionary<string, object> response = await this.privateGetUser(paramsOmitted);
         //
         //     {
         //         "id":620,
@@ -1475,42 +1826,52 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object wallet = this.safeValue(response, "wallet", new List<object>() {});
-        object addresses = ((bool) isTrue((isEqual(network, null)))) ? wallet : this.filterBy(wallet, "network", network);
-        return this.parseDepositAddresses(addresses, codes);
+        List<object> wallet = this.safeList(response, "wallet", new List<object>() {});
+        List<object> addresses = null;
+        if ((network == null))
+        {
+            addresses = wallet;
+        } else
+        {
+            addresses = this.filterBy(wallet, "network", this.networkCodeToId(network));
+        }
+        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(addresses, codes, false));
     }
 
-    public async override Task<object> fetchDeposits(object code = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchDeposits
+     * @description fetch all deposits made to an account
+     * @see https://apidocs.hollaex.com/#get-deposits
+     * @param {string} code unified currency code
+     * @param {int} [since] the earliest time in ms to fetch deposits for
+     * @param {int} [limit] the maximum number of deposits structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
+    public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchDeposits
-        * @description fetch all deposits made to an account
-        * @see https://apidocs.hollaex.com/#get-deposits
-        * @param {string} code unified currency code
-        * @param {int} [since] the earliest time in ms to fetch deposits for
-        * @param {int} [limit] the maximum number of deposits structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {};
-        object currency = null;
-        if (isTrue(!isEqual(code, null)))
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        IDictionary<string, object> currency = null;
+        if ((code != null))
         {
             currency = this.currency(code);
-            ((IDictionary<string,object>)request)["currency"] = getValue(currency, "id");
+            request["currency"] = (currency.ContainsKey("id") ? currency["id"] : null);
         }
-        if (isTrue(!isEqual(limit, null)))
+        if ((limit != null))
         {
-            ((IDictionary<string,object>)request)["limit"] = limit; // default 50, max 100
+            request["limit"] = limit; // default 50, max 100
         }
-        if (isTrue(!isEqual(since, null)))
+        if ((since != null))
         {
-            ((IDictionary<string,object>)request)["start_date"] = this.iso8601(since);
+            request["start_date"] = this.iso8601(since);
         }
-        object response = await this.privateGetUserDeposits(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetUserDeposits(this.extend(request, parameters));
         //
         //     {
         //         "count": 1,
@@ -1534,34 +1895,37 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object data = this.safeValue(response, "data", new List<object>() {});
-        return this.parseTransactions(data, currency, since, limit);
+        List<object> data = this.safeList(response, "data", new List<object>() {});
+        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit));
     }
 
-    public async virtual Task<object> fetchWithdrawal(object id, object code = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchWithdrawal
+     * @description fetch data on a currency withdrawal via the withdrawal id
+     * @see https://apidocs.hollaex.com/#get-withdrawals
+     * @param {string} id withdrawal id
+     * @param {string} code unified currency code of the currency withdrawn, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
+    public async virtual Task<ccxt.Transaction> FetchWithdrawal(string id, string code = null, IDictionary<string, object>? parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchWithdrawal
-        * @description fetch data on a currency withdrawal via the withdrawal id
-        * @see https://apidocs.hollaex.com/#get-withdrawals
-        * @param {string} id withdrawal id
-        * @param {string} code unified currency code of the currency withdrawn, default is undefined
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "transaction_id", id },
         };
-        object currency = null;
-        if (isTrue(!isEqual(code, null)))
+        IDictionary<string, object> currency = null;
+        if ((code != null))
         {
             currency = this.currency(code);
-            ((IDictionary<string,object>)request)["currency"] = getValue(currency, "id");
+            request["currency"] = (currency.ContainsKey("id") ? currency["id"] : null);
         }
-        object response = await this.privateGetUserWithdrawals(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetUserWithdrawals(this.extend(request, parameters));
         //
         //     {
         //         "count": 1,
@@ -1585,42 +1949,45 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object data = this.safeValue(response, "data", new List<object>() {});
-        object transaction = this.safeValue(data, 0, new Dictionary<string, object>() {});
-        return this.parseTransaction(transaction, currency);
+        List<object> data = this.safeList(response, "data", new List<object>() {});
+        IDictionary<string, object> transaction = this.safeDict(data, 0, new Dictionary<string, object>() {});
+        return ccxt.BaseExchange.ToTransaction(this.parseTransaction(transaction, currency));
     }
 
-    public async override Task<object> fetchWithdrawals(object code = null, object since = null, object limit = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchWithdrawals
+     * @description fetch all withdrawals made from an account
+     * @see https://apidocs.hollaex.com/#get-withdrawals
+     * @param {string} code unified currency code
+     * @param {int} [since] the earliest time in ms to fetch withdrawals for
+     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
+    public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchWithdrawals
-        * @description fetch all withdrawals made from an account
-        * @see https://apidocs.hollaex.com/#get-withdrawals
-        * @param {string} code unified currency code
-        * @param {int} [since] the earliest time in ms to fetch withdrawals for
-        * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {};
-        object currency = null;
-        if (isTrue(!isEqual(code, null)))
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        IDictionary<string, object> currency = null;
+        if ((code != null))
         {
             currency = this.currency(code);
-            ((IDictionary<string,object>)request)["currency"] = getValue(currency, "id");
+            request["currency"] = (currency.ContainsKey("id") ? currency["id"] : null);
         }
-        if (isTrue(!isEqual(limit, null)))
+        if ((limit != null))
         {
-            ((IDictionary<string,object>)request)["limit"] = limit; // default 50, max 100
+            request["limit"] = limit; // default 50, max 100
         }
-        if (isTrue(!isEqual(since, null)))
+        if ((since != null))
         {
-            ((IDictionary<string,object>)request)["start_date"] = this.iso8601(since);
+            request["start_date"] = this.iso8601(since);
         }
-        object response = await this.privateGetUserWithdrawals(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateGetUserWithdrawals(this.extend(request, parameters));
         //
         //     {
         //         "count": 1,
@@ -1644,11 +2011,11 @@ public partial class hollaex : Exchange
         //         ]
         //     }
         //
-        object data = this.safeValue(response, "data", new List<object>() {});
-        return this.parseTransactions(data, currency, since, limit);
+        List<object> data = this.safeList(response, "data", new List<object>() {});
+        return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(data, currency, since, limit));
     }
 
-    public override object parseTransaction(object transaction, object currency = null)
+    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
     {
         //
         // fetchWithdrawals, fetchDeposits
@@ -1681,49 +2048,50 @@ public partial class hollaex : Exchange
         //         "fee_coin": "xht"
         //     }
         //
-        object id = this.safeString(transaction, "id");
-        object txid = this.safeString(transaction, "transaction_id");
-        object timestamp = this.parse8601(this.safeString(transaction, "created_at"));
-        object updated = this.parse8601(this.safeString(transaction, "updated_at"));
-        object type = this.safeString(transaction, "type");
-        object amount = this.safeNumber(transaction, "amount");
-        object address = this.safeString(transaction, "address");
-        object addressTo = null;
-        object addressFrom = null;
-        object tag = null;
-        object tagTo = null;
-        object tagFrom = null;
-        if (isTrue(!isEqual(address, null)))
+        string? id = this.safeString(transaction, "id");
+        string? txid = this.safeString(transaction, "transaction_id");
+        Int64? timestamp = this.parse8601(this.safeString(transaction, "created_at"));
+        Int64? updated = this.parse8601(this.safeString(transaction, "updated_at"));
+        string? type = this.safeString(transaction, "type");
+        double? amount = this.safeNumber(transaction, "amount");
+        string? address = this.safeString(transaction, "address");
+        string? addressTo = null;
+        string? addressFrom = null;
+        string? tag = null;
+        string? tagTo = null;
+        string? tagFrom = null;
+        if ((address != null))
         {
-            object parts = ((string)address).Split(new [] {((string)":")}, StringSplitOptions.None).ToList<object>();
+            List<object> parts = address.Split(new [] {":"}, StringSplitOptions.None).ToList<object>();
             address = this.safeString(parts, 0);
             tag = this.safeString(parts, 1);
             addressTo = address;
             tagTo = tag;
         }
-        object currencyId = this.safeString(transaction, "currency");
-        currency = this.safeCurrency(currencyId, currency);
-        object status = this.safeValue(transaction, "status");
-        object dismissed = this.safeValue(transaction, "dismissed");
-        object rejected = this.safeValue(transaction, "rejected");
-        if (isTrue(status))
+        string? currencyId = this.safeString(transaction, "currency");
+        Dictionary<string, object> currencyResolved = this.safeCurrency(currencyId, currency);
+        bool? completed = this.safeBool(transaction, "status", false);
+        bool? dismissed = this.safeBool(transaction, "dismissed", false);
+        bool? rejected = this.safeBool(transaction, "rejected", false);
+        string? status = null;
+        if ((completed == true))
         {
             status = "ok";
-        } else if (isTrue(dismissed))
+        } else if ((dismissed == true))
         {
             status = "canceled";
-        } else if (isTrue(rejected))
+        } else if ((rejected == true))
         {
             status = "failed";
         } else
         {
             status = "pending";
         }
-        object feeCurrencyId = this.safeString(transaction, "fee_coin");
-        object feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, currency);
-        object feeCost = this.safeNumber(transaction, "fee");
-        object fee = null;
-        if (isTrue(!isEqual(feeCost, null)))
+        string? feeCurrencyId = this.safeString(transaction, "fee_coin");
+        string? feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId, currencyResolved);
+        double? feeCost = this.safeNumber(transaction, "fee");
+        Dictionary<string, object> fee = null;
+        if ((feeCost != null))
         {
             fee = new Dictionary<string, object>() {
                 { "currency", feeCurrencyCode },
@@ -1745,7 +2113,7 @@ public partial class hollaex : Exchange
             { "tagTo", tagTo },
             { "type", type },
             { "amount", amount },
-            { "currency", getValue(currency, "code") },
+            { "currency", (currencyResolved != null && currencyResolved.ContainsKey("code") ? currencyResolved["code"] : null) },
             { "status", status },
             { "updated", updated },
             { "comment", this.safeString(transaction, "message") },
@@ -1754,44 +2122,47 @@ public partial class hollaex : Exchange
         };
     }
 
-    public async override Task<object> withdraw(object code, object amount, object address, object tag = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#withdraw
+     * @description make a withdrawal
+     * @see https://apidocs.hollaex.com/#withdrawal
+     * @param {string} code unified currency code
+     * @param {float} amount the amount to withdraw
+     * @param {string} address the address to withdraw to
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
+    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#withdraw
-        * @description make a withdrawal
-        * @see https://apidocs.hollaex.com/#withdrawal
-        * @param {string} code unified currency code
-        * @param {float} amount the amount to withdraw
-        * @param {string} address the address to withdraw to
-        * @param {string} tag
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        var tagparametersVariable = this.handleWithdrawTagAndParams(tag, parameters);
-        tag = ((IList<object>)tagparametersVariable)[0];
-        parameters = ((IList<object>)tagparametersVariable)[1];
-        this.checkAddress(address);
-        await this.loadMarkets();
-        object currency = this.currency(code);
-        if (isTrue(!isEqual(tag, null)))
+        IList<object> tagWithdrawTagparamsWithdrawTagVariable = (IList<object>)this.handleParamString(parameters, "tag");
+        string? tagWithdrawTag = (string)tagWithdrawTagparamsWithdrawTagVariable[0];
+        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagWithdrawTagparamsWithdrawTagVariable[1]);
+        this.checkAddress(address, code, tagWithdrawTag);
+        if ((this.markets == null))
         {
-            address = add(address, add(":", tag));
+            await this.loadMarkets();
         }
-        object network = this.safeString(parameters, "network");
-        if (isTrue(isEqual(network, null)))
+        Dictionary<string, object> currency = this.currency(code);
+        string addressWithTag = address;
+        if ((tagWithdrawTag != null))
         {
-            throw new ArgumentsRequired ((string)add(this.id, " withdraw() requires a network parameter")) ;
+            addressWithTag = ((address + ":") + tagWithdrawTag);
         }
-        parameters = this.omit(parameters, "network");
-        object request = new Dictionary<string, object>() {
-            { "currency", getValue(currency, "id") },
+        string? network = this.safeString(paramsWithdrawTag, "network");
+        if ((network == null))
+        {
+            throw new ArgumentsRequired ((this.id + " withdraw() requires a network parameter")) ;
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
             { "amount", amount },
-            { "address", address },
+            { "address", addressWithTag },
             { "network", this.networkCodeToId(network, code) },
         };
-        object response = await this.privatePostUserWithdrawal(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privatePostUserWithdrawal(this.extend(request, this.omit(paramsWithdrawTag, "network")));
         //
         //     {
         //         "message": "Withdrawal request is in the queue and will be processed.",
@@ -1802,10 +2173,10 @@ public partial class hollaex : Exchange
         //         "fee_coin": "xht"
         //     }
         //
-        return this.parseTransaction(response, currency);
+        return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response, currency));
     }
 
-    public override object parseDepositWithdrawFee(object fee, object currency = null)
+    public override object parseDepositWithdrawFee(object fee, Dictionary<string, object> currency = null)
     {
         //
         //    "bch":{
@@ -1837,7 +2208,7 @@ public partial class hollaex : Exchange
         //        "owner_id":1
         //    }
         //
-        object result = new Dictionary<string, object>() {
+        Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", fee },
             { "withdraw", new Dictionary<string, object>() {
                 { "fee", null },
@@ -1847,52 +2218,57 @@ public partial class hollaex : Exchange
                 { "fee", null },
                 { "percentage", null },
             } },
-            { "networks", new Dictionary<string, object>() {} },
         };
-        object allowWithdrawal = this.safeValue(fee, "allow_withdrawal");
-        if (isTrue(allowWithdrawal))
+        Dictionary<string, object> networks = new Dictionary<string, object>() {};
+        bool? allowWithdrawal = this.safeBool(fee, "allow_withdrawal", false);
+        if ((allowWithdrawal == true))
         {
-            ((IDictionary<string,object>)result)["withdraw"] = new Dictionary<string, object>() {
+            result["withdraw"] = new Dictionary<string, object>() {
                 { "fee", this.safeNumber(fee, "withdrawal_fee") },
                 { "percentage", false },
             };
         }
-        object withdrawalFees = this.safeValue(fee, "withdrawal_fees");
-        if (isTrue(!isEqual(withdrawalFees, null)))
+        IDictionary<string, object> withdrawalFees = this.safeDict(fee, "withdrawal_fees");
+        if ((withdrawalFees != null))
         {
-            object keys = new List<object>(((IDictionary<string,object>)withdrawalFees).Keys);
-            object keysLength = getArrayLength(keys);
-            for (object i = 0; isLessThan(i, keysLength); postFixIncrement(ref i))
+            List<object> keys = new List<object>(withdrawalFees.Keys);
+            int keysLength = keys.Count;
+            for (int i = 0; i < keysLength; i++)
             {
-                object key = getValue(keys, i);
-                object value = getValue(withdrawalFees, key);
-                object currencyId = this.safeString(value, "symbol");
-                object currencyCode = this.safeCurrencyCode(currencyId);
-                object networkCode = this.networkIdToCode(key, currencyCode);
-                object networkCodeUpper = ((string)networkCode).ToUpper(); // default to the upper case network code
-                object withdrawalFee = this.safeNumber(value, "value");
-                ((IDictionary<string,object>)getValue(result, "networks"))[(string)networkCodeUpper] = new Dictionary<string, object>() {
+                string? key = ((string)(keys != null && i < keys.Count ? keys[i] : null));
+                IDictionary<string, object> value = this.safeDict(withdrawalFees, key);
+                string? currencyId = this.safeString(value, "symbol");
+                string? currencyCode = this.safeCurrencyCode(currencyId);
+                string? networkCode = this.networkIdToCode(key, currencyCode);
+                if ((networkCode == null))
+                {
+                    throw new ArgumentsRequired ((this.id + " requires a networkCode argument")) ;
+                }
+                string networkCodeUpper = networkCode.ToUpper(); // default to the upper case network code
+                double? withdrawalFee = this.safeNumber(value, "value");
+                networks[(string)networkCodeUpper] = new Dictionary<string, object>() {
                     { "deposit", null },
                     { "withdraw", withdrawalFee },
                 };
             }
         }
+        result["networks"] = networks;
         return result;
     }
 
-    public async override Task<object> fetchDepositWithdrawFees(object codes = null, object parameters = null)
+    /**
+     * @method
+     * @name hollaex#fetchDepositWithdrawFees
+     * @description fetch deposit and withdraw fees
+     * @see https://apidocs.hollaex.com/#constants
+     * @param {string[]|undefined} codes list of unified currency codes
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
+     */
+    public async override Task<ccxt.DepositWithdrawFees> FetchDepositWithdrawFees(IList<object> codes = null, IDictionary<string, object> parameters = null)
     {
-        /**
-        * @method
-        * @name hollaex#fetchDepositWithdrawFees
-        * @description fetch deposit and withdraw fees
-        * @see https://apidocs.hollaex.com/#constants
-        * @param {string[]|undefined} codes list of unified currency codes
-        * @param {object} [params] extra parameters specific to the exchange API endpoint
-        * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/#/?id=fee-structure}
-        */
         parameters ??= new Dictionary<string, object>();
-        object response = await this.publicGetConstants(parameters);
+        Dictionary<string, object> response = await this.publicGetConstants(parameters);
         //
         //     {
         //         "coins":{
@@ -1928,87 +2304,90 @@ public partial class hollaex : Exchange
         //         "network":"https://api.hollaex.network"
         //     }
         //
-        object coins = this.safeValue(response, "coins");
-        return this.parseDepositWithdrawFees(coins, codes, "symbol");
+        IDictionary<string, object> coins = this.safeDict(response, "coins", new Dictionary<string, object>() {});
+        return ccxt.BaseExchange.ToDepositWithdrawFees(this.parseDepositWithdrawFees(coins, codes, "symbol"));
     }
 
-    public virtual object normalizeNumberIfNeeded(object number)
+    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
     {
-        if (isTrue(this.isRoundNumber(number)))
-        {
-            number = parseInt(number);
-        }
-        return number;
-    }
-
-    public override object sign(object path, object api = null, object method = null, object parameters = null, object headers = null, object body = null)
-    {
-        api ??= "public";
+        api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         object query = this.omit(parameters, this.extractParams(path));
-        path = add(add(add("/", this.version), "/"), this.implodeParams(path, parameters));
-        if (isTrue(isTrue((isEqual(method, "GET"))) || isTrue((isEqual(method, "DELETE")))))
+        string requestPath = ((("/" + this.version) + "/") + this.implodeParams(path, parameters));
+        if (((method == "GET")) || ((method == "DELETE")))
         {
-            if (isTrue(getArrayLength(new List<object>(((IDictionary<string,object>)query).Keys))))
+            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
             {
-                path = add(path, add("?", this.urlencode(query)));
+                requestPath = requestPath + ("?" + this.urlencode(query));
             }
         }
-        object url = add(getValue(getValue(this.urls, "api"), "rest"), path);
-        if (isTrue(isEqual(api, "private")))
+        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "rest");
+        if ((apiUrl == null))
+        {
+            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        string url = (apiUrl + requestPath);
+        string? requestBody = null;
+        Dictionary<string, object> requestHeaders = null;
+        if (((api != null && 0 < api.Count ? api[0] : null) is "private"))
         {
             this.checkRequiredCredentials();
-            object defaultExpires = this.safeInteger2(this.options, "api-expires", "expires", this.parseToInt(divide(this.timeout, 1000)));
-            object expires = this.sum(this.seconds(), defaultExpires);
-            object expiresString = ((object)expires).ToString();
-            object auth = add(add(method, path), expiresString);
-            headers = new Dictionary<string, object>() {
+            Int64? timeoutMs = this.parseToInt(this.timeout);
+            Int64? defaultExpires = this.safeInteger2(this.options, "api-expires", "expires", this.parseToInt(((double?)timeoutMs / 1000)));
+            Int64 expires = this.sum(this.seconds(), defaultExpires);
+            string? expiresString = this.numberToString(expires);
+            string auth = ((method + requestPath) + expiresString);
+            requestHeaders = new Dictionary<string, object>() {
                 { "api-key", this.apiKey },
                 { "api-expires", expiresString },
             };
-            if (isTrue(isEqual(method, "POST")))
+            if ((method == "POST"))
             {
-                ((IDictionary<string,object>)headers)["Content-type"] = "application/json";
-                if (isTrue(getArrayLength(new List<object>(((IDictionary<string,object>)query).Keys))))
+                requestHeaders["Content-type"] = "application/json";
+                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
                 {
-                    body = this.json(query);
-                    auth = add(auth, body);
+                    requestBody = this.json(query);
+                    auth = auth + requestBody;
                 }
             }
-            object signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
-            ((IDictionary<string,object>)headers)["api-signature"] = signature;
+            string signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
+            requestHeaders["api-signature"] = signature;
         }
+        string? bodyResult = requestBody;
+        Dictionary<string, object> headersResult = requestHeaders;
         return new Dictionary<string, object>() {
             { "url", url },
             { "method", method },
-            { "body", body },
-            { "headers", headers },
+            { "body", bodyResult },
+            { "headers", headersResult },
         };
     }
 
-    public override object handleErrors(object code, object reason, object url, object method, object headers, object body, object response, object requestHeaders, object requestBody)
+    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
     {
-        if (isTrue(isEqual(response, null)))
+        // { "message": "Invalid token" }
+        if ((response == null))
         {
             return null;
         }
-        if (isTrue(isTrue((isGreaterThanOrEqual(code, 400))) && isTrue((isLessThanOrEqual(code, 503)))))
+        Int64? statusCode = this.parseToInt(code);
+        if (((statusCode >= 400)) && ((statusCode == null || statusCode <= 503)))
         {
             //
             //  { "message": "Invalid token" }
             //
-            // different errors return the same code eg:
+            // different errors return the same code eg
             //
             //  { "message":"Error 1001 - Order rejected. Order could not be submitted as this order was set to a post only order." }
             //
             //  { "message":"Error 1001 - POST ONLY order can not be of type market" }
             //
-            object feedback = add(add(this.id, " "), body);
-            object message = this.safeString(response, "message");
-            this.throwBroadlyMatchedException(getValue(this.exceptions, "broad"), message, feedback);
-            object status = ((object)code).ToString();
-            this.throwExactlyMatchedException(getValue(this.exceptions, "exact"), status, feedback);
+            string feedback = ((this.id + " ") + (body));
+            string? message = this.safeString(response, "message");
+            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+            string status = ((object)code).ToString();
+            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), status, feedback);
         }
         return null;
     }

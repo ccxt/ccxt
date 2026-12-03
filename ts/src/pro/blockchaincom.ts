@@ -3,13 +3,14 @@
 import blockchaincomRest from '../blockchaincom.js';
 import { NotSupported, AuthenticationError, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Ticker, OHLCV, Balances, Dict, NullableDict, Market, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class blockchaincom extends blockchaincomRest {
-    describe () {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -17,6 +18,7 @@ export default class blockchaincom extends blockchaincomRest {
                 'watchTicker': true,
                 'watchTickers': false,
                 'watchTrades': true,
+                'watchTradesForSymbols': false,
                 'watchMyTrades': false,
                 'watchOrders': true,
                 'watchOrderBook': true,
@@ -52,19 +54,19 @@ export default class blockchaincom extends blockchaincomRest {
         });
     }
 
-    async watchBalance (params = {}): Promise<Balances> {
-        /**
-         * @method
-         * @name blockchaincom#watchBalance
-         * @description watch balance and get the amount of funds available for trading or funds locked in orders
-         * @see https://exchange.blockchain.com/api/#balances
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
-         */
+    /**
+     * @method
+     * @name blockchaincom#watchBalance
+     * @description watch balance and get the amount of funds available for trading or funds locked in orders
+     * @see https://exchange.blockchain.com/api/#balances
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+     */
+    override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
         const messageHash = 'balance';
-        const url = this.urls['api']['ws'];
-        const subscribe = {
+        const url = this.safeString (this.urls['api'], 'ws', '');
+        const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'balances',
         };
@@ -72,7 +74,7 @@ export default class blockchaincom extends blockchaincomRest {
         return await this.watch (url, messageHash, request, messageHash, request);
     }
 
-    handleBalance (client: Client, message) {
+    handleBalance (client: Client, message: Dict) {
         //
         //  subscribed
         //     {
@@ -106,56 +108,67 @@ export default class blockchaincom extends blockchaincomRest {
         if (event === 'subscribed') {
             return;
         }
-        const result = { 'info': message };
-        const balances = this.safeValue (message, 'balances', []);
+        // merge updates into the existing balance object instead of building a
+        // fresh one: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773)
+        this.balance['info'] = message;
+        const balances: Dict[] = this.safeList (message, 'balances', []);
         for (let i = 0; i < balances.length; i++) {
-            const entry = balances[i];
+            const entry = this.safeDict (balances, i);
             const currencyId = this.safeString (entry, 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const account = this.account ();
             account['free'] = this.safeString (entry, 'available');
             account['total'] = this.safeString (entry, 'balance');
-            result[code] = account;
+            if (code !== undefined) {
+                this.balance[code] = account;
+            }
         }
         const messageHash = 'balance';
-        this.balance = this.safeBalance (result);
+        this.balance = this.safeBalance (this.balance);
         client.resolve (this.balance, messageHash);
     }
 
-    async watchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
-        /**
-         * @method
-         * @name blockchaincom#watchOHLCV
-         * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market.
-         * @see https://exchange.blockchain.com/api/#prices
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents. Allows '1m', '5m', '15m', '1h', '6h' '1d'. Can only watch one timeframe per symbol.
-         * @param {int} [since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [limit] the maximum amount of candles to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-         */
-        await this.loadMarkets ();
+    /**
+     * @method
+     * @name blockchaincom#watchOHLCV
+     * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market.
+     * @see https://exchange.blockchain.com/api/#prices
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents. Allows '1m', '5m', '15m', '1h', '6h' '1d'. Can only watch one timeframe per symbol.
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */
+    override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         const market = this.market (symbol);
-        symbol = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
-        const messageHash = 'ohlcv:' + symbol;
-        let request = {
+        const messageHash = 'ohlcv:' + symbolValue;
+        const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'prices',
             'symbol': market['id'],
             'granularity': this.parseNumber (interval),
         };
-        request = this.deepExtend (request, params);
-        const url = this.urls['api']['ws'];
-        const ohlcv = await this.watch (url, messageHash, request, messageHash, request);
+        const request = this.deepExtend (subscribe, params);
+        const url = this.safeString (this.urls['api'], 'ws', '');
+        const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash, request);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit (symbol, limit);
+            limitResolved = ohlcv.getLimit (symbolValue, limit);
         }
-        return this.filterBySinceLimit (ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
-    handleOHLCV (client: Client, message) {
+    handleOHLCV (client: Client, message: Dict) {
         //
         //  subscribed
         //     {
@@ -177,22 +190,21 @@ export default class blockchaincom extends blockchaincomRest {
         //
         const event = this.safeString (message, 'event');
         if (event === 'rejected') {
-            const jsonMessage = this.json (message);
-            throw new ExchangeError (this.id + ' ' + jsonMessage);
+            throw new ExchangeError (this.id + ' ' + this.json (message));
         } else if (event === 'updated') {
             const marketId = this.safeString (message, 'symbol');
             const symbol = this.safeSymbol (marketId, undefined, '-');
             const messageHash = 'ohlcv:' + symbol;
-            const request = this.safeValue (client.subscriptions, messageHash);
-            const timeframeId = this.safeNumber (request, 'granularity');
+            const request = this.safeDict (client.subscriptions, messageHash);
+            const timeframeId = this.safeString (request, 'granularity');
             const timeframe = this.findTimeframe (timeframeId);
-            const ohlcv = this.safeValue (message, 'price', []);
-            this.ohlcvs[symbol] = this.safeValue (this.ohlcvs, symbol, {});
+            const ohlcv = this.safeList (message, 'price', []);
+            this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
             let stored = this.safeValue (this.ohlcvs[symbol], timeframe);
             if (stored === undefined) {
                 const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
                 stored = new ArrayCacheByTimestamp (limit);
-                this.ohlcvs[symbol][timeframe] = stored;
+                this.ohlcvs[symbol][timeframe as string] = stored;
             }
             stored.append (ohlcv);
             client.resolve (stored, messageHash);
@@ -201,31 +213,33 @@ export default class blockchaincom extends blockchaincomRest {
         }
     }
 
-    async watchTicker (symbol: string, params = {}): Promise<Ticker> {
-        /**
-         * @method
-         * @name blockchaincom#watchTicker
-         * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @see https://exchange.blockchain.com/api/#ticker
-         * @param {string} symbol unified symbol of the market to fetch the ticker for
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
-         */
-        await this.loadMarkets ();
+    /**
+     * @method
+     * @name blockchaincom#watchTicker
+     * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+     * @see https://exchange.blockchain.com/api/#ticker
+     * @param {string} symbol unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        const url = this.urls['api']['ws'];
-        const messageHash = 'ticker:' + symbol;
-        let request = {
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const url = this.safeString (this.urls['api'], 'ws', '');
+        const messageHash = 'ticker:' + symbolValue;
+        const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'ticker',
             'symbol': market['id'],
         };
-        request = this.deepExtend (request, params);
+        const request = this.deepExtend (subscribe, params);
         return await this.watch (url, messageHash, request, messageHash);
     }
 
-    handleTicker (client: Client, message) {
+    handleTicker (client: Client, message: Dict) {
         //
         //  subscribed
         //     {
@@ -257,22 +271,22 @@ export default class blockchaincom extends blockchaincomRest {
         const event = this.safeString (message, 'event');
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
-        let ticker = undefined;
+        const symbol = this.safeString (market, 'symbol', '');
+        let ticker: Ticker | undefined = undefined;
         if (event === 'subscribed') {
             return;
         } else if (event === 'snapshot') {
             ticker = this.parseTicker (message, market);
         } else if (event === 'updated') {
-            const lastTicker = this.safeValue (this.tickers, symbol);
+            const lastTicker = this.safeDict (this.tickers, symbol);
             ticker = this.parseWsUpdatedTicker (message, lastTicker, market);
         }
         const messageHash = 'ticker:' + symbol;
-        this.tickers[symbol] = ticker;
+        this.tickers[symbol] = ticker as Ticker;
         client.resolve (ticker, messageHash);
     }
 
-    parseWsUpdatedTicker (ticker, lastTicker = undefined, market = undefined) {
+    parseWsUpdatedTicker (ticker: Dict, lastTicker: NullableDict = undefined, market: Market = undefined): Ticker {
         //
         //     {
         //         "seqnum": 2,
@@ -305,38 +319,40 @@ export default class blockchaincom extends blockchaincomRest {
             'average': undefined,
             'baseVolume': this.safeString (lastTicker, 'baseVolume'),
             'quoteVolume': undefined,
-            'info': this.extend (this.safeValue (lastTicker, 'info', {}), ticker),
+            'info': this.extend (this.safeDict (lastTicker, 'info', {}), ticker),
         }, market);
     }
 
-    async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        /**
-         * @method
-         * @name blockchaincom#watchTrades
-         * @description get the list of most recent trades for a particular symbol
-         * @see https://exchange.blockchain.com/api/#trades
-         * @param {string} symbol unified symbol of the market to fetch trades for
-         * @param {int} [since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [limit] the maximum amount of    trades to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
-         */
-        await this.loadMarkets ();
+    /**
+     * @method
+     * @name blockchaincom#watchTrades
+     * @description get the list of most recent trades for a particular symbol
+     * @see https://exchange.blockchain.com/api/#trades
+     * @param {string} symbol unified symbol of the market to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of    trades to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+     */
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        const url = this.urls['api']['ws'];
-        const messageHash = 'trades:' + symbol;
-        let request = {
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const url = this.safeString (this.urls['api'], 'ws', '');
+        const messageHash = 'trades:' + symbolValue;
+        const subscribe: Dict = {
             'action': 'subscribe',
             'channel': 'trades',
             'symbol': market['id'],
         };
-        request = this.deepExtend (request, params);
+        const request = this.deepExtend (subscribe, params);
         const trades = await this.watch (url, messageHash, request, messageHash, request);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message) {
+    handleTrades (client: Client, message: Dict) {
         //
         //  subscribed
         //     {
@@ -375,10 +391,10 @@ export default class blockchaincom extends blockchaincomRest {
         const parsed = this.parseWsTrade (message, market);
         stored.append (parsed);
         this.trades[symbol] = stored;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
     }
 
-    parseWsTrade (trade, market = undefined) {
+    override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
         //
         //     {
         //         "seqnum": 1,
@@ -411,39 +427,43 @@ export default class blockchaincom extends blockchaincomRest {
         }, market);
     }
 
-    async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        /**
-         * @method
-         * @name blockchaincom#fetchOrders
-         * @description watches information on multiple orders made by the user
-         * @see https://exchange.blockchain.com/api/#mass-order-status-request-ordermassstatusrequest
-         * @param {string} symbol unified market symbol of the market orders were made in
-         * @param {int} [since] the earliest time in ms to fetch orders for
-         * @param {int} [limit] the maximum number of order structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets ();
+    /**
+     * @method
+     * @name blockchaincom#fetchOrders
+     * @description watches information on multiple orders made by the user
+     * @see https://exchange.blockchain.com/api/#mass-order-status-request-ordermassstatusrequest
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         await this.authenticate ();
+        let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbol = market['symbol'];
+            symbolResolved = this.safeString (market, 'symbol');
         }
-        const url = this.urls['api']['ws'];
-        const message = {
+        const url = this.safeString (this.urls['api'], 'ws', '');
+        const message: Dict = {
             'action': 'subscribe',
             'channel': 'trading',
         };
         const messageHash = 'orders';
         const request = this.deepExtend (message, params);
-        const orders = await this.watch (url, messageHash, request, messageHash);
+        const orders: ArrayCache = await this.watch (url, messageHash, request, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit (symbol, limit);
+            limitResolved = orders.getLimit (symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit (orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
-    handleOrders (client: Client, message) {
+    handleOrders (client: Client, message: Dict) {
         //
         //     {
         //         "seqnum": 1,
@@ -519,17 +539,17 @@ export default class blockchaincom extends blockchaincomRest {
         //
         const event = this.safeString (message, 'event');
         const messageHash = 'orders';
-        const cachedOrders = this.orders;
-        if (cachedOrders === undefined) {
+        if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
         }
+        const cachedOrders = this.orders;
         if (event === 'subscribed') {
             return;
         } else if (event === 'rejected') {
             throw new ExchangeError (this.id + ' ' + this.json (message));
         } else if (event === 'snapshot') {
-            const orders = this.safeValue (message, 'orders', []);
+            const orders: Dict[] = this.safeList (message, 'orders', []);
             for (let i = 0; i < orders.length; i++) {
                 const order = orders[i];
                 const parsedOrder = this.parseWsOrder (order);
@@ -543,7 +563,7 @@ export default class blockchaincom extends blockchaincomRest {
         client.resolve (this.orders, messageHash);
     }
 
-    parseWsOrder (order, market = undefined) {
+    override parseWsOrder (order: Dict, market: Market = undefined): Order {
         //
         //     {
         //         "seqnum": 3,
@@ -578,9 +598,9 @@ export default class blockchaincom extends blockchaincomRest {
         const datetime = this.safeString (order, 'transactTime');
         const status = this.safeString (order, 'ordStatus');
         const marketId = this.safeString (order, 'symbol');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const tradeId = this.safeString (order, 'tradeId');
-        const trades = [];
+        const trades: List = [];
         if (tradeId !== '0') {
             trades.push ({ 'id': tradeId });
         }
@@ -590,7 +610,7 @@ export default class blockchaincom extends blockchaincomRest {
             'datetime': datetime,
             'timestamp': this.parse8601 (datetime),
             'status': this.parseWsOrderStatus (status),
-            'symbol': this.safeSymbol (marketId, market),
+            'symbol': this.safeSymbol (marketId, marketResolved),
             'type': this.safeString (order, 'ordType'), // limit, market, stop, stopLimit, trailingStop, fillOrKill
             'timeInForce': this.safeString (order, 'timeInForce'),
             'postOnly': this.safeString (order, 'execInst') === 'ALO',
@@ -605,16 +625,16 @@ export default class blockchaincom extends blockchaincomRest {
             'fee': {
                 'rate': undefined,
                 'cost': this.safeNumber (order, 'fee'),
-                'currency': this.safeString (market, 'quote'),
+                'currency': this.safeString (marketResolved, 'quote'),
             },
             'info': order,
             'lastTradeTimestamp': undefined,
             'average': this.safeString (order, 'avgPx'),
-        }, market);
+        }, marketResolved);
     }
 
-    parseWsOrderStatus (status) {
-        const statuses = {
+    parseWsOrderStatus (status: Str): Str {
+        const statuses: Dict = {
             'pending': 'open',
             'open': 'open',
             'rejected': 'rejected',
@@ -626,35 +646,37 @@ export default class blockchaincom extends blockchaincomRest {
         return this.safeString (statuses, status, status);
     }
 
-    async watchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
-        /**
-         * @method
-         * @name blockchaincom#watchOrderBook
-         * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @see https://exchange.blockchain.com/api/#l2-order-book
-         * @param {string} symbol unified symbol of the market to fetch the order book for
-         * @param {int} [limit] the maximum amount of order book entries to return
-         * @param {objectConstructor} [params] extra parameters specific to the exchange API endpoint
-         * @param {string} [params.type] accepts l2 or l3 for level 2 or level 3 order book
-         * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure} indexed by market symbols
-         */
-        await this.loadMarkets ();
+    /**
+     * @method
+     * @name blockchaincom#watchOrderBook
+     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://exchange.blockchain.com/api/#l2-order-book
+     * @param {string} symbol unified symbol of the market to fetch the order book for
+     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {objectConstructor} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] accepts l2 or l3 for level 2 or level 3 order book
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         const market = this.market (symbol);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const type = this.safeString (params, 'type', 'l2');
-        params = this.omit (params, 'type');
+        const paramsOmitted: Dict = this.omit (params, 'type');
         const messageHash = 'orderbook:' + symbol + ':' + type;
-        const subscribe = {
+        const subscribe: Dict = {
             'action': 'subscribe',
             'channel': type,
             'symbol': market['id'],
         };
-        const request = this.deepExtend (subscribe, params);
-        const orderbook = await this.watch (url, messageHash, request, messageHash);
+        const request = this.deepExtend (subscribe, paramsOmitted);
+        const orderbook: WsOrderBook = await this.watch (url, messageHash, request, messageHash);
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message) {
+    handleOrderBook (client: Client, message: Dict) {
         //
         //  subscribe
         //     {
@@ -689,17 +711,17 @@ export default class blockchaincom extends blockchaincomRest {
         //         "timestamp": "2022-08-08T22:03:19.014680Z"
         //     }
         //
-        const event = this.safeString (message, 'event');
+        const event = this.safeString (message, 'event', '');
         if (event === 'subscribed') {
             return;
         }
-        const type = this.safeString (message, 'channel');
+        const type = this.safeString (message, 'channel', '');
         const marketId = this.safeString (message, 'symbol');
         const symbol = this.safeSymbol (marketId);
         const messageHash = 'orderbook:' + symbol + ':' + type;
         const datetime = this.safeString (message, 'timestamp');
         const timestamp = this.parse8601 (datetime);
-        if (this.safeValue (this.orderbooks, symbol) === undefined) {
+        if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.countedOrderBook ();
         }
         const orderbook = this.orderbooks[symbol];
@@ -707,8 +729,8 @@ export default class blockchaincom extends blockchaincomRest {
             const snapshot = this.parseOrderBook (message, symbol, timestamp, 'bids', 'asks', 'px', 'qty', 'num');
             orderbook.reset (snapshot);
         } else if (event === 'updated') {
-            const asks = this.safeValue (message, 'asks', []);
-            const bids = this.safeValue (message, 'bids', []);
+            const asks = this.safeList (message, 'asks', []);
+            const bids = this.safeList (message, 'bids', []);
             this.handleDeltas (orderbook['asks'], asks);
             this.handleDeltas (orderbook['bids'], bids);
             orderbook['timestamp'] = timestamp;
@@ -719,38 +741,39 @@ export default class blockchaincom extends blockchaincomRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleDelta (bookside, delta) {
-        const bookArray = this.parseBidAsk (delta, 'px', 'qty', 'num');
+    override handleDelta (bookside: any, delta: any) {
+        const bookArray = this.parseOrderBookBidAsk (delta, 'px', 'qty', 'num');
         bookside.storeArray (bookArray);
     }
 
-    handleDeltas (bookside, deltas) {
+    override handleDeltas (bookside: any, deltas: any[]) {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
     }
 
-    handleMessage (client: Client, message) {
+    override handleMessage (client: Client, message: Dict) {
         const channel = this.safeString (message, 'channel');
-        const handlers = {
-            'ticker': this.handleTicker,
-            'trades': this.handleTrades,
-            'prices': this.handleOHLCV,
-            'l2': this.handleOrderBook,
-            'l3': this.handleOrderBook,
-            'auth': this.handleAuthenticationMessage,
-            'balances': this.handleBalance,
-            'trading': this.handleOrders,
-        };
-        const handler = this.safeValue (handlers, channel);
-        if (handler !== undefined) {
-            handler.call (this, client, message);
-            return;
+        if (channel === 'ticker') {
+            this.handleTicker (client, message);
+        } else if (channel === 'trades') {
+            this.handleTrades (client, message);
+        } else if (channel === 'prices') {
+            this.handleOHLCV (client, message);
+        } else if (channel === 'l2' || channel === 'l3') {
+            this.handleOrderBook (client, message);
+        } else if (channel === 'auth') {
+            this.handleAuthenticationMessage (client, message);
+        } else if (channel === 'balances') {
+            this.handleBalance (client, message);
+        } else if (channel === 'trading') {
+            this.handleOrders (client, message);
+        } else {
+            throw new NotSupported (this.id + ' received an unsupported message: ' + this.json (message));
         }
-        throw new NotSupported (this.id + ' received an unsupported message: ' + this.json (message));
     }
 
-    handleAuthenticationMessage (client: Client, message) {
+    handleAuthenticationMessage (client: Client, message: Dict) {
         //
         //     {
         //         "seqnum": 0,
@@ -769,21 +792,21 @@ export default class blockchaincom extends blockchaincomRest {
         }
     }
 
-    async authenticate (params = {}) {
-        const url = this.urls['api']['ws'];
+    async authenticate (params: Dict = {}) {
+        const url = this.safeString (this.urls['api'], 'ws', '');
         const client = this.client (url);
         const messageHash = 'authenticated';
-        const future = client.future (messageHash);
+        const future = client.reusableFuture (messageHash);
         const isAuthenticated = this.safeValue (client.subscriptions, messageHash);
         if (isAuthenticated === undefined) {
             this.checkRequiredCredentials ();
-            const request = {
+            const request: Dict = {
                 'action': 'subscribe',
                 'channel': 'auth',
                 'token': this.secret,
             };
-            return this.watch (url, messageHash, this.extend (request, params), messageHash);
+            return await this.watch (url, messageHash, this.extend (request, params), messageHash);
         }
-        return future;
+        return await future;
     }
 }

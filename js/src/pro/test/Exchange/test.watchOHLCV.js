@@ -12,7 +12,7 @@ async function testWatchOHLCV(exchange, skippedProperties, symbol) {
     let now = exchange.milliseconds();
     const ends = now + 15000;
     const timeframeKeys = Object.keys(exchange.timeframes);
-    assert(timeframeKeys.length, exchange.id + ' ' + method + ' - no timeframes found');
+    assert(timeframeKeys.length > 0, exchange.id + ' ' + method + ' - no timeframes found');
     // prefer 1m timeframe if available, otherwise return the first one
     let chosenTimeframeKey = '1m';
     if (!exchange.inArray(chosenTimeframeKey, timeframeKeys)) {
@@ -21,23 +21,35 @@ async function testWatchOHLCV(exchange, skippedProperties, symbol) {
     const limit = 10;
     const duration = exchange.parseTimeframe(chosenTimeframeKey);
     const since = exchange.milliseconds() - duration * limit * 1000 - 1000;
-    while (now < ends) {
+    const maxIdleTime = 5000;
+    let idle = false;
+    while ((now < ends) && !idle) {
         let response = undefined;
+        let success = true;
+        const startTime = exchange.milliseconds();
         try {
             response = await exchange.watchOHLCV(symbol, chosenTimeframeKey, since, limit);
+            if (response === undefined) {
+                throw new Error(exchange.id + ' watch returned undefined response');
+            }
         }
         catch (e) {
             if (!testSharedMethods.isTemporaryFailure(e)) {
                 throw e;
             }
-            now = exchange.milliseconds();
-            continue;
+            success = false;
         }
-        assert(Array.isArray(response), exchange.id + ' ' + method + ' ' + symbol + ' must return an array. ' + exchange.json(response));
         now = exchange.milliseconds();
-        for (let i = 0; i < response.length; i++) {
-            testOHLCV(exchange, skippedProperties, method, response[i], symbol, now);
+        if ((success) && (response !== undefined)) {
+            testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
+            for (let i = 0; i < response.length; i++) {
+                testOHLCV(exchange, skippedProperties, method, response[i], symbol, now);
+            }
+            if ((now - startTime) > maxIdleTime) {
+                idle = true;
+            }
         }
     }
+    return true;
 }
 export default testWatchOHLCV;

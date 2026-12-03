@@ -18,10 +18,11 @@ declare const precisionConstants: {
     NO_PADDING: number;
     PAD_WITH_ZERO: number;
 };
-declare function numberToString(x: any): any;
-declare const truncate_to_string: (num: any, precision?: number) => any;
-declare const truncate: (num: any, precision?: number) => number;
-declare function precisionFromString(str: any): any;
-declare const decimalToPrecision: (x: any, roundingMode: any, numPrecisionDigits: any, countingMode?: number, paddingMode?: number) => any;
-declare function omitZero(stringNumber: any): any;
+declare function numberToString(x: number | string): string;
+declare function numberToString(x: any): string | undefined;
+declare const truncate_to_string: (num: number | string, precision?: number) => string;
+declare const truncate: (num: number | string, precision?: number) => number;
+declare function precisionFromString(str: string | undefined): number;
+declare const decimalToPrecision: (x: string | number | undefined, roundingMode: number, numPrecisionDigits: any, countingMode?: number, paddingMode?: number) => string;
+declare function omitZero(stringNumber: string | undefined): string | undefined;
 export { numberToString, precisionFromString, decimalToPrecision, truncate_to_string, truncate, omitZero, precisionConstants, ROUND, TRUNCATE, ROUND_UP, ROUND_DOWN, DECIMAL_PLACES, SIGNIFICANT_DIGITS, TICK_SIZE, NO_PADDING, PAD_WITH_ZERO, };

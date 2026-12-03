@@ -1,14 +1,15 @@
 
-import assert from 'assert';
 import testTrade from '../../../test/Exchange/base/test.trade.js';
 import testSharedMethods from '../../../test/Exchange/base/test.sharedMethods.js';
+import { Exchange, Trade } from '../../../../ccxt.js';
 
-async function testWatchMyTrades (exchange, skippedProperties, symbol) {
+async function testWatchMyTrades (exchange: Exchange, skippedProperties: object, symbol: string) {
     const method = 'watchMyTrades';
     let now = exchange.milliseconds ();
     const ends = now + 15000;
     while (now < ends) {
-        let response = undefined;
+        let success = true;
+        let response: Trade[] = [];
         try {
             response = await exchange.watchMyTrades (symbol);
         } catch (e) {
@@ -16,15 +17,19 @@ async function testWatchMyTrades (exchange, skippedProperties, symbol) {
                 throw e;
             }
             now = exchange.milliseconds ();
-            continue;
+            // continue;
+            success = false;
         }
-        assert (Array.isArray (response), exchange.id + ' ' + method + ' ' + symbol + ' must return an array. ' + exchange.json (response));
-        now = exchange.milliseconds ();
-        for (let i = 0; i < response.length; i++) {
-            testTrade (exchange, skippedProperties, method, response[i], symbol, now);
+        if (success) {
+            testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, response, symbol);
+            now = exchange.milliseconds ();
+            for (let i = 0; i < response.length; i++) {
+                testTrade (exchange, skippedProperties, method, response[i], symbol, now, false);
+            }
+            testSharedMethods.assertTimestampOrder (exchange, method, symbol, response);
         }
-        testSharedMethods.assertTimestampOrder (exchange, method, symbol, response);
     }
+    return true;
 }
 
 export default testWatchMyTrades;

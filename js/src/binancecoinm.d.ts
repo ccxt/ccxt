@@ -1,26 +1,7 @@
-import binance from './binance.js';
+import binance from './abstract/binancecoinm.js';
+import type { Dict, TransferEntry } from './base/types.js';
 export default class binancecoinm extends binance {
-    describe(): any;
-    transferIn(code: string, amount: any, params?: {}): Promise<{
-        info: any;
-        id: string;
-        timestamp: number;
-        datetime: string;
-        currency: string;
-        amount: number;
-        fromAccount: any;
-        toAccount: any;
-        status: string;
-    }>;
-    transferOut(code: string, amount: any, params?: {}): Promise<{
-        info: any;
-        id: string;
-        timestamp: number;
-        datetime: string;
-        currency: string;
-        amount: number;
-        fromAccount: any;
-        toAccount: any;
-        status: string;
-    }>;
+    describe(): Dict;
+    transferIn(code: string, amount: number, params?: Dict): Promise<TransferEntry>;
+    transferOut(code: string, amount: number, params?: Dict): Promise<TransferEntry>;
 }

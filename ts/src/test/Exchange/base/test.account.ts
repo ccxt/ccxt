@@ -1,6 +1,8 @@
+import { Exchange } from "../../../../ccxt.js";
 import testSharedMethods from './test.sharedMethods.js';
+import type { Dict } from '../../../base/types.js';
 
-function testAccount (exchange, skippedProperties, method, entry) {
+function testAccount (exchange: Exchange, skippedProperties: object, method: string, entry: object) {
     const format = {
         'info': {},
         'code': 'BTC', // todo
@@ -10,7 +12,7 @@ function testAccount (exchange, skippedProperties, method, entry) {
     };
     const emptyAllowedFor = [ 'code', 'id' ];
     testSharedMethods.assertStructure (exchange, skippedProperties, method, entry, format, emptyAllowedFor);
-    testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, entry['code']);
+    testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, (entry as Dict)['code']);
 }
 
 export default testAccount;

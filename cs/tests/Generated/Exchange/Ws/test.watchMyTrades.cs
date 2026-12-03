@@ -8,17 +8,18 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchMyTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchMyTrades(Exchange exchange, object skippedProperties, object symbol)
     {
-        object method = "watchMyTrades";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchMyTrades";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        while (now < ends)
         {
-            object response = null;
+            bool success = true;
+            object response = new List<object>() {};
             try
             {
-                response = await exchange.watchMyTrades(symbol);
+                response = detypeForComparison(await exchange.WatchMyTrades(((string)symbol)));
             } catch(Exception e)
             {
                 if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
@@ -26,16 +27,21 @@ public partial class testMainClass : BaseTest
                     throw e;
                 }
                 now = exchange.milliseconds();
-                continue;
+                // continue;
+                success = false;
             }
-            assert(((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an array. "), exchange.json(response)));
-            now = exchange.milliseconds();
-            for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+            if (success)
             {
-                testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
+                now = exchange.milliseconds();
+                for (int i = 0; i < getArrayLength(response); i++)
+                {
+                    testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now, false);
+                }
+                testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }
-            testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
         }
+        return true;
     }
 
 }

@@ -1,2 +1,3 @@
-declare function testFetchBalance(exchange: any, skippedProperties: any): Promise<void>;
+import { Exchange } from "../../../ccxt.js";
+declare function testFetchBalance(exchange: Exchange, skippedProperties: object): Promise<boolean>;
 export default testFetchBalance;

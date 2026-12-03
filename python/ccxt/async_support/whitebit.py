@@ -5,10 +5,11 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.whitebit import ImplicitAPI
+import asyncio
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, MarketType, Market, Order, TransferEntry, OrderBook, OrderSide, OrderType, Str, Bool, Strings, Ticker, Tickers, Trade, Transaction
-from typing import List
+from ccxt.base.types import Account, Balances, BorrowInterest, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
@@ -19,55 +20,72 @@ from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import DDoSProtection
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class whitebit(Exchange, ImplicitAPI):
 
-    def describe(self):
+    def describe(self) -> dict:
         return self.deep_extend(super(whitebit, self).describe(), {
             'id': 'whitebit',
             'name': 'WhiteBit',
             'version': 'v4',
             'countries': ['EE'],
-            'rateLimit': 50,
+            'rateLimit': 20,
             'pro': True,
             'has': {
                 'CORS': None,
                 'spot': True,
                 'margin': True,
-                'swap': False,
+                'swap': True,
                 'future': False,
                 'option': False,
-                'cancelAllOrders': False,
+                'cancelAllOrders': True,
+                'cancelAllOrdersAfter': True,
                 'cancelOrder': True,
                 'cancelOrders': False,
+                'createConvertTrade': True,
+                'createDepositAddress': True,
+                'createMarketBuyOrderWithCost': True,
+                'createMarketOrderWithCost': True,
+                'createMarketSellOrderWithCost': False,
                 'createOrder': True,
+                'createPostOnlyOrder': True,
                 'createStopLimitOrder': True,
                 'createStopMarketOrder': True,
                 'createStopOrder': True,
-                'editOrder': False,
+                'createTriggerOrder': True,
+                'editOrder': True,
+                'fetchAccounts': True,
                 'fetchBalance': True,
+                'fetchBorrowInterest': True,
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchClosedOrders': True,
+                'fetchConvertQuote': True,
+                'fetchConvertTrade': False,
+                'fetchConvertTradeHistory': True,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
                 'fetchDeposit': True,
                 'fetchDepositAddress': True,
+                'fetchDepositAddresses': False,
+                'fetchDepositAddressesByNetwork': False,
                 'fetchDeposits': True,
+                'fetchDepositsWithdrawals': True,
                 'fetchDepositWithdrawFee': 'emulated',
                 'fetchDepositWithdrawFees': True,
-                'fetchFundingHistory': False,
+                'fetchFundingHistory': True,
+                'fetchFundingLimits': True,
                 'fetchFundingRate': True,
-                'fetchFundingRateHistory': False,
+                'fetchFundingRateHistory': True,
                 'fetchFundingRates': True,
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
+                'fetchLedger': False,
                 'fetchMarginMode': False,
                 'fetchMarkets': True,
                 'fetchMarkOHLCV': False,
@@ -75,9 +93,14 @@ class whitebit(Exchange, ImplicitAPI):
                 'fetchOHLCV': True,
                 'fetchOpenInterestHistory': False,
                 'fetchOpenOrders': True,
+                'fetchOrder': True,
                 'fetchOrderBook': True,
+                'fetchOrders': True,
                 'fetchOrderTrades': True,
+                'fetchPosition': True,
+                'fetchPositionHistory': True,
                 'fetchPositionMode': False,
+                'fetchPositions': True,
                 'fetchPremiumIndexOHLCV': False,
                 'fetchStatus': True,
                 'fetchTicker': True,
@@ -86,7 +109,10 @@ class whitebit(Exchange, ImplicitAPI):
                 'fetchTrades': True,
                 'fetchTradingFee': False,
                 'fetchTradingFees': True,
+                'fetchTradingLimits': True,
                 'fetchTransactionFees': True,
+                'fetchTransactions': True,
+                'fetchWithdrawals': True,
                 'repayCrossMargin': False,
                 'repayIsolatedMargin': False,
                 'setLeverage': True,
@@ -132,97 +158,171 @@ class whitebit(Exchange, ImplicitAPI):
             },
             'api': {
                 'web': {
-                    'get': [
-                        'v1/healthcheck',
-                    ],
+                    'get': {
+                        'v1/healthcheck': {'cost': 1},
+                    },
                 },
                 'v1': {
                     'public': {
-                        'get': [
-                            'markets',
-                            'tickers',
-                            'ticker',
-                            'symbols',
-                            'depth/result',
-                            'history',
-                            'kline',
-                        ],
+                        'get': {
+                            'markets': {'cost': 1},
+                            'tickers': {'cost': 1},
+                            'ticker': {'cost': 1},
+                            'symbols': {'cost': 1},
+                            'depth/result': {'cost': 1},
+                            'history': {'cost': 1},
+                            'kline': {'cost': 1},
+                        },
                     },
                     'private': {
-                        'post': [
-                            'account/balance',
-                            'order/new',
-                            'order/cancel',
-                            'orders',
-                            'account/order_history',
-                            'account/executed_history',
-                            'account/executed_history/all',
-                            'account/order',
-                        ],
+                        'post': {
+                            'account/balance': {'cost': 1},
+                            'order/new': {'cost': 1},
+                            'order/cancel': {'cost': 1},
+                            'orders': {'cost': 1},
+                            'account/order_history': {'cost': 1},
+                            'account/executed_history': {'cost': 1},
+                            'account/executed_history/all': {'cost': 1},
+                            'account/order': {'cost': 1},
+                        },
                     },
                 },
                 'v2': {
                     'public': {
-                        'get': [
-                            'markets',
-                            'ticker',
-                            'assets',
-                            'fee',
-                            'depth/{market}',
-                            'trades/{market}',
-                        ],
+                        'get': {
+                            'markets': {'cost': 1},
+                            'ticker': {'cost': 1},
+                            'assets': {'cost': 1},
+                            'fee': {'cost': 1},
+                            'depth/{market}': {'cost': 1},
+                            'trades/{market}': {'cost': 1},
+                        },
                     },
                 },
                 'v4': {
                     'public': {
-                        'get': [
-                            'assets',
-                            'collateral/markets',
-                            'fee',
-                            'orderbook/{market}',
-                            'ticker',
-                            'trades/{market}',
-                            'time',
-                            'ping',
-                            'markets',
-                            'futures',
-                        ],
+                        'get': {
+                            'assets': {'cost': 1},
+                            'collateral/markets': {'cost': 1},
+                            'fee': {'cost': 1},
+                            'funding-history/{market}': {'cost': 1},
+                            'orderbook/depth/{market}': {'cost': 1},
+                            'orderbook/{market}': {'cost': 1},
+                            'ticker': {'cost': 1},
+                            'trades/{market}': {'cost': 1},
+                            'time': {'cost': 1},
+                            'ping': {'cost': 1},
+                            'markets': {'cost': 1},
+                            'futures': {'cost': 1},
+                            'platform/status': {'cost': 1},
+                            'mining-pool': {'cost': 1},
+                        },
                     },
                     'private': {
-                        'post': [
-                            'collateral-account/balance',
-                            'collateral-account/positions/history',
-                            'collateral-account/leverage',
-                            'collateral-account/positions/open',
-                            'collateral-account/summary',
-                            'main-account/address',
-                            'main-account/balance',
-                            'main-account/create-new-address',
-                            'main-account/codes',
-                            'main-account/codes/apply',
-                            'main-account/codes/my',
-                            'main-account/codes/history',
-                            'main-account/fiat-deposit-url',
-                            'main-account/history',
-                            'main-account/withdraw',
-                            'main-account/withdraw-pay',
-                            'main-account/transfer',
-                            'trade-account/balance',
-                            'trade-account/executed-history',
-                            'trade-account/order',
-                            'trade-account/order/history',
-                            'order/collateral/limit',
-                            'order/collateral/market',
-                            'order/collateral/trigger_market',
-                            'order/new',
-                            'order/market',
-                            'order/stock_market',
-                            'order/stop_limit',
-                            'order/stop_market',
-                            'order/cancel',
-                            'orders',
-                            'profile/websocket_token',
-                        ],
+                        'post': {
+                            'collateral-account/balance': {'cost': 1},
+                            'collateral-account/balance-summary': {'cost': 1},
+                            'collateral-account/positions/history': {'cost': 1},
+                            'collateral-account/leverage': {'cost': 1},
+                            'collateral-account/positions/open': {'cost': 1},
+                            'collateral-account/positions/closed-pnl': {'cost': 1},
+                            'collateral-account/summary': {'cost': 1},
+                            'collateral-account/funding-history': {'cost': 1},
+                            'main-account/address': {'cost': 1},
+                            'main-account/balance': {'cost': 1},
+                            'main-account/create-new-address': {'cost': 1},
+                            'main-account/codes': {'cost': 1},
+                            'main-account/codes/apply': {'cost': 1},
+                            'main-account/codes/my': {'cost': 1},
+                            'main-account/codes/history': {'cost': 1},
+                            'main-account/fiat-deposit-url': {'cost': 1},
+                            'main-account/history': {'cost': 1},
+                            'main-account/withdraw': {'cost': 1},
+                            'main-account/withdraw-pay': {'cost': 1},
+                            'main-account/express-withdraw/token': {'cost': 1},
+                            'main-account/transfer': {'cost': 1},
+                            'main-account/smart/plans': {'cost': 1},
+                            'main-account/smart/investment': {'cost': 1},
+                            'main-account/smart/investment/close': {'cost': 1},
+                            'main-account/smart/investments': {'cost': 1},
+                            'main-account/fee': {'cost': 1},
+                            'main-account/smart/interest-payment-history': {'cost': 1},
+                            'main-account/smart-flex/plans': {'cost': 1},
+                            'main-account/smart-flex/investments': {'cost': 1},
+                            'main-account/smart-flex/investments/history': {'cost': 1},
+                            'main-account/smart-flex/investments/payment-history': {'cost': 1},
+                            'main-account/smart-flex/investments/invest': {'cost': 1},
+                            'main-account/smart-flex/investments/withdraw': {'cost': 1},
+                            'main-account/smart-flex/investments/close': {'cost': 1},
+                            'main-account/smart-flex/investments/auto-invest': {'cost': 1},
+                            'trade-account/balance': {'cost': 1},
+                            # answers with a list when a market is set and a dict of lists otherwise — no shape assertion
+                            'trade-account/executed-history': {'cost': 1},
+                            'trade-account/order/history': {'cost': 1},
+                            'trade-account/order/history/query': {'cost': 1},
+                            'trade-account/order': {'cost': 1},
+                            'order/collateral/limit': {'cost': 1},
+                            'order/collateral/market': {'cost': 1},
+                            'order/collateral/stop-limit': {'cost': 1},
+                            'order/collateral/trigger-market': {'cost': 1},
+                            'order/collateral/bulk': {'cost': 1},
+                            'order/new': {'cost': 1},
+                            'order/market': {'cost': 1},
+                            'order/stock_market': {'cost': 1},
+                            'order/stop_limit': {'cost': 1},
+                            'order/stop_market': {'cost': 1},
+                            'order/cancel': {'cost': 1},
+                            'order/cancel/all': {'cost': 1},
+                            'order/cancel/bulk': {'cost': 1},
+                            'order/kill-switch': {'cost': 1},
+                            'order/kill-switch/status': {'cost': 1},
+                            'order/bulk': {'cost': 1},
+                            'order/modify': {'cost': 1},
+                            'order/conditional-cancel': {'cost': 1},
+                            'orders': {'cost': 1},
+                            'oco-orders': {'cost': 1},
+                            'order/collateral/oco': {'cost': 1},
+                            'order/oco-cancel': {'cost': 1},
+                            'order/oto-cancel': {'cost': 1},
+                            'profile/websocket_token': {'cost': 1},
+                            'convert/estimate': {'cost': 1},
+                            'convert/confirm': {'cost': 1},
+                            'convert/history': {'cost': 1},
+                            'sub-account/create': {'cost': 1},
+                            'sub-account/delete': {'cost': 1},
+                            'sub-account/edit': {'cost': 1},
+                            'sub-account/list': {'cost': 1},
+                            'sub-account/transfer': {'cost': 1},
+                            'sub-account/block': {'cost': 1},
+                            'sub-account/unblock': {'cost': 1},
+                            'sub-account/balances': {'cost': 1},
+                            'sub-account/transfer/history': {'cost': 1},
+                            'sub-account/api-key/create': {'cost': 1},
+                            'sub-account/api-key/edit': {'cost': 1},
+                            'sub-account/api-key/delete': {'cost': 1},
+                            'sub-account/api-key/list': {'cost': 1},
+                            'sub-account/api-key/reset': {'cost': 1},
+                            'sub-account/api-key/ip-address/list': {'cost': 1},
+                            'sub-account/api-key/ip-address/create': {'cost': 1},
+                            'sub-account/api-key/ip-address/delete': {'cost': 1},
+                            'mining/rewards': {'cost': 1},
+                            'mining/hashrate': {'cost': 1},
+                            'mining/payout-destination': {'cost': 1},
+                            'mining/payout-destination/edit': {'cost': 1},
+                            'mining/miners/info': {'cost': 1},
+                            'mining/workers/names': {'cost': 1},
+                            'mining/workers/hashrate': {'cost': 1},
+                            'mining/watcher-links/create': {'cost': 1},
+                            'mining/watcher-links/list': {'cost': 1},
+                            'mining/accounts/create': {'cost': 1},
+                            'mining/accounts': {'cost': 1},
+                            'market/fee': {'cost': 1},
+                            'market/fee/single': {'cost': 1},
+                            'conditional-orders': {'cost': 1},
+                            'travel-rule/vasps': {'cost': 1},
+                            'travel-rule/deposit/verification': {'cost': 1},
+                            'jwt': {'cost': 1},
+                        },
                     },
                 },
             },
@@ -235,7 +335,10 @@ class whitebit(Exchange, ImplicitAPI):
                 },
             },
             'options': {
+                'timeDifference': 0,  # the difference between system clock and exchange clock
+                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
                 'fiatCurrencies': ['EUR', 'USD', 'RUB', 'UAH'],
+                'nonceWindow': False,  # controls nonce validation behavior in API requests. Set to true for time-based validation. Useful for high-frequency trading systems with concurrent requests. For more details, see https://docs.whitebit.com/private/http-auth/
                 'fetchBalance': {
                     'account': 'spot',
                 },
@@ -246,11 +349,103 @@ class whitebit(Exchange, ImplicitAPI):
                     'margin': 'collateral',
                     'trade': 'spot',
                 },
-                'networksById': {
-                    'BEP20': 'BSC',
-                },
+                'networksById': {},
                 'defaultType': 'spot',
                 'brokerId': 'ccxt',
+            },
+            'features': {
+                'default': {
+                    'sandbox': False,
+                    'createOrder': {
+                        'marginMode': True,
+                        'triggerPrice': True,
+                        'triggerDirection': False,
+                        'triggerPriceType': None,
+                        'stopLossPrice': False,  # todo
+                        'takeProfitPrice': False,  # todo
+                        'attachedStopLossTakeProfit': None,
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': False,
+                            'PO': True,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'leverage': False,
+                        'marketBuyByCost': True,
+                        'marketBuyRequiresPrice': False,
+                        'selfTradePrevention': False,
+                        'iceberg': False,
+                    },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'checkActive': True,
+                        'checkExecuted': True,
+                        'symbolRequired': False,
+                        'marginMode': False,
+                        'trigger': False,
+                        'trailing': False,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1440,
+                    },
+                    'fetchWithdrawals': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': False,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'default',
+                    },
+                    'inverse': {
+                        'extends': 'default',
+                    },
+                },
+                'future': {
+                    'linear': None,
+                    'inverse': None,
+                },
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
@@ -264,48 +459,61 @@ class whitebit(Exchange, ImplicitAPI):
                     'The order id field is required.': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"orderId":["The order id field is required."]}}
                     'Not enough balance': InsufficientFunds,  # {"code":0,"message":"Validation failed","errors":{"amount":["Not enough balance"]}}
                     'This action is unauthorized.': PermissionDenied,  # {"code":0,"message":"This action is unauthorized."}
-                    'This API Key is not authorized to perform self action.': PermissionDenied,  # {"code":4,"message":"This API Key is not authorized to perform self action."}
+                    'This API Key is not authorized to perform self action.': PermissionDenied,  # {"code":4,"message":"This API Key is not authorized to perform this action."}
                     'Unexecuted order was not found.': OrderNotFound,  # {"code":2,"message":"Inner validation failed","errors":{"order_id":["Unexecuted order was not found."]}}
                     'The selected from is invalid.': BadRequest,  # {"code":0,"message":"Validation failed","errors":{"from":["The selected from is invalid."]}}
                     '503': ExchangeNotAvailable,  # {"response":null,"status":503,"errors":{"message":[""]},"notification":null,"warning":null,"_token":null},
                     '422': OrderNotFound,  # {"response":null,"status":422,"errors":{"orderId":["Finished order id 1295772653 not found on your account"]},"notification":null,"warning":"Finished order id 1295772653 not found on your account","_token":null}
                 },
                 'broad': {
+                    'limit must be less than or equal to': BadRequest,
+                    'The Price should be less than or equal to': InvalidOrder,  # {"code":250,"errors":{"price":["The Price should be less than or equal to 1.277"]},"message":"Validation failed"}
+                    'The Price should be greater than or equal to': InvalidOrder,  # {"code":250,"errors":{"price":["The Price should be greater than or equal to 0.0029"]},"message":"Validation failed"}
+                    'Price must be a multiple of': InvalidOrder,  # {"code":1,"errors":{"price":["Price must be a multiple of 0.00001."]},"message":"Validation failed"}
                     'This action is unauthorized': PermissionDenied,  # {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
                     'Given amount is less than min amount': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
+                    'Min amount step': InvalidOrder,  # {"code":32,"errors":{"amount":["Min amount step = 0.01"]},"message":"Validation failed"}
                     'Total is less than': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
                     'fee must be no less than': InvalidOrder,  # {"code":0,"message":"Validation failed","errors":{"amount":["Total amount + fee must be no less than 5.05505"]}}
                     'Enable your key in API settings': PermissionDenied,  # {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
-                    'You don\'t have such amount for transfer': InsufficientFunds,  # {"code":3,"message":"Inner validation failed","errors":{"amount":["You don't have such amount for transfer(available 0.44523433, in amount: 2)"]}}
+                    'You don\'t have such amount for transfer': InsufficientFunds,  # {"code":3,"message":"Inner validation failed","errors":{"amount":["You don't have such amount for transfer (available 0.44523433, in amount: 2)"]}}
                 },
             },
         })
 
-    async def fetch_markets(self, params={}):
+    async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for whitebit
-        :see: https://docs.whitebit.com/public/http-v4/#market-info
+
+        https://docs.whitebit.com/public/http-v4/#market-info
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
+            await self.load_time_difference()
         markets = await self.v4PublicGetMarkets()
         #
         #    [
         #        {
-        #          "name": "SON_USD",         # Market pair name
-        #          "stock": "SON",            # Ticker of stock currency
-        #          "money": "USD",            # Ticker of money currency
-        #          "stockPrec": "3",          # Stock currency precision
-        #          "moneyPrec": "2",          # Precision of money currency
-        #          "feePrec": "4",            # Fee precision
-        #          "makerFee": "0.1",         # Default maker fee ratio
-        #          "takerFee": "0.1",         # Default taker fee ratio
-        #          "minAmount": "0.001",      # Minimal amount of stock to trade
-        #          "minTotal": "0.001",       # Minimal amount of money to trade
-        #          "tradesEnabled": True,     # Is trading enabled
-        #          "isCollateral": True,      # Is margin trading enabled
-        #          "type": "spot",            # Market type. Possible values: "spot", "futures"
-        #          "maxTotal": "1000000000"   # Maximum total(amount * price) of money to trade
+        #          "name": "SON_USD",         // Market pair name
+        #          "stock": "SON",            // Ticker of stock currency
+        #          "money": "USD",            // Ticker of money currency
+        #          "stockPrec": "3",          // Stock currency precision
+        #          "moneyPrec": "2",          // Precision of money currency
+        #          "feePrec": "4",            // Fee precision
+        #          "makerFee": "0.1",         // Default maker fee ratio
+        #          "takerFee": "0.1",         // Default taker fee ratio
+        #          "minAmount": "0.001",      // Minimal amount of stock to trade
+        #          "minTotal": "0.001",       // Minimal amount of money to trade
+        #          "maxTotal": "1000000000",  // Maximum total(amount * price) of money to trade
+        #          "tradesEnabled": true,     // Is trading enabled
+        #          "isCollateral": true,      // Is margin trading enabled
+        #          "type": "spot",            // Market type. Possible values: "spot", "futures"
+        #          "isTradFiFutures": false,  // Indicates whether the market is a traditional-finance (TradFi) futures market
+        #          "delistedAt": 1786752000,  // Announced delisting date as a Unix timestamp in seconds
+        #          "tickSize": "0.01",        // Minimal price step a limit order price must be a multiple of
+        #          "stepSize": "0.001"        // Minimal quantity step an order amount must be a multiple of
         #        },
         #        {
         #          ...
@@ -314,31 +522,32 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_markets(markets)
 
-    def parse_market(self, market) -> Market:
+    def parse_market(self, market: dict) -> Market:
         id = self.safe_string(market, 'name')
         baseId = self.safe_string(market, 'stock')
         quoteId = self.safe_string(market, 'money')
-        quoteId = 'USDT' if (quoteId == 'PERP') else quoteId
+        if quoteId == 'PERP':
+            quoteId = 'USDT'
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
-        active = self.safe_value(market, 'tradesEnabled')
-        isCollateral = self.safe_value(market, 'isCollateral')
+        if (base is None) or (quote is None):
+            return None
+        active = self.safe_bool(market, 'tradesEnabled')
+        isCollateral = self.safe_bool(market, 'isCollateral', False)
         typeId = self.safe_string(market, 'type')
-        type: MarketType
-        settle: Str = None
-        settleId: Str = None
+        type = None
+        settle = None
+        settleId = None
         symbol = base + '/' + quote
-        swap = typeId == 'futures'
+        swap = (typeId == 'futures') or (typeId == 'tradfiFutures')
         margin = isCollateral and not swap
         contract = False
-        amountPrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'stockPrec')))
-        contractSize = amountPrecision
-        linear: Bool = None
-        inverse: Bool = None
+        linear = None
+        inverse = None
         if swap:
             settleId = quoteId
             settle = self.safe_currency_code(settleId)
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + quote
             type = 'swap'
             contract = True
             linear = True
@@ -349,7 +558,8 @@ class whitebit(Exchange, ImplicitAPI):
         taker = Precise.string_div(takerFeeRate, '100')
         makerFeeRate = self.safe_string(market, 'makerFee')
         maker = Precise.string_div(makerFeeRate, '100')
-        return {
+        isSpot = not swap
+        return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
             'base': base,
@@ -359,7 +569,7 @@ class whitebit(Exchange, ImplicitAPI):
             'quoteId': quoteId,
             'settleId': settleId,
             'type': type,
-            'spot': not swap,
+            'spot': isSpot,
             'margin': margin,
             'swap': swap,
             'future': False,
@@ -370,14 +580,14 @@ class whitebit(Exchange, ImplicitAPI):
             'inverse': inverse,
             'taker': self.parse_number(taker),
             'maker': self.parse_number(maker),
-            'contractSize': contractSize,
+            'contractSize': None if isSpot else self.parse_number('1'),  # perpetual amounts are denominated in base currency units
             'expiry': None,
             'expiryDatetime': None,
             'strike': None,
             'optionType': None,
             'precision': {
-                'amount': amountPrecision,
-                'price': self.parse_number(self.parse_precision(self.safe_string(market, 'moneyPrec'))),
+                'amount': self.safe_number(market, 'stepSize'),
+                'price': self.safe_number(market, 'tickSize'),
             },
             'limits': {
                 'leverage': {
@@ -399,74 +609,165 @@ class whitebit(Exchange, ImplicitAPI):
             },
             'created': None,
             'info': market,
-        }
+        })
 
-    async def fetch_currencies(self, params={}):
+    async def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
         fetches all available currencies on an exchange
-        :see: https://docs.whitebit.com/public/http-v4/#asset-status-list
+
+        https://docs.whitebit.com/public/http-v4/#asset-status-list
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an associative dictionary of currencies
         """
         response = await self.v4PublicGetAssets(params)
         #
-        #      "BTC": {
-        #          "name": "Bitcoin",
-        #          "unified_cryptoasset_id": 1,
-        #          "can_withdraw": True,
-        #          "can_deposit": True,
-        #          "min_withdraw": "0.001",
-        #          "max_withdraw": "2",
-        #          "maker_fee": "0.1",
-        #          "taker_fee": "0.1",
-        #          "min_deposit": "0.0001",
-        #           "max_deposit": "0",
-        #       },
+        # {
+        #   BTC: {
+        #     name: "Bitcoin",
+        #     unified_cryptoasset_id: "1",
+        #     can_withdraw: true,
+        #     can_deposit: true,
+        #     min_withdraw: "0.0003",
+        #     max_withdraw: "0",
+        #     maker_fee: "0.1",
+        #     taker_fee: "0.1",
+        #     min_deposit: "0.0001",
+        #     max_deposit: "0",
+        #     networks: {
+        #         deposits: [ "BTC", ],
+        #         withdraws: [ "BTC", ],
+        #         default: "BTC",
+        #     },
+        #     confirmations: {
+        #         BTC: "2",
+        #     },
+        #     limits: {
+        #         deposit: {
+        #            BTC: { min: "0.0001", },
+        #         },
+        #         withdraw: {
+        #            BTC: { min: "0.0003", },
+        #         },
+        #     },
+        #     currency_precision: "8",
+        #     is_memo: false,
+        #   },
+        #   USD: {
+        #         name: "United States Dollar",
+        #         unified_cryptoasset_id: "6955",
+        #         can_withdraw: true,
+        #         can_deposit: true,
+        #         min_withdraw: "10",
+        #         max_withdraw: "10000",
+        #         maker_fee: "0.1",
+        #         taker_fee: "0.1",
+        #         min_deposit: "10",
+        #         max_deposit: "10000",
+        #         networks: {
+        #           deposits: [ "USD", ],
+        #           withdraws: [ "USD", ],
+        #           default: "USD",
+        #         },
+        #         providers: {
+        #           deposits: [ "ADVCASH", ],
+        #           withdraws: [ "ADVCASH", ],
+        #         },
+        #         limits: {
+        #           deposit: {
+        #             USD: {  max: "10000", min: "10", },
+        #           },
+        #           withdraw: {
+        #             USD: { max: "10000",  min: "10", },
+        #           },
+        #         },
+        #         currency_precision: "2",
+        #         is_memo: false,
+        #   }
+        # }
         #
-        ids = list(response.keys())
-        result = {}
-        for i in range(0, len(ids)):
-            id = ids[i]
-            currency = response[id]
-            # breaks down in Python due to utf8 encoding issues on the exchange side
-            # name = self.safe_string(currency, 'name')
-            canDeposit = self.safe_bool(currency, 'can_deposit', True)
-            canWithdraw = self.safe_bool(currency, 'can_withdraw', True)
-            active = canDeposit and canWithdraw
-            code = self.safe_currency_code(id)
-            result[code] = {
-                'id': id,
-                'code': code,
-                'info': currency,  # the original payload
-                'name': None,  # see the comment above
-                'active': active,
-                'deposit': canDeposit,
-                'withdraw': canWithdraw,
-                'fee': None,
-                'precision': None,
-                'limits': {
-                    'amount': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'withdraw': {
-                        'min': self.safe_number(currency, 'min_withdraw'),
-                        'max': self.safe_number(currency, 'max_withdraw'),
-                    },
-                },
-            }
-        return result
+        enhancedArray = self.add_key_in_array_items(response, '_coin_id')
+        return self.parse_currencies(enhancedArray)
 
-    async def fetch_transaction_fees(self, codes: List[str] = None, params={}):
+    def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
+        # const name = this.safeString (currency, 'name'); // breaks down in Python due to utf8 encoding issues on the exchange side
+        id = self.safe_string(rawCurrency, '_coin_id')
+        code = self.safe_currency_code(id)
+        hasProvider = ('providers' in rawCurrency)
+        networks = {}
+        rawNetworks = self.safe_dict(rawCurrency, 'networks', {})
+        depositsNetworks = self.safe_list(rawNetworks, 'deposits', [])
+        withdrawsNetworks = self.safe_list(rawNetworks, 'withdraws', [])
+        networkLimits = self.safe_dict(rawCurrency, 'limits', {})
+        depositLimits = self.safe_dict(networkLimits, 'deposit', {})
+        withdrawLimits = self.safe_dict(networkLimits, 'withdraw', {})
+        allNetworks = self.array_concat(depositsNetworks, withdrawsNetworks)
+        for j in range(0, len(allNetworks)):
+            networkId = self.safe_string(allNetworks, j, '')
+            networkCode = self.network_id_to_code(networkId, code)
+            networkDepositLimits = self.safe_dict(depositLimits, networkId, {})
+            networkWithdrawLimits = self.safe_dict(withdrawLimits, networkId, {})
+            if networkCode is not None:
+                networks[networkCode] = {
+                    'id': networkId,
+                    'network': networkCode,
+                    'active': None,
+                    'deposit': self.in_array(networkId, depositsNetworks),
+                    'withdraw': self.in_array(networkId, withdrawsNetworks),
+                    'fee': None,
+                    'precision': None,
+                    'limits': {
+                        'deposit': {
+                            'min': self.safe_number(networkDepositLimits, 'min'),
+                            'max': self.safe_number(networkDepositLimits, 'max'),
+                        },
+                        'withdraw': {
+                            'min': self.safe_number(networkWithdrawLimits, 'min'),
+                            'max': self.safe_number(networkWithdrawLimits, 'max'),
+                        },
+                    },
+                }
+        return self.safe_currency_structure({
+            'id': id,
+            'code': code,
+            'info': rawCurrency,  # the original payload
+            'name': None,  # see the comment above
+            'active': None,
+            'deposit': self.safe_bool(rawCurrency, 'can_deposit'),
+            'withdraw': self.safe_bool(rawCurrency, 'can_withdraw'),
+            'fee': None,
+            'networks': networks,
+            'type': 'fiat' if hasProvider else 'crypto',
+            'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'currency_precision'))),
+            'limits': {
+                'amount': {
+                    'min': None,
+                    'max': None,
+                },
+                'withdraw': {
+                    'min': self.safe_number(rawCurrency, 'min_withdraw'),
+                    'max': self.safe_number(rawCurrency, 'max_withdraw'),
+                },
+                'deposit': {
+                    'min': self.safe_number(rawCurrency, 'min_deposit'),
+                    'max': self.safe_number(rawCurrency, 'max_deposit'),
+                },
+            },
+        })
+
+    async def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
         """
-         * @deprecated
+ @deprecated
         please use fetchDepositWithdrawFees instead
-        :see: https://docs.whitebit.com/public/http-v4/#fee
+
+        https://docs.whitebit.com/public/http-v4/#fee
+
         :param str[]|None codes: not used by fetchTransactionFees()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         response = await self.v4PublicGetFee(params)
         #
         #      {
@@ -498,33 +799,38 @@ class whitebit(Exchange, ImplicitAPI):
         depositFees = {}
         for i in range(0, len(currenciesIds)):
             currency = currenciesIds[i]
-            data = response[currency]
+            data = self.safe_dict(response, currency, {})
             code = self.safe_currency_code(currency)
-            withdraw = self.safe_value(data, 'withdraw', {})
-            withdrawFees[code] = self.safe_string(withdraw, 'fixed')
-            deposit = self.safe_value(data, 'deposit', {})
-            depositFees[code] = self.safe_string(deposit, 'fixed')
+            withdraw = self.safe_dict(data, 'withdraw', {})
+            if code is not None:
+                withdrawFees[code] = self.safe_string(withdraw, 'fixed')
+            deposit = self.safe_dict(data, 'deposit', {})
+            if code is not None:
+                depositFees[code] = self.safe_string(deposit, 'fixed')
         return {
             'withdraw': withdrawFees,
             'deposit': depositFees,
             'info': response,
         }
 
-    async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params={}):
+    async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
         """
         fetch deposit and withdraw fees
-        :see: https://docs.whitebit.com/public/http-v4/#fee
+
+        https://docs.whitebit.com/public/http-v4/#fee
+
         :param str[]|None codes: not used by fetchDepositWithdrawFees()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         response = await self.v4PublicGetFee(params)
         #
         #    {
         #        "1INCH": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "1INCH",
         #            "name": "1inch",
         #            "providers": [],
@@ -541,35 +847,35 @@ class whitebit(Exchange, ImplicitAPI):
         #                "flex": null
         #            }
         #        },
-        #        "WBT(ERC20)": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #        "WBT (ERC20)": {
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "WBT",
         #            "name": "WhiteBIT Token",
         #            "providers": [],
-        #            "withdraw": {max_amount: "0", min_amount: '0.7', fixed: "0.253", flex: null},
-        #            "deposit": {max_amount: "0", min_amount: "0.35", fixed: null, flex: null}
+        #            "withdraw": { max_amount: "0", min_amount: '0.7', fixed: "0.253", flex: null },
+        #            "deposit": { max_amount: "0", min_amount: "0.35", fixed: null, flex: null }
         #        },
-        #        "WBT(TRC20)": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #        "WBT (TRC20)": {
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "WBT",
         #            "name": "WhiteBIT Token",
         #            "providers": [],
-        #            "withdraw": {max_amount: "0", min_amount: "1.5", fixed: "0.075", flex: null},
-        #            "deposit": {max_amount: "0", min_amount: "0.75", fixed: null, flex: null}
+        #            "withdraw": { max_amount: "0", min_amount: "1.5", fixed: "0.075", flex: null },
+        #            "deposit": { max_amount: "0", min_amount: "0.75", fixed: null, flex: null }
         #        },
         #        ...
         #    }
         #
         return self.parse_deposit_withdraw_fees(response, codes)
 
-    def parse_deposit_withdraw_fees(self, response, codes=None, currencyIdKey=None):
+    def parse_deposit_withdraw_fees(self, response: object, codes: Strings = None, currencyIdKey: Str = None) -> object:
         #
         #    {
         #        "1INCH": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "1INCH",
         #            "name": "1inch",
         #            "providers": [],
@@ -586,44 +892,44 @@ class whitebit(Exchange, ImplicitAPI):
         #                "flex": null
         #            }
         #        },
-        #        "WBT(ERC20)": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #        "WBT (ERC20)": {
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "WBT",
         #            "name": "WhiteBIT Token",
         #            "providers": [],
-        #            "withdraw": {max_amount: "0", min_amount: "0.7", fixed: "0.253", flex: null},
-        #            "deposit": {max_amount: "0", min_amount: "0.35", fixed: null, flex: null}
+        #            "withdraw": { max_amount: "0", min_amount: "0.7", fixed: "0.253", flex: null },
+        #            "deposit": { max_amount: "0", min_amount: "0.35", fixed: null, flex: null }
         #        },
-        #        "WBT(TRC20)": {
-        #            "is_depositable": True,
-        #            "is_withdrawal": True,
+        #        "WBT (TRC20)": {
+        #            "is_depositable": true,
+        #            "is_withdrawal": true,
         #            "ticker": "WBT",
         #            "name": "WhiteBIT Token",
         #            "providers": [],
-        #            "withdraw": {max_amount: "0", min_amount: "1.5", fixed: "0.075", flex: null},
-        #            "deposit": {max_amount: "0", min_amount: "0.75", fixed: null, flex: null}
+        #            "withdraw": { max_amount: "0", min_amount: "1.5", fixed: "0.075", flex: null },
+        #            "deposit": { max_amount: "0", min_amount: "0.75", fixed: null, flex: null }
         #        },
         #        ...
         #    }
         #
         depositWithdrawFees = {}
-        codes = self.market_codes(codes)
+        codesValue = self.market_codes(codes)
         currencyIds = list(response.keys())
         for i in range(0, len(currencyIds)):
             entry = currencyIds[i]
             splitEntry = entry.split(' ')
             currencyId = splitEntry[0]
-            feeInfo = response[entry]
+            feeInfo = self.safe_dict(response, entry)
             code = self.safe_currency_code(currencyId)
-            if (codes is None) or (self.in_array(code, codes)):
-                depositWithdrawFee = self.safe_value(depositWithdrawFees, code)
+            if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
+                depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
                 if depositWithdrawFee is None:
                     depositWithdrawFees[code] = self.deposit_withdraw_fee({})
                 depositWithdrawFees[code]['info'][entry] = feeInfo
                 networkId = self.safe_string(splitEntry, 1)
-                withdraw = self.safe_value(feeInfo, 'withdraw')
-                deposit = self.safe_value(feeInfo, 'deposit')
+                withdraw = self.safe_dict(feeInfo, 'withdraw')
+                deposit = self.safe_dict(feeInfo, 'deposit')
                 withdrawFee = self.safe_number(withdraw, 'fixed')
                 depositFee = self.safe_number(deposit, 'fixed')
                 withdrawResult = {
@@ -635,13 +941,13 @@ class whitebit(Exchange, ImplicitAPI):
                     'percentage': False if (depositFee is not None) else None,
                 }
                 if networkId is not None:
-                    networkLength = len(networkId)
-                    networkId = networkId[1:networkLength - 1]
-                    networkCode = self.network_id_to_code(networkId)
-                    depositWithdrawFees[code]['networks'][networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
-                    }
+                    networkLength = len(networkId) - 0
+                    networkCode = self.network_id_to_code(networkId[1:networkLength - 1], code)
+                    if networkCode is not None:
+                        depositWithdrawFees[code]['networks'][networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        }
                 else:
                     depositWithdrawFees[code]['withdraw'] = withdrawResult
                     depositWithdrawFees[code]['deposit'] = depositResult
@@ -652,22 +958,25 @@ class whitebit(Exchange, ImplicitAPI):
             depositWithdrawFees[code] = self.assign_default_deposit_withdraw_fees(depositWithdrawFees[code], currency)
         return depositWithdrawFees
 
-    async def fetch_trading_fees(self, params={}):
+    async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
-        :see: https://docs.whitebit.com/public/http-v4/#asset-status-list
+
+        https://docs.whitebit.com/public/http-v4/#asset-status-list
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>` indexed by market symbols
+        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         response = await self.v4PublicGetAssets(params)
         #
         #      {
         #          "1INCH": {
         #              "name": "1inch",
         #              "unified_cryptoasset_id": "8104",
-        #              "can_withdraw": True,
-        #              "can_deposit": True,
+        #              "can_withdraw": true,
+        #              "can_deposit": true,
         #              "min_withdraw": "33",
         #              "max_withdraw": "0",
         #              "maker_fee": "0.1",
@@ -679,10 +988,11 @@ class whitebit(Exchange, ImplicitAPI):
         #      }
         #
         result = {}
-        for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+        symbols = self.symbols
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             market = self.market(symbol)
-            fee = self.safe_value(response, market['baseId'], {})
+            fee = self.safe_dict(response, market['baseId'], {})
             makerFee = self.safe_string(fee, 'maker_fee')
             takerFee = self.safe_string(fee, 'taker_fee')
             makerFee = Precise.string_div(makerFee, '100')
@@ -697,15 +1007,269 @@ class whitebit(Exchange, ImplicitAPI):
             }
         return result
 
-    async def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def fetch_trading_limits(self, symbols: Strings = None, params: dict = {}) -> dict:
+        """
+        fetch the trading limits for a market
+
+        https://docs.whitebit.com/public/http-v4/#market-info
+
+        :param str[]|None symbols: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `trading limits structure <https://docs.ccxt.com/?id=trading-limits-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        #
+        # Trading limits are derived from market information already loaded by loadMarkets()
+        # Market structure includes:
+        #     {
+        #         "id": "BTC_USDT",                    // Market ID
+        #         "symbol": "BTC/USDT",                // Unified symbol
+        #         "base": "BTC",                       // Base currency
+        #         "quote": "USDT",                     // Quote currency
+        #         "active": true,                      // Market active status
+        #         "type": "spot",                      // Market type
+        #         "spot": true,                        // Spot trading enabled
+        #         "margin": false,                     // Margin trading enabled
+        #         "future": false,                     // Futures trading enabled
+        #         "option": false,                     // Options trading enabled
+        #         "contract": false,                   // Contract trading enabled
+        #         "settle": undefined,                 // Settlement currency
+        #         "settleId": undefined,               // Settlement currency ID
+        #         "contractSize": undefined,           // Contract size
+        #         "linear": undefined,                 // Linear contract
+        #         "inverse": undefined,                // Inverse contract
+        #         "limits": {                          // Trading limits
+        #             "amount": {                      // Amount limits
+        #                 "min": 0.00001,              // Minimum amount
+        #                 "max": 1000000               // Maximum amount
+        #             },
+        #             "price": {                       // Price limits
+        #                 "min": 0.01,                 // Minimum price
+        #                 "max": 1000000               // Maximum price
+        #             },
+        #             "cost": {                        // Cost limits
+        #                 "min": 5.0,                  // Minimum cost
+        #                 "max": 10000000              // Maximum cost
+        #             }
+        #         },
+        #         "precision": {                       // Precision settings
+        #             "amount": 5,                     // Amount precision
+        #             "price": 2                       // Price precision
+        #         },
+        #         "taker": 0.001,                      // Taker fee
+        #         "maker": 0.001,                      // Maker fee
+        #         "percentage": true,                  // Fee percentage
+        #         "tierBased": false                   // Tier-based fees
+        #     }
+        #
+        result = {}
+        # Process all markets from the loaded markets cache
+        if self.markets is None:
+            raise ExchangeError(self.id + ' markets not loaded')
+        marketIds = list(self.markets.keys())
+        for i in range(0, len(marketIds)):
+            marketId = marketIds[i]
+            market = self.safe_dict(self.markets, marketId)
+            marketSymbol = self.safe_string(market, 'symbol')
+            if (market is None) or (market is None) or (marketSymbol is None) or (marketSymbol == ''):
+                continue  # Skip invalid markets silently
+            symbol = marketSymbol
+            # Filter by symbols if specified
+            if symbols is not None:
+                if not self.in_array(symbol, symbols):
+                    continue  # Skip symbols not in requested list
+            # Extract trading limits
+            limits = self.safe_dict(market, 'limits')
+            amountLimits = self.safe_dict(limits, 'amount')
+            priceLimits = self.safe_dict(limits, 'price')
+            costLimits = self.safe_dict(limits, 'cost')
+            # Validate that all required limits exist and are valid numbers
+            hasAmountLimits = (amountLimits is not None) and (amountLimits is not None) and self.safe_number(amountLimits, 'min') is not None and self.safe_number(amountLimits, 'max') is not None
+            hasPriceLimits = (priceLimits is not None) and (priceLimits is not None) and self.safe_number(priceLimits, 'min') is not None and self.safe_number(priceLimits, 'max') is not None
+            hasCostLimits = (costLimits is not None) and (costLimits is not None) and self.safe_number(costLimits, 'min') is not None and self.safe_number(costLimits, 'max') is not None
+            if (hasAmountLimits) and (hasPriceLimits) and (hasCostLimits):
+                result[symbol] = {
+                    'info': market,
+                    'limits': {
+                        'amount': {
+                            'min': self.safe_number(amountLimits, 'min'),
+                            'max': self.safe_number(amountLimits, 'max'),
+                        },
+                        'price': {
+                            'min': self.safe_number(priceLimits, 'min'),
+                            'max': self.safe_number(priceLimits, 'max'),
+                        },
+                        'cost': {
+                            'min': self.safe_number(costLimits, 'min'),
+                            'max': self.safe_number(costLimits, 'max'),
+                        },
+                    },
+                }
+        return result
+
+    async def fetch_funding_limits(self, codes: Strings = None, params: dict = {}) -> dict:
+        """
+        fetch the deposit and withdrawal limits for a currency
+
+        https://docs.whitebit.com/public/http-v4/#asset-status-list
+        https://docs.whitebit.com/public/http-v4/#fee
+
+        :param str[]|None codes: unified currency codes
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `funding limits structure <https://docs.ccxt.com/?id=funding-limits-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        # Fetch both currencies and fees data for comprehensive funding limits
+        responses = await asyncio.gather(*[
+            self.fetch_currencies(),
+            self.v4PublicGetFee(params),
+        ])
+        currenciesData = self.safe_dict(responses, 0, {})
+        feesData = self.safe_dict(responses, 1, {})
+        #
+        # Currencies response structure (from fetchCurrencies):
+        #     {
+        #         "BTC": {
+        #             "id": "BTC",                          // Currency ID
+        #             "code": "BTC",                        // Currency code
+        #             "name": "Bitcoin",                    // Currency name
+        #             "active": true,                       // Currency active status
+        #             "type": "crypto",                     // Currency type
+        #             "precision": 8,                       // Currency precision
+        #             "limits": {                           // Currency limits
+        #                 "deposit": {                      // Deposit limits
+        #                     "min": 0.00001,               // Minimum deposit
+        #                     "max": 1000000                // Maximum deposit
+        #                 },
+        #                 "withdraw": {                     // Withdrawal limits
+        #                     "min": 0.00001,               // Minimum withdrawal
+        #                     "max": 1000000                // Maximum withdrawal
+        #                 }
+        #             },
+        #             "networks": {                         // Network-specific limits
+        #                 "BTC": {
+        #                     "limits": {
+        #                         "deposit": { "min": "0.001" },
+        #                         "withdraw": { "min": "0.002" }
+        #                     }
+        #                 }
+        #             },
+        #             "info": { ... }                       // Original API response
+        #         }
+        #     }
+        #
+        # Fees response structure (from /api/v4/public/fee):
+        #     {
+        #         "USDT (ERC20)": {
+        #             "ticker": "USDT",
+        #             "name": "Tether US",
+        #             "deposit": {
+        #                 "min_amount": "0.0005",
+        #                 "max_amount": "0.1",
+        #                 "fixed": "0.0005",
+        #                 "flex": {
+        #                     "min_fee": "100",
+        #                     "max_fee": "1000",
+        #                     "percent": "10"
+        #                 }
+        #             },
+        #             "withdraw": {
+        #                 "min_amount": "0.001",
+        #                 "max_amount": "0",
+        #                 "fixed": null,
+        #                 "flex": null
+        #             }
+        #         }
+        #     }
+        #
+        result = {}
+        currencyKeys = list(currenciesData.keys())
+        for i in range(0, len(currencyKeys)):
+            code = currencyKeys[i]
+            currency = currenciesData[code]
+            if currency is None:
+                # Skip invalid currency silently
+                continue
+            if codes is not None and not self.in_array(code, codes):
+                # Skip currency not in requested list silently
+                continue
+            # Find corresponding fee data for this currency
+            feeData = None
+            feeKeys = list(feesData.keys())
+            for j in range(0, len(feeKeys)):
+                feeKey = feeKeys[j]
+                fee = self.safe_dict(feesData, feeKey)
+                if (fee is not None and fee is not None) and self.safe_string(fee, 'ticker') == code:
+                    feeData = fee
+                    break
+            # Build comprehensive funding limits
+            currencyLimits = self.safe_dict(currency, 'limits', {})
+            depositLimits = self.safe_dict(currencyLimits, 'deposit', {})
+            withdrawLimits = self.safe_dict(currencyLimits, 'withdraw', {})
+            depositLimitsResult = {
+                'min': depositLimits['min'],
+                'max': depositLimits['max'],
+            }
+            withdrawLimitsResult = {
+                'min': withdrawLimits['min'],
+                'max': withdrawLimits['max'],
+            }
+            # Add fee information if available
+            if feeData is not None:
+                depositFee = self.safe_dict(feeData, 'deposit')
+                withdrawFee = self.safe_dict(feeData, 'withdraw')
+                if (depositFee is not None) and (depositFee is not None):
+                    depositFeeData = {
+                        'fixed': self.safe_number(depositFee, 'fixed'),
+                    }
+                    depositFlex = self.safe_dict(depositFee, 'flex')
+                    if depositFlex is not None:
+                        depositFeeData['flex'] = {
+                            'min': self.safe_number(depositFlex, 'min_fee'),
+                            'max': self.safe_number(depositFlex, 'max_fee'),
+                            'percent': self.safe_number(depositFlex, 'percent'),
+                        }
+                    depositLimitsResult['fee'] = depositFeeData
+                if (withdrawFee is not None) and (withdrawFee is not None):
+                    withdrawFeeData = {
+                        'fixed': self.safe_number(withdrawFee, 'fixed'),
+                    }
+                    withdrawFlex = self.safe_dict(withdrawFee, 'flex')
+                    if withdrawFlex is not None:
+                        withdrawFeeData['flex'] = {
+                            'min': self.safe_number(withdrawFlex, 'min_fee'),
+                            'max': self.safe_number(withdrawFlex, 'max_fee'),
+                            'percent': self.safe_number(withdrawFlex, 'percent'),
+                        }
+                    withdrawLimitsResult['fee'] = withdrawFeeData
+            # Add network-specific limits if available
+            limits = {
+                'deposit': depositLimitsResult,
+                'withdraw': withdrawLimitsResult,
+            }
+            currencyNetworks = self.safe_dict(currency, 'networks')
+            if currencyNetworks is not None:
+                limits['networks'] = currencyNetworks
+            result[code] = {
+                'info': currency,
+                'limits': limits,
+            }
+        return result
+
+    async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :see: https://docs.whitebit.com/public/http-v4/#market-activity
+
+        https://docs.whitebit.com/public/http-v4/#market-activity
+
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ticker structure <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
@@ -728,12 +1292,12 @@ class whitebit(Exchange, ImplicitAPI):
         #         },
         #     }
         #
-        ticker = self.safe_value(response, 'result', {})
+        ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
 
-    def parse_ticker(self, ticker, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
-        #  FetchTicker(v1)
+        #  FetchTicker (v1)
         #
         #    {
         #        "bid": "0.021979",
@@ -747,7 +1311,7 @@ class whitebit(Exchange, ImplicitAPI):
         #        "change": "0.76",
         #    }
         #
-        # FetchTickers(v4)
+        # FetchTickers (v4)
         #
         #    "BCH_RUB": {
         #        "base_id": 1831,
@@ -755,77 +1319,278 @@ class whitebit(Exchange, ImplicitAPI):
         #        "last_price": "32830.21",
         #        "quote_volume": "1494659.8024096",
         #        "base_volume": "46.1083",
-        #        "isFrozen": False,
-        #        "change": "2.12"  # in percent
+        #        "isFrozen": false,
+        #        "change": "2.12" // in percent
         #    }
         #
-        market = self.safe_market(None, market)
-        last = self.safe_string(ticker, 'last_price')
+        # WS market_update
+        #
+        #     {
+        #         "open": "52853.04",
+        #         "close": "55913.88",
+        #         "high": "56272",
+        #         "low": "49549.67",
+        #         "volume": "57331.067185",
+        #         "deal": "3063860382.42985338",
+        #         "last": "55913.88",
+        #         "period": 86400
+        #     }
+        # v2
+        #   {
+        #       lastUpdateTimestamp: '2025-01-02T09:16:36.000Z',
+        #       tradingPairs: 'ARB_USDC',
+        #       lastPrice: '0.7727',
+        #       lowestAsk: '0.7735',
+        #       highestBid: '0.7732',
+        #       baseVolume24h: '1555793.74',
+        #       quoteVolume24h: '1157602.622406',
+        #       tradesEnabled: true
+        #   }
+        #
+        # v4PublicGetFutures
+        #     {
+        #         "ticker_id": "0G_PERP",
+        #         "stock_currency": "0G",
+        #         "money_currency": "USDT",
+        #         "last_price": "0.6065",
+        #         "stock_volume": "2563218",
+        #         "money_volume": "1587952.6137",
+        #         "bid": "0.6065",
+        #         "ask": "0.6077",
+        #         "high": "0.6472",
+        #         "low": "0.6045",
+        #         "product_type": "Perpetual",
+        #         "open_interest": "3721488",
+        #         "index_price": "0.61",
+        #         "index_name": "0G future contract",
+        #         "index_currency": "0G",
+        #         "funding_rate": "-0.00000778",
+        #         "next_funding_rate_timestamp": "1772467200000",
+        #         "brackets": {
+        #             "1": 0,
+        #             "10": 0,
+        #             "100": 0,
+        #             "2": 0,
+        #             "20": 4000,
+        #             "3": 0,
+        #             "5": 0,
+        #             "50": 800
+        #         },
+        #         "max_leverage": 50,
+        #         "funding_interval_minutes": 240
+        #     }
+        #
+        marketId = self.safe_string_2(ticker, 'tradingPairs', 'ticker_id')
+        marketResolved = self.safe_market(marketId, market)
+        # last price is provided as "last" or "last_price"
+        last = self.safe_string_n(ticker, ['last', 'last_price', 'lastPrice'])
+        # if "close" is provided, use it, otherwise use <last>
+        close = self.safe_string(ticker, 'close', last)
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': None,
             'datetime': None,
             'high': self.safe_string(ticker, 'high'),
             'low': self.safe_string(ticker, 'low'),
-            'bid': self.safe_string(ticker, 'bid'),
+            'bid': self.safe_string_2(ticker, 'bid', 'highestBid'),
             'bidVolume': None,
-            'ask': self.safe_string(ticker, 'ask'),
+            'ask': self.safe_string_2(ticker, 'ask', 'lowestAsk'),
             'askVolume': None,
             'vwap': None,
-            'open': self.safe_string(ticker, 'open'),
-            'close': last,
+            'open': self.safe_string(ticker, 'open'),  # can not be defined in v4PublicGetFutures
+            'close': close,
             'last': last,
             'previousClose': None,
-            'change': None,
-            'percentage': self.safe_string(ticker, 'change'),
-            'average': None,
-            'baseVolume': self.safe_string_2(ticker, 'base_volume', 'volume'),
-            'quoteVolume': self.safe_string_2(ticker, 'quote_volume', 'deal'),
+            'change': None,  # can not be defined in v4PublicGetFutures
+            'percentage': self.safe_string(ticker, 'change'),  # can not be defined in v4PublicGetFutures
+            'average': None,  # can not be defined in v4PublicGetFutures
+            'baseVolume': self.safe_string_n(ticker, ['base_volume', 'volume', 'baseVolume24h', 'stock_volume']),
+            'quoteVolume': self.safe_string_n(ticker, ['quote_volume', 'deal', 'quoteVolume24h', 'money_volume']),
+            'indexPrice': self.safe_string(ticker, 'index_price'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
-    async def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
+        """
+        fetches information on an order by the id
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
+        https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
+
+        :param str id: order id
+        :param str symbol: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.checkActive]: whether to check active orders(default: True)
+        :param boolean [params.checkExecuted]: whether to check executed orders(default: True)
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        # Extract control parameters from params
+        checkActive = self.safe_bool(params, 'checkActive', True)
+        checkExecuted = self.safe_bool(params, 'checkExecuted', True)
+        paramsOmitted = self.omit(params, ['checkActive', 'checkExecuted'])
+        request = {
+            'orderId': id,
+        }
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+            request['market'] = market['id']
+        # Try active orders first (if enabled)
+        if checkActive:
+            try:
+                response = await self.v4PrivatePostOrders(self.extend(request, paramsOmitted))
+                # Search for order in active orders response (array format)
+                orders = self.to_array(response)
+                for i in range(0, len(orders)):
+                    order = orders[i]
+                    orderId = self.safe_string(order, 'orderId', '')
+                    if orderId == id:
+                        marketId = self.safe_string(order, 'market')
+                        marketNew = self.safe_market(marketId, None, '_')
+                        return self.parse_order(order, marketNew)
+            except Exception as error:
+                if not (isinstance(error, OrderNotFound)):
+                    raise error
+        # Try executed orders (if enabled)
+        if checkExecuted:
+            try:
+                response = await self.v4PrivatePostTradeAccountOrderHistory(self.extend(request, paramsOmitted))
+                # Search for order in executed orders response (object format)
+                marketIds = list(response.keys())
+                for i in range(0, len(marketIds)):
+                    marketId = marketIds[i]
+                    marketNew = self.safe_market(marketId, None, '_')
+                    marketOrders = self.safe_list(response, marketId, [])
+                    for j in range(0, len(marketOrders)):
+                        order = marketOrders[j]
+                        orderId = self.safe_string(order, 'id', '')
+                        if orderId == id:
+                            return self.parse_order(order, marketNew)
+            except Exception as error:
+                if not (isinstance(error, OrderNotFound)):
+                    raise error
+        # If both checks failed or were disabled, throw OrderNotFound
+        raise OrderNotFound(self.id + ' fetchOrder() order not found: ' + id)
+
+    async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-        :see: https://docs.whitebit.com/public/http-v4/#market-activity
-        :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+
+        https://docs.whitebit.com/public/http-v4/#market-activity
+
+        :param str[] [symbols]: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :param str [params.type]: 'spot' or 'swap' - default is 'spot'. If type is 'swap', it will call v4PublicGetFutures
+        :param str [params.method]: either v2PublicGetTicker or v4PublicGetTicker or v4PublicGetFutures - default is v4PublicGetTicker for spot and mixed markets, and v4PublicGetFutures for swap
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        response = await self.v4PublicGetTicker(params)
-        #
-        #      "BCH_RUB": {
-        #          "base_id":1831,
-        #          "quote_id":0,
-        #          "last_price":"32830.21",
-        #          "quote_volume":"1494659.8024096",
-        #          "base_volume":"46.1083",
-        #          "isFrozen":false,
-        #          "change":"2.12"
-        #      },
-        #
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        onlyContractSymbols = True
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
+                market = self.market(symbol)
+                if not self.safe_bool(market, 'contract', False):
+                    onlyContractSymbols = False
+                    break
+        else:
+            onlyContractSymbols = False
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchTickers', None, params)
+        methodOption, paramsMethod = self.handle_option_string_and_params(paramsMarketType, 'fetchTickers', 'method')
+        method = methodOption
+        if method is None:
+            # if the user did not specify a method, choose it based on market type and symbols
+            if onlyContractSymbols or (marketType == 'swap'):
+                method = 'v4PublicGetFutures'
+            else:
+                method = 'v4PublicGetTicker'
+        response: dict
+        if method == 'v4PublicGetTicker':
+            #
+            #      "BCH_RUB": {
+            #          "base_id":1831,
+            #          "quote_id":0,
+            #          "last_price":"32830.21",
+            #          "quote_volume":"1494659.8024096",
+            #          "base_volume":"46.1083",
+            #          "isFrozen":false,
+            #          "change":"2.12"
+            #      },
+            #
+            response = await self.v4PublicGetTicker(paramsMethod)
+        elif method == 'v4PublicGetFutures':
+            #
+            #     {
+            #         "success": true,
+            #         "message": null,
+            #         "result": [
+            #             {
+            #                 "ticker_id": "0G_PERP",
+            #                 "stock_currency": "0G",
+            #                 "money_currency": "USDT",
+            #                 "last_price": "0.6065",
+            #                 "stock_volume": "2563218",
+            #                 "money_volume": "1587952.6137",
+            #                 "bid": "0.6065",
+            #                 "ask": "0.6077",
+            #                 "high": "0.6472",
+            #                 "low": "0.6045",
+            #                 "product_type": "Perpetual",
+            #                 "open_interest": "3721488",
+            #                 "index_price": "0.61",
+            #                 "index_name": "0G future contract",
+            #                 "index_currency": "0G",
+            #                 "funding_rate": "-0.00000778",
+            #                 "next_funding_rate_timestamp": "1772467200000",
+            #                 "brackets": {
+            #                     "1": 0,
+            #                     "10": 0,
+            #                     "100": 0,
+            #                     "2": 0,
+            #                     "20": 4000,
+            #                     "3": 0,
+            #                     "5": 0,
+            #                     "50": 800
+            #                 },
+            #                 "max_leverage": 50,
+            #                 "funding_interval_minutes": 240
+            #             }
+            #         ]
+            #     }
+            #
+            response = await self.v4PublicGetFutures(paramsMethod)
+        else:
+            response = await self.v2PublicGetTicker(paramsMethod)
+        resultList = self.safe_list(response, 'result')
+        if resultList is not None:
+            return self.parse_tickers(resultList, symbolsNormalized)
         marketIds = list(response.keys())
         result = {}
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            ticker = self.parse_ticker(response[marketId], market)
+            ticker = self.parse_ticker(self.safe_value(response, marketId), market)
             symbol = ticker['symbol']
             result[symbol] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
-    async def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://docs.whitebit.com/public/http-v4/#orderbook
+
+        https://docs.whitebit.com/public/http-v4/#orderbook
+
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/#/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
@@ -841,31 +1606,34 @@ class whitebit(Exchange, ImplicitAPI):
         #                  "9184.41",
         #                  "0.773162"
         #              ],
-        #              [...]
+        #              [ ... ]
         #          ],
         #          "bids": [
         #              [
         #                  "9181.19",
         #                  "0.010873"
         #              ],
-        #              [...]
+        #              [ ... ]
         #          ]
         #      }
         #
         timestamp = self.safe_timestamp(response, 'timestamp')
         return self.parse_order_book(response, symbol, timestamp)
 
-    async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
-        :see: https://docs.whitebit.com/public/http-v4/#recent-trades
+
+        https://docs.whitebit.com/public/http-v4/#recent-trades
+
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
@@ -885,18 +1653,21 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_trades(response, market, since, limit)
 
-    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
-        :see: https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-history
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-history
+
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        await self.load_markets()
-        market: Market = None
+        if self.markets is None:
+            await self.load_markets()
+        market = None
         request = {}
         if symbol is not None:
             market = self.market(symbol)
@@ -947,13 +1718,13 @@ class whitebit(Exchange, ImplicitAPI):
             for i in range(0, len(keys)):
                 marketId = keys[i]
                 marketNew = self.safe_market(marketId, None, '_')
-                rawTrades = self.safe_value(response, marketId, [])
+                rawTrades = self.safe_list(response, marketId, [])
                 parsed = self.parse_trades(rawTrades, marketNew, since, limit)
                 results = self.array_concat(results, parsed)
             results = self.sort_by_2(results, 'timestamp', 'id')
             return self.filter_by_since_limit(results, since, limit, 'timestamp')
 
-    def parse_trade(self, trade, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # fetchTradesV4
         #
@@ -966,18 +1737,19 @@ class whitebit(Exchange, ImplicitAPI):
         #       "type": "sell"
         #     }
         #
-        # orderTrades(v4Private)
+        # orderTrades (v4Private)
         #
         #     {
         #         "time": 1593342324.613711,
         #         "fee": "0.00000419198",
         #         "price": "0.00000701",
         #         "amount": "598",
-        #         "id": 149156519,  # trade id
-        #         "dealOrderId": 3134995325,  # orderId
+        #         "id": 149156519, // trade id
+        #         "dealOrderId": 3134995325, // orderId
         #         "clientOrderId": "customId11",
-        #         "role": 2,  # 1 = maker, 2 = taker
-        #         "deal": "0.00419198"  # amount in money
+        #         "role": 2, // 1 = maker, 2 = taker
+        #         "deal": "0.00419198" // amount in money
+        #         "feeAsset": "USDT"
         #     }
         #
         # fetchMyTrades
@@ -993,9 +1765,10 @@ class whitebit(Exchange, ImplicitAPI):
         #          "deal": "9.981007",
         #          "fee": "0.009981007",
         #          "orderId": 58166729555,
+        #          "feeAsset": "USDT"
         #      }
         #
-        market = self.safe_market(None, market)
+        marketResolved = self.safe_market(None, market)
         timestamp = self.safe_timestamp_2(trade, 'time', 'trade_timestamp')
         orderId = self.safe_string_2(trade, 'dealOrderId', 'orderId')
         cost = self.safe_string(trade, 'deal')
@@ -1003,9 +1776,9 @@ class whitebit(Exchange, ImplicitAPI):
         amount = self.safe_string_2(trade, 'amount', 'quote_volume')
         id = self.safe_string_2(trade, 'id', 'tradeID')
         side = self.safe_string_2(trade, 'type', 'side')
-        symbol = market['symbol']
+        symbol = marketResolved['symbol']
         role = self.safe_integer(trade, 'role')
-        takerOrMaker: Str = None
+        takerOrMaker = None
         if role is not None:
             takerOrMaker = 'maker' if (role == 1) else 'taker'
         fee = None
@@ -1013,7 +1786,7 @@ class whitebit(Exchange, ImplicitAPI):
         if feeCost is not None:
             fee = {
                 'cost': feeCost,
-                'currency': market['quote'],
+                'currency': self.safe_currency_code(self.safe_string(trade, 'feeAsset')),
             }
         return self.safe_trade({
             'info': trade,
@@ -1029,35 +1802,52 @@ class whitebit(Exchange, ImplicitAPI):
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
-    async def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params={}) -> List[list]:
+    async def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-        :see: https://docs.whitebit.com/public/http-v1/#kline
+
+        https://docs.whitebit.com/public/http-v1/#kline
+
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :param int [params.until]: timestamp in ms of the latest candle to fetch
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
         }
-        if since is not None:
-            maxLimit = 1440
-            if limit is None:
-                limit = maxLimit
-            limit = min(limit, maxLimit)
-            start = self.parse_to_int(since / 1000)
-            request['start'] = start
-        if limit is not None:
-            request['limit'] = min(limit, 1440)
-        response = await self.v1PublicGetKline(self.extend(request, params))
+        cappedLimit = 1440 if ((limit is None) or (limit > 1440)) else limit
+        limitResolved = cappedLimit if (since is not None) else limit
+        until = self.safe_integer(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
+        if (since is not None) or (until is not None):
+            # the exchange ignores a start alone: it returns the last candles that closed by the end.
+            # It refuses an end past its own clock, which may be behind this one, so an end within a
+            # timeframe of now is left out, and the latest candles it then returns cover the range
+            duration = self.parse_timeframe(timeframe)
+            endTime = None
+            if until is not None:
+                endTime = self.sum(self.parse_to_int(until / 1000), duration)
+            if since is not None:
+                start = self.parse_to_int(since / 1000)
+                request['start'] = start
+                rangeEnd = self.sum(start, duration * cappedLimit)
+                if (endTime is None) or (rangeEnd < endTime):
+                    endTime = rangeEnd
+            if (endTime is not None) and (self.sum(endTime, duration) < self.seconds()):
+                request['end'] = endTime
+        if (since is not None) or (until is not None) or (limit is not None):
+            request['limit'] = cappedLimit
+        response = await self.v1PublicGetKline(self.extend(request, paramsOmitted))
         #
         #     {
         #         "success":true,
@@ -1069,10 +1859,10 @@ class whitebit(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        result = self.safe_value(response, 'result', [])
-        return self.parse_ohlcvs(result, market, timeframe, since, limit)
+        result = self.safe_list(response, 'result', [])
+        return self.parse_ohlcvs(result, market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
         #     [
         #         1591488000,
@@ -1093,12 +1883,14 @@ class whitebit(Exchange, ImplicitAPI):
             self.safe_number(ohlcv, 5),  # volume
         ]
 
-    async def fetch_status(self, params={}):
+    async def fetch_status(self, params: dict = {}) -> Status:
         """
         the latest known information on the availability of the exchange API
-        :see: https://docs.whitebit.com/public/http-v4/#server-status
+
+        https://docs.whitebit.com/public/http-v4/#server-status
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `status structure <https://docs.ccxt.com/#/?id=exchange-status-structure>`
+        :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         response = await self.v4PublicGetPing(params)
         #
@@ -1115,155 +1907,402 @@ class whitebit(Exchange, ImplicitAPI):
             'info': response,
         }
 
-    async def fetch_time(self, params={}):
+    async def fetch_time(self, params: dict = {}) -> Int:
         """
         fetches the current integer timestamp in milliseconds from the exchange server
-        :see: https://docs.whitebit.com/public/http-v4/#server-time
+
+        https://docs.whitebit.com/public/http-v4/#server-time
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
         response = await self.v4PublicGetTime(params)
         #
         #     {
-        #         "time":1635467280514
+        #         "time":1737380046
         #     }
         #
-        return self.safe_integer(response, 'time')
+        return self.safe_integer_product(response, 'time', 1000)
 
-    async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    async def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> Order:
+        """
+        create a market order by providing the symbol, side and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param str side: 'buy' or 'sell'
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        req = {
+            'cost': cost,
+        }
+        # only buy side is supported
+        return await self.create_order(symbol, 'market', side, 0, None, self.extend(req, params))
+
+    async def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
+        """
+        create a market buy order by providing the symbol and cost
+        :param str symbol: unified symbol of the market to create an order in
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        return await self.create_market_order_with_cost(symbol, 'buy', cost, params)
+
+    async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#create-limit-order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#create-market-order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#create-buy-stock-market-order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#create-stop-limit-order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#create-stop-market-order
+
+        https://docs.whitebit.com/private/http-trade-v4/#create-limit-order
+        https://docs.whitebit.com/private/http-trade-v4/#create-market-order
+        https://docs.whitebit.com/private/http-trade-v4/#create-buy-stock-market-order
+        https://docs.whitebit.com/private/http-trade-v4/#create-stop-limit-order
+        https://docs.whitebit.com/private/http-trade-v4/#create-stop-market-order
+
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param float [params.cost]: *market orders only* the cost of the order in units of the base currency
+        :param float [params.triggerPrice]: The price at which a trigger order is triggered at
+        :param bool [params.postOnly]: If True, the order will only be posted to the order book and not executed immediately
+        :param str [params.timeInForce]: "GTC", "IOC" or "PO"; IOC and PO are limit-order only, not supported for stop orders
+        :param str [params.clientOrderId]: a unique id for the order
+        :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses self.options.defaultMarginMode if not passed, defaults to None/None/None
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
             'side': side,
-            'amount': self.amount_to_precision(symbol, amount),
         }
-        clientOrderId = self.safe_string_2(params, 'clOrdId', 'clientOrderId')
+        cost, paramsCost = self.handle_param_string(params, 'cost')
+        if cost is not None:
+            if (side != 'buy') or (type != 'market'):
+                raise InvalidOrder(self.id + ' createOrder() cost is only supported for market buy orders')
+            request['amount'] = self.cost_to_precision(symbol, cost)
+        else:
+            request['amount'] = self.amount_to_precision(symbol, amount)
+        clientOrderId = self.safe_string_2(paramsCost, 'clOrdId', 'clientOrderId')
         if clientOrderId is None:
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
                 request['clientOrderId'] = brokerId + self.uuid16()
         else:
             request['clientOrderId'] = clientOrderId
-            params = self.omit(params, ['clientOrderId'])
+        paramsOmitted = self.omit(paramsCost, ['clientOrderId']) if (clientOrderId is not None) else paramsCost
         marketType = self.safe_string(market, 'type')
         isLimitOrder = type == 'limit'
         isMarketOrder = type == 'market'
-        stopPrice = self.safe_number_n(params, ['triggerPrice', 'stopPrice', 'activation_price'])
-        isStopOrder = (stopPrice is not None)
-        postOnly = self.is_post_only(isMarketOrder, False, params)
-        marginMode, query = self.handle_margin_mode_and_params('createOrder', params)
+        triggerPrice = self.safe_number_n(paramsOmitted, ['triggerPrice', 'stopPrice', 'activation_price'])
+        isStopOrder = (triggerPrice is not None)
+        timeInForce = self.safe_string_upper(paramsOmitted, 'timeInForce')
+        if (timeInForce is not None) and (timeInForce != 'GTC') and (timeInForce != 'IOC') and (timeInForce != 'PO'):
+            raise NotSupported(self.id + ' createOrder() does not support timeInForce ' + timeInForce + ', only GTC, IOC and PO are allowed')
+        postOnly = self.is_post_only(isMarketOrder, False, paramsOmitted)
+        ioc = (timeInForce == 'IOC')
+        if isStopOrder and (postOnly or ioc):
+            raise NotSupported(self.id + ' createOrder() does not support postOnly or timeInForce IOC for stop orders')
+        if ioc and not isLimitOrder:
+            raise NotSupported(self.id + ' createOrder() timeInForce IOC is only supported for limit orders')
+        marginMode, query = self.handle_margin_mode_and_params('createOrder', paramsOmitted)
         if postOnly:
             request['postOnly'] = True
+        if ioc:
+            request['ioc'] = True
         if marginMode is not None and marginMode != 'cross':
             raise NotSupported(self.id + ' createOrder() is only available for cross margin')
-        params = self.omit(query, ['postOnly', 'triggerPrice', 'stopPrice'])
+        orderParams = self.omit(query, ['postOnly', 'triggerPrice', 'stopPrice', 'timeInForce'])
         useCollateralEndpoint = marginMode is not None or marketType == 'swap'
-        response = None
+        response: dict
         if isStopOrder:
-            request['activation_price'] = self.price_to_precision(symbol, stopPrice)
+            request['activation_price'] = self.price_to_precision(symbol, triggerPrice)
             if isLimitOrder:
                 # stop limit order
                 request['price'] = self.price_to_precision(symbol, price)
-                response = await self.v4PrivatePostOrderStopLimit(self.extend(request, params))
+                response = await self.v4PrivatePostOrderStopLimit(self.extend(request, orderParams))
             else:
                 # stop market order
                 if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralTriggerMarket(self.extend(request, params))
+                    response = await self.v4PrivatePostOrderCollateralTriggerMarket(self.extend(request, orderParams))
                 else:
-                    response = await self.v4PrivatePostOrderStopMarket(self.extend(request, params))
+                    response = await self.v4PrivatePostOrderStopMarket(self.extend(request, orderParams))
         else:
             if isLimitOrder:
                 # limit order
                 request['price'] = self.price_to_precision(symbol, price)
                 if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralLimit(self.extend(request, params))
+                    response = await self.v4PrivatePostOrderCollateralLimit(self.extend(request, orderParams))
                 else:
-                    response = await self.v4PrivatePostOrderNew(self.extend(request, params))
+                    response = await self.v4PrivatePostOrderNew(self.extend(request, orderParams))
             else:
                 # market order
                 if useCollateralEndpoint:
-                    response = await self.v4PrivatePostOrderCollateralMarket(self.extend(request, params))
+                    response = await self.v4PrivatePostOrderCollateralMarket(self.extend(request, orderParams))
                 else:
-                    response = await self.v4PrivatePostOrderStockMarket(self.extend(request, params))
+                    if cost is not None:
+                        response = await self.v4PrivatePostOrderMarket(self.extend(request, orderParams))
+                    else:
+                        response = await self.v4PrivatePostOrderStockMarket(self.extend(request, orderParams))
         return self.parse_order(response)
 
-    async def cancel_order(self, id: str, symbol: Str = None, params={}):
+    async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
-        cancels an open order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#cancel-order
-        :param str id: order id
-        :param str symbol: unified symbol of the market the order was made in
+        edit a trade order
+
+        https://docs.whitebit.com/private/http-trade-v4/#modify-order
+
+        :param str id: cancel order id
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much of currency you want to trade in units of base currency
+        :param float price: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'market': market['id'],
-            'orderId': int(id),
         }
-        return await self.v4PrivatePostOrderCancel(self.extend(request, params))
+        # Handle clientOrderId vs orderId (clientOrderId takes priority)
+        clientOrderId = self.safe_string(params, 'clientOrderId')
+        if clientOrderId is not None:
+            request['clientOrderId'] = clientOrderId
+        else:
+            request['orderId'] = id
+        # Handle amount vs total parameter based on order type and side
+        triggerPrice = self.safe_number_n(params, ['triggerPrice', 'stopPrice', 'activationPrice'])
+        isStopOrder = (triggerPrice is not None)
+        # Handle activation price for stop orders
+        if isStopOrder:
+            request['activation_price'] = self.price_to_precision(symbol, triggerPrice)
+        isLimitOrder = type == 'limit'
+        total = self.safe_number(params, 'total')
+        if total is not None:
+            request['total'] = self.amount_to_precision(symbol, total)
+        elif amount is not None:
+            if isLimitOrder:
+                # Limit orders always use amount parameter
+                request['amount'] = self.amount_to_precision(symbol, amount)
+            elif type == 'market' and side == 'buy':
+                # Market buy orders use total parameter
+                request['total'] = self.amount_to_precision(symbol, amount)
+            else:
+                # Market sell orders use amount parameter
+                request['amount'] = self.amount_to_precision(symbol, amount)
+        # Handle price parameter for limit orders
+        if price is not None:
+            request['price'] = self.price_to_precision(symbol, price)
+        # Ensure at least one modifiable parameter is provided
+        hasModifiableParam = (amount is not None) or (price is not None) or (triggerPrice is not None) or (total is not None)
+        if not hasModifiableParam:
+            raise ArgumentsRequired(self.id + ' editOrder() requires at least one of: amount, price, activationPrice, or total parameters')
+        paramsOmitted = self.omit(params, ['clientOrderId', 'triggerPrice', 'stopPrice', 'activationPrice', 'total'])
+        response = await self.v4PrivatePostOrderModify(self.extend(request, paramsOmitted))
+        return self.parse_order(response)
 
-    def parse_balance(self, response) -> Balances:
+    async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
+        """
+        cancels an open order
+
+        https://docs.whitebit.com/private/http-trade-v4/#cancel-order
+
+        :param str id: order id
+        :param str symbol: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'market': market['id'],
+            'orderId': self.parse_to_int(id),
+        }
+        response = await self.v4PrivatePostOrderCancel(self.extend(request, params))
+        #
+        #    {
+        #        "orderId": 4180284841, // order id
+        #        "clientOrderId": "customId11", // custom order identifier; "clientOrderId": "" - if not specified.
+        #        "market": "BTC_USDT", // deal market
+        #        "side": "buy", // order side
+        #        "type": "stop market", // order type
+        #        "timestamp": 1595792396.165973, // current timestamp
+        #        "dealMoney": "0", // if order finished - amount in money currency that is finished
+        #        "dealStock": "0", // if order finished - amount in stock currency that is finished
+        #        "amount": "0.001", // amount
+        #        "takerFee": "0.001", // maker fee ratio. If the number less than 0.0001 - it will be rounded to zero
+        #        "makerFee": "0.001", // maker fee ratio. If the number less than 0.0001 - it will be rounded to zero
+        #        "left": "0.001", // if order not finished - rest of the amount that must be finished
+        #        "dealFee": "0", // fee in money that you pay if order is finished
+        #        "price": "40000", // price if price isset
+        #        "activation_price": "40000" // activation price if activation price is set
+        #    }
+        #
+        return self.parse_order(response)
+
+    async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
+        """
+        cancel all open orders
+
+        https://docs.whitebit.com/private/http-trade-v4/#cancel-all-orders
+
+        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.type]: market type, ['swap', 'spot']
+        :param boolean [params.isMargin]: cancel all margin orders
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = None
+        request = {}
+        if symbol is not None:
+            market = self.market(symbol)
+            request['market'] = market['id']
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
+        requestType = []
+        requestParams = paramsMarketType
+        if marketType == 'spot':
+            isMargin, paramsIsMargin = self.handle_option_bool_and_params(paramsMarketType, 'cancelAllOrders', 'isMargin', False)
+            requestParams = paramsIsMargin
+            if isMargin:
+                requestType.append('margin')
+            else:
+                requestType.append('spot')
+        elif marketType == 'swap':
+            requestType.append('futures')
+        else:
+            raise NotSupported(self.id + ' cancelAllOrders() does not support ' + marketType + ' type')
+        request['type'] = requestType
+        response = await self.v4PrivatePostOrderCancelAll(self.extend(request, requestParams))
+        #
+        # []
+        #
+        return self.parse_orders(response, market)
+
+    async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetches information on multiple orders made by the user(combines open and closed orders)
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
+        https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
+
+        :param str symbol: unified market symbol of the market orders were made in
+        :param int [since]: the earliest time in ms to fetch orders for
+        :param int [limit]: the maximum number of order structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        # Fetch both open and closed orders in parallel
+        openOrders, closedOrders = await asyncio.gather(*[
+            self.fetch_open_orders(symbol, since, limit, params),
+            self.fetch_closed_orders(symbol, since, limit, params),
+        ])
+        allOrders = self.array_concat(openOrders, closedOrders)
+        # Sort by timestamp (most recent first)
+        sortedOrders = self.sort_by(allOrders, 'timestamp', True)
+        # Apply limit if specified (since and symbol filtering already handled by individual methods)
+        if limit is not None and len(sortedOrders) > limit:
+            return self.array_slice(sortedOrders, 0, limit)
+        return sortedOrders
+
+    async def cancel_all_orders_after(self, timeout: Int, params: dict = {}):
+        """
+        dead man's switch, cancel all orders after the given timeout
+
+        https://docs.whitebit.com/private/http-trade-v4/#sync-kill-switch-timer
+
+        :param number timeout: time in milliseconds, 0 represents cancel the timer
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.types]: Order types value. Example: "spot", "margin", "futures" or None
+        :param str [params.symbol]: symbol unified symbol of the market the order was made in
+        :returns dict: the api result
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbol = self.safe_string(params, 'symbol')
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' cancelAllOrdersAfter() requires a symbol argument in params')
+        market = self.market(symbol)
+        paramsOmitted = self.omit(params, 'symbol')
+        if timeout is None:
+            raise ExchangeError(self.id + ' cancelAllOrdersAfter() missing timeout')
+        isBiggerThanZero = (timeout > 0)
+        request = {
+            'market': market['id'],
+        }
+        if isBiggerThanZero:
+            request['timeout'] = self.number_to_string(timeout / 1000)
+        else:
+            request['timeout'] = 'null'
+        response = await self.v4PrivatePostOrderKillSwitch(self.extend(request, paramsOmitted))
+        #
+        #     {
+        #         "market": "BTC_USDT", // currency market,
+        #         "startTime": 1662478154, // now timestamp,
+        #         "cancellationTime": 1662478154, // now + timer_value,
+        #         "types": ["spot", "margin"]
+        #     }
+        #
+        return response
+
+    def parse_balance(self, response: dict) -> Balances:
         balanceKeys = list(response.keys())
         result = {}
         for i in range(0, len(balanceKeys)):
             id = balanceKeys[i]
             code = self.safe_currency_code(id)
-            balance = response[id]
-            if isinstance(balance, dict) and balance is not None:
+            balance = self.safe_value(response, id)
+            if balance is not None and self.is_dictionary(balance):
                 account = self.account()
-                account['free'] = self.safe_string(balance, 'available')
+                account['free'] = self.safe_string_2(balance, 'available', 'main_balance')
                 account['used'] = self.safe_string(balance, 'freeze')
                 account['total'] = self.safe_string(balance, 'main_balance')
-                result[code] = account
+                if code is not None:
+                    result[code] = account
             else:
                 account = self.account()
                 account['total'] = balance
-                result[code] = account
+                if code is not None:
+                    result[code] = account
         return self.safe_balance(result)
 
-    async def fetch_balance(self, params={}) -> Balances:
+    async def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
-        :see: https://docs.whitebit.com/private/http-main-v4/#main-balance
-        :see: https://docs.whitebit.com/private/http-trade-v4/#trading-balance
+
+        https://docs.whitebit.com/private/http-main-v4/#main-balance
+        https://docs.whitebit.com/private/http-trade-v4/#trading-balance
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        await self.load_markets()
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchBalance', None, params)
-        response = None
+        if self.markets is None:
+            await self.load_markets()
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
+        response: dict
         if marketType == 'swap':
-            response = await self.v4PrivatePostCollateralAccountBalance(params)
+            response = await self.v4PrivatePostCollateralAccountBalance(paramsMarketType)
         else:
-            options = self.safe_value(self.options, 'fetchBalance', {})
-            defaultAccount = self.safe_string(options, 'account')
-            account = self.safe_string_2(params, 'account', 'type', defaultAccount)
-            params = self.omit(params, ['account', 'type'])
+            defaultAccount = self.safe_string(self.options['fetchBalance'], 'account')
+            account = self.safe_string_2(paramsMarketType, 'account', 'type', defaultAccount)
+            paramsOmitted = self.omit(paramsMarketType, ['account', 'type'])
             if account == 'main' or account == 'funding':
-                response = await self.v4PrivatePostMainAccountBalance(params)
+                response = await self.v4PrivatePostMainAccountBalance(paramsOmitted)
             else:
-                response = await self.v4PrivatePostTradeAccountBalance(params)
+                response = await self.v4PrivatePostTradeAccountBalance(paramsOmitted)
         #
         # main account
         #
@@ -1275,8 +2314,8 @@ class whitebit(Exchange, ImplicitAPI):
         # spot trade account
         #
         #     {
-        #         "BTC": {"available": "0.123", "freeze": "1"},
-        #         "XMR": {"available": "3013", "freeze": "100"},
+        #         "BTC": { "available": "0.123", "freeze": "1" },
+        #         "XMR": { "available": "3013", "freeze": "100" },
         #     }
         #
         # swap
@@ -1288,23 +2327,25 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_balance(response)
 
-    async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
-        :see: https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
-        :param str symbol: unified market symbol
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-unexecutedactive-orders
+
+        :param str [symbol]: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
         :param int [limit]: the maximum number of open order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' fetchOpenOrders() requires a symbol argument')
-        await self.load_markets()
-        market = self.market(symbol)
-        request = {
-            'market': market['id'],
-        }
+        if self.markets is None:
+            await self.load_markets()
+        market = None
+        request = {}
+        if symbol is not None:
+            market = self.market(symbol)
+            request['market'] = market['id']
         if limit is not None:
             request['limit'] = min(limit, 100)
         response = await self.v4PrivatePostOrders(self.extend(request, params))
@@ -1316,37 +2357,40 @@ class whitebit(Exchange, ImplicitAPI):
         #             "market": "BTC_USDT",
         #             "side": "buy",
         #             "type": "limit",
-        #             "timestamp": 1594605801.49815,    # current timestamp of unexecuted order
-        #             "dealMoney": "0",                 # executed amount in money
-        #             "dealStock": "0",                 # executed amount in stock
-        #             "amount": "2.241379",             # active order amount
+        #             "timestamp": 1594605801.49815,    // current timestamp of unexecuted order
+        #             "dealMoney": "0",                 // executed amount in money
+        #             "dealStock": "0",                 // executed amount in stock
+        #             "amount": "2.241379",             // active order amount
         #             "takerFee": "0.001",
         #             "makerFee": "0.001",
-        #             "left": "2.241379",               # unexecuted amount in stock
-        #             "dealFee": "0",                   # executed fee by deal
+        #             "left": "2.241379",               // unexecuted amount in stock
+        #             "dealFee": "0",                   // executed fee by deal
         #             "price": "40000"
         #         },
         #     ]
         #
         return self.parse_orders(response, market, since, limit, {'status': 'open'})
 
-    async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
-        :see: https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-executed-orders
+
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {}
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
             request['market'] = market['id']
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
         if limit is not None:
             request['limit'] = min(limit, 100)  # default 50 max 100
         response = await self.v4PrivatePostTradeAccountOrderHistory(self.extend(request, params))
@@ -1358,7 +2402,7 @@ class whitebit(Exchange, ImplicitAPI):
         #                 "clientOrderId": "customId11",
         #                 "time": 1594667731.724403,
         #                 "side": "sell",
-        #                 "role": 2,  # 1 = maker, 2 = taker
+        #                 "role": 2, // 1 = maker, 2 = taker
         #                 "amount": "0.000076",
         #                 "price": "9264.21",
         #                 "deal": "0.70407996",
@@ -1372,15 +2416,14 @@ class whitebit(Exchange, ImplicitAPI):
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             marketNew = self.safe_market(marketId, None, '_')
-            orders = response[marketId]
+            orders = self.safe_list(response, marketId, [])
             for j in range(0, len(orders)):
                 order = self.parse_order(orders[j], marketNew)
                 results.append(self.extend(order, {'status': 'closed'}))
-        results = self.sort_by(results, 'timestamp')
-        results = self.filter_by_symbol_since_limit(results, symbol, since, limit)
-        return results
+        sorted = self.sort_by(results, 'timestamp')
+        return self.filter_by_symbol_since_limit(sorted, symbolResolved, since, limit)
 
-    def parse_order_type(self, type):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'limit': 'limit',
             'market': 'market',
@@ -1392,9 +2435,9 @@ class whitebit(Exchange, ImplicitAPI):
         }
         return self.safe_string(types, type, type)
 
-    def parse_order(self, order, market: Market = None) -> Order:
+    def parse_order(self, order: dict, market: Market = None) -> Order:
         #
-        # createOrder, fetchOpenOrders
+        # createOrder, fetchOpenOrders, cancelOrder
         #
         #      {
         #          "orderId":105687928629,
@@ -1403,14 +2446,15 @@ class whitebit(Exchange, ImplicitAPI):
         #          "side":"sell",
         #          "type":"stop market",
         #          "timestamp":1659091079.729576,
-        #          "dealMoney":"0",                # executed amount in quote
-        #          "dealStock":"0",                # base filled amount
+        #          "dealMoney":"0",                // executed amount in quote
+        #          "dealStock":"0",                // base filled amount
         #          "amount":"100",
         #          "takerFee":"0.001",
         #          "makerFee":"0",
         #          "left":"100",
+        #          "price": "40000", // price if price isset
         #          "dealFee":"0",
-        #          "activation_price":"0.065"      # stop price(if stop limit or stop market)
+        #          "activation_price":"0.065"      // stop price (if stop limit or stop market)
         #      }
         #
         # fetchClosedOrders
@@ -1421,19 +2465,19 @@ class whitebit(Exchange, ImplicitAPI):
         #          "ctime":1659045334.550127,
         #          "ftime":1659045334.550127,
         #          "side":"buy",
-        #          "amount":"5.9940059",           # cost in terms of quote for regular market orders, amount in terms or base for all other order types
+        #          "amount":"5.9940059",           // cost in terms of quote for regular market orders, amount in terms or base for all other order types
         #          "price":"0",
         #          "type":"market",
         #          "takerFee":"0.001",
         #          "makerFee":"0",
         #          "dealFee":"0.0059375815",
-        #          "dealStock":"85",               # base filled amount
-        #          "dealMoney":"5.9375815",        # executed amount in quote
+        #          "dealStock":"85",               // base filled amount
+        #          "dealMoney":"5.9375815",        // executed amount in quote
         #      }
         #
         marketId = self.safe_string(order, 'market')
-        market = self.safe_market(marketId, market, '_')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '_')
+        symbol = marketResolved['symbol']
         side = self.safe_string(order, 'side')
         filled = self.safe_string(order, 'dealStock')
         remaining = self.safe_string(order, 'left')
@@ -1441,9 +2485,12 @@ class whitebit(Exchange, ImplicitAPI):
         if clientOrderId == '':
             clientOrderId = None
         price = self.safe_string(order, 'price')
-        stopPrice = self.safe_number(order, 'activation_price')
+        triggerPrice = self.safe_number(order, 'activation_price')
         orderId = self.safe_string_2(order, 'orderId', 'id')
         type = self.safe_string(order, 'type')
+        orderType = self.parse_order_type(type)
+        if orderType == 'market':
+            remaining = None
         amount = self.safe_string(order, 'amount')
         cost = self.safe_string(order, 'dealMoney')
         if (side == 'buy') and ((type == 'market') or (type == 'stop market')):
@@ -1453,10 +2500,17 @@ class whitebit(Exchange, ImplicitAPI):
         if dealFee is not None:
             fee = {
                 'cost': self.parse_number(dealFee),
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             }
         timestamp = self.safe_timestamp_2(order, 'ctime', 'timestamp')
         lastTradeTimestamp = self.safe_timestamp(order, 'ftime')
+        postOnly = self.safe_bool(order, 'postOnly')
+        ioc = self.safe_bool(order, 'ioc', False)
+        timeInForce = None
+        if ioc:
+            timeInForce = 'IOC'
+        elif postOnly is True:
+            timeInForce = 'PO'
         return self.safe_order({
             'info': order,
             'id': orderId,
@@ -1465,14 +2519,13 @@ class whitebit(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
-            'timeInForce': None,
-            'postOnly': None,
-            'status': None,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
+            'status': self.parse_order_status(self.safe_string(order, 'status')),
             'side': side,
             'price': price,
-            'type': self.parse_order_type(type),
-            'stopPrice': stopPrice,
-            'triggerPrice': stopPrice,
+            'type': orderType,
+            'triggerPrice': triggerPrice,
             'amount': amount,
             'filled': filled,
             'remaining': remaining,
@@ -1480,22 +2533,34 @@ class whitebit(Exchange, ImplicitAPI):
             'cost': cost,
             'fee': fee,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def parse_order_status(self, status: Str) -> Str:
+        statuses = {
+            'CANCELED': 'canceled',
+            'OPEN': 'open',
+            'PARTIALLY_FILLED': 'open',
+            'FILLED': 'closed',
+        }
+        return self.safe_string_lower(statuses, status, status)
+
+    async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all the trades made from a single order
-        :see: https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-deals
+
+        https://docs.whitebit.com/private/http-trade-v4/#query-executed-order-deals
+
         :param str id: order id
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         market = None
         if symbol is not None:
@@ -1512,10 +2577,10 @@ class whitebit(Exchange, ImplicitAPI):
         #                 "fee": "0.00000419198",
         #                 "price": "0.00000701",
         #                 "amount": "598",
-        #                 "id": 149156519,  # trade id
-        #                 "dealOrderId": 3134995325,  # orderId
-        #                 "clientOrderId": "customId11",  # empty string if not specified
-        #                 "role": 2,  # 1 = maker, 2 = taker
+        #                 "id": 149156519, // trade id
+        #                 "dealOrderId": 3134995325, // orderId
+        #                 "clientOrderId": "customId11", // empty string if not specified
+        #                 "role": 2, // 1 = maker, 2 = taker
         #                 "deal": "0.00419198"
         #             }
         #         ],
@@ -1523,24 +2588,134 @@ class whitebit(Exchange, ImplicitAPI):
         #         "limit": 100
         #     }
         #
-        data = self.safe_value(response, 'records', [])
+        data = self.safe_list(response, 'records', [])
         return self.parse_trades(data, market)
 
-    async def fetch_deposit_address(self, code: str, params={}):
+    async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
+        """
+        fetch all withdrawals made from an account
+
+        https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
+        :param str code: unified currency code
+        :param int [since]: the earliest time in ms to fetch withdrawals for
+        :param int [limit]: the maximum number of withdrawals structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.transactionMethod]: transaction method(1=deposit, 2=withdrawal) - automatically set to '2' for withdrawals
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        currency = None
+        request = {}
+        if code is not None:
+            currency = self.currency(code)
+            request['ticker'] = currency['id']
+        if since is not None:
+            request['startDate'] = self.parse_to_int(since / 1000)
+        limitResolved = limit
+        if limit is None or limit > 100:
+            limitResolved = 100
+        request['limit'] = limitResolved
+        # Use transactionMethod parameter to filter withdrawals server-side (method = 2)
+        request['transactionMethod'] = '2'
+        response = await self.v4PrivatePostMainAccountHistory(self.extend(request, params))
+        #
+        #     [
+        #         {
+        #             "id": 123456789,                    // Transaction ID
+        #             "method": "2",                      // Method: 1=deposit, 2=withdrawal (filtered server-side)
+        #             "ticker": "BTC",                    // Currency ticker
+        #             "amount": "0.001",                  // Transaction amount
+        #             "address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", // Withdrawal address
+        #             "memo": "",                         // Memo/tag (if required)
+        #             "network": "BTC",                   // Network name
+        #             "fee": "0.0005",                    // Transaction fee
+        #             "status": "1",                      // Status: 0=pending, 1=completed, 2=failed
+        #             "timestamp": 1641051917,            // Transaction timestamp
+        #             "txid": "abc123def456..."           // Transaction hash
+        #         },
+        #         { ... }                                 // More withdrawal transactions
+        #     ]
+        #
+        return self.parse_transactions(self.safe_list(response, 'records', []), currency, since, limitResolved)
+
+    async def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
+        """
+        fetch history of deposits and withdrawals
+
+        https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
+        :param str [code]: unified currency code
+        :param int [since]: the earliest time in ms to fetch transactions for
+        :param int [limit]: the maximum number of transactions structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.transactionMethod]: transaction method(1=deposit, 2=withdrawal) - automatically set to '1' for deposits
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        currency = None
+        request = {}
+        if code is not None:
+            currency = self.currency(code)
+            request['ticker'] = currency['id']
+        if since is not None:
+            request['startDate'] = self.parse_to_int(since / 1000)
+        limitResolved = limit
+        if limit is None or limit > 100:
+            limitResolved = 100
+        request['limit'] = limitResolved
+        # Do not filter by transactionMethod to get all transactions (deposits and withdrawals)
+        response = await self.v4PrivatePostMainAccountHistory(self.extend(request, params))
+        #
+        #     {
+        #         "records": [
+        #             {
+        #                 "address": "TDepositAddressExample1111111111111",
+        #                 "uniqueId": null,
+        #                 "transactionId": "11111111-2222-3333-4444-555555555555",
+        #                 "createdAt": 1786182572,
+        #                 "currency": "Tether US",
+        #                 "ticker": "USDT",
+        #                 "method": 1,                    // 1 = deposit, 2 = withdraw
+        #                 "amount": "20.723117",
+        #                 "description": null,
+        #                 "memo": null,
+        #                 "fee": "0",
+        #                 "status": 3,
+        #                 "network": "TRC20",
+        #                 "transactionHash": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2",
+        #                 "details": { "partial": null },
+        #                 "centralized": false
+        #             }
+        #         ],
+        #         "total": 1,
+        #         "limit": 100,
+        #         "offset": 0
+        #     }
+        #
+        records = self.safe_list(response, 'records', [])
+        return self.parse_transactions(records, currency, since, limitResolved)
+
+    async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         fetch the deposit address for a currency associated with self account
-        :see: https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-address
-        :see: https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-address
+
+        https://docs.whitebit.com/private/http-main-v4/#get-fiat-deposit-address
+        https://docs.whitebit.com/private/http-main-v4/#get-cryptocurrency-deposit-address
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `address structure <https://docs.ccxt.com/#/?id=address-structure>`
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = self.currency(code)
         request = {
             'ticker': currency['id'],
         }
-        response = None
+        response: dict
         if self.is_fiat(code):
             provider = self.safe_string(params, 'provider')
             if provider is None:
@@ -1550,7 +2725,7 @@ class whitebit(Exchange, ImplicitAPI):
             if amount is None:
                 raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires an amount when the ticker is fiat')
             request['amount'] = amount
-            uniqueId = self.safe_value(params, 'uniqueId')
+            uniqueId = self.safe_string(params, 'uniqueId')
             if uniqueId is None:
                 raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires an uniqueId when the ticker is fiat')
             response = await self.v4PrivatePostMainAccountFiatDepositUrl(self.extend(request, params))
@@ -1583,28 +2758,131 @@ class whitebit(Exchange, ImplicitAPI):
         #     }
         #
         url = self.safe_string(response, 'url')
-        account = self.safe_value(response, 'account', {})
+        account = self.safe_dict(response, 'account', {})
         address = self.safe_string(account, 'address', url)
         tag = self.safe_string(account, 'memo')
         self.check_address(address)
         return {
+            'info': response,
             'currency': code,
+            'network': None,
             'address': address,
             'tag': tag,
-            'network': None,
-            'info': response,
         }
 
-    async def set_leverage(self, leverage: Int, symbol: Str = None, params={}):
+    async def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
+        """
+        create a currency deposit address
+
+        https://docs.whitebit.com/private/http-main-v4/#create-new-address-for-deposit
+
+        :param str code: unified currency code of the currency for the deposit address
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.network]: the blockchain network to create a deposit address on
+        :param str [params.type]: address type, available for specific currencies
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        currency = self.currency(code)
+        request = {
+            'ticker': currency['id'],
+        }
+        response = await self.v4PrivatePostMainAccountCreateNewAddress(self.extend(request, params))
+        #
+        #     {
+        #         "account": {
+        #             "address": "GDTSOI56XNVAKJNJBLJGRNZIVOCIZJRBIDKTWSCYEYNFAZEMBLN75RMN",
+        #             "memo": "48565488244493"
+        #         },
+        #         "required": {
+        #             "maxAmount": "0",
+        #             "minAmount": "1",
+        #             "fixedFee": "0",
+        #             "flexFee": {
+        #                 "maxFee": "0",
+        #                 "minFee": "0",
+        #                 "percent": "0"
+        #             }
+        #         }
+        #     }
+        #
+        data = self.safe_dict(response, 'account', {})
+        return self.parse_deposit_address(data, currency)
+
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
+        #
+        #     {
+        #         "address": "GDTSOI56XNVAKJNJBLJGRNZIVOCIZJRBIDKTWSCYEYNFAZEMBLN75RMN",
+        #         "memo": "48565488244493"
+        #     },
+        #
+        return {
+            'info': depositAddress,
+            'currency': self.safe_currency_code(None, currency),
+            'network': None,
+            'address': self.safe_string(depositAddress, 'address'),
+            'tag': self.safe_string(depositAddress, 'memo'),
+        }
+
+    async def fetch_accounts(self, params: dict = {}) -> list[Account]:
+        """
+        fetch all the accounts associated with a profile
+
+        https://docs.whitebit.com/private/http-main-v4/#sub-account-list
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `account structures <https://docs.ccxt.com/?id=account-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        accounts = []
+        response = await self.v4PrivatePostSubAccountList(params)
+        #
+        #     {
+        #         "offset": 0,
+        #         "limit": 100,
+        #         "data": [
+        #             {
+        #                 "id": "8e667b4a-0b71-4988-8af5-9474dbfaeb51",
+        #                 "alias": "trading_bot",
+        #                 "userId": "u-12345",
+        #                 "email": "s***@example.com",
+        #                 "status": "active",
+        #                 "color": "#FF5733",
+        #                 "kyc": { "shareKyc": false, "kycStatus": "verified" },
+        #                 "permissions": { "spotEnabled": true, "collateralEnabled": false }
+        #             }
+        #         ]
+        #     }
+        #
+        subAccounts = self.safe_list(response, 'data', [])
+        for i in range(0, len(subAccounts)):
+            subAccount = self.safe_dict(subAccounts, i, {})
+            accountId = self.safe_string(subAccount, 'id')
+            accountName = self.safe_string(subAccount, 'alias')
+            accounts.append({
+                'id': accountId,
+                'type': 'subaccount',
+                'name': accountName,
+                'code': None,
+                'info': subAccount,
+            })
+        return accounts
+
+    async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
         """
         set the level of leverage for a market
-        :see: https://docs.whitebit.com/private/http-trade-v4/#change-collateral-account-leverage
+
+        https://docs.whitebit.com/private/http-trade-v4/#change-collateral-account-leverage
+
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         if symbol is not None:
             raise NotSupported(self.id + ' setLeverage() does not allow to set per symbol')
         if (leverage < 1) or (leverage > 20):
@@ -1617,22 +2895,24 @@ class whitebit(Exchange, ImplicitAPI):
         #         "leverage": 5
         #     }
 
-    async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params={}) -> TransferEntry:
+    async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
         transfer currency internally between wallets on the same account
-        :see: https://docs.whitebit.com/private/http-main-v4/#transfer-between-main-and-trade-balances
+
+        https://docs.whitebit.com/private/http-main-v4/#transfer-between-main-and-trade-balances
+
         :param str code: unified currency code
         :param float amount: amount to transfer
         :param str fromAccount: account to transfer from - main, spot, collateral
         :param str toAccount: account to transfer to - main, spot, collateral
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transfer structure <https://docs.ccxt.com/#/?id=transfer-structure>`
+        :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = self.currency(code)
-        accountsByType = self.safe_value(self.options, 'accountsByType')
-        fromAccountId = self.safe_string(accountsByType, fromAccount, fromAccount)
-        toAccountId = self.safe_string(accountsByType, toAccount, toAccount)
+        fromAccountId = self.safe_string(self.options['accountsByType'], fromAccount, fromAccount)
+        toAccountId = self.safe_string(self.options['accountsByType'], toAccount, toAccount)
         amountString = self.currency_to_precision(code, amount)
         request = {
             'ticker': currency['id'],
@@ -1646,7 +2926,7 @@ class whitebit(Exchange, ImplicitAPI):
         #
         return self.parse_transfer(response, currency)
 
-    def parse_transfer(self, transfer, currency: Currency = None):
+    def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
         #    []
         #
@@ -1662,75 +2942,80 @@ class whitebit(Exchange, ImplicitAPI):
             'status': None,
         }
 
-    async def withdraw(self, code: str, amount: float, address, tag=None, params={}):
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
-        :see: https://docs.whitebit.com/private/http-main-v4/#create-withdraw-request
+
+        https://docs.whitebit.com/private/http-main-v4/#create-withdraw-request
+
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        if self.markets is None:
+            await self.load_markets()
         currency = self.currency(code)  # check if it has canDeposit
         request = {
             'ticker': currency['id'],
             'amount': self.currency_to_precision(code, amount),
             'address': address,
         }
-        uniqueId = self.safe_value(params, 'uniqueId')
-        if uniqueId is None:
-            uniqueId = self.uuid22()
+        uniqueIdParam = self.safe_value(paramsWithdrawTag, 'uniqueId')
+        uniqueId = self.uuid22() if (uniqueIdParam is None) else uniqueIdParam
         request['uniqueId'] = uniqueId
         if tag is not None:
             request['memo'] = tag
         if self.is_fiat(code):
-            provider = self.safe_value(params, 'provider')
+            provider = self.safe_string(paramsWithdrawTag, 'provider')
             if provider is None:
                 raise ArgumentsRequired(self.id + ' withdraw() requires a provider when the ticker is fiat')
             request['provider'] = provider
-        response = await self.v4PrivatePostMainAccountWithdraw(self.extend(request, params))
+        response = await self.v4PrivatePostMainAccountWithdraw(self.extend(request, paramsWithdrawTag))
         #
         # empty array with a success status
         # go to deposit/withdraw history and check you request status by uniqueId
         #
         #     []
         #
-        return self.extend({'id': uniqueId}, self.parse_transaction(response, currency))
+        return self.extend(self.parse_transaction(response, currency), {'id': uniqueId})
 
-    def parse_transaction(self, transaction, currency: Currency = None) -> Transaction:
+    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
         #     {
-        #         "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              # deposit address
-        #         "uniqueId": null,                                                                             # unique Id of deposit
-        #         "createdAt": 1593437922,                                                                      # timestamp of deposit
-        #         "currency": "Bitcoin",                                                                        # deposit currency
-        #         "ticker": "BTC",                                                                              # deposit currency ticker
-        #         "method": 1,                                                                                  # called method 1 - deposit, 2 - withdraw
-        #         "amount": "0.0006",                                                                           # amount of deposit
-        #         "description": "",                                                                            # deposit description
-        #         "memo": "",                                                                                   # deposit memo
-        #         "fee": "0",                                                                                   # deposit fee
-        #         "status": 15,                                                                                 # transactions status
-        #         "network": null,                                                                              # if currency is multinetwork
-        #         "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        # deposit transaction hash
+        #         "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              // deposit address
+        #         "uniqueId": null,                                                                             // unique Id of deposit
+        #         "transactionId": "a6d71d69-2b17-4ad8-8b15-2d686c54a1a5",
+        #         "createdAt": 1593437922,                                                                      // timestamp of deposit
+        #         "currency": "Bitcoin",                                                                        // deposit currency
+        #         "ticker": "BTC",                                                                              // deposit currency ticker
+        #         "method": 1,                                                                                  // called method 1 - deposit, 2 - withdraw
+        #         "amount": "0.0006",                                                                           // amount of deposit
+        #         "description": "",                                                                            // deposit description
+        #         "memo": "",                                                                                   // deposit memo
+        #         "fee": "0",                                                                                   // deposit fee
+        #         "status": 15,                                                                                 // transactions status
+        #         "network": null,                                                                              // if currency is multinetwork
+        #         "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        // deposit transaction hash
         #         "details": {
-        #             "partial": {                                                                             # details about partially successful withdrawals
-        #                 "requestAmount": "50000",                                                             # requested withdrawal amount
-        #                 "processedAmount": "39000",                                                           # processed withdrawal amount
-        #                 "processedFee": "273",                                                                # fee for processed withdrawal amount
-        #                 "normalizeTransaction": ""                                                            # deposit id
+        #             "partial": {                                                                              // details about partially successful withdrawals
+        #                 "requestAmount": "50000",                                                             // requested withdrawal amount
+        #                 "processedAmount": "39000",                                                           // processed withdrawal amount
+        #                 "processedFee": "273",                                                                // fee for processed withdrawal amount
+        #                 "normalizeTransaction": ""                                                            // deposit id
         #             }
         #         },
-        #         "confirmations": {                                                                           # if transaction status == 15 you can see self object
-        #             "actual": 1,                                                                              # current block confirmations
-        #             "required": 2                                                                             # required block confirmation for successful deposit
+        #         "confirmations": {                                                                            // if transaction status == 15 you can see this object
+        #             "actual": 1,                                                                              // current block confirmations
+        #             "required": 2                                                                             // required block confirmation for successful deposit
         #         }
+        #         "centralized": false,
         #     }
         #
-        currency = self.safe_currency(None, currency)
+        currencyResolved = self.safe_currency(None, currency)
         address = self.safe_string(transaction, 'address')
         timestamp = self.safe_timestamp(transaction, 'createdAt')
         currencyId = self.safe_string(transaction, 'ticker')
@@ -1738,31 +3023,31 @@ class whitebit(Exchange, ImplicitAPI):
         method = self.safe_string(transaction, 'method')
         return {
             'id': self.safe_string(transaction, 'uniqueId'),
-            'txid': self.safe_string(transaction, 'transactionHash'),
+            'txid': self.safe_string(transaction, 'transactionId'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'network': self.safe_string(transaction, 'network'),
+            'network': self.network_id_to_code(self.safe_string(transaction, 'network'), self.safe_currency_code(currencyId, currencyResolved)),
             'addressFrom': address if (method == '1') else None,
             'address': address,
             'addressTo': address if (method == '2') else None,
             'amount': self.safe_number(transaction, 'amount'),
             'type': 'deposit' if (method == '1') else 'withdrawal',
-            'currency': self.safe_currency_code(currencyId, currency),
+            'currency': self.safe_currency_code(currencyId, currencyResolved),
             'status': self.parse_transaction_status(status),
             'updated': None,
             'tagFrom': None,
-            'tag': None,
+            'tag': self.safe_string(transaction, 'memo'),
             'tagTo': None,
             'comment': self.safe_string(transaction, 'description'),
             'internal': None,
             'fee': {
                 'cost': self.safe_number(transaction, 'fee'),
-                'currency': self.safe_currency_code(currencyId, currency),
+                'currency': self.safe_currency_code(currencyId, currencyResolved),
             },
             'info': transaction,
         }
 
-    def parse_transaction_status(self, status):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             '1': 'pending',
             '2': 'pending',
@@ -1783,16 +3068,19 @@ class whitebit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    async def fetch_deposit(self, id: str, code: Str = None, params={}):
+    async def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch information on a deposit
-        :see: https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
+        https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
         :param str id: deposit id
-        :param str code: not used by whitebit fetchDeposit()
+        :param str code: not used by fetchDeposit()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = None
         request = {
             'transactionMethod': 1,
@@ -1810,52 +3098,55 @@ class whitebit(Exchange, ImplicitAPI):
         #         "offset": 0,
         #         "records": [
         #             {
-        #                 "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              # deposit address
-        #                 "uniqueId": null,                                                                             # unique Id of deposit
-        #                 "createdAt": 1593437922,                                                                      # timestamp of deposit
-        #                 "currency": "Bitcoin",                                                                        # deposit currency
-        #                 "ticker": "BTC",                                                                              # deposit currency ticker
-        #                 "method": 1,                                                                                  # called method 1 - deposit, 2 - withdraw
-        #                 "amount": "0.0006",                                                                           # amount of deposit
-        #                 "description": "",                                                                            # deposit description
-        #                 "memo": "",                                                                                   # deposit memo
-        #                 "fee": "0",                                                                                   # deposit fee
-        #                 "status": 15,                                                                                 # transactions status
-        #                 "network": null,                                                                              # if currency is multinetwork
-        #                 "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        # deposit transaction hash
+        #                 "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              // deposit address
+        #                 "uniqueId": null,                                                                             // unique Id of deposit
+        #                 "createdAt": 1593437922,                                                                      // timestamp of deposit
+        #                 "currency": "Bitcoin",                                                                        // deposit currency
+        #                 "ticker": "BTC",                                                                              // deposit currency ticker
+        #                 "method": 1,                                                                                  // called method 1 - deposit, 2 - withdraw
+        #                 "amount": "0.0006",                                                                           // amount of deposit
+        #                 "description": "",                                                                            // deposit description
+        #                 "memo": "",                                                                                   // deposit memo
+        #                 "fee": "0",                                                                                   // deposit fee
+        #                 "status": 15,                                                                                 // transactions status
+        #                 "network": null,                                                                              // if currency is multinetwork
+        #                 "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        // deposit transaction hash
         #                 "details": {
-        #                     "partial": {                                                                             # details about partially successful withdrawals
-        #                         "requestAmount": "50000",                                                             # requested withdrawal amount
-        #                         "processedAmount": "39000",                                                           # processed withdrawal amount
-        #                         "processedFee": "273",                                                                # fee for processed withdrawal amount
-        #                         "normalizeTransaction": ""                                                            # deposit id
+        #                     "partial": {                                                                              // details about partially successful withdrawals
+        #                         "requestAmount": "50000",                                                             // requested withdrawal amount
+        #                         "processedAmount": "39000",                                                           // processed withdrawal amount
+        #                         "processedFee": "273",                                                                // fee for processed withdrawal amount
+        #                         "normalizeTransaction": ""                                                            // deposit id
         #                     }
         #                 },
-        #                 "confirmations": {                                                                           # if transaction status == 15 you can see self object
-        #                     "actual": 1,                                                                              # current block confirmations
-        #                     "required": 2                                                                             # required block confirmation for successful deposit
+        #                 "confirmations": {                                                                            // if transaction status == 15 you can see this object
+        #                     "actual": 1,                                                                              // current block confirmations
+        #                     "required": 2                                                                             // required block confirmation for successful deposit
         #                 }
         #             },
         #             {...},
         #         ],
-        #         "total": 300                                                                                             # total number of  transactions, use self for calculating ‘limit’ and ‘offset'
+        #         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         #     }
         #
-        records = self.safe_value(response, 'records', [])
-        first = self.safe_value(records, 0, {})
+        records = self.safe_list(response, 'records', [])
+        first = self.safe_dict(records, 0, {})
         return self.parse_transaction(first, currency)
 
-    async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all deposits made to an account
-        :see: https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
+        https://docs.whitebit.com/private/http-main-v4/#get-depositwithdraw-history
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch deposits for
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = None
         request = {
             'transactionMethod': 1,
@@ -1874,52 +3165,58 @@ class whitebit(Exchange, ImplicitAPI):
         #         "offset": 0,
         #         "records": [
         #             {
-        #                 "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              # deposit address
-        #                 "uniqueId": null,                                                                             # unique Id of deposit
-        #                 "createdAt": 1593437922,                                                                      # timestamp of deposit
-        #                 "currency": "Bitcoin",                                                                        # deposit currency
-        #                 "ticker": "BTC",                                                                              # deposit currency ticker
-        #                 "method": 1,                                                                                  # called method 1 - deposit, 2 - withdraw
-        #                 "amount": "0.0006",                                                                           # amount of deposit
-        #                 "description": "",                                                                            # deposit description
-        #                 "memo": "",                                                                                   # deposit memo
-        #                 "fee": "0",                                                                                   # deposit fee
-        #                 "status": 15,                                                                                 # transactions status
-        #                 "network": null,                                                                              # if currency is multinetwork
-        #                 "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        # deposit transaction hash
+        #                 "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                              // deposit address
+        #                 "uniqueId": null,                                                                             // unique Id of deposit
+        #                 "createdAt": 1593437922,                                                                      // timestamp of deposit
+        #                 "currency": "Bitcoin",                                                                        // deposit currency
+        #                 "ticker": "BTC",                                                                              // deposit currency ticker
+        #                 "method": 1,                                                                                  // called method 1 - deposit, 2 - withdraw
+        #                 "amount": "0.0006",                                                                           // amount of deposit
+        #                 "description": "",                                                                            // deposit description
+        #                 "memo": "",                                                                                   // deposit memo
+        #                 "fee": "0",                                                                                   // deposit fee
+        #                 "status": 15,                                                                                 // transactions status
+        #                 "network": null,                                                                              // if currency is multinetwork
+        #                 "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",        // deposit transaction hash
         #                 "details": {
-        #                     "partial": {                                                                             # details about partially successful withdrawals
-        #                         "requestAmount": "50000",                                                             # requested withdrawal amount
-        #                         "processedAmount": "39000",                                                           # processed withdrawal amount
-        #                         "processedFee": "273",                                                                # fee for processed withdrawal amount
-        #                         "normalizeTransaction": ""                                                            # deposit id
+        #                     "partial": {                                                                              // details about partially successful withdrawals
+        #                         "requestAmount": "50000",                                                             // requested withdrawal amount
+        #                         "processedAmount": "39000",                                                           // processed withdrawal amount
+        #                         "processedFee": "273",                                                                // fee for processed withdrawal amount
+        #                         "normalizeTransaction": ""                                                            // deposit id
         #                     }
         #                 },
-        #                 "confirmations": {                                                                           # if transaction status == 15 you can see self object
-        #                     "actual": 1,                                                                              # current block confirmations
-        #                     "required": 2                                                                             # required block confirmation for successful deposit
+        #                 "confirmations": {                                                                            // if transaction status == 15 you can see this object
+        #                     "actual": 1,                                                                              // current block confirmations
+        #                     "required": 2                                                                             // required block confirmation for successful deposit
         #                 }
         #             },
         #             {...},
         #         ],
-        #         "total": 300                                                                                             # total number of  transactions, use self for calculating ‘limit’ and ‘offset'
+        #         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         #     }
         #
-        records = self.safe_value(response, 'records', [])
-        return self.parse_transactions(records, currency, since, limit)
+        records = self.safe_list(response, 'records', [])
+        recordsList = []
+        if records is not None:
+            recordsList = records
+        return self.parse_transactions(recordsList, currency, since, limit)
 
-    async def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    async def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[BorrowInterest]:
         """
         fetch the interest owed by the user for borrowing currency for margin trading
-        :see: https://docs.whitebit.com/private/http-trade-v4/#open-positions
+
+        https://docs.whitebit.com/private/http-trade-v4/#open-positions
+
         :param str code: unified currency code
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch borrrow interest for
         :param int [limit]: the maximum number of structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/#/?id=borrow-interest-structure>`
+        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/?id=borrow-interest-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {}
         market = None
         if symbol is not None:
@@ -1950,7 +3247,7 @@ class whitebit(Exchange, ImplicitAPI):
         interest = self.parse_borrow_interests(response, market)
         return self.filter_by_currency_since_limit(interest, code, since, limit)
 
-    def parse_borrow_interest(self, info, market: Market = None):
+    def parse_borrow_interest(self, info: dict, market: Market = None) -> BorrowInterest:
         #
         #     {
         #         "positionId": 191823,
@@ -1974,40 +3271,47 @@ class whitebit(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, market, '_')
         timestamp = self.safe_timestamp(info, 'modifyDate')
         return {
+            'info': info,
             'symbol': symbol,
-            'marginMode': 'cross',
             'currency': 'USDT',
             'interest': self.safe_number(info, 'unrealizedFunding'),
             'interestRate': 0.00098,  # https://whitebit.com/fees
             'amountBorrowed': self.safe_number(info, 'amount'),
+            'marginMode': 'cross',
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'info': info,
         }
 
-    async def fetch_funding_rate(self, symbol: str, params={}):
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
-        :see: https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
         fetch the current funding rate
+
+        https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `funding rate structure <https://docs.ccxt.com/#/?id=funding-rate-structure>`
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
-        await self.load_markets()
-        symbol = self.symbol(symbol)
-        response = await self.fetch_funding_rates([symbol], params)
-        return self.safe_value(response, symbol)
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.symbol(symbol)
+        response = await self.fetch_funding_rates([symbolValue], params)
+        fundingRate = self.safe_dict(response, symbolValue)
+        return fundingRate
 
-    async def fetch_funding_rates(self, symbols: Strings = None, params={}):
+    async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
-        :see: https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
         fetch the funding rate for multiple markets
+
+        https://docs.whitebit.com/public/http-v4/#available-futures-markets-list
+
         :param str[]|None symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `funding rates structures <https://docs.ccxt.com/#/?id=funding-rates-structure>`, indexe by market symbols
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
         response = await self.v4PublicGetFutures(params)
         #
         #    [
@@ -2025,7 +3329,7 @@ class whitebit(Exchange, ImplicitAPI):
         #            "funding_rate_indicative": "0.000219",
         #            "mark_price_round": "0.01",
         #            "funding_offset": 0,
-        #            "in_delisting": False,
+        #            "in_delisting": false,
         #            "risk_limit_base": "1000000",
         #            "interest_rate": "0.0003",
         #            "order_price_round": "0.1",
@@ -2053,11 +3357,10 @@ class whitebit(Exchange, ImplicitAPI):
         #        }
         #    ]
         #
-        data = self.safe_value(response, 'result', [])
-        result = self.parse_funding_rates(data)
-        return self.filter_by_array(result, 'symbol', symbols)
+        data = self.safe_list(response, 'result', [])
+        return self.parse_funding_rates(data, symbolsNormalized)
 
-    def parse_funding_rate(self, contract, market: Market = None):
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # {
         #     "ticker_id":"ADA_PERP",
@@ -2096,7 +3399,7 @@ class whitebit(Exchange, ImplicitAPI):
         indexPrice = self.safe_number(contract, 'indexPrice')
         interestRate = self.safe_number(contract, 'interestRate')
         fundingRate = self.safe_number(contract, 'funding_rate')
-        nextFundingTime = self.safe_integer(contract, 'next_funding_rate_timestamp')
+        fundingTime = self.safe_integer(contract, 'next_funding_rate_timestamp')
         return {
             'info': contract,
             'symbol': symbol,
@@ -2106,49 +3409,659 @@ class whitebit(Exchange, ImplicitAPI):
             'timestamp': None,
             'datetime': None,
             'fundingRate': fundingRate,
-            'fundingTimestamp': None,
-            'fundingDatetime': self.iso8601(None),
+            'fundingTimestamp': fundingTime,
+            'fundingDatetime': self.iso8601(fundingTime),
             'nextFundingRate': None,
-            'nextFundingTimestamp': nextFundingTime,
-            'nextFundingDatetime': self.iso8601(nextFundingTime),
+            'nextFundingTimestamp': None,
+            'nextFundingDatetime': None,
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
+            'interval': None,
         }
 
-    def is_fiat(self, currency):
-        fiatCurrencies = self.safe_value(self.options, 'fiatCurrencies', [])
+    async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
+        """
+        fetch the history of funding payments paid and received on self account
+
+        https://docs.whitebit.com/private/http-trade-v4/#funding-history
+
+        :param str [symbol]: unified market symbol
+        :param int [since]: the starting timestamp in milliseconds
+        :param int [limit]: the number of entries to return
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms to fetch funding history for
+        :returns dict[]: a list of `funding history structures <https://docs.ccxt.com/?id=funding-history-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires a symbol argument')
+        market = self.market(symbol)
+        request = {
+            'market': market['id'],
+        }
+        if since is not None:
+            request['startDate'] = since
+        if limit is not None:
+            request['limit'] = limit
+        requestUntil, paramsUntil = self.handle_until_option('endDate', request, params)
+        response = await self.v4PrivatePostCollateralAccountFundingHistory(self.extend(requestUntil, paramsUntil))
+        #
+        #     {
+        #         "records": [
+        #             {
+        #                 "market": "BTC_PERP",
+        #                 "fundingTime": "1708704000000",
+        #                 "fundingRate": "0.00017674",
+        #                 "fundingAmount": "-0.171053531892",
+        #                 "positionAmount": "0.019",
+        #                 "settlementPrice": "50938.2",
+        #                 "rateCalculatedTime": "1708675200000"
+        #             },
+        #         ],
+        #         "limit": 100,
+        #         "offset": 0
+        #     }
+        #
+        data = self.safe_list(response, 'records', [])
+        return self.parse_funding_histories(data, market, since, limit)
+
+    def parse_funding_history(self, contract: dict, market: Market = None):
+        #
+        #     {
+        #         "market": "BTC_PERP",
+        #         "fundingTime": "1708704000000",
+        #         "fundingRate": "0.00017674",
+        #         "fundingAmount": "-0.171053531892",
+        #         "positionAmount": "0.019",
+        #         "settlementPrice": "50938.2",
+        #         "rateCalculatedTime": "1708675200000"
+        #     }
+        #
+        marketId = self.safe_string(contract, 'market')
+        timestamp = self.safe_integer(contract, 'fundingTime')
+        return {
+            'info': contract,
+            'symbol': self.safe_symbol(marketId, market, None, 'swap'),
+            'code': None,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': None,
+            'amount': self.safe_number(contract, 'fundingAmount'),
+        }
+
+    def parse_funding_histories(self, contracts: list[dict], market: Market = None, since: Int = None, limit: Int = None) -> list[FundingHistory]:
+        result = []
+        for i in range(0, len(contracts)):
+            contract = self.safe_dict(contracts, i)
+            result.append(self.parse_funding_history(contract, market))
+        sorted = self.sort_by(result, 'timestamp')
+        return self.filter_by_since_limit(sorted, since, limit)
+
+    async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
+        """
+        fetch history of deposits and withdrawals
+
+        https://github.com/whitebit-exchange/api-docs/blob/main/pages/private/http-main-v4.md#get-depositwithdraw-history
+
+        :param str [code]: unified currency code for the currency of the deposit/withdrawals, default is None
+        :param int [since]: timestamp in ms of the earliest deposit/withdrawal, default is None
+        :param int [limit]: max number of deposit/withdrawals to return, default = 50, Min: 1, Max: 100
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+
+ EXCHANGE SPECIFIC PARAMETERS
+        :param number [params.transactionMethod]: Method. Example: 1 to display deposits / 2 to display withdraws. Do not send self parameter in order to receive both deposits and withdraws.
+        :param str [params.address]: Can be used for filtering transactions by specific address or memo.
+        :param str[] [params.addresses]: Can be used for filtering transactions by specific addresses or memos(max: 20).
+        :param str [params.uniqueId]: Can be used for filtering transactions by specific unique id
+        :param int [params.offset]: If you want the request to return entries starting from a particular line, you can use OFFSET clause to tell it where it should start. Default: 0, Min: 0, Max: 10000
+        :param str[] [params.status]: Can be used for filtering transactions by status codes. Caution: You must use self parameter with appropriate transactionMethod and use valid status codes for self method. You can find them below. Example: "status": [3,7]
+        :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        request = {}
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
+            request['ticker'] = currency['id']
+        if limit is not None:
+            request['limit'] = limit  # default 1000
+        response = await self.v4PrivatePostMainAccountHistory(self.extend(request, params))
+        #
+        #    {
+        #        "limit": 100,
+        #        "offset": 0,
+        #        "records": [
+        #            {
+        #                "address": "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE",                                        // deposit address
+        #                "uniqueId": null,                                                                       // unique Id of deposit
+        #                "createdAt": 1593437922,                                                                // timestamp of deposit
+        #                "currency": "Bitcoin",                                                                  // deposit currency
+        #                "ticker": "BTC",                                                                        // deposit currency ticker
+        #                "method": 1,                                                                            // called method 1 - deposit, 2 - withdraw
+        #                "amount": "0.0006",                                                                     // amount of deposit
+        #                "description": "",                                                                      // deposit description
+        #                "memo": "",                                                                             // deposit memo
+        #                "fee": "0",                                                                             // deposit fee
+        #                "status": 15,                                                                           // transactions status
+        #                "network": null,                                                                        // if currency is multinetwork
+        #                "transactionHash": "a275a514013e4e0f927fd0d1bed215e7f6f2c4c6ce762836fe135ec22529d886",  // deposit transaction hash
+        #                "transactionId": "5e112b38-9652-11ed-a1eb-0242ac120002",                                // transaction id
+        #                "details": {
+        #                    "partial": {                                                                        // details about partially successful withdrawals
+        #                        "requestAmount": "50000",                                                       // requested withdrawal amount
+        #                        "processedAmount": "39000",                                                     // processed withdrawal amount
+        #                        "processedFee": "273",                                                          // fee for processed withdrawal amount
+        #                        "normalizeTransaction": ""                                                      // deposit id
+        #                    }
+        #                },
+        #                "confirmations": {                                                                      // if transaction status == 15 (Pending) you can see this object
+        #                    "actual": 1,                                                                        // current block confirmations
+        #                    "required": 2                                                                       // required block confirmation for successful deposit
+        #                }
+        #            },
+        #            {...},
+        #        ],
+        #        "total": 300                                                                                    // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
+        #    }
+        #
+        records = self.safe_list(response, 'records')
+        recordsList = []
+        if records is not None:
+            recordsList = records
+        return self.parse_transactions(recordsList, currency, since, limit)
+
+    async def fetch_convert_quote(self, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        fetch a quote for converting from one currency to another
+
+        https://docs.whitebit.com/private/http-trade-v4/#convert-estimate
+
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float amount: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        fromCurrency = self.currency(fromCode)
+        toCurrency = self.currency(toCode)
+        request = {
+            'from': fromCode,
+            'to': toCode,
+            'amount': self.number_to_string(amount),
+            'direction': 'from',
+        }
+        response = await self.v4PrivatePostConvertEstimate(self.extend(request, params))
+        #
+        #     {
+        #         "give": "4",
+        #         "receive": "0.00004762",
+        #         "rate": "0.0000119",
+        #         "id": "1740889",
+        #         "expireAt": 1741090147,
+        #         "from": "USDT",
+        #         "to": "BTC"
+        #     }
+        #
+        return self.parse_conversion(response, fromCurrency, toCurrency)
+
+    async def create_convert_trade(self, id: str, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        convert from one currency to another
+
+        https://docs.whitebit.com/private/http-trade-v4/#convert-confirm
+
+        :param str id: the id of the trade that you want to make
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float [amount]: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        fromCurrency = self.currency(fromCode)
+        toCurrency = self.currency(toCode)
+        request = {
+            'quoteId': id,
+        }
+        response = await self.v4PrivatePostConvertConfirm(self.extend(request, params))
+        #
+        #     {
+        #         "finalGive": "4",
+        #         "finalReceive": "0.00004772"
+        #     }
+        #
+        return self.parse_conversion(response, fromCurrency, toCurrency)
+
+    async def fetch_convert_trade_history(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Conversion]:
+        """
+        fetch the users history of conversion trades
+
+        https://docs.whitebit.com/private/http-trade-v4/#convert-history
+
+        :param str [code]: the unified currency code
+        :param int [since]: the earliest time in ms to fetch conversions for
+        :param int [limit]: the maximum number of conversion structures to retrieve, default 20, max 200
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.until]: the end time in ms
+        :param str [params.fromTicker]: the currency that you sold and converted from
+        :param str [params.toTicker]: the currency that you bought and converted into
+        :param str [params.quoteId]: the quote id of the conversion
+        :returns dict[]: a list of `conversion structures <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        request = {}
+        if code is not None:
+            request['fromTicker'] = code
+        if since is not None:
+            start = self.parse_to_int(since / 1000)
+            request['from'] = self.number_to_string(start)
+        if limit is not None:
+            request['limit'] = limit
+        requestUntil, paramsUntil = self.handle_until_option('to', request, params, 0.001)
+        response = await self.v4PrivatePostConvertHistory(self.extend(requestUntil, paramsUntil))
+        #
+        #     {
+        #         "records": [
+        #             {
+        #                 "id": "1741105",
+        #                 "path": [
+        #                     {
+        #                         "from": "USDT",
+        #                         "to": "BTC",
+        #                         "rate": "0.00001193"
+        #                     }
+        #                 ],
+        #                 "date": 1741090757,
+        #                 "give": "4",
+        #                 "receive": "0.00004772",
+        #                 "rate": "0.00001193"
+        #             }
+        #         ],
+        #         "total": 1,
+        #         "limit": 100,
+        #         "offset": 0
+        #     }
+        #
+        rows = self.safe_list(response, 'records', [])
+        return self.parse_conversions(rows, code, 'fromCurrency', 'toCurrency', since, limit)
+
+    def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
+        #
+        # fetchConvertQuote
+        #
+        #     {
+        #         "give": "4",
+        #         "receive": "0.00004762",
+        #         "rate": "0.0000119",
+        #         "id": "1740889",
+        #         "expireAt": 1741090147,
+        #         "from": "USDT",
+        #         "to": "BTC"
+        #     }
+        #
+        # createConvertTrade
+        #
+        #     {
+        #         "finalGive": "4",
+        #         "finalReceive": "0.00004772"
+        #     }
+        #
+        # fetchConvertTradeHistory
+        #
+        #     {
+        #         "id": "1741105",
+        #         "path": [
+        #             {
+        #                 "from": "USDT",
+        #                 "to": "BTC",
+        #                 "rate": "0.00001193"
+        #             }
+        #         ],
+        #         "date": 1741090757,
+        #         "give": "4",
+        #         "receive": "0.00004772",
+        #         "rate": "0.00001193"
+        #     }
+        #
+        path = self.safe_list(conversion, 'path', [])
+        first = self.safe_dict(path, 0, {})
+        fromPath = self.safe_string(first, 'from')
+        toPath = self.safe_string(first, 'to')
+        timestamp = self.safe_timestamp_2(conversion, 'date', 'expireAt')
+        fromCoin = self.safe_string(conversion, 'from', fromPath)
+        fromCode = self.safe_currency_code(fromCoin, fromCurrency)
+        toCoin = self.safe_string(conversion, 'to', toPath)
+        toCode = self.safe_currency_code(toCoin, toCurrency)
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': self.safe_string(conversion, 'id'),
+            'fromCurrency': fromCode,
+            'fromAmount': self.safe_number_2(conversion, 'give', 'finalGive'),
+            'toCurrency': toCode,
+            'toAmount': self.safe_number_2(conversion, 'receive', 'finalReceive'),
+            'price': self.safe_number(conversion, 'rate'),
+            'fee': None,
+        }
+
+    async def fetch_position_history(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
+        """
+        fetches historical positions
+
+        https://docs.whitebit.com/private/http-trade-v4/#positions-history
+
+        :param str symbol: unified contract symbol
+        :param int [since]: the earliest time in ms to fetch positions for
+        :param int [limit]: the maximum amount of records to fetch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.positionId]: the id of the requested position
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'market': market['id'],
+        }
+        if since is not None:
+            request['startDate'] = since
+        if limit is not None:
+            request['limit'] = since
+        requestUntil, paramsUntil = self.handle_until_option('endDate', request, params)
+        response = await self.v4PrivatePostCollateralAccountPositionsHistory(self.extend(requestUntil, paramsUntil))
+        #
+        #     [
+        #         {
+        #             "positionId": 479975679,
+        #             "market": "BTC_PERP",
+        #             "openDate": 1741941025.309887,
+        #             "modifyDate": 1741941025.309887,
+        #             "amount": "0.001",
+        #             "basePrice": "82498.7",
+        #             "realizedFunding": "0",
+        #             "liquidationPrice": "0",
+        #             "liquidationState": null,
+        #             "orderDetail": {
+        #                 "id": 1224727949521,
+        #                 "tradeAmount": "0.001",
+        #                 "price": "82498.7",
+        #                 "tradeFee": "0.028874545",
+        #                 "fundingFee": "0",
+        #                 "realizedPnl": "-0.028874545"
+        #             }
+        #         }
+        #     ]
+        #
+        positions = self.parse_positions(response)
+        return self.filter_by_symbol_since_limit(positions, symbol, since, limit)
+
+    async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
+        """
+        fetch all open positions
+
+        https://docs.whitebit.com/private/http-trade-v4/#open-positions
+
+        :param str[] [symbols]: list of unified market symbols
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        response = await self.v4PrivatePostCollateralAccountPositionsOpen(params)
+        #
+        #     [
+        #         {
+        #             "positionId": 479975679,
+        #             "market": "BTC_PERP",
+        #             "openDate": 1741941025.3098869,
+        #             "modifyDate": 1741941025.3098869,
+        #             "amount": "0.001",
+        #             "basePrice": "82498.7",
+        #             "liquidationPrice": "70177.2",
+        #             "pnl": "0",
+        #             "pnlPercent": "0.00",
+        #             "margin": "4.2",
+        #             "freeMargin": "9.9",
+        #             "funding": "0",
+        #             "unrealizedFunding": "0",
+        #             "liquidationState": null,
+        #             "tpsl": null
+        #         }
+        #     ]
+        #
+        return self.parse_positions(response, symbolsNormalized)
+
+    async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
+        """
+        fetch data on a single open contract trade position
+
+        https://docs.whitebit.com/private/http-trade-v4/#open-positions
+
+        :param str symbol: unified market symbol of the market the position is held in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'symbol': market['id'],
+        }
+        response = await self.v4PrivatePostCollateralAccountPositionsOpen(self.extend(request, params))
+        #
+        #     [
+        #         {
+        #             "positionId": 479975679,
+        #             "market": "BTC_PERP",
+        #             "openDate": 1741941025.3098869,
+        #             "modifyDate": 1741941025.3098869,
+        #             "amount": "0.001",
+        #             "basePrice": "82498.7",
+        #             "liquidationPrice": "70177.2",
+        #             "pnl": "0",
+        #             "pnlPercent": "0.00",
+        #             "margin": "4.2",
+        #             "freeMargin": "9.9",
+        #             "funding": "0",
+        #             "unrealizedFunding": "0",
+        #             "liquidationState": null,
+        #             "tpsl": null
+        #         }
+        #     ]
+        #
+        data = self.safe_dict(response, 0, {})
+        return self.parse_position(data, market)
+
+    def parse_position(self, position: dict, market: Market = None) -> Position:
+        #
+        # fetchPosition, fetchPositions
+        #
+        #     {
+        #         "positionId": 479975679,
+        #         "market": "BTC_PERP",
+        #         "openDate": 1741941025.3098869,
+        #         "modifyDate": 1741941025.3098869,
+        #         "amount": "0.001",
+        #         "basePrice": "82498.7",
+        #         "liquidationPrice": "70177.2",
+        #         "pnl": "0",
+        #         "pnlPercent": "0.00",
+        #         "margin": "4.2",
+        #         "freeMargin": "9.9",
+        #         "funding": "0",
+        #         "unrealizedFunding": "0",
+        #         "liquidationState": null,
+        #         "tpsl": null
+        #     }
+        #
+        # fetchPositionHistory
+        #
+        #     {
+        #         "positionId": 479975679,
+        #         "market": "BTC_PERP",
+        #         "openDate": 1741941025.309887,
+        #         "modifyDate": 1741941025.309887,
+        #         "amount": "0.001",
+        #         "basePrice": "82498.7",
+        #         "realizedFunding": "0",
+        #         "liquidationPrice": "0",
+        #         "liquidationState": null,
+        #         "orderDetail": {
+        #             "id": 1224727949521,
+        #             "tradeAmount": "0.001",
+        #             "price": "82498.7",
+        #             "tradeFee": "0.028874545",
+        #             "fundingFee": "0",
+        #             "realizedPnl": "-0.028874545"
+        #         }
+        #     }
+        #
+        marketId = self.safe_string(position, 'market')
+        timestamp = self.safe_timestamp(position, 'openDate')
+        tpsl = self.safe_dict(position, 'tpsl', {})
+        orderDetail = self.safe_dict(position, 'orderDetail', {})
+        return self.safe_position({
+            'info': position,
+            'id': self.safe_string(position, 'positionId'),
+            'symbol': self.safe_symbol(marketId, market),
+            'notional': None,
+            'marginMode': None,
+            'liquidationPrice': self.safe_number(position, 'liquidationPrice'),
+            'entryPrice': self.safe_number(position, 'basePrice'),
+            'unrealizedPnl': self.safe_number(position, 'pnl'),
+            'realizedPnl': self.safe_number(orderDetail, 'realizedPnl'),
+            'percentage': self.safe_number(position, 'pnlPercent'),
+            'contracts': None,
+            'contractSize': None,
+            'markPrice': None,
+            'lastPrice': None,
+            'side': None,
+            'hedged': None,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'lastUpdateTimestamp': self.safe_timestamp(position, 'modifyDate'),
+            'maintenanceMargin': None,
+            'maintenanceMarginPercentage': None,
+            'collateral': self.safe_number(position, 'margin'),
+            'initialMargin': None,
+            'initialMarginPercentage': None,
+            'leverage': None,
+            'marginRatio': None,
+            'stopLossPrice': self.safe_number(tpsl, 'stopLoss'),
+            'takeProfitPrice': self.safe_number(tpsl, 'takeProfit'),
+        })
+
+    def is_fiat(self, currency: str) -> bool:
+        fiatCurrencies = self.safe_list(self.options, 'fiatCurrencies', [])
         return self.in_array(currency, fiatCurrencies)
 
-    def nonce(self):
-        return self.milliseconds()
+    async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
+        """
+        fetches historical funding rate prices
 
-    def sign(self, path, api='public', method='GET', params={}, headers=None, body=None):
+        https://docs.whitebit.com/api-reference/market-data/funding-history
+
+        :param str symbol: unified symbol of the market to fetch the funding rate history for
+        :param int [since]: timestamp in ms of the earliest funding rate to fetch
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch(default 100, max 100)
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest funding rate
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
+        """
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
+        maxLimit = 100
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
+        if paginate:
+            return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, maxLimit)
+        if self.markets is None:
+            await self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'market': market['id'],
+        }
+        if since is not None:
+            request['startDate'] = int(round(since / 1000))
+        requestUntil, paramsUntil = self.handle_until_option('endDate', request, paramsPaginate, 0.001)
+        if limit is not None:
+            requestUntil['limit'] = limit
+        response = await self.v4PublicGetFundingHistoryMarket(self.extend(requestUntil, paramsUntil))
+        #
+        #     [
+        #         {
+        #             "fundingTime": "1773648000",
+        #             "fundingRate": "-0.00004593",
+        #             "market": "ETH_PERP",
+        #             "settlementPrice": "2248.47",
+        #             "rateCalculatedTime": "1773619200"
+        #         }
+        #     ]
+        #
+        return self.parse_funding_rate_histories(response, market, since, limit)
+
+    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
+        marketId = self.safe_string(info, 'market')
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_timestamp(info, 'fundingTime')
+        return {
+            'info': info,
+            'symbol': marketResolved['symbol'],
+            'fundingRate': self.safe_number(info, 'fundingRate'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+        }
+
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
+
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         query = self.omit(params, self.extract_params(path))
-        version = self.safe_value(api, 0)
-        accessibility = self.safe_value(api, 1)
+        version = api[0]
+        accessibility = api[1]
+        publicHeaders = {}
+        publicHeaders['User-Agent'] = 'ccxt/' + self.id + '-' + self.version
         pathWithParams = '/' + self.implode_params(path, params)
-        url = self.urls['api'][version][accessibility] + pathWithParams
+        apiUrl = self.safe_string(self.safe_dict(self.urls['api'], version), accessibility)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + pathWithParams
         if accessibility == 'public':
-            if query:
+            if len(query) > 0:
                 url += '?' + self.urlencode(query)
+        privateBody = None
+        privateHeaders = {}
         if accessibility == 'private':
             self.check_required_credentials()
-            nonce = str(self.nonce())
+            # whitebit requires each nonce to be greater than the previous one unless nonceWindow is enabled
+            nonce = str(self.incrementing_nonce())
             secret = self.encode(self.secret)
             request = '/' + 'api' + '/' + version + pathWithParams
-            body = self.json(self.extend({'request': request, 'nonce': nonce}, params))
-            payload = self.string_to_base64(body)
+            nonceWindow, requestParams = self.handle_option_bool_and_params(params, 'sign', 'nonceWindow', False)
+            privateBody = self.json(self.extend({'request': request, 'nonce': nonce, 'nonceWindow': nonceWindow}, requestParams))
+            payload = self.string_to_base64(privateBody)
             signature = self.hmac(self.encode(payload), secret, hashlib.sha512)
-            headers = {
+            privateHeaders = {
                 'Content-Type': 'application/json',
                 'X-TXC-APIKEY': self.apiKey,
                 'X-TXC-PAYLOAD': payload,
                 'X-TXC-SIGNATURE': signature,
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        isPrivate = (accessibility == 'private')
+        requestBody = None
+        if isPrivate:
+            requestBody = privateBody
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders if (isPrivate) else publicHeaders}
 
-    def handle_errors(self, code, reason, url, method, headers, body, response, requestHeaders, requestBody):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
         if (code == 418) or (code == 429):
             raise DDoSProtection(self.id + ' ' + str(code) + ' ' + reason + ' ' + body)
         if code == 404:
@@ -2157,24 +4070,41 @@ class whitebit(Exchange, ImplicitAPI):
             # For cases where we have a meaningful status
             # {"response":null,"status":422,"errors":{"orderId":["Finished order id 435453454535 not found on your account"]},"notification":null,"warning":"Finished order id 435453454535 not found on your account","_token":null}
             status = self.safe_string(response, 'status')
+            errors = self.safe_dict(response, 'errors')
             # {"code":10,"message":"Unauthorized request."}
             message = self.safe_string(response, 'message')
             # For these cases where we have a generic code variable error key
             # {"code":0,"message":"Validation failed","errors":{"amount":["Amount must be greater than 0"]}}
             codeNew = self.safe_integer(response, 'code')
-            hasErrorStatus = status is not None and status != '200'
+            hasErrorStatus = status is not None and status != '200' and errors is not None
             if hasErrorStatus or codeNew is not None:
                 feedback = self.id + ' ' + body
                 errorInfo = message
                 if hasErrorStatus:
                     errorInfo = status
                 else:
-                    errorObject = self.safe_value(response, 'errors')
-                    if errorObject is not None:
-                        errorKey = list(errorObject.keys())[0]
-                        errorMessageArray = self.safe_value(errorObject, errorKey, [])
-                        errorMessageLength = len(errorMessageArray)
-                        errorInfo = errorMessageArray[0] if (errorMessageLength > 0) else body
+                    errorObject = self.safe_dict(response, 'errors', {})
+                    errorKeys = list(errorObject.keys())
+                    errorsLength = len(errorKeys)
+                    if errorsLength > 0:
+                        errorKey = self.safe_string(errorKeys, 0, '')
+                        errorMessageArray = self.safe_list(errorObject, errorKey, [])
+                        errorInfo = self.safe_string(errorMessageArray, 0, body)
+                self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
+                self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
+                raise ExchangeError(feedback)
+            # {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
+            success = self.safe_bool(response, 'success', True)
+            if not success:
+                errMsg = self.safe_dict(response, 'message', {})
+                errKeys = list(errMsg.keys())
+                errKeysLength = len(errKeys)
+                errorInfo = body
+                if errKeysLength > 0:
+                    errorKey = self.safe_string(errKeys, 0, '')
+                    errorMessageArray = self.safe_list(errMsg, errorKey, [])
+                    errorInfo = self.safe_string(errorMessageArray, 0, body)
+                feedback = self.id + ' ' + body
                 self.throw_exactly_matched_exception(self.exceptions['exact'], errorInfo, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
                 raise ExchangeError(feedback)

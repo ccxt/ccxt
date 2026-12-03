@@ -8,17 +8,22 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchPositions(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchPositions(Exchange exchange, object skippedProperties, object symbol)
     {
-        object method = "watchPositions";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchPositions";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        while (now < ends)
         {
             object response = null;
+            bool success = true;
             try
             {
-                response = await exchange.watchPositions(symbol);
+                response = detypeForComparison(await exchange.WatchPositions(new List<object>() {symbol}));
+                if ((response == null))
+                {
+                    throw new Exception (add(exchange.id, " watch returned undefined response")) ;
+                }
             } catch(Exception e)
             {
                 if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
@@ -26,22 +31,31 @@ public partial class testMainClass : BaseTest
                     throw e;
                 }
                 now = exchange.milliseconds();
-                continue;
+                // continue;
+                success = false;
             }
-            assert(((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an array. "), exchange.json(response)));
-            now = exchange.milliseconds();
-            for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+            if (success)
             {
-                testPosition(exchange, skippedProperties, method, getValue(response, i), null, now);
+                if ((response == null))
+                {
+                    throw new Exception (add(exchange.id, " watch returned undefined response")) ;
+                }
+                testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
+                now = exchange.milliseconds();
+                for (int i = 0; i < getArrayLength(response); i++)
+                {
+                    testPosition(exchange, skippedProperties, method, getValue(response, i), null, now);
+                }
+                testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }
-            testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             //
             // Test with specific symbol
             //
             object positionsForSymbols = null;
+            bool success2 = true;
             try
             {
-                positionsForSymbols = await exchange.watchPositions(new List<object>() {symbol});
+                positionsForSymbols = detypeForComparison(await exchange.WatchPositions(new List<object>() {symbol}));
             } catch(Exception e)
             {
                 if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
@@ -49,18 +63,23 @@ public partial class testMainClass : BaseTest
                     throw e;
                 }
                 now = exchange.milliseconds();
-                continue;
+                // continue;
+                success2 = false;
             }
-            assert(((positionsForSymbols is IList<object>) || (positionsForSymbols.GetType().IsGenericType && positionsForSymbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must return an array, returned "), exchange.json(positionsForSymbols)));
-            // max theoretical 4 positions: two for one-way-mode and two for two-way mode
-            assert(isLessThanOrEqual(getArrayLength(positionsForSymbols), 4), add(add(add(add(exchange.id, " "), method), " positions length for particular symbol should be less than 4, returned "), exchange.json(positionsForSymbols)));
-            now = exchange.milliseconds();
-            for (object i = 0; isLessThan(i, getArrayLength(positionsForSymbols)); postFixIncrement(ref i))
+            if (success2)
             {
-                testPosition(exchange, skippedProperties, method, getValue(positionsForSymbols, i), symbol, now);
+                assert(((positionsForSymbols is IList<object>) || (positionsForSymbols.GetType().IsGenericType && positionsForSymbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must return an array, returned "), exchange.json(positionsForSymbols)));
+                // max theoretical 4 positions: two for one-way-mode and two for two-way mode
+                assert(getArrayLength(positionsForSymbols) <= 4, add(add(add(add(exchange.id, " "), method), " positions length for particular symbol should be less than 4, returned "), exchange.json(positionsForSymbols)));
+                now = exchange.milliseconds();
+                for (int i = 0; i < getArrayLength(positionsForSymbols); i++)
+                {
+                    testPosition(exchange, skippedProperties, method, getValue(positionsForSymbols, i), symbol, now);
+                }
+                testSharedMethods.assertTimestampOrder(exchange, method, symbol, positionsForSymbols);
             }
-            testSharedMethods.assertTimestampOrder(exchange, method, symbol, positionsForSymbols);
         }
+        return true;
     }
 
 }

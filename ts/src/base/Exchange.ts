@@ -1,522 +1,2995 @@
 // ----------------------------------------------------------------------------
-/* eslint-disable */
 
-import * as functions from './functions.js'
-const {
-    isNode
-    , deepExtend
-    , extend
-    , clone
-    , flatten
-    , unique
-    , indexBy
-    , sortBy
-    , sortBy2
-    , safeFloat2
-    , groupBy
-    , aggregate
-    , uuid
-    , unCamelCase
-    , precisionFromString
-    , Throttler
-    , capitalize
-    , now
-    , decimalToPrecision
-    , safeValue
-    , safeValue2
-    , safeString
-    , safeString2
-    , seconds
-    , milliseconds
-    , binaryToBase16
-    , numberToBE
-    , base16ToBinary
-    , iso8601
-    , omit
-    , isJsonEncodedObject
-    , safeInteger
-    , sum
-    , omitZero
-    , implodeParams
-    , extractParams
-    , json
-    , merge
-    , binaryConcat
-    , hash
-    , ecdsa
-    , arrayConcat
-    , encode
-    , urlencode
-    , hmac
-    , numberToString
-    , parseTimeframe
-    , safeInteger2
-    , safeStringLower
-    , parse8601
-    , yyyymmdd
-    , safeStringUpper
-    , safeTimestamp
-    , binaryConcatArray
-    , uuidv1
-    , numberToLE
-    , ymdhms
-    , stringToBase64
-    , decode
-    , uuid22
-    , safeIntegerProduct2
-    , safeIntegerProduct
-    , safeStringLower2
-    , yymmdd
-    , base58ToBinary
-    , binaryToBase58
-    , safeTimestamp2
-    , rawencode
-    , keysort
-    , inArray
-    , isEmpty
-    , ordered
-    , filterBy
-    , uuid16
-    , safeFloat
-    , base64ToBinary
-    , safeStringUpper2
-    , urlencodeWithArrayRepeat
-    , microseconds
-    , binaryToBase64
-    , strip
-    , toArray
-    , safeFloatN
-    , safeIntegerN
-    , safeIntegerProductN
-    , safeTimestampN
-    , safeValueN
-    , safeStringN
-    , safeStringLowerN
-    , safeStringUpperN
-    , urlencodeNested
-    , parseDate
-    , ymd
-    , base64ToString
-    , crc32
-    , packb
-    , TRUNCATE
-    , ROUND
-    , DECIMAL_PLACES
-    , NO_PADDING
-    , TICK_SIZE
-    , SIGNIFICANT_DIGITS
-} = functions
-
-import {
-    keys as keysFunc,
-    values as valuesFunc,
-    inArray as inArrayFunc,
-    vwap as vwapFunc
-} from './functions.js'
+import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { getStarkKey, ethSigToPrivate, sign as starknetCurveSign } from '@scure/starknet';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { sha1 } from '@noble/hashes/legacy.js';
+import * as functions from './functions.js';
+// import {
+//     // keys as keysFunc,
+//     // values as valuesFunc,
+//     // inArray as inArrayFunc,
+//     // vwap as vwapFunc,
+// } from './functions.js';
 // import exceptions from "./errors.js"
-
- import { // eslint-disable-line object-curly-newline
-    ExchangeError
-    , BadSymbol
-    , NullResponse
-    , InvalidAddress
-    , InvalidOrder
-    , NotSupported
-    , BadResponse
-    , AuthenticationError
-    , DDoSProtection
-    , RequestTimeout
-    , NetworkError
-    , ProxyError
-    , ExchangeNotAvailable
-    , ArgumentsRequired
-    , RateLimitExceeded,
+import {
+    ExchangeError,
+    BadSymbol,
+    NullResponse,
+    InvalidAddress,
+    InvalidOrder,
+    NotSupported,
+    OperationFailed,
+    BadResponse,
+    AuthenticationError,
+    DDoSProtection,
+    RequestTimeout,
+    NetworkError,
+    InvalidProxySettings,
+    ExchangeNotAvailable,
+    ArgumentsRequired,
+    RateLimitExceeded,
     BadRequest,
-    ExchangeClosedByUser} from "./errors.js"
-
-import { Precise } from './Precise.js'
-
-
+    UnsubscribeError,
+    ExchangeClosedByUser,
+} from './errors.js';
+import { Precise } from './Precise.js';
 //-----------------------------------------------------------------------------
 import WsClient from './ws/WsClient.js';
-import { Future } from './ws/Future.js';
-import { OrderBook as WsOrderBook, IndexedOrderBook, CountedOrderBook } from './ws/OrderBook.js';
-
+import type Client from './ws/Client.js';
+import { Future, type FutureInterface } from './ws/Future.js';
+import { WsOrderBook, IndexedOrderBook, CountedOrderBook } from './ws/OrderBook.js';
 // ----------------------------------------------------------------------------
 //
-import { axolotl } from './functions/crypto.js';
 // import types
-import type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, DepositAddressResponse, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFeeNetwork, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, BorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks,  Str, Num, MarketInterface, CurrencyInterface, Account, MarginModes, MarketType, Leverage, Leverages } from './types.js';
-// export {Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, DepositAddressResponse, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, Liquidation, FundingHistory} from './types.js'
-// import { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, DepositAddressResponse, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, FundingHistory, MarginMode, Tickers, Greeks, Str, Num, MarketInterface, CurrencyInterface, Account } from './types.js';
-export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, DepositAddressResponse, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, Liquidation, FundingHistory, Greeks, Leverage, Leverages } from './types.js'
-
+import type { Market, Trade, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, OrderType, OrderSide, Position, FundingRate, DepositWithdrawFee, DepositWithdrawFees, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, MarginModification, TradingFeeInterface, Currencies, TradingFees, Conversion, CancellationRequest, IsolatedBorrowRate, IsolatedBorrowRates, CrossBorrowRates, CrossBorrowRate, Dict, FundingRates, LeverageTiers, Bool, int, DepositAddress, LongShortRatio, OrderBooks, OpenInterests, ConstructorArgs, ADL, NullableDict, SubType, NestedDictionary, List, NullableList, Status, PositionModeInfo, MarginLoan, AllGreeks, DepositAddresses, OrderBookL3 } from './types.js';
 // ----------------------------------------------------------------------------
-// move this elsewhere
-import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from './ws/Cache.js'
-import {OrderBook as Ob} from './ws/OrderBook.js';
+// move this elsewhere.
+import { ArrayCache, ArrayCacheByTimestamp } from './ws/Cache.js';
+import { totp } from './functions/totp.js';
+import { decryptPrivateKey } from './functions/crypto-decrypt.js';
+import { abiEncode, TypedDataEncoder } from './functions/ethabi.js';
+import init, * as zklink from '../static_dependencies/zklink/zklink-sdk-web.js';
+import * as Starknet from './functions/starknet.js';
+import { Long } from '../static_dependencies/dydx-v4-client/helpers.js';
 
-import totp from './functions/totp.js';
-import ethers from '../static_dependencies/ethers/index.js';
-import { TypedDataEncoder } from '../static_dependencies/ethers/hash/index.js';
+const {
+    isNode,
+    isBun,
+    selfIsDefined,
+    deepExtend,
+    extend,
+    clone,
+    unique,
+    indexBy,
+    sortBy,
+    sortBy2,
+    safeFloat2,
+    groupBy,
+    aggregate,
+    uuid,
+    unCamelCase,
+    precisionFromString,
+    Throttler,
+    capitalize,
+    now,
+    decimalToPrecision,
+    safeValue,
+    safeValue2,
+    safeString,
+    safeString2,
+    seconds,
+    milliseconds,
+    binaryToBase16,
+    numberToBE,
+    base16ToBinary,
+    iso8601,
+    omit,
+    isJsonEncodedObject,
+    safeInteger,
+    sum,
+    omitZero,
+    implodeParams,
+    extractParams,
+    json,
+    binaryConcat,
+    hash,
+    // ecdsa,
+    arrayConcat,
+    encode,
+    urlencode,
+    hmac,
+    numberToString,
+    roundTimeframe,
+    parseTimeframe,
+    safeInteger2,
+    safeStringLower,
+    parse8601,
+    yyyymmdd,
+    safeStringUpper,
+    safeTimestamp,
+    binaryConcatArray,
+    ymdhms,
+    stringToBase64,
+    decode,
+    uuid22,
+    safeIntegerProduct2,
+    safeIntegerProduct,
+    safeStringLower2,
+    yymmdd,
+    base58ToBinary,
+    binaryToBase58,
+    safeTimestamp2,
+    rawencode,
+    keysort,
+    sort,
+    inArray,
+    isEmpty,
+    filterBy,
+    uuid16,
+    safeFloat,
+    base64ToBinary,
+    safeStringUpper2,
+    urlencodeWithArrayRepeat,
+    microseconds,
+    binaryToBase64,
+    strip,
+    toArray,
+    safeFloatN,
+    safeIntegerN,
+    safeIntegerProductN,
+    safeTimestampN,
+    safeValueN,
+    safeStringN,
+    safeStringLowerN,
+    safeStringUpperN,
+    urlencodeNested,
+    urlencodeBase64,
+    parseDate,
+    ymd,
+    base64ToString,
+    crc32,
+    packb,
+    TRUNCATE,
+    ROUND,
+    DECIMAL_PLACES,
+    NO_PADDING,
+    TICK_SIZE,
+    SIGNIFICANT_DIGITS,
+    sleep,
+    readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows,
+} = functions;
+
+// export {Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, Liquidation, FundingHistory} from './types.js'
+// import { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, Int, OrderType, OrderSide, Position, FundingRateHistory, OpenInterest, Liquidation, OrderRequest, FundingHistory, MarginMode, Tickers, Greeks, Str, Num, MarketInterface, CurrencyInterface, Account } from './types.js';
+export type { Market, Trade, Fee, Ticker, OHLCV, OHLCVC, Order, OrderBook, Balance, Balances, Dictionary, Transaction, Currency, MinMax, IndexType, NullableIndexType, Int, Bool, OrderType, OrderSide, Position, LedgerEntry, BorrowInterest, OpenInterest, LeverageTier, TransferEntry, CrossBorrowRate, FundingRateHistory, Liquidation, FundingHistory, OrderRequest, MarginMode, Tickers, Greeks, Option, OptionChain, Str, Num, MarketInterface, CurrencyInterface, BalanceAccount, MarginModes, MarketType, Leverage, Leverages, LastPrice, LastPrices, Account, Strings, Conversion, DepositAddress, LongShortRatio, ADL } from './types.js';
 // ----------------------------------------------------------------------------
+//
+const dynamicImport = async (moduleName: string) => await import (/* webpackIgnore: true */ /* @vite-ignore */ moduleName); // both bundler hints needed so optional proxy-agent modules are not statically resolved, see https://github.com/ccxt/ccxt/issues/21555
+//
+// ----------------------------------------------------------------------------
+//
+let protobufMexc: any = undefined;
+let encodeAsAny: ((message: any) => any) | undefined = undefined;
+let AuthInfo: any = undefined;
+let Tx: any = undefined;
+let TxBody: any = undefined;
+let TxRaw: any = undefined;
+let SignDoc: any = undefined;
+let SignMode: any = undefined;
+// onJsonResponse regex, hoisted to module scope (shared safely: String.replace resets
+// lastIndex on the global regex) - profiled neutral vs a function-local literal
+// (<2%, within noise, V8 caches the compiled literal anyway), kept hoisted for tidiness
+// snake_case aliases of prototype members, computed once per class as flat [ camel, snake, ... ]
+const aliasPairsCache = new WeakMap<object, string[]> ();
+const unCamelCaseCache = new Map<string, string> ();
+const unCamelCaseCached = (k: string): string => {
+    let snake = unCamelCaseCache.get (k);
+    if (snake === undefined) {
+        snake = unCamelCase (k);
+        unCamelCaseCache.set (k, snake);
+    }
+    return snake;
+};
+const ownerOf = (proto: object, k: string): object | undefined => {
+    for (let o = proto; o !== null; o = Object.getPrototypeOf (o)) {
+        if (Object.prototype.hasOwnProperty.call (o, k)) {
+            return o;
+        }
+    }
+    return undefined;
+};
+const prototypeAliasPairs = (proto: object): string[] => {
+    let pairs = aliasPairsCache.get (proto);
+    if (pairs !== undefined) {
+        return pairs;
+    }
+    pairs = [];
+    for (let o = proto; o !== null; o = Object.getPrototypeOf (o)) {
+        const names = Object.getOwnPropertyNames (o);
+        for (let i = 0; i < names.length; i++) {
+            const k = names[i];
+            const snake = unCamelCaseCached (k);
+            if (snake === k) {
+                continue;
+            }
+            // a class defining both names itself needs no alias
+            const owner = ownerOf (proto, k);
+            if ((owner !== undefined) && (owner === ownerOf (proto, snake))) {
+                continue;
+            }
+            pairs.push (k, snake);
+        }
+    }
+    aliasPairsCache.set (proto, pairs);
+    return pairs;
+};
+const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
+
+// -----------------------------------------------------------------------------
 /**
  * @class Exchange
  */
-export default class Exchange {
-    options: {
-        [key: string]: any;
-    }
+export class BaseExchange {
+    // unCamelCase aliases are attached at construction time, so the class is indexable by string
+    [key: string]: any;
 
-    throttleProp = undefined
+    // this is updated by vss.js when building
+    static ccxtVersion = '4.5.95';
 
-    api = undefined
+    options: Dict;
+
+    isSandboxModeEnabled: boolean = false;
+
+    api!: Dictionary<Dict>;
+    certified: boolean = false;
+    pro: boolean = false;
+    countries: Strings = undefined;
 
     // PROXY & USER-AGENTS (see "examples/proxy-usage" file for explanation)
-    proxy: any; // maintained for backwards compatibility, no-one should use it from now on
-    proxyUrl: string;
-    proxy_url: string;
+    proxy: any;  // maintained for backwards compatibility, no-one should use it from now on
+    proxyUrl: Str = undefined;
+    proxy_url: Str = undefined;
     proxyUrlCallback: any;
     proxy_url_callback: any;
-    httpProxy: string;
-    http_proxy: string;
+    httpProxy: Str = undefined;
+    http_proxy: Str = undefined;
     httpProxyCallback: any;
     http_proxy_callback: any;
-    httpsProxy: string;
-    https_proxy: string;
+    httpsProxy: Str = undefined;
+    https_proxy: Str = undefined;
     httpsProxyCallback: any;
     https_proxy_callback: any;
-    socksProxy: string;
-    socks_proxy: string;
+    socksProxy: Str = undefined;
+    socks_proxy: Str = undefined;
     socksProxyCallback: any;
     socks_proxy_callback: any;
-    userAgent: { 'User-Agent': string } | false = undefined;
-    user_agent: { 'User-Agent': string } | false = undefined;
-    wsProxy: string;
-    ws_proxy: string;
-    wssProxy: string;
-    wss_proxy: string;
-    wsSocksProxy: string;
-    ws_socks_proxy: string;
+    userAgent: { 'User-Agent': string } | false | undefined = undefined;
+    user_agent: { 'User-Agent': string } | false | undefined = undefined;
+    wsProxy: Str = undefined;
+    ws_proxy: Str = undefined;
+    wssProxy: Str = undefined;
+    wss_proxy: Str = undefined;
+    wsSocksProxy: Str = undefined;
+    ws_socks_proxy: Str = undefined;
     //
-    userAgents: any = {
+    userAgents: Dictionary<string> = {
         'chrome': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.94 Safari/537.36',
         'chrome39': 'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.71 Safari/537.36',
         'chrome100': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36',
     };
-    headers: any = {};
-    origin = '*' // CORS origin
-    //
-    agent = undefined; // maintained for backwards compatibility
-    nodeHttpModuleLoaded = false;
-    httpAgent = undefined;
-    httpsAgent = undefined;
 
-    minFundingAddressLength = 1 // used in checkAddress
-    substituteCommonCurrencyCodes = true  // reserved
-    quoteJsonNumbers = true // treat numbers in json as quoted precise strings
-    number: (numberString: string) => number = Number // or String (a pointer to a function)
-    handleContentTypeApplicationZip = false
+    headers: Dictionary<string> = {};
+    returnResponseHeaders: boolean = false;
+    origin: string = '*';  // CORS origin
+    MAX_VALUE: number = Number.MAX_VALUE;
+    //
+    agent: any = undefined;  // maintained for backwards compatibility
+    httpAgent: any = undefined;
+    httpsAgent: any = undefined;
+
+    minFundingAddressLength: number = 1;  // used in checkAddress
+    // alias -> unified network code; aliases are accepted as input but never returned
+    networkAliases: Dictionary<string> = {
+        'ETH': 'ERC20',
+        'TRX': 'TRC20',
+        'BSC': 'BEP20',
+        'BSC20': 'BEP20',
+        'CRONOS': 'CRC20',
+        'ARB': 'ARBITRUM',
+        'ARBONE': 'ARBITRUM',
+        'ARBNOVA': 'ARBITRUM_NOVA',
+    };
+
+    substituteCommonCurrencyCodes: boolean = true;  // reserved
+    quoteJsonNumbers: boolean = true;  // quote json numbers as precise strings when a response carries precision-risky (16+ digit or exponent) numbers
+    // eslint-disable-next-line no-unused-vars
+    number: (numberString: string) => number = Number;  // or String (a pointer to a function)
+    handleContentTypeApplicationZip: boolean = false;
 
     // whether fees should be summed by currency code
-    reduceFees = true
+    reduceFees: boolean = true;
 
     // do not delete this line, it is needed for users to be able to define their own fetchImplementation
-    fetchImplementation: any
-    AbortError: any
-    FetchError: any
+    fetchImplementation: any;
+    AbortError: any;
+    FetchError: any;
+    // native fetch client state (see loadFetchImplementation)
+    fetchImplementationLoading?: Promise<any>;
+    fetchIsNative: boolean = false;
+    undiciModule: any = undefined;
+    zlibModule: any = undefined;  // node:zlib, for transparent response decompression on the undici.request path
+    httpStatusTexts: Dict = {};  // node:http STATUS_CODES, undici.request carries no reason phrases
+    fetchDispatcher: any = undefined;  // shared keep-alive undici Agent (node only)
 
-    validateServerSsl = true
-    validateClientSsl = false
+    validateServerSsl: boolean = true;
+    validateClientSsl: boolean = false;
 
-    timeout       = 10000 // milliseconds
-    verbose       = false
-    twofa         = undefined // two-factor authentication (2FA)
+    timeout: number = 10000;  // milliseconds
+    verbose: boolean = false;
 
-    apiKey: string;
-    secret: string;
-    uid: string;
-    login:string;
-    password: string;
-    privateKey: string;// a "0x"-prefixed hexstring private key for a wallet
-    walletAddress: string; // a wallet address "0x"-prefixed hexstring
-    token: string; // reserved for HTTP auth in some cases
+    apiKey!: string;
+    secret!: string;
+    uid!: string;
+    login!: string;
+    password!: string;
+    privateKey!: string;  // a "0x"-prefixed hexstring private key for a wallet
+    walletAddress!: string;  // a wallet address "0x"-prefixed hexstring
+    token!: string;  // reserved for HTTP auth in some cases
+    twofa!: string;
+    accountId!: string;
 
-    balance      = {}
-    orderbooks: Dictionary<Ob>   = {}
-    tickers: Dictionary<Ticker>      = {}
-    bidsasks: Dictionary<Ticker>     = {}
-    orders: ArrayCache       = undefined
-    triggerOrders: ArrayCache = undefined
-    trades: Dictionary<ArrayCache>
-    transactions = {}
-    ohlcvs: Dictionary<Dictionary<ArrayCacheByTimestamp>>
-    myTrades: ArrayCache;
-    positions: any;
-    urls: {
+    balance: Dict = {};
+    liquidations: ArrayCache | undefined = undefined;
+    orderbooks: Dictionary<WsOrderBook> = {};
+    tickers: Dictionary<Ticker> = {};
+    fundingRates: Dictionary<FundingRate> = {};
+    bidsasks: Dictionary<Ticker> = {};
+    orders: ArrayCache | undefined = undefined;
+    triggerOrders!: ArrayCache;
+    trades: Dictionary<ArrayCache>;
+    transactions: Dictionary<Transaction> = {};
+    ohlcvs: Dictionary<Dictionary<ArrayCacheByTimestamp>>;
+    myLiquidations: ArrayCache | undefined = undefined;
+    myTrades: ArrayCache | undefined;
+    positions: ArrayCache | undefined = undefined;
+    positionsByType: Dictionary<ArrayCache> = {};
+    urls!: {
         logo?: string;
-        api?: string | Dictionary<string>;
-        test?: string | Dictionary<string>;
+        api: Dict;
+        test: NestedDictionary;
         www?: string;
         doc?: string[];
         api_management?: string;
         fees?: string;
         referral?: string;
+        [key: string]: any;
     };
 
-    requiresWeb3 = false
-    requiresEddsa = false
-    precision: {
-        amount: number | undefined,
-        price: number | undefined
+    requiresWeb3: boolean = false;
+    precision!: {
+        amount: Num,
+        price: Num,
+        cost?: Num,
+        base?: Num,
+        quote?: Num,
     };
 
-    enableLastJsonResponse = true
-    enableLastHttpResponse = true
-    enableLastResponseHeaders = true
-    last_http_response    = undefined
-    last_json_response    = undefined
-    last_response_headers = undefined
-    last_request_headers  = undefined
-    last_request_body     = undefined
-    last_request_url      = undefined
-    last_request_path     = undefined
+    enableLastJsonResponse: boolean = false;
+    enableLastHttpResponse: boolean = true;
+    enableLastResponseHeaders: boolean = true;
+    last_http_response: string | undefined = undefined;
+    last_json_response: Dict | undefined = undefined;
+    last_response_headers: Dictionary<string> | undefined = undefined;
+    last_request_headers: Dictionary<string> | undefined = undefined;
+    last_request_body: any = undefined;
+    last_request_url: Str = undefined;
+    last_request_path: Str = undefined;
+    fetchHistoryCache: Dictionary<any>[] = [];
+    fetchHistoryCacheSize: number = 0;
 
-    id: string = undefined
+    id: string = 'Exchange';
 
-    markets: Dictionary<any> = undefined
-    has: Dictionary<boolean | 'emulated'>
-
-    status = undefined
-
-    requiredCredentials: {
-        apiKey: boolean;
-        secret: boolean;
-        uid: boolean;
-        login: boolean;
-        password: boolean;
-        twofa: boolean;
-        privateKey: boolean;
-        walletAddress: boolean;
-        token: boolean;
+    markets!: Dictionary<any> | undefined;
+    has!: Dictionary<boolean | 'emulated' | undefined>;
+    features!: Dictionary<Dictionary<any> | undefined>;
+    status!: {
+        status: Str,
+        updated: Num,
+        eta: Num,
+        url: Str,
+        info: any,
     };
-    rateLimit: number = undefined; // milliseconds
-    tokenBucket = undefined
-    throttler = undefined
-    enableRateLimit: boolean = undefined;
 
-    httpExceptions = undefined
+    requiredCredentials!: {
+        apiKey: Bool,
+        secret: Bool,
+        uid: Bool,
+        login: Bool,
+        password: Bool,
+        twofa: Bool,  // 2-factor authentication (one-time password key)
+        privateKey: Bool,  // a "0x"-prefixed hexstring private key for a wallet
+        walletAddress: Bool,  // the wallet address "0x"-prefixed hexstring
+        token: Bool,  // reserved for HTTP auth in some cases
+        [key: string]: Bool,
+    };
 
-    limits: {
+    rateLimit: Num = 2000; // milliseconds
+    tokenBucket!: Dictionary<number>;
+    throttler: any = undefined;
+    enableRateLimit: boolean = true;
+    rollingWindowSize: number = 0.0;  // set to 0.0 to use leaky bucket rate limiter
+    rateLimiterAlgorithm: string = 'leakyBucket';
+
+    httpExceptions!: Dictionary<any>;
+
+    limits!: {
         amount?: MinMax,
         cost?: MinMax,
         leverage?: MinMax,
         price?: MinMax,
     };
-    fees: object;
-    markets_by_id: Dictionary<any> = undefined;
-    symbols: string[] = undefined;
-    ids: string[] = undefined;
-    currencies: Dictionary<Currency> = undefined;
 
-    baseCurrencies = undefined
-    quoteCurrencies = undefined
-    currencies_by_id = undefined
-    codes = undefined
+    fees!: {
+        trading: {
+            tierBased: Bool,
+            percentage: Bool,
+            taker: Num,
+            maker: Num,
+        },
+        funding: {
+            tierBased: Bool,
+            percentage: Bool,
+            withdraw: {},
+            deposit: {},
+        },
+    };
 
-    reloadingMarkets = undefined
-    marketsLoading = undefined
+    markets_by_id!: Dictionary<any> | undefined;
+    symbols: string[] = [];
+    ids: Strings = undefined;
+    currencies: Currencies = {};
 
-    accounts = undefined
-    accountsById = undefined
+    baseCurrencies: Dictionary<CurrencyInterface> | undefined = undefined;
+    quoteCurrencies: Dictionary<CurrencyInterface> | undefined = undefined;
+    currencies_by_id: Dictionary<CurrencyInterface> | undefined = undefined;
+    codes: Strings = undefined;
 
-    commonCurrencies = undefined
+    reloadingMarkets: Bool = undefined;
+    marketsLoading!: Promise<Dictionary<Market>>;
 
-    hostname: string = undefined;
+    accounts!: Account[];
+    accountsById!: Dictionary<Account>;
 
-    precisionMode: number = undefined;
-    paddingMode = undefined
+    commonCurrencies!: Dictionary<string>;
 
-    exceptions = {}
-    timeframes: Dictionary<number | string> = {}
+    hostname: Str = undefined;
 
-    version: string = undefined;
+    precisionMode: Int = undefined;
+    paddingMode: Int = undefined;
 
-    marketsByAltname = undefined
+    // nested by design: exchanges declare { 'exact': {...}, 'broad': {...} }
+    // and pro subclasses add a 'ws' sub-tree, with error classes as values
+    exceptions: Dictionary<Dict> = {};
+    timeframes: Dictionary<number | string> = {};
 
-    name:string = undefined
+    version: Str = undefined;
 
-    lastRestRequestTimestamp:number;
+    name: Str = undefined;
 
-    targetAccount = undefined
+    lastRestRequestTimestamp: int;
 
-    stablePairs = {}
+    targetAccount!: string;
+
+    httpProxyAgentModule: any = undefined;
+    httpsProxyAgentModule: any = undefined;
+    socksProxyAgentModule: any = undefined;
+    socksProxyAgentModuleChecked: boolean = false;
+    proxyDictionaries: Dictionary<any> = {};  // proxyUrl -> undici dispatcher (native fetch path) or node-style agent (legacy fetchImplementation / ws paths), distinguished by the 'dispatch' method
+    proxyDictionariesMaxSize: number = 8;  // FIFO cap - an undici dispatcher entry holds ~23KB of eagerly-allocated pool state, so rotating-proxy setups would otherwise grow the cache without bound; evicted undici dispatchers are closed gracefully, evicted legacy agents are just dropped (they may still back live ws connections)
+    proxiesModulesLoading?: Promise<any>;
+    alias: boolean = false;
 
     // WS/PRO options
-    clients = {}
-    newUpdates = true
-    streaming = {}
+    clients: Dictionary<WsClient> = {};
+    newUpdates: boolean = true;
+    streaming: Dictionary<Dict> = {};
 
-    alias = false;
+    // INTERNAL METHODS
+    sleep = sleep;
+    deepExtend = deepExtend;
+    deepExtendSafe = deepExtend;
+    isNode = isNode;
+    extend = extend;
+    clone = clone;
+    unique = unique;
+    indexBy = indexBy;
+    indexBySafe = indexBy;
+    roundTimeframe = roundTimeframe;
+    sortBy = sortBy;
+    sortBy2 = sortBy2;
+    groupBy = groupBy;
+    aggregate = aggregate;
+    uuid = uuid;
+    unCamelCase = unCamelCase;
+    precisionFromString = precisionFromString;
+    capitalize = capitalize;
+    now = now;
+    decimalToPrecision = decimalToPrecision;
+    safeValue = safeValue;
+    safeValue2 = safeValue2;
+    safeString = safeString;
+    safeString2 = safeString2;
+    safeFloat = safeFloat;
+    safeFloat2 = safeFloat2;
+    seconds = seconds;
+    milliseconds = milliseconds;
+    binaryToBase16 = binaryToBase16;
+    numberToBE = numberToBE;
+    base16ToBinary = base16ToBinary;
+    decryptPrivateKey = decryptPrivateKey;
+    iso8601 = iso8601;
+    omit = omit;
+    isJsonEncodedObject = isJsonEncodedObject;
+    safeInteger = safeInteger;
+    sum = sum;
+    omitZero = omitZero;
+    implodeParams = implodeParams;
+    extractParams = extractParams;
+    json = json;
+    binaryConcat = binaryConcat;
+    hash = hash;
+    arrayConcat = arrayConcat;
+    encode = encode;
+    urlencode = urlencode;
+    hmac = hmac;
+    numberToString = numberToString;
+    parseTimeframe = parseTimeframe;
+    safeInteger2 = safeInteger2;
+    safeStringLower = safeStringLower;
+    parse8601 = parse8601;
+    yyyymmdd = yyyymmdd;
+    safeStringUpper = safeStringUpper;
+    safeTimestamp = safeTimestamp;
+    binaryConcatArray = binaryConcatArray;
+    ymdhms = ymdhms;
+    yymmdd = yymmdd;
+    stringToBase64 = stringToBase64;
+    decode = decode;
+    uuid22 = uuid22;
+    safeIntegerProduct2 = safeIntegerProduct2;
+    safeIntegerProduct = safeIntegerProduct;
+    binaryToBase58 = binaryToBase58;
+    base58ToBinary = base58ToBinary;
+    base64ToBinary = base64ToBinary;
+    safeTimestamp2 = safeTimestamp2;
+    rawencode = rawencode;
+    keysort = keysort;
+    sort = sort;
+    inArray = inArray;
+    safeStringLower2 = safeStringLower2;
+    safeStringUpper2 = safeStringUpper2;
+    isEmpty = isEmpty;
+    filterBy = filterBy;
+    uuid16 = uuid16;
+    urlencodeWithArrayRepeat = urlencodeWithArrayRepeat;
+    microseconds = microseconds;
+    binaryToBase64 = binaryToBase64;
+    strip = strip;
+    toArray = toArray;
+    safeFloatN = safeFloatN;
+    safeIntegerN = safeIntegerN;
+    safeIntegerProductN = safeIntegerProductN;
+    safeTimestampN = safeTimestampN;
+    safeValueN = safeValueN;
+    safeStringN = safeStringN;
+    safeStringLowerN = safeStringLowerN;
+    safeStringUpperN = safeStringUpperN;
+    urlencodeNested = urlencodeNested;
+    parseDate = parseDate;
+    ymd = ymd;
+    base64ToString = base64ToString;
+    crc32 = crc32;
+    packb = packb;
+    urlencodeBase64 = urlencodeBase64;
+    // io
+    readFile = readFile;
+    writeFile = writeFile;
+    existsFile = existsFile;
+    getTempDir = getTempDir;
 
-    deepExtend = deepExtend
-    isNode = isNode
-    keys = keysFunc
-    values = valuesFunc
-    extend = extend
-    clone = clone
-    flatten = flatten
-    unique = unique
-    indexBy = indexBy
-    sortBy = sortBy
-    sortBy2 = sortBy2
-    groupBy = groupBy
-    aggregate = aggregate
-    uuid = uuid
-    unCamelCase = unCamelCase
-    precisionFromString = precisionFromString
-    capitalize = capitalize
-    now = now
-    decimalToPrecision = decimalToPrecision
-    safeValue = safeValue
-    safeValue2 = safeValue2
-    safeString = safeString
-    safeString2 = safeString2
-    safeFloat = safeFloat
-    safeFloat2 = safeFloat2
-    seconds = seconds
-    milliseconds = milliseconds
-    binaryToBase16 = binaryToBase16
-    numberToBE = numberToBE
-    base16ToBinary = base16ToBinary
-    iso8601 = iso8601
-    omit = omit
-    isJsonEncodedObject = isJsonEncodedObject
-    safeInteger = safeInteger
-    sum = sum
-    omitZero = omitZero
-    implodeParams = implodeParams
-    extractParams = extractParams
-    json = json
-    vwap = vwapFunc
-    merge = merge
-    binaryConcat = binaryConcat
-    hash = hash
-    arrayConcat = arrayConcat
-    encode = encode
-    urlencode = urlencode
-    hmac = hmac
-    numberToString = numberToString
-    parseTimeframe = parseTimeframe
-    safeInteger2 = safeInteger2
-    safeStringLower = safeStringLower
-    parse8601 = parse8601
-    yyyymmdd = yyyymmdd
-    safeStringUpper = safeStringUpper
-    safeTimestamp = safeTimestamp
-    binaryConcatArray = binaryConcatArray
-    uuidv1 = uuidv1
-    numberToLE = numberToLE
-    ymdhms = ymdhms
-    yymmdd = yymmdd
-    stringToBase64 = stringToBase64
-    decode = decode
-    uuid22 = uuid22
-    safeIntegerProduct2 = safeIntegerProduct2
-    safeIntegerProduct = safeIntegerProduct
-    binaryToBase58 = binaryToBase58
-    base58ToBinary = base58ToBinary
-    base64ToBinary = base64ToBinary
-    safeTimestamp2 = safeTimestamp2
-    rawencode = rawencode
-    keysort = keysort
-    inArray = inArray
-    safeStringLower2 = safeStringLower2
-    safeStringUpper2 = safeStringUpper2
-    isEmpty = isEmpty
-    ordered = ordered
-    filterBy = filterBy
-    uuid16 = uuid16
-    urlencodeWithArrayRepeat = urlencodeWithArrayRepeat
-    microseconds = microseconds
-    binaryToBase64 = binaryToBase64
-    strip = strip
-    toArray = toArray
-    safeFloatN = safeFloatN
-    safeIntegerN = safeIntegerN
-    safeIntegerProductN = safeIntegerProductN
-    safeTimestampN = safeTimestampN
-    safeValueN = safeValueN
-    safeStringN = safeStringN
-    safeStringLowerN = safeStringLowerN
-    safeStringUpperN = safeStringUpperN
-    urlencodeNested = urlencodeNested
-    parseDate = parseDate
-    ymd = ymd
-    base64ToString = base64ToString
-    crc32 = crc32
-    packb = packb
+    constructor (userConfig: ConstructorArgs = {}) {
+        Object.assign (this, functions);
+        //
+        //     if (isNode) {
+        //         this.nodeVersion = process.version.match (/\d+\.\d+\.\d+/)[0]
+        //         this.userAgent = {
+        //             'User-Agent': 'ccxt/' + Exchange.ccxtVersion +
+        //                 ' (+https://github.com/ccxt/ccxt)' +
+        //                 ' Node.js/' + this.nodeVersion + ' (JavaScript)'
+        //         }
+        //     }
+        //
+        this.options = this.getDefaultOptions (); // exchange-specific options if any
+        // fetch implementation options (JS only)
+        // http properties
+        this.headers = {};
+        this.origin = '*'; // CORS origin
+        // underlying properties
+        this.minFundingAddressLength = 1; // used in checkAddress
+        this.substituteCommonCurrencyCodes = true;  // reserved
+        this.quoteJsonNumbers = true; // quote json numbers as precise strings when a response carries precision-risky numbers
+        this.number = Number; // or String (a pointer to a function)
+        this.handleContentTypeApplicationZip = false;
+        // whether fees should be summed by currency code
+        this.reduceFees = true;
+        // do not delete this line, it is needed for users to be able to define their own fetchImplementation
+        this.fetchImplementation = undefined;
+        this.validateServerSsl = true;
+        this.validateClientSsl = false;
+        // default property values
+        this.timeout = 10000; // milliseconds
+        this.verbose = false;
+        // placeholders for cached data
+        this.balance = {};
+        this.bidsasks = {};
+        this.orderbooks = {};
+        this.tickers = {};
+        this.liquidations = undefined;
+        this.orders = undefined;
+        this.trades = {};
+        this.transactions = {};
+        this.ohlcvs = {};
+        this.myLiquidations = undefined;
+        this.myTrades = undefined;
+        this.positions = undefined;
+        this.positionsByType = {};
+        // web3 and cryptography flags
+        this.requiresWeb3 = false;
+        // response handling flags and properties
+        this.lastRestRequestTimestamp = 0;
+        this.enableLastJsonResponse = false;
+        this.enableLastHttpResponse = true;
+        this.enableLastResponseHeaders = true;
+        this.last_json_response = undefined;
+        this.last_request_body = undefined;
+        // camelCase and snake_notation support
+        const instanceNames = Object.getOwnPropertyNames (this);
+        for (let i = 0; i < instanceNames.length; i++) {
+            const k = instanceNames[i];
+            const snake = unCamelCaseCached (k);
+            if (snake !== k) {
+                this[snake] = this[k];
+            }
+        }
+        const pairs = prototypeAliasPairs (Object.getPrototypeOf (this));
+        for (let i = 0; i < pairs.length; i += 2) {
+            this[pairs[i + 1]] = this[pairs[i]];
+        }
+        // merge constructor overrides to this instance
+        const configEntries = Object.entries (this.describe ()).concat (Object.entries (userConfig));
+        for (let i = 0; i < configEntries.length; i++) {
+            const [ property, value ] = configEntries[i];
+            if ((value !== undefined) && (value !== null) && (Object.getPrototypeOf (value) === Object.prototype)) {
+                this[property] = this.deepExtend (this[property], value);
+            } else {
+                this[property] = value;
+            }
+        }
+        this.newUpdates = ((this.options as any).newUpdates !== undefined) ? (this.options as any).newUpdates : true;
+        this.afterConstruct (userConfig);
+        // exchange specific libs
+        this.loadExchangeSpecificFiles ();
+    }
 
-    describe () {
+    /**
+     * @method
+     * @name Exchange#setValidateServerSsl
+     * @description enables or disables server ssl certificate validation for REST and WS connections, disable only for servers with self-signed certificates such as a local IBKR client portal gateway
+     * @param {boolean} validate false skips certificate and hostname verification
+     */
+    setValidateServerSsl (validate: boolean) {
+        this.validateServerSsl = validate;
+    }
+
+    async loadExchangeSpecificFiles () {
+        if (this.id === 'mexc') {
+            try {
+                protobufMexc = await import ('../protobuf/mexc/compiled.cjs');
+            } catch (e) {
+                // TODO: handle error
+            }
+        }
+    }
+
+    uuid5 (namespace: string, name: string): string {
+        const nsBytes = (namespace
+            .replace (/-/g, '')
+            .match (/.{1,2}/g) as string[])
+            .map ((byte) => parseInt (byte, 16));
+        const nameBytes = new TextEncoder ().encode (name);
+        const data = new Uint8Array ([ ...nsBytes, ...nameBytes ]);
+        const nsHash = sha1 (data);
+        nsHash[6] = (nsHash[6] & 0x0f) | 0x50;
+        nsHash[8] = (nsHash[8] & 0x3f) | 0x80;
+        const hex = [ ...nsHash.slice (0, 16) ]
+            .map ((b) => b.toString (16).padStart (2, '0'))
+            .join ('');
+        return [
+            hex.substring (0, 8),
+            hex.substring (8, 12),
+            hex.substring (12, 16),
+            hex.substring (16, 20),
+            hex.substring (20, 32),
+        ].join ('-');
+    }
+
+    encodeURIComponent (...args: any[]): string {
+        // @ts-expect-error
+        return encodeURIComponent (...args);
+    }
+
+    /**
+     * @method
+     * @name Exchange#getCcxtVersion
+     * @description returns the version of the ccxt library, e.g. "4.5.54", or "unknown" when the version constant is not initialized (e.g. when an exchange module is imported directly, bypassing the ccxt entry point)
+     * @returns {string} the semver version of the ccxt library, or "unknown" when unavailable
+     */
+    getCcxtVersion (): string {
+        const staticVersion = (Exchange as any).ccxtVersion;
+        return (staticVersion === undefined) ? 'unknown' : staticVersion;
+    }
+
+    throttle (cost: Num = undefined) {
+        return this.throttler.throttle (cost);
+    }
+
+    initThrottler () {
+        this.throttler = new Throttler (this.tokenBucket);
+    }
+
+    log (...args: any[]) {
+        console.log (...args);
+    }
+
+    async loadProxyModules () {
+        // when loading markets, multiple parallel calls are made, so need one promise
+        if (this.proxiesModulesLoading === undefined) {
+            this.proxiesModulesLoading = (async () => {
+                // the vendored proxy agents were removed together with the node-fetch transport -
+                // the native fetch paths handle proxies through undici (see getFetchProxyDispatcher),
+                // so the node-style agent modules below back only the legacy paths (user-supplied
+                // fetchImplementation and ws connections) and are optional user-installed packages
+                try {
+                    // @ts-ignore
+                    this.httpProxyAgentModule = await dynamicImport ('http-proxy-agent');
+                    // @ts-ignore
+                    this.httpsProxyAgentModule = await dynamicImport ('https-proxy-agent');
+                } catch (e) {
+                    //  when they are actually needed (in setProxyAgents) 'NotSupported' exception with install instructions is already raised
+                }
+                if (!this.socksProxyAgentModuleChecked) {
+                    try {
+                        // @ts-ignore
+                        this.socksProxyAgentModule = await dynamicImport ('socks-proxy-agent');
+                    } catch (e) {
+                        // optional module, setProxyAgents raises NotSupported with install instructions when it is actually needed
+                    }
+                    this.socksProxyAgentModuleChecked = true;
+                }
+            }) ();
+        }
+        return await this.proxiesModulesLoading;
+    }
+
+    setProxyAgents (httpProxy: any, httpsProxy: any, socksProxy: any) {
+        let chosenAgent: any = undefined;
+        const httpProxySet = (httpProxy !== undefined) && (httpProxy !== null) && (httpProxy !== '');
+        const httpsProxySet = (httpsProxy !== undefined) && (httpsProxy !== null) && (httpsProxy !== '');
+        const socksProxySet = (socksProxy !== undefined) && (socksProxy !== null) && (socksProxy !== '');
+        // in browser-side, proxy modules are not supported in 'fetch/ws' methods
+        if (!isNode && (httpProxySet || httpsProxySet || socksProxySet)) {
+            throw new NotSupported (this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
+        }
+        if (httpProxySet) {
+            if (this.httpProxyAgentModule === undefined) {
+                throw new NotSupported (this.id + ' - to use httpProxy with ccxt, at first you need install module "npm i http-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+            }
+            const cachedHttpAgent = this.proxyDictionaries[httpProxy];
+            if ((cachedHttpAgent === undefined) || (typeof cachedHttpAgent.dispatch === 'function')) {
+                // absent, or the url is occupied by an undici dispatcher from the native fetch path - (re)create the node-style agent
+                this.cacheProxyDictionary (httpProxy, new this.httpProxyAgentModule.HttpProxyAgent (httpProxy));
+            }
+            chosenAgent = this.proxyDictionaries[httpProxy];
+        } else if (httpsProxySet) {
+            if (this.httpsProxyAgentModule === undefined) {
+                throw new NotSupported (this.id + ' - to use httpsProxy with ccxt, at first you need install module "npm i https-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+            }
+            const cachedHttpsAgent = this.proxyDictionaries[httpsProxy];
+            if ((cachedHttpsAgent === undefined) || (typeof cachedHttpsAgent.dispatch === 'function')) {
+                this.cacheProxyDictionary (httpsProxy, new this.httpsProxyAgentModule.HttpsProxyAgent (httpsProxy));
+            }
+            chosenAgent = this.proxyDictionaries[httpsProxy];
+            if (chosenAgent === undefined) {
+                throw new ExchangeError (this.id + ' setProxyAgents() missing chosenAgent');
+            }
+            chosenAgent.keepAlive = true;
+        } else if (socksProxySet) {
+            if (this.socksProxyAgentModule === undefined) {
+                throw new NotSupported (this.id + ' - to use SOCKS proxy with ccxt, at first you need install module "npm i socks-proxy-agent" and then initialize proxies with `await instance.loadProxyModules()` method');
+            }
+            const cachedSocksAgent = this.proxyDictionaries[socksProxy];
+            if ((cachedSocksAgent === undefined) || (typeof cachedSocksAgent.dispatch === 'function')) {
+                this.cacheProxyDictionary (socksProxy, new this.socksProxyAgentModule.SocksProxyAgent (socksProxy));
+            }
+            chosenAgent = this.proxyDictionaries[socksProxy];
+        }
+        return chosenAgent;
+    }
+
+    async loadHttpProxyAgent () {
+        // for `http://` protocol proxy-urls, we need to load `http` module only on first call
+        if (this.httpAgent === undefined) {
+            const httpModule = await import (/* webpackIgnore: true */'node:http');
+            this.httpAgent = new httpModule.Agent ();
+        }
+        return this.httpAgent;
+    }
+
+    getHttpAgentIfNeeded (url: any) {
+        if (isNode) {
+            // only for non-ssl proxy
+            if (url.substring (0, 5) === 'ws://') {
+                if (this.httpAgent === undefined) {
+                    throw new NotSupported (this.id + ' to use proxy with non-ssl ws:// urls, at first run  `await exchange.loadHttpProxyAgent()` method');
+                }
+                return this.httpAgent;
+            }
+        }
+        return undefined;
+    }
+
+    addFetchCache (data: any) {
+        if (this.fetchHistoryCacheSize <= 0) {
+            return;
+        }
+        if (this.fetchHistoryCache.length >= this.fetchHistoryCacheSize) {
+            this.fetchHistoryCache.shift ();
+        }
+        this.fetchHistoryCache.push (data);
+    }
+
+    getFetchCache (): Dict[] {
+        return this.fetchHistoryCache;
+    }
+
+    isBinaryMessage (msg: any): boolean {
+        return msg instanceof Uint8Array || msg instanceof ArrayBuffer;
+    }
+
+    stringToBinary (content: any): Uint8Array {
+        // same as: this.base64ToBinary (this.stringToBase64 (str));
+        return this.encode (content);
+    }
+
+    binaryToString (binary: any): string {
+        return this.decode (binary);
+    }
+
+    decodeProtoMsg (data: any) {
+        if (protobufMexc === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to decode messages, please install it with `npm install protobufjs`');
+        }
+        // browser case: ArrayBuffer -> Uint8Array
+        let dataBytes = data;
+        if (data instanceof ArrayBuffer) {
+            dataBytes = new Uint8Array (data);
+        }
+        if (dataBytes instanceof Uint8Array) {
+            const decoded = (protobufMexc.default as any).PushDataV3ApiWrapper.decode (dataBytes);
+            const dict = decoded.toJSON ();
+            //  {
+            //    "channel":"spot@public.kline.v3.api.pb@BTCUSDT@Min1",
+            //    "symbol":"BTCUSDT",
+            //    "symbolId":"2fb942154ef44a4ab2ef98c8afb6a4a7",
+            //    "createTime":"1754737941062",
+            //    "publicSpotKline":{
+            //       "interval":"Min1",
+            //       "windowStart":"1754737920",
+            //       "openingPrice":"117317.31",
+            //       "closingPrice":"117325.26",
+            //       "highestPrice":"117341",
+            //       "lowestPrice":"117317.3",
+            //       "volume":"3.12599854",
+            //       "amount":"366804.43",
+            //       "windowEnd":"1754737980"
+            //    }
+            // }
+            return dict;
+        }
+        return dataBytes;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#loadFetchImplementation
+     * @description resolves the fetch implementation once per instance - the platform-native fetch is used everywhere (undici in node, native fetch in bun / browsers / deno), a user-supplied this.fetchImplementation always takes precedence
+     * @returns {Promise<any>} a promise that resolves when the fetch client is ready
+     */
+    async loadFetchImplementation () {
+        // one shared promise, so parallel first-requests initialize the client only once
+        if (this.fetchImplementationLoading === undefined) {
+            this.fetchImplementationLoading = (async () => {
+                if (this.fetchImplementation !== undefined) {
+                    // user-supplied custom implementation - ensure the error classes have sane defaults
+                    if (this.AbortError === undefined) {
+                        this.AbortError = DOMException;
+                    }
+                    if (this.FetchError === undefined) {
+                        this.FetchError = TypeError;
+                    }
+                    return;
+                }
+                this.AbortError = DOMException;
+                this.FetchError = TypeError;
+                // in the browser (and webworkers / deno / bun) default to the platform's
+                // built-in fetch - the undici import below is never even attempted there
+                if (!isNode || isBun) {
+                    if (selfIsDefined ()) {
+                        // fetchImplementation cannot be called on this. in browsers:
+                        // TypeError Failed to execute 'fetch' on 'Window': Illegal invocation
+                        // eslint-disable-next-line
+                        this.fetchImplementation = self.fetch;
+                    } else if (typeof fetch === 'function') {
+                        this.fetchImplementation = fetch;
+                    } else {
+                        throw new NotSupported (this.id + ' the built-in "fetch" function is not available in this environment, please use a modern browser, bun, or node.js 18+');
+                    }
+                    this.fetchIsNative = true;
+                    return;
+                }
+                // node: prefer the undici module for tunable pooling and proxy support
+                try {
+                    // undici (the engine behind node's fetch) gives tunable keep-alive pooling, ProxyAgent,
+                    // and the low-level undici.request api used in undiciRequest (~2x faster than undici.fetch)
+                    // keep undici >= 7.29.1: 7.28.0-7.29.0 deferred every write on an idle kept-alive socket
+                    // behind setTimeout(0) (~1.3ms/request, p50 1.74ms vs 0.43ms), fixed upstream in
+                    // https://github.com/nodejs/undici/issues/5493 (PRs 5499 and 5707)
+                    const undiciModule = await import (/* webpackIgnore: true */ 'undici');
+                    this.undiciModule = undiciModule;
+                    this.fetchImplementation = undiciModule.fetch;
+                    // redirects are never followed - exchange rest apis do not redirect legitimately,
+                    // so a redirect response raises NetworkError instead (see undiciRequest, and the
+                    // 'redirect': 'error' request param on the whatwg-fetch paths)
+                    this.fetchDispatcher = new undiciModule.Agent (this.getDispatcherOptions (true));
+                    // node:zlib for transparent gzip/br/deflate response decompression (see undiciBody),
+                    // node:http for the reason phrases that undici.request responses do not carry
+                    this.zlibModule = await import (/* webpackIgnore: true */ 'node:zlib');
+                    const httpModule = await import (/* webpackIgnore: true */ 'node:http');
+                    this.httpStatusTexts = httpModule.STATUS_CODES;
+                    this.fetchIsNative = true;
+                    return;
+                } catch (e) {
+                    // some environments cannot resolve the undici module (custom bundlers, https://github.com/ccxt/ccxt/pull/20687)
+                    // fall through to node's built-in global fetch below (same undici engine, default pooling)
+                }
+                if (typeof fetch === 'function') {
+                    this.fetchImplementation = fetch;
+                    this.fetchIsNative = true;
+                } else {
+                    throw new NotSupported (this.id + ' the built-in "fetch" function is not available in this environment, please use node.js 18+, bun, or a modern browser');
+                }
+            }) ();
+        }
+        return await this.fetchImplementationLoading;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#getDispatcherOptions
+     * @description builds keep-alive-tuned undici dispatcher options - every in-flight request gets its own socket (no pipelining, no h2 multiplexing), idle sockets are kept alive for reuse because exchanges are polled on the same origins repeatedly - dual-stack is explicit: autoSelectFamily enables the happy eyeballs (rfc 8305) address-family racing so ipv6 and ipv4 are both attempted (off by default on node 18), without forcing either family
+     * @param {boolean} [isPlainAgent] true for undici.Agent options ('connect' tls shape), false for undici.ProxyAgent options ('requestTls' shape)
+     * @returns {object} undici dispatcher options
+     */
+    getDispatcherOptions (isPlainAgent = false): Dict {
+        const options: Dict = {
+            'keepAliveTimeout': 60 * 1000, // hold idle sockets for 60s (server keep-alive hints still apply)
+            'keepAliveMaxTimeout': 10 * 60 * 1000, // cap server-suggested keep-alive at 10 minutes
+            'connections': 256, // per-origin socket cap, prevents fd exhaustion under bursts
+            'pipelining': 1, // one in-flight request per socket - concurrent requests never share a socket, each opens (or reuses an idle) one
+            'allowH2': false, // force HTTP/1.1 - h2 would multiplex concurrent requests over one shared socket
+            'autoSelectFamily': true, // happy eyeballs (rfc 8305) - race ipv6 against ipv4 instead of relying on dns answer order, dual-stack instead of accidental ipv4-only
+            // the per-attempt timeout is deliberately not set here: node tries addresses sequentially,
+            // aborting each attempt at the timeout before advancing, so any value below a plausible wan
+            // handshake rtt makes every such origin unreachable - omitting it defers to
+            // net.getDefaultAutoSelectFamilyAttemptTimeout() (250ms, tunable per host)
+        };
+        if (!this.shouldValidateServerSsl ()) {
+            const tlsOptions = { 'rejectUnauthorized': false };
+            if (isPlainAgent) {
+                options['connect'] = tlsOptions;
+            } else {
+                options['requestTls'] = tlsOptions;
+            }
+        }
+        return options;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#shouldValidateServerSsl
+     * @description whether server certificates should be validated, honoring both this.validateServerSsl and legacy agents constructed with rejectUnauthorized false
+     * @returns {boolean} true when server ssl certificates must be validated
+     */
+    shouldValidateServerSsl (): boolean {
+        if (!this.validateServerSsl) {
+            return false;
+        }
+        // backwards compatibility: users disabled tls validation by passing an agent object
+        const legacyAgents = [ this.agent, this.httpsAgent ];
+        for (let i = 0; i < legacyAgents.length; i++) {
+            const legacyAgent = legacyAgents[i];
+            const legacyAgentOptions = (legacyAgent !== undefined && legacyAgent !== null) ? legacyAgent.options : undefined;
+            if ((legacyAgentOptions !== undefined) && (legacyAgentOptions !== null) && (legacyAgentOptions.rejectUnauthorized === false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#extractProxyFromAgent
+     * @description backwards compatibility helper - http-proxy-agent, https-proxy-agent and socks-proxy-agent instances all carry their target on a `proxy` property (URL object or string), extract it so it can be passed to the native fetch
+     * @param {object} [agent] a legacy proxy-carrying agent object
+     * @returns {string|undefined} the proxy url, or undefined when the agent does not carry one
+     */
+    extractProxyFromAgent (agent: any) {
+        if (agent !== undefined && agent !== null) {
+            const proxy = agent.proxy;
+            if (proxy !== undefined && proxy !== null) {
+                if (typeof proxy === 'string') {
+                    return proxy;
+                }
+                if (proxy.href !== undefined) {
+                    return proxy.href; // URL instance
+                }
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#cacheProxyDictionary
+     * @description stores a per-proxy-url transport handle (undici dispatcher or legacy node-style agent) in this.proxyDictionaries, evicting the oldest entry beyond proxyDictionariesMaxSize so rotating-proxy setups cannot grow the cache without bound - evicted or replaced undici dispatchers are closed gracefully (in-flight requests finish first), legacy agents are just dropped because live ws connections may still hold them
+     * @param {string} proxyUrl the proxy url the handle serves
+     * @param {any} value an undici dispatcher or a node-style agent
+     * @returns {any} the cached value
+     */
+    cacheProxyDictionary (proxyUrl: any, value: any) {
+        const existing = this.proxyDictionaries[proxyUrl];
+        if (existing !== undefined) {
+            // same url switching between the dispatcher and agent families
+            this.releaseProxyDictionaryEntry (existing);
+        } else {
+            const cachedProxyUrls = Object.keys (this.proxyDictionaries);
+            if (cachedProxyUrls.length >= this.proxyDictionariesMaxSize) {
+                const oldestProxyUrl = cachedProxyUrls[0]; // js objects preserve string-key insertion order
+                const oldestEntry = this.proxyDictionaries[oldestProxyUrl];
+                delete this.proxyDictionaries[oldestProxyUrl];
+                this.releaseProxyDictionaryEntry (oldestEntry);
+            }
+        }
+        this.proxyDictionaries[proxyUrl] = value;
+        return value;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#releaseProxyDictionaryEntry
+     * @description closes an undici dispatcher that left this.proxyDictionaries - close () drains in-flight requests before releasing sockets, and any close failure is irrelevant because the dispatcher is already unreferenced; legacy node-style agents are left untouched (never destroyed, matching the long-standing behavior, because live ws connections may still use them)
+     * @param {any} entry the evicted or replaced proxyDictionaries value
+     */
+    releaseProxyDictionaryEntry (entry: any) {
+        if ((entry !== undefined) && (entry !== null) && (typeof entry.dispatch === 'function') && (typeof entry.close === 'function')) {
+            entry.close ().catch (() => {});
+        }
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#getFetchProxyDispatcher
+     * @description returns a cached undici ProxyAgent dispatcher for the given proxy url - undici handles http, https, socks5 and socks schemes natively; dispatchers share this.proxyDictionaries with the legacy node-style agents (entries are distinguished by the 'dispatch' method) and the cache is FIFO-capped at proxyDictionariesMaxSize entries so rotating-proxy setups cannot grow it without bound
+     * @param {string} proxyUrl the proxy url, e.g. http://user:pass@host:port or socks5://host:port
+     * @returns {any} an undici dispatcher
+     */
+    getFetchProxyDispatcher (proxyUrl: any) {
+        const cached = this.proxyDictionaries[proxyUrl];
+        if ((cached !== undefined) && (typeof cached.dispatch === 'function')) {
+            return cached;
+        }
+        // absent, or the url is occupied by a legacy node-style agent - (re)create the dispatcher
+        const lowercaseProxyUrl = proxyUrl.toLowerCase ();
+        if ((lowercaseProxyUrl.indexOf ('socks4:') === 0) || (lowercaseProxyUrl.indexOf ('socks4a:') === 0)) {
+            throw new NotSupported (this.id + ' - socks4 proxies are not supported by the built-in fetch, please use a socks5:// proxy');
+        }
+        const options = this.getDispatcherOptions (false);
+        options['uri'] = proxyUrl;
+        return this.cacheProxyDictionary (proxyUrl, new this.undiciModule.ProxyAgent (options));
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#undiciRequest
+     * @description dispatches through the low-level undici.request api and adapts the result to the minimal fetch-Response surface that handleRestResponse consumes - profiled ~2x faster end-to-end than undici.fetch (node streams instead of the WHATWG Response/Headers/web-streams machinery)
+     * @param {string} url the request url
+     * @param {object} params fetch-style request params ('method', 'headers', 'body', 'signal', 'dispatcher')
+     * @returns {Promise<object>} an object with 'status', 'statusText', 'headers' (plain object), 'text' and 'arrayBuffer' methods
+     */
+    async undiciRequest (url: any, params: any) {
+        const headers = params['headers'];
+        if (!('Accept-Encoding' in headers) && !('accept-encoding' in headers)) {
+            headers['Accept-Encoding'] = 'gzip, deflate, br'; // fetch/node-fetch parity, inflated in undiciBody
+        }
+        const res = await this.undiciModule.request (url, { 'method': params['method'], 'headers': headers, 'body': params['body'], 'signal': params['signal'], 'dispatcher': params['dispatcher'] });
+        // undici.request follows no redirects by default and none are composed onto the
+        // dispatchers - exchange rest apis do not redirect legitimately, so surface a
+        // redirect response as a NetworkError instead of following it or handing its
+        // (usually empty) body to handleRestResponse
+        const statusCode = res.statusCode;
+        const location = res.headers['location'];
+        if ((statusCode >= 300) && (statusCode < 400) && (location !== undefined)) {
+            try {
+                await res.body.dump (); // drain the body so the socket returns to the keep-alive pool
+            } catch (e) {
+                // a drain failure only costs the connection, the throw below is what matters
+            }
+            throw new NetworkError (this.id + ' ' + params['method'] + ' ' + url + ' redirect to ' + location + ' was not followed (HTTP ' + statusCode + ', following redirects is disabled)');
+        }
+        const httpStatusText = this.httpStatusTexts[res.statusCode];
+        const statusText = ((httpStatusText !== undefined) && (httpStatusText !== null)) ? httpStatusText : '';
         return {
-            'id': undefined,
-            'name': undefined,
-            'countries': undefined,
-            'enableRateLimit': true,
-            'rateLimit': 2000, // milliseconds = seconds * 1000
-            'certified': false, // if certified by the CCXT dev team
-            'pro': false, // if it is integrated with CCXT Pro for WebSocket support
-            'alias': false, // whether this exchange is an alias to another exchange
+            'status': res.statusCode,
+            'statusText': statusText,
+            'headers': res.headers,
+            'text': () => this.undiciBody (res, false),
+            'arrayBuffer': () => this.undiciBody (res, true),
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#undiciBody
+     * @description reads an undici.request response body, transparently decompressing gzip/br/deflate content-encodings via node:zlib (undici.request performs no decompression, unlike fetch)
+     * @param {object} res an undici.request response
+     * @param {boolean} [binary] true to return a Buffer, false to return a utf8 string
+     * @returns {Promise<any>} the response body
+     */
+    async undiciBody (res: any, binary = false) {
+        let contentEncoding = res.headers['content-encoding'];
+        if ((res.statusCode === 204) || (res.statusCode === 304)) {
+            contentEncoding = undefined; // bodyless statuses, nothing to inflate
+        }
+        let decompressor: any = undefined;
+        if ((contentEncoding === 'gzip') || (contentEncoding === 'x-gzip')) {
+            decompressor = this.zlibModule.createGunzip ();
+        } else if (contentEncoding === 'br') {
+            decompressor = this.zlibModule.createBrotliDecompress ();
+        } else if (contentEncoding === 'deflate') {
+            decompressor = this.zlibModule.createInflate ();
+        }
+        // ponytail: chained content-encodings ('gzip, br') are not handled - no exchange sends them,
+        // and neither did the previous node-fetch implementation
+        if (decompressor === undefined) {
+            return binary ? await res.body.arrayBuffer () : await res.body.text ();
+        }
+        const chunks: Buffer[] = [];
+        res.body.pipe (decompressor);
+        for await (const chunk of decompressor) {
+            chunks.push (chunk);
+        }
+        const buffer = Buffer.concat (chunks);
+        return binary ? buffer : buffer.toString ('utf8');
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name Exchange#setFetchProxyOptions
+     * @description attaches per-platform proxy transport options to the native fetch request params - undici dispatcher on node, the built-in `proxy` option on bun; the shared keep-alive dispatcher is attached when no proxy applies
+     * @param {object} params the fetch RequestInit params, mutated in place
+     * @param {string} [httpProxy] unified httpProxy setting
+     * @param {string} [httpsProxy] unified httpsProxy setting
+     * @param {string} [socksProxy] unified socksProxy setting
+     */
+    setFetchProxyOptions (params: any, httpProxy: any, httpsProxy: any, socksProxy: any) {
+        // unified proxy settings take precedence over legacy proxy-carrying agent objects
+        let selectedProxy: any = undefined;
+        if ((httpProxy !== undefined) && (httpProxy !== null) && (httpProxy !== '')) {
+            selectedProxy = httpProxy;
+        } else if ((httpsProxy !== undefined) && (httpsProxy !== null) && (httpsProxy !== '')) {
+            selectedProxy = httpsProxy;
+        } else if ((socksProxy !== undefined) && (socksProxy !== null) && (socksProxy !== '')) {
+            selectedProxy = socksProxy;
+        }
+        if ((selectedProxy === undefined) || (selectedProxy === null) || (selectedProxy === '')) {
+            const agentProxy = this.extractProxyFromAgent (this.agent);
+            const httpsAgentProxy = this.extractProxyFromAgent (this.httpsAgent);
+            const httpAgentProxy = this.extractProxyFromAgent (this.httpAgent);
+            if ((agentProxy !== undefined) && (agentProxy !== '')) {
+                selectedProxy = agentProxy;
+            } else if ((httpsAgentProxy !== undefined) && (httpsAgentProxy !== '')) {
+                selectedProxy = httpsAgentProxy;
+            } else {
+                selectedProxy = httpAgentProxy;
+            }
+        }
+        if ((selectedProxy === undefined) || (selectedProxy === null) || (selectedProxy === '')) {
+            if (this.fetchDispatcher !== undefined) {
+                params['dispatcher'] = this.fetchDispatcher;
+            }
+            return;
+        }
+        if (!isNode) {
+            throw new NotSupported (this.id + ' - proxies in browser-side projects are not supported. You have several choices: [A] Use `exchange.proxyUrl` property to redirect requests through local/remote cors-proxy server (find sample file named "sample-local-proxy-server-with-cors" in https://github.com/ccxt/ccxt/tree/master/examples/ folder, which can be used for REST requests only) [B] override `exchange.fetch` && `exchange.watch` methods to send requests through your custom proxy');
+        }
+        if (isBun) {
+            // bun's native fetch has first-class proxy support
+            params['proxy'] = selectedProxy;
+            return;
+        }
+        if (this.undiciModule === undefined) {
+            throw new NotSupported (this.id + ' - proxy support with the built-in fetch requires the undici module, please install it with "npm i undici"');
+        }
+        params['dispatcher'] = this.getFetchProxyDispatcher (selectedProxy);
+    }
+
+    async fetch (url: any, method = 'GET', headers: any = undefined, body: any = undefined) {
+        // ##### PROXY & HEADERS #####
+        let requestHeaders: any = this.extend (this.headers, headers);
+        // proxy-url
+        const proxyUrl = this.checkProxyUrlSettings (url, method, requestHeaders, body);
+        if ((proxyUrl !== undefined) && isNode) {
+            // in node-js we need to set header to *
+            requestHeaders = this.extend ({ 'Origin': this.origin }, requestHeaders);
+        }
+        let requestUrl = url;
+        if (proxyUrl !== undefined) {
+            requestUrl = proxyUrl + this.urlEncoderForProxyUrl (url);
+        }
+        // proxy agents
+        const [ httpProxy, httpsProxy, socksProxy ] = this.checkProxySettings (requestUrl, method, requestHeaders, body);
+        let anyProxySet: Str = undefined;
+        if ((httpProxy !== undefined) && (httpProxy !== '')) {
+            anyProxySet = httpProxy;
+        } else if ((httpsProxy !== undefined) && (httpsProxy !== '')) {
+            anyProxySet = httpsProxy;
+        } else {
+            anyProxySet = socksProxy;
+        }
+        this.checkConflictingProxies (anyProxySet, proxyUrl);
+        // skip proxies on the browser
+        if (isNode) {
+            // this is needed in JS, independently whether proxy properties were set or not, we have to load them because of necessity in WS, which would happen beyond 'fetch' method (WS/etc)
+            await this.loadProxyModules ();
+        }
+        // user-agent
+        let userAgent: any = (this.userAgent !== undefined) ? this.userAgent : this.user_agent;
+        if ((userAgent === undefined) && isNode) {
+            userAgent = this.userAgents['chrome'];
+        }
+        if ((userAgent !== undefined) && (userAgent !== null) && (userAgent !== '') && isNode) {
+            if (typeof userAgent === 'string') {
+                requestHeaders = this.extend ({ 'User-Agent': userAgent }, requestHeaders);
+            } else if (this.isDictionary (userAgent) && ('User-Agent' in userAgent)) {
+                requestHeaders = this.extend (userAgent, requestHeaders);
+            }
+        }
+        // set final headers
+        requestHeaders = this.setHeaders (requestHeaders);
+        // multipart/form-data
+        let multipartBody: Str = undefined;
+        const headersKeys = Object.keys (requestHeaders);
+        for (let i = 0; i < headersKeys.length; i++) {
+            const key = headersKeys[i];
+            if (key.toLowerCase () === 'content-type') {
+                let value = requestHeaders[key];
+                if (value === 'multipart/form-data') {
+                    const bodyKeys = Object.keys (body);
+                    const boundary = '--------------------------' + this.randomBytes (12);
+                    const eol = '\r\n';
+                    let newBody = '';
+                    for (let j = 0; j < bodyKeys.length; j++) {
+                        const bodyKey = bodyKeys[j];
+                        newBody += '--' + boundary + eol + 'Content-Disposition: form-data; name="' + bodyKey + '"' + eol + eol + body[bodyKey] + eol;
+                    }
+                    newBody += '--' + boundary + '--' + eol;
+                    value += '; boundary=' + boundary;
+                    requestHeaders[key] = value;
+                    multipartBody = newBody;
+                    break;
+                }
+            }
+        }
+        const requestBody: any = (multipartBody !== undefined) ? multipartBody : body;
+        // log
+        if (this.verbose) {
+            this.log ('fetch Request:\n', this.id, method, requestUrl, '\nRequestHeaders:\n', requestHeaders, '\nRequestBody:\n', requestBody, '\n');
+        }
+        // end of proxies & headers
+        if (this.fetchImplementationLoading === undefined || this.fetchImplementation === undefined) {
+            await this.loadFetchImplementation ();
+        }
+        const fetchImplementation = this.fetchImplementation;
+        const params: Dict = { 'method': method, 'headers': requestHeaders, 'body': requestBody };
+        if (this.fetchIsNative) {
+            // never follow redirects: the whatwg-fetch paths (browser / bun / global-fetch
+            // fallback) reject with TypeError on a redirect response, which the catch below
+            // surfaces as NetworkError; the undici.request path raises in undiciRequest instead
+            params['redirect'] = 'error';
+            this.setFetchProxyOptions (params, httpProxy, httpsProxy, socksProxy);
+        } else {
+            // backwards compatibility for user-supplied fetchImplementation functions
+            // that expect node-style 'agent' and 'timeout' request options
+            params['timeout'] = this.timeout;
+            const chosenAgent = this.setProxyAgents (httpProxy, httpsProxy, socksProxy);
+            let legacyAgent = chosenAgent;
+            if ((legacyAgent === undefined) || (legacyAgent === null)) {
+                legacyAgent = this.agent;
+            }
+            if ((legacyAgent === undefined) || (legacyAgent === null)) {
+                legacyAgent = this.httpsAgent;
+            }
+            if ((legacyAgent !== undefined) && (legacyAgent !== null)) {
+                params['agent'] = legacyAgent;
+            }
+        }
+        const controller = new AbortController ();
+        params['signal'] = controller.signal;
+        const timeout = setTimeout (() => {
+            controller.abort ();
+        }, this.timeout);
+        let response: any = undefined;
+        try {
+            if (this.fetchIsNative && (this.undiciModule !== undefined)) {
+                response = await this.undiciRequest (requestUrl, params);
+            } else {
+                response = await fetchImplementation (requestUrl, params);
+            }
+        } catch (e: any) {
+            if ((e instanceof this.AbortError) || ((e !== undefined) && ((e.name === 'AbortError') || (e.name === 'TimeoutError')))) {
+                throw new RequestTimeout (this.id + ' ' + method + ' ' + requestUrl + ' request timed out (' + this.timeout + ' ms)');
+            }
+            // undici wraps the underlying transport error into TypeError('fetch failed') with a cause
+            const causeMessage = ((e !== undefined) && (e.cause !== undefined) && (e.cause !== null) && (e.cause.message !== undefined)) ? (': ' + e.cause.message) : '';
+            if ((e instanceof this.FetchError) || (e instanceof TypeError)) {
+                throw new NetworkError (this.id + ' ' + method + ' ' + requestUrl + ' fetch failed' + causeMessage);
+            }
+            // undici.request and other runtimes signal connection failures with error classes carrying a string code
+            const networkErrorCodes = [ 'ConnectionRefused', 'ConnectionClosed', 'ConnectionReset', 'DNSError', 'FailedToOpenSocket', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT' ];
+            if ((e !== undefined) && (typeof e.code === 'string') && (networkErrorCodes.indexOf (e.code) !== -1)) {
+                throw new NetworkError (this.id + ' ' + method + ' ' + requestUrl + ' fetch failed: ' + e.message);
+            }
+            throw e;
+        } finally {
+            clearTimeout (timeout);
+        }
+        return await this.handleRestResponse (response, requestUrl, method, requestHeaders, requestBody);
+    }
+
+    jsonStringifyWithNull (obj: any): string {
+        return JSON.stringify (obj, (_, v) => (v === undefined ? null : v));
+    }
+
+    hasUnsafeInteger (value: any): boolean {
+        if (typeof value === 'number') {
+            return (value > Number.MAX_SAFE_INTEGER) || (value < -Number.MAX_SAFE_INTEGER);
+        }
+        if (value !== null && typeof value === 'object') {
+            if (Array.isArray (value)) {
+                for (let i = 0; i < value.length; i++) {
+                    if (this.hasUnsafeInteger (value[i])) {
+                        return true;
+                    }
+                }
+            } else {
+                for (const key in value) {
+                    if (this.hasUnsafeInteger (value[key])) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    parseJson (jsonString: any) {
+        try {
+            if (this.isJsonEncodedObject (jsonString)) {
+                if (!this.quoteJsonNumbers) {
+                    return JSON.parse (jsonString);
+                }
+                // fast path: a plain parse followed by a scan for integers beyond
+                // Number.MAX_SAFE_INTEGER (2^53), the only values whose original
+                // digits a plain parse can lose in practice (exchanges cap decimal
+                // precision well below 16 significant digits) — any lossy integer
+                // token rounds to a double >= 2^53, so it is always detected here
+                const parsed = JSON.parse (jsonString);
+                if (this.hasUnsafeInteger (parsed)) {
+                    // slow path: requote all numbers as strings and reparse
+                    return JSON.parse (this.onJsonResponse (jsonString));
+                }
+                return parsed;
+            }
+        } catch (e) {
+            // SyntaxError
+            return undefined;
+        }
+    }
+
+    getResponseHeaders (response: any): Dict {
+        const result: Dict = {};
+        const headers = response.headers;
+        if (typeof headers.forEach === 'function') {
+            // fetch Headers object
+            headers.forEach ((value: any, key: string) => {
+                const headerName = key.split ('-').map ((word: string) => this.capitalize (word)).join ('-');
+                result[headerName] = value;
+            });
+            return result;
+        }
+        // undici.request responses carry a plain object (repeated headers arrive as arrays)
+        const keys = Object.keys (headers);
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            let value = headers[key];
+            if (Array.isArray (value)) {
+                value = value.join (', ');
+            }
+            const capitalizedKey = key.split ('-').map ((word) => this.capitalize (word)).join ('-');
+            result[capitalizedKey] = value;
+        }
+        return result;
+    }
+
+    handleRestResponse (response: any, url: any, method = 'GET', requestHeaders: any = undefined, requestBody: any = undefined) {
+        const responseHeaders = this.getResponseHeaders (response);
+        if (this.handleContentTypeApplicationZip && (responseHeaders['Content-Type'] === 'application/zip')) {
+            // native fetch responses have no buffer() method, polyfill it from arrayBuffer()
+            // Buffer on node/bun for backwards compatibility, Uint8Array in browsers
+            const responseBuffer = response.arrayBuffer ().then ((arrayBuffer: ArrayBuffer) => ((typeof Buffer !== 'undefined') ? Buffer.from (arrayBuffer) : new Uint8Array (arrayBuffer)));
+            if (this.enableLastResponseHeaders) {
+                this.last_response_headers = responseHeaders;
+            }
+            if (this.enableLastHttpResponse) {
+                this.last_http_response = responseBuffer;
+            }
+            if (this.verbose) {
+                this.log ('handleRestResponse:\n', this.id, method, url, response.status, response.statusText, '\nResponseHeaders:\n', responseHeaders, 'ZIP redacted', '\n');
+            }
+            // no error handler needed, because it would not be a zip response in case of an error
+            return responseBuffer;
+        }
+        return response.text ().then ((responseBody: string) => {
+            const bodyText = this.onRestResponse (response.status, response.statusText, url, method, responseHeaders, responseBody, requestHeaders, requestBody);
+            const parsedBody = this.parseJson (bodyText);
+            if (this.enableLastResponseHeaders) {
+                this.last_response_headers = responseHeaders;
+            }
+            if (this.enableLastHttpResponse) {
+                this.last_http_response = responseBody;
+            }
+            if (this.enableLastJsonResponse) {
+                this.last_json_response = parsedBody;
+            }
+            if (this.verbose) {
+                this.log ('handleRestResponse:\n', this.id, method, url, response.status, response.statusText, '\nResponseHeaders:\n', responseHeaders, '\nResponseBody:\n', responseBody, '\n');
+            }
+            const skipFurtherErrorHandling = this.handleErrors (response.status, response.statusText, url, method, responseHeaders, responseBody, parsedBody, requestHeaders, requestBody);
+            if (skipFurtherErrorHandling === undefined) {
+                this.handleHttpStatusCode (response.status, response.statusText, url, method, responseBody);
+            }
+            const parsedBodyDefined = (parsedBody !== undefined) && (parsedBody !== null) && (parsedBody !== false) && (parsedBody !== 0) && (parsedBody !== '');
+            if (parsedBodyDefined && !Array.isArray (parsedBody) && this.returnResponseHeaders) {
+                parsedBody['responseHeaders'] = responseHeaders;
+            }
+            return parsedBodyDefined ? parsedBody : responseBody;
+        });
+    }
+
+    onRestResponse (statusCode: any, statusText: any, url: any, method: any, responseHeaders: any, responseBody: any, requestHeaders: any, requestBody: any) {
+        return responseBody.trim ();
+    }
+
+    onJsonResponse (responseBody: any) {
+        // quotes json numbers in-place so JSON.parse preserves their exact source digits as strings
+        // (doubles would silently lose precision on big order ids and >15-significant-digit prices)
+        // perf: this pass is ~43% of parseJson on 0.3-1.9MB payloads; JS scan/split/rope
+        // reimplementations all lose to the single C++ regex replace - keep the regex.
+        // no quoteJsonNumbers guard: parseJson only reaches this after finding an unsafe integer
+        return responseBody.replace (QUOTE_JSON_NUMBERS_REGEX, '":"$1"');
+    }
+
+    async loadMarketsHelper (reload = false, params: Dict = {}): Promise<Dictionary<Market>> {
+        if (!reload && (this.markets !== undefined && this.markets !== null)) {
+            if (this.markets_by_id === undefined || this.markets_by_id === null) {
+                return this.setMarkets (this.markets);
+            }
+            return this.markets;
+        }
+        let currencies: Currencies | undefined = undefined;
+        // only call if exchange API provides endpoint (true), thus avoid emulated versions ('emulated')
+        if (this.has['fetchCurrencies'] === true) {
+            currencies = await this.fetchCurrencies ();
+            this.options['cachedCurrencies'] = currencies;
+        }
+        const markets = await this.fetchMarkets (params);
+        if ('cachedCurrencies' in this.options) {
+            delete this.options['cachedCurrencies'];
+        }
+        return this.setMarkets (markets, currencies);
+    }
+
+    /**
+     * @method
+     * @name Exchange#loadMarkets
+     * @description Loads and prepares the markets for trading.
+     * @param {boolean} reload - If true, the markets will be reloaded from the exchange.
+     * @param {object} params - Additional exchange-specific parameters for the request.
+     * @returns A promise that resolves to a dictionary of markets.
+     * @throws An error if the markets cannot be loaded or prepared.
+     * @remarks This method is asynchronous and returns a promise.
+     *          It ensures that the markets are only loaded once, even if the method is called multiple times.
+     *          If the markets are already loaded and not reloading, the method returns the existing markets.
+     *          If the markets are being reloaded, the method waits for the reload to complete before returning the markets.
+     *          If an error occurs during the loading or preparation of the markets, the promise is rejected with the error.
+     */
+    async loadMarkets (reload: boolean = false, params: object = {}): Promise<Dictionary<Market>> {
+        if ((reload && (this.reloadingMarkets !== true)) || (this.marketsLoading === undefined)) {
+            this.reloadingMarkets = true;
+            this.marketsLoading = this.loadMarketsHelper (reload, params).then ((resolved) => {
+                this.reloadingMarkets = false;
+                return resolved;
+            }, (error) => {
+                this.reloadingMarkets = false;
+                throw error;
+            });
+        }
+        return this.marketsLoading;
+    }
+
+    async fetchCurrencies (params: Dict = {}): Promise<Currencies> {
+        // markets are returned as a list
+        // currencies are returned as a dict
+        // this is for historical reasons
+        // and may be changed for consistency later
+        return new Promise ((resolve, reject) => {
+            resolve (this.currencies);
+        });
+    }
+
+    async fetchCurrenciesWs (params: Dict = {}): Promise<Currencies> {
+        // markets are returned as a list
+        // currencies are returned as a dict
+        // this is for historical reasons
+        // and may be changed for consistency later
+        return new Promise ((resolve, reject) => {
+            resolve (this.currencies);
+        });
+    }
+
+    async fetchMarkets (params: Dict = {}): Promise<Market[]> {
+        // markets are returned as a list
+        // currencies are returned as a dict
+        // this is for historical reasons
+        // and may be changed for consistency later
+        return new Promise ((resolve, reject) => {
+            const markets = this.markets;
+            if (markets === undefined) {
+                resolve ([]);
+                return;
+            }
+            resolve (Object.values (markets));
+        });
+    }
+
+    async fetchMarketsWs (params: Dict = {}): Promise<Market[]> {
+        // markets are returned as a list
+        // currencies are returned as a dict
+        // this is for historical reasons
+        // and may be changed for consistency later
+        return new Promise ((resolve, reject) => {
+            const markets = this.markets;
+            if (markets === undefined) {
+                resolve ([]);
+                return;
+            }
+            resolve (Object.values (markets));
+        });
+    }
+
+    checkRequiredDependencies () {
+
+    }
+
+    parseNumber (value: any, d: Num = undefined): number {
+        if (value === undefined) {
+            return d as number;
+        } else {
+            try {
+                // we should handle scientific notation here
+                // so if the exchanges returns 1e-8
+                // this function will return 0.00000001
+                // check https://github.com/ccxt/ccxt/issues/24135
+                const numberNormalized = this.numberToString (value);
+                if (numberNormalized === undefined) {
+                    return d as number;
+                }
+                if (numberNormalized.indexOf ('e-') > -1) {
+                    return this.number (numberToString (parseFloat (numberNormalized)));
+                }
+                const result = this.number (numberNormalized);
+                return (Number.isNaN (result) ? d : result) as number;
+            } catch (e) {
+                return d as number;
+            }
+        }
+    }
+
+    checkOrderArguments (market: any, type: any, side: any, amount: any, price: any, params: any) {
+        if (price === undefined) {
+            if (type === 'limit') {
+                throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
+            }
+        }
+        if (amount <= 0) {
+            throw new ArgumentsRequired (this.id + ' createOrder() amount should be above 0');
+        }
+    }
+
+    handleHttpStatusCode (code: any, reason: any, url: any, method: any, body: any) {
+        const codeAsString = code.toString ();
+        if (codeAsString in this.httpExceptions) {
+            const ErrorClass = this.httpExceptions[codeAsString];
+            throw new ErrorClass (this.id + ' ' + method + ' ' + url + ' ' + codeAsString + ' ' + reason + ' ' + body);
+        }
+    }
+
+    remove0xPrefix (hexData: any): string {
+        if (hexData.slice (0, 2) === '0x') {
+            return hexData.slice (2);
+        } else {
+            return hexData;
+        }
+    }
+
+    mapToSafeMap (dict: any) {
+        return dict; // wrapper for go
+    }
+
+    safeMapToMap (dict: any) {
+        return dict; // wrapper for go
+    }
+
+    spawn (method: any, ...args: any[]): FutureInterface {
+        const future = Future ();
+        // spawned tasks are fire-and-forget - when the caller does not await the
+        // returned future, a rejection (e.g. a keepalive pong sent after the test
+        // harness closed the socket) must not escalate to unhandledRejection and
+        // crash the process, see https://github.com/ccxt/ccxt/actions/runs/31173661492
+        future.catch (() => {});
+        // using setTimeout 0 to force the execution to run after the future is returned
+        setTimeout (() => {
+            method.apply (this, args).then (future.resolve).catch (future.reject);
+        }, 0);
+        return future;
+    }
+
+    delay (timeout: any, method: any, ...args: any[]) {
+        setTimeout (() => {
+            this.spawn (method, ...args);
+        }, timeout);
+    }
+
+    // -----------------------------------------------------------------------
+    // -----------------------------------------------------------------------
+    // WS/PRO methods
+
+    orderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER): WsOrderBook {
+        return new WsOrderBook (snapshot, depth);
+    }
+
+    indexedOrderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER): IndexedOrderBook {
+        return new IndexedOrderBook (snapshot, depth);
+    }
+
+    countedOrderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER): CountedOrderBook {
+        return new CountedOrderBook (snapshot, depth);
+    }
+
+    handleMessage (client: Client, message: Dict) {} // stub to override
+
+    handleTextMessage (client: Client, message: string) {} // stub to override
+
+    handleListMessage (client: Client, message: List) {} // stub to override
+
+    handleBinaryMessage (client: Client, message: unknown) {} // stub to override
+
+    routeMessage (client: Client, message: Dict | List | string | Uint8Array) {
+        // the transport hands over a parsed frame: a json object, a json array, a text frame or raw bytes
+        if (typeof message === 'string') {
+            this.handleTextMessage (client, message);
+        } else if (Array.isArray (message)) {
+            this.handleListMessage (client, message);
+        } else if (message instanceof Uint8Array) {
+            this.handleBinaryMessage (client, message);
+        } else {
+            this.handleMessage (client, message);
+        }
+    }
+
+    // ping (client: Client) {} // stub to override
+
+    ping (client: Client): Dict | Str {
+        return undefined;
+    }
+
+    client (url: Str): WsClient {
+        if (url === undefined) {
+            throw new ArgumentsRequired (this.id + ' client() requires a url argument');
+        }
+        if (this.clients === undefined) {
+            this.clients = {};
+        }
+        if (this.clients[url] === undefined) {
+            const onMessage = this.routeMessage.bind (this);
+            const onError = this.onError.bind (this);
+            const onClose = this.onClose.bind (this);
+            const onConnected = this.onConnected.bind (this);
+            // decide client type here: ws / signalr / socketio
+            const wsOptions = this.safeDict (this.options, 'ws', {});
+            // proxy agents
+            const [ httpProxy, httpsProxy, socksProxy ] = this.checkWsProxySettings ();
+            const chosenAgent = this.setProxyAgents (httpProxy, httpsProxy, socksProxy);
+            // part only for node-js
+            const httpProxyAgent = this.getHttpAgentIfNeeded (url);
+            let finalAgent = this.agent;
+            if ((chosenAgent !== undefined) && (chosenAgent !== null)) {
+                finalAgent = chosenAgent;
+            } else if ((httpProxyAgent !== undefined) && (httpProxyAgent !== null)) {
+                finalAgent = httpProxyAgent;
+            }
+            const wsThrottler = new Throttler (this.tokenBucket);
+            const connectionOptions: Dict = {
+                'agent': finalAgent, // add support for proxies
+            };
+            if (!this.shouldValidateServerSsl ()) {
+                connectionOptions['rejectUnauthorized'] = false;
+            }
+            const options = this.deepExtend (this.streaming, {
+                'log': (this.log !== undefined) ? this.log.bind (this) : this.log,
+                'ping': ((this as any).ping !== undefined) ? (this as any).ping.bind (this) : (this as any).ping,
+                'throttle': wsThrottler.throttle.bind (wsThrottler),
+                'verbose': this.verbose,
+                'throttler': wsThrottler,
+                'options': connectionOptions,
+                'decompressBinary': this.safeBool (this.options, 'decompressBinary', true),
+            }, wsOptions);
+            this.clients[url] = new WsClient (url, onMessage, onError, onClose, onConnected, options);
+        }
+        return this.clients[url];
+    }
+
+    calculateWsBackoffDelay (url: string): number {
+        // exponential reconnect backoff with rng-free jitter, verified behaviorally,
+        // replaces the long-standing hardcoded 0, see https://github.com/ccxt/ccxt/issues/23525
+        const wsOptions = this.safeDict (this.options, 'ws', {});
+        const backoff = this.safeDict (wsOptions, 'backoff', {});
+        const base = this.safeInteger (backoff, 'base', 1000);
+        const factor = this.safeInteger (backoff, 'factor', 2);
+        const maxDelay = this.safeInteger (backoff, 'max', 60000);
+        const stableAfter = this.safeInteger (backoff, 'stableAfter', 30000);
+        let state = this.safeDict (wsOptions, 'backoffState');
+        if (state === undefined) {
+            state = {};
+        }
+        const nowMillis = this.milliseconds ();
+        const urlState = this.safeDict (state, url, {});
+        const lastAttempt = this.safeInteger (urlState, 'lastAttempt', 0);
+        let attempts = this.safeInteger (urlState, 'attempts', 0);
+        if ((lastAttempt > 0) && ((nowMillis - lastAttempt) > stableAfter)) {
+            attempts = 0; // the previous connection was healthy long enough, start fresh
+        }
+        urlState['attempts'] = attempts + 1;
+        urlState['lastAttempt'] = nowMillis;
+        state[url] = urlState;
+        // write back unconditionally - transpiled php copies arrays by value, so
+        // mutations only persist through an explicit re-assignment into options
+        wsOptions['backoffState'] = state;
+        this.options['ws'] = wsOptions;
+        if (attempts === 0) {
+            return 0; // first dial or recovered, connect immediately
+        }
+        let delay = base;
+        const capped = Math.min (attempts, 20); // overflow guard
+        for (let i = 1; i < capped; i++) {
+            delay = delay * factor;
+        }
+        const jitterMillis = nowMillis % 1000; // rng-free jitter, transpile-safe
+        const jittered = this.parseToInt (delay * (0.8 + (jitterMillis / 2500))); // 0.8x .. 1.2x
+        return Math.min (jittered, maxDelay); // the ceiling holds regardless of jitter
+    }
+
+    watchMultiple (url: Str, messageHashes: string[], message: any = undefined, subscribeHashes: Strings = undefined, subscription: any = undefined): FutureInterface {
+        //
+        // essentially: Future.race over client.future (hash) for each messageHash, then
+        // client.connect ().then (send subscribe message once per subscribeHash);
+        // the version below adds the bookkeeping around that
+        //
+        if (url === undefined) {
+            throw new ArgumentsRequired (this.id + ' watchMultiple() requires a url argument');
+        }
+        const clientExisted = (url in this.clients);
+        const client = this.client (url) as WsClient;
+        //
+        // flow: the future is handed to the caller first, then connect → subscribe;
+        // the future settles when the matching message is received and resolved
+        //
+        const future = Future.race (messageHashes.map ((messageHash) => client.future (messageHash)));
+        // read and write subscription, this is done before connecting the client
+        // to avoid race conditions when other parts of the code read or write to the client.subscriptions
+        const missingSubscriptions: string[] = [];
+        if (subscribeHashes !== undefined) {
+            for (let i = 0; i < subscribeHashes.length; i++) {
+                const subscribeHash = subscribeHashes[i];
+                if (client.subscriptions[subscribeHash] === undefined) {
+                    missingSubscriptions.push (subscribeHash);
+                    client.subscriptions[subscribeHash] = (subscription !== undefined) ? subscription : true;
+                }
+            }
+        }
+        // we intentionally do not use await here to avoid unhandled exceptions
+        // the policy is to make sure that 100% of promises are resolved or rejected
+        // either with a call to client.resolve or client.reject with
+        //  a proper exception class instance
+        let backoffDelay = 0;
+        if (!clientExisted) {
+            // count real dials only - re-entrant watch calls for live or in-flight
+            // connections must not touch the backoff state, see https://github.com/ccxt/ccxt/pull/29627
+            backoffDelay = this.calculateWsBackoffDelay (url);
+        }
+        const connected = client.connect (backoffDelay);
+        // the following is executed only if the catch-clause does not
+        // catch any connection-level exceptions from the client
+        // (connection established successfully)
+        if ((subscribeHashes === undefined) || (missingSubscriptions.length > 0)) {
+            connected.then (() => {
+                const options = this.safeValue (this.options, 'ws');
+                const cost = this.safeValue (options, 'cost', 1);
+                if ((message !== undefined) && (message !== null)) {
+                    if (this.enableRateLimit && (client.throttle !== undefined)) {
+                        // add cost here |
+                        //               |
+                        //               V
+                        client.throttle (cost).then (() => {
+                            client.send (message);
+                        }).catch ((e: any) => {
+                            for (let i = 0; i < missingSubscriptions.length; i++) {
+                                const subscribeHash = missingSubscriptions[i];
+                                delete client.subscriptions[subscribeHash];
+                            }
+                            future.reject (e);
+                        });
+                    } else {
+                        client.send (message)
+                            .catch ((e) => {
+                                for (let i = 0; i < missingSubscriptions.length; i++) {
+                                    const subscribeHash = missingSubscriptions[i];
+                                    delete client.subscriptions[subscribeHash];
+                                }
+                                future.reject (e);
+                            });
+                    }
+                }
+            }).catch ((e) => {
+                for (let i = 0; i < missingSubscriptions.length; i++) {
+                    const subscribeHash = missingSubscriptions[i];
+                    delete client.subscriptions[subscribeHash];
+                }
+                future.reject (e);
+            });
+        }
+        return future;
+    }
+
+    watch (url: Str, messageHash: Str, message: any = undefined, subscribeHash: any = undefined, subscription: any = undefined) {
+        //
+        // essentially: client.future (messageHash), then client.connect ().then (send subscribe
+        // message once per subscribeHash); the version below adds the bookkeeping around that
+        //
+        if (url === undefined) {
+            throw new ArgumentsRequired (this.id + ' watch() requires a url argument');
+        }
+        if (messageHash === undefined) {
+            throw new ArgumentsRequired (this.id + ' watch() requires a messageHash argument');
+        }
+        const clientExisted = (url in this.clients);
+        const client = this.client (url) as WsClient;
+        //
+        // flow: the future is handed to the caller first, then connect → subscribe;
+        // the future settles when the matching message is received and resolved
+        //
+        if ((subscribeHash === undefined) && (messageHash !== undefined) && (messageHash in client.futures)) {
+            return client.futures[messageHash];
+        }
+        const future = client.future (messageHash);
+        // read and write subscription, this is done before connecting the client
+        // to avoid race conditions when other parts of the code read or write to the client.subscriptions
+        const clientSubscription = client.subscriptions[subscribeHash];
+        if (clientSubscription === undefined) {
+            client.subscriptions[subscribeHash] = (subscription !== undefined) ? subscription : true;
+        }
+        // we intentionally do not use await here to avoid unhandled exceptions
+        // the policy is to make sure that 100% of promises are resolved or rejected
+        // either with a call to client.resolve or client.reject with
+        //  a proper exception class instance
+        let backoffDelay = 0;
+        if (!clientExisted) {
+            // count real dials only - re-entrant watch calls for live or in-flight
+            // connections must not touch the backoff state, see https://github.com/ccxt/ccxt/pull/29627
+            backoffDelay = this.calculateWsBackoffDelay (url);
+        }
+        const connected = client.connect (backoffDelay);
+        // the following is executed only if the catch-clause does not
+        // catch any connection-level exceptions from the client
+        // (connection established successfully)
+        if (clientSubscription === undefined) {
+            connected.then (() => {
+                const options = this.safeValue (this.options, 'ws');
+                const cost = this.safeValue (options, 'cost', 1);
+                if ((message !== undefined) && (message !== null)) {
+                    if (this.enableRateLimit && (client.throttle !== undefined)) {
+                        // add cost here |
+                        //               |
+                        //               V
+                        client.throttle (cost).then (() => {
+                            client.send (message);
+                        }).catch ((e: any) => {
+                            client.onError (e);
+                        });
+                    } else {
+                        client.send (message)
+                            .catch ((e) => {
+                                client.onError (e);
+                            });
+                    }
+                }
+            }).catch ((e) => {
+                delete client.subscriptions[subscribeHash];
+                future.reject (e);
+            });
+        }
+        return future;
+    }
+
+    onConnected (client: any, message: any = undefined) {
+        // for user hooks
+        // console.log ('Connected to', client.url)
+    }
+
+    onError (client: any, error: any) {
+        if ((client.url in this.clients) && (this.clients[client.url].error !== undefined)) {
+            delete this.clients[client.url];
+        }
+    }
+
+    onClose (client: any, error: any) {
+        if (client.error !== undefined) {
+            // connection closed due to an error, do nothing
+        } else {
+            // server disconnected a working connection
+            if (this.clients[client.url] === client) {
+                delete this.clients[client.url];
+            }
+        }
+    }
+
+    async close (cleanInstanceCache = false) {
+        // a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests)
+        this.beforeClose ();
+        // [WS]
+        await this.sleep (0); // allow other futures to run
+        const allClients = (this.clients !== undefined) ? this.clients : {};
+        const clients = Object.values (allClients);
+        const closedClients: FutureInterface[] = [];
+        for (let i = 0; i < clients.length; i++) {
+            const client = clients[i] as WsClient;
+            client.error = new ExchangeClosedByUser (this.id + ' closedByUser');
+            closedClients.push (client.close ());
+        }
+        for (let i = 0; i < clients.length; i++) {
+            const client = clients[i] as WsClient;
+            delete this.clients[client.url];
+            closedClients.push (client.close ());
+        }
+        await Promise.all (closedClients);
+        if (cleanInstanceCache) {
+            this.cleanWsData ();
+        }
+        // [REST]
+        if (cleanInstanceCache) {
+            this.cleanRestData ();
+        }
+    }
+
+    convertToBigInt (value: string): bigint {
+        return BigInt (value); // used on XT
+    }
+
+    stringToCharsArray (value: string): string[] {
+        return value.split ('');
+    }
+
+    valueIsDefined<T> (value: T): value is NonNullable<T> {
+        return value !== undefined && value !== null;
+    }
+
+    arraySlice (array: any, first: any, second: Int = undefined) {
+        if (second === undefined) {
+            return array.slice (first);
+        }
+        return array.slice (first, second);
+    }
+
+    getProperty (obj: any, property: any, defaultValue: any = undefined) {
+        return (property in obj ? obj[property] : defaultValue);
+    }
+
+    setProperty (obj: any, property: any, defaultValue: any = undefined) {
+        obj[property] = defaultValue;
+    }
+
+    isDictionary (value: any): boolean {
+        return (value !== undefined) && (value !== null) && (typeof value === 'object') && !Array.isArray (value);
+    }
+
+    exceptionMessage (exc: any, includeStack: boolean = true): string {
+        const message = '[' + exc.constructor.name + '] ' + (!includeStack ? exc.message : exc.stack);
+        const length = Math.min (100000, message.length);
+        return message.slice (0, length);
+    }
+
+    fixStringifiedJsonMembers (content: string): string {
+        // used for instance in bingx
+        // when stringified json has members with their values also stringified, like:
+        // '{"code":0, "data":{"order":{"orderId":1742968678528512345,"symbol":"BTC-USDT", "takeProfit":"{\"type\":\"TAKE_PROFIT\",\"stopPrice\":43320.1}","reduceOnly":false}}}'
+        // we can fix with below manipulations
+        // @ts-ignore
+        let modifiedContent = content.replaceAll ('\\', '');
+        modifiedContent = modifiedContent.replaceAll ('"{', '{');
+        modifiedContent = modifiedContent.replaceAll ('}"', '}');
+        return modifiedContent;
+    }
+
+    ethAbiEncode (types: any, args: any): Uint8Array {
+        return this.base16ToBinary (abiEncode (types, args).slice (2));
+    }
+
+    ethEncodeStructuredData (domain: any, messageTypes: any, messageData: any): Uint8Array {
+        return this.base16ToBinary (TypedDataEncoder.encode (domain, messageTypes, messageData).slice (-132));
+    }
+
+    ethGetAddressFromPrivateKey (privateKey: string): string {
+        // Accepts a "0x"-prefixed hexstring private key and returns the corresponding Ethereum address
+        // Removes the "0x" prefix if present
+        const cleanPrivateKey = this.remove0xPrefix (privateKey);
+        // Get the public key from the private key using secp256k1 curve
+        const publicKeyBytes = secp256k1.getPublicKey (this.base16ToBinary (cleanPrivateKey));
+        // For Ethereum, we need to use the uncompressed public key (without the first byte which indicates compression)
+        // secp256k1.getPublicKey returns compressed key, we need uncompressed
+        const publicKeyUncompressed = secp256k1.Point.fromBytes (publicKeyBytes).toBytes (false).slice (1); // Remove 0x04 prefix
+        // Hash the public key with Keccak256
+        const publicKeyHash = keccak_256 (publicKeyUncompressed);
+        // Take the last 20 bytes (40 hex chars)
+        const addressBytes = publicKeyHash.slice (-20);
+        // Convert to hex and add 0x prefix
+        const addressHex = '0x' + this.binaryToBase16 (addressBytes);
+        return addressHex;
+    }
+
+    retrieveStarkAccount (signature: any, accountClassHash: any, accountProxyClassHash: any) {
+        const privateKey = ethSigToPrivate (signature);
+        const publicKey = getStarkKey (privateKey);
+        const callData = Starknet.compileCalldata ({
+            'implementation': accountClassHash,
+            'selector': Starknet.getSelectorFromName ('initialize'),
+            'calldata': Starknet.compileCalldata ({
+                'signer': publicKey,
+                'guardian': '0',
+            }),
+        });
+        const address = Starknet.calculateContractAddressFromHash (
+            publicKey,
+            accountProxyClassHash,
+            callData,
+            0
+        );
+        return {
+            privateKey,
+            publicKey,
+            address,
+        };
+    }
+
+    starknetEncodeStructuredData (domain: any, messageTypes: any, messageData: any, address: any): string {
+        const types = Object.keys (messageTypes);
+        if (types.length > 1) {
+            throw new NotSupported (this.id + ' starknetEncodeStructuredData only support single type');
+        }
+        const request = {
+            'domain': domain,
+            'primaryType': types[0],
+            'types': this.extend ({
+                'StarkNetDomain': [
+                    { 'name': 'name', 'type': 'felt' },
+                    { 'name': 'chainId', 'type': 'felt' },
+                    { 'name': 'version', 'type': 'felt' },
+                ],
+            }, messageTypes),
+            'message': messageData,
+        };
+        const msgHash = Starknet.getMessageHash (request, address);
+        return msgHash;
+    }
+
+    starknetSign (msgHash: any, pri: any): string {
+        // TODO: unify to ecdsa
+        const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
+        return this.json ([ signature.r.toString (), signature.s.toString () ]);
+    }
+
+    extendedStarknetSign (msgHash: any, pri: any): string {
+        const signature = starknetCurveSign (msgHash.replace ('0x', ''), pri.replace ('0x', ''));
+        return this.json ([ signature.r.toString (), signature.s.toString () ]);
+    }
+
+    extendedStarknetGetSelectorFromName (name: any): string {
+        return Starknet.getSelectorFromName (name);
+    }
+
+    extendedStarknetComputePoseidonHashOnElements (data: any): string {
+        return Starknet.computePoseidonHashOnElements (data);
+    }
+
+    async getZKContractSignatureObj (seed: any, params: Dict = {}): Promise<any> {
+        const formattedSlotId = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (this.safeString (params, 'slotId', '')), sha256, 'hex'))).toString ();
+        const formattedNonce = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (this.safeString (params, 'nonce', '')), sha256, 'hex'))).toString ();
+        const formattedUint64 = '18446744073709551615';
+        const formattedUint32 = '4294967295';
+        let accountIdString = Precise.stringMod (this.safeString (params, 'accountId', '0'), formattedUint32);
+        if (accountIdString === undefined) {
+            accountIdString = '0';
+        }
+        let slotIdString = Precise.stringDiv (Precise.stringMod (formattedSlotId, formattedUint64), formattedUint32);
+        if (slotIdString === undefined) {
+            slotIdString = '0';
+        }
+        let nonceString = Precise.stringMod (formattedNonce, formattedUint32);
+        if (nonceString === undefined) {
+            nonceString = '0';
+        }
+        const accountId = parseInt (accountIdString, 10);
+        const slotId = parseInt (slotIdString, 10);
+        const nonce = parseInt (nonceString, 10);
+        await init ();
+        const _signer = zklink.newRpcSignerWithProvider ({});
+        await _signer.initZklinkSigner (seed);
+        const pairId = this.safeInteger (params, 'pairId', 0);
+        let sizeString = Precise.stringMul (this.safeString (params, 'size', '0'), '1e18');
+        if (sizeString === undefined) {
+            sizeString = '0';
+        }
+        let priceString = Precise.stringMul (this.safeString (params, 'price', '0'), '1e18');
+        if (priceString === undefined) {
+            priceString = '0';
+        }
+        let makerFeeRateString = Precise.stringMul (this.safeString (params, 'makerFeeRate', '0'), '10000');
+        if (makerFeeRateString === undefined) {
+            makerFeeRateString = '0';
+        }
+        let takerFeeRateString = Precise.stringMul (this.safeString (params, 'takerFeeRate', '0'), '10000');
+        if (takerFeeRateString === undefined) {
+            takerFeeRateString = '0';
+        }
+        const tx_builder = new zklink.ContractBuilder (
+            accountId,
+            0,
+            slotId,
+            nonce,
+            pairId,
+            sizeString,
+            priceString,
+            this.safeString (params, 'direction') === 'BUY',
+            parseInt (makerFeeRateString),
+            parseInt (takerFeeRateString),
+            false
+        );
+        const contractor = zklink.newContract (tx_builder);
+        // const signer = ZkLinkSigner.ethSig(seed);
+        // const signer = new Signer(seed);
+        contractor?.sign (_signer?.getZkLinkSigner ());
+        const tx = contractor.jsValue ();
+        const zkSign = tx?.signature?.signature;
+        return zkSign;
+    }
+
+    async getZKTransferSignatureObj (seed: any, params: Dict = {}): Promise<any> {
+        await init ();
+        const _signer = zklink.newRpcSignerWithProvider ({});
+        await _signer.initZklinkSigner (seed);
+        let nonce: Str = this.safeString (params, 'nonce', '0');
+        if (this.safeBool (params, 'isContract', false)) {
+            const formattedUint32 = '4294967295';
+            const formattedNonce = BigInt ('0x' + this.remove0xPrefix (this.hash (this.encode (nonce), sha256, 'hex'))).toString ();
+            nonce = Precise.stringMod (formattedNonce, formattedUint32);
+        }
+        const zkAccountId = this.safeNumber (params, 'zkAccountId', 0);
+        const subAccountId = this.safeNumber (params, 'subAccountId', 0);
+        const receiverSubAccountId = this.safeNumber (params, 'receiverSubAccountId', 0);
+        const tokenId = this.safeNumber (params, 'tokenId', 0);
+        const timestampSeconds = this.safeNumber (params, 'timestampSeconds', 0);
+        const tx_builder = new zklink.TransferBuilder (
+            (zkAccountId === undefined) ? 0 : zkAccountId,
+            this.safeString (params, 'receiverAddress', ''),
+            (subAccountId === undefined) ? 0 : subAccountId,
+            (receiverSubAccountId === undefined) ? 0 : receiverSubAccountId,
+            (tokenId === undefined) ? 0 : tokenId,
+            this.safeString (params, 'fee', '0'),
+            this.safeString (params, 'amount', '0'),
+            this.parseToInt (nonce),
+            (timestampSeconds === undefined) ? 0 : timestampSeconds
+        );
+        const contractor = zklink.newTransfer (tx_builder);
+        // const signer = ZkLinkSigner.ethSig(seed);
+        // const signer = new Signer(seed);
+        contractor?.sign (_signer?.getZkLinkSigner ());
+        const tx = contractor.jsValue ();
+        const zkSign = tx?.signature?.signature;
+        return zkSign;
+    }
+
+    async loadDydxProtos () {
+        // load dydx protos
+        const tasks = [
+            import ('../static_dependencies/dydx-v4-client/registry.js') as Promise<any>,
+            import ('../static_dependencies/dydx-v4-client/cosmos/tx/v1beta1/tx.js'),
+            import ('../static_dependencies/dydx-v4-client/cosmos/tx/signing/v1beta1/signing.js'),
+        ];
+        const modules = await Promise.all (tasks);
+        encodeAsAny = modules[0].encodeAsAny;
+        AuthInfo = modules[1].AuthInfo;
+        Tx = modules[1].Tx;
+        TxBody = modules[1].TxBody;
+        TxRaw = modules[1].TxRaw;
+        SignDoc = modules[1].SignDoc;
+        SignMode = modules[2].SignMode;
+    }
+
+    toDydxLong (numStr: Str): object {
+        return Long.fromString (numStr);
+    }
+
+    retrieveDydxCredentials (privateKey: Str): object {
+        const privateKeyBytes = this.base16ToBinary (this.remove0xPrefix (privateKey));
+        const publicKeyBytes = secp256k1.getPublicKey (privateKeyBytes, true);
+        return {
+            'privateKey': privateKeyBytes,
+            'publicKey': publicKeyBytes,
+        };
+    }
+
+    encodeDydxTxForSimulation (
+        message: any,
+        memo: any,
+        sequence: any,
+        publicKey: any
+    ): string {
+        const encodeFn = encodeAsAny;
+        if (encodeFn === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        if ((Tx === undefined) || (TxBody === undefined) || (AuthInfo === undefined) || (SignMode === undefined)) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        if ((publicKey === undefined) || (publicKey === null)) {
+            throw new Error ('Public key cannot be undefined');
+        }
+        const messages = [ message ];
+        const encodedMessages = messages.map ((msg) => encodeFn (msg));
+        const tx = Tx.fromPartial ({
+            'body': TxBody.fromPartial ({
+                'messages': encodedMessages,
+                'memo': memo,
+            }),
+            'authInfo': AuthInfo.fromPartial ({
+                'fee': {},
+                'signerInfos': [
+                    {
+                        'publicKey': encodeFn ({
+                            'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
+                            'value': publicKey,
+                        }),
+                        'sequence': sequence,
+                        'modeInfo': { 'single': { 'mode': SignMode.SIGN_MODE_UNSPECIFIED }},
+                    },
+                ],
+            }),
+            'signatures': [ new Uint8Array () ],
+        });
+        return this.binaryToBase64 (Tx.encode (tx).finish ());
+    }
+
+    encodeDydxTxForSigning (
+        message: any,
+        memo: any,
+        chainId: any,
+        account: any,
+        authenticators: any,
+        fee: any = undefined
+    ): [ string, Dict ] {
+        const encodeFn = encodeAsAny;
+        if (encodeFn === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        if ((TxBody === undefined) || (AuthInfo === undefined) || (SignMode === undefined) || (SignDoc === undefined)) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        if ((account.pub_key === undefined) || (account.pub_key === null)) {
+            throw new Error ('Public key cannot be undefined');
+        }
+        const messages = [ message ];
+        const sequence = this.milliseconds ();
+        const emptyAmount: Dict[] = [];
+        const defaultFee: Dict = {
+            'amount': emptyAmount,
+            'gasLimit': 1000000,
+        };
+        const feeResolved = (fee === undefined) ? defaultFee : fee;
+        const encodedMessages = messages.map ((msg) => encodeFn (msg));
+        const nonCriticalExtensionOptions = [
+            encodeFn ({
+                'typeUrl': '/dydxprotocol.accountplus.TxExtension',
+                'value': {
+                    'selectedAuthenticators': authenticators ?? [],
+                },
+            }),
+        ];
+        const txBodyBytes = TxBody.encode (TxBody.fromPartial ({
+            'messages': encodedMessages,
+            'memo': memo,
+            'extensionOptions': [],
+            'nonCriticalExtensionOptions': nonCriticalExtensionOptions,
+        })).finish ();
+        const authInfoBytes = AuthInfo.encode (AuthInfo.fromPartial ({
+            'fee': feeResolved,
+            'signerInfos': [
+                {
+                    'publicKey': encodeFn ({
+                        'typeUrl': '/cosmos.crypto.secp256k1.PubKey',
+                        'value': account.pub_key,
+                    }),
+                    'sequence': sequence,
+                    'modeInfo': { 'single': { 'mode': SignMode.SIGN_MODE_DIRECT }},
+                },
+            ],
+        })).finish ();
+        const signDoc = SignDoc.fromPartial ({
+            'accountNumber': account.account_number,
+            'authInfoBytes': authInfoBytes,
+            'bodyBytes': txBodyBytes,
+            'chainId': chainId,
+        });
+        const signingHash = this.hash (SignDoc.encode (signDoc).finish (), sha256, 'hex');
+        return [ signingHash, signDoc ];
+    }
+
+    encodeDydxTxRaw (signDoc: Dict, signature: string): string {
+        if (encodeAsAny === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        if (TxRaw === undefined) {
+            throw new NotSupported (this.id + ' requires protobuf to encode messages, please install it with `npm install protobufjs`');
+        }
+        return '0x' + this.binaryToBase16 (TxRaw.encode (TxRaw.fromPartial ({
+            'bodyBytes': signDoc['bodyBytes'],
+            'authInfoBytes': signDoc['authInfoBytes'],
+            'signatures': [ this.base16ToBinary (signature) ],
+        })).finish ());
+    }
+  
+    async initFileSystem (): Promise<any> {
+        // node:fs / node:path are loaded asynchronously, await them before the first synchronous readFile call
+        await functions.initFileSystem ();
+        return undefined;
+    }
+
+    intToBase16 (elem: any): string {
+        return elem.toString (16);
+    }
+
+    extendExchangeOptions (newOptions: Dict) {
+        this.options = this.extend (this.options, newOptions);
+    }
+
+    createSafeDictionary (isWs: boolean = false) { // eslint-disable-line no-unused-vars
+        return {};
+    }
+
+    convertToSafeDictionary (dict: any) {
+        return dict;
+    }
+
+    readDhParam (path: string) {
+        const pem: any = readFile (path);
+        const der = Buffer.from (pem.replace (/-----[^-]+-----|\s/g, ''), 'base64');
+        let pos = 0;
+        const readLen = () => {
+            let len = der[pos++];
+            if (len & 0x80) {
+                const n = len & 0x7f;
+                len = 0;
+                for (let i = 0; i < n; i++) {
+                    len = (len << 8) | der[pos++];
+                }
+            }
+            return len;
+        };
+        const readInt = () => {
+            if (der[pos++] !== 0x02) {
+                throw new Error ('expected INTEGER while reading DH_param file');
+            }
+            const len = readLen ();
+            const hex = der.subarray (pos, pos + len).toString ('hex');
+            pos += len;
+            return hex.replace (/^00/, ''); // strip sign byte
+        };
+        if (der[pos++] !== 0x30) {
+            throw new Error ('expected SEQUENCE');
+        }
+        readLen ();
+        const result = { 'prime': readInt (), 'generator': BigInt ('0x' + readInt ()) };
+        return result['prime'];
+    }
+
+    modPow (base: bigint, exponent: bigint, modulus: bigint): bigint {
+        const zero = this.convertToBigInt ('0');
+        const one = this.convertToBigInt ('1');
+        let result = one;
+        let b = base % modulus;
+        let e = exponent;
+        while (e > zero) {
+            if ((e & one) === one) {
+                result = (result * b) % modulus;
+            }
+            b = (b * b) % modulus;
+            e = e >> one;
+        }
+        return result;
+    }
+
+    bigToBytes (value: bigint): Uint8Array {
+        // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
+        let hex = this.intToBase16 (value);
+        if ((hex.length % 2) === 1) {
+            hex = '0' + hex;
+        }
+        if (parseInt (hex[0], 16) >= 8) {
+            hex = '00' + hex; // prepend the sign byte
+        }
+        return this.base16ToBinary (hex);
+    }
+
+    checkOptionString (methodName: Str, optionName: string, value: any): Str {
+        // the statically typed ports throw on a present non-string value; here it passes through unchanged
+        return value;
+    }
+
+    checkOptionBool (methodName: Str, optionName: string, value: any): Bool {
+        // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws BadRequest
+        if ((value === undefined) || (value === null)) {
+            return undefined;
+        }
+        if ((value === true) || (value === 'true') || (value === 1)) {
+            return true;
+        }
+        if ((value === false) || (value === 'false') || (value === 0)) {
+            return false;
+        }
+        const label = (methodName === undefined) ? 'exchange-wide' : methodName + '()';
+        throw new BadRequest (this.id + ' ' + label + ' option ' + optionName + ' must be a boolean');
+    }
+
+    checkOptionInteger (methodName: Str, optionName: string, value: any): Int {
+        // the statically typed ports throw on a present value that is not an integral number; here it passes through unchanged
+        return value;
+    }
+
+    randomBytes (length: number): string {
+        const x = new Uint8Array (length);
+        crypto.getRandomValues (x);
+        return this.binaryToBase16 (x);
+    }
+
+    randNumber (size: number): number {
+        let number = '';
+        for (let i = 0; i < size; i++) {
+            number += Math.floor (Math.random () * 10);
+        }
+        return parseInt (number, 10);
+    }
+
+    binaryLength (binary: Uint8Array): number {
+        return binary.length;
+    }
+
+    lockId () {
+        return undefined; // c# stub
+    }
+
+    unlockId () {
+        return undefined;  // c# stub
+    }
+
+    lockLastNonce () {
+        return undefined; // c# stub
+    }
+
+    unlockLastNonce () {
+        return undefined;  // c# stub
+    }
+
+    async loadLighterLibrary (libraryPath: any, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any, createClient = false) {
+        // wasmExecPathExample: '/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js';
+        // libraryPath eg: '/Users/cjg/Git/lighter-go/lighter.wasm';
+        if (libraryPath === undefined || libraryPath === '') {
+            throw new Error ('loadLighterLibrary() requires "libraryPath" that should point to "lighter-signer.wasm". The binaries this version of ccxt is built against are in the ccxt repository under "ts/src/test/static/binaries", they can also be built from source using the official Lighter SDK or downloaded here https://github.com/ccxt/lighter-wasm. Please provide the path to it, the binary has to match your ccxt version.\nExample: exchanges.options["libraryPath"] = "/user/cjg/Git/lighter-wasm/lighter-signer.wasm"');
+        }
+        if (!isNode) {
+            throw new NotSupported (this.id + ' loadLighterLibrary() is only supported in node environment.');
+        }
+        await functions.initFileSystem ();
+        const wasmExecPath = this.safeString (this.options, 'wasmExecPath');
+        if (wasmExecPath === undefined || wasmExecPath === '') {
+            throw new Error ('loadLighterLibrary() requires "wasmExecPath" that should point to `wasm_exec.js`. You can check the location of the file locally if you have GO installed or download it here https://github.com/ccxt/lighter-wasm.\nExample: exchanges.options["wasmExecPath"] = "/opt/homebrew/opt/go/libexec/lib/wasm/wasm_exec.js"');
+        }
+        await import (filePathToFileUrlForWindows (wasmExecPath));
+        const go = new (globalThis as any).Go ();
+        // read wasm from disks
+        const bytes = new Uint8Array (readFile (libraryPath, null) as Buffer); // it should point to lighter.wasm
+        const { instance } = await WebAssembly.instantiate (bytes, go.importObject);
+        go.run (instance);
+        if (createClient) {
+            this.lighterCreateClient (undefined, chainId, privateKey, apiKeyIndex, accountIndex);
+        }
+        return {}; // empty object we will read it from globalThis
+    }
+
+    lighterCreateClient (signer: any, chainId: any, privateKey: any, apiKeyIndex: any, accountIndex: any) {
+        const url = this.implodeHostname (this.urls['api']['public']);
+        const res = globalThis.CreateClient (url, privateKey, chainId, apiKeyIndex, accountIndex);
+        this.checkLighterSignedError ('lighterCreateClient', res, { 'api_key_index': apiKeyIndex, 'account_index': accountIndex });
+        return signer;
+    }
+
+    lighterSignCreateGroupedOrders (signer: any, request: any): any[] {
+        const orders = request['orders'];
+        const ordersArr: Dict[] = [];
+        for (let i = 0; i < orders.length; i++) {
+            const order = orders[i];
+            ordersArr.push ({
+                'MarketIndex': parseInt (order['market_index']),
+                'ClientOrderIndex': order['client_order_index'],
+                'BaseAmount': order['base_amount'],
+                'Price': order['avg_execution_price'],
+                'IsAsk': order['is_ask'],
+                'Type': order['order_type'],
+                'TimeInForce': order['time_in_force'],
+                'ReduceOnly': order['reduce_only'],
+                'TriggerPrice': order['trigger_price'],
+                'OrderExpiry': order['order_expiry'],
+            });
+        }
+        const res = globalThis.SignCreateGroupedOrders (
+            request['grouping_type'],
+            ordersArr,
+            this.safeInteger (request, 'integrator_account_index', 0),
+            this.safeInteger (request, 'integrator_taker_fee', 0),
+            this.safeInteger (request, 'integrator_maker_fee', 0),
+            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
+            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterSignCreateGroupedOrders', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignCreateOrder (signer: any, request: any): any[] {
+        const res = (globalThis.SignCreateOrder (
+            parseInt (request['market_index']),
+            request['client_order_index'],
+            request['base_amount'],
+            request['avg_execution_price'],
+            request['is_ask'],
+            request['order_type'],
+            request['time_in_force'],
+            request['reduce_only'],
+            request['trigger_price'],
+            request['order_expiry'],
+            this.safeInteger (request, 'integrator_account_index', 0),
+            this.safeInteger (request, 'integrator_taker_fee', 0),
+            this.safeInteger (request, 'integrator_maker_fee', 0),
+            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
+            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignCreateOrder', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    checkLighterSignedError (method: string, result: any, request: any = undefined) {
+        if ('error' in result) {
+            this.raiseLighterSignerError (method, result['error'], request);
+        }
+    }
+
+    raiseLighterSignerError (method: string, error: any, request: any = undefined) {
+        const errorText = String (error);
+        let message = method + '() failed with error: ' + errorText;
+        // the native signer keeps one client per (apiKeyIndex, accountIndex) pair, so this
+        // particular error means it was called with indices it has no client for. When the
+        // indices it reports are not the ones ccxt passed, the signer binary is not the one
+        // this version of ccxt binds against and the arguments are landing in the wrong slots
+        if (errorText.indexOf ('client is not created for') >= 0) {
+            let passed = '';
+            if (request !== undefined) {
+                passed = ' ccxt signed this request with apiKeyIndex: ' + this.safeString (request, 'api_key_index') + ' accountIndex: ' + this.safeString (request, 'account_index') + '.';
+            }
+            message += '.' + passed + ' If those indices are not the ones reported above then the signer binary set in options["libraryPath"] is not the one this version of ccxt binds against. The signer has to match this version of ccxt: use the binaries ccxt is tested against, in the ccxt repository under "ts/src/test/static/binaries", or upgrade ccxt if your binary is newer than it.';
+        }
+        throw new Error (message);
+    }
+
+    lighterSignCancelOrder (signer: any, request: any): any[] {
+        const res = (globalThis.SignCancelOrder (
+            request['market_index'],
+            request['order_index'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignCancelOrder', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignWithdraw (signer: any, request: any): any[] {
+        const res = (globalThis.SignWithdraw (
+            request['asset_index'],
+            request['route_type'],
+            request['amount'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignWithdraw', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignCreateSubAccount (signer: any, request: any): any[] {
+        const res = (globalThis.SignCreateSubAccount (
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignCreateSubAccount', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignCancelAllOrders (signer: any, request: any): any[] {
+        const res = (globalThis.SignCancelAllOrders (
+            request['time_in_force'],
+            request['time'],
+            this.safeInteger (request, 'cancel_all_market_index', 255), // NilMarketIndex, every market
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignCancelAllOrders', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignModifyOrder (signer: any, request: any): any[] {
+        const res = (globalThis.SignModifyOrder (
+            request['market_index'],
+            request['index'],
+            request['base_amount'],
+            request['price'],
+            request['trigger_price'],
+            this.safeInteger (request, 'integrator_account_index', 0),
+            this.safeInteger (request, 'integrator_taker_fee', 0),
+            this.safeInteger (request, 'integrator_maker_fee', 0),
+            this.safeInteger (request, 'self_trade_behavior_mode', 0), // SelfTradeBehaviorExpireMaker
+            this.safeInteger (request, 'self_trade_equality_mode', 0), // SelfTradeEqualityAccountIndex
+            1, // skip nonce
+            request['nonce'],
+            this.safeInteger (request, 'order_version', 0), // NilOrderVersion
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignModifyOrder', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignTransfer (signer: any, request: any): any[] {
+        const res = globalThis.SignTransfer (
+            request['to_account_index'],
+            request['asset_index'],
+            request['from_route_type'],
+            request['to_route_type'],
+            request['amount'],
+            request['usdc_fee'],
+            request['memo'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterSignTransfer', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignUpdateLeverage (signer: any, request: any): any[] {
+        const res = (globalThis.SignUpdateLeverage (
+            request['market_index'],
+            request['initial_margin_fraction'],
+            request['margin_mode'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        ));
+        this.checkLighterSignedError ('lighterSignUpdateLeverage', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterCreateAuthToken (signer: any, request: any): string {
+        const res = globalThis.CreateAuthToken (
+            request['deadline'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterCreateAuthToken', res, request);
+        return res.authToken;
+    }
+
+    lighterSignUpdateMargin (signer: any, request: any): any[] {
+        const res = globalThis.SignUpdateMargin (
+            request['market_index'],
+            request['usdc_amount'],
+            request['direction'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterSignUpdateMargin', res, request);
+        return [ res.txType, res.txInfo ];
+    }
+
+    lighterSignApproveIntegrator (signer: any, request: any): any[] {
+        const res = globalThis.SignApproveIntegrator (
+            request['integrator_account_index'],
+            request['integrator_taker_fee'],
+            request['integrator_maker_fee'],
+            request['integrator_taker_fee'],
+            request['integrator_maker_fee'],
+            request['approval_expiry'],
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterSignApproveIntegrator', res, request);
+        return [ res.txType, res.txInfo, res.messageToSign ];
+    }
+
+    // eslint-disable-next-line no-unused-vars
+    lighterGenerateApiKey (signer: any): any[] {
+        const res = globalThis.GenerateAPIKey ();
+        this.checkLighterSignedError ('lighterGenerateApiKey', res, undefined);
+        return [ res.privateKey, res.publicKey ];
+    }
+
+    lighterSignChangePubkey (signer: any, request: any): any[] {
+        const res = globalThis.SignChangePubKey (
+            Buffer.from (request['pubkey']).toString (),
+            1, // skip nonce
+            request['nonce'],
+            request['api_key_index'],
+            request['account_index']
+        );
+        this.checkLighterSignedError ('lighterSignChangePubkey', res, request);
+        return [ res.txType, res.txInfo, res.messageToSign ];
+    }
+
+    setLastRestRequestTimestamp () {
+        // hand-written per language (not transpiled): in most languages this is a
+        // plain assignment, but the Go implementation guards the write with a mutex
+        // because concurrent requests would otherwise data-race on this field
+        this.lastRestRequestTimestamp = this.milliseconds ();
+    }
+
+    setLastRequest (request: Dict) {
+        // hand-written per language (not transpiled): plain assignments in most
+        // languages, but the Go implementation guards the writes with a mutex because
+        // concurrent requests would otherwise data-race on these bookkeeping fields
+        this.last_request_headers = request['headers'];
+        this.last_request_body = request['body'];
+        this.last_request_url = request['url'];
+    }
+
+    // ------------------------------------------------------------------------
+
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########        ########################        ########################
+    // ########        ########################        ########################
+    // ########        ########################        ########################
+    // ########        ########################        ########################
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########                        ########                        ########
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+    // ########        ########        ########                        ########
+    // ########        ########        ########                        ########
+    // ########        ########        ########                        ########
+    // ########        ########        ########                        ########
+    // ################        ########################        ################
+    // ################        ########################        ################
+    // ################        ########################        ################
+    // ################        ########################        ################
+    // ########        ########        ################        ################
+    // ########        ########        ################        ################
+    // ########        ########        ################        ################
+    // ########        ########        ################        ################
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+    // ########################################################################
+
+    // ------------------------------------------------------------------------
+    // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
+
+    describe (): Dict {
+        return {
+            'id': this.id,
+            'name': this.name,
+            'countries': this.countries,
+            'enableRateLimit': this.enableRateLimit,
+            'rateLimit': this.rateLimit, // milliseconds = seconds * 1000
+            'rateLimiterAlgorithm': this.rateLimiterAlgorithm,
+            'timeout': this.timeout, // milliseconds = seconds * 1000
+            'certified': this.certified, // if certified by the CCXT dev team
+            'pro': this.pro, // if it is integrated with CCXT Pro for WebSocket support
+            'alias': this.alias, // whether this exchange is an alias to another exchange
+            'dex': false,
             'has': {
                 'publicAPI': true,
                 'privateAPI': true,
                 'CORS': undefined,
+                'sandbox': undefined,
                 'spot': undefined,
                 'margin': undefined,
                 'swap': undefined,
                 'future': undefined,
                 'option': undefined,
+                'index': undefined,
                 'addMargin': undefined,
                 'borrowCrossMargin': undefined,
                 'borrowIsolatedMargin': undefined,
                 'borrowMargin': undefined,
                 'cancelAllOrders': undefined,
                 'cancelAllOrdersWs': undefined,
-                'cancelOrder': true,
-                'cancelOrders': undefined,
-                'cancelOrdersWs': undefined,
+                'cancelOrder': undefined,
+                'cancelOrderWithClientOrderId': undefined,
                 'cancelOrderWs': undefined,
+                'cancelOrders': undefined,
+                'cancelOrdersWithClientOrderId': undefined,
+                'cancelOrdersWs': undefined,
                 'closeAllPositions': undefined,
                 'closePosition': undefined,
                 'createDepositAddress': undefined,
                 'createLimitBuyOrder': undefined,
-                'createLimitOrder': true,
+                'createLimitBuyOrderWs': undefined,
+                'createLimitOrder': undefined,
+                'createLimitOrderWs': undefined,
                 'createLimitSellOrder': undefined,
+                'createLimitSellOrderWs': undefined,
                 'createMarketBuyOrder': undefined,
+                'createMarketBuyOrderWs': undefined,
                 'createMarketBuyOrderWithCost': undefined,
-                'createMarketOrder': true,
+                'createMarketBuyOrderWithCostWs': undefined,
+                'createMarketOrder': undefined,
+                'createMarketOrderWs': undefined,
                 'createMarketOrderWithCost': undefined,
+                'createMarketOrderWithCostWs': undefined,
                 'createMarketSellOrder': undefined,
+                'createMarketSellOrderWs': undefined,
                 'createMarketSellOrderWithCost': undefined,
-                'createOrder': true,
+                'createMarketSellOrderWithCostWs': undefined,
+                'createOrder': undefined,
+                'createOrderWs': undefined,
                 'createOrders': undefined,
                 'createOrderWithTakeProfitAndStopLoss': undefined,
-                'createOrderWs': undefined,
+                'createOrderWithTakeProfitAndStopLossWs': undefined,
                 'createPostOnlyOrder': undefined,
+                'createPostOnlyOrderWs': undefined,
                 'createReduceOnlyOrder': undefined,
+                'createReduceOnlyOrderWs': undefined,
                 'createStopLimitOrder': undefined,
+                'createStopLimitOrderWs': undefined,
                 'createStopLossOrder': undefined,
+                'createStopLossOrderWs': undefined,
                 'createStopMarketOrder': undefined,
+                'createStopMarketOrderWs': undefined,
                 'createStopOrder': undefined,
+                'createStopOrderWs': undefined,
                 'createTakeProfitOrder': undefined,
+                'createTakeProfitOrderWs': undefined,
                 'createTrailingAmountOrder': undefined,
+                'createTrailingAmountOrderWs': undefined,
                 'createTrailingPercentOrder': undefined,
+                'createTrailingPercentOrderWs': undefined,
                 'createTriggerOrder': undefined,
+                'createTriggerOrderWs': undefined,
                 'deposit': undefined,
                 'editOrder': 'emulated',
+                'editOrderWithClientOrderId': undefined,
+                'editOrders': undefined,
                 'editOrderWs': undefined,
                 'fetchAccounts': undefined,
-                'fetchBalance': true,
+                'fetchADLRank': undefined,
+                'fetchBalance': undefined,
                 'fetchBalanceWs': undefined,
                 'fetchBidsAsks': undefined,
                 'fetchBorrowInterest': undefined,
@@ -530,6 +3003,10 @@ export default class Exchange {
                 'fetchClosedOrder': undefined,
                 'fetchClosedOrders': undefined,
                 'fetchClosedOrdersWs': undefined,
+                'fetchConvertCurrencies': undefined,
+                'fetchConvertQuote': undefined,
+                'fetchConvertTrade': undefined,
+                'fetchConvertTradeHistory': undefined,
                 'fetchCrossBorrowRate': undefined,
                 'fetchCrossBorrowRates': undefined,
                 'fetchCurrencies': 'emulated',
@@ -546,13 +3023,16 @@ export default class Exchange {
                 'fetchFundingHistory': undefined,
                 'fetchFundingRate': undefined,
                 'fetchFundingRateHistory': undefined,
+                'fetchFundingInterval': undefined,
+                'fetchFundingIntervals': undefined,
                 'fetchFundingRates': undefined,
                 'fetchGreeks': undefined,
                 'fetchIndexOHLCV': undefined,
                 'fetchIsolatedBorrowRate': undefined,
                 'fetchIsolatedBorrowRates': undefined,
+                'fetchMarginAdjustmentHistory': undefined,
                 'fetchIsolatedPositions': undefined,
-                'fetchL2OrderBook': true,
+                'fetchL2OrderBook': undefined,
                 'fetchL3OrderBook': undefined,
                 'fetchLastPrices': undefined,
                 'fetchLedger': undefined,
@@ -561,6 +3041,8 @@ export default class Exchange {
                 'fetchLeverages': undefined,
                 'fetchLeverageTiers': undefined,
                 'fetchLiquidations': undefined,
+                'fetchLongShortRatio': undefined,
+                'fetchLongShortRatioHistory': undefined,
                 'fetchMarginMode': undefined,
                 'fetchMarginModes': undefined,
                 'fetchMarketLeverageTiers': undefined,
@@ -574,12 +3056,16 @@ export default class Exchange {
                 'fetchOHLCV': undefined,
                 'fetchOHLCVWs': undefined,
                 'fetchOpenInterest': undefined,
+                'fetchOpenInterests': undefined,
                 'fetchOpenInterestHistory': undefined,
                 'fetchOpenOrder': undefined,
                 'fetchOpenOrders': undefined,
                 'fetchOpenOrdersWs': undefined,
+                'fetchOption': undefined,
+                'fetchOptionChain': undefined,
                 'fetchOrder': undefined,
-                'fetchOrderBook': true,
+                'fetchOrderWithClientOrderId': undefined,
+                'fetchOrderBook': undefined,
                 'fetchOrderBooks': undefined,
                 'fetchOrderBookWs': undefined,
                 'fetchOrders': undefined,
@@ -587,20 +3073,28 @@ export default class Exchange {
                 'fetchOrdersWs': undefined,
                 'fetchOrderTrades': undefined,
                 'fetchOrderWs': undefined,
-                'fetchPermissions': undefined,
                 'fetchPosition': undefined,
+                'fetchPositionADLRank': undefined,
+                'fetchPositionsADLRank': undefined,
+                'fetchPositionHistory': undefined,
+                'fetchPositionsHistory': undefined,
+                'fetchPositionWs': undefined,
                 'fetchPositionMode': undefined,
                 'fetchPositions': undefined,
+                'fetchPositionsWs': undefined,
                 'fetchPositionsForSymbol': undefined,
+                'fetchPositionsForSymbolWs': undefined,
                 'fetchPositionsRisk': undefined,
                 'fetchPremiumIndexOHLCV': undefined,
                 'fetchSettlementHistory': undefined,
                 'fetchStatus': undefined,
-                'fetchTicker': true,
-                'fetchTickers': undefined,
+                'fetchTicker': 'emulated',
                 'fetchTickerWs': undefined,
+                'fetchTickers': undefined,
+                'fetchMarkPrices': undefined,
+                'fetchTickersWs': undefined,
                 'fetchTime': undefined,
-                'fetchTrades': true,
+                'fetchTrades': undefined,
                 'fetchTradesWs': undefined,
                 'fetchTradingFee': undefined,
                 'fetchTradingFees': undefined,
@@ -632,6 +3126,7 @@ export default class Exchange {
                 'watchOHLCV': undefined,
                 'watchOHLCVForSymbols': undefined,
                 'watchOrderBook': undefined,
+                'watchBidsAsks': undefined,
                 'watchOrderBookForSymbols': undefined,
                 'watchOrders': undefined,
                 'watchOrdersForSymbols': undefined,
@@ -642,27 +3137,46 @@ export default class Exchange {
                 'watchTickers': undefined,
                 'watchTrades': undefined,
                 'watchTradesForSymbols': undefined,
+                'watchLiquidations': undefined,
+                'watchLiquidationsForSymbols': undefined,
+                'watchMyLiquidations': undefined,
+                'unWatchOrders': undefined,
+                'unWatchTrades': undefined,
+                'unWatchTradesForSymbols': undefined,
+                'unWatchOHLCVForSymbols': undefined,
+                'unWatchOrderBookForSymbols': undefined,
+                'unWatchPositions': undefined,
+                'unWatchOrderBook': undefined,
+                'unWatchTickers': undefined,
+                'unWatchMyTrades': undefined,
+                'unWatchTicker': undefined,
+                'unWatchOHLCV': undefined,
+                'watchMyLiquidationsForSymbols': undefined,
                 'withdraw': undefined,
                 'ws': undefined,
             },
             'urls': {
                 'logo': undefined,
                 'api': undefined,
+                'test': undefined,
                 'www': undefined,
                 'doc': undefined,
+                'api_management': undefined,
                 'fees': undefined,
+                'referral': undefined,
             },
             'api': undefined,
             'requiredCredentials': {
-                'apiKey':     true,
-                'secret':     true,
-                'uid':        false,
-                'login':      false,
-                'password':   false,
-                'twofa':      false, // 2-factor authentication (one-time password key)
+                'apiKey': true,
+                'secret': true,
+                'uid': false,
+                'accountId': false,
+                'login': false,
+                'password': false,
+                'twofa': false, // 2-factor authentication (one-time password key)
                 'privateKey': false, // a "0x"-prefixed hexstring private key for a wallet
                 'walletAddress': false, // the wallet address "0x"-prefixed hexstring
-                'token':      false, // reserved for HTTP auth in some cases
+                'token': false, // reserved for HTTP auth in some cases
             },
             'markets': undefined, // to be filled manually or by fetchMarkets
             'currencies': {}, // to be filled manually or by fetchMarkets
@@ -686,6 +3200,7 @@ export default class Exchange {
                 'updated': undefined,
                 'eta': undefined,
                 'url': undefined,
+                'info': undefined,
             },
             'exceptions': undefined,
             'httpExceptions': {
@@ -715,12 +3230,11 @@ export default class Exchange {
                 '407': AuthenticationError,
                 '511': AuthenticationError,
             },
-            'commonCurrencies': { // gets extended/overwritten in subclasses
+            'commonCurrencies': {
                 'XBT': 'BTC',
-                'BCC': 'BCH',
                 'BCHSV': 'BSV',
             },
-            'precisionMode': DECIMAL_PLACES,
+            'precisionMode': TICK_SIZE,
             'paddingMode': NO_PADDING,
             'limits': {
                 'leverage': { 'min': undefined, 'max': undefined },
@@ -728,1038 +3242,50 @@ export default class Exchange {
                 'price': { 'min': undefined, 'max': undefined },
                 'cost': { 'min': undefined, 'max': undefined },
             },
-        } // return
-    } // describe ()
-
-    constructor (userConfig = {}) {
-        Object.assign (this, functions)
-        //
-        //     if (isNode) {
-        //         this.nodeVersion = process.version.match (/\d+\.\d+\.\d+/)[0]
-        //         this.userAgent = {
-        //             'User-Agent': 'ccxt/' + (Exchange as any).ccxtVersion +
-        //                 ' (+https://github.com/ccxt/ccxt)' +
-        //                 ' Node.js/' + this.nodeVersion + ' (JavaScript)'
-        //         }
-        //     }
-        //
-        this.options = this.getDefaultOptions(); // exchange-specific options, if any
-        // fetch implementation options (JS only)
-        // http properties
-        this.headers = {}
-        this.origin = '*' // CORS origin
-        // underlying properties
-        this.minFundingAddressLength = 1 // used in checkAddress
-        this.substituteCommonCurrencyCodes = true  // reserved
-        this.quoteJsonNumbers = true // treat numbers in json as quoted precise strings
-        this.number = Number // or String (a pointer to a function)
-        this.handleContentTypeApplicationZip = false
-        // whether fees should be summed by currency code
-        this.reduceFees = true
-        // do not delete this line, it is needed for users to be able to define their own fetchImplementation
-        this.fetchImplementation = undefined
-        this.validateServerSsl = true
-        this.validateClientSsl = false
-        // default property values
-        this.timeout       = 10000 // milliseconds
-        this.verbose       = false
-        this.twofa         = undefined // two-factor authentication (2FA)
-        // default credentials
-        this.apiKey        = undefined
-        this.secret        = undefined
-        this.uid           = undefined
-        this.login         = undefined
-        this.password      = undefined
-        this.privateKey    = undefined // a "0x"-prefixed hexstring private key for a wallet
-        this.walletAddress = undefined // a wallet address "0x"-prefixed hexstring
-        this.token         = undefined // reserved for HTTP auth in some cases
-        // placeholders for cached data
-        this.balance      = {}
-        this.orderbooks   = {}
-        this.tickers      = {}
-        this.orders       = undefined
-        this.trades       = {}
-        this.transactions = {}
-        this.ohlcvs       = {}
-        this.myTrades     = undefined
-        this.positions    = undefined
-        // web3 and cryptography flags
-        this.requiresWeb3 = false
-        this.requiresEddsa = false
-        // response handling flags and properties
-        this.lastRestRequestTimestamp = 0
-        this.enableLastJsonResponse = true
-        this.enableLastHttpResponse = true
-        this.enableLastResponseHeaders = true
-        this.last_http_response    = undefined
-        this.last_json_response    = undefined
-        this.last_response_headers = undefined
-        this.last_request_headers  = undefined
-        this.last_request_body     = undefined
-        this.last_request_url      = undefined
-        this.last_request_path     = undefined
-        // camelCase and snake_notation support
-        const unCamelCaseProperties = (obj = this) => {
-            if (obj !== null) {
-                const ownPropertyNames = Object.getOwnPropertyNames (obj)
-                for (let i = 0; i < ownPropertyNames.length; i++) {
-                    const k = ownPropertyNames[i]
-                    this[unCamelCase (k)] = this[k]
-                }
-                unCamelCaseProperties (Object.getPrototypeOf (obj))
-            }
-        }
-        unCamelCaseProperties ()
-        // merge constructor overrides to this instance
-        const configEntries = Object.entries (this.describe ()).concat (Object.entries (userConfig))
-        for (let i = 0; i < configEntries.length; i++) {
-            const [property, value] = configEntries[i]
-            if (value && Object.getPrototypeOf (value) === Object.prototype) {
-                this[property] = this.deepExtend (this[property], value)
-            } else {
-                this[property] = value
-            }
-        }
-        // http client options
-        const agentOptions = {
-            'keepAlive': true,
-        }
-        // ssl options
-        if (!this.validateServerSsl) {
-            agentOptions['rejectUnauthorized'] = false;
-        }
-        // generate old metainfo interface
-        const hasKeys = Object.keys (this.has)
-        for (let i = 0; i < hasKeys.length; i++) {
-            const k = hasKeys[i]
-            this['has' + this.capitalize (k)] = !!this.has[k] // converts 'emulated' to true
-        }
-        // generate implicit api
-        if (this.api) {
-            this.defineRestApi (this.api, 'request')
-        }
-        // init the request rate limiter
-        this.initRestRateLimiter ()
-        // init predefined markets if any
-        if (this.markets) {
-            this.setMarkets (this.markets)
-        }
-        this.newUpdates = ((this.options as any).newUpdates !== undefined) ? (this.options as any).newUpdates : true;
-
-        this.afterConstruct ();
+            'rollingWindowSize': 60000, // default 60 seconds, requires rateLimiterAlgorithm to be set as 'rollingWindow'
+        };
     }
 
-    encodeURIComponent (...args) {
-        // @ts-expect-error
-        return encodeURIComponent (...args)
+    cleanRestData () {
+        this.ids = undefined;
+        this.markets = undefined;
+        this.markets_by_id = undefined;
+        this.symbols = [];
+        this.codes = undefined;
+        this.currencies = this.createSafeDictionary ();
+        this.currencies_by_id = undefined;
+        this.baseCurrencies = undefined;
+        this.quoteCurrencies = undefined;
+        this.last_http_response = undefined;
+        // this.last_json_response = undefined; // not unified prop
+        this.last_response_headers = undefined;
+        this.last_request_headers = undefined;
     }
 
-    checkRequiredVersion (requiredVersion, error = true) {
-        let result = true
-        const [ major1, minor1, patch1 ] = requiredVersion.split ('.')
-            , [ major2, minor2, patch2 ] = (Exchange as any).ccxtVersion.split ('.')
-            , intMajor1 = this.parseToInt (major1)
-            , intMinor1 = this.parseToInt (minor1)
-            , intPatch1 = this.parseToInt (patch1)
-            , intMajor2 = this.parseToInt (major2)
-            , intMinor2 = this.parseToInt (minor2)
-            , intPatch2 = this.parseToInt (patch2)
-        if (intMajor1 > intMajor2) {
-            result = false
-        }
-        if (intMajor1 === intMajor2) {
-            if (intMinor1 > intMinor2) {
-                result = false
-            } else if (intMinor1 === intMinor2 && intPatch1 > intPatch2) {
-                result = false
-            }
-        }
-        if (!result) {
-            if (error) {
-                throw new NotSupported ('Your current version of CCXT is ' + (Exchange as any).ccxtVersion + ', a newer version ' + requiredVersion + ' is required, please, upgrade your version of CCXT')
-            } else {
-                return error
-            }
-        }
-        return result
+    cleanWsData () {
+        this.balance = this.createSafeDictionary (true);
+        this.orderbooks = this.createSafeDictionary (true);
+        this.tickers = this.createSafeDictionary (true);
+        this.liquidations = undefined;
+        this.myLiquidations = undefined;
+        this.orders = undefined;
+        this.trades = this.createSafeDictionary (true);
+        this.transactions = this.createSafeDictionary ();
+        this.ohlcvs = this.createSafeDictionary (true);
+        this.myTrades = undefined;
+        this.positions = undefined;
+        this.positionsByType = {};
     }
 
-    checkAddress (address) {
-        if (address === undefined) {
-            throw new InvalidAddress (this.id + ' address is undefined')
-        }
-        // check the address is not the same letter like 'aaaaa' nor too short nor has a space
-        if ((this.unique (address).length === 1) || address.length < this.minFundingAddressLength || address.includes (' ')) {
-            throw new InvalidAddress (this.id + ' address is invalid or has less than ' + this.minFundingAddressLength.toString () + ' characters: "' + this.json (address) + '"')
-        }
-        return address
-    }
-
-    initRestRateLimiter () {
-        if (this.rateLimit === undefined) {
-            throw new Error (this.id + '.rateLimit property is not configured');
-        }
-        this.tokenBucket = this.extend ({
-            delay: 0.001,
-            capacity: 1,
-            cost: 1,
-            maxCapacity: 1000,
-            refillRate: (this.rateLimit > 0) ? 1 / this.rateLimit : Number.MAX_VALUE,
-        }, this.tokenBucket);
-        this.throttler = new Throttler (this.tokenBucket);
-    }
-
-    throttle (cost = undefined) {
-        return this.throttler.throttle (cost)
-    }
-
-    defineRestApiEndpoint (methodName, uppercaseMethod, lowercaseMethod, camelcaseMethod, path, paths, config = {}) {
-        const splitPath = path.split (/[^a-zA-Z0-9]/)
-        const camelcaseSuffix  = splitPath.map (this.capitalize).join ('')
-        const underscoreSuffix = splitPath.map ((x) => x.trim ().toLowerCase ()).filter ((x) => x.length > 0).join ('_')
-        const camelcasePrefix = [ paths[0] ].concat (paths.slice (1).map (this.capitalize)).join ('')
-        const underscorePrefix = [ paths[0] ].concat (paths.slice (1).map ((x) => x.trim ()).filter ((x) => x.length > 0)).join ('_')
-        const camelcase  = camelcasePrefix + camelcaseMethod + this.capitalize (camelcaseSuffix)
-        const underscore = underscorePrefix + '_' + lowercaseMethod + '_' + underscoreSuffix
-        const typeArgument = (paths.length > 1) ? paths : paths[0]
-        // handle call costs here
-        const partial = async (params = {}, context = {}) => this[methodName] (path, typeArgument, uppercaseMethod, params, undefined, undefined, config, context)
-        // const partial = async (params) => this[methodName] (path, typeArgument, uppercaseMethod, params || {})
-        this[camelcase]  = partial
-        this[underscore] = partial
-    }
-
-    defineRestApi (api, methodName, paths = []) {
-        const keys = Object.keys (api)
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i]
-            const value = api[key]
-            const uppercaseMethod = key.toUpperCase ()
-            const lowercaseMethod = key.toLowerCase ()
-            const camelcaseMethod = this.capitalize (lowercaseMethod)
-            if (Array.isArray (value)) {
-                for (let k = 0; k < value.length; k++) {
-                    const path = value[k].trim ()
-                    this.defineRestApiEndpoint (methodName, uppercaseMethod, lowercaseMethod, camelcaseMethod, path, paths)
-                }
-            // the options HTTP method conflicts with the 'options' API url path
-            // } else if (key.match (/^(?:get|post|put|delete|options|head|patch)$/i)) {
-            } else if (key.match (/^(?:get|post|put|delete|head|patch)$/i)) {
-                const endpoints = Object.keys (value);
-                for (let j = 0; j < endpoints.length; j++) {
-                    const endpoint = endpoints[j]
-                    const path = endpoint.trim ()
-                    const config = value[endpoint]
-                    if (typeof config === 'object') {
-                        this.defineRestApiEndpoint (methodName, uppercaseMethod, lowercaseMethod, camelcaseMethod, path, paths, config)
-                    } else if (typeof config === 'number') {
-                        this.defineRestApiEndpoint (methodName, uppercaseMethod, lowercaseMethod, camelcaseMethod, path, paths, { cost: config })
-                    } else {
-                        throw new NotSupported (this.id + ' defineRestApi() API format is not supported, API leafs must strings, objects or numbers');
-                    }
-                }
-            } else {
-                this.defineRestApi (value, methodName, paths.concat ([ key ]))
-            }
-        }
-    }
-
-    log (... args) {
-        console.log (... args)
-    }
-
-    httpProxyAgentModule:any = undefined;
-    httpsProxyAgentModule:any = undefined;
-    socksProxyAgentModule:any = undefined;
-    socksProxyAgentModuleChecked:boolean = false;
-    proxyDictionaries:any = {};
-    proxyModulesLoaded:boolean = false;
-
-    async loadProxyModules () {
-        if (this.proxyModulesLoaded) {
-            return;
-        }
-        this.proxyModulesLoaded = true;
-        // we have to handle it with below nested way, because of dynamic
-        // import issues (https://github.com/ccxt/ccxt/pull/20687)
-        try {
-            // todo: possible sync alternatives: https://stackoverflow.com/questions/51069002/convert-import-to-synchronous
-            this.httpProxyAgentModule = await import (/* webpackIgnore: true */ '../static_dependencies/proxies/http-proxy-agent/index.js');
-            this.httpsProxyAgentModule = await import (/* webpackIgnore: true */ '../static_dependencies/proxies/https-proxy-agent/index.js');
-        } catch (e) {
-            // if several users are using those frameworks which cause exceptions,
-            // let them to be able to load modules still, by installing them
-            try {
-                // @ts-ignore
-                this.httpProxyAgentModule = await import (/* webpackIgnore: true */ 'http-proxy-agent');
-                // @ts-ignore
-                this.httpProxyAgentModule = await import (/* webpackIgnore: true */ 'https-proxy-agent');
-            } catch (e) { }
-        }
-        if (this.socksProxyAgentModuleChecked === false) {
-            this.socksProxyAgentModuleChecked = true;
-            try {
-                // @ts-ignore
-                this.socksProxyAgentModule = await import (/* webpackIgnore: true */ 'socks-proxy-agent');
-            } catch (e) {}
-        }
-    }
-
-    setProxyAgents (httpProxy, httpsProxy, socksProxy) {
-        let chosenAgent = undefined;
-        if (httpProxy) {
-            if (this.httpProxyAgentModule === undefined) {
-                throw new NotSupported (this.id + ' you need to load JS proxy modules with `.loadProxyModules()` method at first to use proxies');
-            }
-            if (!(httpProxy in this.proxyDictionaries)) {
-                this.proxyDictionaries[httpProxy] = new this.httpProxyAgentModule.HttpProxyAgent(httpProxy);
-            }
-            chosenAgent = this.proxyDictionaries[httpProxy];
-        } else if (httpsProxy) {
-            if (this.httpsProxyAgentModule === undefined) {
-                throw new NotSupported (this.id + ' you need to load JS proxy modules with `.loadProxyModules()` method at first to use proxies');
-            }
-            if (!(httpsProxy in this.proxyDictionaries)) {
-                this.proxyDictionaries[httpsProxy] = new this.httpsProxyAgentModule.HttpsProxyAgent(httpsProxy);
-            }
-            chosenAgent = this.proxyDictionaries[httpsProxy];
-            chosenAgent.keepAlive = true;
-        } else if (socksProxy) {
-            if (this.socksProxyAgentModule === undefined) {
-                throw new NotSupported (this.id + ' - to use SOCKS proxy with ccxt, at first you need install module "npm i socks-proxy-agent" and then initialize proxies with `.loadProxyModules()` method');
-            }
-            if (!(socksProxy in this.proxyDictionaries)) {
-                this.proxyDictionaries[socksProxy] = new this.socksProxyAgentModule.SocksProxyAgent(socksProxy);
-            }
-            chosenAgent = this.proxyDictionaries[socksProxy];
-        }
-        return chosenAgent;
-    }
-
-    async loadHttpProxyAgent () {
-        // for `http://` protocol proxy-urls, we need to load `http` module only on first call
-        if (!this.httpAgent) {
-            const httpModule = await import (/* webpackIgnore: true */'node:http')
-            this.httpAgent = new httpModule.Agent ();
-        }
-        return this.httpAgent;
-    }
-
-    getHttpAgentIfNeeded (url) {
-        if (isNode) {
-            // only for non-ssl proxy
-            if (url.substring(0, 5) === 'ws://') {
-                if (this.httpAgent === undefined) {
-                    throw new NotSupported (this.id + ' to use proxy with non-ssl ws:// urls, at first run  `await exchange.loadHttpProxyAgent()` method');
-                }
-                return this.httpAgent;
-            }
-        }
+    beforeClose (): any {
+        // called first by close (), a derived exchange overrides it to stop its own background loops
+        // (e.g. scheduled keep-alive requests that would otherwise keep the event loop alive)
         return undefined;
     }
 
-
-    async fetch (url, method = 'GET', headers: any = undefined, body: any = undefined) {
-
-        // load node-http(s) modules only on first call
-        if (isNode) {
-            if (!this.nodeHttpModuleLoaded) {
-                this.nodeHttpModuleLoaded = true;
-                const httpsModule = await import (/* webpackIgnore: true */'node:https')
-                this.httpsAgent = new httpsModule.Agent ({ keepAlive: true });
-            }
-        }
-
-        // ##### PROXY & HEADERS #####
-        headers = this.extend (this.headers, headers);
-        // proxy-url
-        const proxyUrl = this.checkProxyUrlSettings (url, method, headers, body);
-        let httpProxyAgent = false;
-        if (proxyUrl !== undefined) {
-            // part only for node-js
-            if (isNode) {
-                // in node we need to set header to *
-                headers = this.extend ({ 'Origin': this.origin }, headers);
-                // only for http proxy
-                if (proxyUrl.substring(0, 5) === 'http:') {
-                    await this.loadHttpProxyAgent ();
-                    httpProxyAgent = this.httpAgent;
-                }
-            }
-            url = proxyUrl + url;
-        }
-        // proxy agents
-        const [ httpProxy, httpsProxy, socksProxy ] = this.checkProxySettings (url, method, headers, body);
-        this.checkConflictingProxies (httpProxy || httpsProxy || socksProxy, proxyUrl);
-        // skip proxies on the browser
-        if (isNode) {
-            // this is needed in JS, independently whether proxy properties were set or not, we have to load them because of necessity in WS, which would happen beyond 'fetch' method (WS/etc)
-            await this.loadProxyModules ();
-        }
-        const chosenAgent = this.setProxyAgents (httpProxy, httpsProxy, socksProxy);
-        // user-agent
-        const userAgent = (this.userAgent !== undefined) ? this.userAgent : this.user_agent;
-        if (userAgent && isNode) {
-            if (typeof userAgent === 'string') {
-                headers = this.extend ({ 'User-Agent': userAgent }, headers);
-            } else if ((typeof userAgent === 'object') && ('User-Agent' in userAgent)) {
-                headers = this.extend (userAgent, headers);
-            }
-        }
-        // set final headers
-        headers = this.setHeaders (headers);
-        // log
-        if (this.verbose) {
-            this.log ("fetch Request:\n", this.id, method, url, "\nRequestHeaders:\n", headers, "\nRequestBody:\n", body, "\n")
-        }
-        // end of proxies & headers
-
-        if (this.fetchImplementation === undefined) {
-            if (isNode) {
-                if (this.agent === undefined) {
-                    this.agent = this.httpsAgent;
-                }
-                try {
-                    const module = await import (/* webpackIgnore: true */'../static_dependencies/node-fetch/index.js')
-                    this.AbortError = module.AbortError
-                    this.fetchImplementation = module.default
-                    this.FetchError = module.FetchError
-                }
-                catch (e) {
-                    // some users having issues with dynamic imports (https://github.com/ccxt/ccxt/pull/20687)
-                    // so let them to fallback to node's native fetch
-                    if (typeof fetch === 'function') {
-                        this.fetchImplementation = fetch
-                        // as it's browser-compatible implementation ( https://nodejs.org/dist/latest-v20.x/docs/api/globals.html#fetch )
-                        // it throws same error types
-                        this.AbortError = DOMException
-                        this.FetchError = TypeError
-                    } else {
-                        throw new Error ('Seems, "fetch" function is not available in your node-js version, please use latest node-js version');
-                    }
-                }
-            } else {
-                this.fetchImplementation = self.fetch
-                this.AbortError = DOMException
-                this.FetchError = TypeError
-            }
-        }
-        // fetchImplementation cannot be called on this. in browsers:
-        // TypeError Failed to execute 'fetch' on 'Window': Illegal invocation
-        const fetchImplementation = this.fetchImplementation;
-        const params = { method, headers, body, timeout: this.timeout };
-        if (this.agent) {
-            params['agent'] = this.agent;
-        }
-        // override agent, if needed
-        if (httpProxyAgent) {
-            // if proxyUrl is being used, then specifically in nodejs, we need http module, not https
-            params['agent'] = httpProxyAgent;
-        } else if (chosenAgent) {
-            // if http(s)Proxy is being used
-            params['agent'] = chosenAgent;
-        }
-        const controller = new AbortController ()
-        params['signal'] = controller.signal
-        const timeout = setTimeout (() => {
-            controller.abort ()
-        }, this.timeout)
-        try {
-            const response = await fetchImplementation (url, params)
-            clearTimeout (timeout)
-            return this.handleRestResponse (response, url, method, headers, body);
-        } catch (e) {
-            if (e instanceof this.AbortError) {
-                throw new RequestTimeout (this.id + ' ' + method + ' ' + url + ' request timed out (' + this.timeout + ' ms)');
-            } else if (e instanceof this.FetchError) {
-                throw new NetworkError (this.id + ' ' + method + ' ' + url + ' fetch failed');
-            }
-            throw e
-        }
-    }
-
-    parseJson (jsonString) {
-        try {
-            if (this.isJsonEncodedObject (jsonString)) {
-                return JSON.parse (this.onJsonResponse (jsonString))
-            }
-        } catch (e) {
-            // SyntaxError
-            return undefined
-        }
-    }
-
-    getResponseHeaders (response) {
-        const result = {}
-        response.headers.forEach ((value, key) => {
-            key = key.split ('-').map ((word) => this.capitalize (word)).join ('-')
-            result[key] = value
-        })
-        return result
-    }
-
-    handleRestResponse (response, url, method = 'GET', requestHeaders = undefined, requestBody = undefined) {
-        const responseHeaders = this.getResponseHeaders (response)
-        if (this.handleContentTypeApplicationZip && (responseHeaders['Content-Type'] === 'application/zip')) {
-            const responseBuffer = response.buffer ();
-            if (this.enableLastResponseHeaders) {
-                this.last_response_headers = responseHeaders
-            }
-            if (this.enableLastHttpResponse) {
-                this.last_http_response = responseBuffer
-            }
-            if (this.verbose) {
-                this.log ("handleRestResponse:\n", this.id, method, url, response.status, response.statusText, "\nResponseHeaders:\n", responseHeaders, "ZIP redacted", "\n")
-            }
-            // no error handler needed, because it would not be a zip response in case of an error
-            return responseBuffer;
-        }
-        return response.text ().then ((responseBody) => {
-            const bodyText = this.onRestResponse (response.status, response.statusText, url, method, responseHeaders, responseBody, requestHeaders, requestBody);
-            const json = this.parseJson (bodyText)
-            if (this.enableLastResponseHeaders) {
-                this.last_response_headers = responseHeaders
-            }
-            if (this.enableLastHttpResponse) {
-                this.last_http_response = responseBody
-            }
-            if (this.enableLastJsonResponse) {
-                this.last_json_response = json
-            }
-            if (this.verbose) {
-                this.log ("handleRestResponse:\n", this.id, method, url, response.status, response.statusText, "\nResponseHeaders:\n", responseHeaders, "\nResponseBody:\n", responseBody, "\n")
-            }
-            const skipFurtherErrorHandling = this.handleErrors (response.status, response.statusText, url, method, responseHeaders, responseBody, json, requestHeaders, requestBody)
-            if (!skipFurtherErrorHandling) {
-                this.handleHttpStatusCode (response.status, response.statusText, url, method, responseBody)
-            }
-            return json || responseBody
-        })
-    }
-
-    onRestResponse (statusCode, statusText, url, method, responseHeaders, responseBody, requestHeaders, requestBody) {
-        return responseBody.trim ()
-    }
-
-    onJsonResponse (responseBody) {
-        return this.quoteJsonNumbers ? responseBody.replace (/":([+.0-9eE-]+)([,}])/g, '":"$1"$2') : responseBody;
-    }
-
-    async loadMarketsHelper (reload = false, params = {}) {
-        if (!reload && this.markets) {
-            if (!this.markets_by_id) {
-                return this.setMarkets (this.markets)
-            }
-            return this.markets
-        }
-        let currencies = undefined
-        // only call if exchange API provides endpoint (true), thus avoid emulated versions ('emulated')
-        if (this.has['fetchCurrencies'] === true) {
-            currencies = await this.fetchCurrencies ()
-        }
-        const markets = await this.fetchMarkets (params)
-        return this.setMarkets (markets, currencies)
-    }
-
-    async loadMarkets (reload = false, params = {}): Promise<Dictionary<Market>> {
-        // this method is async, it returns a promise
-        if ((reload && !this.reloadingMarkets) || !this.marketsLoading) {
-            this.reloadingMarkets = true
-            this.marketsLoading = this.loadMarketsHelper (reload, params).then ((resolved) => {
-                this.reloadingMarkets = false
-                return resolved
-            }, (error) => {
-                this.reloadingMarkets = false
-                throw error
-            })
-        }
-        return this.marketsLoading
-    }
-
-    async fetchCurrencies (params = {}) {
-        // markets are returned as a list
-        // currencies are returned as a dict
-        // this is for historical reasons
-        // and may be changed for consistency later
-        return new Promise ((resolve, reject) => resolve (this.currencies));
-    }
-
-    async fetchCurrenciesWs (params = {}) {
-        // markets are returned as a list
-        // currencies are returned as a dict
-        // this is for historical reasons
-        // and may be changed for consistency later
-        return new Promise ((resolve, reject) => resolve (this.currencies));
-    }
-
-    async fetchMarkets (params = {}): Promise<Market[]> {
-        // markets are returned as a list
-        // currencies are returned as a dict
-        // this is for historical reasons
-        // and may be changed for consistency later
-        return new Promise ((resolve, reject) => resolve (Object.values (this.markets)))
-    }
-
-    async fetchMarketsWs (params = {}): Promise<Market[]> {
-        // markets are returned as a list
-        // currencies are returned as a dict
-        // this is for historical reasons
-        // and may be changed for consistency later
-        return new Promise ((resolve, reject) => resolve (Object.values (this.markets)))
-    }
-
-    checkRequiredDependencies () {
-        return
-    }
-
-    parseNumber (value, d: number = undefined): number {
-        if (value === undefined) {
-            return d
-        } else {
-            try {
-                return this.number (value)
-            } catch (e) {
-                return d
-            }
-        }
-    }
-
-    checkOrderArguments (market, type, side, amount, price, params) {
-        if (price === undefined) {
-            if (type === 'limit') {
-                  throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a limit order');
-            }
-        }
-        if (amount <= 0) {
-            throw new ArgumentsRequired (this.id + ' createOrder() amount should be above 0');
-        }
-    }
-
-    handleHttpStatusCode (code, reason, url, method, body) {
-        const codeAsString = code.toString ();
-        if (codeAsString in this.httpExceptions) {
-            const ErrorClass = this.httpExceptions[codeAsString];
-            throw new ErrorClass (this.id + ' ' + method + ' ' + url + ' ' + codeAsString + ' ' + reason + ' ' + body);
-        }
-    }
-
-    remove0xPrefix (hexData) {
-        if (hexData.slice (0, 2) === '0x') {
-            return hexData.slice (2);
-        } else {
-            return hexData;
-        }
-    }
-
-    spawn(method, ...args) {
-        const future = Future();
-        // using setTimeout 0 to force the execution to run after the future is returned
-        setTimeout(() => {
-            method.apply(this, args).then(future.resolve).catch(future.reject);
-        }, 0);
-        return future;
-    }
-
-    delay (timeout, method, ... args) {
-        setTimeout (() => {
-            this.spawn (method, ... args)
-        }, timeout);
-    }
-
-    // -----------------------------------------------------------------------
-    // -----------------------------------------------------------------------
-    // WS/PRO methods
-
-    orderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new WsOrderBook (snapshot, depth);
-    }
-
-    indexedOrderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new IndexedOrderBook (snapshot, depth);
-    }
-
-    countedOrderBook (snapshot = {}, depth = Number.MAX_SAFE_INTEGER) {
-        return new CountedOrderBook (snapshot, depth);
-    }
-
-    handleMessage (client, message) {} // stub to override
-
-    // ping (client) {} // stub to override
-
-    ping (client) {
-        return undefined;
-    }
-
-    client (url: string): WsClient {
-        this.clients = this.clients || {};
-        if (!this.clients[url]) {
-            const onMessage = this.handleMessage.bind (this);
-            const onError = this.onError.bind (this);
-            const onClose = this.onClose.bind (this);
-            const onConnected = this.onConnected.bind (this);
-            // decide client type here: ws / signalr / socketio
-            const wsOptions = this.safeValue (this.options, 'ws', {});
-            // proxy agents
-            const [ httpProxy, httpsProxy, socksProxy ] = this.checkWsProxySettings ();
-            const chosenAgent = this.setProxyAgents (httpProxy, httpsProxy, socksProxy);
-            // part only for node-js
-            const httpProxyAgent = this.getHttpAgentIfNeeded (url);
-            const finalAgent = chosenAgent ? chosenAgent : (httpProxyAgent ? httpProxyAgent : this.agent);
-            //
-            const options = this.deepExtend (this.streaming, {
-                'log': this.log ? this.log.bind (this) : this.log,
-                'ping': (this as any).ping ? (this as any).ping.bind (this) : (this as any).ping,
-                'verbose': this.verbose,
-                'throttler': new Throttler (this.tokenBucket),
-                // add support for proxies
-                'options': {
-                    'agent': finalAgent,
-                }
-            }, wsOptions);
-            this.clients[url] = new WsClient (url, onMessage, onError, onClose, onConnected, options);
-        }
-        return this.clients[url];
-    }
-
-    watchMultiple (url: string, messageHashes: string[], message = undefined, subscribeHashes = undefined, subscription = undefined) {
-        //
-        // Without comments the code of this method is short and easy:
-        //
-        //     const client = this.client (url)
-        //     const backoffDelay = 0
-        //     const future = client.future (messageHash)
-        //     const connected = client.connect (backoffDelay)
-        //     connected.then (() => {
-        //         if (message && !client.subscriptions[subscribeHash]) {
-        //             client.subscriptions[subscribeHash] = true
-        //             client.send (message)
-        //         }
-        //     }).catch ((error) => {})
-        //     return future
-        //
-        // The following is a longer version of this method with comments
-        //
-        const client = this.client (url) as WsClient;
-        // todo: calculate the backoff using the clients cache
-        const backoffDelay = 0;
-        //
-        //  watchOrderBook ---- future ----+---------------+----→ user
-        //                                 |               |
-        //                                 ↓               ↑
-        //                                 |               |
-        //                              connect ......→ resolve
-        //                                 |               |
-        //                                 ↓               ↑
-        //                                 |               |
-        //                             subscribe -----→ receive
-        //
-        const future = Future.race (messageHashes.map (messageHash => client.future (messageHash)))
-        // read and write subscription, this is done before connecting the client
-        // to avoid race conditions when other parts of the code read or write to the client.subscriptions
-        let missingSubscriptions = []
-        if (subscribeHashes !== undefined) {
-            for (let i = 0; i < subscribeHashes.length; i++) {
-                const subscribeHash = subscribeHashes[i];
-                if (!client.subscriptions[subscribeHash]) {
-                    missingSubscriptions.push (subscribeHash)
-                    client.subscriptions[subscribeHash] = subscription || true
-                }
-            }
-        }
-        // we intentionally do not use await here to avoid unhandled exceptions
-        // the policy is to make sure that 100% of promises are resolved or rejected
-        // either with a call to client.resolve or client.reject with
-        //  a proper exception class instance
-        const connected = client.connect (backoffDelay);
-        // the following is executed only if the catch-clause does not
-        // catch any connection-level exceptions from the client
-        // (connection established successfully)
-        if ((subscribeHashes === undefined) || missingSubscriptions.length) {
-            connected.then (() => {
-                const options = this.safeValue (this.options, 'ws');
-                const cost = this.safeValue (options, 'cost', 1);
-                if (message) {
-                    if (this.enableRateLimit && client.throttle) {
-                        // add cost here |
-                        //               |
-                        //               V
-                        client.throttle (cost).then (() => {
-                            client.send (message);
-                        }).catch ((e) => {
-                            for (let i = 0; i < missingSubscriptions.length; i++) {
-                                const subscribeHash = missingSubscriptions[i];
-                                delete client.subscriptions[subscribeHash]
-                            }
-                            future.reject (e);
-                        });
-                    } else {
-                        client.send (message)
-                        .catch ((e) => {
-                            for (let i = 0; i < missingSubscriptions.length; i++) {
-                                const subscribeHash = missingSubscriptions[i];
-                                delete client.subscriptions[subscribeHash]
-                            }
-                            future.reject (e);
-                        });
-                    }
-                }
-            }).catch ((e)=> {
-                for (let i = 0; i < missingSubscriptions.length; i++) {
-                    const subscribeHash = missingSubscriptions[i];
-                    delete client.subscriptions[subscribeHash]
-                }
-                future.reject (e);
-            });
-        }
-        return future;
-    }
-
-    watch (url: string, messageHash: string, message = undefined, subscribeHash = undefined, subscription = undefined) {
-        //
-        // Without comments the code of this method is short and easy:
-        //
-        //     const client = this.client (url)
-        //     const backoffDelay = 0
-        //     const future = client.future (messageHash)
-        //     const connected = client.connect (backoffDelay)
-        //     connected.then (() => {
-        //         if (message && !client.subscriptions[subscribeHash]) {
-        //             client.subscriptions[subscribeHash] = true
-        //             client.send (message)
-        //         }
-        //     }).catch ((error) => {})
-        //     return future
-        //
-        // The following is a longer version of this method with comments
-        //
-        const client = this.client (url) as WsClient;
-        // todo: calculate the backoff using the clients cache
-        const backoffDelay = 0;
-        //
-        //  watchOrderBook ---- future ----+---------------+----→ user
-        //                                 |               |
-        //                                 ↓               ↑
-        //                                 |               |
-        //                              connect ......→ resolve
-        //                                 |               |
-        //                                 ↓               ↑
-        //                                 |               |
-        //                             subscribe -----→ receive
-        //
-        if ((subscribeHash === undefined) && (messageHash in client.futures)) {
-            return client.futures[messageHash];
-        }
-        const future = client.future (messageHash);
-        // read and write subscription, this is done before connecting the client
-        // to avoid race conditions when other parts of the code read or write to the client.subscriptions
-        const clientSubscription = client.subscriptions[subscribeHash];
-        if (!clientSubscription) {
-            client.subscriptions[subscribeHash] = subscription || true;
-        }
-        // we intentionally do not use await here to avoid unhandled exceptions
-        // the policy is to make sure that 100% of promises are resolved or rejected
-        // either with a call to client.resolve or client.reject with
-        //  a proper exception class instance
-        const connected = client.connect (backoffDelay);
-        // the following is executed only if the catch-clause does not
-        // catch any connection-level exceptions from the client
-        // (connection established successfully)
-        if (!clientSubscription) {
-            connected.then (() => {
-                const options = this.safeValue (this.options, 'ws');
-                const cost = this.safeValue (options, 'cost', 1);
-                if (message) {
-                    if (this.enableRateLimit && client.throttle) {
-                        // add cost here |
-                        //               |
-                        //               V
-                        client.throttle (cost).then (() => {
-                            client.send (message);
-                        }).catch ((e) => {
-                            client.onError (e);
-                        });
-                    } else {
-                        client.send (message)
-                        .catch ((e) => {
-                            client.onError (e);
-                        });
-                    }
-                }
-            }).catch ((e)=> {
-                delete client.subscriptions[subscribeHash];
-                future.reject (e);
-            });
-        }
-        return future;
-    }
-
-    onConnected (client, message = undefined) {
-        // for user hooks
-        // console.log ('Connected to', client.url)
-    }
-
-    onError (client, error) {
-        if ((client.url in this.clients) && (this.clients[client.url].error)) {
-            delete this.clients[client.url];
-        }
-    }
-
-    onClose (client, error) {
-        if (client.error) {
-            // connection closed due to an error, do nothing
-        } else {
-            // server disconnected a working connection
-            if (this.clients[client.url]) {
-                delete this.clients[client.url];
-            }
-        }
-    }
-
-    async close () {
-        const clients = Object.values (this.clients || {});
-        const closedClients = [];
-        for (let i = 0; i < clients.length; i++) {
-            const client = clients[i] as WsClient;
-            client.error = new ExchangeClosedByUser (this.id + ' closedByUser');
-            closedClients.push(client.close ());
-        }
-        await Promise.all (closedClients);
-        for (let i = 0; i < clients.length; i++) {
-            const client = clients[i] as WsClient;
-            delete this.clients[client.url];
-        }
-        return;
-    }
-
-    async loadOrderBook (client, messageHash: string, symbol: string, limit: Int = undefined, params = {}) {
-        if (!(symbol in this.orderbooks)) {
-            client.reject (new ExchangeError (this.id + ' loadOrderBook() orderbook is not initiated'), messageHash);
-            return;
-        }
-        const maxRetries = this.handleOption ('watchOrderBook', 'snapshotMaxRetries', 3);
-        let tries = 0;
-        try {
-            const stored = this.orderbooks[symbol];
-            while (tries < maxRetries) {
-                const cache = stored.cache;
-                const orderBook = await this.fetchRestOrderBookSafe (symbol, limit, params);
-                const index = this.getCacheIndex (orderBook, cache);
-                if (index >= 0) {
-                    stored.reset (orderBook);
-                    this.handleDeltas (stored, cache.slice (index));
-                    stored.cache.length = 0;
-                    client.resolve (stored, messageHash);
-                    return;
-                }
-                tries++;
-            }
-            client.reject (new ExchangeError (this.id + ' nonce is behind the cache after ' + maxRetries.toString () + ' tries.'), messageHash);
-            delete this.clients[client.url];
-        } catch (e) {
-            client.reject (e, messageHash);
-            await this.loadOrderBook (client, messageHash, symbol, limit, params);
-        }
-    }
-
-    convertToBigInt(value: string) {
-        return BigInt(value); // used on XT
-    }
-
-    stringToCharsArray (value) {
-        return value.split ('');
-    }
-
-    valueIsDefined (value){
-        return value !== undefined && value !== null;
-    }
-
-    arraySlice(array, first, second = undefined) {
-        if (second === undefined) {
-            return array.slice(first);
-        }
-        return array.slice(first, second);
-    }
-
-    getProperty (obj, property, defaultValue = undefined) {
-        return (property in obj ? obj[property] : defaultValue);
-    }
-
-    setProperty (obj, property, defaultValue = undefined) {
-        obj[property] = defaultValue;
-    }
-
-    axolotl(payload, hexKey, ed25519) {
-        return axolotl(payload, hexKey, ed25519);
-    }
-
-    fixStringifiedJsonMembers (content: string) {
-        // used for instance in bingx
-        // when stringified json has members with their values also stringified, like:
-        // '{"code":0, "data":{"order":{"orderId":1742968678528512345,"symbol":"BTC-USDT", "takeProfit":"{\"type\":\"TAKE_PROFIT\",\"stopPrice\":43320.1}","reduceOnly":false}}}'
-        // we can fix with below manipulations
-        // @ts-ignore
-        let modifiedContent = content.replaceAll ('\\', '');
-        modifiedContent = modifiedContent.replaceAll ('"{', '{');
-        modifiedContent = modifiedContent.replaceAll ('}"', '}');
-        return modifiedContent;
-    }
-
-    ethAbiEncode (types, args) {
-        return this.base16ToBinary (ethers.encode (types, args).slice (2));
-    }
-
-    ethEncodeStructuredData (domain, messageTypes, messageData) {
-        return this.base16ToBinary (TypedDataEncoder.encode (domain, messageTypes, messageData).slice (-132));
-    }
-
-    intToBase16(elem): string {
-        return elem.toString(16);
-    }
-
-    /* eslint-enable */
-    // ------------------------------------------------------------------------
-
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########        ########################        ########################
-    // ########        ########################        ########################
-    // ########        ########################        ########################
-    // ########        ########################        ########################
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########                        ########                        ########
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-    // ########        ########        ########                        ########
-    // ########        ########        ########                        ########
-    // ########        ########        ########                        ########
-    // ########        ########        ########                        ########
-    // ################        ########################        ################
-    // ################        ########################        ################
-    // ################        ########################        ################
-    // ################        ########################        ################
-    // ########        ########        ################        ################
-    // ########        ########        ################        ################
-    // ########        ########        ################        ################
-    // ########        ########        ################        ################
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-    // ########################################################################
-
-    // ------------------------------------------------------------------------
-    // METHODS BELOW THIS LINE ARE TRANSPILED FROM JAVASCRIPT TO PYTHON AND PHP
-
-    safeBoolN (dictionaryOrList, keys: IndexType[], defaultValue: boolean = undefined): boolean | undefined {
+    safeBoolN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: boolean): boolean;
+    safeBoolN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: Bool): boolean | undefined;
+    safeBoolN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: Bool = undefined): boolean | undefined {
         /**
          * @ignore
          * @method
@@ -1773,27 +3299,45 @@ export default class Exchange {
         return defaultValue;
     }
 
-    safeBool2 (dictionary, key1: IndexType, key2: IndexType, defaultValue: boolean = undefined): boolean | undefined {
+    safeBool2 (dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue: boolean): boolean;
+    safeBool2 (dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue?: Bool): boolean | undefined;
+    safeBool2 (dictionaryOrList: any, key1: NullableIndexType, key2: NullableIndexType, defaultValue: Bool = undefined): boolean | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract boolean value from dictionary or list
          * @returns {bool | undefined}
          */
-        return this.safeBoolN (dictionary, [ key1, key2 ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key1);
+        if (typeof value === 'boolean') {
+            return value;
+        }
+        const value2 = this.safeValue (dictionaryOrList, key2);
+        if (typeof value2 === 'boolean') {
+            return value2;
+        }
+        return defaultValue;
     }
 
-    safeBool (dictionary, key: IndexType, defaultValue: boolean = undefined): boolean | undefined {
+    safeBool (dictionaryOrList: any, key: NullableIndexType, defaultValue: boolean): boolean;
+    safeBool (dictionaryOrList: any, key: NullableIndexType, defaultValue?: Bool): boolean | undefined;
+    safeBool (dictionaryOrList: any, key: NullableIndexType, defaultValue: Bool = undefined): boolean | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract boolean value from dictionary or list
          * @returns {bool | undefined}
          */
-        return this.safeBoolN (dictionary, [ key ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key, defaultValue);
+        if (typeof value === 'boolean') {
+            return value;
+        }
+        return defaultValue;
     }
 
-    safeDictN (dictionaryOrList, keys: IndexType[], defaultValue: Dictionary<any> = undefined): Dictionary<any> | undefined {
+    safeDictN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: Dictionary<any>): Dictionary<any>;
+    safeDictN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
+    safeDictN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: NullableDict = undefined): Dictionary<any> | undefined {
         /**
          * @ignore
          * @method
@@ -1804,33 +3348,54 @@ export default class Exchange {
         if (value === undefined) {
             return defaultValue;
         }
-        if (typeof value === 'object') {
+        if (this.isDictionary (value)) {
             return value;
         }
         return defaultValue;
     }
 
-    safeDict (dictionary, key: IndexType, defaultValue: Dictionary<any> = undefined): Dictionary<any> | undefined {
+    safeDict (dictionaryOrList: any, key: NullableIndexType, defaultValue: Dictionary<any>): Dictionary<any>;
+    safeDict (dictionaryOrList: any, key: NullableIndexType, defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
+    safeDict (dictionaryOrList: any, key: NullableIndexType, defaultValue: NullableDict = undefined): Dictionary<any> | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
-        return this.safeDictN (dictionary, [ key ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key, defaultValue);
+        if (value === undefined) {
+            return defaultValue;
+        }
+        if (this.isDictionary (value)) {
+            return value;
+        }
+        return defaultValue;
     }
 
-    safeDict2 (dictionary, key1: IndexType, key2: string, defaultValue: Dictionary<any> = undefined): Dictionary<any> | undefined {
+    safeDict2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: Dictionary<any>): Dictionary<any>;
+    safeDict2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue?: Dictionary<any>): Dictionary<any> | undefined;
+    safeDict2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: NullableDict = undefined): Dictionary<any> | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract a dictionary from dictionary or list
          * @returns {object | undefined}
          */
-        return this.safeDictN (dictionary, [ key1, key2 ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key1);
+        if (this.isDictionary (value)) {
+            return value;
+        }
+        const value2 = this.safeValue (dictionaryOrList, key2);
+        if (this.isDictionary (value2)) {
+            return value2;
+        }
+        return defaultValue;
     }
 
-    safeListN (dictionaryOrList, keys: IndexType[], defaultValue: any[] = undefined): any[] | undefined {
+    safeListN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: any[]): any[];
+    safeListN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue?: any[]): any[] | undefined;
+    safeListN (dictionaryOrList: any, keys: NullableIndexType[], defaultValue: NullableList = undefined): any[] | undefined {
         /**
          * @ignore
          * @method
@@ -1847,58 +3412,112 @@ export default class Exchange {
         return defaultValue;
     }
 
-    safeList2 (dictionaryOrList, key1: IndexType, key2: string, defaultValue: any[] = undefined): any[] | undefined {
+    safeList2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: any[]): any[];
+    safeList2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue?: any[]): any[] | undefined;
+    safeList2 (dictionaryOrList: any, key1: NullableIndexType, key2: string, defaultValue: NullableList = undefined): any[] | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract an Array from dictionary or list
          * @returns {Array | undefined}
          */
-        return this.safeListN (dictionaryOrList, [ key1, key2 ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key1);
+        if ((value !== undefined) && Array.isArray (value)) {
+            return value;
+        }
+        const value2 = this.safeValue (dictionaryOrList, key2);
+        if ((value2 !== undefined) && Array.isArray (value2)) {
+            return value2;
+        }
+        return defaultValue;
     }
 
-    safeList (dictionaryOrList, key: IndexType, defaultValue: any[] = undefined): any[] | undefined {
+    safeList (dictionaryOrList: any, key: NullableIndexType, defaultValue: any[]): any[];
+    safeList (dictionaryOrList: any, key: NullableIndexType, defaultValue?: any[]): any[] | undefined;
+    safeList (dictionaryOrList: any, key: NullableIndexType, defaultValue: NullableList = undefined): any[] | undefined {
         /**
          * @ignore
          * @method
          * @description safely extract an Array from dictionary or list
          * @returns {Array | undefined}
          */
-        return this.safeListN (dictionaryOrList, [ key ], defaultValue);
+        const value = this.safeValue (dictionaryOrList, key, defaultValue);
+        if (value === undefined) {
+            return defaultValue;
+        }
+        if (Array.isArray (value)) {
+            return value;
+        }
+        return defaultValue;
     }
 
-    handleDeltas (orderbook, deltas) {
-        for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta (orderbook, deltas[i]);
+    storeByKey (dict: Dict, key: NullableIndexType, value: any) {
+        /**
+         * @ignore
+         * @method
+         * @description store value under key if key is defined (no-op on undefined)
+         */
+        const k = key;
+        if (k !== undefined) {
+            dict[k] = value;
         }
     }
 
-    handleDelta (bookside, delta) {
+    handleDeltas (bookside: any, deltas: any[]) {
+        for (let i = 0; i < deltas.length; i++) {
+            this.handleDelta (bookside, this.safeValue (deltas, i));
+        }
+    }
+
+    handleDelta (bookside: any, delta: any) {
         throw new NotSupported (this.id + ' handleDelta not supported yet');
     }
 
-    getCacheIndex (orderbook, deltas) {
-        // return the first index of the cache that can be applied to the orderbook or -1 if not possible
+    handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
+        for (let i = 0; i < deltas.length; i++) {
+            this.handleBookDelta (orderbook, this.safeValue (deltas, i));
+        }
+    }
+
+    handleBookDelta (orderbook: WsOrderBook, delta: any) {
+        throw new NotSupported (this.id + ' handleBookDelta not supported yet');
+    }
+
+    handleDeltasWithKeys (bookSide: any, deltas: any[], priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) {
+        for (let i = 0; i < deltas.length; i++) {
+            const bidAsk = this.parseOrderBookBidAsk (this.safeValue (deltas, i), priceKey, amountKey, countOrIdKey);
+            bookSide.storeArray (bidAsk);
+        }
+    }
+
+    getCacheIndex (orderbook: NullableDict, deltas: any[]): number {
+        // return the first index of the cache that can be applied to the orderbook or -1 if not possible.
         return -1;
     }
 
-    findTimeframe (timeframe, timeframes = undefined) {
-        if (timeframes === undefined) {
-            timeframes = this.timeframes;
+    arraysConcat (arraysOfArrays: any[]): any[] {
+        let result: any[] = [];
+        for (let i = 0; i < arraysOfArrays.length; i++) {
+            result = this.arrayConcat (result, arraysOfArrays[i]);
         }
-        const keys = Object.keys (timeframes);
+        return result;
+    }
+
+    findTimeframe (timeframe: any, timeframes: NullableDict = undefined): Str {
+        const timeframesResolved: Dict = (timeframes === undefined) ? this.timeframes : timeframes;
+        const keys = Object.keys (timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (timeframes[key] === timeframe) {
+            if (timeframesResolved[key] === timeframe) {
                 return key;
             }
         }
         return undefined;
     }
 
-    checkProxyUrlSettings (url: string = undefined, method: string = undefined, headers = undefined, body = undefined) {
-        const usedProxies = [];
-        let proxyUrl = undefined;
+    checkProxyUrlSettings (url: Str = undefined, method: Str = undefined, headers: any = undefined, body: any = undefined): Str {
+        const usedProxies: string[] = [];
+        let proxyUrl: Str = undefined;
         if (this.proxyUrl !== undefined) {
             usedProxies.push ('proxyUrl');
             proxyUrl = this.proxyUrl;
@@ -1927,125 +3546,137 @@ export default class Exchange {
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join (',');
-            throw new ProxyError (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from : proxyUrl, proxy_url, proxyUrlCallback, proxy_url_callback');
+            throw new InvalidProxySettings (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from : proxyUrl, proxy_url, proxyUrlCallback, proxy_url_callback');
         }
         return proxyUrl;
     }
 
-    checkProxySettings (url: string = undefined, method: string = undefined, headers = undefined, body = undefined) {
-        const usedProxies = [];
-        let httpProxy = undefined;
-        let httpsProxy = undefined;
-        let socksProxy = undefined;
+    urlEncoderForProxyUrl (targetUrl: string): string {
+        // to be overriden
+        const includesQuery = targetUrl.indexOf ('?') >= 0;
+        const finalUrl = includesQuery ? this.encodeURIComponent (targetUrl) : targetUrl;
+        return finalUrl;
+    }
+
+    checkProxySettings (url: Str = undefined, method: Str = undefined, headers: any = undefined, body: any = undefined): Str[] {
+        const usedProxies: string[] = [];
+        let httpProxy: Str = undefined;
+        let httpsProxy: Str = undefined;
+        let socksProxy: Str = undefined;
         // httpProxy
-        if (this.valueIsDefined (this.httpProxy)) {
+        const isHttpProxyDefined = this.valueIsDefined (this.httpProxy);
+        const isHttp_proxy_defined = this.valueIsDefined (this.http_proxy);
+        if (isHttpProxyDefined || isHttp_proxy_defined) {
             usedProxies.push ('httpProxy');
-            httpProxy = this.httpProxy;
+            httpProxy = isHttpProxyDefined ? this.httpProxy : this.http_proxy;
         }
-        if (this.valueIsDefined (this.http_proxy)) {
-            usedProxies.push ('http_proxy');
-            httpProxy = this.http_proxy;
-        }
-        if (this.httpProxyCallback !== undefined) {
+        const ishttpProxyCallbackDefined = this.valueIsDefined (this.httpProxyCallback);
+        const ishttp_proxy_callback_defined = this.valueIsDefined (this.http_proxy_callback);
+        if (ishttpProxyCallbackDefined || ishttp_proxy_callback_defined) {
             usedProxies.push ('httpProxyCallback');
-            httpProxy = this.httpProxyCallback (url, method, headers, body);
-        }
-        if (this.http_proxy_callback !== undefined) {
-            usedProxies.push ('http_proxy_callback');
-            httpProxy = this.http_proxy_callback (url, method, headers, body);
+            httpProxy = ishttpProxyCallbackDefined ? this.httpProxyCallback (url, method, headers, body) : this.http_proxy_callback (url, method, headers, body);
         }
         // httpsProxy
-        if (this.valueIsDefined (this.httpsProxy)) {
+        const isHttpsProxyDefined = this.valueIsDefined (this.httpsProxy);
+        const isHttps_proxy_defined = this.valueIsDefined (this.https_proxy);
+        if (isHttpsProxyDefined || isHttps_proxy_defined) {
             usedProxies.push ('httpsProxy');
-            httpsProxy = this.httpsProxy;
+            httpsProxy = isHttpsProxyDefined ? this.httpsProxy : this.https_proxy;
         }
-        if (this.valueIsDefined (this.https_proxy)) {
-            usedProxies.push ('https_proxy');
-            httpsProxy = this.https_proxy;
-        }
-        if (this.httpsProxyCallback !== undefined) {
+        const ishttpsProxyCallbackDefined = this.valueIsDefined (this.httpsProxyCallback);
+        const ishttps_proxy_callback_defined = this.valueIsDefined (this.https_proxy_callback);
+        if (ishttpsProxyCallbackDefined || ishttps_proxy_callback_defined) {
             usedProxies.push ('httpsProxyCallback');
-            httpsProxy = this.httpsProxyCallback (url, method, headers, body);
-        }
-        if (this.https_proxy_callback !== undefined) {
-            usedProxies.push ('https_proxy_callback');
-            httpsProxy = this.https_proxy_callback (url, method, headers, body);
+            httpsProxy = ishttpsProxyCallbackDefined ? this.httpsProxyCallback (url, method, headers, body) : this.https_proxy_callback (url, method, headers, body);
         }
         // socksProxy
-        if (this.valueIsDefined (this.socksProxy)) {
+        const isSocksProxyDefined = this.valueIsDefined (this.socksProxy);
+        const isSocks_proxy_defined = this.valueIsDefined (this.socks_proxy);
+        if (isSocksProxyDefined || isSocks_proxy_defined) {
             usedProxies.push ('socksProxy');
-            socksProxy = this.socksProxy;
+            socksProxy = isSocksProxyDefined ? this.socksProxy : this.socks_proxy;
         }
-        if (this.valueIsDefined (this.socks_proxy)) {
-            usedProxies.push ('socks_proxy');
-            socksProxy = this.socks_proxy;
-        }
-        if (this.socksProxyCallback !== undefined) {
+        const issocksProxyCallbackDefined = this.valueIsDefined (this.socksProxyCallback);
+        const issocks_proxy_callback_defined = this.valueIsDefined (this.socks_proxy_callback);
+        if (issocksProxyCallbackDefined || issocks_proxy_callback_defined) {
             usedProxies.push ('socksProxyCallback');
-            socksProxy = this.socksProxyCallback (url, method, headers, body);
-        }
-        if (this.socks_proxy_callback !== undefined) {
-            usedProxies.push ('socks_proxy_callback');
-            socksProxy = this.socks_proxy_callback (url, method, headers, body);
+            socksProxy = issocksProxyCallbackDefined ? this.socksProxyCallback (url, method, headers, body) : this.socks_proxy_callback (url, method, headers, body);
         }
         // check
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join (',');
-            throw new ProxyError (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: httpProxy, httpsProxy, httpProxyCallback, httpsProxyCallback, socksProxy, socksProxyCallback');
+            throw new InvalidProxySettings (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: httpProxy, httpsProxy, httpProxyCallback, httpsProxyCallback, socksProxy, socksProxyCallback');
         }
         return [ httpProxy, httpsProxy, socksProxy ];
     }
 
-    checkWsProxySettings () {
-        const usedProxies = [];
-        let wsProxy = undefined;
-        let wssProxy = undefined;
-        let wsSocksProxy = undefined;
+    checkWsProxySettings (): Str[] {
+        const usedProxies: string[] = [];
+        let wsProxy: Str = undefined;
+        let wssProxy: Str = undefined;
+        let wsSocksProxy: Str = undefined;
         // ws proxy
-        if (this.valueIsDefined (this.wsProxy)) {
+        const isWsProxyDefined = this.valueIsDefined (this.wsProxy);
+        const is_ws_proxy_defined = this.valueIsDefined (this.ws_proxy);
+        if (isWsProxyDefined || is_ws_proxy_defined) {
             usedProxies.push ('wsProxy');
-            wsProxy = this.wsProxy;
-        }
-        if (this.valueIsDefined (this.ws_proxy)) {
-            usedProxies.push ('ws_proxy');
-            wsProxy = this.ws_proxy;
+            wsProxy = (isWsProxyDefined) ? this.wsProxy : this.ws_proxy;
         }
         // wss proxy
-        if (this.valueIsDefined (this.wssProxy)) {
+        const isWssProxyDefined = this.valueIsDefined (this.wssProxy);
+        const is_wss_proxy_defined = this.valueIsDefined (this.wss_proxy);
+        if (isWssProxyDefined || is_wss_proxy_defined) {
             usedProxies.push ('wssProxy');
-            wssProxy = this.wssProxy;
-        }
-        if (this.valueIsDefined (this.wss_proxy)) {
-            usedProxies.push ('wss_proxy');
-            wssProxy = this.wss_proxy;
+            wssProxy = (isWssProxyDefined) ? this.wssProxy : this.wss_proxy;
         }
         // ws socks proxy
-        if (this.valueIsDefined (this.wsSocksProxy)) {
+        const isWsSocksProxyDefined = this.valueIsDefined (this.wsSocksProxy);
+        const is_ws_socks_proxy_defined = this.valueIsDefined (this.ws_socks_proxy);
+        if (isWsSocksProxyDefined || is_ws_socks_proxy_defined) {
             usedProxies.push ('wsSocksProxy');
-            wsSocksProxy = this.wsSocksProxy;
-        }
-        if (this.valueIsDefined (this.ws_socks_proxy)) {
-            usedProxies.push ('ws_socks_proxy');
-            wsSocksProxy = this.ws_socks_proxy;
+            wsSocksProxy = (isWsSocksProxyDefined) ? this.wsSocksProxy : this.ws_socks_proxy;
         }
         // check
         const length = usedProxies.length;
         if (length > 1) {
             const joinedProxyNames = usedProxies.join (',');
-            throw new ProxyError (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: wsProxy, wssProxy, wsSocksProxy');
+            throw new InvalidProxySettings (this.id + ' you have multiple conflicting proxy settings (' + joinedProxyNames + '), please use only one from: wsProxy, wssProxy, wsSocksProxy');
         }
         return [ wsProxy, wssProxy, wsSocksProxy ];
     }
 
-    checkConflictingProxies (proxyAgentSet, proxyUrlSet) {
-        if (proxyAgentSet && proxyUrlSet) {
-            throw new ProxyError (this.id + ' you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy');
+    checkConflictingProxies (proxyAgentSet: Str, proxyUrlSet: Str) {
+        const proxyAgentIsSet = (proxyAgentSet !== undefined) && (proxyAgentSet !== null) && (proxyAgentSet !== '');
+        const proxyUrlIsSet = (proxyUrlSet !== undefined) && (proxyUrlSet !== null) && (proxyUrlSet !== '');
+        if (proxyAgentIsSet && proxyUrlIsSet) {
+            throw new InvalidProxySettings (this.id + ' you have multiple conflicting proxy settings, please use only one from : proxyUrl, httpProxy, httpsProxy, socksProxy');
         }
     }
 
-    findMessageHashes (client, element: string): string[] {
-        const result = [];
+    checkAddress (address: Str = undefined, code: Str = undefined, tag: Str = undefined): Str {
+        if (address === undefined) {
+            throw new InvalidAddress (this.id + ' address is undefined');
+        }
+        // check the address is not the same letter like 'aaaaa' nor too short nor has a space
+        const uniqChars = (this.unique (this.stringToCharsArray (address)));
+        const length = uniqChars.length; // py transpiler trick
+        if (length === 1 || address.length < this.minFundingAddressLength || address.indexOf (' ') > -1) {
+            throw new InvalidAddress (this.id + ' address is invalid or has less than ' + this.minFundingAddressLength.toString () + ' characters: "' + address.toString () + '"');
+        }
+        if (code !== undefined) {
+            const tagRequiredCurrencies = this.safeList (this.options, 'withdrawTagRequiredCurrencies', []);
+            if (this.inArray (code, tagRequiredCurrencies)) {
+                if (tag === undefined) {
+                    throw new ArgumentsRequired (this.id + ' withdraw() requires params["tag"] for ' + code);
+                }
+            }
+        }
+        return address;
+    }
+
+    findMessageHashes (client: any, element: string): string[] {
+        const result: string[] = [];
         const messageHashes = Object.keys (client.futures);
         for (let i = 0; i < messageHashes.length; i++) {
             const messageHash = messageHashes[i];
@@ -2056,41 +3687,47 @@ export default class Exchange {
         return result;
     }
 
-    filterByLimit (array: object[], limit: Int = undefined, key: IndexType = 'timestamp', fromStart: boolean = false): any {
-        if (this.valueIsDefined (limit)) {
+    filterByLimit (array: any[], limit: Int = undefined, key: IndexType = 'timestamp', fromStart: boolean = false): any[] {
+        if (limit !== undefined && limit !== null) {
             const arrayLength = array.length;
             if (arrayLength > 0) {
                 let ascending = true;
                 if ((key in array[0])) {
-                    const first = array[0][key];
-                    const last = array[arrayLength - 1][key];
+                    const first = this.safeFloat (array[0], key);
+                    const last = this.safeFloat (array[arrayLength - 1], key);
                     if (first !== undefined && last !== undefined) {
-                        ascending = first <= last;  // true if array is sorted in ascending order based on 'timestamp'
+                        ascending = last >= first;  // true if array is sorted in ascending order based on 'timestamp'
                     }
                 }
                 if (fromStart) {
-                    if (limit > arrayLength) {
-                        limit = arrayLength;
+                    const limitResolved: Int = (limit > arrayLength) ? arrayLength : limit;
+                    if (ascending) {
+                        return this.arraySlice (array, 0, limitResolved);
                     }
-                    array = ascending ? this.arraySlice (array, 0, limit) : this.arraySlice (array, -limit);
-                } else {
-                    array = ascending ? this.arraySlice (array, -limit) : this.arraySlice (array, 0, limit);
+                    return this.arraySlice (array, -limitResolved);
                 }
+                if (ascending) {
+                    return this.arraySlice (array, -limit);
+                }
+                return this.arraySlice (array, 0, limit);
             }
         }
         return array;
     }
 
-    filterBySinceLimit (array: object[], since: Int = undefined, limit: Int = undefined, key: IndexType = 'timestamp', tail = false): any {
-        const sinceIsDefined = this.valueIsDefined (since);
-        const parsedArray = this.toArray (array) as any;
+    filterBySinceLimit (array: object[] | undefined, since: Int = undefined, limit: Int = undefined, key: IndexType = 'timestamp', tail = false): any[] {
+        if (array === undefined) {
+            return [];
+        }
+        const sinceIsDefined = since !== undefined && since !== null;
+        const parsedArray: any[] = this.toArray (array);
         let result = parsedArray;
         if (sinceIsDefined) {
             result = [ ];
             for (let i = 0; i < parsedArray.length; i++) {
                 const entry = parsedArray[i];
-                const value = this.safeValue (entry, key);
-                if (value && (value >= since)) {
+                const value = this.safeInteger (entry, key);
+                if ((value !== undefined) && (value !== 0) && (value >= since)) {
                     result.push (entry);
                 }
             }
@@ -2104,21 +3741,23 @@ export default class Exchange {
         return this.filterByLimit (result, limit, key, shouldFilterFromStart);
     }
 
-    filterByValueSinceLimit (array: object[], field: IndexType, value = undefined, since: Int = undefined, limit: Int = undefined, key = 'timestamp', tail = false): any {
+    filterByValueSinceLimit (array: object[] | undefined, field: IndexType, value: any = undefined, since: Int = undefined, limit: Int = undefined, key = 'timestamp', tail = false): any[] {
         const valueIsDefined = this.valueIsDefined (value);
-        const sinceIsDefined = this.valueIsDefined (since);
-        const parsedArray = this.toArray (array) as any;
+        const sinceIsDefined = since !== undefined && since !== null;
+        const parsedArray: any[] = this.toArray (array);
         let result = parsedArray;
         // single-pass filter for both symbol and since
         if (valueIsDefined || sinceIsDefined) {
             result = [ ];
             for (let i = 0; i < parsedArray.length; i++) {
                 const entry = parsedArray[i];
-                const entryFiledEqualValue = entry[field] === value;
-                const firstCondition = valueIsDefined ? entryFiledEqualValue : true;
-                const entryKeyValue = this.safeValue (entry, key);
-                const entryKeyGESince = (entryKeyValue) && since && (entryKeyValue >= since);
-                const secondCondition = sinceIsDefined ? entryKeyGESince : true;
+                // safeValue (not entry[field]) so a missing field is a non-match, not a
+                // KeyError in python/php — prediction structures key on outcome, not symbol
+                const entryFiledEqualValue = this.safeValue (entry, field) === value;
+                const firstCondition: boolean = !valueIsDefined || entryFiledEqualValue;
+                const entryKeyValue = this.safeInteger (entry, key);
+                const entryKeyGESince = (entryKeyValue !== undefined) && (entryKeyValue !== 0) && (since !== undefined) && (entryKeyValue >= since);
+                const secondCondition: boolean = !sinceIsDefined || entryKeyGESince;
                 if (firstCondition && secondCondition) {
                     result.push (entry);
                 }
@@ -2130,6 +3769,12 @@ export default class Exchange {
         return this.filterByLimit (result, limit, key, sinceIsDefined);
     }
 
+    /**
+     * @method
+     * @name Exchange#setSandboxMode
+     * @description set the sandbox mode for the exchange
+     * @param {boolean} enabled true to enable sandbox mode, false to disable it
+     */
     setSandboxMode (enabled: boolean) {
         if (enabled) {
             if ('test' in this.urls) {
@@ -2143,6 +3788,8 @@ export default class Exchange {
             } else {
                 throw new NotSupported (this.id + ' does not have a sandbox URL');
             }
+            // set flag
+            this.isSandboxModeEnabled = true;
         } else if ('apiBackup' in this.urls) {
             if (typeof this.urls['api'] === 'string') {
                 this.urls['api'] = this.urls['apiBackup'] as any;
@@ -2151,307 +3798,683 @@ export default class Exchange {
             }
             const newUrls = this.omit (this.urls, 'apiBackup');
             this.urls = newUrls;
+            // set flag
+            this.isSandboxModeEnabled = false;
         }
     }
 
-    sign (path, api: any = 'public', method = 'GET', params = {}, headers: any = undefined, body: any = undefined) {
-        return {};
+    /**
+     * @method
+     * @name Exchange#enableDemoTrading
+     * @description enables or disables demo trading mode
+     * @param {boolean} [enable] true if demo trading should be enabled, false otherwise
+     */
+    enableDemoTrading (enable: boolean) {
+        if (this.isSandboxModeEnabled) {
+            throw new NotSupported (this.id + ' demo trading does not support in sandbox environment. Please check https://www.binance.com/en/support/faq/detail/9be58f73e5e14338809e3b705b9687dd to see the differences');
+        }
+        if (enable) {
+            this.urls['apiBackupDemoTrading'] = this.urls['api'];
+            this.urls['api'] = this.urls['demo'];
+        } else if ('apiBackupDemoTrading' in this.urls) {
+            this.urls['api'] = this.urls['apiBackupDemoTrading'] as any;
+            const newUrls = this.omit (this.urls, 'apiBackupDemoTrading');
+            this.urls = newUrls;
+        }
+        this.options['enableDemoTrading'] = enable;
     }
 
-    async fetchAccounts (params = {}): Promise<{}> {
+    sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        return { 'url': undefined, 'method': undefined, 'headers': undefined, 'body': undefined };
+    }
+
+    async fetchAccounts (params: Dict = {}): Promise<Account[]> {
         throw new NotSupported (this.id + ' fetchAccounts() is not supported yet');
     }
 
-    async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' fetchTrades() is not supported yet');
+    async watchLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
+        if (this.has['watchLiquidationsForSymbols'] !== undefined && this.has['watchLiquidationsForSymbols'] !== false) {
+            return await this.watchLiquidationsForSymbols ([ symbol ], since, limit, params);
+        }
+        throw new NotSupported (this.id + ' watchLiquidations() is not supported yet');
     }
 
-    async fetchTradesWs (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' fetchTradesWs() is not supported yet');
+    async watchLiquidationsForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
+        throw new NotSupported (this.id + ' watchLiquidationsForSymbols() is not supported yet');
     }
 
-    async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchTrades() is not supported yet');
+    async watchMyLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
+        if (this.has['watchMyLiquidationsForSymbols'] !== undefined && this.has['watchMyLiquidationsForSymbols'] !== false) {
+            return await this.watchMyLiquidationsForSymbols ([ symbol ], since, limit, params);
+        }
+        throw new NotSupported (this.id + ' watchMyLiquidations() is not supported yet');
     }
 
-    async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchTradesForSymbols() is not supported yet');
+    async watchMyLiquidationsForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
+        throw new NotSupported (this.id + ' watchMyLiquidationsForSymbols() is not supported yet');
     }
 
-    async watchMyTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchMyTradesForSymbols() is not supported yet');
+    async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchOrders() is not supported yet');
     }
 
-    async watchOrdersForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' watchOrdersForSymbols() is not supported yet');
+    async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchTrades() is not supported yet');
     }
 
-    async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
+    async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchTradesForSymbols() is not supported yet');
+    }
+
+    async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dictionary<Dictionary<OHLCV[]>>> {
         throw new NotSupported (this.id + ' watchOHLCVForSymbols() is not supported yet');
     }
 
-    async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params = {}): Promise<OrderBook> {
-        throw new NotSupported (this.id + ' watchOrderBookForSymbols() is not supported yet');
+    async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchOHLCVForSymbols() is not supported yet');
     }
 
-    async fetchDepositAddresses (codes: string[] = undefined, params = {}): Promise<{}> {
+    async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchOrderBookForSymbols() is not supported yet');
+    }
+
+    async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchPositions() is not supported yet');
+    }
+
+    async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchTicker() is not supported yet');
+    }
+
+    async unWatchMarkPrice (symbol: string, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchMarkPrice() is not supported yet');
+    }
+
+    async unWatchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchMarkPrices() is not supported yet');
+    }
+
+    async fetchDepositAddresses (codes: Strings = undefined, params: Dict = {}): Promise<DepositAddress[]> {
         throw new NotSupported (this.id + ' fetchDepositAddresses() is not supported yet');
     }
 
-    async fetchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
-        throw new NotSupported (this.id + ' fetchOrderBook() is not supported yet');
-    }
-
-    async fetchMarginMode (symbol: string, params = {}): Promise<MarginMode> {
-        if (this.has['fetchMarginModes']) {
+    async fetchMarginMode (symbol: string, params: Dict = {}): Promise<MarginMode> {
+        if (this.has['fetchMarginModes'] !== undefined && this.has['fetchMarginModes'] !== false) {
             const marginModes = await this.fetchMarginModes ([ symbol ], params);
-            return this.safeDict (marginModes, symbol) as MarginMode;
+            const marginMode = this.safeDict (marginModes, symbol);
+            return marginMode as MarginMode;
         } else {
             throw new NotSupported (this.id + ' fetchMarginMode() is not supported yet');
         }
     }
 
-    async fetchMarginModes (symbols: string[] = undefined, params = {}): Promise<MarginModes> {
+    async fetchMarginModes (symbols: Strings = undefined, params: Dict = {}): Promise<MarginModes> {
         throw new NotSupported (this.id + ' fetchMarginModes () is not supported yet');
     }
 
-    async fetchRestOrderBookSafe (symbol, limit = undefined, params = {}) {
-        const fetchSnapshotMaxRetries = this.handleOption ('watchOrderBook', 'maxRetries', 3);
-        for (let i = 0; i < fetchSnapshotMaxRetries; i++) {
-            try {
-                const orderBook = await this.fetchOrderBook (symbol, limit, params);
-                return orderBook;
-            } catch (e) {
-                if ((i + 1) === fetchSnapshotMaxRetries) {
-                    throw e;
-                }
-            }
-        }
-        return undefined;
+    async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchOrderBook() is not supported yet');
     }
 
-    async watchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
-        throw new NotSupported (this.id + ' watchOrderBook() is not supported yet');
-    }
-
-    async fetchTime (params = {}): Promise<Int> {
+    async fetchTime (params: Dict = {}): Promise<Int> {
         throw new NotSupported (this.id + ' fetchTime() is not supported yet');
     }
 
-    async fetchTradingLimits (symbols: string[] = undefined, params = {}): Promise<{}> {
+    async fetchTradingLimits (symbols: Strings = undefined, params: Dict = {}): Promise<Dict> {
         throw new NotSupported (this.id + ' fetchTradingLimits() is not supported yet');
     }
 
-    parseMarket (market): Market {
-        throw new NotSupported (this.id + ' parseMarket() is not supported yet');
+    parseCurrency (rawCurrency: Dict): Currency {
+        throw new NotSupported (this.id + ' parseCurrency() is not supported yet');
     }
 
-    parseMarkets (markets): Market[] {
-        const result = [];
-        for (let i = 0; i < markets.length; i++) {
-            result.push (this.parseMarket (markets[i]));
+    parseCurrencies (rawCurrencies: List): Currencies {
+        const result: Dict = {};
+        const arr = this.toArray (rawCurrencies);
+        for (let i = 0; i < arr.length; i++) {
+            const parsed = this.parseCurrency (arr[i]);
+            if (parsed === undefined) {
+                continue;
+            }
+            const code = parsed['code'];
+            result[code] = parsed;
         }
         return result;
     }
 
-    parseTicker (ticker: object, market: Market = undefined): Ticker {
+    parseMarket (market: Dict): Market {
+        throw new NotSupported (this.id + ' parseMarket() is not supported yet');
+    }
+
+    parseMarkets (markets: List): Market[] {
+        const result: Market[] = [];
+        for (let i = 0; i < markets.length; i++) {
+            const market = this.parseMarket (markets[i]);
+            // parseMarket returns undefined for a market it cannot build (e.g. unknown base or quote)
+            if (market !== undefined && this.safeString (market, 'id') !== undefined) {
+                result.push (market);
+            }
+        }
+        return result;
+    }
+
+    parseTicker (ticker: Dict, market: Market = undefined): Ticker {
         throw new NotSupported (this.id + ' parseTicker() is not supported yet');
     }
 
-    parseDepositAddress (depositAddress, currency: Currency = undefined): object {
+    parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
         throw new NotSupported (this.id + ' parseDepositAddress() is not supported yet');
     }
 
-    parseTrade (trade: object, market: Market = undefined): Trade {
+    parseTrade (trade: Dict, market: Market = undefined): Trade {
         throw new NotSupported (this.id + ' parseTrade() is not supported yet');
     }
 
-    parseTransaction (transaction, currency: Currency = undefined): Transaction {
+    parseTransaction (transaction: Dict, currency: Currency = undefined): Transaction {
         throw new NotSupported (this.id + ' parseTransaction() is not supported yet');
     }
 
-    parseTransfer (transfer, currency: Currency = undefined): object {
+    parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {
+        if (transfer === undefined) {
+            throw new NotSupported (this.id + ' parseTransfer() is not supported yet');
+        }
         throw new NotSupported (this.id + ' parseTransfer() is not supported yet');
     }
 
-    parseAccount (account): {} {
+    parseAccount (account: Dict): Account {
         throw new NotSupported (this.id + ' parseAccount() is not supported yet');
     }
 
-    parseLedgerEntry (item, currency: Currency = undefined): object {
+    parseLedgerEntry (item: Dict, currency: Currency = undefined): LedgerEntry {
         throw new NotSupported (this.id + ' parseLedgerEntry() is not supported yet');
     }
 
-    parseOrder (order, market: Market = undefined): Order {
+    parseOrder (order: Dict, market: Market = undefined): Order {
         throw new NotSupported (this.id + ' parseOrder() is not supported yet');
     }
 
-    async fetchCrossBorrowRates (params = {}): Promise<{}> {
+    async fetchCrossBorrowRates (params: Dict = {}): Promise<CrossBorrowRates> {
         throw new NotSupported (this.id + ' fetchCrossBorrowRates() is not supported yet');
     }
 
-    async fetchIsolatedBorrowRates (params = {}): Promise<{}> {
+    async fetchIsolatedBorrowRates (params: Dict = {}): Promise<IsolatedBorrowRates> {
         throw new NotSupported (this.id + ' fetchIsolatedBorrowRates() is not supported yet');
     }
 
-    parseMarketLeverageTiers (info, market: Market = undefined): object {
+    parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
         throw new NotSupported (this.id + ' parseMarketLeverageTiers() is not supported yet');
     }
 
-    async fetchLeverageTiers (symbols: string[] = undefined, params = {}): Promise<Dictionary<LeverageTier>> {
+    async fetchLeverageTiers (symbols: Strings = undefined, params: Dict = {}): Promise<LeverageTiers> {
         throw new NotSupported (this.id + ' fetchLeverageTiers() is not supported yet');
     }
 
-    parsePosition (position, market: Market = undefined): Position {
+    parsePosition (position: Dict, market: Market = undefined): Position {
         throw new NotSupported (this.id + ' parsePosition() is not supported yet');
     }
 
-    parseFundingRateHistory (info, market: Market = undefined): FundingRateHistory {
+    parseFundingRateHistory (info: any, market: Market = undefined): FundingRateHistory {
         throw new NotSupported (this.id + ' parseFundingRateHistory() is not supported yet');
     }
 
-    parseBorrowInterest (info, market: Market = undefined): BorrowInterest {
+    parseBorrowInterest (info: Dict, market: Market = undefined): BorrowInterest {
         throw new NotSupported (this.id + ' parseBorrowInterest() is not supported yet');
     }
 
-    parseWsTrade (trade, market: Market = undefined): Trade {
+    parseIsolatedBorrowRate (info: Dict, market: Market = undefined): IsolatedBorrowRate {
+        throw new NotSupported (this.id + ' parseIsolatedBorrowRate() is not supported yet');
+    }
+
+    parseWsTrade (trade: Dict, market: Market = undefined): Trade {
         throw new NotSupported (this.id + ' parseWsTrade() is not supported yet');
     }
 
-    parseWsOrder (order, market: Market = undefined): Order {
+    parseWsOrder (order: Dict, market: Market = undefined): Order {
         throw new NotSupported (this.id + ' parseWsOrder() is not supported yet');
     }
 
-    parseWsOrderTrade (trade, market: Market = undefined): Trade {
+    parseWsOrderTrade (trade: Dict, market: Market = undefined): Trade {
         throw new NotSupported (this.id + ' parseWsOrderTrade() is not supported yet');
     }
 
-    parseWsOHLCV (ohlcv, market: Market = undefined): OHLCV {
+    parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
         return this.parseOHLCV (ohlcv, market);
     }
 
-    async fetchFundingRates (symbols: string[] = undefined, params = {}): Promise<{}> {
+    async fetchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
         throw new NotSupported (this.id + ' fetchFundingRates() is not supported yet');
     }
 
-    async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params = {}): Promise<TransferEntry> {
+    async fetchFundingIntervals (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
+        throw new NotSupported (this.id + ' fetchFundingIntervals() is not supported yet');
+    }
+
+    async watchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
+        throw new NotSupported (this.id + ' watchFundingRate() is not supported yet');
+    }
+
+    async watchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
+        throw new NotSupported (this.id + ' watchFundingRates() is not supported yet');
+    }
+
+    async unWatchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchFundingRates() is not supported yet');
+    }
+
+    async watchFundingRatesForSymbols (symbols: string[], params: Dict = {}): Promise<FundingRates> {
+        return await this.watchFundingRates (symbols, params);
+    }
+
+    async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params: Dict = {}): Promise<TransferEntry> {
         throw new NotSupported (this.id + ' transfer() is not supported yet');
     }
 
-    async withdraw (code: string, amount: number, address: string, tag = undefined, params = {}): Promise<Transaction> {
+    async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
         throw new NotSupported (this.id + ' withdraw() is not supported yet');
     }
 
-    async createDepositAddress (code: string, params = {}): Promise<DepositAddressResponse> {
+    async createDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
         throw new NotSupported (this.id + ' createDepositAddress() is not supported yet');
     }
 
-    async setLeverage (leverage: Int, symbol: string = undefined, params = {}): Promise<{}> {
+    async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}): Promise<{}> {
         throw new NotSupported (this.id + ' setLeverage() is not supported yet');
     }
 
-    async fetchLeverage (symbol: string, params = {}): Promise<Leverage> {
-        if (this.has['fetchLeverages']) {
+    async fetchLeverage (symbol: string, params: Dict = {}): Promise<Leverage> {
+        if (this.has['fetchLeverages'] !== undefined && this.has['fetchLeverages'] !== false) {
             const leverages = await this.fetchLeverages ([ symbol ], params);
-            return this.safeDict (leverages, symbol) as Leverage;
+            const leverage = this.safeDict (leverages, symbol);
+            return leverage as Leverage;
         } else {
             throw new NotSupported (this.id + ' fetchLeverage() is not supported yet');
         }
     }
 
-    async fetchLeverages (symbols: string[] = undefined, params = {}): Promise<Leverages> {
+    async fetchLeverages (symbols: Strings = undefined, params: Dict = {}): Promise<Leverages> {
         throw new NotSupported (this.id + ' fetchLeverages() is not supported yet');
     }
 
-    async setPositionMode (hedged: boolean, symbol: Str = undefined, params = {}): Promise<{}> {
+    async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<{}> {
         throw new NotSupported (this.id + ' setPositionMode() is not supported yet');
     }
 
-    async addMargin (symbol: string, amount: number, params = {}): Promise<{}> {
+    async addMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
         throw new NotSupported (this.id + ' addMargin() is not supported yet');
     }
 
-    async reduceMargin (symbol: string, amount: number, params = {}): Promise<{}> {
+    async reduceMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
         throw new NotSupported (this.id + ' reduceMargin() is not supported yet');
     }
 
-    async setMargin (symbol: string, amount: number, params = {}): Promise<{}> {
+    async setMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
         throw new NotSupported (this.id + ' setMargin() is not supported yet');
     }
 
-    async setMarginMode (marginMode: string, symbol: Str = undefined, params = {}): Promise<{}> {
+    async fetchLongShortRatio (symbol: string, timeframe: Str = undefined, params: Dict = {}): Promise<LongShortRatio> {
+        throw new NotSupported (this.id + ' fetchLongShortRatio() is not supported yet');
+    }
+
+    async fetchLongShortRatioHistory (symbol: Str = undefined, timeframe: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LongShortRatio[]> {
+        throw new NotSupported (this.id + ' fetchLongShortRatioHistory() is not supported yet');
+    }
+
+    async fetchMarginAdjustmentHistory (symbol: Str = undefined, type: Str = undefined, since: Num = undefined, limit: Num = undefined, params: Dict = {}): Promise<MarginModification[]> {
+        /**
+         * @method
+         * @name exchange#fetchMarginAdjustmentHistory
+         * @description fetches the history of margin added or reduced from contract isolated positions
+         * @param {string} [symbol] unified market symbol
+         * @param {string} [type] "add" or "reduce"
+         * @param {int} [since] timestamp in ms of the earliest change to fetch
+         * @param {int} [limit] the maximum amount of changes to fetch
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
+         */
+        throw new NotSupported (this.id + ' fetchMarginAdjustmentHistory() is not supported yet');
+    }
+
+    async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}): Promise<{}> {
         throw new NotSupported (this.id + ' setMarginMode() is not supported yet');
     }
 
-    async fetchDepositAddressesByNetwork (code: string, params = {}): Promise<{}> {
+    async fetchDepositAddressesByNetwork (code: string, params: Dict = {}): Promise<DepositAddresses> {
         throw new NotSupported (this.id + ' fetchDepositAddressesByNetwork() is not supported yet');
     }
 
-    async fetchOpenInterestHistory (symbol: string, timeframe = '1h', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OpenInterest[]> {
+    async fetchOpenInterestHistory (symbol: string, timeframe: string = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         throw new NotSupported (this.id + ' fetchOpenInterestHistory() is not supported yet');
     }
 
-    async fetchOpenInterest (symbol: string, params = {}): Promise<OpenInterest> {
-        throw new NotSupported (this.id + ' fetchOpenInterest() is not supported yet');
+    async fetchOpenInterests (symbols: Strings = undefined, params: Dict = {}): Promise<OpenInterests> {
+        throw new NotSupported (this.id + ' fetchOpenInterests() is not supported yet');
     }
 
     async signIn (params = {}): Promise<{}> {
         throw new NotSupported (this.id + ' signIn() is not supported yet');
     }
 
-    async fetchPaymentMethods (params = {}): Promise<{}> {
+    async fetchPaymentMethods (params: Dict = {}): Promise<Dict[]> {
         throw new NotSupported (this.id + ' fetchPaymentMethods() is not supported yet');
     }
 
-    parseToInt (number) {
+    parseToInt (number: any): number {
         // Solve Common parseInt misuse ex: parseInt ((since / 1000).toString ())
         // using a number as parameter which is not valid in ts
-        const stringifiedNumber = number.toString ();
-        const convertedNumber = parseFloat (stringifiedNumber) as any;
-        return parseInt (convertedNumber);
+        // numberToString is typed as nullable under strictNullChecks; cast to string
+        // the cast is erased at transpile-time, so output matches every target language, rather than
+        // branching to a bare `NaN` literal, which has no symbol in Go/Java/C#
+        const stringifiedNumber = this.numberToString (number) as string;
+        const convertedNumber = parseFloat (stringifiedNumber);
+        return parseInt (convertedNumber as any);
     }
 
-    parseToNumeric (number) {
-        const stringVersion = this.numberToString (number); // this will convert 1.0 and 1 to "1" and 1.1 to "1.1"
+    parseToNumeric (number: any): number {
+        const stringVersion = this.numberToString (number) as string; // this will convert 1.0 and 1 to "1" and 1.1 to "1.1"
         // keep this in mind:
-        // in JS: 1 == 1.0 is true;  1 === 1.0 is true
+        // in JS:     1 === 1.0 is true
         // in Python: 1 == 1.0 is true
-        // in PHP 1 == 1.0 is true, but 1 === 1.0 is false
+        // in PHP:    1 == 1.0 is true, but 1 === 1.0 is false.
         if (stringVersion.indexOf ('.') >= 0) {
             return parseFloat (stringVersion);
         }
         return parseInt (stringVersion);
     }
 
-    isRoundNumber (value) {
+    isRoundNumber (value: number): boolean {
         // this method is similar to isInteger, but this is more loyal and does not check for types.
         // i.e. isRoundNumber(1.000) returns true, while isInteger(1.000) returns false
         const res = this.parseToNumeric ((value % 1));
         return res === 0;
     }
 
-    afterConstruct () {
-        this.createNetworksByIdObject ();
+    isEmptyString (value: any): boolean {
+        return !this.valueIsDefined (value) || value === '';
     }
 
-    createNetworksByIdObject () {
-        // automatically generate network-id-to-code mappings
-        const networkIdsToCodesGenerated = this.invertFlatStringDictionary (this.safeValue (this.options, 'networks', {})); // invert defined networks dictionary
-        this.options['networksById'] = this.extend (networkIdsToCodesGenerated, this.safeValue (this.options, 'networksById', {})); // support manually overriden "networksById" dictionary too
+    safeNumberOmitZero (obj: any, key: NullableIndexType, defaultValue: Num = undefined): Num {
+        const value = this.safeString (obj, key);
+        const final = this.parseNumber (this.omitZero (value));
+        return (final === undefined) ? defaultValue : final;
+    }
+
+    safeIntegerOmitZero (obj: any, key: NullableIndexType, defaultValue: Int = undefined): Int {
+        const timestamp = this.safeInteger (obj, key, defaultValue);
+        if (timestamp === undefined || timestamp === 0) {
+            return undefined;
+        }
+        return timestamp;
+    }
+
+    afterConstruct (userConfig: Dict = {}) {
+        // networksById: inverse of options.networks, explicit options.networksById entries win
+        const networkIdsToCodesGenerated = this.invertFlatStringDictionary (this.safeDict (this.options, 'networks', {}));
+        this.options['networksById'] = this.extend (networkIdsToCodesGenerated, this.safeDict (this.options, 'networksById', {}));
+        this.featuresGenerator ();
+        this.hasAutocorrect ();
+        // init predefined markets if any
+        if (this.markets !== undefined) {
+            this.setMarkets (this.markets);
+        }
+        // init the request rate limiter
+        this.initRestRateLimiter ();
+        // sanbox mode
+        const isSandbox = this.safeBool2 (this.options, 'sandbox', 'testnet', false);
+        if (isSandbox) {
+            this.setSandboxMode (true);
+        }
+        // compatibility for sandbox/testnet options in userConfig
+        if ((this.safeBool (userConfig, 'sandbox', false)) || (this.safeBool (userConfig, 'testnet', false))) {
+            this.setSandboxMode (true);
+        }
+    }
+
+    hasAutocorrect () {
+        const fallbacks: Dict = {
+            'fetchL2OrderBook': 'fetchOrderBook',
+            'createLimitOrder': 'createOrder',
+            'createMarketOrder': 'createOrder',
+            'createLimitOrderWs': 'createOrderWs',
+            'createMarketOrderWs': 'createOrderWs',
+        };
+        const targets = Object.keys (fallbacks);
+        for (let i = 0; i < targets.length; i++) {
+            const target = targets[i];
+            const source = fallbacks[target];
+            const sourceDefined = (source in this.has) && (this.has[source] !== undefined);
+            const targetDefined = (target in this.has) && (this.has[target] !== undefined);
+            if (sourceDefined && !targetDefined) {
+                this.has[target] = this.has[source];
+            }
+        }
+    }
+
+    initRestRateLimiter () {
+        if (this.rateLimit === undefined || (this.id !== undefined && this.rateLimit === -1)) {
+            throw new ExchangeError (this.id + '.rateLimit property is not configured');
+        }
+        let refillRate = this.MAX_VALUE;
+        if (this.rateLimit > 0) {
+            refillRate = 1 / this.rateLimit;
+        }
+        const useLeaky = (this.rollingWindowSize === 0.0) || (this.rateLimiterAlgorithm === 'leakyBucket');
+        const algorithm = useLeaky ? 'leakyBucket' : 'rollingWindow';
+        const defaultBucket = {
+            'delay': 0.001,
+            'capacity': 1,
+            'cost': 1,
+            'refillRate': refillRate,
+            'algorithm': algorithm,
+            'windowSize': this.rollingWindowSize,
+            'rateLimit': this.rateLimit,
+        };
+        const existingBucket = (this.tokenBucket === undefined) ? {} : this.tokenBucket;
+        this.tokenBucket = this.extend (defaultBucket, existingBucket);
+        this.initThrottler ();
+    }
+
+    featuresGenerator () {
+        //
+        // in the exchange-specific features can be something like this, where we support 'string' aliases too:
+        //
+        //     {
+        //         'my' : {
+        //             'createOrder' : {...},
+        //         },
+        //         'swap': {
+        //             'linear': {
+        //                 'extends': my',
+        //             },
+        //         },
+        //     }
+        //
+        if (this.features === undefined) {
+            return;
+        }
+        // reconstruct
+        const initialFeatures = this.features;
+        this.features = {};
+        const unifiedMarketTypes = [ 'spot', 'swap', 'future', 'option' ];
+        const subTypes = [ 'linear', 'inverse' ];
+        // atm only support basic methods, eg: 'createOrder', 'fetchOrder', 'fetchOrders', 'fetchMyTrades'
+        for (let i = 0; i < unifiedMarketTypes.length; i++) {
+            const marketType = unifiedMarketTypes[i];
+            // if marketType is not filled for this exchange, don't add that in `features`
+            if (!(marketType in initialFeatures)) {
+                this.features[marketType] = undefined;
+            } else {
+                if (marketType === 'spot') {
+                    this.features[marketType] = this.featuresMapper (initialFeatures, marketType);
+                } else {
+                    this.features[marketType] = {};
+                    for (let j = 0; j < subTypes.length; j++) {
+                        const subType = subTypes[j];
+                        this.features[marketType][subType] = this.featuresMapper (initialFeatures, marketType, subType);
+                    }
+                }
+            }
+        }
+    }
+
+    featuresMapper (initialFeatures: Dict, marketType: Str, subType: Str = undefined) {
+        let featuresObj = (subType !== undefined) ? initialFeatures[marketType as string][subType] : initialFeatures[marketType as string];
+        // if exchange does not have that market-type (eg. future>inverse)
+        if (featuresObj === undefined) {
+            return undefined;
+        }
+        const extendsStr = this.safeString (featuresObj, 'extends');
+        if (extendsStr !== undefined) {
+            featuresObj = this.omit (featuresObj, 'extends');
+            const extendObj = this.featuresMapper (initialFeatures, extendsStr);
+            featuresObj = this.deepExtend (extendObj, featuresObj);
+        }
+        //
+        // ### corrections ###
+        //
+        // createOrder
+        if ('createOrder' in featuresObj) {
+            const value = this.safeDict (featuresObj['createOrder'], 'attachedStopLossTakeProfit');
+            featuresObj['createOrder']['stopLoss'] = value;
+            featuresObj['createOrder']['takeProfit'] = value;
+            if (marketType === 'spot') {
+                // default 'hedged': false
+                featuresObj['createOrder']['hedged'] = false;
+                // default 'leverage': false
+                if (!('leverage' in featuresObj['createOrder'])) {
+                    featuresObj['createOrder']['leverage'] = false;
+                }
+            }
+            // default 'GTC' to true
+            if (this.safeBool (featuresObj['createOrder']['timeInForce'], 'GTC') === undefined) {
+                featuresObj['createOrder']['timeInForce']['GTC'] = true;
+            }
+        }
+        // other methods
+        const keys = Object.keys (featuresObj);
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const featureBlock = featuresObj[key];
+            if (!this.inArray (key, [ 'sandbox' ]) && featureBlock !== undefined) {
+                // default "symbolRequired" to false to all methods (except `createOrder`)
+                if (!('symbolRequired' in featureBlock)) {
+                    featureBlock['symbolRequired'] = this.inArray (key, [ 'createOrder', 'createOrders', 'fetchOHLCV' ]);
+                }
+            }
+        }
+        return featuresObj;
+    }
+
+    featureValue (symbol: string, methodName: Str = undefined, paramName: Str = undefined, defaultValue: any = undefined): any {
+        /**
+         * @method
+         * @name exchange#featureValue
+         * @description this method is a very deterministic to help users to know what feature is supported by the exchange
+         * @param {string} [symbol] unified symbol
+         * @param {string} [methodName] view currently supported methods: https://docs.ccxt.com/README?id=features
+         * @param {string} [paramName] unified param value, like: `triggerPrice`, `stopLoss.triggerPrice` (check docs for supported param names)
+         * @param {object} [defaultValue] return default value if no result found
+         * @returns {object} returns feature value
+         */
+        const market = this.market (symbol);
+        return this.featureValueByType (market['type'], market['subType'], methodName, paramName, defaultValue);
+    }
+
+    featureValueByType (marketType: string, subType: Str, methodName: Str = undefined, paramName: Str = undefined, defaultValue: any = undefined): any {
+        /**
+         * @method
+         * @name exchange#featureValueByType
+         * @description this method is a very deterministic to help users to know what feature is supported by the exchange
+         * @param {string} [marketType] supported only: "spot", "swap", "future"
+         * @param {string} [subType] supported only: "linear", "inverse"
+         * @param {string} [methodName] view currently supported methods: https://docs.ccxt.com/README?id=features
+         * @param {string} [paramName] unified param value (check docs for supported param names)
+         * @param {object} [defaultValue] return default value if no result found
+         * @returns {object} returns feature value
+         */
+        // if exchange does not yet have features manually implemented
+        if (this.features === undefined) {
+            return defaultValue;
+        }
+        if (marketType === undefined) {
+            return defaultValue; // marketType is required
+        }
+        // if marketType (e.g. 'option') does not exist in features
+        if (!(marketType in this.features)) {
+            return defaultValue; // unsupported marketType, check "exchange.features" for details
+        }
+        let methodsContainer: NullableDict = this.features[marketType];
+        // if marketType dict undefined
+        if (methodsContainer === undefined) {
+            return defaultValue;
+        }
+        if (subType === undefined) {
+            if (marketType !== 'spot') {
+                return defaultValue; // subType is required for non-spot markets
+            }
+        } else {
+            if (!(subType in methodsContainer)) {
+                return defaultValue; // unsupported subType, check "exchange.features" for details
+            }
+            methodsContainer = methodsContainer[subType];
+            // if subType dict undefined
+            if (methodsContainer === undefined) {
+                return defaultValue;
+            }
+        }
+        // if user wanted only marketType and didn't provide methodName, eg: featureIsSupported('spot')
+        if (methodName === undefined) {
+            return (defaultValue !== undefined) ? defaultValue : methodsContainer;
+        }
+        if (!(methodName in methodsContainer)) {
+            return defaultValue; // unsupported method, check "exchange.features" for details');
+        }
+        const methodDict: Dict = methodsContainer[methodName];
+        if (methodDict === undefined) {
+            return defaultValue;
+        }
+        // if user wanted only method and didn't provide `paramName`, eg: featureIsSupported('swap', 'linear', 'createOrder')
+        if (paramName === undefined) {
+            return (defaultValue !== undefined) ? defaultValue : methodDict;
+        }
+        const splited = paramName.split ('.'); // can be only parent key (`stopLoss`) or with child (`stopLoss.triggerPrice`)
+        const parentKey = splited[0];
+        const subKey = this.safeString (splited, 1);
+        if (!(parentKey in methodDict)) {
+            return defaultValue; // unsupported paramName, check "exchange.features" for details');
+        }
+        const dictionary = this.safeDict (methodDict, parentKey);
+        if (dictionary === undefined) {
+            // if the value is not dictionary but a scalar value (or undefined), return as is
+            return methodDict[parentKey];
+        } else {
+            // return as is, when calling without subKey eg: featureValueByType('spot', undefined, 'createOrder', 'stopLoss')
+            if (subKey === undefined) {
+                return methodDict[parentKey];
+            }
+            // throw an exception for unsupported subKey
+            if (!(subKey in methodDict[parentKey])) {
+                return defaultValue; // unsupported subKey, check "exchange.features" for details
+            }
+            return methodDict[parentKey][subKey];
+        }
+    }
+
+    orderbookChecksumMessage (symbol:Str): string {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' orderbookChecksumMessage() requires a symbol argument');
+        }
+        return symbol + ' : orderbook data checksum validation failed. You can reconnect by calling watchOrderBook again or you can mute the error by setting exchange.options["watchOrderBook"]["checksum"] = false';
     }
 
     getDefaultOptions () {
         return {
-            'defaultNetworkCodeReplacements': {
-                'ETH': { 'ERC20': 'ETH' },
-                'TRX': { 'TRC20': 'TRX' },
-                'CRO': { 'CRC20': 'CRONOS' },
-            },
+            // native-chain withdrawals of these currencies may need a destination tag / memo
+            'withdrawTagRequiredCurrencies': [ 'XRP', 'XLM', 'EOS', 'ATOM', 'HBAR', 'TON', 'KAVA', 'STX', 'XEM', 'IOST', 'OSMO', 'WAXP' ],
         };
     }
 
-    safeLedgerEntry (entry: object, currency: Currency = undefined) {
-        currency = this.safeCurrency (undefined, currency);
+    safeLedgerEntry (entry: object, currency: Currency = undefined): LedgerEntry {
+        const currencyResolved: Currency = this.safeCurrency (undefined, currency);
         let direction = this.safeString (entry, 'direction');
         let before = this.safeString (entry, 'before');
         let after = this.safeString (entry, 'after');
@@ -2488,7 +4511,7 @@ export default class Exchange {
             'referenceId': this.safeString (entry, 'referenceId'),
             'referenceAccount': this.safeString (entry, 'referenceAccount'),
             'type': this.safeString (entry, 'type'),
-            'currency': currency['code'],
+            'currency': currencyResolved['code'],
             'amount': this.parseNumber (amount),
             'before': this.parseNumber (before),
             'after': this.parseNumber (after),
@@ -2498,7 +4521,78 @@ export default class Exchange {
         };
     }
 
-    safeCurrencyStructure (currency: object) {
+    safeCurrencyStructure (currency: Dict): CurrencyInterface {
+        // derive data from networks: deposit, withdraw, active, fee, limits, precision
+        const networks = this.safeDict (currency, 'networks', {});
+        const keys = Object.keys (networks);
+        const length = keys.length;
+        if (length !== 0) {
+            for (let i = 0; i < length; i++) {
+                const key = keys[i];
+                const network = this.safeDict (networks, key, {});
+                const deposit = this.safeBool (network, 'deposit');
+                const currencyDeposit = this.safeBool (currency, 'deposit');
+                if (currencyDeposit === undefined || (deposit === true)) {
+                    currency['deposit'] = deposit;
+                }
+                const withdraw = this.safeBool (network, 'withdraw');
+                const currencyWithdraw = this.safeBool (currency, 'withdraw');
+                if (currencyWithdraw === undefined || (withdraw === true)) {
+                    currency['withdraw'] = withdraw;
+                }
+                // find lowest fee (which is more desired)
+                const fee = this.safeString (network, 'fee');
+                const feeMain = this.safeString (currency, 'fee');
+                if (feeMain === undefined || Precise.stringLt (fee, feeMain)) {
+                    currency['fee'] = this.parseNumber (fee);
+                }
+                // find lowest precision (which is more desired)
+                const precision = this.safeString (network, 'precision');
+                const precisionMain = this.safeString (currency, 'precision');
+                if (precisionMain === undefined || Precise.stringGt (precision, precisionMain)) {
+                    currency['precision'] = this.parseNumber (precision);
+                }
+                // limits
+                const limits = this.safeDict (network, 'limits');
+                const limitsMain: Dict = this.safeDict (currency, 'limits', {});
+                // deposits
+                const limitsDeposit = this.safeDict (limits, 'deposit');
+                const limitsDepositMain: Dict = this.safeDict (limitsMain, 'deposit', {});
+                const limitsDepositNew: Dict = {};
+                const limitsDepositMin = this.safeString (limitsDeposit, 'min');
+                const limitsDepositMax = this.safeString (limitsDeposit, 'max');
+                const limitsDepositMinMain = this.safeString (limitsDepositMain, 'min');
+                const limitsDepositMaxMain = this.safeString (limitsDepositMain, 'max');
+                // find min
+                if (limitsDepositMinMain === undefined || Precise.stringLt (limitsDepositMin, limitsDepositMinMain)) {
+                    limitsDepositNew['min'] = this.parseNumber (limitsDepositMin);
+                }
+                // find max
+                if (limitsDepositMaxMain === undefined || Precise.stringGt (limitsDepositMax, limitsDepositMaxMain)) {
+                    limitsDepositNew['max'] = this.parseNumber (limitsDepositMax);
+                }
+                // withdrawals
+                const limitsWithdraw = this.safeDict (limits, 'withdraw');
+                const limitsWithdrawMain: Dict = this.safeDict (limitsMain, 'withdraw', {});
+                const limitsWithdrawNew: Dict = {};
+                const limitsWithdrawMin = this.safeString (limitsWithdraw, 'min');
+                const limitsWithdrawMax = this.safeString (limitsWithdraw, 'max');
+                const limitsWithdrawMinMain = this.safeString (limitsWithdrawMain, 'min');
+                const limitsWithdrawMaxMain = this.safeString (limitsWithdrawMain, 'max');
+                // find min
+                if (limitsWithdrawMinMain === undefined || Precise.stringLt (limitsWithdrawMin, limitsWithdrawMinMain)) {
+                    limitsWithdrawNew['min'] = this.parseNumber (limitsWithdrawMin);
+                }
+                // find max
+                if (limitsWithdrawMaxMain === undefined || Precise.stringGt (limitsWithdrawMax, limitsWithdrawMaxMain)) {
+                    limitsWithdrawNew['max'] = this.parseNumber (limitsWithdrawMax);
+                }
+                currency['limits'] = this.extend (limitsMain, {
+                    'deposit': this.extend (limitsDepositMain, limitsDepositNew),
+                    'withdraw': this.extend (limitsWithdrawMain, limitsWithdrawNew),
+                });
+            }
+        }
         return this.extend ({
             'info': undefined,
             'id': undefined,
@@ -2526,7 +4620,7 @@ export default class Exchange {
         }, currency);
     }
 
-    safeMarketStructure (market = undefined): MarketInterface {
+    safeMarketStructure (market: NullableDict = undefined): Market {
         const cleanStructure = {
             'id': undefined,
             'lowercaseId': undefined,
@@ -2538,14 +4632,14 @@ export default class Exchange {
             'quoteId': undefined,
             'settleId': undefined,
             'type': undefined,
-            'spot': undefined,
+            'spot': false,
             'margin': undefined,
-            'swap': undefined,
-            'future': undefined,
-            'option': undefined,
+            'swap': false,
+            'future': false,
+            'option': false,
             'index': undefined,
             'active': undefined,
-            'contract': undefined,
+            'contract': false,
             'linear': undefined,
             'inverse': undefined,
             'subType': undefined,
@@ -2581,13 +4675,17 @@ export default class Exchange {
                     'max': undefined,
                 },
             },
+            'marginModes': {
+                'cross': undefined,
+                'isolated': undefined,
+            },
             'created': undefined,
             'info': undefined,
         };
         if (market !== undefined) {
             const result = this.extend (cleanStructure, market);
             // set undefined swap/future/etc
-            if (result['spot']) {
+            if (this.safeBool (result, 'spot', false)) {
                 if (result['contract'] === undefined) {
                     result['contract'] = false;
                 }
@@ -2606,46 +4704,66 @@ export default class Exchange {
             }
             return result;
         }
-        return cleanStructure;
+        return this.extend (cleanStructure);
     }
 
-    setMarkets (markets, currencies = undefined) {
-        const values = [];
-        this.markets_by_id = {};
+    setMarkets (markets: any, currencies: any = undefined): Dictionary<Market> {
+        const values: Dict[] = [];
+        // build the id index locally and publish it in one swap, so ws handlers never see a half-built table
+        const marketsById: Dict = {};
         // handle marketId conflicts
         // we insert spot markets first
         const marketValues = this.sortBy (this.toArray (markets), 'spot', true, true);
         for (let i = 0; i < marketValues.length; i++) {
-            const value = marketValues[i];
-            if (value['id'] in this.markets_by_id) {
-                (this.markets_by_id[value['id']] as any).push (value);
+            const value = this.safeDict (marketValues, i, {});
+            if (value['id'] in marketsById) {
+                const marketsByIdArray = marketsById[value['id']];
+                marketsByIdArray.push (value);
+                marketsById[value['id']] = marketsByIdArray;
             } else {
-                this.markets_by_id[value['id']] = [ value ] as any;
+                marketsById[value['id']] = [ value ];
+            }
+            // strip undefined-valued keys from the parsed market before deepExtend,
+            // otherwise an explicit `taker: undefined` (from safeMarketStructure)
+            // would clobber the fee defaults from this.fees['trading'] in the merge
+            const valueDefined: Dict = {};
+            const valueKeys = Object.keys (value);
+            for (let j = 0; j < valueKeys.length; j++) {
+                const valueKey = valueKeys[j];
+                if (value[valueKey] !== undefined) {
+                    valueDefined[valueKey] = value[valueKey];
+                }
             }
             const market = this.deepExtend (this.safeMarketStructure (), {
                 'precision': this.precision,
                 'limits': this.limits,
-            }, this.fees['trading'], value);
-            if (market['linear']) {
+            }, this.fees['trading'], valueDefined);
+            if (this.safeBool (market, 'linear', false)) {
                 market['subType'] = 'linear';
-            } else if (market['inverse']) {
+            } else if (this.safeBool (market, 'inverse', false)) {
                 market['subType'] = 'inverse';
             } else {
                 market['subType'] = undefined;
             }
             values.push (market);
         }
-        this.markets = this.indexBy (values, 'symbol') as any;
+        this.markets = this.mapToSafeMap (this.indexBy (values, 'symbol'));
+        this.markets_by_id = this.mapToSafeMap (marketsById);
         const marketsSortedBySymbol = this.keysort (this.markets);
         const marketsSortedById = this.keysort (this.markets_by_id);
         this.symbols = Object.keys (marketsSortedBySymbol);
         this.ids = Object.keys (marketsSortedById);
+        let numCurrencies = 0;
         if (currencies !== undefined) {
+            const keys = Object.keys (currencies);
+            numCurrencies = keys.length;
+        }
+        if (numCurrencies > 0) {
             // currencies is always undefined when called in constructor but not when called from loadMarkets
-            this.currencies = this.deepExtend (this.currencies, currencies);
+            this.currencies = this.mapToSafeMap (this.deepExtend (this.currencies, currencies));
         } else {
-            let baseCurrencies = [];
-            let quoteCurrencies = [];
+            let baseCurrencies: CurrencyInterface[] = [];
+            let quoteCurrencies: CurrencyInterface[] = [];
             for (let i = 0; i < values.length; i++) {
                 const market = values[i];
                 const defaultCurrencyPrecision = (this.precisionMode === DECIMAL_PLACES) ? 8 : this.parseNumber ('1e-8');
@@ -2671,33 +4789,71 @@ export default class Exchange {
             }
             baseCurrencies = this.sortBy (baseCurrencies, 'code', false, '');
             quoteCurrencies = this.sortBy (quoteCurrencies, 'code', false, '');
-            this.baseCurrencies = this.indexBy (baseCurrencies, 'code');
-            this.quoteCurrencies = this.indexBy (quoteCurrencies, 'code');
-            const allCurrencies = this.arrayConcat (baseCurrencies, quoteCurrencies);
-            const groupedCurrencies = this.groupBy (allCurrencies, 'code');
+            this.baseCurrencies = this.mapToSafeMap (this.indexBy (baseCurrencies, 'code'));
+            this.quoteCurrencies = this.mapToSafeMap (this.indexBy (quoteCurrencies, 'code'));
+            const groupedCurrencies = this.groupBy (this.arrayConcat (baseCurrencies, quoteCurrencies), 'code');
             const codes = Object.keys (groupedCurrencies);
-            const resultingCurrencies = [];
+            const resultingCurrencies: CurrencyInterface[] = [];
             for (let i = 0; i < codes.length; i++) {
                 const code = codes[i];
                 const groupedCurrenciesCode = this.safeList (groupedCurrencies, code, []);
                 let highestPrecisionCurrency = this.safeValue (groupedCurrenciesCode, 0);
                 for (let j = 1; j < groupedCurrenciesCode.length; j++) {
                     const currentCurrency = groupedCurrenciesCode[j];
+                    const currentPrecision = this.safeNumber (currentCurrency, 'precision');
+                    const highestPrecision = this.safeNumber (highestPrecisionCurrency, 'precision');
+                    if ((currentPrecision === undefined) || (highestPrecision === undefined)) {
+                        continue;
+                    }
                     if (this.precisionMode === TICK_SIZE) {
-                        highestPrecisionCurrency = (currentCurrency['precision'] < highestPrecisionCurrency['precision']) ? currentCurrency : highestPrecisionCurrency;
-                    } else {
-                        highestPrecisionCurrency = (currentCurrency['precision'] > highestPrecisionCurrency['precision']) ? currentCurrency : highestPrecisionCurrency;
+                        if (highestPrecision > currentPrecision) {
+                            highestPrecisionCurrency = currentCurrency;
+                        }
+                    } else if (currentPrecision > highestPrecision) {
+                        highestPrecisionCurrency = currentCurrency;
                     }
                 }
                 resultingCurrencies.push (highestPrecisionCurrency);
             }
-            const sortedCurrencies = this.sortBy (resultingCurrencies, 'code');
-            this.currencies = this.deepExtend (this.currencies, this.indexBy (sortedCurrencies, 'code'));
+            this.currencies = this.mapToSafeMap (this.deepExtend (this.currencies, this.indexBy (this.sortBy (resultingCurrencies, 'code'), 'code')));
         }
-        this.currencies_by_id = this.indexBy (this.currencies, 'id');
+        this.currencies_by_id = this.indexBySafe (this.currencies, 'id');
         const currenciesSortedByCode = this.keysort (this.currencies);
         this.codes = Object.keys (currenciesSortedByCode);
+        if (this.markets === undefined) {
+            throw new ExchangeError (this.id + ' setMarkets() markets not set');
+        }
         return this.markets;
+    }
+
+    setMarketsFromExchange (sourceExchange: any) {
+        // Validate that both exchanges are of the same type
+        if (this.id !== sourceExchange.id) {
+            throw new ArgumentsRequired (this.id + ' shareMarkets() can only share markets with exchanges of the same type (got ' + sourceExchange['id'] + ')');
+        }
+        // Validate that source exchange has loaded markets
+        if ((sourceExchange.markets === undefined) || (sourceExchange.markets === null)) {
+            throw new ExchangeError ('setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function');
+        }
+        // Set all market-related data
+        this.markets = sourceExchange.markets;
+        this.markets_by_id = sourceExchange.markets_by_id;
+        this.symbols = sourceExchange.symbols;
+        this.ids = sourceExchange.ids;
+        this.currencies = sourceExchange.currencies;
+        this.currencies_by_id = sourceExchange.currencies_by_id;
+        this.baseCurrencies = sourceExchange.baseCurrencies;
+        this.quoteCurrencies = sourceExchange.quoteCurrencies;
+        this.codes = sourceExchange.codes;
+        // check marketHelperProps
+        const sourceExchangeHelpers = this.safeList (sourceExchange.options, 'marketHelperProps', []);
+        for (let i = 0; i < sourceExchangeHelpers.length; i++) {
+            const helper = sourceExchangeHelpers[i];
+            if (sourceExchange.options[helper] !== undefined) {
+                this.options[helper] = sourceExchange.options[helper];
+            }
+        }
+        return this;
     }
 
     getDescribeForExtendedWsExchange (currentRestInstance: any, parentRestInstance: any, wsBaseDescribe: Dictionary<any>) {
@@ -2706,19 +4862,19 @@ export default class Exchange {
         return superWithRestDescribe;
     }
 
-    safeBalance (balance: object): Balances {
-        const balances = this.omit (balance, [ 'info', 'timestamp', 'datetime', 'free', 'used', 'total' ]);
+    safeBalance (balance: Dict): Balances {
+        const balances: Dict = this.omit (balance, [ 'info', 'timestamp', 'datetime', 'free', 'used', 'total' ]);
         const codes = Object.keys (balances);
-        balance['free'] = {};
-        balance['used'] = {};
-        balance['total'] = {};
-        const debtBalance = {};
+        const freeBalance: Dict = {};
+        const usedBalance: Dict = {};
+        const totalBalance: Dict = {};
+        const debtBalance: Dict = {};
         for (let i = 0; i < codes.length; i++) {
             const code = codes[i];
-            let total = this.safeString (balance[code], 'total');
-            let free = this.safeString (balance[code], 'free');
-            let used = this.safeString (balance[code], 'used');
-            const debt = this.safeString (balance[code], 'debt');
+            let total = this.safeString (balances[code], 'total');
+            let free = this.safeString (balances[code], 'free');
+            let used = this.safeString (balances[code], 'used');
+            const debt = this.safeString (balances[code], 'debt');
             if ((total === undefined) && (free !== undefined) && (used !== undefined)) {
                 total = Precise.stringAdd (free, used);
             }
@@ -2728,55 +4884,67 @@ export default class Exchange {
             if ((used === undefined) && (total !== undefined) && (free !== undefined)) {
                 used = Precise.stringSub (total, free);
             }
-            balance[code]['free'] = this.parseNumber (free);
-            balance[code]['used'] = this.parseNumber (used);
-            balance[code]['total'] = this.parseNumber (total);
-            balance['free'][code] = balance[code]['free'];
-            balance['used'][code] = balance[code]['used'];
-            balance['total'][code] = balance[code]['total'];
+            freeBalance[code] = this.parseNumber (free);
+            usedBalance[code] = this.parseNumber (used);
+            totalBalance[code] = this.parseNumber (total);
+            const entry: Dict = {
+                'free': freeBalance[code],
+                'used': usedBalance[code],
+                'total': totalBalance[code],
+            };
             if (debt !== undefined) {
-                balance[code]['debt'] = this.parseNumber (debt);
-                debtBalance[code] = balance[code]['debt'];
+                debtBalance[code] = this.parseNumber (debt);
+                entry['debt'] = debtBalance[code];
             }
+            balance[code] = this.extend (balances[code], entry);
         }
+        balance['free'] = freeBalance;
+        balance['used'] = usedBalance;
+        balance['total'] = totalBalance;
         const debtBalanceArray = Object.keys (debtBalance);
         const length = debtBalanceArray.length;
-        if (length) {
+        if (length !== 0) {
             balance['debt'] = debtBalance;
         }
         return balance as any;
     }
 
-    safeOrder (order: object, market: Market = undefined): Order {
+    safeOrder (order: Dict, market: Market = undefined): Order {
         // parses numbers as strings
         // * it is important pass the trades as unparsed rawTrades
-        let amount = this.omitZero (this.safeString (order, 'amount'));
-        let remaining = this.safeString (order, 'remaining');
-        let filled = this.safeString (order, 'filled');
-        let cost = this.safeString (order, 'cost');
-        let average = this.omitZero (this.safeString (order, 'average'));
-        let price = this.omitZero (this.safeString (order, 'price'));
-        let lastTradeTimeTimestamp = this.safeInteger (order, 'lastTradeTimestamp');
-        let symbol = this.safeString (order, 'symbol');
-        let side = this.safeString (order, 'side');
-        const status = this.safeString (order, 'status');
+        let orderDict: Dict = order;
+        if (order === undefined) {
+            orderDict = {};
+        }
+        let amount = this.omitZero (this.safeString (orderDict, 'amount'));
+        let remaining = this.safeString (orderDict, 'remaining');
+        let filled = this.safeString (orderDict, 'filled');
+        let cost = this.safeString (orderDict, 'cost');
+        let average = this.omitZero (this.safeString (orderDict, 'average'));
+        let price = this.omitZero (this.safeString (orderDict, 'price'));
+        let lastTradeTimeTimestamp = this.safeInteger (orderDict, 'lastTradeTimestamp');
+        let symbol = this.safeString (orderDict, 'symbol');
+        let side = this.safeString (orderDict, 'side');
+        const status = this.safeString (orderDict, 'status');
         const parseFilled = (filled === undefined);
         const parseCost = (cost === undefined);
         const parseLastTradeTimeTimestamp = (lastTradeTimeTimestamp === undefined);
-        const fee = this.safeValue (order, 'fee');
+        const fee = this.safeValue (orderDict, 'fee');
         const parseFee = (fee === undefined);
-        const parseFees = this.safeValue (order, 'fees') === undefined;
+        const parseFees = this.safeValue (orderDict, 'fees') === undefined;
         const parseSymbol = symbol === undefined;
         const parseSide = side === undefined;
         const shouldParseFees = parseFee || parseFees;
-        const fees = this.safeList (order, 'fees', []);
-        let trades = [];
+        const fees = this.safeList (orderDict, 'fees', []);
+        let trades: any[] = [];
+        const isTriggerOrSLTpOrder = ((this.safeString (orderDict, 'triggerPrice') !== undefined || (this.safeString (orderDict, 'stopLossPrice') !== undefined)) || (this.safeString (orderDict, 'takeProfitPrice') !== undefined));
         if (parseFilled || parseCost || shouldParseFees) {
-            const rawTrades = this.safeValue (order, 'trades', trades);
-            const oldNumber = this.number;
+            const rawTrades = this.safeValue (orderDict, 'trades', trades);
+            // const oldNumber = this.number;
             // we parse trades as strings here!
-            (this as any).number = String;
-            const firstTrade = this.safeValue (rawTrades, 0);
+            // i don't think this is needed anymore
+            // (this as any).number = String;
+            const firstTrade = this.safeDict (rawTrades, 0);
             // parse trades if they haven't already been parsed
             const tradesAreParsed = ((firstTrade !== undefined) && ('info' in firstTrade) && ('id' in firstTrade));
             if (!tradesAreParsed) {
@@ -2784,7 +4952,7 @@ export default class Exchange {
             } else {
                 trades = rawTrades;
             }
-            this.number = oldNumber;
+            // this.number = oldNumber; why parse trades as strings if you read the value using `safeString` ?
             let tradesLength = 0;
             const isArray = Array.isArray (trades);
             if (isArray) {
@@ -2792,17 +4960,17 @@ export default class Exchange {
             }
             if (isArray && (tradesLength > 0)) {
                 // move properties that are defined in trades up into the order
-                if (order['symbol'] === undefined) {
-                    order['symbol'] = trades[0]['symbol'];
+                if (parseSymbol) {
+                    orderDict['symbol'] = trades[0]['symbol'];
                 }
-                if (order['side'] === undefined) {
-                    order['side'] = trades[0]['side'];
+                if (parseSide) {
+                    orderDict['side'] = trades[0]['side'];
                 }
-                if (order['type'] === undefined) {
-                    order['type'] = trades[0]['type'];
+                if (this.safeString (orderDict, 'type') === undefined) {
+                    orderDict['type'] = trades[0]['type'];
                 }
-                if (order['id'] === undefined) {
-                    order['id'] = trades[0]['order'];
+                if (this.safeString (orderDict, 'id') === undefined) {
+                    orderDict['id'] = trades[0]['order'];
                 }
                 if (parseFilled) {
                     filled = '0';
@@ -2826,16 +4994,14 @@ export default class Exchange {
                     if (parseSide) {
                         side = this.safeString (trade, 'side');
                     }
-                    const tradeTimestamp = this.safeValue (trade, 'timestamp');
+                    const tradeTimestamp = this.safeInteger (trade, 'timestamp');
                     if (parseLastTradeTimeTimestamp && (tradeTimestamp !== undefined)) {
-                        if (lastTradeTimeTimestamp === undefined) {
+                        if (lastTradeTimeTimestamp === undefined || tradeTimestamp > lastTradeTimeTimestamp) {
                             lastTradeTimeTimestamp = tradeTimestamp;
-                        } else {
-                            lastTradeTimeTimestamp = Math.max (lastTradeTimeTimestamp, tradeTimestamp);
                         }
                     }
                     if (shouldParseFees) {
-                        const tradeFees = this.safeValue (trade, 'fees');
+                        const tradeFees = this.safeList (trade, 'fees');
                         if (tradeFees !== undefined) {
                             for (let j = 0; j < tradeFees.length; j++) {
                                 const tradeFee = tradeFees[j];
@@ -2852,7 +5018,13 @@ export default class Exchange {
             }
         }
         if (shouldParseFees) {
-            const reducedFees = this.reduceFees ? this.reduceFeesByCurrency (fees) : fees;
+            let reducedFees = fees;
+            if (this.reduceFees) {
+                reducedFees = this.reduceFeesByCurrency (fees);
+            }
+            if (reducedFees === undefined) {
+                reducedFees = [];
+            }
             const reducedLength = reducedFees.length;
             for (let i = 0; i < reducedLength; i++) {
                 reducedFees[i]['cost'] = this.safeNumber (reducedFees[i], 'cost');
@@ -2869,9 +5041,9 @@ export default class Exchange {
                 }
                 reducedFees.push (feeCopy);
             }
-            order['fees'] = reducedFees;
+            orderDict['fees'] = reducedFees;
             if (parseFee && (reducedLength === 1)) {
-                order['fee'] = reducedFees[0];
+                orderDict['fee'] = reducedFees[0];
             }
         }
         if (amount === undefined) {
@@ -2922,7 +5094,7 @@ export default class Exchange {
         // cost = filled * contract size * price
         const costPriceExists = (average !== undefined) || (price !== undefined);
         if (parseCost && (filled !== undefined) && costPriceExists) {
-            let multiplyPrice = undefined;
+            let multiplyPrice: Str = undefined;
             if (average === undefined) {
                 multiplyPrice = price;
             } else {
@@ -2937,7 +5109,7 @@ export default class Exchange {
             }
         }
         // support for market orders
-        const orderType = this.safeValue (order, 'type');
+        const orderType = this.safeString (orderDict, 'type');
         const emptyPrice = (price === undefined) || Precise.stringEquals (price, '0');
         if (emptyPrice && (orderType === 'market')) {
             price = average;
@@ -2960,37 +5132,37 @@ export default class Exchange {
             entry['fees'] = entryFees;
             entry['fee'] = tradeFee;
         }
-        let timeInForce = this.safeString (order, 'timeInForce');
-        let postOnly = this.safeValue (order, 'postOnly');
+        let timeInForce = this.safeString (orderDict, 'timeInForce');
+        let postOnly = this.safeValue (orderDict, 'postOnly');
         // timeInForceHandling
         if (timeInForce === undefined) {
-            if (this.safeString (order, 'type') === 'market') {
+            if (!isTriggerOrSLTpOrder && (this.safeString (orderDict, 'type') === 'market')) {
                 timeInForce = 'IOC';
             }
             // allow postOnly override
-            if (postOnly) {
+            if (postOnly === true) {
                 timeInForce = 'PO';
             }
         } else if (postOnly === undefined) {
             // timeInForce is not undefined here
             postOnly = timeInForce === 'PO';
         }
-        const timestamp = this.safeInteger (order, 'timestamp');
-        const lastUpdateTimestamp = this.safeInteger (order, 'lastUpdateTimestamp');
-        let datetime = this.safeString (order, 'datetime');
+        const timestamp = this.safeInteger (orderDict, 'timestamp');
+        const lastUpdateTimestamp = this.safeInteger (orderDict, 'lastUpdateTimestamp');
+        let datetime = this.safeString (orderDict, 'datetime');
         if (datetime === undefined) {
             datetime = this.iso8601 (timestamp);
         }
-        const triggerPrice = this.parseNumber (this.safeString2 (order, 'triggerPrice', 'stopPrice'));
-        const takeProfitPrice = this.parseNumber (this.safeString (order, 'takeProfitPrice'));
-        const stopLossPrice = this.parseNumber (this.safeString (order, 'stopLossPrice'));
-        return this.extend (order, {
-            'id': this.safeString (order, 'id'),
-            'clientOrderId': this.safeString (order, 'clientOrderId'),
+        const triggerPrice = this.parseNumber (this.safeString2 (orderDict, 'triggerPrice', 'stopPrice'));
+        const takeProfitPrice = this.parseNumber (this.safeString (orderDict, 'takeProfitPrice'));
+        const stopLossPrice = this.parseNumber (this.safeString (orderDict, 'stopLossPrice'));
+        return this.extend (orderDict, {
+            'id': this.safeString (orderDict, 'id'),
+            'clientOrderId': this.safeString (orderDict, 'clientOrderId'),
             'timestamp': timestamp,
             'datetime': datetime,
             'symbol': symbol,
-            'type': this.safeString (order, 'type'),
+            'type': this.safeString (orderDict, 'type'),
             'side': side,
             'lastTradeTimestamp': lastTradeTimeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -3003,17 +5175,17 @@ export default class Exchange {
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'trades': trades,
-            'reduceOnly': this.safeValue (order, 'reduceOnly'),
+            'reduceOnly': this.safeValue (orderDict, 'reduceOnly'),
             'stopPrice': triggerPrice,  // ! deprecated, use triggerPrice instead
             'triggerPrice': triggerPrice,
             'takeProfitPrice': takeProfitPrice,
             'stopLossPrice': stopLossPrice,
             'status': status,
-            'fee': this.safeValue (order, 'fee'),
+            'fee': this.safeValue (orderDict, 'fee'),
         });
     }
 
-    parseOrders (orders: object, market: Market = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Order[] {
+    parseOrders (orders: NullableList, market: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Order[] {
         //
         // the value of orders is either a dict or a list
         //
@@ -3035,32 +5207,35 @@ export default class Exchange {
         //         ...
         //     ]
         //
-        let results = [];
+        if (orders === undefined) {
+            return [];
+        }
+        let results: Order[] = [];
         if (Array.isArray (orders)) {
             for (let i = 0; i < orders.length; i++) {
-                const order = this.extend (this.parseOrder (orders[i], market), params);
+                const parsed = this.parseOrder (orders[i], market); // don't inline this call
+                const order = this.extend (parsed, params);
                 results.push (order);
             }
         } else {
-            const ids = Object.keys (orders);
-            for (let i = 0; i < ids.length; i++) {
-                const id = ids[i];
-                const order = this.extend (this.parseOrder (this.extend ({ 'id': id }, orders[id]), market), params);
-                results.push (order);
-            }
+            return this.parseOrders (this.addKeyInArrayItems (orders, 'id'), market, since, limit, params);
         }
         results = this.sortBy (results, 'timestamp');
-        const symbol = (market !== undefined) ? market['symbol'] : undefined;
+        const symbol = this.safeString (market, 'symbol');
         return this.filterBySymbolSinceLimit (results, symbol, since, limit) as Order[];
     }
 
-    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params = {}) {
+    calculateFeeWithRate (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', feeRate: Num = undefined, params: Dict = {}) {
         if (type === 'market' && takerOrMaker === 'maker') {
             throw new ArgumentsRequired (this.id + ' calculateFee() - you have provided incompatible arguments - "market" type order can not be "maker". Change either the "type" or the "takerOrMaker" argument to calculate the fee.');
         }
-        const market = this.markets[symbol];
+        const markets = this.markets;
+        if (markets === undefined) {
+            throw new ExchangeError (this.id + ' markets not loaded');
+        }
+        const market = this.safeDict (markets, symbol, {});
         const feeSide = this.safeString (market, 'feeSide', 'quote');
-        let useQuote = undefined;
+        let useQuote: Bool = undefined;
         if (feeSide === 'get') {
             // the fee is always in the currency you get
             useQuote = side === 'sell';
@@ -3071,8 +5246,8 @@ export default class Exchange {
             // the fee is always in feeSide currency
             useQuote = feeSide === 'quote';
         }
-        let cost = this.numberToString (amount);
-        let key = undefined;
+        let cost: Str = this.numberToString (amount);
+        let key: Str = undefined;
         if (useQuote) {
             const priceString = this.numberToString (price);
             cost = Precise.stringMul (cost, priceString);
@@ -3081,24 +5256,38 @@ export default class Exchange {
             key = 'base';
         }
         // for derivatives, the fee is in 'settle' currency
-        if (!market['spot']) {
+        if (market['spot'] !== true) {
             key = 'settle';
         }
         // even if `takerOrMaker` argument was set to 'maker', for 'market' orders we should forcefully override it to 'taker'
-        if (type === 'market') {
-            takerOrMaker = 'taker';
-        }
-        const rate = this.safeString (market, takerOrMaker);
+        const takerOrMakerResolved = (type === 'market') ? 'taker' : takerOrMaker;
+        const rate = (feeRate !== undefined) ? this.numberToString (feeRate) : this.safeString (market, takerOrMakerResolved);
         cost = Precise.stringMul (cost, rate);
         return {
-            'type': takerOrMaker,
-            'currency': market[key],
+            'type': takerOrMakerResolved,
+            'currency': market[key as string],
             'rate': this.parseNumber (rate),
             'cost': this.parseNumber (cost),
         };
     }
 
-    safeLiquidation (liquidation: object, market: Market = undefined): Liquidation {
+    calculateFee (symbol: string, type: string, side: string, amount: number, price: number, takerOrMaker = 'taker', params: Dict = {}) {
+        /**
+         * @method
+         * @description calculates the presumptive fee that would be charged for an order
+         * @param {string} symbol unified market symbol
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade, in units of the base currency on most exchanges, or number of contracts
+         * @param {float} price the price for the order to be filled at, in units of the quote currency
+         * @param {string} takerOrMaker 'taker' or 'maker'
+         * @param {object} params
+         * @returns {object} contains the rate, the percentage multiplied to the order amount to obtain the fee amount, and cost, the total value of the fee in units of the quote currency, for the order
+         */
+        return this.calculateFeeWithRate (symbol, type, side, amount, price, takerOrMaker, undefined, params);
+    }
+
+    safeLiquidation (liquidation: Dict, market: Market = undefined): Liquidation {
         const contracts = this.safeString (liquidation, 'contracts');
         const contractSize = this.safeString (market, 'contractSize');
         const price = this.safeString (liquidation, 'price');
@@ -3118,7 +5307,7 @@ export default class Exchange {
         return liquidation as Liquidation;
     }
 
-    safeTrade (trade: object, market: Market = undefined): Trade {
+    safeTrade (trade: Dict, market: Market = undefined): Trade {
         const amount = this.safeString (trade, 'amount');
         const price = this.safeString (trade, 'price');
         let cost = this.safeString (trade, 'cost');
@@ -3135,52 +5324,121 @@ export default class Exchange {
             }
             cost = Precise.stringMul (multiplyPrice, amount);
         }
-        const parseFee = this.safeValue (trade, 'fee') === undefined;
-        const parseFees = this.safeValue (trade, 'fees') === undefined;
-        const shouldParseFees = parseFee || parseFees;
-        const fees = [];
-        const fee = this.safeValue (trade, 'fee');
-        if (shouldParseFees) {
-            const reducedFees = this.reduceFees ? this.reduceFeesByCurrency (fees) : fees;
-            const reducedLength = reducedFees.length;
-            for (let i = 0; i < reducedLength; i++) {
-                reducedFees[i]['cost'] = this.safeNumber (reducedFees[i], 'cost');
-                if ('rate' in reducedFees[i]) {
-                    reducedFees[i]['rate'] = this.safeNumber (reducedFees[i], 'rate');
-                }
-            }
-            if (!parseFee && (reducedLength === 0)) {
-                // copy fee to avoid modification by reference
-                const feeCopy = this.deepExtend (fee);
-                feeCopy['cost'] = this.safeNumber (feeCopy, 'cost');
-                if ('rate' in feeCopy) {
-                    feeCopy['rate'] = this.safeNumber (feeCopy, 'rate');
-                }
-                reducedFees.push (feeCopy);
-            }
-            if (parseFees) {
-                trade['fees'] = reducedFees;
-            }
-            if (parseFee && (reducedLength === 1)) {
-                trade['fee'] = reducedFees[0];
-            }
-            const tradeFee = this.safeValue (trade, 'fee');
-            if (tradeFee !== undefined) {
-                tradeFee['cost'] = this.safeNumber (tradeFee, 'cost');
-                if ('rate' in tradeFee) {
-                    tradeFee['rate'] = this.safeNumber (tradeFee, 'rate');
-                }
-                trade['fee'] = tradeFee;
-            }
-        }
+        const [ resultFee, resultFees ] = this.parsedFeeAndFees (trade);
+        trade['fee'] = resultFee;
+        trade['fees'] = resultFees;
         trade['amount'] = this.parseNumber (amount);
         trade['price'] = this.parseNumber (price);
         trade['cost'] = this.parseNumber (cost);
         return trade as Trade;
     }
 
-    invertFlatStringDictionary (dict) {
-        const reversed = {};
+    createCcxtTradeId (timestamp: Int = undefined, side: Str = undefined, amount: Str = undefined, price: Str = undefined, takerOrMaker: Str = undefined): Str {
+        // this approach is being used by multiple exchanges (mexc, woo, coinsbit, dydx, ...)
+        let id: Str = undefined;
+        if (timestamp !== undefined) {
+            id = this.numberToString (timestamp);
+            if (side !== undefined) {
+                id += '-' + side;
+            }
+            if (amount !== undefined) {
+                id += '-' + amount;
+            }
+            if (price !== undefined) {
+                id += '-' + price;
+            }
+            if (takerOrMaker !== undefined) {
+                id += '-' + takerOrMaker;
+            }
+        }
+        return id;
+    }
+
+    parsedFeeAndFees (container:any) {
+        let fee = this.safeDict (container, 'fee');
+        let fees = this.safeList (container, 'fees');
+        const feeDefined = fee !== undefined;
+        const feesDefined = fees !== undefined;
+        // parsing only if at least one of them is defined
+        const shouldParseFees = (feeDefined || feesDefined);
+        if (shouldParseFees) {
+            if (feeDefined) {
+                fee = this.parseFeeNumeric (fee);
+            }
+            if (!feesDefined) {
+                // just set it directly, no further processing needed.
+                fees = [ fee ];
+            }
+            // 'fees' were set, so reparse them
+            let reducedFees = fees;
+            if (this.reduceFees) {
+                reducedFees = this.reduceFeesByCurrency (fees);
+            }
+            if (reducedFees === undefined) {
+                reducedFees = [];
+            }
+            const reducedLength = reducedFees.length;
+            for (let i = 0; i < reducedLength; i++) {
+                reducedFees[i] = this.parseFeeNumeric (reducedFees[i]);
+            }
+            fees = reducedFees;
+            if (reducedLength === 1) {
+                fee = reducedFees[0];
+            } else if (reducedLength === 0) {
+                fee = undefined;
+            }
+        }
+        // in case `fee & fees` are undefined, set `fees` as empty array
+        if (fee === undefined) {
+            fee = {
+                'cost': undefined,
+                'currency': undefined,
+            };
+        }
+        if (fees === undefined) {
+            fees = [];
+        }
+        return [ fee, fees ];
+    }
+
+    parseFeeNumeric (fee: any) {
+        fee['cost'] = this.safeNumber (fee, 'cost'); // ensure numeric
+        if ('rate' in fee) {
+            fee['rate'] = this.safeNumber (fee, 'rate');
+        }
+        return fee;
+    }
+
+    findNearestCeiling (arr: number[], providedValue: number): number {
+        //  i.e. findNearestCeiling ([ 10, 30, 50],  23) returns 30
+        const length = arr.length;
+        for (let i = 0; i < length; i++) {
+            const current = arr[i];
+            if (providedValue <= current) {
+                return current;
+            }
+        }
+        return arr[length - 1];
+    }
+
+    addKeyInArrayItems (obj: any, keyName: any): Dict[] {
+        const result: Dict[] = [];
+        const keys = Object.keys (obj);
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const item = obj[key];
+            if (item === undefined) {
+                continue;
+            }
+            const itemWithKey = this.extend ({}, item);
+            itemWithKey[keyName] = key;
+            result.push (itemWithKey);
+        }
+        return result;
+    }
+
+    invertFlatStringDictionary (dict: any): Dict {
+        const reversed: Dict = {};
         const keys = Object.keys (dict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
@@ -3192,7 +5450,11 @@ export default class Exchange {
         return reversed;
     }
 
-    reduceFeesByCurrency (fees) {
+    stringToBase16 (str: any): string {
+        return '0x' + this.binaryToBase16 (this.base64ToBinary (this.stringToBase64 (str)));
+    }
+
+    reduceFeesByCurrency (fees: any): Dict[] {
         //
         // this function takes a list of fee structures having the following format
         //
@@ -3238,15 +5500,16 @@ export default class Exchange {
         //         { 'currency': 'USDT', 'cost': 12.3456 },
         //     ]
         //
-        const reduced = {};
+        const reduced: Dict = {};
         for (let i = 0; i < fees.length; i++) {
             const fee = fees[i];
-            const feeCurrencyCode = this.safeString (fee, 'currency');
+            const code = this.safeString (fee, 'currency');
+            const feeCurrencyCode = (code !== undefined) ? code : i.toString ();
             if (feeCurrencyCode !== undefined) {
                 const rate = this.safeString (fee, 'rate');
-                const cost = this.safeValue (fee, 'cost');
-                if (Precise.stringEq (cost, '0')) {
-                    // omit zero cost fees
+                const cost = this.safeString (fee, 'cost');
+                if (cost === undefined) {
+                    // omit undefined cost, as it does not make sense, however, don't omit '0' costs, as they still make sense
                     continue;
                 }
                 if (!(feeCurrencyCode in reduced)) {
@@ -3256,72 +5519,109 @@ export default class Exchange {
                 if (rateKey in reduced[feeCurrencyCode]) {
                     reduced[feeCurrencyCode][rateKey]['cost'] = Precise.stringAdd (reduced[feeCurrencyCode][rateKey]['cost'], cost);
                 } else {
-                    reduced[feeCurrencyCode][rateKey] = {
-                        'currency': feeCurrencyCode,
+                    const newRateFee: Dict = {
+                        'currency': code,
                         'cost': cost,
                     };
                     if (rate !== undefined) {
-                        reduced[feeCurrencyCode][rateKey]['rate'] = rate;
+                        newRateFee['rate'] = rate;
                     }
+                    reduced[feeCurrencyCode][rateKey] = newRateFee;
                 }
             }
         }
-        let result = [];
+        let result: any[] = [];
         const feeValues = Object.values (reduced);
         for (let i = 0; i < feeValues.length; i++) {
-            const reducedFeeValues = Object.values (feeValues[i]);
+            const reducedFeeValues = Object.values (feeValues[i] as Dict);
             result = this.arrayConcat (result, reducedFeeValues);
         }
         return result;
     }
 
-    safeTicker (ticker: object, market: Market = undefined): Ticker {
+    safeTicker (ticker: Dict, market: Market = undefined): Ticker {
         let open = this.omitZero (this.safeString (ticker, 'open'));
-        let close = this.omitZero (this.safeString (ticker, 'close'));
-        let last = this.omitZero (this.safeString (ticker, 'last'));
-        let change = this.omitZero (this.safeString (ticker, 'change'));
+        let close = this.omitZero (this.safeString2 (ticker, 'close', 'last'));
+        let change = this.safeString (ticker, 'change'); // change can be a legitimate zero on a flat day, do not omitZero it, see https://github.com/ccxt/ccxt/issues/25971
         let percentage = this.omitZero (this.safeString (ticker, 'percentage'));
         let average = this.omitZero (this.safeString (ticker, 'average'));
-        let vwap = this.omitZero (this.safeString (ticker, 'vwap'));
+        let vwap = this.safeString (ticker, 'vwap');
         const baseVolume = this.safeString (ticker, 'baseVolume');
         const quoteVolume = this.safeString (ticker, 'quoteVolume');
         if (vwap === undefined) {
             vwap = Precise.stringDiv (this.omitZero (quoteVolume), baseVolume);
         }
-        if ((last !== undefined) && (close === undefined)) {
-            close = last;
-        } else if ((last === undefined) && (close !== undefined)) {
-            last = close;
-        }
-        if ((last !== undefined) && (open !== undefined)) {
-            if (change === undefined) {
-                change = Precise.stringSub (last, open);
+        // calculate open
+        if (change !== undefined) {
+            if (close === undefined && average !== undefined) {
+                close = Precise.stringAdd (average, Precise.stringDiv (change, '2'));
             }
-            if (average === undefined) {
-                average = Precise.stringDiv (Precise.stringAdd (last, open), '2');
+            if (open === undefined && close !== undefined) {
+                open = Precise.stringSub (close, change);
+            }
+        } else if (percentage !== undefined) {
+            if (close === undefined && average !== undefined) {
+                const openAddClose = Precise.stringMul (average, '2');
+                // openAddClose = open * (1 + (100 + percentage)/100)
+                const denominator = Precise.stringAdd ('2', Precise.stringDiv (percentage, '100'));
+                const calcOpen = (open !== undefined) ? open : Precise.stringDiv (openAddClose, denominator);
+                close = Precise.stringMul (calcOpen, Precise.stringAdd ('1', Precise.stringDiv (percentage, '100')));
+            }
+            if (open === undefined && close !== undefined) {
+                open = Precise.stringDiv (close, Precise.stringAdd ('1', Precise.stringDiv (percentage, '100')));
             }
         }
-        if ((percentage === undefined) && (change !== undefined) && (open !== undefined) && Precise.stringGt (open, '0')) {
-            percentage = Precise.stringMul (Precise.stringDiv (change, open), '100');
+        // change
+        if (change === undefined) {
+            if (close !== undefined && open !== undefined) {
+                change = Precise.stringSub (close, open);
+            } else if (close !== undefined && percentage !== undefined) {
+                change = Precise.stringMul (Precise.stringDiv (percentage, '100'), Precise.stringDiv (close, '100'));
+            } else if (open !== undefined && percentage !== undefined) {
+                change = Precise.stringMul (open, Precise.stringDiv (percentage, '100'));
+            }
         }
-        if ((change === undefined) && (percentage !== undefined) && (open !== undefined)) {
-            change = Precise.stringDiv (Precise.stringMul (percentage, open), '100');
-        }
-        if ((open === undefined) && (last !== undefined) && (change !== undefined)) {
-            open = Precise.stringSub (last, change);
+        // calculate things according to "open" (similar can be done with "close")
+        if (open !== undefined) {
+            // percentage (using change)
+            if (percentage === undefined && change !== undefined) {
+                percentage = Precise.stringMul (Precise.stringDiv (change, open), '100');
+            }
+            // close (using change)
+            if (close === undefined && change !== undefined) {
+                close = Precise.stringAdd (open, change);
+            }
+            // close (using average)
+            if (close === undefined && average !== undefined) {
+                // average is the midpoint of open and close, so twice it is their sum
+                close = Precise.stringSub (Precise.stringMul (average, '2'), open);
+            }
+            // average
+            if (average === undefined && close !== undefined) {
+                let precision = 18;
+                if (market !== undefined && this.isTickPrecision ()) {
+                    const marketPrecision = this.safeDict (market, 'precision');
+                    const precisionPrice = this.safeString (marketPrecision, 'price');
+                    if (precisionPrice !== undefined) {
+                        precision = this.precisionFromString (precisionPrice);
+                    }
+                }
+                average = Precise.stringDiv (Precise.stringAdd (open, close), '2', precision);
+            }
         }
         // timestamp and symbol operations don't belong in safeTicker
         // they should be done in the derived classes
+        const closeParsed = this.parseNumber (this.omitZero (close));
         return this.extend (ticker, {
-            'bid': this.parseNumber (this.omitZero (this.safeNumber (ticker, 'bid'))),
+            'bid': this.parseNumber (this.omitZero (this.safeString (ticker, 'bid'))),
             'bidVolume': this.safeNumber (ticker, 'bidVolume'),
-            'ask': this.parseNumber (this.omitZero (this.safeNumber (ticker, 'ask'))),
+            'ask': this.parseNumber (this.omitZero (this.safeString (ticker, 'ask'))),
             'askVolume': this.safeNumber (ticker, 'askVolume'),
             'high': this.parseNumber (this.omitZero (this.safeString (ticker, 'high'))),
-            'low': this.parseNumber (this.omitZero (this.safeNumber (ticker, 'low'))),
-            'open': this.parseNumber (this.omitZero (this.parseNumber (open))),
-            'close': this.parseNumber (this.omitZero (this.parseNumber (close))),
-            'last': this.parseNumber (this.omitZero (this.parseNumber (last))),
+            'low': this.parseNumber (this.omitZero (this.safeString (ticker, 'low'))),
+            'open': this.parseNumber (this.omitZero (open)),
+            'close': closeParsed,
+            'last': closeParsed,
             'change': this.parseNumber (change),
             'percentage': this.parseNumber (percentage),
             'average': this.parseNumber (average),
@@ -3329,59 +5629,69 @@ export default class Exchange {
             'baseVolume': this.parseNumber (baseVolume),
             'quoteVolume': this.parseNumber (quoteVolume),
             'previousClose': this.safeNumber (ticker, 'previousClose'),
+            'indexPrice': this.safeNumber (ticker, 'indexPrice'),
+            'markPrice': this.safeNumber (ticker, 'markPrice'),
         });
     }
 
-    async fetchBorrowRate (code: string, amount, params = {}): Promise<{}> {
+    async fetchBorrowRate (code: string, amount: number, params: Dict = {}): Promise<{}> {
         throw new NotSupported (this.id + ' fetchBorrowRate is deprecated, please use fetchCrossBorrowRate or fetchIsolatedBorrowRate instead');
     }
 
-    async repayCrossMargin (code: string, amount, params = {}): Promise<{}> {
+    async repayCrossMargin (code: string, amount: number, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' repayCrossMargin is not support yet');
     }
 
-    async repayIsolatedMargin (symbol: string, code: string, amount, params = {}): Promise<{}> {
+    async repayIsolatedMargin (symbol: string, code: string, amount: number, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' repayIsolatedMargin is not support yet');
     }
 
-    async borrowCrossMargin (code: string, amount: number, params = {}): Promise<{}> {
+    async borrowCrossMargin (code: string, amount: number, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' borrowCrossMargin is not support yet');
     }
 
-    async borrowIsolatedMargin (symbol: string, code: string, amount: number, params = {}): Promise<{}> {
+    async borrowIsolatedMargin (symbol: string, code: string, amount: number, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' borrowIsolatedMargin is not support yet');
     }
 
-    async borrowMargin (code: string, amount, symbol: Str = undefined, params = {}): Promise<{}> {
+    async borrowMargin (code: string, amount: number, symbol: Str = undefined, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' borrowMargin is deprecated, please use borrowCrossMargin or borrowIsolatedMargin instead');
     }
 
-    async repayMargin (code: string, amount, symbol: Str = undefined, params = {}): Promise<{}> {
+    async repayMargin (code: string, amount: number, symbol: Str = undefined, params: Dict = {}): Promise<MarginLoan> {
         throw new NotSupported (this.id + ' repayMargin is deprecated, please use repayCrossMargin or repayIsolatedMargin instead');
     }
 
-    async fetchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         let message = '';
-        if (this.has['fetchTrades']) {
+        if (this.has['fetchTrades'] !== undefined && this.has['fetchTrades'] !== false) {
             message = '. If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see "build-ohlcv-bars" file';
         }
         throw new NotSupported (this.id + ' fetchOHLCV() is not supported yet' + message);
     }
 
-    async fetchOHLCVWs (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async fetchSpotOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+        throw new NotSupported (this.id + ' fetchSpotOHLCV() is not supported yet');
+    }
+
+    async fetchContractOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+        throw new NotSupported (this.id + ' fetchContractOHLCV() is not supported yet');
+    }
+
+    async fetchOHLCVWs (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         let message = '';
-        if (this.has['fetchTradesWs']) {
+        if (this.has['fetchTradesWs'] !== undefined && this.has['fetchTradesWs'] !== false) {
             message = '. If you want to build OHLCV candles from trade executions data, visit https://github.com/ccxt/ccxt/tree/master/examples/ and see "build-ohlcv-bars" file';
         }
         throw new NotSupported (this.id + ' fetchOHLCVWs() is not supported yet. Try using fetchOHLCV instead.' + message);
     }
 
-    async watchOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         throw new NotSupported (this.id + ' watchOHLCV() is not supported yet');
     }
 
-    convertTradingViewToOHLCV (ohlcvs, timestamp = 't', open = 'o', high = 'h', low = 'l', close = 'c', volume = 'v', ms = false) {
-        const result = [];
+    convertTradingViewToOHLCV (ohlcvs: NullableDict, timestamp = 't', open = 'o', high = 'h', low = 'l', close = 'c', volume = 'v', ms = false): OHLCV[] {
+        const result: OHLCV[] = [];
         const timestamps = this.safeList (ohlcvs, timestamp, []);
         const opens = this.safeList (ohlcvs, open, []);
         const highs = this.safeList (ohlcvs, high, []);
@@ -3401,8 +5711,8 @@ export default class Exchange {
         return result;
     }
 
-    convertOHLCVToTradingView (ohlcvs, timestamp = 't', open = 'o', high = 'h', low = 'l', close = 'c', volume = 'v', ms = false) {
-        const result = {};
+    convertOHLCVToTradingView (ohlcvs: number[][], timestamp = 't', open = 'o', high = 'h', low = 'l', close = 'c', volume = 'v', ms = false): Dict {
+        const result: Dict = {};
         result[timestamp] = [];
         result[open] = [];
         result[high] = [];
@@ -3411,51 +5721,65 @@ export default class Exchange {
         result[volume] = [];
         for (let i = 0; i < ohlcvs.length; i++) {
             const ts = ms ? ohlcvs[i][0] : this.parseToInt (ohlcvs[i][0] / 1000);
-            result[timestamp].push (ts);
-            result[open].push (ohlcvs[i][1]);
-            result[high].push (ohlcvs[i][2]);
-            result[low].push (ohlcvs[i][3]);
-            result[close].push (ohlcvs[i][4]);
-            result[volume].push (ohlcvs[i][5]);
+            const resultTimestamp = result[timestamp];
+            resultTimestamp.push (ts);
+            const resultOpen = result[open];
+            resultOpen.push (ohlcvs[i][1]);
+            const resultHigh = result[high];
+            resultHigh.push (ohlcvs[i][2]);
+            const resultLow = result[low];
+            resultLow.push (ohlcvs[i][3]);
+            const resultClose = result[close];
+            resultClose.push (ohlcvs[i][4]);
+            const resultVolume = result[volume];
+            resultVolume.push (ohlcvs[i][5]);
         }
         return result;
     }
 
-    async fetchWebEndpoint (method, endpointMethod, returnAsJson, startRegex = undefined, endRegex = undefined) {
-        let errorMessage = '';
+    async fetchWebEndpoint (method: string, endpointMethod: any, returnAsJson: any, startRegex: Str = undefined, endRegex: Str = undefined) {
         const options = this.safeValue (this.options, method, {});
         const muteOnFailure = this.safeBool (options, 'webApiMuteFailure', true);
         try {
             // if it was not explicitly disabled, then don't fetch
-            if (this.safeBool (options, 'webApiEnable', true) !== true) {
+            if (!this.safeBool (options, 'webApiEnable', true)) {
                 return undefined;
             }
-            const maxRetries = this.safeValue (options, 'webApiRetries', 10);
-            let response = undefined;
-            let retry = 0;
-            while (retry < maxRetries) {
+            const maxRetries = this.safeInteger (options, 'webApiRetries', 10);
+            let response: any = undefined;
+            let shouldBreak = false;
+            for (let retry = 0; retry < maxRetries; retry++) {
                 try {
                     response = await this[endpointMethod] ({});
+                    shouldBreak = true;
                     break;
                 } catch (e) {
-                    retry = retry + 1;
-                    if (retry === maxRetries) {
+                    if (retry + 1 >= maxRetries) {
                         throw e;
                     }
                 }
+                if (shouldBreak) {
+                    break; // this is needed because of GO
+                }
             }
-            let content = response;
+            let content: any = response;
+            if (content === undefined) {
+                throw new NullResponse (this.id + ' fetchWebEndpoint() returned empty content');
+            }
             if (startRegex !== undefined) {
                 const splitted_by_start = content.split (startRegex);
                 content = splitted_by_start[1]; // we need second part after start
+            }
+            if (content === undefined) {
+                throw new NullResponse (this.id + ' fetchWebEndpoint() returned empty content');
             }
             if (endRegex !== undefined) {
                 const splitted_by_end = content.split (endRegex);
                 content = splitted_by_end[0]; // we need first part after start
             }
-            if (returnAsJson && (typeof content === 'string')) {
+            if ((returnAsJson === true) && (typeof content === 'string')) {
                 const jsoned = this.parseJson (content.trim ()); // content should be trimmed before json parsing
-                if (jsoned) {
+                if ((jsoned !== undefined) && (jsoned !== null)) {
                     return jsoned; // if parsing was not successfull, exception should be thrown
                 } else {
                     throw new BadResponse ('could not parse the response into json');
@@ -3464,27 +5788,75 @@ export default class Exchange {
                 return content;
             }
         } catch (e) {
-            errorMessage = this.id + ' ' + method + '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.';
+            if (!muteOnFailure) {
+                throw new BadResponse (this.id + ' ' + method + '() failed to fetch correct data from website. Probably webpage markup has been changed, breaking the page custom parser.');
+            }
         }
-        if (muteOnFailure) {
-            return undefined;
-        } else {
-            throw new BadResponse (errorMessage);
-        }
+        return undefined;
     }
 
-    marketIds (symbols) {
+    marketIds (symbols: string[]): string[];
+    marketIds (symbols?: Strings): Strings;
+    marketIds (symbols: Strings = undefined): Strings {
+        /**
+         * @param {string[]|undefined} symbols list of unified symbols
+         * @returns {string[]|undefined} list of exchange-specific market ids
+         * Overloads: non-null `string[]` input yields `string[]`; optional input yields `Strings`.
+         */
         if (symbols === undefined) {
             return symbols;
         }
-        const result = [];
+        const result: string[] = [];
         for (let i = 0; i < symbols.length; i++) {
-            result.push (this.marketId (symbols[i]));
+            const id = this.marketId (symbols[i]);
+            if (id !== undefined) {
+                result.push (id);
+            }
         }
         return result;
     }
 
-    marketSymbols (symbols, type: string = undefined, allowEmpty = true, sameTypeOnly = false, sameSubTypeOnly = false) {
+    currencyIds (codes: string[]): string[];
+    currencyIds (codes?: Strings): Strings;
+    currencyIds (codes: Strings = undefined): Strings {
+        if (codes === undefined) {
+            return codes;
+        }
+        const result: string[] = [];
+        for (let i = 0; i < codes.length; i++) {
+            const id = this.currencyId (codes[i]);
+            if (id !== undefined) {
+                result.push (id);
+            }
+        }
+        return result;
+    }
+
+    marketsForSymbols (symbols: Strings = undefined): Market[] | undefined {
+        if (symbols === undefined) {
+            return undefined;
+        }
+        const result: Market[] = [];
+        for (let i = 0; i < symbols.length; i++) {
+            result.push (this.market (symbols[i]));
+        }
+        return result;
+    }
+
+    // allowEmpty: false always returns string[] (throws on empty/undefined at runtime)
+    marketSymbols (symbols: Strings, type: Str | undefined, allowEmpty: false, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): string[];
+    marketSymbols (symbols: string[], type?: Str, allowEmpty?: boolean, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): string[];
+    marketSymbols (symbols?: Strings, type?: Str, allowEmpty?: boolean, sameTypeOnly?: boolean, sameSubTypeOnly?: boolean): Strings;
+    marketSymbols (symbols: Strings = undefined, type: Str = undefined, allowEmpty = true, sameTypeOnly = false, sameSubTypeOnly = false): Strings {
+        /**
+         * @param {string[]|undefined} symbols list of unified symbols
+         * @param {string|undefined} type filter by market type
+         * @param {boolean} allowEmpty whether empty/undefined symbols is allowed
+         * @param {boolean} sameTypeOnly require all markets to share type
+         * @param {boolean} sameSubTypeOnly require all markets to share linear/inverse subType
+         * @returns {string[]|undefined} validated unified symbols
+         * Overloads: `allowEmpty: false` or non-null `string[]` input yields `string[]`; permissive form yields `Strings`.
+         */
         if (symbols === undefined) {
             if (!allowEmpty) {
                 throw new ArgumentsRequired (this.id + ' empty list of symbols is not supported');
@@ -3498,9 +5870,9 @@ export default class Exchange {
             }
             return symbols;
         }
-        const result = [];
-        let marketType = undefined;
-        let isLinearSubType = undefined;
+        const result: string[] = [];
+        let marketType: Str = undefined;
+        let isLinearSubType: Bool = undefined;
         for (let i = 0; i < symbols.length; i++) {
             const market = this.market (symbols[i]);
             if (sameTypeOnly && (marketType !== undefined)) {
@@ -3516,9 +5888,9 @@ export default class Exchange {
             if (type !== undefined && market['type'] !== type) {
                 throw new BadRequest (this.id + ' symbols must be of the same type ' + type + '. If the type is incorrect you can change it in options or the params of the request');
             }
-            marketType = market['type'];
-            if (!market['spot']) {
-                isLinearSubType = market['linear'];
+            marketType = this.safeString (market, 'type');
+            if (!this.safeBool (market, 'spot', false)) {
+                isLinearSubType = this.safeBool (market, 'linear');
             }
             const symbol = this.safeString (market, 'symbol', symbols[i]);
             result.push (symbol);
@@ -3526,49 +5898,54 @@ export default class Exchange {
         return result;
     }
 
-    marketCodes (codes) {
+    marketCodes (codes: Strings = undefined): Strings {
         if (codes === undefined) {
             return codes;
         }
-        const result = [];
+        const result: string[] = [];
         for (let i = 0; i < codes.length; i++) {
             result.push (this.commonCurrencyCode (codes[i]));
         }
         return result;
     }
 
-    parseBidsAsks (bidasks, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) {
-        bidasks = this.toArray (bidasks);
-        const result = [];
-        for (let i = 0; i < bidasks.length; i++) {
-            result.push (this.parseBidAsk (bidasks[i], priceKey, amountKey, countOrIdKey));
+    parseOrderBookBidsAsks (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[][] {
+        const bidasksValue: any = this.toArray (bidasks);
+        const result: Num[][] = [];
+        for (let i = 0; i < bidasksValue.length; i++) {
+            result.push (this.parseOrderBookBidAsk (bidasksValue[i], priceKey, amountKey, countOrIdKey));
         }
         return result;
     }
 
-    async fetchL2OrderBook (symbol: string, limit: Int = undefined, params = {}) {
-        const orderbook = await this.fetchOrderBook (symbol, limit, params);
-        return this.extend (orderbook, {
-            'asks': this.sortBy (this.aggregate (orderbook['asks']), 0),
-            'bids': this.sortBy (this.aggregate (orderbook['bids']), 0, true),
-        });
+    parseOrderBookBidsAsksL3 (bidasks: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): any[][] {
+        const bidasksValue: any = this.toArray (bidasks);
+        const result: any[][] = [];
+        for (let i = 0; i < bidasksValue.length; i++) {
+            result.push (this.parseOrderBookBidAskL3 (bidasksValue[i], priceKey, amountKey, countOrIdKey));
+        }
+        return result;
     }
 
-    filterBySymbol (objects, symbol: string = undefined) {
-        if (symbol === undefined) {
+    filterByKey (objects: any, key: IndexType, value: Str = undefined) {
+        if (value === undefined) {
             return objects;
         }
-        const result = [];
+        const result: Dict[] = [];
         for (let i = 0; i < objects.length; i++) {
-            const objectSymbol = this.safeString (objects[i], 'symbol');
-            if (objectSymbol === symbol) {
+            const objectValue = this.safeString (objects[i], key);
+            if (objectValue === value) {
                 result.push (objects[i]);
             }
         }
         return result;
     }
 
-    parseOHLCV (ohlcv, market: Market = undefined) : OHLCV {
+    filterBySymbol (objects: any, symbol: Str = undefined) {
+        return this.filterByKey (objects, 'symbol', symbol);
+    }
+
+    parseOHLCV (ohlcv: any, market: Market = undefined) : OHLCV {
         if (Array.isArray (ohlcv)) {
             return [
                 this.safeInteger (ohlcv, 0), // timestamp
@@ -3582,12 +5959,45 @@ export default class Exchange {
         return ohlcv;
     }
 
-    networkCodeToId (networkCode: string, currencyCode: string = undefined): string {
+    safeNetwork (network: Dict) {
+        const withdrawEnabled = this.safeBool (network, 'withdraw');
+        const depositEnabled = this.safeBool (network, 'deposit');
+        const limits = this.safeDict (network, 'limits');
+        const withdraw = this.safeDict (limits, 'withdraw');
+        const deposit = this.safeDict (limits, 'deposit');
+        let isEnabled: Bool = withdrawEnabled;
+        if (withdrawEnabled === true) {
+            isEnabled = depositEnabled;
+        }
+        return {
+            'info': network['info'],
+            'id': this.safeString (network, 'id'),
+            'name': this.safeString (network, 'name'),
+            'network': this.safeString (network, 'network'),
+            'active': this.safeBool (network, 'active', isEnabled),
+            'deposit': depositEnabled,
+            'withdraw': withdrawEnabled,
+            'fee': this.safeNumber (network, 'fee'),
+            'precision': this.safeNumber (network, 'precision'),
+            'limits': {
+                'withdraw': {
+                    'min': this.safeNumber (withdraw, 'min'),
+                    'max': this.safeNumber (withdraw, 'max'),
+                },
+                'deposit': {
+                    'min': this.safeNumber (deposit, 'min'),
+                    'max': this.safeNumber (deposit, 'max'),
+                },
+            },
+        };
+    }
+
+    networkCodeToId (networkCode: Str, currencyCode: Str = undefined): Str {
         /**
          * @ignore
          * @method
          * @name exchange#networkCodeToId
-         * @description tries to convert the provided networkCode (which is expected to be an unified network code) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
+         * @description tries to convert the provided networkCode (a unified network code or one of its aliases) to a network id. In order to achieve this, derived class needs to have 'options->networks' defined.
          * @param {string} networkCode unified network code
          * @param {string} currencyCode unified currency code, but this argument is not required by default, unless there is an exchange (like huobi) that needs an override of the method to be able to pass currencyCode argument additionally
          * @returns {string|undefined} exchange-specific network id
@@ -3595,40 +6005,38 @@ export default class Exchange {
         if (networkCode === undefined) {
             return undefined;
         }
-        const networkIdsByCodes = this.safeValue (this.options, 'networks', {});
-        let networkId = this.safeString (networkIdsByCodes, networkCode);
-        // for example, if 'ETH' is passed for networkCode, but 'ETH' key not defined in `options->networks` object
-        if (networkId === undefined) {
-            if (currencyCode === undefined) {
-                // if currencyCode was not provided, then we just set passed value to networkId
-                networkId = networkCode;
-            } else {
-                // if currencyCode was provided, then we try to find if that currencyCode has a replacement (i.e. ERC20 for ETH)
-                const defaultNetworkCodeReplacements = this.safeValue (this.options, 'defaultNetworkCodeReplacements', {});
-                if (currencyCode in defaultNetworkCodeReplacements) {
-                    // if there is a replacement for the passed networkCode, then we use it to find network-id in `options->networks` object
-                    const replacementObject = defaultNetworkCodeReplacements[currencyCode]; // i.e. { 'ERC20': 'ETH' }
-                    const keys = Object.keys (replacementObject);
-                    for (let i = 0; i < keys.length; i++) {
-                        const key = keys[i];
-                        const value = replacementObject[key];
-                        // if value matches to provided unified networkCode, then we use it's key to find network-id in `options->networks` object
-                        if (value === networkCode) {
-                            networkId = this.safeString (networkIdsByCodes, key);
-                            break;
-                        }
-                    }
-                }
-                // if it wasn't found, we just set the provided value to network-id
-                if (networkId === undefined) {
-                    networkId = networkCode;
-                }
+        const unifiedCode = this.safeString (this.networkAliases, networkCode, networkCode);
+        const networkIdsByCodes = this.safeDict (this.options, 'networks', {});
+        const networkId = this.safeString (networkIdsByCodes, unifiedCode);
+        if (networkId !== undefined) {
+            return networkId;
+        }
+        // options.networks may still be keyed by an alias of the unified code
+        const aliases = this.networkAliases;
+        const aliasKeys = Object.keys (aliases);
+        for (let i = 0; i < aliasKeys.length; i++) {
+            const alias = aliasKeys[i];
+            if ((aliases[alias] === unifiedCode) && (alias in networkIdsByCodes)) {
+                return networkIdsByCodes[alias];
             }
         }
-        return networkId;
+        // fall back to scanning loaded currencies
+        let currenciesToCheck: (string | Dict | undefined)[] = [];
+        if (currencyCode === undefined) {
+            currenciesToCheck = Object.keys (this.currencies);
+        } else {
+            currenciesToCheck = [ this.safeDict (this.currencies, currencyCode) ];
+        }
+        for (let i = 0; i < currenciesToCheck.length; i++) {
+            const networks = this.safeDict (currenciesToCheck[i], 'networks', {});
+            if (unifiedCode in networks) {
+                return this.safeString (networks[unifiedCode], 'id');
+            }
+        }
+        return networkCode;
     }
 
-    networkIdToCode (networkId: string, currencyCode: string = undefined): string {
+    networkIdToCode (networkId: Str = undefined, currencyCode: Str = undefined): Str {
         /**
          * @ignore
          * @method
@@ -3642,54 +6050,21 @@ export default class Exchange {
             return undefined;
         }
         const networkCodesByIds = this.safeDict (this.options, 'networksById', {});
-        let networkCode = this.safeString (networkCodesByIds, networkId, networkId);
-        // replace mainnet network-codes (i.e. ERC20->ETH)
-        if (currencyCode !== undefined) {
-            const defaultNetworkCodeReplacements = this.safeDict (this.options, 'defaultNetworkCodeReplacements', {});
-            if (currencyCode in defaultNetworkCodeReplacements) {
-                const replacementObject = this.safeDict (defaultNetworkCodeReplacements, currencyCode, {});
-                networkCode = this.safeString (replacementObject, networkCode, networkCode);
-            }
-        }
-        return networkCode;
+        const mappedCode = this.safeString (networkCodesByIds, networkId);
+        const networkCode = (mappedCode === undefined) ? networkId : mappedCode;
+        return this.safeString (this.networkAliases, networkCode, networkCode);
     }
 
-    handleNetworkCodeAndParams (params) {
+    handleNetworkCodeAndParams (params: Dict): [Str, Dict] {
         const networkCodeInParams = this.safeString2 (params, 'networkCode', 'network');
-        if (networkCodeInParams !== undefined) {
-            params = this.omit (params, [ 'networkCode', 'network' ]);
-        }
+        const paramsOmitted = (networkCodeInParams !== undefined) ? this.omit (params, [ 'networkCode', 'network' ]) : params;
         // if it was not defined by user, we should not set it from 'defaultNetworks', because handleNetworkCodeAndParams is for only request-side and thus we do not fill it with anything. We can only use 'defaultNetworks' after parsing response-side
-        return [ networkCodeInParams, params ];
+        return [ networkCodeInParams, paramsOmitted ];
     }
 
-    defaultNetworkCode (currencyCode: string) {
-        let defaultNetworkCode = undefined;
-        const defaultNetworks = this.safeDict (this.options, 'defaultNetworks', {});
-        if (currencyCode in defaultNetworks) {
-            // if currency had set its network in "defaultNetworks", use it
-            defaultNetworkCode = defaultNetworks[currencyCode];
-        } else {
-            // otherwise, try to use the global-scope 'defaultNetwork' value (even if that network is not supported by currency, it doesn't make any problem, this will be just used "at first" if currency supports this network at all)
-            const defaultNetwork = this.safeDict (this.options, 'defaultNetwork');
-            if (defaultNetwork !== undefined) {
-                defaultNetworkCode = defaultNetwork;
-            }
-        }
-        return defaultNetworkCode;
-    }
-
-    selectNetworkCodeFromUnifiedNetworks (currencyCode, networkCode, indexedNetworkEntries) {
-        return this.selectNetworkKeyFromNetworks (currencyCode, networkCode, indexedNetworkEntries, true);
-    }
-
-    selectNetworkIdFromRawNetworks (currencyCode, networkCode, indexedNetworkEntries) {
-        return this.selectNetworkKeyFromNetworks (currencyCode, networkCode, indexedNetworkEntries, false);
-    }
-
-    selectNetworkKeyFromNetworks (currencyCode, networkCode, indexedNetworkEntries, isIndexedByUnifiedNetworkCode = false) {
+    selectNetworkKeyFromNetworks (currencyCode: string, networkCode: Str, indexedNetworkEntries: Dict, isIndexedByUnifiedNetworkCode = false): Str {
         // this method is used against raw & unparse network entries, which are just indexed by network id
-        let chosenNetworkId = undefined;
+        let chosenNetworkId: Str = undefined;
         const availableNetworkIds = Object.keys (indexedNetworkEntries);
         const responseNetworksLength = availableNetworkIds.length;
         if (networkCode !== undefined) {
@@ -3697,11 +6072,14 @@ export default class Exchange {
                 throw new NotSupported (this.id + ' - ' + networkCode + ' network did not return any result for ' + currencyCode);
             } else {
                 // if networkCode was provided by user, we should check it after response, as the referenced exchange doesn't support network-code during request
-                const networkId = isIndexedByUnifiedNetworkCode ? networkCode : this.networkCodeToId (networkCode, currencyCode);
-                if (networkId in indexedNetworkEntries) {
-                    chosenNetworkId = networkId;
+                const networkIdOrCode = isIndexedByUnifiedNetworkCode ? networkCode : this.networkCodeToId (networkCode, currencyCode);
+                if (networkIdOrCode === undefined) {
+                    throw new NotSupported (this.id + ' - ' + networkCode + ' network was not found for ' + currencyCode);
+                }
+                if (networkIdOrCode in indexedNetworkEntries) {
+                    chosenNetworkId = networkIdOrCode;
                 } else {
-                    throw new NotSupported (this.id + ' - ' + networkId + ' network was not found for ' + currencyCode + ', use one of ' + availableNetworkIds.join (', '));
+                    throw new NotSupported (this.id + ' - ' + networkIdOrCode + ' network was not found for ' + currencyCode + ', use one of ' + availableNetworkIds.join (', '));
                 }
             }
         } else {
@@ -3709,22 +6087,28 @@ export default class Exchange {
                 throw new NotSupported (this.id + ' - no networks were returned for ' + currencyCode);
             } else {
                 // if networkCode was not provided by user, then we try to use the default network (if it was defined in "defaultNetworks"), otherwise, we just return the first network entry
-                const defaultNetworkCode = this.defaultNetworkCode (currencyCode);
+                const defaultNetworkCode = this.safeString (this.safeDict (this.options, 'defaultNetworks', {}), currencyCode, this.safeString (this.options, 'defaultNetwork'));
                 const defaultNetworkId = isIndexedByUnifiedNetworkCode ? defaultNetworkCode : this.networkCodeToId (defaultNetworkCode, currencyCode);
-                chosenNetworkId = (defaultNetworkId in indexedNetworkEntries) ? defaultNetworkId : availableNetworkIds[0];
+                if (defaultNetworkId === undefined) {
+                    throw new ExchangeError (this.id + ' selectNetworkKeyFromNetworks() missing defaultNetworkId');
+                }
+                if (defaultNetworkId in indexedNetworkEntries) {
+                    return defaultNetworkId;
+                }
+                throw new NotSupported (this.id + ' - can not determine the default network, please pass param["network"] one from : ' + availableNetworkIds.join (', '));
             }
         }
         return chosenNetworkId;
     }
 
-    safeNumber2 (dictionary: object, key1: IndexType, key2: IndexType, d = undefined) {
+    safeNumber2 (dictionary: object | undefined, key1: NullableIndexType, key2: NullableIndexType, d: Num = undefined): number {
         const value = this.safeString2 (dictionary, key1, key2);
         return this.parseNumber (value, d);
     }
 
-    parseOrderBook (orderbook: object, symbol: string, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
-        const bids = this.parseBidsAsks (this.safeValue (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
-        const asks = this.parseBidsAsks (this.safeValue (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+    parseOrderBook (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBook {
+        const bids = this.parseOrderBookBidsAsks (this.safeValue (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsks (this.safeValue (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
         return {
             'symbol': symbol,
             'bids': this.sortBy (bids, 0, true),
@@ -3735,39 +6119,79 @@ export default class Exchange {
         } as any;
     }
 
-    parseOHLCVs (ohlcvs: object[], market: any = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined): OHLCV[] {
-        const results = [];
+    parseOrderBookL3 (orderbook: object | undefined, symbol: Str, timestamp: Int = undefined, bidsKey = 'bids', asksKey = 'asks', priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): OrderBookL3 {
+        const bids = this.parseOrderBookBidsAsksL3 (this.safeValue (orderbook, bidsKey, []), priceKey, amountKey, countOrIdKey);
+        const asks = this.parseOrderBookBidsAsksL3 (this.safeValue (orderbook, asksKey, []), priceKey, amountKey, countOrIdKey);
+        return {
+            'symbol': symbol,
+            'bids': this.sortBy (bids, 0, true),
+            'asks': this.sortBy (asks, 0),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'nonce': undefined,
+        } as any;
+    }
+
+    parseOHLCVs (ohlcvs: NullableList, market: Market = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, tail: Bool = false): OHLCV[] {
+        if (ohlcvs === undefined) {
+            return [];
+        }
+        const results: OHLCV[] = [];
         for (let i = 0; i < ohlcvs.length; i++) {
             results.push (this.parseOHLCV (ohlcvs[i], market));
         }
         const sorted = this.sortBy (results, 0);
-        return this.filterBySinceLimit (sorted, since, limit, 0) as any;
+        return this.filterBySinceLimit (sorted, since, limit, 0, tail) as any;
     }
 
-    parseLeverageTiers (response: object[], symbols: string[] = undefined, marketIdKey = undefined) {
-        // marketIdKey should only be undefined when response is a dictionary
-        symbols = this.marketSymbols (symbols);
-        const tiers = {};
-        for (let i = 0; i < response.length; i++) {
-            const item = response[i];
-            const id = this.safeString (item, marketIdKey);
-            const market = this.safeMarket (id, undefined, undefined, 'swap');
-            const symbol = market['symbol'];
-            const contract = this.safeBool (market, 'contract', false);
-            if (contract && ((symbols === undefined) || this.inArray (symbol, symbols))) {
-                tiers[symbol] = this.parseMarketLeverageTiers (item, market);
+    parseLeverageTiers (response: any, symbols: Strings = undefined, marketIdKey: Str = undefined): LeverageTiers {
+        // marketIdKey should only be undefined when response is a dictionary.
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const tiers: Dict = {};
+        let symbolsLength = 0;
+        if (symbolsNormalized !== undefined) {
+            symbolsLength = symbolsNormalized.length;
+        }
+        const noSymbols = (symbolsNormalized === undefined) || (symbolsLength === 0);
+        if (Array.isArray (response)) {
+            for (let i = 0; i < response.length; i++) {
+                const item = this.safeValue (response, i);
+                const id = (marketIdKey === undefined) ? undefined : this.safeString (item, marketIdKey);
+                const market = this.safeMarket (id, undefined, undefined, 'swap');
+                const symbol = this.safeString (market, 'symbol', '');
+                const contract = this.safeBool (market, 'contract', false);
+                if ((contract) && (noSymbols || ((symbolsNormalized !== undefined) && this.inArray (symbol, symbolsNormalized)))) {
+                    tiers[symbol] = this.parseMarketLeverageTiers (item, market);
+                }
+            }
+        } else {
+            const keys = Object.keys (response);
+            for (let i = 0; i < keys.length; i++) {
+                const marketId = keys[i];
+                const item = this.safeValue (response, marketId);
+                const market = this.safeMarket (marketId, undefined, undefined, 'swap');
+                const symbol = this.safeString (market, 'symbol', '');
+                const contract = this.safeBool (market, 'contract', false);
+                if ((contract) && (noSymbols || ((symbolsNormalized !== undefined) && this.inArray (symbol, symbolsNormalized)))) {
+                    tiers[symbol] = this.parseMarketLeverageTiers (item, market);
+                }
             }
         }
         return tiers;
     }
 
-    async loadTradingLimits (symbols: string[] = undefined, reload = false, params = {}) {
-        if (this.has['fetchTradingLimits']) {
+    async loadTradingLimits (symbols: Strings = undefined, reload = false, params: Dict = {}): Promise<Dict | undefined> {
+        if (this.has['fetchTradingLimits'] !== undefined && this.has['fetchTradingLimits'] !== false) {
             if (reload || !('limitsLoaded' in this.options)) {
                 const response = await this.fetchTradingLimits (symbols);
-                for (let i = 0; i < symbols.length; i++) {
-                    const symbol = symbols[i];
-                    this.markets[symbol] = this.deepExtend (this.markets[symbol], response[symbol]);
+                const symbolsArray = this.requireValue (symbols, 'loadTradingLimits() requires a symbols argument');
+                const markets = this.markets;
+                if (markets === undefined) {
+                    throw new ExchangeError (this.id + ' markets not loaded');
+                }
+                for (let i = 0; i < symbolsArray.length; i++) {
+                    const symbol = symbolsArray[i];
+                    markets[symbol] = this.deepExtend (markets[symbol], response[symbol]);
                 }
                 this.options['limitsLoaded'] = this.milliseconds ();
             }
@@ -3775,23 +6199,12 @@ export default class Exchange {
         return this.markets;
     }
 
-    safePosition (position): Position {
+    safePosition (position: Dict): Position {
         // simplified version of: /pull/12765/
-        const unrealizedPnlString = this.safeString (position, 'unrealisedPnl');
-        const initialMarginString = this.safeString (position, 'initialMargin');
-        //
-        // PERCENTAGE
-        //
-        const percentage = this.safeValue (position, 'percentage');
-        if ((percentage === undefined) && (unrealizedPnlString !== undefined) && (initialMarginString !== undefined)) {
-            // as it was done in all implementations ( aax, btcex, bybit, deribit, ftx, gate, kucoinfutures, phemex )
-            const percentageString = Precise.stringMul (Precise.stringDiv (unrealizedPnlString, initialMarginString, 4), '100');
-            position['percentage'] = this.parseNumber (percentageString);
-        }
         // if contractSize is undefined get from market
         let contractSize = this.safeNumber (position, 'contractSize');
         const symbol = this.safeString (position, 'symbol');
-        let market = undefined;
+        let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.safeValue (this.markets, symbol);
         }
@@ -3799,47 +6212,390 @@ export default class Exchange {
             contractSize = this.safeNumber (market, 'contractSize');
             position['contractSize'] = contractSize;
         }
+        const isInverse = (market !== undefined) && this.safeBool (market, 'inverse', false);
+        const side = this.safeString (position, 'side');
+        const marginMode = this.safeString (position, 'marginMode');
+        let unrealizedPnlString = this.safeString (position, 'unrealizedPnl');
+        let initialMarginString = this.safeString (position, 'initialMargin');
+        let maintenanceMarginString = this.safeString (position, 'maintenanceMargin');
+        let collateralString = this.safeString (position, 'collateral');
+        let entryPriceString = this.safeString (position, 'entryPrice');
+        let liquidationPriceString = this.safeString (position, 'liquidationPrice');
+        let contractsString = this.safeString (position, 'contracts');
+        let contractSizeString = this.safeString (position, 'contractSize');
+        // margin is the amount held in the position (excludes unrealized pnl), collateral = margin + unrealizedPnl
+        let marginString = this.safeString (position, 'positionMargin');
+        if ((marginString === undefined) && (marginMode === 'isolated') && (collateralString !== undefined)) {
+            let derivedMargin: Str = collateralString;
+            if ((unrealizedPnlString !== undefined) && !Precise.stringEq (collateralString, initialMarginString)) {
+                derivedMargin = Precise.stringSub (collateralString, unrealizedPnlString);
+            }
+            if (Precise.stringGt (derivedMargin, '0')) {
+                marginString = derivedMargin;
+                position['positionMargin'] = this.parseNumber (derivedMargin);
+            }
+        }
+        if (marginString === undefined) {
+            position['positionMargin'] = undefined; // keep the unified key present across all exchanges
+        }
+        if ((collateralString === undefined) && (marginString !== undefined) && (unrealizedPnlString !== undefined)) {
+            collateralString = Precise.stringAdd (marginString, unrealizedPnlString);
+            position['collateral'] = this.parseNumber (collateralString);
+        }
+        if (marginMode === 'isolated') {
+            let entryMarginString = marginString;
+            if ((entryMarginString === undefined) && (collateralString === undefined)) {
+                entryMarginString = initialMarginString;
+            }
+            const hasEntryMargin = (entryMarginString !== undefined) && Precise.stringGt (entryMarginString, '0');
+            const hasEntryPrice = (entryPriceString !== undefined) && Precise.stringGt (entryPriceString, '0');
+            const hasLiqPrice = (liquidationPriceString !== undefined) && Precise.stringGt (liquidationPriceString, '0');
+            const hasContracts = (contractsString !== undefined) && Precise.stringGt (contractsString, '0');
+            const hasContractSize = (contractSizeString !== undefined) && Precise.stringGt (contractSizeString, '0');
+            const hasMm = (maintenanceMarginString !== undefined) && Precise.stringGt (maintenanceMarginString, '0');
+            let priceDiff: Str = undefined;
+            if (hasEntryPrice && hasLiqPrice) {
+                if (isInverse) {
+                    const invEntry = Precise.stringDiv ('1', entryPriceString);
+                    const invLiq = Precise.stringDiv ('1', liquidationPriceString);
+                    if (side === 'long') {
+                        priceDiff = Precise.stringSub (invLiq, invEntry);
+                    } else if (side === 'short') {
+                        priceDiff = Precise.stringSub (invEntry, invLiq);
+                    } else {
+                        priceDiff = Precise.stringAbs (Precise.stringSub (invEntry, invLiq));
+                    }
+                } else {
+                    if (side === 'long') {
+                        priceDiff = Precise.stringSub (entryPriceString, liquidationPriceString);
+                    } else if (side === 'short') {
+                        priceDiff = Precise.stringSub (liquidationPriceString, entryPriceString);
+                    } else {
+                        priceDiff = Precise.stringAbs (Precise.stringSub (entryPriceString, liquidationPriceString));
+                    }
+                }
+            }
+            const hasPriceDiff = (priceDiff !== undefined) && Precise.stringGt (priceDiff, '0');
+            if ((maintenanceMarginString === undefined) && hasEntryMargin && hasPriceDiff && hasContracts && hasContractSize) {
+                const lossFromEntry = Precise.stringMul (priceDiff, Precise.stringMul (contractsString, contractSizeString));
+                const derivedMm = Precise.stringSub (entryMarginString, lossFromEntry);
+                if (Precise.stringGt (derivedMm, '0')) {
+                    maintenanceMarginString = derivedMm;
+                    position['maintenanceMargin'] = this.parseNumber (derivedMm);
+                }
+            } else if ((collateralString === undefined) && (initialMarginString === undefined) && hasMm && hasPriceDiff && hasContracts && hasContractSize) {
+                const lossFromEntry = Precise.stringMul (priceDiff, Precise.stringMul (contractsString, contractSizeString));
+                const derivedEntryMargin = Precise.stringAdd (maintenanceMarginString, lossFromEntry);
+                if (Precise.stringGt (derivedEntryMargin, '0')) {
+                    initialMarginString = derivedEntryMargin;
+                    position['initialMargin'] = this.parseNumber (derivedEntryMargin);
+                    marginString = derivedEntryMargin;
+                    position['positionMargin'] = this.parseNumber (derivedEntryMargin);
+                    let derivedCollateral: Str = derivedEntryMargin;
+                    if (unrealizedPnlString !== undefined) {
+                        derivedCollateral = Precise.stringAdd (derivedEntryMargin, unrealizedPnlString);
+                    }
+                    if (Precise.stringGt (derivedCollateral, '0')) {
+                        collateralString = derivedCollateral;
+                        position['collateral'] = this.parseNumber (derivedCollateral);
+                    }
+                }
+            } else if ((liquidationPriceString === undefined) && hasEntryMargin && hasMm && hasEntryPrice && hasContracts && hasContractSize && ((side === 'long') || (side === 'short'))) {
+                const marginBuffer = Precise.stringSub (entryMarginString, maintenanceMarginString);
+                const totalSize = Precise.stringMul (contractsString, contractSizeString);
+                if (Precise.stringGt (marginBuffer, '0') && Precise.stringGt (totalSize, '0')) {
+                    const bufferPerUnit = Precise.stringDiv (marginBuffer, totalSize);
+                    let derivedLp = Precise.stringAdd (entryPriceString, bufferPerUnit);
+                    if (side === 'long') {
+                        derivedLp = Precise.stringSub (entryPriceString, bufferPerUnit);
+                    }
+                    if (isInverse) {
+                        const invEntry = Precise.stringDiv ('1', entryPriceString);
+                        let invDerivedLp = Precise.stringSub (invEntry, bufferPerUnit);
+                        if (side === 'long') {
+                            invDerivedLp = Precise.stringAdd (invEntry, bufferPerUnit);
+                        }
+                        // 1 / invDerivedLp keeps its sign (undefined at 0), so the > 0 guard below
+                        // rejects exactly the values a separate invDerivedLp > 0 check would
+                        derivedLp = Precise.stringDiv ('1', invDerivedLp);
+                    }
+                    if ((derivedLp !== undefined) && Precise.stringGt (derivedLp, '0')) {
+                        liquidationPriceString = derivedLp;
+                        position['liquidationPrice'] = this.parseNumber (derivedLp);
+                    }
+                }
+            } else if ((entryPriceString === undefined) && hasEntryMargin && hasMm && hasLiqPrice && hasContracts && hasContractSize && ((side === 'long') || (side === 'short'))) {
+                const marginBuffer = Precise.stringSub (entryMarginString, maintenanceMarginString);
+                const totalSize = Precise.stringMul (contractsString, contractSizeString);
+                if (Precise.stringGt (marginBuffer, '0') && Precise.stringGt (totalSize, '0')) {
+                    const bufferPerUnit = Precise.stringDiv (marginBuffer, totalSize);
+                    let derivedEp = Precise.stringSub (liquidationPriceString, bufferPerUnit);
+                    if (side === 'long') {
+                        derivedEp = Precise.stringAdd (liquidationPriceString, bufferPerUnit);
+                    }
+                    if (isInverse) {
+                        const invLp = Precise.stringDiv ('1', liquidationPriceString);
+                        let invEp = Precise.stringAdd (invLp, bufferPerUnit);
+                        if (side === 'long') {
+                            invEp = Precise.stringSub (invLp, bufferPerUnit);
+                        }
+                        // 1 / invEp keeps its sign (undefined at 0), so the > 0 guard below
+                        // rejects exactly the values a separate invEp > 0 check would
+                        derivedEp = Precise.stringDiv ('1', invEp);
+                    }
+                    if ((derivedEp !== undefined) && Precise.stringGt (derivedEp, '0')) {
+                        entryPriceString = derivedEp;
+                        position['entryPrice'] = this.parseNumber (derivedEp);
+                    }
+                }
+            } else if ((contractsString === undefined) && hasEntryMargin && hasMm && hasPriceDiff && hasContractSize) {
+                const marginBuffer = Precise.stringSub (entryMarginString, maintenanceMarginString);
+                const denom = Precise.stringMul (priceDiff, contractSizeString);
+                if (Precise.stringGt (marginBuffer, '0') && Precise.stringGt (denom, '0')) {
+                    const derivedContracts = Precise.stringDiv (marginBuffer, denom);
+                    if (Precise.stringGt (derivedContracts, '0')) {
+                        contractsString = derivedContracts;
+                        position['contracts'] = this.parseNumber (derivedContracts);
+                    }
+                }
+            } else if ((contractSizeString === undefined) && hasEntryMargin && hasMm && hasPriceDiff && hasContracts) {
+                const marginBuffer = Precise.stringSub (entryMarginString, maintenanceMarginString);
+                const denom = Precise.stringMul (priceDiff, contractsString);
+                if (Precise.stringGt (marginBuffer, '0') && Precise.stringGt (denom, '0')) {
+                    const derivedContractSize = Precise.stringDiv (marginBuffer, denom);
+                    if (Precise.stringGt (derivedContractSize, '0')) {
+                        contractSizeString = derivedContractSize;
+                        position['contractSize'] = this.parseNumber (derivedContractSize);
+                    }
+                }
+            }
+        }
+        //
+        // POSITION-LOCAL DERIVATIONS (CROSS & ISOLATED)
+        //
+        const isZeroPosition = (contractsString !== undefined) && Precise.stringEq (contractsString, '0');
+        if (!isZeroPosition) {
+            let notionalString = this.safeString (position, 'notional');
+            let markPriceString = this.safeString (position, 'markPrice');
+            const lastPriceString = this.safeString (position, 'lastPrice');
+            const hasContracts = (contractsString !== undefined) && Precise.stringGt (contractsString, '0');
+            const hasContractSize = (contractSizeString !== undefined) && Precise.stringGt (contractSizeString, '0');
+            const hasMarkPrice = (markPriceString !== undefined) && Precise.stringGt (markPriceString, '0');
+            const hasNotional = (notionalString !== undefined) && Precise.stringGt (notionalString, '0');
+            // 1. notional <-> markPrice / contracts / contractSize
+            if ((notionalString === undefined) && hasMarkPrice && hasContracts && hasContractSize) {
+                const totalSize = Precise.stringMul (contractsString, contractSizeString);
+                let derivedNotional = Precise.stringMul (totalSize, markPriceString);
+                if (isInverse) {
+                    derivedNotional = Precise.stringDiv (totalSize, markPriceString);
+                }
+                if (Precise.stringGt (derivedNotional, '0')) {
+                    notionalString = derivedNotional;
+                    position['notional'] = this.parseNumber (derivedNotional);
+                }
+            } else if ((markPriceString === undefined) && (entryPriceString === undefined) && (lastPriceString === undefined) && hasNotional && hasContracts && hasContractSize) {
+                const totalSize = Precise.stringMul (contractsString, contractSizeString);
+                let derivedMark = Precise.stringDiv (notionalString, totalSize);
+                if (isInverse) {
+                    derivedMark = Precise.stringDiv (totalSize, notionalString);
+                }
+                if (Precise.stringGt (derivedMark, '0')) {
+                    markPriceString = derivedMark;
+                    position['markPrice'] = this.parseNumber (derivedMark);
+                }
+            } else if ((contractsString === undefined) && hasNotional && hasMarkPrice && hasContractSize) {
+                let notionalContracts = Precise.stringDiv (notionalString, Precise.stringMul (markPriceString, contractSizeString));
+                if (isInverse) {
+                    notionalContracts = Precise.stringDiv (Precise.stringMul (notionalString, markPriceString), contractSizeString);
+                }
+                if (Precise.stringGt (notionalContracts, '0')) {
+                    contractsString = notionalContracts;
+                    position['contracts'] = this.parseNumber (notionalContracts);
+                }
+            } else if ((contractSizeString === undefined) && hasNotional && hasMarkPrice && hasContracts) {
+                let notionalContractSize = Precise.stringDiv (notionalString, Precise.stringMul (markPriceString, contractsString));
+                if (isInverse) {
+                    notionalContractSize = Precise.stringDiv (Precise.stringMul (notionalString, markPriceString), contractsString);
+                }
+                if (Precise.stringGt (notionalContractSize, '0')) {
+                    contractSizeString = notionalContractSize;
+                    position['contractSize'] = this.parseNumber (notionalContractSize);
+                }
+            }
+            // 2. unrealizedPnl from entryPrice, markPrice, contracts, contractSize, side
+            if ((unrealizedPnlString === undefined) && (entryPriceString !== undefined) && (markPriceString !== undefined) && (contractsString !== undefined) && (contractSizeString !== undefined)) {
+                if (Precise.stringGt (entryPriceString, '0') && Precise.stringGt (markPriceString, '0') && Precise.stringGt (contractsString, '0') && Precise.stringGt (contractSizeString, '0')) {
+                    const totalSize = Precise.stringMul (contractsString, contractSizeString);
+                    let pnlDiff: Str = undefined;
+                    if (isInverse) {
+                        const invEntry = Precise.stringDiv ('1', entryPriceString);
+                        const invMark = Precise.stringDiv ('1', markPriceString);
+                        if (side === 'long') {
+                            pnlDiff = Precise.stringSub (invEntry, invMark);
+                        } else if (side === 'short') {
+                            pnlDiff = Precise.stringSub (invMark, invEntry);
+                        }
+                    } else {
+                        if (side === 'long') {
+                            pnlDiff = Precise.stringSub (markPriceString, entryPriceString);
+                        } else if (side === 'short') {
+                            pnlDiff = Precise.stringSub (entryPriceString, markPriceString);
+                        }
+                    }
+                    if (pnlDiff !== undefined) {
+                        const candidateUpnl = Precise.stringMul (pnlDiff, totalSize);
+                        if (Precise.stringEq (candidateUpnl, '0') || Precise.stringGe (Precise.stringAbs (candidateUpnl), '0.000001')) {
+                            unrealizedPnlString = candidateUpnl;
+                            position['unrealizedPnl'] = this.parseNumber (unrealizedPnlString);
+                        }
+                    }
+                }
+            }
+            // 3. initialMargin <-> initialMarginPercentage <-> leverage / notional
+            const hasValidNotional = (notionalString !== undefined) && Precise.stringGt (notionalString, '0');
+            const hasNegativeCollateral = (collateralString !== undefined) && Precise.stringLt (collateralString, '0');
+            let initialMarginPercentageString = this.safeString (position, 'initialMarginPercentage');
+            const leverageString = this.safeString (position, 'leverage');
+            const hasLeverage = (leverageString !== undefined) && Precise.stringGt (leverageString, '0');
+            const hasInitialMargin = (initialMarginString !== undefined) && Precise.stringGt (initialMarginString, '0');
+            const hadInitialMargin = (initialMarginString !== undefined);
+            if ((initialMarginPercentageString === undefined) && !hasNegativeCollateral && (hasInitialMargin || !hadInitialMargin)) {
+                if (hasInitialMargin && hasValidNotional) {
+                    initialMarginPercentageString = Precise.stringDiv (initialMarginString, notionalString);
+                } else if (hasLeverage) {
+                    initialMarginPercentageString = Precise.stringDiv ('1', leverageString);
+                }
+                if ((initialMarginPercentageString !== undefined) && Precise.stringGt (initialMarginPercentageString, '0')) {
+                    position['initialMarginPercentage'] = this.parseNumber (initialMarginPercentageString);
+                }
+            }
+            const hasImp = (initialMarginPercentageString !== undefined) && Precise.stringGt (initialMarginPercentageString, '0');
+            if ((initialMarginString === undefined) && !hasNegativeCollateral && hasValidNotional) {
+                if (hasLeverage) {
+                    initialMarginString = Precise.stringDiv (notionalString, leverageString);
+                } else if (hasImp) {
+                    initialMarginString = Precise.stringMul (notionalString, initialMarginPercentageString);
+                }
+                if ((initialMarginString !== undefined) && Precise.stringGt (initialMarginString, '0')) {
+                    position['initialMargin'] = this.parseNumber (initialMarginString);
+                }
+            }
+            if ((leverageString === undefined) && !hadInitialMargin && hasImp) {
+                const derivedLeverage = Precise.stringDiv ('1', initialMarginPercentageString);
+                if (Precise.stringGt (derivedLeverage, '0') && Precise.stringLe (derivedLeverage, '200')) {
+                    position['leverage'] = this.parseNumber (derivedLeverage);
+                }
+            }
+            // 4. maintenanceMargin <-> maintenanceMarginPercentage / notional
+            let maintenanceMarginPercentageString = this.safeString (position, 'maintenanceMarginPercentage');
+            const hasValidMm = (maintenanceMarginString !== undefined) && Precise.stringGt (maintenanceMarginString, '0');
+            const hasValidMmp = (maintenanceMarginPercentageString !== undefined) && Precise.stringGt (maintenanceMarginPercentageString, '0');
+            if ((maintenanceMarginString === undefined) && hasValidNotional && hasValidMmp) {
+                const derivedMm = Precise.stringMul (notionalString, maintenanceMarginPercentageString);
+                if (Precise.stringGt (derivedMm, '0')) {
+                    maintenanceMarginString = derivedMm;
+                    position['maintenanceMargin'] = this.parseNumber (derivedMm);
+                }
+            } else if ((maintenanceMarginPercentageString === undefined) && hasValidNotional && hasValidMm) {
+                const derivedMmp = Precise.stringDiv (maintenanceMarginString, notionalString);
+                if (Precise.stringGt (derivedMmp, '0')) {
+                    maintenanceMarginPercentageString = derivedMmp;
+                    position['maintenanceMarginPercentage'] = this.parseNumber (derivedMmp);
+                }
+            }
+            // 5. marginRatio = maintenanceMargin / collateral
+            const marginRatio = this.safeValue (position, 'marginRatio');
+            if ((marginRatio === undefined) && (maintenanceMarginString !== undefined) && (collateralString !== undefined)) {
+                if (Precise.stringGt (maintenanceMarginString, '0') && Precise.stringGt (collateralString, '0')) {
+                    const derivedMarginRatio = Precise.stringDiv (maintenanceMarginString, collateralString, 4);
+                    if ((derivedMarginRatio !== undefined) && Precise.stringGt (derivedMarginRatio, '0')) {
+                        position['marginRatio'] = this.parseNumber (derivedMarginRatio);
+                    }
+                }
+            }
+        }
+        //
+        // PERCENTAGE
+        //
+        const percentage = this.safeValue (position, 'percentage');
+        if ((percentage === undefined) && (unrealizedPnlString !== undefined) && (initialMarginString !== undefined)) {
+            // as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
+            const percentageString = Precise.stringMul (Precise.stringDiv (unrealizedPnlString, initialMarginString, 4), '100');
+            position['percentage'] = this.parseNumber (percentageString);
+        }
         return position as Position;
     }
 
-    parsePositions (positions: any[], symbols: string[] = undefined, params = {}): Position[] {
-        symbols = this.marketSymbols (symbols);
-        positions = this.toArray (positions);
-        const result = [];
-        for (let i = 0; i < positions.length; i++) {
-            const position = this.extend (this.parsePosition (positions[i], undefined), params);
+    parsePositions (positions: List, symbols: Strings = undefined, params: Dict = {}): Position[] {
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const positionsArray = this.toArray (positions);
+        const result: Position[] = [];
+        for (let i = 0; i < positionsArray.length; i++) {
+            const position = this.extend (this.parsePosition (positionsArray[i]), params);
             result.push (position);
         }
-        return this.filterByArrayPositions (result, 'symbol', symbols, false);
+        return this.filterByArrayPositions (result, 'symbol', symbolsNormalized);
     }
 
-    parseAccounts (accounts: any[], params = {}) {
-        accounts = this.toArray (accounts);
-        const result = [];
-        for (let i = 0; i < accounts.length; i++) {
-            const account = this.extend (this.parseAccount (accounts[i]), params);
+    parseADLRank (info: Dict, market: Market = undefined): ADL {
+        if (info === undefined) {
+            throw new NotSupported (this.id + ' parseADLRank() is not supported yet');
+        }
+        throw new NotSupported (this.id + ' parseADLRank() is not supported yet');
+    }
+
+    parseADLRanks (ranks: List, symbols: Strings = undefined, params: Dict = {}): ADL[] {
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const ranksArray = this.toArray (ranks);
+        const result: ADL[] = [];
+        for (let i = 0; i < ranksArray.length; i++) {
+            const rank = this.extend (this.parseADLRank (ranksArray[i]), params);
+            result.push (rank);
+        }
+        return this.filterByArrayPositions (result, 'symbol', symbolsNormalized);
+    }
+
+    parseAccounts (accounts: NullableList, params: Dict = {}): Account[] {
+        const accountsArray = this.toArray (accounts);
+        const result: Account[] = [];
+        for (let i = 0; i < accountsArray.length; i++) {
+            const account = this.extend (this.parseAccount (accountsArray[i]), params);
             result.push (account);
         }
         return result;
     }
 
-    parseTrades (trades: any[], market: Market = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Trade[] {
-        trades = this.toArray (trades);
-        let result = [];
-        for (let i = 0; i < trades.length; i++) {
-            const trade = this.extend (this.parseTrade (trades[i], market), params);
+    parseTradesHelper (isWs: boolean, trades: List, market: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Trade[] {
+        const tradesArray = this.toArray (trades);
+        let result: Trade[] = [];
+        for (let i = 0; i < tradesArray.length; i++) {
+            let parsed: NullableDict = undefined;
+            if (isWs) {
+                parsed = this.parseWsTrade (tradesArray[i], market);
+            } else {
+                parsed = this.parseTrade (tradesArray[i], market);
+            }
+            const trade = this.extend (parsed, params);
             result.push (trade);
         }
         result = this.sortBy2 (result, 'timestamp', 'id');
-        const symbol = (market !== undefined) ? market['symbol'] : undefined;
+        const symbol = this.safeString (market, 'symbol');
         return this.filterBySymbolSinceLimit (result, symbol, since, limit) as Trade[];
     }
 
-    parseTransactions (transactions: any[], currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Transaction[] {
-        transactions = this.toArray (transactions);
-        let result = [];
-        for (let i = 0; i < transactions.length; i++) {
-            const transaction = this.extend (this.parseTransaction (transactions[i], currency), params);
+    parseTrades (trades: List, market: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Trade[] {
+        return this.parseTradesHelper (false, trades, market, since, limit, params);
+    }
+
+    parseWsTrades (trades: List, market: Market = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Trade[] {
+        return this.parseTradesHelper (true, trades, market, since, limit, params);
+    }
+
+    parseTransactions (transactions: List, currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Transaction[] {
+        const transactionsArray = this.toArray (transactions);
+        let result: Transaction[] = [];
+        for (let i = 0; i < transactionsArray.length; i++) {
+            const transaction = this.extend (this.parseTransaction (transactionsArray[i], currency), params);
             result.push (transaction);
         }
         result = this.sortBy (result, 'timestamp');
@@ -3847,11 +6603,11 @@ export default class Exchange {
         return this.filterByCurrencySinceLimit (result, code, since, limit);
     }
 
-    parseTransfers (transfers: any[], currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params = {}) {
-        transfers = this.toArray (transfers);
-        let result = [];
-        for (let i = 0; i < transfers.length; i++) {
-            const transfer = this.extend (this.parseTransfer (transfers[i], currency), params);
+    parseTransfers (transfers: List, currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): TransferEntry[] {
+        const transfersArray = this.toArray (transfers);
+        let result: TransferEntry[] = [];
+        for (let i = 0; i < transfersArray.length; i++) {
+            const transfer = this.extend (this.parseTransfer (transfersArray[i], currency), params);
             result.push (transfer);
         }
         result = this.sortBy (result, 'timestamp');
@@ -3859,8 +6615,8 @@ export default class Exchange {
         return this.filterByCurrencySinceLimit (result, code, since, limit);
     }
 
-    parseLedger (data, currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params = {}) {
-        let result = [];
+    parseLedger (data: any, currency: Currency = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): LedgerEntry[] {
+        let result: LedgerEntry[] = [];
         const arrayData = this.toArray (data);
         for (let i = 0; i < arrayData.length; i++) {
             const itemOrItems = this.parseLedgerEntry (arrayData[i], currency);
@@ -3877,15 +6633,51 @@ export default class Exchange {
         return this.filterByCurrencySinceLimit (result, code, since, limit);
     }
 
-    nonce () {
+    nonce (): int {
         return this.seconds ();
     }
 
-    setHeaders (headers) {
+    /**
+     * @method
+     * @ignore
+     * @name Exchange#incrementingNonce
+     * @description returns a strictly-increasing nonce for venues that reject duplicate nonces per signer;
+     * the unit is whatever nonce () returns — the base default is seconds, so a venue that does not override
+     * nonce () gets a second-resolution counter that drifts ahead of wall clock under load, while venues
+     * needing milliseconds override nonce () as hyperliquid does. The counter is per exchange instance,
+     * so it narrows the duplicate-nonce race but does not remove it across instances or processes.
+     * @returns {int} a strictly-increasing nonce in the unit returned by nonce ()
+     */
+    incrementingNonce (): int {
+        const currentNonce = this.nonce ();
+        this.lockLastNonce ();
+        const lastNonce = this.safeInteger (this.options, 'lastNonce', 0);
+        const result = (currentNonce > lastNonce) ? currentNonce : lastNonce + 1;
+        this.options['lastNonce'] = result;
+        this.unlockLastNonce ();
+        return result;
+    }
+
+    setHeaders (headers: any) {
         return headers;
     }
 
-    marketId (symbol: string): string {
+    currencyId (code: Str): Str {
+        if (code === undefined) {
+            return code;
+        }
+        const currencyById = this.safeDict (this.currencies, code);
+        if (currencyById !== undefined) {
+            return currencyById['id'];
+        }
+        const currency = this.safeCurrency (code);
+        if (currency !== undefined) {
+            return currency['id'];
+        }
+        return code;
+    }
+
+    marketId (symbol: Str): Str {
         const market = this.market (symbol);
         if (market !== undefined) {
             return market['id'];
@@ -3893,36 +6685,93 @@ export default class Exchange {
         return symbol;
     }
 
-    symbol (symbol: string): string {
+    symbol (symbol: Str): string {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' symbol() requires a symbol argument');
+        }
         const market = this.market (symbol);
         return this.safeString (market, 'symbol', symbol);
     }
 
-    handleParamString (params: object, paramName: string, defaultValue = undefined): [string, object] {
+    /* eslint-disable no-unused-vars */
+    handleParamString (params: object, paramName: string, defaultValue: string): [string, Dict];
+    handleParamString (params: object, paramName: string, defaultValue?: string): [Str, Dict];
+    /* eslint-enable no-unused-vars */
+    handleParamString (params: object, paramName: string, defaultValue: Str = undefined): [Str, Dict] {
         const value = this.safeString (params, paramName, defaultValue);
+        let paramsOmitted = params;
         if (value !== undefined) {
-            params = this.omit (params, paramName);
+            paramsOmitted = this.omit (params, paramName);
         }
-        return [ value, params ];
+        return [ value, paramsOmitted ];
     }
 
-    resolvePath (path, params) {
+    /* eslint-disable no-unused-vars */
+    handleParamString2 (params: object, paramName1: string, paramName2: string, defaultValue: string): [string, Dict];
+    handleParamString2 (params: object, paramName1: string, paramName2: string, defaultValue?: string): [Str, Dict];
+    /* eslint-enable no-unused-vars */
+    handleParamString2 (params: object, paramName1: string, paramName2: string, defaultValue: Str = undefined): [Str, Dict] {
+        const value = this.safeString2 (params, paramName1, paramName2, defaultValue);
+        let paramsOmitted = params;
+        if (value !== undefined) {
+            paramsOmitted = this.omit (params, [ paramName1, paramName2 ]);
+        }
+        return [ value, paramsOmitted ];
+    }
+
+    handleParamInteger (params: object, paramName: string, defaultValue: Int = undefined): [Int, Dict] {
+        const value = this.safeInteger (params, paramName, defaultValue);
+        let paramsOmitted = params;
+        if (value !== undefined) {
+            paramsOmitted = this.omit (params, paramName);
+        }
+        return [ value, paramsOmitted ];
+    }
+
+    handleParamInteger2 (params: object, paramName1: string, paramName2: string, defaultValue: Int = undefined): [Int, Dict] {
+        const value = this.safeInteger2 (params, paramName1, paramName2, defaultValue);
+        let paramsOmitted = params;
+        if (value !== undefined) {
+            paramsOmitted = this.omit (params, [ paramName1, paramName2 ]);
+        }
+        return [ value, paramsOmitted ];
+    }
+
+    handleParamBool (params: object, paramName: string, defaultValue: Bool = undefined): [Bool, object] {
+        const value = this.safeBool (params, paramName, defaultValue);
+        let paramsOmitted = params;
+        if (value !== undefined) {
+            paramsOmitted = this.omit (params, paramName);
+        }
+        return [ value, paramsOmitted ];
+    }
+
+    handleParamBool2 (params: object, paramName1: string, paramName2: string, defaultValue: Bool = undefined): [Bool, object] {
+        const value = this.safeBool2 (params, paramName1, paramName2, defaultValue);
+        let paramsOmitted = params;
+        if (value !== undefined) {
+            paramsOmitted = this.omit (params, [ paramName1, paramName2 ]);
+        }
+        return [ value, paramsOmitted ];
+    }
+
+    resolvePath (path: any, params: any): any[] {
         return [
             this.implodeParams (path, params),
             this.omit (params, this.extractParams (path)),
         ];
     }
 
-    getListFromObjectValues (objects, key: IndexType) {
+    getListFromObjectValues (objects: any, key: IndexType): string[] {
         const newArray = this.toArray (objects);
-        const results = [];
+        const results: string[] = [];
         for (let i = 0; i < newArray.length; i++) {
             results.push (newArray[i][key]);
         }
         return results;
     }
 
-    getSymbolsForMarketType (marketType: string = undefined, subType: string = undefined, symbolWithActiveStatus: boolean = true, symbolWithUnknownStatus: boolean = true) {
+    getSymbolsForMarketType (marketType: Str = undefined, subType: Str = undefined, symbolWithActiveStatus: boolean = true, symbolWithUnknownStatus: boolean = true): string[] {
         let filteredMarkets = this.markets;
         if (marketType !== undefined) {
             filteredMarkets = this.filterBy (filteredMarkets, 'type', marketType);
@@ -3931,7 +6780,7 @@ export default class Exchange {
             this.checkRequiredArgument ('getSymbolsForMarketType', subType, 'subType', [ 'linear', 'inverse', 'quanto' ]);
             filteredMarkets = this.filterBy (filteredMarkets, 'subType', subType);
         }
-        const activeStatuses = [];
+        const activeStatuses: Bool[] = [];
         if (symbolWithActiveStatus) {
             activeStatuses.push (true);
         }
@@ -3942,49 +6791,124 @@ export default class Exchange {
         return this.getListFromObjectValues (filteredMarkets, 'symbol');
     }
 
-    filterByArray (objects, key: IndexType, values = undefined, indexed = true) {
-        objects = this.toArray (objects);
+    filterByArray (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true) {
+        const objectsValue: any = this.toArray (objects);
         // return all of them if no values were passed
-        if (values === undefined || !values) {
-            return indexed ? this.indexBy (objects, key) : objects;
-        }
-        const results = [];
-        for (let i = 0; i < objects.length; i++) {
-            if (this.inArray (objects[i][key], values)) {
-                results.push (objects[i]);
+        if ((values === undefined) || (values === null) || (values === false) || (values === 0) || (values === '')) {
+            // return indexed ? this.indexBy (objects, key) : objects;
+            if (indexed) {
+                return this.indexBy (objectsValue, key);
+            } else {
+                return objectsValue;
             }
         }
-        return indexed ? this.indexBy (results, key) : results;
+        const results: Dict[] = [];
+        for (let i = 0; i < objectsValue.length; i++) {
+            if (this.inArray (objectsValue[i][key], values)) {
+                results.push (objectsValue[i]);
+            }
+        }
+        // return indexed ? this.indexBy (results, key) : results;
+        if (indexed) {
+            return this.indexBy (results, key);
+        }
+        return results;
     }
 
-    async fetch2 (path, api: any = 'public', method = 'GET', params = {}, headers: any = undefined, body: any = undefined, config = {}) {
+    filterOutByArray (objects: any, key: IndexType, values: any = undefined, indexed = true) {
+        const objectsValue: any = this.toArray (objects);
+        // return all of them if no values were passed
+        if ((values === undefined) || (values === null) || (values === false) || (values === 0) || (values === '')) {
+            // return indexed ? this.indexBy (objects, key) : objects;
+            if (indexed) {
+                return this.indexBy (objectsValue, key);
+            } else {
+                return objectsValue;
+            }
+        }
+        const results: Dict[] = [];
+        for (let i = 0; i < objectsValue.length; i++) {
+            if (!this.inArray (objectsValue[i][key], values)) {
+                results.push (objectsValue[i]);
+            }
+        }
+        // return indexed ? this.indexBy (results, key) : results;
+        if (indexed) {
+            return this.indexBy (results, key);
+        }
+        return results;
+    }
+
+    async fetch2 (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
         if (this.enableRateLimit) {
             const cost = this.calculateRateLimiterCost (api, method, path, params, config);
             await this.throttle (cost);
         }
-        this.lastRestRequestTimestamp = this.milliseconds ();
-        const request = this.sign (path, api, method, params, headers, body);
-        this.last_request_headers = request['headers'];
-        this.last_request_body = request['body'];
-        this.last_request_url = request['url'];
-        return await this.fetch (request['url'], request['method'], request['headers'], request['body']);
+        const retries = 0;
+        // implicit endpoints may pass a list body as params: keep it an untyped box
+        const requestParams: object = params;
+        const [ retriesMaxRetriesOnFailure, paramsMaxRetriesOnFailure ] = this.handleOptionIntegerAndParams (requestParams, path, 'maxRetriesOnFailure', retries);
+        const retryDelay = 0;
+        const [ retryDelayMaxRetriesOnFailureDelay, paramsMaxRetriesOnFailureDelay ] = this.handleOptionIntegerAndParams (paramsMaxRetriesOnFailure, path, 'maxRetriesOnFailureDelay', retryDelay);
+        const fetchDataCacheEnabled = this.fetchHistoryCacheSize > 0;
+        for (let i = 0; i < retriesMaxRetriesOnFailure + 1; i++) {
+            let fetchData: NullableDict = undefined;
+            if (fetchDataCacheEnabled) {
+                fetchData = { 'request': undefined, 'response': { 'body': undefined }, 'error': undefined };
+            }
+            try {
+                this.setLastRestRequestTimestamp ();
+                const request = this.sign (path, api, method, paramsMaxRetriesOnFailureDelay);
+                if (fetchData !== undefined) {
+                    fetchData['request'] = request;
+                }
+                this.setLastRequest (request);
+                const response = await this.fetch (request['url'], request['method'], request['headers'], request['body']);
+                if (fetchData !== undefined) {
+                    fetchData['response']['body'] = response;
+                    this.addFetchCache (fetchData);
+                }
+                return response;
+            } catch (e) {
+                if (fetchData !== undefined) {
+                    fetchData['error'] = e;
+                    this.addFetchCache (fetchData);
+                }
+                if (e instanceof OperationFailed) {
+                    if (i < retriesMaxRetriesOnFailure) {
+                        if (this.verbose) {
+                            const index = i + 1;
+                            this.log ('Request failed with the error: ' + e.toString () + ', retrying ' + index.toString () + ' of ' + retriesMaxRetriesOnFailure.toString () + '...');
+                        }
+                        if ((retryDelayMaxRetriesOnFailureDelay !== undefined) && (retryDelayMaxRetriesOnFailureDelay !== 0)) {
+                            await this.sleep (retryDelayMaxRetriesOnFailureDelay);
+                        }
+                    } else {
+                        throw e;
+                    }
+                } else {
+                    throw e;
+                }
+            }
+        }
+        return undefined; // this line is never reached, but exists for c# value return requirement
     }
 
-    async request (path, api: any = 'public', method = 'GET', params = {}, headers: any = undefined, body: any = undefined, config = {}) {
-        return await this.fetch2 (path, api, method, params, headers, body, config);
+    async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}): Promise<any> {
+        return await this.fetch2 (path, api, method, params, config);
     }
 
-    async loadAccounts (reload = false, params = {}) {
+    async loadAccounts (reload = false, params: Dict = {}): Promise<Account[]> {
         if (reload) {
             this.accounts = await this.fetchAccounts (params);
         } else {
-            if (this.accounts) {
+            if (this.accounts !== undefined) {
                 return this.accounts;
             } else {
                 this.accounts = await this.fetchAccounts (params);
             }
         }
-        this.accountsById = this.indexBy (this.accounts, 'id') as any;
+        this.accountsById = this.indexBy (this.accounts, 'id');
         return this.accounts;
     }
 
@@ -3992,7 +6916,7 @@ export default class Exchange {
         // given a sorted arrays of trades (recent last) and a timeframe builds an array of OHLCV candles
         // note, default limit value (2147483647) is max int32 value
         const ms = this.parseTimeframe (timeframe) * 1000;
-        const ohlcvs = [];
+        const ohlcvs: OHLCVC[] = [];
         const i_timestamp = 0;
         // const open = 1;
         const i_high = 2;
@@ -4002,11 +6926,20 @@ export default class Exchange {
         const i_count = 6;
         const tradesLength = trades.length;
         const oldest = Math.min (tradesLength, limit);
+        const options = this.safeDict (this.options, 'buildOHLCVC', {});
+        const skipZeroPrices = this.safeBool (options, 'skipZeroPrices', true);
         for (let i = 0; i < oldest; i++) {
-            const trade = trades[i];
-            const ts = trade['timestamp'];
+            const trade = this.safeDict (trades, i, {});
+            const ts = this.safeInteger (trade, 'timestamp');
+            const price = trade['price'];
+            if ((ts === undefined) || (price === undefined)) {
+                continue;
+            }
             if (ts < since) {
                 continue;
+            }
+            if (ts === undefined) {
+                throw new ExchangeError (this.id + ' buildOHLCVC() missing ts');
             }
             const openingTime = Math.floor (ts / ms) * ms; // shift to the edge of m/h/d (but not M)
             if (openingTime < since) { // we don't need bars, that have opening time earlier than requested
@@ -4014,117 +6947,79 @@ export default class Exchange {
             }
             const ohlcv_length = ohlcvs.length;
             const candle = ohlcv_length - 1;
-            if ((candle === -1) || (openingTime >= this.sum (ohlcvs[candle][i_timestamp], ms))) {
+            if (price === undefined) {
+                throw new ArgumentsRequired (this.id + ' buildOHLCVC() requires a price argument');
+            }
+            if ((skipZeroPrices) && !(price > 0) && !(price < 0)) {
+                continue;
+            }
+            let isNewCandle = candle === -1;
+            if (!isNewCandle) {
+                const candleTimestamp = ohlcvs[candle][i_timestamp];
+                if (candleTimestamp === undefined) {
+                    throw new ExchangeError (this.id + ' buildOHLCVC() missing candle timestamp');
+                }
+                isNewCandle = openingTime >= this.sum (candleTimestamp, ms);
+            }
+            if (isNewCandle) {
                 // moved to a new timeframe -> create a new candle from opening trade
                 ohlcvs.push ([
                     openingTime, // timestamp
-                    trade['price'], // O
-                    trade['price'], // H
-                    trade['price'], // L
-                    trade['price'], // C
+                    price, // O
+                    price, // H
+                    price, // L
+                    price, // C
                     trade['amount'], // V
                     1, // count
                 ]);
             } else {
                 // still processing the same timeframe -> update opening trade
-                ohlcvs[candle][i_high] = Math.max (ohlcvs[candle][i_high], trade['price']);
-                ohlcvs[candle][i_low] = Math.min (ohlcvs[candle][i_low], trade['price']);
-                ohlcvs[candle][i_close] = trade['price'];
-                ohlcvs[candle][i_volume] = this.sum (ohlcvs[candle][i_volume], trade['amount']);
-                ohlcvs[candle][i_count] = this.sum (ohlcvs[candle][i_count], 1);
+                const prevCandle = this.safeList (ohlcvs, candle);
+                const prevHigh = this.safeValue (prevCandle, i_high);
+                const prevLow = this.safeValue (prevCandle, i_low);
+                ohlcvs[candle][i_high] = Math.max ((prevHigh === undefined) ? price : prevHigh, price);
+                ohlcvs[candle][i_low] = Math.min ((prevLow === undefined) ? price : prevLow, price);
+                ohlcvs[candle][i_close] = price;
+                ohlcvs[candle][i_volume] = this.sum (this.safeValue (prevCandle, i_volume), trade['amount']);
+                ohlcvs[candle][i_count] = this.sum (this.safeValue (prevCandle, i_count), 1);
             }
         }
         return ohlcvs;
     }
 
-    parseTradingViewOHLCV (ohlcvs, market = undefined, timeframe = '1m', since: Int = undefined, limit: Int = undefined) {
+    parseTradingViewOHLCV (ohlcvs: any, market: Market = undefined, timeframe = '1m', since: Int = undefined, limit: Int = undefined): OHLCV[] {
         const result = this.convertTradingViewToOHLCV (ohlcvs);
         return this.parseOHLCVs (result, market, timeframe, since, limit);
     }
 
-    async editLimitBuyOrder (id: string, symbol: string, amount: number, price: number = undefined, params = {}) {
-        return await this.editLimitOrder (id, symbol, 'buy', amount, price, params);
-    }
-
-    async editLimitSellOrder (id: string, symbol: string, amount: number, price: number = undefined, params = {}) {
-        return await this.editLimitOrder (id, symbol, 'sell', amount, price, params);
-    }
-
-    async editLimitOrder (id: string, symbol: string, side: OrderSide, amount: number, price: number = undefined, params = {}) {
-        return await this.editOrder (id, symbol, 'limit', side, amount, price, params);
-    }
-
-    async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: number = undefined, price: number = undefined, params = {}): Promise<Order> {
-        await this.cancelOrder (id, symbol);
-        return await this.createOrder (symbol, type, side, amount, price, params);
-    }
-
-    async editOrderWs (id: string, symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, params = {}): Promise<Order> {
-        await this.cancelOrderWs (id, symbol);
-        return await this.createOrderWs (symbol, type, side, amount, price, params);
-    }
-
-    async fetchPermissions (params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' fetchPermissions() is not supported yet');
-    }
-
-    async fetchPosition (symbol: string, params = {}): Promise<Position> {
-        throw new NotSupported (this.id + ' fetchPosition() is not supported yet');
-    }
-
-    async watchPosition (symbol: string = undefined, params = {}): Promise<Position> {
-        throw new NotSupported (this.id + ' watchPosition() is not supported yet');
-    }
-
-    async watchPositions (symbols: string[] = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Position[]> {
-        throw new NotSupported (this.id + ' watchPositions() is not supported yet');
-    }
-
-    async watchPositionForSymbols (symbols: string[] = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Position[]> {
-        return await this.watchPositions (symbols, since, limit, params);
-    }
-
-    async fetchPositionsForSymbol (symbol: string, params = {}): Promise<Position[]> {
-        /**
-         * @method
-         * @name exchange#fetchPositionsForSymbol
-         * @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
-         * @param {string} symbol unified market symbol
-         * @param {object} params extra parameters specific to the endpoint
-         * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/#/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
-         */
-        throw new NotSupported (this.id + ' fetchPositionsForSymbol() is not supported yet');
-    }
-
-    async fetchPositions (symbols: string[] = undefined, params = {}): Promise<Position[]> {
-        throw new NotSupported (this.id + ' fetchPositions() is not supported yet');
-    }
-
-    async fetchPositionsRisk (symbols: string[] = undefined, params = {}): Promise<Position[]> {
-        throw new NotSupported (this.id + ' fetchPositionsRisk() is not supported yet');
-    }
-
-    async fetchBidsAsks (symbols: string[] = undefined, params = {}): Promise<Dictionary<Ticker>> {
-        throw new NotSupported (this.id + ' fetchBidsAsks() is not supported yet');
-    }
-
-    async fetchBorrowInterest (code: string = undefined, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<BorrowInterest[]> {
+    async fetchBorrowInterest (code: Str = undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<BorrowInterest[]> {
         throw new NotSupported (this.id + ' fetchBorrowInterest() is not supported yet');
     }
 
-    async fetchLedger (code: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<LedgerEntry[]> {
+    async fetchLedger (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
         throw new NotSupported (this.id + ' fetchLedger() is not supported yet');
     }
 
-    async fetchLedgerEntry (id: string, code: string = undefined, params = {}): Promise<LedgerEntry> {
+    async fetchLedgerEntry (id: string, code: Str = undefined, params: Dict = {}): Promise<LedgerEntry> {
         throw new NotSupported (this.id + ' fetchLedgerEntry() is not supported yet');
     }
 
-    parseBidAsk (bidask, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2) {
-        const price = this.safeNumber (bidask, priceKey);
-        const amount = this.safeNumber (bidask, amountKey);
+    parseOrderBookBidAsk (bidask: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): Num[] {
+        const price = this.safeFloat (bidask, priceKey);
+        const amount = this.safeFloat (bidask, amountKey);
         const countOrId = this.safeInteger (bidask, countOrIdKey);
         const bidAsk = [ price, amount ];
+        if (countOrId !== undefined) {
+            bidAsk.push (countOrId);
+        }
+        return bidAsk;
+    }
+
+    parseOrderBookBidAskL3 (bidask: any, priceKey: IndexType = 0, amountKey: IndexType = 1, countOrIdKey: IndexType = 2): any[] {
+        const price = this.safeFloat (bidask, priceKey);
+        const amount = this.safeFloat (bidask, amountKey);
+        const countOrId = this.safeString (bidask, countOrIdKey);
+        const bidAsk: any[] = [ price, amount ];
         if (countOrId !== undefined) {
             bidAsk.push (countOrId);
         }
@@ -4135,42 +7030,35 @@ export default class Exchange {
         if ((currencyId === undefined) && (currency !== undefined)) {
             return currency;
         }
-        if ((this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id) && (this.currencies_by_id[currencyId] !== undefined)) {
+        if ((currencyId !== undefined) && (this.currencies_by_id !== undefined) && (currencyId in this.currencies_by_id) && (this.currencies_by_id[currencyId] !== undefined)) {
             return this.currencies_by_id[currencyId];
         }
         let code = currencyId;
         if (currencyId !== undefined) {
             code = this.commonCurrencyCode (currencyId.toUpperCase ());
         }
-        return {
+        return this.safeCurrencyStructure ({
             'id': currencyId,
             'code': code,
             'precision': undefined,
-        };
+        });
     }
 
-    safeMarket (marketId: Str, market: Market = undefined, delimiter: Str = undefined, marketType: Str = undefined): MarketInterface {
-        const result = this.safeMarketStructure ({
-            'symbol': marketId,
-            'marketId': marketId,
-        });
+    safeMarket (marketId: Str = undefined, market: Market = undefined, delimiter: Str = undefined, marketType: Str = undefined): MarketInterface {
         if (marketId !== undefined) {
             if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
-                const markets = this.markets_by_id[marketId];
+                const markets = this.safeList (this.markets_by_id, marketId, []);
                 const numMarkets = markets.length;
                 if (numMarkets === 1) {
                     return markets[0];
                 } else {
-                    if (marketType === undefined) {
-                        if (market === undefined) {
-                            throw new ArgumentsRequired (this.id + ' safeMarket() requires a fourth argument for ' + marketId + ' to disambiguate between different markets with the same market id');
-                        } else {
-                            marketType = market['type'];
-                        }
+                    if ((marketType === undefined) && (market === undefined)) {
+                        throw new ArgumentsRequired (this.id + ' safeMarket() requires a fourth argument for ' + marketId + ' to disambiguate between different markets with the same market id');
                     }
+                    const marketTypeResolved: string = (marketType === undefined) ? this.safeString (market, 'type', '') : marketType;
                     for (let i = 0; i < markets.length; i++) {
                         const currentMarket = markets[i];
-                        if (currentMarket[marketType]) {
+                        if (this.safeBool (currentMarket, marketTypeResolved, false)) {
                             return currentMarket;
                         }
                     }
@@ -4178,29 +7066,63 @@ export default class Exchange {
             } else if (delimiter !== undefined && delimiter !== '') {
                 const parts = marketId.split (delimiter);
                 const partsLength = parts.length;
-                if (partsLength === 2) {
-                    result['baseId'] = this.safeString (parts, 0);
-                    result['quoteId'] = this.safeString (parts, 1);
-                    result['base'] = this.safeCurrencyCode (result['baseId']);
-                    result['quote'] = this.safeCurrencyCode (result['quoteId']);
-                    result['symbol'] = result['base'] + '/' + result['quote'];
-                    return result;
-                } else {
-                    return result;
+                const result = this.safeMarketStructure ({
+                    'symbol': marketId,
+                    'marketId': marketId,
+                });
+                if (result === undefined) {
+                    throw new ExchangeError (this.id + ' safeMarket() failed to build market structure');
                 }
+                if (partsLength === 2) {
+                    const baseId = this.safeString (parts, 0);
+                    const quoteId = this.safeString (parts, 1);
+                    const base = this.safeCurrencyCode (baseId);
+                    const quote = this.safeCurrencyCode (quoteId);
+                    result['baseId'] = baseId;
+                    result['quoteId'] = quoteId;
+                    if (base !== undefined) {
+                        result['base'] = base;
+                    }
+                    if (quote !== undefined) {
+                        result['quote'] = quote;
+                    }
+                    if ((base !== undefined) && (quote !== undefined)) {
+                        result['symbol'] = base + '/' + quote;
+                    }
+                }
+                return result;
             }
         }
         if (market !== undefined) {
             return market;
         }
-        return result;
+        const emptyMarket = this.safeMarketStructure ({ 'symbol': marketId, 'marketId': marketId });
+        if (emptyMarket === undefined) {
+            throw new ExchangeError (this.id + ' safeMarket() failed to build market structure');
+        }
+        return emptyMarket;
     }
 
-    checkRequiredCredentials (error = true) {
+    marketOrNull (symbol: Str = undefined): Market {
+        if (symbol === undefined) {
+            return undefined;
+        }
+        return this.market (symbol);
+    }
+
+    checkRequiredCredentials (error = true): boolean {
+        /**
+         * @ignore
+         * @method
+         * @param {boolean} error throw an error that a credential is required if true
+         * @returns {boolean} true if all required credentials have been set, otherwise false or an error is thrown is param error=true
+         */
         const keys = Object.keys (this.requiredCredentials);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (this.requiredCredentials[key] && !this[key]) {
+            const credentialValue = this[key];
+            const credentialMissing = (credentialValue === undefined) || (credentialValue === null) || (credentialValue === false) || (credentialValue === '');
+            if ((this.requiredCredentials[key] === true) && credentialMissing) {
                 if (error) {
                     throw new AuthenticationError (this.id + ' requires "' + key + '" credential');
                 } else {
@@ -4211,7 +7133,7 @@ export default class Exchange {
         return true;
     }
 
-    oath () {
+    oath (): string {
         if (this.twofa !== undefined) {
             return totp (this.twofa);
         } else {
@@ -4219,106 +7141,97 @@ export default class Exchange {
         }
     }
 
-    async fetchBalance (params = {}): Promise<Balances> {
+    async fetchBalance (params: Dict = {}): Promise<Balances> {
         throw new NotSupported (this.id + ' fetchBalance() is not supported yet');
     }
 
-    async fetchBalanceWs (params = {}): Promise<Balances> {
+    async fetchBalanceWs (params: Dict = {}): Promise<Balances> {
         throw new NotSupported (this.id + ' fetchBalanceWs() is not supported yet');
     }
 
-    parseBalance (response): Balances {
+    parseBalance (response: Dict): Balances {
         throw new NotSupported (this.id + ' parseBalance() is not supported yet');
     }
 
-    async watchBalance (params = {}): Promise<Balances> {
+    async watchBalance (params: Dict = {}): Promise<Balances> {
         throw new NotSupported (this.id + ' watchBalance() is not supported yet');
     }
 
-    async fetchPartialBalance (part, params = {}) {
+    async fetchPartialBalance (part: string, params: Dict = {}): Promise<Balance> {
         const balance = await this.fetchBalance (params);
         return balance[part];
     }
 
-    async fetchFreeBalance (params = {}) {
+    async fetchFreeBalance (params: Dict = {}): Promise<Balance> {
         return await this.fetchPartialBalance ('free', params);
     }
 
-    async fetchUsedBalance (params = {}) {
+    async fetchUsedBalance (params: Dict = {}): Promise<Balance> {
         return await this.fetchPartialBalance ('used', params);
     }
 
-    async fetchTotalBalance (params = {}) {
+    async fetchTotalBalance (params: Dict = {}): Promise<Balance> {
         return await this.fetchPartialBalance ('total', params);
     }
 
-    async fetchStatus (params = {}): Promise<any> {
+    async fetchStatus (params: Dict = {}): Promise<Status> {
         throw new NotSupported (this.id + ' fetchStatus() is not supported yet');
     }
 
-    async fetchFundingFee (code: string, params = {}) {
-        const warnOnFetchFundingFee = this.safeBool (this.options, 'warnOnFetchFundingFee', true);
-        if (warnOnFetchFundingFee) {
-            throw new NotSupported (this.id + ' fetchFundingFee() method is deprecated, it will be removed in July 2022, please, use fetchTransactionFee() or set exchange.options["warnOnFetchFundingFee"] = false to suppress this warning');
-        }
-        return await this.fetchTransactionFee (code, params);
-    }
-
-    async fetchFundingFees (codes: string[] = undefined, params = {}) {
-        const warnOnFetchFundingFees = this.safeBool (this.options, 'warnOnFetchFundingFees', true);
-        if (warnOnFetchFundingFees) {
-            throw new NotSupported (this.id + ' fetchFundingFees() method is deprecated, it will be removed in July 2022. Please, use fetchTransactionFees() or set exchange.options["warnOnFetchFundingFees"] = false to suppress this warning');
-        }
-        return await this.fetchTransactionFees (codes, params);
-    }
-
-    async fetchTransactionFee (code: string, params = {}) {
-        if (!this.has['fetchTransactionFees']) {
+    async fetchTransactionFee (code: string, params: Dict = {}) {
+        if (this.has['fetchTransactionFees'] === undefined || this.has['fetchTransactionFees'] === false) {
             throw new NotSupported (this.id + ' fetchTransactionFee() is not supported yet');
         }
         return await this.fetchTransactionFees ([ code ], params);
     }
 
-    async fetchTransactionFees (codes: string[] = undefined, params = {}): Promise<{}> {
+    async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}): Promise<{}> {
         throw new NotSupported (this.id + ' fetchTransactionFees() is not supported yet');
     }
 
-    async fetchDepositWithdrawFees (codes: string[] = undefined, params = {}): Promise<Dictionary<DepositWithdrawFeeNetwork>> {
+    async fetchDepositWithdrawFees (codes: Strings = undefined, params: Dict = {}): Promise<DepositWithdrawFees> {
         throw new NotSupported (this.id + ' fetchDepositWithdrawFees() is not supported yet');
     }
 
-    async fetchDepositWithdrawFee (code: string, params = {}): Promise<DepositWithdrawFeeNetwork> {
-        if (!this.has['fetchDepositWithdrawFees']) {
+    async fetchDepositWithdrawFee (code: string, params: Dict = {}): Promise<DepositWithdrawFee> {
+        if (this.has['fetchDepositWithdrawFees'] === undefined || this.has['fetchDepositWithdrawFees'] === false) {
             throw new NotSupported (this.id + ' fetchDepositWithdrawFee() is not supported yet');
         }
         const fees = await this.fetchDepositWithdrawFees ([ code ], params);
-        return this.safeValue (fees, code);
+        return this.safeDict (fees, code) as DepositWithdrawFee;
     }
 
-    getSupportedMapping (key, mapping = {}) {
+    getSupportedMapping (key: Str, mapping: Dict = {}) {
+        if (key === undefined) {
+            throw new ArgumentsRequired (this.id + ' getSupportedMapping() requires a key argument');
+        }
         if (key in mapping) {
             return mapping[key];
         } else {
-            throw new NotSupported (this.id + ' ' + key + ' does not have a value in mapping');
+            const keys = Object.keys (mapping);
+            // "mapping" must stay literal-final and the list must not be introduced with ": ":
+            // the php transpiler rewrites a param name inside string literals ("$mapping",
+            // "mapping->") and turns ": " after a non-space into " => ".
+            throw new NotSupported (this.id + ' ' + key + ' does not have a value in mapping' + ', must be one of ' + keys.join (', '));
         }
     }
 
-    async fetchCrossBorrowRate (code: string, params = {}): Promise<{}> {
+    async fetchCrossBorrowRate (code: string, params: Dict = {}): Promise<CrossBorrowRate> {
         await this.loadMarkets ();
-        if (!this.has['fetchBorrowRates']) {
+        if (this.has['fetchBorrowRates'] === undefined || this.has['fetchBorrowRates'] === false) {
             throw new NotSupported (this.id + ' fetchCrossBorrowRate() is not supported yet');
         }
         const borrowRates = await this.fetchCrossBorrowRates (params);
-        const rate = this.safeValue (borrowRates, code);
+        const rate = this.safeDict (borrowRates, code);
         if (rate === undefined) {
             throw new ExchangeError (this.id + ' fetchCrossBorrowRate() could not find the borrow rate for currency code ' + code);
         }
-        return rate;
+        return rate as CrossBorrowRate;
     }
 
-    async fetchIsolatedBorrowRate (symbol: string, params = {}): Promise<{}> {
+    async fetchIsolatedBorrowRate (symbol: string, params: Dict = {}): Promise<IsolatedBorrowRate> {
         await this.loadMarkets ();
-        if (!this.has['fetchBorrowRates']) {
+        if (this.has['fetchBorrowRates'] === undefined || this.has['fetchBorrowRates'] === false) {
             throw new NotSupported (this.id + ' fetchIsolatedBorrowRate() is not supported yet');
         }
         const borrowRates = await this.fetchIsolatedBorrowRates (params);
@@ -4326,21 +7239,37 @@ export default class Exchange {
         if (rate === undefined) {
             throw new ExchangeError (this.id + ' fetchIsolatedBorrowRate() could not find the borrow rate for market symbol ' + symbol);
         }
-        return rate;
+        return rate as IsolatedBorrowRate;
     }
 
-    handleOptionAndParams (params: object, methodName: string, optionName: string, defaultValue = undefined) {
+    /* eslint-disable no-unused-vars */
+    requireValue <T>(value: T | undefined, message?: Str): T;
+    /* eslint-enable no-unused-vars */
+    requireValue (value: any, message: Str = undefined): any {
+        if (value === undefined) {
+            const errorMessage = (message !== undefined) ? message : 'value is required';
+            throw new ArgumentsRequired (this.id + ' ' + errorMessage);
+        }
+        return value;
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParams <T>(params: object, methodName: string, optionName: string, defaultValue: T): [T, Dict];
+    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue?: any): [any, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParams (params: object, methodName: Str, optionName: string, defaultValue: any = undefined): [any, Dict] {
         // This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
         const defaultOptionName = 'default' + this.capitalize (optionName); // we also need to check the 'defaultXyzWhatever'
         // check if params contain the key
         let value = this.safeValue2 (params, optionName, defaultOptionName);
         if (value !== undefined) {
-            params = this.omit (params, [ optionName, defaultOptionName ]);
+            const paramsOmitted = this.omit (params, [ optionName, defaultOptionName ]);
+            return [ value, paramsOmitted ];
         } else {
             // handle routed methods like "watchTrades > watchTradesForSymbols" (or "watchTicker > watchTickers")
-            [ methodName, params ] = this.handleParamString (params, 'callerMethodName', methodName);
+            const [ callerMethodName, paramsCallerMethodName ] = this.handleParamString (params, 'callerMethodName', methodName);
             // check if exchange has properties for this method
-            const exchangeWideMethodOptions = this.safeValue (this.options, methodName);
+            const exchangeWideMethodOptions = this.safeValue (this.options, callerMethodName);
             if (exchangeWideMethodOptions !== undefined) {
                 // check if the option is defined inside this method's props
                 value = this.safeValue2 (exchangeWideMethodOptions, optionName, defaultOptionName);
@@ -4350,72 +7279,149 @@ export default class Exchange {
                 value = this.safeValue2 (this.options, optionName, defaultOptionName);
             }
             // if it's still undefined, use the default value
-            value = (value !== undefined) ? value : defaultValue;
+            if (value === undefined) {
+                value = defaultValue;
+            }
+            return [ value, paramsCallerMethodName ];
         }
-        return [ value, params ];
     }
 
-    handleOptionAndParams2 (params: object, methodName: string, methodName2: string, optionName: string, defaultValue = undefined) {
-        // This method can be used to obtain method specific properties, i.e: this.handleOptionAndParams (params, 'fetchPosition', 'marginMode', 'isolated')
-        const defaultOptionName = 'default' + this.capitalize (optionName); // we also need to check the 'defaultXyzWhatever'
-        // check if params contain the key
-        let value = this.safeValue2 (params, optionName, defaultOptionName);
+    /* eslint-disable no-unused-vars */
+    handleOptionAndParams2 <T>(params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue: T): [T, Dict];
+    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue?: any): [any, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionAndParams2 (params: object, methodName1: string, optionName1: string, optionName2: string, defaultValue = undefined): [any, Dict] {
+        const [ value, paramsOption1 ] = this.handleOptionAndParams (params, methodName1, optionName1);
         if (value !== undefined) {
-            params = this.omit (params, [ optionName, defaultOptionName ]);
-        } else {
-            // check if exchange has properties for this method
-            const exchangeWideMethodOptions = this.safeValue2 (this.options, methodName, methodName2);
-            if (exchangeWideMethodOptions !== undefined) {
-                // check if the option is defined inside this method's props
-                value = this.safeValue2 (exchangeWideMethodOptions, optionName, defaultOptionName);
-            }
-            if (value === undefined) {
-                // if it's still undefined, check if global exchange-wide option exists
-                value = this.safeValue2 (this.options, optionName, defaultOptionName);
-            }
-            // if it's still undefined, use the default value
-            value = (value !== undefined) ? value : defaultValue;
+            // omit optionName2 too from params
+            const paramsOmitted = this.omit (paramsOption1, optionName2);
+            return [ value, paramsOmitted ];
         }
-        return [ value, params ];
+        // if still undefined, try optionName2
+        return this.handleOptionAndParams (paramsOption1, methodName1, optionName2, defaultValue);
     }
 
-    handleOption (methodName: string, optionName: string, defaultValue = undefined) {
-        // eslint-disable-next-line no-unused-vars
-        const [ result, empty ] = this.handleOptionAndParams ({}, methodName, optionName, defaultValue);
-        return result;
+    /* eslint-disable no-unused-vars */
+    handleOptionStringAndParams (params: Dict, methodName: Str, optionName: string, defaultValue: string): [string, Dict];
+    handleOptionStringAndParams (params: Dict, methodName: Str, optionName: string, defaultValue?: Str): [Str, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionStringAndParams (params: Dict, methodName: Str, optionName: string, defaultValue: Str = undefined): [Str, Dict] {
+        // handleOptionAndParams read as a string; the statically typed ports throw on another type
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        return [ this.checkOptionString (methodName, optionName, value), newParams ];
     }
 
-    handleMarketTypeAndParams (methodName: string, market: Market = undefined, params = {}): any {
-        const defaultType = this.safeString2 (this.options, 'defaultType', 'type', 'spot');
+    /* eslint-disable no-unused-vars */
+    handleOptionStringAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue: string): [string, Dict];
+    handleOptionStringAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue?: Str): [Str, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionStringAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue: Str = undefined): [Str, Dict] {
+        const [ value, newParams ] = this.handleOptionAndParams2 (params, methodName, optionName1, optionName2, defaultValue);
+        return [ this.checkOptionString (methodName, optionName1, value), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionBoolAndParams (params: Dict, methodName: Str, optionName: string, defaultValue: boolean): [boolean, Dict];
+    handleOptionBoolAndParams (params: Dict, methodName: Str, optionName: string, defaultValue?: Bool): [Bool, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionBoolAndParams (params: Dict, methodName: Str, optionName: string, defaultValue: Bool = undefined): [Bool, Dict] {
+        // handleOptionAndParams read as a boolean (see checkOptionBool)
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        return [ this.checkOptionBool (methodName, optionName, value), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionBoolAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue: boolean): [boolean, Dict];
+    handleOptionBoolAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue?: Bool): [Bool, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionBoolAndParams2 (params: Dict, methodName: string, optionName1: string, optionName2: string, defaultValue: Bool = undefined): [Bool, Dict] {
+        const [ value, newParams ] = this.handleOptionAndParams2 (params, methodName, optionName1, optionName2, defaultValue);
+        return [ this.checkOptionBool (methodName, optionName1, value), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionIntegerAndParams (params: object, methodName: Str, optionName: string, defaultValue: number): [number, Dict];
+    handleOptionIntegerAndParams (params: object, methodName: Str, optionName: string, defaultValue?: Int): [Int, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionIntegerAndParams (params: object, methodName: Str, optionName: string, defaultValue: Int = undefined): [Int, Dict] {
+        // handleOptionAndParams read as an integer; the statically typed ports throw on another type
+        const [ value, newParams ] = this.handleOptionAndParams (params, methodName, optionName, defaultValue);
+        return [ this.checkOptionInteger (methodName, optionName, value), newParams ];
+    }
+
+    /* eslint-disable no-unused-vars */
+    handleOptionIntegerAndParams2 (params: object, methodName: string, optionName1: string, optionName2: string, defaultValue: number): [number, Dict];
+    handleOptionIntegerAndParams2 (params: object, methodName: string, optionName1: string, optionName2: string, defaultValue?: Int): [Int, Dict];
+    /* eslint-enable no-unused-vars */
+    handleOptionIntegerAndParams2 (params: object, methodName: string, optionName1: string, optionName2: string, defaultValue: Int = undefined): [Int, Dict] {
+        const [ value, newParams ] = this.handleOptionAndParams2 (params, methodName, optionName1, optionName2, defaultValue);
+        return [ this.checkOptionInteger (methodName, optionName1, value), newParams ];
+    }
+
+    handleOption (methodName: string, optionName: string, defaultValue: any = undefined) {
+        const res = this.handleOptionAndParams ({}, methodName, optionName, defaultValue);
+        return this.safeValue (res, 0);
+    }
+
+    handleMarketTypeAndParams (methodName: string, market: Market = undefined, params: Dict = {}, defaultValue: Str = undefined): [string, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @name exchange#handleMarketTypeAndParams
+         * @param methodName the method calling handleMarketTypeAndParams
+         * @param {Market} market
+         * @param {object} params
+         * @param {string} [params.type] type assigned by user
+         * @param {string} [params.defaultType] same as params.type
+         * @param {string} [defaultValue] assigned programatically in the method calling handleMarketTypeAndParams
+         * @returns {[string, object]} the market type and params with type and defaultType omitted
+         */
+        // type from param
+        const type = this.safeString2 (params, 'defaultType', 'type');
+        if (type !== undefined) {
+            const paramsOmitted = this.omit (params, [ 'defaultType', 'type' ]);
+            return [ type, paramsOmitted ];
+        }
+        // type from market
+        if (market !== undefined) {
+            return [ market['type'], params ];
+        }
+        // type from default-argument
+        if (defaultValue !== undefined) {
+            return [ defaultValue, params ];
+        }
         const methodOptions = this.safeDict (this.options, methodName);
-        let methodType = defaultType;
         if (methodOptions !== undefined) {
             if (typeof methodOptions === 'string') {
-                methodType = methodOptions;
+                return [ methodOptions, params ];
             } else {
-                methodType = this.safeString2 (methodOptions, 'defaultType', 'type', methodType);
+                const typeFromMethod = this.safeString2 (methodOptions, 'defaultType', 'type');
+                if (typeFromMethod !== undefined) {
+                    return [ typeFromMethod, params ];
+                }
             }
         }
-        const marketType = (market === undefined) ? methodType : market['type'];
-        const type = this.safeString2 (params, 'defaultType', 'type', marketType);
-        params = this.omit (params, [ 'defaultType', 'type' ]);
-        return [ type, params ];
+        const defaultType = this.safeString2 (this.options, 'defaultType', 'type', 'spot');
+        return [ defaultType, params ];
     }
 
-    handleSubTypeAndParams (methodName: string, market = undefined, params = {}, defaultValue = undefined) {
-        let subType = undefined;
+    handleSubTypeAndParams (methodName: string, market: Market = undefined, params: Dict = {}, defaultValue: any = undefined): [SubType, Dict] {
+        let subType: SubType = undefined;
         // if set in params, it takes precedence
         const subTypeInParams = this.safeString2 (params, 'subType', 'defaultSubType');
         // avoid omitting if it's not present
         if (subTypeInParams !== undefined) {
-            subType = subTypeInParams;
-            params = this.omit (params, [ 'subType', 'defaultSubType' ]);
+            if ((subTypeInParams === 'linear') || (subTypeInParams === 'inverse')) {
+                subType = subTypeInParams;
+            }
+            const paramsOmitted = this.omit (params, [ 'subType', 'defaultSubType' ]);
+            return [ subType, paramsOmitted ];
         } else {
             // at first, check from market object
             if (market !== undefined) {
-                if (market['linear']) {
+                if (this.safeBool (market, 'linear', false)) {
                     subType = 'linear';
-                } else if (market['inverse']) {
+                } else if (this.safeBool (market, 'inverse', false)) {
                     subType = 'inverse';
                 }
             }
@@ -4428,17 +7434,17 @@ export default class Exchange {
         return [ subType, params ];
     }
 
-    handleMarginModeAndParams (methodName: string, params = {}, defaultValue = undefined) {
+    handleMarginModeAndParams (methodName: string, params: Dict = {}, defaultValue: Str = undefined): [Str, Dict] {
         /**
          * @ignore
          * @method
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {Array} the marginMode in lowercase as specified by params["marginMode"], params["defaultMarginMode"] this.options["marginMode"] or this.options["defaultMarginMode"]
          */
-        return this.handleOptionAndParams (params, methodName, 'marginMode', defaultValue);
+        return this.handleOptionStringAndParams (params, methodName, 'marginMode', defaultValue);
     }
 
-    throwExactlyMatchedException (exact, string, message) {
+    throwExactlyMatchedException (exact: Dict, string: Str, message: Str) {
         if (string === undefined) {
             return;
         }
@@ -4447,14 +7453,14 @@ export default class Exchange {
         }
     }
 
-    throwBroadlyMatchedException (broad, string, message) {
+    throwBroadlyMatchedException (broad: Dict, string: Str, message: Str) {
         const broadKey = this.findBroadlyMatchedKey (broad, string);
         if (broadKey !== undefined) {
             throw new broad[broadKey] (message);
         }
     }
 
-    findBroadlyMatchedKey (broad, string) {
+    findBroadlyMatchedKey (broad: Dict, string: Str): Str {
         // a helper for matching error strings exactly vs broadly
         const keys = Object.keys (broad);
         for (let i = 0; i < keys.length; i++) {
@@ -4468,284 +7474,84 @@ export default class Exchange {
         return undefined;
     }
 
-    handleErrors (statusCode, statusText, url, method, responseHeaders, responseBody, response, requestHeaders, requestBody) {
+    handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
         // it is a stub method that must be overrided in the derived exchange classes
         // throw new NotSupported (this.id + ' handleErrors() not implemented yet');
         return undefined;
     }
 
-    calculateRateLimiterCost (api, method, path, params, config = {}) {
+    calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
         return this.safeValue (config, 'cost', 1);
     }
 
-    async fetchTicker (symbol: string, params = {}): Promise<Ticker> {
-        if (this.has['fetchTickers']) {
-            await this.loadMarkets ();
-            const market = this.market (symbol);
-            symbol = market['symbol'];
-            const tickers = await this.fetchTickers ([ symbol ], params);
-            const ticker = this.safeDict (tickers, symbol);
-            if (ticker === undefined) {
-                throw new NullResponse (this.id + ' fetchTickers() could not find a ticker for ' + symbol);
-            } else {
-                return ticker as Ticker;
-            }
-        } else {
-            throw new NotSupported (this.id + ' fetchTicker() is not supported yet');
-        }
+    async fetchSpotTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchSpotTickers() is not supported yet');
     }
 
-    async watchTicker (symbol: string, params = {}): Promise<Ticker> {
-        throw new NotSupported (this.id + ' watchTicker() is not supported yet');
+    async fetchContractTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchContractTickers() is not supported yet');
     }
 
-    async fetchTickers (symbols: string[] = undefined, params = {}): Promise<Tickers> {
-        throw new NotSupported (this.id + ' fetchTickers() is not supported yet');
-    }
-
-    async fetchOrderBooks (symbols: string[] = undefined, limit: Int = undefined, params = {}): Promise<Dictionary<OrderBook>> {
+    async fetchOrderBooks (symbols: Strings = undefined, limit: Int = undefined, params: Dict = {}): Promise<OrderBooks> {
         throw new NotSupported (this.id + ' fetchOrderBooks() is not supported yet');
     }
 
-    async watchTickers (symbols: string[] = undefined, params = {}): Promise<Tickers> {
-        throw new NotSupported (this.id + ' watchTickers() is not supported yet');
+    async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchTickers() is not supported yet');
     }
 
-    async fetchOrder (id: string, symbol: string = undefined, params = {}): Promise<Order> {
-        throw new NotSupported (this.id + ' fetchOrder() is not supported yet');
+    async unWatchFundingRate (symbol: string, params: Dict = {}): Promise<any> {
+        throw new NotSupported (this.id + ' unWatchFundingRate() is not supported yet');
     }
 
-    async fetchOrderWs (id: string, symbol: string = undefined, params = {}): Promise<Order> {
-        throw new NotSupported (this.id + ' fetchOrderWs() is not supported yet');
+    async createTwapOrder (symbol: string, side: OrderSide, amount: number, duration: number, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' createTwapOrder() is not supported yet');
     }
 
-    async fetchOrderStatus (id: string, symbol: string = undefined, params = {}): Promise<string> {
-        // TODO: TypeScript: change method signature by replacing
-        // Promise<string> with Promise<Order['status']>.
-        const order = await this.fetchOrder (id, symbol, params);
-        return order['status'];
+    async createConvertTrade (id: string, fromCode: string, toCode: string, amount: Num = undefined, params: Dict = {}): Promise<Conversion> {
+        throw new NotSupported (this.id + ' createConvertTrade() is not supported yet');
     }
 
-    async fetchUnifiedOrder (order, params = {}): Promise<Order> {
-        return await this.fetchOrder (this.safeString (order, 'id'), this.safeString (order, 'symbol'), params);
+    async fetchConvertTrade (id: string, code: Str = undefined, params: Dict = {}): Promise<Conversion> {
+        throw new NotSupported (this.id + ' fetchConvertTrade() is not supported yet');
     }
 
-    async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, params = {}): Promise<Order> {
-        throw new NotSupported (this.id + ' createOrder() is not supported yet');
+    async fetchConvertTradeHistory (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Conversion[]> {
+        throw new NotSupported (this.id + ' fetchConvertTradeHistory() is not supported yet');
     }
 
-    async createTrailingAmountOrder (symbol: string, type: OrderType, side: OrderSide, amount, price = undefined, trailingAmount = undefined, trailingTriggerPrice = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createTrailingAmountOrder
-         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-         * @param {float} trailingAmount the quote amount to trail away from the current market price
-         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (trailingAmount === undefined) {
-            throw new ArgumentsRequired (this.id + ' createTrailingAmountOrder() requires a trailingAmount argument');
-        }
-        params['trailingAmount'] = trailingAmount;
-        if (trailingTriggerPrice !== undefined) {
-            params['trailingTriggerPrice'] = trailingTriggerPrice;
-        }
-        if (this.has['createTrailingAmountOrder']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createTrailingAmountOrder() is not supported yet');
+    async fetchPositionMode (symbol: Str = undefined, params: Dict = {}): Promise<PositionModeInfo> {
+        throw new NotSupported (this.id + ' fetchPositionMode() is not supported yet');
     }
 
-    async createTrailingPercentOrder (symbol: string, type: OrderType, side: OrderSide, amount, price = undefined, trailingPercent = undefined, trailingTriggerPrice = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createTrailingPercentOrder
-         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-         * @param {float} trailingPercent the percent to trail away from the current market price
-         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (trailingPercent === undefined) {
-            throw new ArgumentsRequired (this.id + ' createTrailingPercentOrder() requires a trailingPercent argument');
-        }
-        params['trailingPercent'] = trailingPercent;
-        if (trailingTriggerPrice !== undefined) {
-            params['trailingTriggerPrice'] = trailingTriggerPrice;
-        }
-        if (this.has['createTrailingPercentOrder']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createTrailingPercentOrder() is not supported yet');
+    async fetchADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        throw new NotSupported (this.id + ' fetchADLRank() is not supported yet');
     }
 
-    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params = {}) {
-        /**
-         * @method
-         * @name createMarketOrderWithCost
-         * @description create a market order by providing the symbol, side and cost
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} cost how much you want to trade in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (this.has['createMarketOrderWithCost'] || (this.has['createMarketBuyOrderWithCost'] && this.has['createMarketSellOrderWithCost'])) {
-            return await this.createOrder (symbol, 'market', side, cost, 1, params);
-        }
-        throw new NotSupported (this.id + ' createMarketOrderWithCost() is not supported yet');
+    async fetchPositionsADLRank (symbols: Strings = undefined, params: Dict = {}): Promise<ADL[]> {
+        throw new NotSupported (this.id + ' fetchPositionsADLRank() is not supported yet');
     }
 
-    async createMarketBuyOrderWithCost (symbol: string, cost: number, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createMarketBuyOrderWithCost
-         * @description create a market buy order by providing the symbol and cost
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {float} cost how much you want to trade in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (this.options['createMarketBuyOrderRequiresPrice'] || this.has['createMarketBuyOrderWithCost']) {
-            return await this.createOrder (symbol, 'market', 'buy', cost, 1, params);
+    async fetchPositionADLRank (symbol: string, params: Dict = {}): Promise<ADL> {
+        if (this.has['fetchPositionsADLRank'] !== undefined && this.has['fetchPositionsADLRank'] !== false) {
+            await this.loadMarkets ();
+            const market = this.market (symbol);
+            const symbolResolved: string = market['symbol'];
+            const ranks = await this.fetchPositionsADLRank ([ symbolResolved ], params);
+            const rank = this.safeDict (ranks, 0);
+            if (rank === undefined) {
+                throw new NullResponse (this.id + ' fetchPositionsADLRank() could not find a rank for ' + symbolResolved);
+            } else {
+                return rank as ADL;
+            }
+        } else {
+            throw new NotSupported (this.id + ' fetchPositionsADLRank() is not supported yet');
         }
-        throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() is not supported yet');
     }
 
-    async createMarketSellOrderWithCost (symbol: string, cost: number, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createMarketSellOrderWithCost
-         * @description create a market sell order by providing the symbol and cost
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {float} cost how much you want to trade in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (this.options['createMarketSellOrderRequiresPrice'] || this.has['createMarketSellOrderWithCost']) {
-            return await this.createOrder (symbol, 'market', 'sell', cost, 1, params);
-        }
-        throw new NotSupported (this.id + ' createMarketSellOrderWithCost() is not supported yet');
-    }
-
-    async createTriggerOrder (symbol: string, type: OrderType, side: OrderSide, amount, price = undefined, triggerPrice = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createTriggerOrder
-         * @description create a trigger stop order (type 1)
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-         * @param {float} triggerPrice the price to trigger the stop order, in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (triggerPrice === undefined) {
-            throw new ArgumentsRequired (this.id + ' createTriggerOrder() requires a triggerPrice argument');
-        }
-        params['triggerPrice'] = triggerPrice;
-        if (this.has['createTriggerOrder']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createTriggerOrder() is not supported yet');
-    }
-
-    async createStopLossOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, stopLossPrice: number = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createStopLossOrder
-         * @description create a trigger stop loss order (type 2)
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-         * @param {float} stopLossPrice the price to trigger the stop loss order, in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (stopLossPrice === undefined) {
-            throw new ArgumentsRequired (this.id + ' createStopLossOrder() requires a stopLossPrice argument');
-        }
-        params['stopLossPrice'] = stopLossPrice;
-        if (this.has['createStopLossOrder']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createStopLossOrder() is not supported yet');
-    }
-
-    async createTakeProfitOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, takeProfitPrice: number = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createTakeProfitOrder
-         * @description create a trigger take profit order (type 2)
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-         * @param {float} takeProfitPrice the price to trigger the take profit order, in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        if (takeProfitPrice === undefined) {
-            throw new ArgumentsRequired (this.id + ' createTakeProfitOrder() requires a takeProfitPrice argument');
-        }
-        params['takeProfitPrice'] = takeProfitPrice;
-        if (this.has['createTakeProfitOrder']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createTakeProfitOrder() is not supported yet');
-    }
-
-    async createOrderWithTakeProfitAndStopLoss (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, takeProfit: number = undefined, stopLoss: number = undefined, params = {}): Promise<Order> {
-        /**
-         * @method
-         * @name createOrderWithTakeProfitAndStopLoss
-         * @description create an order with a stop loss or take profit attached (type 3)
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
-         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
-         * @param {float} [takeProfit] the take profit price, in units of the quote currency
-         * @param {float} [stopLoss] the stop loss price, in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {string} [params.takeProfitType] *not available on all exchanges* 'limit' or 'market'
-         * @param {string} [params.stopLossType] *not available on all exchanges* 'limit' or 'market'
-         * @param {string} [params.takeProfitPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-         * @param {string} [params.stopLossPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
-         * @param {float} [params.takeProfitLimitPrice] *not available on all exchanges* limit price for a limit take profit order
-         * @param {float} [params.stopLossLimitPrice] *not available on all exchanges* stop loss for a limit stop loss order
-         * @param {float} [params.takeProfitAmount] *not available on all exchanges* the amount for a take profit
-         * @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
+    setTakeProfitAndStopLossParams (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, takeProfit: Num = undefined, stopLoss: Num = undefined, params: Dict = {}): Dict {
         if ((takeProfit === undefined) && (stopLoss === undefined)) {
             throw new ArgumentsRequired (this.id + ' createOrderWithTakeProfitAndStopLoss() requires either a takeProfit or stopLoss argument');
-        }
-        if (takeProfit !== undefined) {
-            params['takeProfit'] = {
-                'triggerPrice': takeProfit,
-            };
-        }
-        if (stopLoss !== undefined) {
-            params['stopLoss'] = {
-                'triggerPrice': stopLoss,
-            };
         }
         const takeProfitType = this.safeString (params, 'takeProfitType');
         const takeProfitPriceType = this.safeString (params, 'takeProfitPriceType');
@@ -4755,149 +7561,107 @@ export default class Exchange {
         const stopLossPriceType = this.safeString (params, 'stopLossPriceType');
         const stopLossLimitPrice = this.safeString (params, 'stopLossLimitPrice');
         const stopLossAmount = this.safeString (params, 'stopLossAmount');
-        if (takeProfitType !== undefined) {
-            params['takeProfit']['type'] = takeProfitType;
+        if (takeProfit !== undefined) {
+            const takeProfitRequest: Dict = {
+                'triggerPrice': takeProfit,
+            };
+            if (takeProfitType !== undefined) {
+                takeProfitRequest['type'] = takeProfitType;
+            }
+            if (takeProfitPriceType !== undefined) {
+                takeProfitRequest['priceType'] = takeProfitPriceType;
+            }
+            if (takeProfitLimitPrice !== undefined) {
+                takeProfitRequest['price'] = this.parseToNumeric (takeProfitLimitPrice);
+            }
+            if (takeProfitAmount !== undefined) {
+                takeProfitRequest['amount'] = this.parseToNumeric (takeProfitAmount);
+            }
+            params['takeProfit'] = takeProfitRequest;
         }
-        if (takeProfitPriceType !== undefined) {
-            params['takeProfit']['priceType'] = takeProfitPriceType;
+        if (stopLoss !== undefined) {
+            const stopLossRequest: Dict = {
+                'triggerPrice': stopLoss,
+            };
+            if (stopLossType !== undefined) {
+                stopLossRequest['type'] = stopLossType;
+            }
+            if (stopLossPriceType !== undefined) {
+                stopLossRequest['priceType'] = stopLossPriceType;
+            }
+            if (stopLossLimitPrice !== undefined) {
+                stopLossRequest['price'] = this.parseToNumeric (stopLossLimitPrice);
+            }
+            if (stopLossAmount !== undefined) {
+                stopLossRequest['amount'] = this.parseToNumeric (stopLossAmount);
+            }
+            params['stopLoss'] = stopLossRequest;
         }
-        if (takeProfitLimitPrice !== undefined) {
-            params['takeProfit']['price'] = this.parseToNumeric (takeProfitLimitPrice);
-        }
-        if (takeProfitAmount !== undefined) {
-            params['takeProfit']['amount'] = this.parseToNumeric (takeProfitAmount);
-        }
-        if (stopLossType !== undefined) {
-            params['stopLoss']['type'] = stopLossType;
-        }
-        if (stopLossPriceType !== undefined) {
-            params['stopLoss']['priceType'] = stopLossPriceType;
-        }
-        if (stopLossLimitPrice !== undefined) {
-            params['stopLoss']['price'] = this.parseToNumeric (stopLossLimitPrice);
-        }
-        if (stopLossAmount !== undefined) {
-            params['stopLoss']['amount'] = this.parseToNumeric (stopLossAmount);
-        }
-        params = this.omit (params, [ 'takeProfitType', 'takeProfitPriceType', 'takeProfitLimitPrice', 'takeProfitAmount', 'stopLossType', 'stopLossPriceType', 'stopLossLimitPrice', 'stopLossAmount' ]);
-        if (this.has['createOrderWithTakeProfitAndStopLoss']) {
-            return await this.createOrder (symbol, type, side, amount, price, params);
-        }
-        throw new NotSupported (this.id + ' createOrderWithTakeProfitAndStopLoss() is not supported yet');
+        const paramsOmitted: Dict = this.omit (params, [ 'takeProfitType', 'takeProfitPriceType', 'takeProfitLimitPrice', 'takeProfitAmount', 'stopLossType', 'stopLossPriceType', 'stopLossLimitPrice', 'stopLossAmount' ]);
+        return paramsOmitted;
     }
 
-    async createOrders (orders: OrderRequest[], params = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' createOrders() is not supported yet');
+    async createSpotOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' createSpotOrders() is not supported yet');
     }
 
-    async createOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, params = {}): Promise<Order> {
-        throw new NotSupported (this.id + ' createOrderWs() is not supported yet');
+    async createContractOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' createContractOrders() is not supported yet');
     }
 
-    async cancelOrder (id: string, symbol: string = undefined, params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' cancelOrder() is not supported yet');
+    async cancelSpotOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' cancelSpotOrder() is not supported yet');
     }
 
-    async cancelOrderWs (id: string, symbol: string = undefined, params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' cancelOrderWs() is not supported yet');
+    async cancelContractOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' cancelContractOrder() is not supported yet');
     }
 
-    async cancelOrdersWs (ids: string[], symbol: string = undefined, params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' cancelOrdersWs() is not supported yet');
+    async cancelAllSpotOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelAllSpotOrders() is not supported yet');
     }
 
-    async cancelAllOrders (symbol: string = undefined, params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' cancelAllOrders() is not supported yet');
+    async cancelAllContractOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelAllContractOrders() is not supported yet');
     }
 
-    async cancelAllOrdersWs (symbol: string = undefined, params = {}): Promise<{}> {
-        throw new NotSupported (this.id + ' cancelAllOrdersWs() is not supported yet');
+    async cancelAllOrdersAfter (timeout: Int, params: Dict = {}): Promise<{}> {
+        throw new NotSupported (this.id + ' cancelAllOrdersAfter() is not supported yet');
     }
 
-    async cancelUnifiedOrder (order, params = {}): Promise<{}> {
-        return this.cancelOrder (this.safeString (order, 'id'), this.safeString (order, 'symbol'), params);
+    async cancelOrdersForSymbols (orders: CancellationRequest[], params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelOrdersForSymbols() is not supported yet');
     }
 
-    async fetchOrders (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        if (this.has['fetchOpenOrders'] && this.has['fetchClosedOrders']) {
-            throw new NotSupported (this.id + ' fetchOrders() is not supported yet, consider using fetchOpenOrders() and fetchClosedOrders() instead');
-        }
-        throw new NotSupported (this.id + ' fetchOrders() is not supported yet');
-    }
-
-    async fetchOrdersWs (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' fetchOrdersWs() is not supported yet');
-    }
-
-    async fetchOrderTrades (id: string, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' fetchOrderTrades() is not supported yet');
-    }
-
-    async watchOrders (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' watchOrders() is not supported yet');
-    }
-
-    async fetchOpenOrders (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        if (this.has['fetchOrders']) {
-            const orders = await this.fetchOrders (symbol, since, limit, params);
-            return this.filterBy (orders, 'status', 'open') as Order[];
-        }
-        throw new NotSupported (this.id + ' fetchOpenOrders() is not supported yet');
-    }
-
-    async fetchOpenOrdersWs (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        if (this.has['fetchOrdersWs']) {
-            const orders = await this.fetchOrdersWs (symbol, since, limit, params);
-            return this.filterBy (orders, 'status', 'open') as Order[];
-        }
-        throw new NotSupported (this.id + ' fetchOpenOrdersWs() is not supported yet');
-    }
-
-    async fetchClosedOrders (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        if (this.has['fetchOrders']) {
-            const orders = await this.fetchOrders (symbol, since, limit, params);
-            return this.filterBy (orders, 'status', 'closed') as Order[];
-        }
-        throw new NotSupported (this.id + ' fetchClosedOrders() is not supported yet');
-    }
-
-    async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        throw new NotSupported (this.id + ' fetchCanceledAndClosedOrders() is not supported yet');
-    }
-
-    async fetchClosedOrdersWs (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        if (this.has['fetchOrdersWs']) {
-            const orders = await this.fetchOrdersWs (symbol, since, limit, params);
-            return this.filterBy (orders, 'status', 'closed') as Order[];
-        }
-        throw new NotSupported (this.id + ' fetchClosedOrdersWs() is not supported yet');
-    }
-
-    async fetchMyTrades (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' fetchMyTrades() is not supported yet');
-    }
-
-    async fetchMyLiquidations (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Liquidation[]> {
+    async fetchMyLiquidations (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
         throw new NotSupported (this.id + ' fetchMyLiquidations() is not supported yet');
     }
 
-    async fetchLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Liquidation[]> {
+    async fetchLiquidations (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Liquidation[]> {
         throw new NotSupported (this.id + ' fetchLiquidations() is not supported yet');
     }
 
-    async fetchMyTradesWs (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' fetchMyTradesWs() is not supported yet');
-    }
-
-    async watchMyTrades (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        throw new NotSupported (this.id + ' watchMyTrades() is not supported yet');
-    }
-
-    async fetchGreeks (symbol: string, params = {}): Promise<Greeks> {
+    async fetchGreeks (symbol: string, params: Dict = {}): Promise<Greeks> {
         throw new NotSupported (this.id + ' fetchGreeks() is not supported yet');
     }
 
-    async fetchDepositsWithdrawals (code: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    async fetchAllGreeks (symbols: Strings = undefined, params: Dict = {}): Promise<AllGreeks> {
+        throw new NotSupported (this.id + ' fetchAllGreeks() is not supported yet');
+    }
+
+    async fetchOptionChain (code: string, params: Dict = {}): Promise<OptionChain> {
+        throw new NotSupported (this.id + ' fetchOptionChain() is not supported yet');
+    }
+
+    async fetchOption (symbol: string, params: Dict = {}): Promise<Option> {
+        throw new NotSupported (this.id + ' fetchOption() is not supported yet');
+    }
+
+    async fetchConvertQuote (fromCode: string, toCode: string, amount: Num = undefined, params: Dict = {}): Promise<Conversion> {
+        throw new NotSupported (this.id + ' fetchConvertQuote() is not supported yet');
+    }
+
+    async fetchDepositsWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         /**
          * @method
          * @name exchange#fetchDepositsWithdrawals
@@ -4906,77 +7670,68 @@ export default class Exchange {
          * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
          * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
          * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
+         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
          */
         throw new NotSupported (this.id + ' fetchDepositsWithdrawals() is not supported yet');
     }
 
-    async fetchDeposits (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    async fetchDeposits (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         throw new NotSupported (this.id + ' fetchDeposits() is not supported yet');
     }
 
-    async fetchWithdrawals (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    async fetchWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         throw new NotSupported (this.id + ' fetchWithdrawals() is not supported yet');
     }
 
-    async fetchDepositsWs (code: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<{}> {
+    async fetchDepositsWs (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         throw new NotSupported (this.id + ' fetchDepositsWs() is not supported yet');
     }
 
-    async fetchWithdrawalsWs (code: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<{}> {
+    async fetchWithdrawalsWs (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         throw new NotSupported (this.id + ' fetchWithdrawalsWs() is not supported yet');
     }
 
-    async fetchFundingRateHistory (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<FundingRateHistory[]> {
+    async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
         throw new NotSupported (this.id + ' fetchFundingRateHistory() is not supported yet');
     }
 
-    async fetchFundingHistory (symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<FundingHistory[]> {
+    async fetchFundingHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingHistory[]> {
         throw new NotSupported (this.id + ' fetchFundingHistory() is not supported yet');
     }
 
-    async closePosition (symbol: string, side: OrderSide = undefined, params = {}): Promise<Order> {
-        throw new NotSupported (this.id + ' closePosition() is not supported yet');
-    }
-
-    async closeAllPositions (params = {}): Promise<Position[]> {
-        throw new NotSupported (this.id + ' closeAllPositions() is not supported yet');
-    }
-
-    async fetchL3OrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
-        throw new BadRequest (this.id + ' fetchL3OrderBook() is not supported yet');
-    }
-
-    parseLastPrice (price, market: Market = undefined): any {
+    parseLastPrice (price: Dict, market: Market = undefined): LastPrice {
         throw new NotSupported (this.id + ' parseLastPrice() is not supported yet');
     }
 
-    async fetchDepositAddress (code: string, params = {}) {
-        if (this.has['fetchDepositAddresses']) {
-            const depositAddresses = await this.fetchDepositAddresses ([ code ], params);
-            const depositAddress = this.safeValue (depositAddresses, code);
-            if (depositAddress === undefined) {
+    async fetchDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
+        if (this.has['fetchDepositAddresses'] !== undefined && this.has['fetchDepositAddresses'] !== false) {
+            const depositAddressesList = await this.fetchDepositAddresses ([ code ], params);
+            const depositAddresses = this.indexBy (depositAddressesList, 'currency');
+            if (this.safeDict (depositAddresses, code) === undefined) {
                 throw new InvalidAddress (this.id + ' fetchDepositAddress() could not find a deposit address for ' + code + ', make sure you have created a corresponding deposit address in your wallet on the exchange website');
-            } else {
-                return depositAddress;
             }
-        } else if (this.has['fetchDepositAddressesByNetwork']) {
+            return this.safeDict (depositAddresses, code) as DepositAddress;
+        } else if (this.has['fetchDepositAddressesByNetwork'] !== undefined && this.has['fetchDepositAddressesByNetwork'] !== false) {
             const network = this.safeString (params, 'network');
-            params = this.omit (params, 'network');
-            const addressStructures = await this.fetchDepositAddressesByNetwork (code, params);
+            const paramsOmitted: Dict = this.omit (params, 'network');
+            const addressStructures = await this.fetchDepositAddressesByNetwork (code, paramsOmitted);
             if (network !== undefined) {
-                return this.safeDict (addressStructures, network);
+                return this.safeDict (addressStructures, network) as DepositAddress;
             } else {
                 const keys = Object.keys (addressStructures);
-                const key = this.safeString (keys, 0);
-                return this.safeDict (addressStructures, key);
+                const key = keys[0];
+                return this.safeDict (addressStructures, key) as DepositAddress;
             }
         } else {
             throw new NotSupported (this.id + ' fetchDepositAddress() is not supported yet');
         }
     }
 
-    account (): Account {
+    async fetchContractDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
+        throw new NotSupported (this.id + ' fetchContractDepositAddress() is not supported yet');
+    }
+
+    account (): BalanceAccount {
         return {
             'free': undefined,
             'used': undefined,
@@ -4984,39 +7739,79 @@ export default class Exchange {
         };
     }
 
-    commonCurrencyCode (currency: string) {
-        if (!this.substituteCommonCurrencyCodes) {
-            return currency;
+    /**
+     * @ignore
+     * @method
+     * @description merges a per-market (isolated margin) account into a flat code-keyed balance dict, summing string fields when the code recurs across markets
+     * @param {object} result the code-keyed balance dict being built
+     * @param {string} code unified currency code
+     * @param {object} account a balance account with string free/used/total/debt
+     * @returns {object} result — callers MUST reassign the return value to their own result: PHP arrays are passed by value, so the mutation is not visible through the argument
+     */
+    mergeBalanceAccount (result: Dict, code: string, account: Dict): Dict {
+        if (!(code in result)) {
+            result[code] = account;
+            return result;
         }
-        return this.safeString (this.commonCurrencies, currency, currency);
+        const fields = [ 'free', 'used', 'total', 'debt' ];
+        for (let i = 0; i < fields.length; i++) {
+            const field = fields[i];
+            const current = this.safeString (result[code], field);
+            const incoming = this.safeString (account, field);
+            if (current === undefined) {
+                result[code][field] = incoming;
+            } else if (incoming !== undefined) {
+                result[code][field] = Precise.stringAdd (current, incoming);
+            }
+        }
+        return result;
     }
 
-    currency (code: string) {
-        if (this.currencies === undefined) {
+    commonCurrencyCode (code: string): string {
+        if (!this.substituteCommonCurrencyCodes) {
+            return code;
+        }
+        return this.safeString (this.commonCurrencies, code, code);
+    }
+
+    currency (code: Str): CurrencyInterface {
+        if (code === undefined) {
+            throw new ArgumentsRequired (this.id + ' currency() requires a code argument');
+        }
+        const keys = Object.keys (this.currencies);
+        const numCurrencies = keys.length;
+        if (numCurrencies === 0) {
             throw new ExchangeError (this.id + ' currencies not loaded');
         }
         if (typeof code === 'string') {
-            if (code in this.currencies) {
-                return this.currencies[code];
-            } else if (code in this.currencies_by_id) {
-                return this.currencies_by_id[code];
+            const currencies = this.currencies;
+            const currenciesById = this.currencies_by_id;
+            if (code in currencies) {
+                return currencies[code];
+            } else if ((currenciesById !== undefined) && (code in currenciesById)) {
+                return currenciesById[code];
             }
         }
         throw new ExchangeError (this.id + ' does not have currency code ' + code);
     }
 
-    market (symbol: string): MarketInterface {
-        if (this.markets === undefined) {
+    market (symbol: Str): MarketInterface {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' market() requires a symbol argument');
+        }
+        const markets = this.markets;
+        if (markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        if (symbol in this.markets) {
-            return this.markets[symbol];
-        } else if (symbol in this.markets_by_id) {
-            const markets = this.markets_by_id[symbol];
+        const marketsById = this.markets_by_id;
+        if (symbol in markets) {
+            return markets[symbol];
+        } else if ((marketsById !== undefined) && (symbol in marketsById)) {
+            const marketsList = marketsById[symbol];
             const defaultType = this.safeString2 (this.options, 'defaultType', 'defaultSubType', 'spot');
-            for (let i = 0; i < markets.length; i++) {
-                const market = markets[i];
-                if (market[defaultType]) {
+            for (let i = 0; i < marketsList.length; i++) {
+                const market = marketsList[i];
+                if (this.safeBool (market, defaultType, false)) {
                     return market;
                 }
             }
@@ -5024,19 +7819,20 @@ export default class Exchange {
             if (symbol.indexOf ('-') >= 0) {
                 const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ' ]
                 for (let i = 0; i < futureTypes.length; i++) {
+                    const typeString = '-' + futureTypes[i];
                     // if requested symbol is correct format (i.e. A/B:C-Wxxxxxx) then skip
-                    if (symbol.indexOf ('-' + futureTypes[i]) < 0) {
+                    if (symbol.indexOf (typeString) < 0) {
                         continue;
                     }
                     // replace  A/B:C-xxxxxx  into  A/B:C-Wxxxxxx
                     const symbolToCheck = symbol.replace ('-', '-' + futureTypes[i]);
                     // check if A/B:C-Wxxxxxx exist
-                    if (symbolToCheck in this.markets) {
-                        return this.markets[symbolToCheck];
+                    if (symbolToCheck in markets) {
+                        return markets[symbolToCheck];
                     }
                 }
             }
-            return markets[0];
+            return marketsList[0];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
             return this.createExpiredOptionMarket (symbol);
         }
@@ -5047,73 +7843,82 @@ export default class Exchange {
         throw new NotSupported (this.id + ' createExpiredOptionMarket () is not supported yet');
     }
 
-    handleWithdrawTagAndParams (tag, params): any {
-        if ((tag !== undefined) && (typeof tag === 'object')) {
-            params = this.extend (tag, params);
-            tag = undefined;
-        }
-        if (tag === undefined) {
-            tag = this.safeString (params, 'tag');
-            if (tag !== undefined) {
-                params = this.omit (params, 'tag');
+    isLeveragedCurrency (currencyCode: any, checkBaseCoin: Bool = false, existingCurrencies: NullableDict = undefined): boolean {
+        const leverageSuffixes = [
+            '2L', '2S', '3L', '3S', '4L', '4S', '5L', '5S', // Leveraged Tokens (LT)
+            'UP', 'DOWN', // exchange-specific (e.g. BLVT)
+            'BULL', 'BEAR', // similar
+        ];
+        for (let i = 0; i < leverageSuffixes.length; i++) {
+            const leverageSuffix = leverageSuffixes[i];
+            const endsWithSuffix: boolean = currencyCode.endsWith (leverageSuffix);
+            if (endsWithSuffix) {
+                if (!checkBaseCoin) {
+                    return true;
+                } else {
+                    // check if base currency is inside dict
+                    const baseCurrencyCode = currencyCode.replace (leverageSuffix, '');
+                    if ((existingCurrencies !== undefined) && (baseCurrencyCode in existingCurrencies)) {
+                        return true;
+                    }
+                }
             }
         }
-        return [ tag, params ];
+        return false;
     }
 
-    async createLimitOrder (symbol: string, side: OrderSide, amount: number, price: number, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'limit', side, amount, price, params);
-    }
-
-    async createMarketOrder (symbol: string, side: OrderSide, amount: number, price: number = undefined, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'market', side, amount, price, params);
-    }
-
-    async createLimitBuyOrder (symbol: string, amount: number, price: number, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'limit', 'buy', amount, price, params);
-    }
-
-    async createLimitSellOrder (symbol: string, amount: number, price: number, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'limit', 'sell', amount, price, params);
-    }
-
-    async createMarketBuyOrder (symbol: string, amount: number, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'market', 'buy', amount, undefined, params);
-    }
-
-    async createMarketSellOrder (symbol: string, amount: number, params = {}): Promise<Order> {
-        return await this.createOrder (symbol, 'market', 'sell', amount, undefined, params);
-    }
-
-    costToPrecision (symbol: string, cost) {
+    costToPrecision (symbol: Str, cost: any): Str {
+        if (cost === undefined) {
+            return undefined;
+        }
         const market = this.market (symbol);
-        return this.decimalToPrecision (cost, TRUNCATE, market['precision']['price'], this.precisionMode, this.paddingMode);
+        return this.decimalToPrecision (cost, TRUNCATE, this.safeString2 (market['precision'], 'cost', 'price'), this.precisionMode, this.paddingMode);
     }
 
-    priceToPrecision (symbol: string, price): string {
+    priceToPrecision (symbol: Str, price: any): Str {
+        if (price === undefined) {
+            return undefined;
+        }
         const market = this.market (symbol);
         const result = this.decimalToPrecision (price, ROUND, market['precision']['price'], this.precisionMode, this.paddingMode);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + this.numberToString (market['precision']['price']));
+            const pricePrecision = this.numberToString (market['precision']['price']);
+            if (pricePrecision === undefined) {
+                throw new BadSymbol (this.id + ' priceToPrecision() market ' + market['symbol'] + ' has no price precision');
+            }
+            throw new InvalidOrder (this.id + ' price of ' + market['symbol'] + ' must be greater than minimum price precision of ' + pricePrecision);
         }
         return result;
     }
 
-    amountToPrecision (symbol: string, amount) {
+    amountToPrecision (symbol: Str, amount: any): Str {
+        if (amount === undefined) {
+            return undefined;
+        }
         const market = this.market (symbol);
         const result = this.decimalToPrecision (amount, TRUNCATE, market['precision']['amount'], this.precisionMode, this.paddingMode);
         if (result === '0') {
-            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + this.numberToString (market['precision']['amount']));
+            const amountPrecision = this.numberToString (market['precision']['amount']);
+            if (amountPrecision === undefined) {
+                throw new BadSymbol (this.id + ' amountToPrecision() market ' + market['symbol'] + ' has no amount precision');
+            }
+            throw new InvalidOrder (this.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + amountPrecision);
         }
         return result;
     }
 
-    feeToPrecision (symbol: string, fee) {
+    feeToPrecision (symbol: Str, fee: any): Str {
+        if (fee === undefined) {
+            return undefined;
+        }
         const market = this.market (symbol);
         return this.decimalToPrecision (fee, ROUND, market['precision']['price'], this.precisionMode, this.paddingMode);
     }
 
-    currencyToPrecision (code: string, fee, networkCode = undefined) {
+    currencyToPrecision (code: Str, fee: any, networkCode: Str = undefined): Str {
+        if (code === undefined) {
+            throw new ArgumentsRequired (this.id + ' currencyToPrecision() requires a code argument');
+        }
         const currency = this.currencies[code];
         let precision = this.safeValue (currency, 'precision');
         if (networkCode !== undefined) {
@@ -5124,40 +7929,37 @@ export default class Exchange {
         if (precision === undefined) {
             return this.forceString (fee);
         } else {
-            return this.decimalToPrecision (fee, ROUND, precision, this.precisionMode, this.paddingMode);
+            const roundingMode = this.safeInteger (this.options, 'currencyToPrecisionRoundingMode', ROUND);
+            return this.decimalToPrecision (fee, roundingMode, precision, this.precisionMode, this.paddingMode);
         }
     }
 
-    forceString (value) {
+    forceString (value: any): Str {
         if (typeof value !== 'string') {
             return this.numberToString (value);
         }
         return value;
     }
 
-    isTickPrecision () {
+    isTickPrecision (): boolean {
         return this.precisionMode === TICK_SIZE;
     }
 
-    isDecimalPrecision () {
-        return this.precisionMode === DECIMAL_PLACES;
-    }
-
-    isSignificantPrecision () {
+    isSignificantPrecision (): boolean {
         return this.precisionMode === SIGNIFICANT_DIGITS;
     }
 
-    safeNumber (obj: object, key: IndexType, defaultNumber: number = undefined): Num {
+    safeNumber (obj: any, key: NullableIndexType, defaultNumber: Num = undefined): Num {
         const value = this.safeString (obj, key);
         return this.parseNumber (value, defaultNumber);
     }
 
-    safeNumberN (obj: object, arr: IndexType[], defaultNumber: number = undefined): Num {
+    safeNumberN (obj: object, arr: NullableIndexType[], defaultNumber: Num = undefined): Num {
         const value = this.safeStringN (obj, arr);
         return this.parseNumber (value, defaultNumber);
     }
 
-    parsePrecision (precision?: string) {
+    parsePrecision (precision?: string): Str {
         /**
          * @ignore
          * @method
@@ -5171,99 +7973,99 @@ export default class Exchange {
         if (precisionNumber === 0) {
             return '1';
         }
-        let parsedPrecision = '0.';
-        for (let i = 0; i < precisionNumber - 1; i++) {
-            parsedPrecision = parsedPrecision + '0';
+        if (precisionNumber > 0) {
+            let parsedPrecision = '0.';
+            for (let i = 0; i < precisionNumber - 1; i++) {
+                parsedPrecision = parsedPrecision + '0';
+            }
+            return parsedPrecision + '1';
+        } else {
+            let parsedPrecision = '1';
+            for (let i = 0; i < -1 - precisionNumber; i++) {
+                parsedPrecision = parsedPrecision + '0';
+            }
+            return parsedPrecision + '0';
         }
-        return parsedPrecision + '1';
     }
 
-    async loadTimeDifference (params = {}) {
+    integerPrecisionToAmount (precision: Str): Str {
+        /**
+         * @ignore
+         * @method
+         * @description handles positive & negative numbers too. parsePrecision() does not handle negative numbers, but this method handles
+         * @param {string} precision The number of digits to the right of the decimal
+         * @returns {string} a string number equal to 1e-precision
+         */
+        if (precision === undefined) {
+            return undefined;
+        }
+        if (Precise.stringGe (precision, '0')) {
+            return this.parsePrecision (precision);
+        } else {
+            const positivePrecisionString = Precise.stringAbs (precision);
+            if (positivePrecisionString === undefined) {
+                return undefined;
+            }
+            const positivePrecision = parseInt (positivePrecisionString);
+            let parsedPrecision = '1';
+            for (let i = 0; i < positivePrecision - 1; i++) {
+                parsedPrecision = parsedPrecision + '0';
+            }
+            return parsedPrecision + '0';
+        }
+    }
+
+    async loadTimeDifference (params: Dict = {}): Promise<any> {
         const serverTime = await this.fetchTime (params);
         const after = this.milliseconds ();
+        if (serverTime === undefined) {
+            throw new ExchangeError (this.id + ' loadTimeDifference() missing serverTime');
+        }
         this.options['timeDifference'] = after - serverTime;
-        return this.options['timeDifference'];
+        return this.parseToInt (this.options['timeDifference']);
     }
 
-    implodeHostname (url: string) {
+    implodeHostname (url: string): string {
         return this.implodeParams (url, { 'hostname': this.hostname });
     }
 
-    async fetchMarketLeverageTiers (symbol: string, params = {}) {
-        if (this.has['fetchLeverageTiers']) {
+    async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
+        if (this.has['fetchLeverageTiers'] !== undefined && this.has['fetchLeverageTiers'] !== false) {
             const market = this.market (symbol);
-            if (!market['contract']) {
+            if (!this.safeBool (market, 'contract', false)) {
                 throw new BadSymbol (this.id + ' fetchMarketLeverageTiers() supports contract markets only');
             }
             const tiers = await this.fetchLeverageTiers ([ symbol ]);
-            return this.safeValue (tiers, symbol);
+            const marketTiers = this.safeList (tiers, symbol);
+            return marketTiers as LeverageTier[];
         } else {
             throw new NotSupported (this.id + ' fetchMarketLeverageTiers() is not supported yet');
         }
     }
 
-    async createPostOnlyOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, params = {}) {
-        if (!this.has['createPostOnlyOrder']) {
-            throw new NotSupported (this.id + 'createPostOnlyOrder() is not supported yet');
-        }
-        const query = this.extend (params, { 'postOnly': true });
-        return await this.createOrder (symbol, type, side, amount, price, query);
+    async createSubAccount (name: string, params: Dict = {}): Promise<{}> {
+        throw new NotSupported (this.id + ' createSubAccount() is not supported yet');
     }
 
-    async createReduceOnlyOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, params = {}) {
-        if (!this.has['createReduceOnlyOrder']) {
-            throw new NotSupported (this.id + 'createReduceOnlyOrder() is not supported yet');
-        }
-        const query = this.extend (params, { 'reduceOnly': true });
-        return await this.createOrder (symbol, type, side, amount, price, query);
+    safeCurrencyCode (currencyId: Str, currency: Currency = undefined): Str {
+        const currencyResolved: Currency = this.safeCurrency (currencyId, currency);
+        return currencyResolved['code'];
     }
 
-    async createStopOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: number = undefined, stopPrice: number = undefined, params = {}) {
-        if (!this.has['createStopOrder']) {
-            throw new NotSupported (this.id + ' createStopOrder() is not supported yet');
-        }
-        if (stopPrice === undefined) {
-            throw new ArgumentsRequired (this.id + ' create_stop_order() requires a stopPrice argument');
-        }
-        const query = this.extend (params, { 'stopPrice': stopPrice });
-        return await this.createOrder (symbol, type, side, amount, price, query);
-    }
-
-    async createStopLimitOrder (symbol: string, side: OrderSide, amount: number, price: number, stopPrice: number, params = {}) {
-        if (!this.has['createStopLimitOrder']) {
-            throw new NotSupported (this.id + ' createStopLimitOrder() is not supported yet');
-        }
-        const query = this.extend (params, { 'stopPrice': stopPrice });
-        return await this.createOrder (symbol, 'limit', side, amount, price, query);
-    }
-
-    async createStopMarketOrder (symbol: string, side: OrderSide, amount: number, stopPrice: number, params = {}) {
-        if (!this.has['createStopMarketOrder']) {
-            throw new NotSupported (this.id + ' createStopMarketOrder() is not supported yet');
-        }
-        const query = this.extend (params, { 'stopPrice': stopPrice });
-        return await this.createOrder (symbol, 'market', side, amount, undefined, query);
-    }
-
-    safeCurrencyCode (currencyId: Str, currency: Currency = undefined): string {
-        currency = this.safeCurrency (currencyId, currency);
-        return currency['code'];
-    }
-
-    filterBySymbolSinceLimit (array, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterBySymbolSinceLimit (array: object[] | undefined, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false): any[] {
         return this.filterByValueSinceLimit (array, 'symbol', symbol, since, limit, 'timestamp', tail);
     }
 
-    filterByCurrencySinceLimit (array, code = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterByCurrencySinceLimit (array: object[] | undefined, code: Str = undefined, since: Int = undefined, limit: Int = undefined, tail = false): any[] {
         return this.filterByValueSinceLimit (array, 'currency', code, since, limit, 'timestamp', tail);
     }
 
-    filterBySymbolsSinceLimit (array, symbols: string[] = undefined, since: Int = undefined, limit: Int = undefined, tail = false) {
+    filterBySymbolsSinceLimit (array: object[] | undefined, symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, tail = false): any[] {
         const result = this.filterByArray (array, 'symbol', symbols, false);
         return this.filterBySinceLimit (result, since, limit, 'timestamp', tail);
     }
 
-    parseLastPrices (pricesData, symbols: string[] = undefined, params = {}) {
+    parseLastPrices (pricesData: any, symbols: Strings = undefined, params: Dict = {}): LastPrices {
         //
         // the value of tickers is either a dict or a list
         //
@@ -5283,28 +8085,26 @@ export default class Exchange {
         //         ...
         //     ]
         //
-        const results = [];
+        const results: LastPrice[] = [];
         if (Array.isArray (pricesData)) {
             for (let i = 0; i < pricesData.length; i++) {
-                const priceData = this.extend (this.parseLastPrice (pricesData[i]), params);
-                results.push (priceData);
+                results.push (this.extend (this.parseLastPrice (pricesData[i]), params));
             }
         } else {
             const marketIds = Object.keys (pricesData);
             for (let i = 0; i < marketIds.length; i++) {
                 const marketId = marketIds[i];
                 const market = this.safeMarket (marketId);
-                const priceData = this.extend (this.parseLastPrice (pricesData[marketId], market), params);
-                results.push (priceData);
+                results.push (this.extend (this.parseLastPrice (pricesData[marketId], market), params));
             }
         }
-        symbols = this.marketSymbols (symbols);
-        return this.filterByArray (results, 'symbol', symbols);
+        return this.indexBy (this.filterByArray (results, 'symbol', this.marketSymbols (symbols), false), 'symbol');
     }
 
-    parseTickers (tickers, symbols: string[] = undefined, params = {}): Dictionary<Ticker> {
+    parseTickers (tickers: any, symbols: Strings = undefined, params: Dict = {}): Tickers {
         //
         // the value of tickers is either a dict or a list
+        //
         //
         // dict
         //
@@ -5324,51 +8124,74 @@ export default class Exchange {
         //         ...
         //     ]
         //
-        const results = [];
+        const results: Ticker[] = [];
         if (Array.isArray (tickers)) {
             for (let i = 0; i < tickers.length; i++) {
-                const ticker = this.extend (this.parseTicker (tickers[i]), params);
-                results.push (ticker);
+                results.push (this.extend (this.parseTicker (tickers[i]), params));
             }
         } else {
             const marketIds = Object.keys (tickers);
             for (let i = 0; i < marketIds.length; i++) {
                 const marketId = marketIds[i];
                 const market = this.safeMarket (marketId);
-                const ticker = this.extend (this.parseTicker (tickers[marketId], market), params);
-                results.push (ticker);
+                results.push (this.extend (this.parseTicker (tickers[marketId], market), params));
             }
         }
-        symbols = this.marketSymbols (symbols);
-        return this.filterByArray (results, 'symbol', symbols);
+        return this.filterByArrayTickers (results, 'symbol', this.marketSymbols (symbols));
     }
 
-    parseDepositAddresses (addresses, codes: string[] = undefined, indexed = true, params = {}) {
-        let result = [];
+    parseDepositAddresses (addresses: List, codes: Strings = undefined, indexed = true, params: Dict = {}): DepositAddress[] {
+        let result: DepositAddress[] = [];
         for (let i = 0; i < addresses.length; i++) {
             const address = this.extend (this.parseDepositAddress (addresses[i]), params);
             result.push (address);
         }
         if (codes !== undefined) {
-            result = this.filterByArray (result, 'currency', codes, false);
+            result = this.toArray (this.filterByArray (result, 'currency', codes, false));
         }
         if (indexed) {
-            return this.indexBy (result, 'currency');
+            result = this.toArray (this.filterByArray (result, 'currency', undefined, indexed));
         }
         return result;
     }
 
-    parseBorrowInterests (response, market: Market = undefined) {
-        const interests = [];
+    parseBorrowInterests (response: List, market: Market = undefined): BorrowInterest[] {
+        const interests: BorrowInterest[] = [];
         for (let i = 0; i < response.length; i++) {
-            const row = response[i];
+            const row = this.safeDict (response, i, {});
             interests.push (this.parseBorrowInterest (row, market));
         }
-        return interests;
+        return interests as BorrowInterest[];
     }
 
-    parseFundingRateHistories (response, market = undefined, since: Int = undefined, limit: Int = undefined): FundingRateHistory[] {
-        const rates = [];
+    parseBorrowRate (info: any, currency: Currency = undefined): Dict {
+        throw new NotSupported (this.id + ' parseBorrowRate() is not supported yet');
+    }
+
+    parseBorrowRateHistory (response: any, code: Str, since: Int, limit: Int) {
+        const result: Dict[] = [];
+        for (let i = 0; i < response.length; i++) {
+            const item = this.safeDict (response, i);
+            const borrowRate = this.parseBorrowRate (item);
+            result.push (borrowRate);
+        }
+        const sorted = this.sortBy (result, 'timestamp');
+        return this.filterByCurrencySinceLimit (sorted, code, since, limit);
+    }
+
+    parseIsolatedBorrowRates (info: List): IsolatedBorrowRates {
+        const result: Dict = {};
+        for (let i = 0; i < info.length; i++) {
+            const item = this.safeDict (info, i, {});
+            const borrowRate = this.parseIsolatedBorrowRate (item);
+            const symbol = this.safeString (borrowRate, 'symbol');
+            result[symbol as string] = borrowRate;
+        }
+        return result as any;
+    }
+
+    parseFundingRateHistories (response: List, market: Market = undefined, since: Int = undefined, limit: Int = undefined): FundingRateHistory[] {
+        const rates: FundingRateHistory[] = [];
         for (let i = 0; i < response.length; i++) {
             const entry = response[i];
             rates.push (this.parseFundingRateHistory (entry, market));
@@ -5379,32 +8202,111 @@ export default class Exchange {
     }
 
     safeSymbol (marketId: Str, market: Market = undefined, delimiter: Str = undefined, marketType: Str = undefined): string {
-        market = this.safeMarket (marketId, market, delimiter, marketType);
-        return market['symbol'];
+        const marketResolved: Market = this.safeMarket (marketId, market, delimiter, marketType);
+        return marketResolved['symbol'];
     }
 
-    parseFundingRate (contract: string, market: Market = undefined): object {
+    parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         throw new NotSupported (this.id + ' parseFundingRate() is not supported yet');
     }
 
-    parseFundingRates (response, market: Market = undefined) {
-        const result = {};
+    parseFundingRates (response: List, symbols: Strings = undefined): FundingRates {
+        const fundingRates: Dict = {};
         for (let i = 0; i < response.length; i++) {
-            const parsed = this.parseFundingRate (response[i], market);
-            result[parsed['symbol']] = parsed;
+            const entry = response[i];
+            const parsed = this.parseFundingRate (entry);
+            if (parsed['symbol'] !== undefined) {
+                fundingRates[parsed['symbol']] = parsed;
+            }
         }
-        return result;
+        return this.indexBy (this.filterByArray (fundingRates, 'symbol', symbols, false), 'symbol') as FundingRates;
     }
 
-    isTriggerOrder (params) {
+    parseLongShortRatio (info: Dict, market: Market = undefined): LongShortRatio {
+        throw new NotSupported (this.id + ' parseLongShortRatio() is not supported yet');
+    }
+
+    parseLongShortRatioHistory (response: List, market: Market = undefined, since: Int = undefined, limit: Int = undefined): LongShortRatio[] {
+        const rates: LongShortRatio[] = [];
+        for (let i = 0; i < response.length; i++) {
+            const entry = response[i];
+            rates.push (this.parseLongShortRatio (entry, market));
+        }
+        const sorted = this.sortBy (rates, 'timestamp');
+        const symbol = (market === undefined) ? undefined : market['symbol'];
+        return this.filterBySymbolSinceLimit (sorted, symbol, since, limit) as LongShortRatio[];
+    }
+
+    handleTriggerPricesAndParams (symbol: any, params: Dict, omitParams = true): [Str, Str, Str, Dict] {
+        //
+        const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
+        let triggerPriceStr: Str = undefined;
+        const stopLossPrice = this.safeString (params, 'stopLossPrice');
+        let stopLossPriceStr: Str = undefined;
+        const takeProfitPrice = this.safeString (params, 'takeProfitPrice');
+        let takeProfitPriceStr: Str = undefined;
+        //
+        const keysToOmit: string[] = [];
+        if (triggerPrice !== undefined) {
+            if (omitParams) {
+                keysToOmit.push ('triggerPrice');
+                keysToOmit.push ('stopPrice');
+            }
+            triggerPriceStr = this.priceToPrecision (symbol, parseFloat (triggerPrice));
+        }
+        if (stopLossPrice !== undefined) {
+            if (omitParams) {
+                keysToOmit.push ('stopLossPrice');
+            }
+            stopLossPriceStr = this.priceToPrecision (symbol, parseFloat (stopLossPrice));
+        }
+        if (takeProfitPrice !== undefined) {
+            if (omitParams) {
+                keysToOmit.push ('takeProfitPrice');
+            }
+            takeProfitPriceStr = this.priceToPrecision (symbol, parseFloat (takeProfitPrice));
+        }
+        const keysToOmitLength = keysToOmit.length;
+        const paramsOmitted = (keysToOmitLength > 0) ? this.omit (params, keysToOmit) : params;
+        return [ triggerPriceStr, stopLossPriceStr, takeProfitPriceStr, paramsOmitted ];
+    }
+
+    handleTriggerDirectionAndParams (params: Dict, exchangeSpecificKey: Str = undefined, allowEmpty: Bool = false): [Str, Dict] {
+        /**
+         * @ignore
+         * @method
+         * @returns {[string, object]} the trigger-direction value and omited params
+         */
+        let triggerDirection = this.safeString (params, 'triggerDirection');
+        const exchangeSpecificDefined = (exchangeSpecificKey !== undefined) && (exchangeSpecificKey in params);
+        const paramsOmitted = (triggerDirection !== undefined) ? this.omit (params, 'triggerDirection') : params;
+        // throw exception if:
+        // A) if provided value is not unified (support old "up/down" strings too)
+        // B) if exchange specific "trigger direction key" (eg. "stopPriceSide") was not provided
+        if (!this.inArray (triggerDirection, [ 'ascending', 'descending', 'up', 'down', 'above', 'below' ]) && !exchangeSpecificDefined && !allowEmpty) {
+            throw new ArgumentsRequired (this.id + ' createOrder() : trigger orders require params["triggerDirection"] to be either "ascending" or "descending"');
+        }
+        // if old format was provided, overwrite to new
+        if (triggerDirection === 'up' || triggerDirection === 'above') {
+            triggerDirection = 'ascending';
+        } else if (triggerDirection === 'down' || triggerDirection === 'below') {
+            triggerDirection = 'descending';
+        }
+        return [ triggerDirection, paramsOmitted ];
+    }
+
+    handleTriggerAndParams (params: any): [Bool, Dict] {
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
-        if (isTrigger) {
-            params = this.omit (params, [ 'trigger', 'stop' ]);
-        }
-        return [ isTrigger, params ];
+        const paramsOmitted = (isTrigger === true) ? this.omit (params, [ 'trigger', 'stop' ]) : params;
+        return [ isTrigger, paramsOmitted ];
     }
 
-    isPostOnly (isMarketOrder: boolean, exchangeSpecificParam, params = {}) {
+    isTriggerOrder (params: any): [Bool, Dict] {
+        // for backwards compatibility
+        return this.handleTriggerAndParams (params);
+    }
+
+    isPostOnly (isMarketOrder: boolean, exchangeSpecificParam: Bool, params: Dict = {}): boolean {
         /**
          * @ignore
          * @method
@@ -5414,12 +8316,11 @@ export default class Exchange {
          * @returns {boolean} true if a post only order, false otherwise
          */
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
-        let postOnly = this.safeBool2 (params, 'postOnly', 'post_only', false);
         // we assume timeInForce is uppercase from safeStringUpper (params, 'timeInForce')
         const ioc = timeInForce === 'IOC';
         const fok = timeInForce === 'FOK';
         const timeInForcePostOnly = timeInForce === 'PO';
-        postOnly = postOnly || timeInForcePostOnly || exchangeSpecificParam;
+        const postOnly = this.safeBool2 (params, 'postOnly', 'post_only', false) || timeInForcePostOnly || exchangeSpecificParam;
         if (postOnly) {
             if (ioc || fok) {
                 throw new InvalidOrder (this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
@@ -5433,7 +8334,7 @@ export default class Exchange {
         }
     }
 
-    handlePostOnly (isMarketOrder: boolean, exchangeSpecificPostOnlyOption: boolean, params: any = {}) {
+    handlePostOnly (isMarketOrder: boolean, exchangeSpecificPostOnlyOption: boolean, params: Dict = {}): [boolean, Dict] {
         /**
          * @ignore
          * @method
@@ -5443,52 +8344,63 @@ export default class Exchange {
          * @returns {Array}
          */
         const timeInForce = this.safeStringUpper (params, 'timeInForce');
-        let postOnly = this.safeBool (params, 'postOnly', false);
         const ioc = timeInForce === 'IOC';
         const fok = timeInForce === 'FOK';
         const po = timeInForce === 'PO';
-        postOnly = postOnly || po || exchangeSpecificPostOnlyOption;
+        const postOnly = this.safeBool (params, 'postOnly', false) || po || exchangeSpecificPostOnlyOption;
         if (postOnly) {
             if (ioc || fok) {
                 throw new InvalidOrder (this.id + ' postOnly orders cannot have timeInForce equal to ' + timeInForce);
             } else if (isMarketOrder) {
                 throw new InvalidOrder (this.id + ' market orders cannot be postOnly');
             } else {
+                let keysToOmit: string[] = [];
                 if (po) {
-                    params = this.omit (params, 'timeInForce');
+                    keysToOmit = [ 'timeInForce', 'postOnly' ];
+                } else {
+                    keysToOmit = [ 'postOnly' ];
                 }
-                params = this.omit (params, 'postOnly');
-                return [ true, params ];
+                const paramsOmitted = this.omit (params, keysToOmit);
+                return [ true, paramsOmitted ];
             }
         }
         return [ false, params ];
     }
 
-    async fetchLastPrices (symbols: string[] = undefined, params = {}): Promise<{}> {
+    async fetchLastPrices (symbols: Strings = undefined, params: Dict = {}): Promise<LastPrices> {
         throw new NotSupported (this.id + ' fetchLastPrices() is not supported yet');
     }
 
-    async fetchTradingFees (params = {}): Promise<{}> {
+    async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         throw new NotSupported (this.id + ' fetchTradingFees() is not supported yet');
     }
 
-    async fetchTradingFeesWs (params = {}): Promise<{}> {
+    async fetchTradingFeesWs (params: Dict = {}): Promise<TradingFees> {
         throw new NotSupported (this.id + ' fetchTradingFeesWs() is not supported yet');
     }
 
-    async fetchTradingFee (symbol: string, params = {}): Promise<{}> {
-        if (!this.has['fetchTradingFees']) {
-            throw new NotSupported (this.id + ' fetchTradingFee() is not supported yet');
-        }
-        return await this.fetchTradingFees (params);
+    async fetchConvertCurrencies (params: Dict = {}): Promise<Currencies> {
+        throw new NotSupported (this.id + ' fetchConvertCurrencies() is not supported yet');
     }
 
-    parseOpenInterest (interest, market: Market = undefined): OpenInterest {
+    parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
         throw new NotSupported (this.id + ' parseOpenInterest () is not supported yet');
     }
 
-    parseOpenInterests (response, market = undefined, since: Int = undefined, limit: Int = undefined): OpenInterest[] {
-        const interests = [];
+    parseOpenInterests (response: List, symbols: Strings = undefined): OpenInterests {
+        const result: Dict = {};
+        for (let i = 0; i < response.length; i++) {
+            const entry = response[i];
+            const parsed = this.parseOpenInterest (entry);
+            if (parsed['symbol'] !== undefined) {
+                result[parsed['symbol']] = parsed;
+            }
+        }
+        return this.indexBy (this.filterByArray (result, 'symbol', symbols, false), 'symbol');
+    }
+
+    parseOpenInterestsHistory (response: any, market: Market = undefined, since: Int = undefined, limit: Int = undefined): OpenInterest[] {
+        const interests: BorrowInterest[] = [];
         for (let i = 0; i < response.length; i++) {
             const entry = response[i];
             const interest = this.parseOpenInterest (entry, market);
@@ -5499,27 +8411,47 @@ export default class Exchange {
         return this.filterBySymbolSinceLimit (sorted, symbol, since, limit);
     }
 
-    async fetchFundingRate (symbol: string, params = {}): Promise<FundingRate> {
-        if (this.has['fetchFundingRates']) {
+    async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
+        if (this.has['fetchFundingRates'] !== undefined && this.has['fetchFundingRates'] !== false) {
             await this.loadMarkets ();
             const market = this.market (symbol);
-            symbol = market['symbol'];
-            if (!market['contract']) {
+            const symbolResolved: string = market['symbol'];
+            if (!this.safeBool (market, 'contract', false)) {
                 throw new BadSymbol (this.id + ' fetchFundingRate() supports contract markets only');
             }
-            const rates = await this.fetchFundingRates ([ symbol ], params);
-            const rate = this.safeValue (rates, symbol);
+            const rates = await this.fetchFundingRates ([ symbolResolved ], params);
+            const rate = this.safeDict (rates, symbolResolved);
             if (rate === undefined) {
-                throw new NullResponse (this.id + ' fetchFundingRate () returned no data for ' + symbol);
+                throw new NullResponse (this.id + ' fetchFundingRate () returned no data for ' + symbolResolved);
             } else {
-                return rate;
+                return rate as FundingRate;
             }
         } else {
             throw new NotSupported (this.id + ' fetchFundingRate () is not supported yet');
         }
     }
 
-    async fetchMarkOHLCV (symbol, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async fetchFundingInterval (symbol: string, params: Dict = {}): Promise<FundingRate> {
+        if (this.has['fetchFundingIntervals'] !== undefined && this.has['fetchFundingIntervals'] !== false) {
+            await this.loadMarkets ();
+            const market = this.market (symbol);
+            const symbolResolved: string = market['symbol'];
+            if (!this.safeBool (market, 'contract', false)) {
+                throw new BadSymbol (this.id + ' fetchFundingInterval() supports contract markets only');
+            }
+            const rates = await this.fetchFundingIntervals ([ symbolResolved ], params);
+            const rate = this.safeDict (rates, symbolResolved);
+            if (rate === undefined) {
+                throw new NullResponse (this.id + ' fetchFundingInterval() returned no data for ' + symbolResolved);
+            } else {
+                return rate as FundingRate;
+            }
+        } else {
+            throw new NotSupported (this.id + ' fetchFundingInterval() is not supported yet');
+        }
+    }
+
+    async fetchMarkOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         /**
          * @method
          * @name exchange#fetchMarkOHLCV
@@ -5531,8 +8463,8 @@ export default class Exchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
-        if (this.has['fetchMarkOHLCV']) {
-            const request = {
+        if (this.has['fetchMarkOHLCV'] !== undefined && this.has['fetchMarkOHLCV'] !== false) {
+            const request: Dict = {
                 'price': 'mark',
             };
             return await this.fetchOHLCV (symbol, timeframe, since, limit, this.extend (request, params));
@@ -5541,7 +8473,7 @@ export default class Exchange {
         }
     }
 
-    async fetchIndexOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async fetchIndexOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         /**
          * @method
          * @name exchange#fetchIndexOHLCV
@@ -5553,8 +8485,8 @@ export default class Exchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
-        if (this.has['fetchIndexOHLCV']) {
-            const request = {
+        if (this.has['fetchIndexOHLCV'] !== undefined && this.has['fetchIndexOHLCV'] !== false) {
+            const request: Dict = {
                 'price': 'index',
             };
             return await this.fetchOHLCV (symbol, timeframe, since, limit, this.extend (request, params));
@@ -5563,7 +8495,7 @@ export default class Exchange {
         }
     }
 
-    async fetchPremiumIndexOHLCV (symbol: string, timeframe = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    async fetchPremiumIndexOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         /**
          * @method
          * @name exchange#fetchPremiumIndexOHLCV
@@ -5575,8 +8507,8 @@ export default class Exchange {
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @returns {float[][]} A list of candles ordered as timestamp, open, high, low, close, undefined
          */
-        if (this.has['fetchPremiumIndexOHLCV']) {
-            const request = {
+        if (this.has['fetchPremiumIndexOHLCV'] !== undefined && this.has['fetchPremiumIndexOHLCV'] !== false) {
+            const request: Dict = {
                 'price': 'premiumIndex',
             };
             return await this.fetchOHLCV (symbol, timeframe, since, limit, this.extend (request, params));
@@ -5585,7 +8517,7 @@ export default class Exchange {
         }
     }
 
-    handleTimeInForce (params = {}) {
+    handleTimeInForce (params: Dict = {}): Str {
         /**
          * @ignore
          * @method
@@ -5603,7 +8535,7 @@ export default class Exchange {
         return undefined;
     }
 
-    convertTypeToAccount (account) {
+    convertTypeToAccount (account: any) {
         /**
          * @ignore
          * @method
@@ -5615,7 +8547,10 @@ export default class Exchange {
         const lowercaseAccount = account.toLowerCase ();
         if (lowercaseAccount in accountsByType) {
             return accountsByType[lowercaseAccount];
-        } else if ((account in this.markets) || (account in this.markets_by_id)) {
+        }
+        const markets = this.markets;
+        const marketsById = this.markets_by_id;
+        if (((markets !== undefined) && (account in markets)) || ((marketsById !== undefined) && (account in marketsById))) {
             const market = this.market (account);
             return market['id'];
         } else {
@@ -5623,7 +8558,7 @@ export default class Exchange {
         }
     }
 
-    checkRequiredArgument (methodName: string, argument, argumentName, options = []) {
+    checkRequiredArgument (methodName: string, argument: any, argumentName: string, options: string[] = []) {
         /**
          * @ignore
          * @method
@@ -5659,7 +8594,7 @@ export default class Exchange {
         }
     }
 
-    parseDepositWithdrawFees (response, codes: string[] = undefined, currencyIdKey = undefined): any {
+    parseDepositWithdrawFees (response: any, codes: Strings = undefined, currencyIdKey: Str = undefined): Dict {
         /**
          * @ignore
          * @method
@@ -5668,8 +8603,7 @@ export default class Exchange {
          * @param {str} currencyIdKey *should only be undefined when response is a dictionary* the object key that corresponds to the currency id
          * @returns {object} objects with withdraw and deposit fees, indexed by currency codes
          */
-        const depositWithdrawFees = {};
-        codes = this.marketCodes (codes);
+        const depositWithdrawFees: Dict = {};
         const isArray = Array.isArray (response);
         let responseKeys = response;
         if (!isArray) {
@@ -5678,21 +8612,24 @@ export default class Exchange {
         for (let i = 0; i < responseKeys.length; i++) {
             const entry = responseKeys[i];
             const dictionary = isArray ? entry : response[entry];
-            const currencyId = isArray ? this.safeString (dictionary, currencyIdKey) : entry;
-            const currency = this.safeValue (this.currencies_by_id, currencyId);
-            const code = this.safeString (currency, 'code', currencyId);
+            let currencyId = entry;
+            if (isArray) {
+                currencyId = (currencyIdKey === undefined) ? undefined : this.safeString (dictionary, currencyIdKey);
+            }
+            const currency = this.safeCurrency (currencyId);
+            const code = this.safeString (currency, 'code');
             if ((codes === undefined) || (this.inArray (code, codes))) {
-                depositWithdrawFees[code] = this.parseDepositWithdrawFee (dictionary, currency);
+                depositWithdrawFees[code as string] = this.parseDepositWithdrawFee (dictionary, currency);
             }
         }
         return depositWithdrawFees;
     }
 
-    parseDepositWithdrawFee (fee, currency: Currency = undefined): any {
+    parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
         throw new NotSupported (this.id + ' parseDepositWithdrawFee() is not supported yet');
     }
 
-    depositWithdrawFee (info): any {
+    depositWithdrawFee (info: NullableDict): Dict {
         return {
             'info': info,
             'withdraw': {
@@ -5707,7 +8644,7 @@ export default class Exchange {
         };
     }
 
-    assignDefaultDepositWithdrawFees (fee, currency = undefined): any {
+    assignDefaultDepositWithdrawFees (fee: Dict, currency: Currency = undefined): Dict {
         /**
          * @ignore
          * @method
@@ -5734,11 +8671,11 @@ export default class Exchange {
         return fee;
     }
 
-    parseIncome (info, market: Market = undefined): object {
+    parseIncome (info: Dict, market: Market = undefined): object {
         throw new NotSupported (this.id + ' parseIncome () is not supported yet');
     }
 
-    parseIncomes (incomes, market = undefined, since: Int = undefined, limit: Int = undefined): FundingHistory[] {
+    parseIncomes (incomes: any, market: Market = undefined, since: Int = undefined, limit: Int = undefined): FundingHistory[] {
         /**
          * @ignore
          * @method
@@ -5747,36 +8684,49 @@ export default class Exchange {
          * @param {object} market ccxt market
          * @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
          * @param {int} [limit] limits the number of items in the response
-         * @returns {object[]} an array of [funding history structures]{@link https://docs.ccxt.com/#/?id=funding-history-structure}
+         * @returns {object[]} an array of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
          */
-        const result = [];
+        const result: Dict[] = [];
         for (let i = 0; i < incomes.length; i++) {
             const entry = incomes[i];
             const parsed = this.parseIncome (entry, market);
             result.push (parsed);
         }
         const sorted = this.sortBy (result, 'timestamp');
-        return this.filterBySinceLimit (sorted, since, limit);
+        const symbol = this.safeString (market, 'symbol');
+        return this.filterBySymbolSinceLimit (sorted, symbol, since, limit);
     }
 
-    getMarketFromSymbols (symbols: string[] = undefined) {
+    getMarketFromSymbols (symbols: string[]): MarketInterface;
+    getMarketFromSymbols (symbols?: Strings): Market;
+    getMarketFromSymbols (symbols: Strings = undefined): Market {
+        /**
+         * @param {string[]|undefined} symbols list of unified symbols (first element selects the market)
+         * @returns {MarketInterface|undefined} market structure for the first symbol, or undefined if symbols is undefined
+         * Overloads: non-null `string[]` input yields `MarketInterface`; optional input yields `Market`.
+         */
         if (symbols === undefined) {
             return undefined;
         }
         const firstMarket = this.safeString (symbols, 0);
+        if (firstMarket === undefined) {
+            // an empty symbols list must behave like an undefined one,
+            // this.market (undefined) would throw an unreadable error
+            return undefined;
+        }
         const market = this.market (firstMarket);
         return market;
     }
 
-    parseWsOHLCVs (ohlcvs: object[], market: any = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined) {
-        const results = [];
+    parseWsOHLCVs (ohlcvs: object[], market: Market = undefined, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined): OHLCV[] {
+        const results: OHLCV[] = [];
         for (let i = 0; i < ohlcvs.length; i++) {
-            results.push (this.parseWsOHLCV (ohlcvs[i], market));
+            results.push (this.parseWsOHLCV (this.safeValue (ohlcvs, i), market));
         }
         return results;
     }
 
-    async fetchTransactions (code: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Transaction[]> {
+    async fetchTransactions (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         /**
          * @method
          * @name exchange#fetchTransactions
@@ -5786,177 +8736,230 @@ export default class Exchange {
          * @param {int} [since] timestamp in ms of the earliest deposit/withdrawal, default is undefined
          * @param {int} [limit] max number of deposit/withdrawals to return, default is undefined
          * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
+         * @returns {object} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
          */
-        if (this.has['fetchDepositsWithdrawals']) {
+        if (this.has['fetchDepositsWithdrawals'] !== undefined && this.has['fetchDepositsWithdrawals'] !== false) {
             return await this.fetchDepositsWithdrawals (code, since, limit, params);
         } else {
             throw new NotSupported (this.id + ' fetchTransactions () is not supported yet');
         }
     }
 
-    filterByArrayPositions (objects, key: IndexType, values = undefined, indexed = true): Position[] {
+    filterByArrayPositions (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined): Position[] {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a list of positions
          */
-        return this.filterByArray (objects, key, values, indexed) as Position[];
+        return this.toArray (this.filterByArray (objects, key, values, false)) as Position[];
     }
 
-    filterByArrayTickers (objects, key: IndexType, values = undefined, indexed = true): Dictionary<Ticker> {
+    filterByArrayTickers (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined): Dictionary<Ticker> {
         /**
          * @ignore
          * @method
          * @description Typed wrapper for filterByArray that returns a dictionary of tickers
          */
-        return this.filterByArray (objects, key, values, indexed) as Dictionary<Ticker>;
+        return this.indexBy (this.filterByArray (objects, key, values, false), key) as Dictionary<Ticker>;
     }
 
-    createOHLCVObject (symbol: string, timeframe: string, data): Dictionary<Dictionary<OHLCV[]>> {
-        const res = {};
+    filterByArrayADLRanks (objects: Dictionary<any> | object[] | undefined, key: IndexType, values: any = undefined, indexed = true): ADL[] {
+        /**
+         * @ignore
+         * @method
+         * @description Typed wrapper for filterByArray that returns a list of ADL Ranks
+         */
+        return this.toArray (this.filterByArray (objects, key, values, indexed)) as ADL[];
+    }
+
+    createOHLCVObject (symbol: string, timeframe: string, data: OHLCV[]): Dictionary<Dictionary<OHLCV[]>> {
+        const res: Dict = {};
         res[symbol] = {};
         res[symbol][timeframe] = data;
         return res;
     }
 
-    handleMaxEntriesPerRequestAndParams (method: string, maxEntriesPerRequest: Int = undefined, params = {}): [Int, any] {
-        let newMaxEntriesPerRequest = undefined;
-        [ newMaxEntriesPerRequest, params ] = this.handleOptionAndParams (params, method, 'maxEntriesPerRequest');
-        if ((newMaxEntriesPerRequest !== undefined) && (newMaxEntriesPerRequest !== maxEntriesPerRequest)) {
-            maxEntriesPerRequest = newMaxEntriesPerRequest;
-        }
-        if (maxEntriesPerRequest === undefined) {
-            maxEntriesPerRequest = 1000; // default to 1000
-        }
-        return [ maxEntriesPerRequest, params ];
+    handleMaxEntriesPerRequestAndParams (method: string, maxEntriesPerRequest: Int = undefined, params: Dict = {}): [Int, any] {
+        const [ newMaxEntriesPerRequest, paramsMaxEntriesPerRequest ] = this.handleOptionIntegerAndParams (params, method, 'maxEntriesPerRequest');
+        const maxEntriesPerRequestOption = (newMaxEntriesPerRequest !== undefined) ? newMaxEntriesPerRequest : maxEntriesPerRequest;
+        const maxEntriesPerRequestResolved = (maxEntriesPerRequestOption === undefined) ? 1000 : maxEntriesPerRequestOption; // default to 1000
+        return [ maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest ];
     }
 
-    async fetchPaginatedCallDynamic (method: string, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, params = {}, maxEntriesPerRequest: Int = undefined): Promise<any> {
-        let maxCalls = undefined;
-        [ maxCalls, params ] = this.handleOptionAndParams (params, method, 'paginationCalls', 10);
-        let maxRetries = undefined;
-        [ maxRetries, params ] = this.handleOptionAndParams (params, method, 'maxRetries', 3);
-        let paginationDirection = undefined;
-        [ paginationDirection, params ] = this.handleOptionAndParams (params, method, 'paginationDirection', 'backward');
-        let paginationTimestamp = undefined;
-        let calls = 0;
-        let result = [];
+    async fetchPaginatedCallDynamic (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, maxEntriesPerRequest: Int = undefined, removeRepeated = true): Promise<any[]> {
+        const [ maxCallsPaginationCalls, paramsPaginationCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', 10);
+        const [ maxRetriesOption, paramsMaxRetries ] = this.handleOptionIntegerAndParams (paramsPaginationCalls, method, 'maxRetries', 3);
+        const [ removeRepeatedOption, paramsRemoveRepeated ] = this.handleOptionAndParams (paramsMaxRetries, method, 'removeRepeated', removeRepeated);
+        const [ paginationDirection, paramsPaginationDirection ] = this.handleOptionStringAndParams (paramsRemoveRepeated, method, 'paginationDirection', 'backward');
+        let paginationTimestamp: Int = undefined;
+        let result: any[] = [];
         let errors = 0;
-        const until = this.safeInteger2 (params, 'untill', 'till'); // do not omit it from params here
-        [ maxEntriesPerRequest, params ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, params);
+        const until = this.safeIntegerN (paramsPaginationDirection, [ 'until', 'untill', 'till' ]); // do not omit it from params here
+        const [ maxEntriesPerRequestOption, paramsMaxEntriesPerRequest ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, paramsPaginationDirection);
         if ((paginationDirection === 'forward')) {
             if (since === undefined) {
                 throw new ArgumentsRequired (this.id + ' pagination requires a since argument when paginationDirection set to forward');
             }
             paginationTimestamp = since;
         }
-        while ((calls < maxCalls)) {
-            calls += 1;
+        let shouldBreak = false;
+        for (let i = 0; i < maxCallsPaginationCalls; i++) {
             try {
                 if (paginationDirection === 'backward') {
                     // do it backwards, starting from the last
                     // UNTIL filtering is required in order to work
                     if (paginationTimestamp !== undefined) {
-                        params['until'] = paginationTimestamp - 1;
+                        paramsMaxEntriesPerRequest['until'] = paginationTimestamp - 1;
                     }
-                    const response = await this[method] (symbol, undefined, maxEntriesPerRequest, params);
-                    const responseLength = response.length;
+                    const response = await this[method] (symbol, undefined, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const responseLength: number = response.length;
                     if (this.verbose) {
-                        const backwardMessage = 'Dynamic pagination call ' + calls + ' method ' + method + ' response length ' + responseLength + ' timestamp ' + paginationTimestamp;
+                        let backwardMessage = 'Dynamic pagination call ' + this.numberToString (i + 1) + ' method ' + method + ' response length ' + responseLength.toString ();
+                        if (paginationTimestamp !== undefined) {
+                            backwardMessage += ' timestamp ' + this.numberToString (paginationTimestamp);
+                        }
                         this.log (backwardMessage);
                     }
                     if (responseLength === 0) {
+                        shouldBreak = true;
                         break;
                     }
                     errors = 0;
                     result = this.arrayConcat (result, response);
-                    const firstElement = this.safeValue (response, 0);
+                    const firstElement = this.safeDict (response, 0);
                     paginationTimestamp = this.safeInteger2 (firstElement, 'timestamp', 0);
+                    if (paginationTimestamp === undefined) {
+                        shouldBreak = true;
+                        break;
+                    }
                     if ((since !== undefined) && (paginationTimestamp <= since)) {
+                        shouldBreak = true;
                         break;
                     }
                 } else {
                     // do it forwards, starting from the since
-                    const response = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequest, params);
-                    const responseLength = response.length;
+                    const response = await this[method] (symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
+                    const responseLength: number = response.length;
                     if (this.verbose) {
-                        const forwardMessage = 'Dynamic pagination call ' + calls + ' method ' + method + ' response length ' + responseLength + ' timestamp ' + paginationTimestamp;
+                        let forwardMessage = 'Dynamic pagination call ' + this.numberToString (i + 1) + ' method ' + method + ' response length ' + responseLength.toString ();
+                        if (paginationTimestamp !== undefined) {
+                            forwardMessage += ' timestamp ' + this.numberToString (paginationTimestamp);
+                        }
                         this.log (forwardMessage);
                     }
                     if (responseLength === 0) {
+                        shouldBreak = true;
                         break;
                     }
                     errors = 0;
                     result = this.arrayConcat (result, response);
-                    const last = this.safeValue (response, responseLength - 1);
-                    paginationTimestamp = this.safeInteger (last, 'timestamp') - 1;
-                    if ((until !== undefined) && (paginationTimestamp >= until)) {
+                    const last = this.safeDict (response, responseLength - 1);
+                    const lastTimestamp = this.safeInteger (last, 'timestamp', 0);
+                    if (lastTimestamp === undefined) {
+                        shouldBreak = true;
+                        break;
+                    }
+                    const nextPaginationTimestamp = lastTimestamp + 1;
+                    paginationTimestamp = nextPaginationTimestamp;
+                    if ((until !== undefined) && (nextPaginationTimestamp >= until)) {
+                        shouldBreak = true;
                         break;
                     }
                 }
             } catch (e) {
                 errors += 1;
-                if (errors > maxRetries) {
+                if (errors > maxRetriesOption) {
+                    throw e;
+                }
+            }
+            if (shouldBreak) {
+                break; // go turns a break inside try into a panic that only ends the iteration
+            }
+        }
+        let uniqueResults = result;
+        if (removeRepeatedOption) {
+            uniqueResults = this.removeRepeatedElementsFromArray (result);
+        }
+        const key = (method === 'fetchOHLCV') ? 0 : 'timestamp';
+        const sortedRes = this.sortBy (uniqueResults, key);
+        return this.filterBySinceLimit (sortedRes, since, limit, key);
+    }
+
+    async safeDeterministicCall (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, timeframe: Str = undefined, params: Dict = {}): Promise<any> {
+        const maxRetries = 3;
+        const [ maxRetriesOption, paramsMaxRetries ] = this.handleOptionIntegerAndParams (params, method, 'maxRetries', maxRetries);
+        let errors = 0;
+        while (errors <= maxRetriesOption) {
+            try {
+                if ((timeframe !== undefined && timeframe !== '') && method !== 'fetchFundingRateHistory') {
+                    return await this[method] (symbol, timeframe, since, limit, paramsMaxRetries);
+                } else {
+                    return await this[method] (symbol, since, limit, paramsMaxRetries);
+                }
+            } catch (e) {
+                if (e instanceof RateLimitExceeded) {
+                    throw e; // if we are rate limited, we should not retry and fail fast
+                }
+                errors += 1;
+                if (errors > maxRetriesOption) {
                     throw e;
                 }
             }
         }
-        const uniqueResults = this.removeRepeatedElementsFromArray (result);
-        const key = (method === 'fetchOHLCV') ? 0 : 'timestamp';
-        return this.filterBySinceLimit (uniqueResults, since, limit, key);
+        return [];
     }
 
-    async safeDeterministicCall (method: string, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, timeframe: string = undefined, params = {}) {
-        let maxRetries = undefined;
-        [ maxRetries, params ] = this.handleOptionAndParams (params, method, 'maxRetries', 3);
-        let errors = 0;
-        try {
-            if (timeframe && method !== 'fetchFundingRateHistory') {
-                return await this[method] (symbol, timeframe, since, limit, params);
-            } else {
-                return await this[method] (symbol, since, limit, params);
-            }
-        } catch (e) {
-            if (e instanceof RateLimitExceeded) {
-                throw e; // if we are rate limited, we should not retry and fail fast
-            }
-            errors += 1;
-            if (errors > maxRetries) {
-                throw e;
-            }
-        }
-        return undefined;
-    }
-
-    async fetchPaginatedCallDeterministic (method: string, symbol: string = undefined, since: Int = undefined, limit: Int = undefined, timeframe: string = undefined, params = {}, maxEntriesPerRequest = undefined): Promise<any> {
-        let maxCalls = undefined;
-        [ maxCalls, params ] = this.handleOptionAndParams (params, method, 'paginationCalls', 10);
-        [ maxEntriesPerRequest, params ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, params);
+    async fetchPaginatedCallDeterministic (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, timeframe: Str = undefined, params: Dict = {}, maxEntriesPerRequest: Int = undefined): Promise<any[]> {
+        const maxCalls = 10;
+        const [ maxCallsPaginationCalls, paramsPaginationCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', maxCalls);
+        const maxCallsLimit = this.parseToInt (maxCallsPaginationCalls);
+        const [ maxEntriesPerRequestOption, paramsMaxEntriesPerRequest ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, paramsPaginationCalls);
+        // paginationDirection is only relevant to fetchPaginatedCallDynamic/Cursor; deterministic
+        // pagination always walks forward internally, so strip it here to avoid leaking an
+        // unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
+        const paramsOmitted: Dict = this.omit (paramsMaxEntriesPerRequest, 'paginationDirection');
         const current = this.milliseconds ();
-        const tasks = [];
+        const tasks: Promise<any>[] = [];
         const time = this.parseTimeframe (timeframe) * 1000;
-        const step = time * maxEntriesPerRequest;
-        let currentSince = current - (maxCalls * step) - 1;
+        const maxEntriesPerRequestValue: Int = this.requireValue (maxEntriesPerRequestOption, 'fetchPaginatedCallDeterministic() maxEntriesPerRequest is required');
+        const step = time * this.parseToInt (maxEntriesPerRequestValue);
+        const until = this.safeInteger2 (paramsOmitted, 'until', 'till'); // do not omit it here
+        let currentSince = current - (maxCallsLimit * step) - 1;
         if (since !== undefined) {
-            currentSince = Math.max (currentSince, since);
+            if (until !== undefined) {
+                // the recent-window floor below would jump past a fully-historical [ since, until ]
+                // range and return an empty result - requiredCalls is validated against maxCalls
+                // further down, so anchoring at since directly is safe here,
+                // see https://github.com/ccxt/ccxt/issues/26252
+                currentSince = since;
+            } else {
+                currentSince = Math.max (currentSince, since);
+            }
+        } else {
+            currentSince = Math.max (currentSince, 1241440531000); // avoid timestamps older than 2009
         }
-        const until = this.safeInteger2 (params, 'until', 'till'); // do not omit it here
         if (until !== undefined) {
+            if (since === undefined) {
+                throw new ArgumentsRequired (this.id + ' fetchPaginatedCallDeterministic() requires a since argument when until is set');
+            }
             const requiredCalls = Math.ceil ((until - since) / step);
-            if (requiredCalls > maxCalls) {
-                throw new BadRequest (this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCalls.toString () + ' required calls is ' + requiredCalls.toString ());
+            if (requiredCalls > maxCallsLimit) {
+                throw new BadRequest (this.id + ' the number of required calls is greater than the max number of calls allowed, either increase the paginationCalls or decrease the since-until gap. Current paginationCalls limit is ' + maxCallsLimit.toString () + ' required calls is ' + requiredCalls.toString ());
             }
         }
-        for (let i = 0; i < maxCalls; i++) {
+        for (let i = 0; i < maxCallsLimit; i++) {
             if ((until !== undefined) && (currentSince >= until)) {
                 break;
             }
-            tasks.push (this.safeDeterministicCall (method, symbol, currentSince, maxEntriesPerRequest, timeframe, params));
+            if (currentSince >= current) {
+                break;
+            }
+            tasks.push (this.safeDeterministicCall (method, symbol, currentSince, maxEntriesPerRequestValue, timeframe, paramsOmitted));
+            // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = this.sum (currentSince, step) - 1;
         }
         const results = await Promise.all (tasks);
-        let result = [];
+        let result: any[] = [];
         for (let i = 0; i < results.length; i++) {
             result = this.arrayConcat (result, results[i]);
         }
@@ -5965,102 +8968,145 @@ export default class Exchange {
         return this.filterBySinceLimit (uniqueResults, since, limit, key);
     }
 
-    async fetchPaginatedCallCursor (method: string, symbol: string = undefined, since = undefined, limit = undefined, params = {}, cursorReceived = undefined, cursorSent = undefined, cursorIncrement = undefined, maxEntriesPerRequest = undefined): Promise<any> {
-        let maxCalls = undefined;
-        [ maxCalls, params ] = this.handleOptionAndParams (params, method, 'paginationCalls', 10);
-        let maxRetries = undefined;
-        [ maxRetries, params ] = this.handleOptionAndParams (params, method, 'maxRetries', 3);
-        [ maxEntriesPerRequest, params ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, params);
-        let cursorValue = undefined;
-        let i = 0;
+    // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
+    // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
+    async fetchPaginatedCallCursor (method: string, symbol: Str | Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, cursorReceived: Str = undefined, cursorSent: Str = undefined, cursorIncrement: Int = undefined, maxEntriesPerRequest: Int = undefined): Promise<any[]> {
+        const maxCalls = 10;
+        const [ maxCallsPaginationCalls, paramsPaginationCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', maxCalls);
+        const maxRetries = 3;
+        const [ maxRetriesOption, paramsMaxRetries ] = this.handleOptionIntegerAndParams (paramsPaginationCalls, method, 'maxRetries', maxRetries);
+        const [ maxEntriesPerRequestOption, paramsMaxEntriesPerRequest ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, paramsMaxRetries);
+        let cursorValue: Int = undefined;
         let errors = 0;
-        let result = [];
-        while (i < maxCalls) {
+        let result: any[] = [];
+        const timeframe = this.safeString (paramsMaxEntriesPerRequest, 'timeframe');
+        const paramsOmitted: Dict = this.omit (paramsMaxEntriesPerRequest, 'timeframe'); // reading the timeframe from the method arguments to avoid changing the signature
+        let shouldBreak = false;
+        for (let i = 0; i < maxCallsPaginationCalls; i++) {
             try {
                 if (cursorValue !== undefined) {
                     if (cursorIncrement !== undefined) {
-                        cursorValue = this.parseToInt (cursorValue) + cursorIncrement;
+                        cursorValue = this.sum (this.parseToInt (cursorValue), cursorIncrement);
                     }
-                    params[cursorSent] = cursorValue;
+                    paramsOmitted[cursorSent as string] = cursorValue;
                 }
-                let response = undefined;
+                let response: NullableList = undefined;
                 if (method === 'fetchAccounts') {
-                    response = await this[method] (params);
+                    response = await this[method] (paramsOmitted);
+                } else if (method === 'getLeverageTiersPaginated' || method === 'fetchPositions') {
+                    response = await this[method] (symbol, paramsOmitted);
+                } else if (method === 'fetchOpenInterestHistory') {
+                    if (typeof symbol !== 'string') {
+                        // fetchOpenInterestHistory takes a single symbol, never a list
+                        throw new ArgumentsRequired (this.id + ' fetchPaginatedCallCursor() requires a symbol argument');
+                    }
+                    if (timeframe === undefined) {
+                        throw new ArgumentsRequired (this.id + ' fetchPaginatedCallCursor() requires a timeframe argument');
+                    }
+                    response = await this[method] (symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted);
                 } else {
-                    response = await this[method] (symbol, since, maxEntriesPerRequest, params);
+                    response = await this[method] (symbol, since, maxEntriesPerRequestOption, paramsOmitted);
                 }
                 errors = 0;
-                const responseLength = response.length;
+                if (response === undefined) {
+                    throw new NullResponse (this.id + ' fetchPaginatedCallCursor() returned empty response');
+                }
+                const responseLength: number = response.length;
                 if (this.verbose) {
-                    const iteration = (i + 1).toString ();
-                    const cursorMessage = 'Cursor pagination call ' + iteration + ' method ' + method + ' response length ' + responseLength.toString () + ' cursor ' + cursorValue;
+                    let cursorString = '';
+                    if (cursorValue !== undefined) {
+                        cursorString = cursorValue.toString ();
+                    }
+                    const cursorMessage = 'Cursor pagination call ' + (i + 1).toString () + ' method ' + method + ' response length ' + responseLength.toString () + ' cursor ' + cursorString;
                     this.log (cursorMessage);
                 }
                 if (responseLength === 0) {
+                    shouldBreak = true;
                     break;
                 }
                 result = this.arrayConcat (result, response);
-                const last = this.safeValue (response, responseLength - 1);
-                cursorValue = this.safeValue (last['info'], cursorReceived);
+                const last = this.safeDict (response, responseLength - 1);
+                // cursorValue = this.safeValue (last['info'], cursorReceived);
+                cursorValue = undefined; // search for the cursor
+                // guard instead of break: inside a try block go turns break into a panic that ends the whole iteration
+                for (let j = 0; j < responseLength; j++) {
+                    if (cursorValue === undefined) {
+                        const index = responseLength - j - 1;
+                        const entry = this.safeDict (response, index);
+                        const info = this.safeDict (entry, 'info');
+                        if (cursorReceived !== undefined) {
+                            cursorValue = this.safeValue (info, cursorReceived);
+                        }
+                    }
+                }
                 if (cursorValue === undefined) {
+                    shouldBreak = true;
                     break;
                 }
                 const lastTimestamp = this.safeInteger (last, 'timestamp');
+                if (since === undefined) {
+                    throw new ArgumentsRequired (this.id + ' fetchPaginatedCallCursor() requires a since argument');
+                }
                 if (lastTimestamp !== undefined && lastTimestamp < since) {
+                    shouldBreak = true;
                     break;
                 }
             } catch (e) {
                 errors += 1;
-                if (errors > maxRetries) {
+                if (errors > maxRetriesOption) {
                     throw e;
                 }
             }
-            i += 1;
+            if (shouldBreak) {
+                break; // go turns a break inside try into a panic that only ends the iteration
+            }
         }
         const sorted = this.sortCursorPaginatedResult (result);
         const key = (method === 'fetchOHLCV') ? 0 : 'timestamp';
         return this.filterBySinceLimit (sorted, since, limit, key);
     }
 
-    async fetchPaginatedCallIncremental (method: string, symbol: string = undefined, since = undefined, limit = undefined, params = {}, pageKey = undefined, maxEntriesPerRequest = undefined): Promise<any> {
-        let maxCalls = undefined;
-        [ maxCalls, params ] = this.handleOptionAndParams (params, method, 'paginationCalls', 10);
-        let maxRetries = undefined;
-        [ maxRetries, params ] = this.handleOptionAndParams (params, method, 'maxRetries', 3);
-        [ maxEntriesPerRequest, params ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, params);
-        let i = 0;
+    async fetchPaginatedCallIncremental (method: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}, pageKey: Str = undefined, maxEntriesPerRequest: Int = undefined): Promise<any[]> {
+        const maxCalls = 10;
+        const [ maxCallsPaginationCalls, paramsPaginationCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', maxCalls);
+        const maxCallsLimit = this.parseToInt (maxCallsPaginationCalls);
+        const maxRetries = 3;
+        const [ maxRetriesOption, paramsMaxRetries ] = this.handleOptionIntegerAndParams (paramsPaginationCalls, method, 'maxRetries', maxRetries);
+        const [ maxEntriesPerRequestOption, paramsMaxEntriesPerRequest ] = this.handleMaxEntriesPerRequestAndParams (method, maxEntriesPerRequest, paramsMaxRetries);
         let errors = 0;
-        let result = [];
-        while (i < maxCalls) {
+        let result: any[] = [];
+        let shouldBreak = false;
+        for (let i = 0; i < maxCallsLimit; i++) {
             try {
-                params[pageKey] = i + 1;
-                const response = await this[method] (symbol, since, maxEntriesPerRequest, params);
+                paramsMaxEntriesPerRequest[pageKey as string] = i + 1;
+                const response = await this[method] (symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                 errors = 0;
-                const responseLength = response.length;
+                const responseLength: number = response.length;
                 if (this.verbose) {
-                    const iteration = (i + 1).toString ();
-                    const incrementalMessage = 'Incremental pagination call ' + iteration + ' method ' + method + ' response length ' + responseLength.toString ();
+                    const iteration = (i + 1);
+                    const incrementalMessage = 'Incremental pagination call ' + iteration.toString () + ' method ' + method + ' response length ' + responseLength.toString ();
                     this.log (incrementalMessage);
                 }
                 if (responseLength === 0) {
+                    shouldBreak = true;
                     break;
                 }
                 result = this.arrayConcat (result, response);
             } catch (e) {
                 errors += 1;
-                if (errors > maxRetries) {
+                if (errors > maxRetriesOption) {
                     throw e;
                 }
             }
-            i += 1;
+            if (shouldBreak) {
+                break; // go turns a break inside try into a panic that only ends the iteration
+            }
         }
-        const sorted = this.sortCursorPaginatedResult (result);
-        const key = (method === 'fetchOHLCV') ? 0 : 'timestamp';
-        return this.filterBySinceLimit (sorted, since, limit, key);
+        return this.filterBySinceLimit (this.sortCursorPaginatedResult (result), since, limit, (method === 'fetchOHLCV') ? 0 : 'timestamp');
     }
 
-    sortCursorPaginatedResult (result) {
-        const first = this.safeValue (result, 0);
+    sortCursorPaginatedResult (result: any[]): any[] {
+        const first = this.safeDict (result, 0);
         if (first !== undefined) {
             if ('timestamp' in first) {
                 return this.sortBy (result, 'timestamp', true);
@@ -6072,44 +9118,81 @@ export default class Exchange {
         return result;
     }
 
-    removeRepeatedElementsFromArray (input) {
-        const uniqueResult = {};
+    removeRepeatedElementsFromArray (input: any[], fallbackToTimestamp: boolean = true): any[] {
+        const uniqueDic: Dict = {};
+        const uniqueResult: Dict[] = [];
         for (let i = 0; i < input.length; i++) {
             const entry = input[i];
-            const id = this.safeString (entry, 'id');
-            if (id !== undefined) {
-                if (this.safeString (uniqueResult, id) === undefined) {
-                    uniqueResult[id] = entry;
-                }
-            } else {
-                const timestamp = this.safeInteger2 (entry, 'timestamp', 0);
-                if (timestamp !== undefined) {
-                    if (this.safeString (uniqueResult, timestamp) === undefined) {
-                        uniqueResult[timestamp] = entry;
-                    }
-                }
+            let uniqValue = this.safeString (entry, 'id');
+            if (fallbackToTimestamp) {
+                uniqValue = this.safeStringN (entry, [ 'id', 'timestamp', 0 ]);
+            }
+            if (uniqValue !== undefined && !(uniqValue in uniqueDic)) {
+                uniqueDic[uniqValue] = 1;
+                uniqueResult.push (entry);
             }
         }
-        const values = Object.values (uniqueResult);
-        const valuesLength = values.length;
+        const valuesLength = uniqueResult.length;
         if (valuesLength > 0) {
-            return values as any;
+            return uniqueResult as any;
         }
         return input;
     }
 
-    handleUntilOption (key: string, request, params, multiplier = 1) {
+    removeRepeatedTradesFromArray (input: Dict[]) {
+        const uniqueResult: Dict = {};
+        for (let i = 0; i < input.length; i++) {
+            const entry = input[i];
+            let id = this.safeString (entry, 'id');
+            if (id === undefined) {
+                const price = this.safeString (entry, 'price', '');
+                const amount = this.safeString (entry, 'amount', '');
+                const timestamp = this.safeString (entry, 'timestamp');
+                const side = this.safeString (entry, 'side', '');
+                // unique trade identifier
+                if (timestamp === undefined) {
+                    throw new ExchangeError (this.id + ' removeRepeatedTradesFromArray() missing timestamp');
+                }
+                // optional parts are empty when absent, separators keep positions distinct
+                id = 't_' + timestamp.toString () + '_' + side + '_';
+                id = id + (price + '_' + amount);
+            }
+            if (id !== undefined && !(id in uniqueResult)) {
+                uniqueResult[id] = entry;
+            }
+        }
+        const values = Object.values (uniqueResult);
+        return values as any;
+    }
+
+    removeKeysFromDict (dict:Dict, removeKeys: string[]): Dict {
+        const keys = Object.keys (dict);
+        const newDict: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            if (!this.inArray (key, removeKeys)) {
+                newDict[key] = dict[key];
+            }
+        }
+        return newDict;
+    }
+
+    handleUntilOption (key: string, request: Dict, params: Dict, multiplier: number = 1): [Dict, Dict] {
         const until = this.safeInteger2 (params, 'until', 'till');
         if (until !== undefined) {
             request[key] = this.parseToInt (until * multiplier);
-            params = this.omit (params, [ 'until', 'till' ]);
         }
-        return [ request, params ];
+        const paramsOmitted = (until !== undefined) ? this.omit (params, [ 'until', 'till' ]) : params;
+        return [ request, paramsOmitted ];
     }
 
-    safeOpenInterest (interest, market: Market = undefined): OpenInterest {
+    safeOpenInterest (interest: Dict, market: Market = undefined): OpenInterest {
+        let symbol = this.safeString (interest, 'symbol');
+        if (symbol === undefined) {
+            symbol = this.safeString (market, 'symbol');
+        }
         return this.extend (interest, {
-            'symbol': this.safeString (market, 'symbol'),
+            'symbol': symbol,
             'baseVolume': this.safeNumber (interest, 'baseVolume'), // deprecated
             'quoteVolume': this.safeNumber (interest, 'quoteVolume'), // deprecated
             'openInterestAmount': this.safeNumber (interest, 'openInterestAmount'),
@@ -6120,11 +9203,11 @@ export default class Exchange {
         });
     }
 
-    parseLiquidation (liquidation, market: Market = undefined): Liquidation {
+    parseLiquidation (liquidation: any, market: Market = undefined): Liquidation {
         throw new NotSupported (this.id + ' parseLiquidation () is not supported yet');
     }
 
-    parseLiquidations (liquidations, market = undefined, since: Int = undefined, limit: Int = undefined): Liquidation[] {
+    parseLiquidations (liquidations: Dict[], market: Market = undefined, since: Int = undefined, limit: Int = undefined): Liquidation[] {
         /**
          * @ignore
          * @method
@@ -6133,9 +9216,9 @@ export default class Exchange {
          * @param {object} market ccxt market
          * @param {int} [since] when defined, the response items are filtered to only include items after this timestamp
          * @param {int} [limit] limits the number of items in the response
-         * @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/#/?id=liquidation-structure}
+         * @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
          */
-        const result = [];
+        const result: Liquidation[] = [];
         for (let i = 0; i < liquidations.length; i++) {
             const entry = liquidations[i];
             const parsed = this.parseLiquidation (entry, market);
@@ -6146,16 +9229,54 @@ export default class Exchange {
         return this.filterBySymbolSinceLimit (sorted, symbol, since, limit);
     }
 
-    parseGreeks (greeks, market: Market = undefined): Greeks {
+    parseGreeks (greeks: Dict, market: Market = undefined): Greeks {
         throw new NotSupported (this.id + ' parseGreeks () is not supported yet');
     }
 
-    parseMarginModes (response: object[], symbols: string[] = undefined, symbolKey: string = undefined, marketType: MarketType = undefined): MarginModes {
-        const marginModeStructures = {};
+    parseAllGreeks (greeks: any, symbols: Strings = undefined, params: Dict = {}): AllGreeks {
+        //
+        // the value of greeks is either a dict or a list
+        //
+        const results: Dict[] = [];
+        if (Array.isArray (greeks)) {
+            for (let i = 0; i < greeks.length; i++) {
+                results.push (this.extend (this.parseGreeks (greeks[i]), params));
+            }
+        } else {
+            const marketIds = Object.keys (greeks);
+            for (let i = 0; i < marketIds.length; i++) {
+                const marketId = marketIds[i];
+                const market = this.safeMarket (marketId);
+                results.push (this.extend (this.parseGreeks (greeks[marketId], market), params));
+            }
+        }
+        return this.indexBy (this.filterByArray (results, 'symbol', this.marketSymbols (symbols), false), 'symbol') as AllGreeks;
+    }
+
+    parseOption (chain: Dict, currency: Currency = undefined, market: Market = undefined): Option {
+        throw new NotSupported (this.id + ' parseOption () is not supported yet');
+    }
+
+    parseOptionChain (response: object[], currencyKey: Str = undefined, symbolKey: Str = undefined): OptionChain {
+        const optionStructures: Dict = {};
         for (let i = 0; i < response.length; i++) {
             const info = response[i];
-            const marketId = this.safeString (info, symbolKey);
-            const market = this.safeMarket (marketId, undefined, undefined, marketType);
+            const currencyId = (currencyKey === undefined) ? undefined : this.safeString (info, currencyKey);
+            const currency = this.safeCurrency (currencyId);
+            const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
+            const market = this.safeMarket (marketId, undefined, undefined, 'option');
+            optionStructures[market['symbol']] = this.parseOption (info, currency, market);
+        }
+        return optionStructures;
+    }
+
+    parseMarginModes (response: object[], symbols: Strings = undefined, symbolKey: Str = undefined, marketType: MarketType | undefined = undefined): MarginModes {
+        const marginModeStructures: Dict = {};
+        const marketTypeResolved: MarketType = (marketType === undefined) ? 'swap' : marketType; // default to swap
+        for (let i = 0; i < response.length; i++) {
+            const info = response[i];
+            const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
+            const market = this.safeMarket (marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray (market['symbol'], symbols)) {
                 marginModeStructures[market['symbol']] = this.parseMarginMode (info, market);
             }
@@ -6163,16 +9284,17 @@ export default class Exchange {
         return marginModeStructures;
     }
 
-    parseMarginMode (marginMode, market: Market = undefined): MarginMode {
+    parseMarginMode (marginMode: Dict, market: Market = undefined): MarginMode {
         throw new NotSupported (this.id + ' parseMarginMode () is not supported yet');
     }
 
-    parseLeverages (response: object[], symbols: string[] = undefined, symbolKey: string = undefined, marketType: MarketType = undefined): Leverages {
-        const leverageStructures = {};
+    parseLeverages (response: object[], symbols: Strings = undefined, symbolKey: Str = undefined, marketType: MarketType | undefined = undefined): Leverages {
+        const leverageStructures: Dict = {};
+        const marketTypeResolved: MarketType = (marketType === undefined) ? 'swap' : marketType; // default to swap
         for (let i = 0; i < response.length; i++) {
             const info = response[i];
-            const marketId = this.safeString (info, symbolKey);
-            const market = this.safeMarket (marketId, undefined, undefined, marketType);
+            const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
+            const market = this.safeMarket (marketId, undefined, undefined, marketTypeResolved);
             if ((symbols === undefined) || this.inArray (market['symbol'], symbols)) {
                 leverageStructures[market['symbol']] = this.parseLeverage (info, market);
             }
@@ -6180,8 +9302,1467 @@ export default class Exchange {
         return leverageStructures;
     }
 
-    parseLeverage (leverage, market: Market = undefined): Leverage {
-        throw new NotSupported (this.id + ' parseLeverage() is not supported yet');
+    parseLeverage (leverage: Dict, market: Market = undefined): Leverage {
+        throw new NotSupported (this.id + ' parseLeverage () is not supported yet');
+    }
+
+    parseConversions (conversions: List, code: Str = undefined, fromCurrencyKey: Str = undefined, toCurrencyKey: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Conversion[] {
+        const conversionsArray = this.toArray (conversions);
+        const result: Dict[] = [];
+        let fromCurrency: Currency = undefined;
+        let toCurrency: Currency = undefined;
+        for (let i = 0; i < conversionsArray.length; i++) {
+            const entry = conversionsArray[i];
+            const fromId = (fromCurrencyKey === undefined) ? undefined : this.safeString (entry, fromCurrencyKey);
+            const toId = (toCurrencyKey === undefined) ? undefined : this.safeString (entry, toCurrencyKey);
+            if (fromId !== undefined) {
+                fromCurrency = this.safeCurrency (fromId);
+            }
+            if (toId !== undefined) {
+                toCurrency = this.safeCurrency (toId);
+            }
+            const conversion = this.extend (this.parseConversion (entry, fromCurrency, toCurrency), params);
+            result.push (conversion);
+        }
+        const sorted = this.sortBy (result, 'timestamp');
+        if (code === undefined) {
+            return this.filterBySinceLimit (sorted, since, limit);
+        }
+        const currency: Currency = this.safeCurrency (code);
+        if (currency === undefined) {
+            throw new ExchangeError (this.id + ' parseConversions() could not resolve currency');
+        }
+        const currencyCode = currency['code'];
+        const fromConversion = this.filterBy (sorted, 'fromCurrency', currencyCode);
+        const toConversion = this.filterBy (sorted, 'toCurrency', currencyCode);
+        const both = this.arrayConcat (fromConversion, toConversion);
+        return this.filterBySinceLimit (both, since, limit);
+    }
+
+    parseConversion (conversion: Dict, fromCurrency: Currency = undefined, toCurrency: Currency = undefined): Conversion {
+        if (conversion === undefined) {
+            throw new NotSupported (this.id + ' parseConversion () is not supported yet');
+        }
+        throw new NotSupported (this.id + ' parseConversion () is not supported yet');
+    }
+
+    convertExpireDate (date: Str): Str {
+        if (date === undefined) {
+            return undefined;
+        }
+        // parse YYMMDD to datetime string
+        const year = date.slice (0, 2);
+        const month = date.slice (2, 4);
+        const day = date.slice (4, 6);
+        // the milliseconds are spelled out because every caller writes the result into
+        // expiryDatetime, which types.ts documents in the ISO 8601 form with them
+        const reconstructedDate = '20' + year + '-' + month + '-' + day + 'T00:00:00.000Z';
+        return reconstructedDate;
+    }
+
+    convertExpireDateToMarketIdDate (date: Str): Str {
+        if (date === undefined) {
+            return undefined;
+        }
+        // parse 240119 to 19JAN24
+        const year = date.slice (0, 2);
+        const monthRaw = date.slice (2, 4);
+        let month: Str = undefined;
+        const day = date.slice (4, 6);
+        if (monthRaw === '01') {
+            month = 'JAN';
+        } else if (monthRaw === '02') {
+            month = 'FEB';
+        } else if (monthRaw === '03') {
+            month = 'MAR';
+        } else if (monthRaw === '04') {
+            month = 'APR';
+        } else if (monthRaw === '05') {
+            month = 'MAY';
+        } else if (monthRaw === '06') {
+            month = 'JUN';
+        } else if (monthRaw === '07') {
+            month = 'JUL';
+        } else if (monthRaw === '08') {
+            month = 'AUG';
+        } else if (monthRaw === '09') {
+            month = 'SEP';
+        } else if (monthRaw === '10') {
+            month = 'OCT';
+        } else if (monthRaw === '11') {
+            month = 'NOV';
+        } else if (monthRaw === '12') {
+            month = 'DEC';
+        }
+        if (month === undefined) {
+            throw new BadSymbol (this.id + ' invalid expiry date ' + date);
+        }
+        const reconstructedDate = day + month + year;
+        return reconstructedDate;
+    }
+
+    convertMarketIdExpireDate (date: Str): Str {
+        if (date === undefined) {
+            return undefined;
+        }
+        // parse 03JAN24 to 240103.
+        const monthMappping = {
+            'JAN': '01',
+            'FEB': '02',
+            'MAR': '03',
+            'APR': '04',
+            'MAY': '05',
+            'JUN': '06',
+            'JUL': '07',
+            'AUG': '08',
+            'SEP': '09',
+            'OCT': '10',
+            'NOV': '11',
+            'DEC': '12',
+        };
+        // if exchange omits first zero and provides i.e. '3JAN24' instead of '03JAN24'
+        let datePadded = date;
+        if (date.length === 6) {
+            datePadded = '0' + date;
+        }
+        const year = datePadded.slice (0, 2);
+        const monthName = datePadded.slice (2, 5);
+        const month = this.safeString (monthMappping, monthName);
+        const day = datePadded.slice (5, 7);
+        if (month === undefined) {
+            throw new BadSymbol (this.id + ' invalid expiry date ' + date);
+        }
+        const reconstructedDate = day + month + year;
+        return reconstructedDate;
+    }
+
+    async loadMarketsAndSignIn () {
+        await Promise.all ([ this.loadMarkets (), this.signIn () ]);
+    }
+
+    parseMarginModification (data: Dict, market: Market = undefined): MarginModification {
+        if (data === undefined) {
+            throw new NotSupported (this.id + ' parseMarginModification() is not supported yet');
+        }
+        throw new NotSupported (this.id + ' parseMarginModification() is not supported yet');
+    }
+
+    parseMarginModifications (response: object[] | undefined, symbols: Strings = undefined, symbolKey: Str = undefined, marketType: MarketType | undefined = undefined): MarginModification[] {
+        const marginModifications: MarginModification[] = [];
+        if (response === undefined) {
+            return marginModifications;
+        }
+        for (let i = 0; i < response.length; i++) {
+            const info = response[i];
+            const marketId = (symbolKey === undefined) ? undefined : this.safeString (info, symbolKey);
+            const market = this.safeMarket (marketId, undefined, undefined, marketType);
+            if ((symbols === undefined) || this.inArray (market['symbol'], symbols)) {
+                marginModifications.push (this.parseMarginModification (info, market));
+            }
+        }
+        return marginModifications;
+    }
+
+    async fetchTransfer (id: string, code: Str = undefined, params: Dict = {}): Promise<TransferEntry> {
+        /**
+         * @method
+         * @name exchange#fetchTransfer
+         * @description fetches a transfer
+         * @param {string} id transfer id
+         * @param {[string]} code unified currency code
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+         */
+        throw new NotSupported (this.id + ' fetchTransfer () is not supported yet');
+    }
+
+    async fetchTransfers (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<TransferEntry[]> {
+        /**
+         * @method
+         * @name exchange#fetchTransfer
+         * @description fetches a transfer
+         * @param {string} id transfer id
+         * @param {int} [since] timestamp in ms of the earliest transfer to fetch
+         * @param {int} [limit] the maximum amount of transfers to fetch
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+         */
+        throw new NotSupported (this.id + ' fetchTransfers () is not supported yet');
+    }
+
+    async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
+        /**
+         * @method
+         * @name exchange#unWatchOHLCV
+         * @description watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+         * @param {string} timeframe the length of time each candle represents
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+         */
+        throw new NotSupported (this.id + ' unWatchOHLCV () is not supported yet');
+    }
+
+    async withdrawWs (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
+        /**
+         * @method
+         * @name exchange#withdrawWs
+         * @description make a withdrawal
+         * @param {string} code unified currency code
+         * @param {float} amount the amount to withdraw
+         * @param {string} address the address to withdraw to
+         * @param {object} [params] extra parameters specific to the bitvavo api endpoint
+         * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+         */
+        throw new NotSupported (this.id + ' withdrawWs () is not supported yet');
+    }
+
+    async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
+        /**
+         * @method
+         * @name exchange#unWatchMyTrades
+         * @description unWatches information on multiple trades made by the user
+         * @param {string} symbol unified market symbol of the market orders were made in
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        throw new NotSupported (this.id + ' unWatchMyTrades () is not supported yet');
+    }
+
+    async fetchOrdersByStatusWs (status: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        /**
+         * @method
+         * @name exchange#fetchOrdersByStatusWs
+         * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         * @param {string} symbol unified symbol of the market to fetch the order book for
+         * @param {int} [limit] the maximum amount of order book entries to return
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        throw new NotSupported (this.id + ' fetchOrdersByStatusWs () is not supported yet');
+    }
+
+    async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        /**
+         * @method
+         * @name exchange#unWatchBidsAsks
+         * @description unWatches best bid & ask for symbols
+         * @param {string[]} symbols unified symbol of the market to fetch the ticker for
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+         */
+        throw new NotSupported (this.id + ' unWatchBidsAsks () is not supported yet');
+    }
+
+    cleanUnsubscription (client: any, subHash: Str, unsubHash: Str, subHashIsPrefix = false) {
+        if ((unsubHash !== undefined) && (unsubHash in client.subscriptions)) {
+            delete client.subscriptions[unsubHash];
+        }
+        if (subHash !== undefined) {
+            if (!subHashIsPrefix) {
+                if (subHash in client.subscriptions) {
+                    delete client.subscriptions[subHash];
+                }
+                if (subHash in client.futures) {
+                    const error = new UnsubscribeError (this.id + ' ' + subHash);
+                    client.reject (error, subHash);
+                }
+            } else {
+                const clientSubscriptions = Object.keys (client.subscriptions);
+                for (let i = 0; i < clientSubscriptions.length; i++) {
+                    const sub = clientSubscriptions[i];
+                    if (sub.startsWith (subHash)) {
+                        delete client.subscriptions[sub];
+                    }
+                }
+                const clientFutures = Object.keys (client.futures);
+                for (let i = 0; i < clientFutures.length; i++) {
+                    const future = clientFutures[i];
+                    if (future.startsWith (subHash)) {
+                        const error = new UnsubscribeError (this.id + ' ' + future);
+                        client.reject (error, future);
+                    }
+                }
+            }
+        }
+        client.resolve (true, unsubHash);
+    }
+
+    cleanCache (subscription: Dict | undefined) {
+        const topic = this.safeString (subscription, 'topic');
+        const symbols = this.safeList (subscription, 'symbols', []);
+        const symbolsLength = symbols.length;
+        if (topic === 'ohlcv') {
+            const symbolsAndTimeframes: string[][] = this.safeList (subscription, 'symbolsAndTimeframes', []);
+            for (let i = 0; i < symbolsAndTimeframes.length; i++) {
+                const symbolAndTimeFrame = symbolsAndTimeframes[i];
+                const symbol = this.safeString (symbolAndTimeFrame, 0);
+                const timeframe = this.safeString (symbolAndTimeFrame, 1);
+                if (symbol === undefined) {
+                    throw new ArgumentsRequired (this.id + ' cleanCache() requires a symbol argument');
+                }
+                if (timeframe === undefined) {
+                    throw new ArgumentsRequired (this.id + ' cleanCache() requires a timeframe argument');
+                }
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
+            }
+        } else if (symbolsLength > 0) {
+            for (let i = 0; i < symbols.length; i++) {
+                const symbol = this.safeString (symbols, i, '');
+                if (topic === 'trades') {
+                    if (symbol in this.trades) {
+                        delete this.trades[symbol];
+                    }
+                } else if (topic === 'orderbook') {
+                    if (symbol in this.orderbooks) {
+                        delete this.orderbooks[symbol];
+                    }
+                } else if (topic === 'ticker') {
+                    if (symbol in this.tickers) {
+                        delete this.tickers[symbol];
+                    }
+                } else if (topic === 'bidsasks') {
+                    if (symbol in this.bidsasks) {
+                        delete this.bidsasks[symbol];
+                    }
+                }
+            }
+        } else {
+            if (topic === 'myTrades') {
+                this.myTrades = undefined;
+            } else if (topic === 'orders') {
+                this.orders = undefined;
+            } else if (topic === 'positions' && (this.positions !== undefined)) {
+                this.positions = undefined;
+                const clients = Object.values (this.clients);
+                for (let i = 0; i < clients.length; i++) {
+                    const client = clients[i];
+                    const futures = client.futures;
+                    if ('fetchPositionsSnapshot' in futures) {
+                        delete futures['fetchPositionsSnapshot'];
+                    }
+                }
+            } else if ((topic === 'ticker' || topic === 'markPrice') && (this.tickers !== undefined)) {
+                const tickerSymbols = Object.keys (this.tickers);
+                for (let i = 0; i < tickerSymbols.length; i++) {
+                    const tickerSymbol = tickerSymbols[i];
+                    if (tickerSymbol in this.tickers) {
+                        delete this.tickers[tickerSymbol];
+                    }
+                }
+            } else if (topic === 'bidsasks' && (this.bidsasks !== undefined)) {
+                const bidsaskSymbols = Object.keys (this.bidsasks);
+                for (let i = 0; i < bidsaskSymbols.length; i++) {
+                    const bidsaskSymbol = bidsaskSymbols[i];
+                    if (bidsaskSymbol in this.bidsasks) {
+                        delete this.bidsasks[bidsaskSymbol];
+                    }
+                }
+            }
+        }
+    }
+
+    timeframeFromMilliseconds (ms: number): string {
+        const msInt = this.parseToInt (ms);
+        if (msInt <= 0) {
+            return '';
+        }
+        const second = 1000;
+        const minute = 60 * second;
+        const hour = 60 * minute;
+        const day = 24 * hour;
+        const week = 7 * day;
+        if (msInt % week === 0) {
+            return this.parseToInt (msInt / week).toString () + 'w';
+        }
+        if (msInt % day === 0) {
+            return this.parseToInt (msInt / day).toString () + 'd';
+        }
+        if (msInt % hour === 0) {
+            return this.parseToInt (msInt / hour).toString () + 'h';
+        }
+        if (msInt % minute === 0) {
+            return this.parseToInt (msInt / minute).toString () + 'm';
+        }
+        if (msInt % 1000 === 0) {
+            return this.parseToInt (msInt / 1000).toString () + 's';
+        }
+        return '';
+    }
+
+    async isUTAEnabled (params: Dict = {}): Promise<boolean> {
+        return false; // stub
+    }
+}
+
+// Exchange is a thin concrete tier over BaseExchange (which holds all shared infra). Regular
+// exchanges extend Exchange; the prediction tier (PredictionExchange) extends BaseExchange as an
+// independent sibling — so a prediction instance is NOT `instanceof Exchange`, while still reusing
+// every base helper via BaseExchange.
+export default class Exchange extends BaseExchange {
+    async closePosition (symbol: string, side: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' closePosition() is not supported yet');
+    }
+
+    async closeAllPositions (params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' closeAllPositions() is not supported yet');
+    }
+
+    async editOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' editOrders() is not supported yet');
+    }
+
+    async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' fetchCanceledAndClosedOrders() is not supported yet');
+    }
+
+    async fetchPositionHistory (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
+        /**
+         * @method
+         * @name exchange#fetchPositionHistory
+         * @description fetches the history of margin added or reduced from contract isolated positions
+         * @param {string} [symbol] unified market symbol
+         * @param {int} [since] timestamp in ms of the position
+         * @param {int} [limit] the maximum amount of candles to fetch, default=1000
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
+         */
+        if (this.has['fetchPositionsHistory'] !== undefined && this.has['fetchPositionsHistory'] !== false) {
+            return await this.fetchPositionsHistory ([ symbol ], since, limit, params);
+        } else {
+            throw new NotSupported (this.id + ' fetchPositionHistory () is not supported yet');
+        }
+    }
+
+    async fetchPositionsHistory (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
+        /**
+         * @method
+         * @name exchange#fetchPositionsHistory
+         * @description fetches the history of margin added or reduced from contract isolated positions
+         * @param {string} [symbol] unified market symbol
+         * @param {int} [since] timestamp in ms of the position
+         * @param {int} [limit] the maximum amount of candles to fetch, default=1000
+         * @param {object} params extra parameters specific to the exchange api endpoint
+         * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
+         */
+        throw new NotSupported (this.id + ' fetchPositionsHistory () is not supported yet');
+    }
+
+    async fetchPositionsRisk (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' fetchPositionsRisk() is not supported yet');
+    }
+
+    async fetchPositionsForSymbol (symbol: string, params: Dict = {}): Promise<Position[]> {
+        /**
+         * @method
+         * @name exchange#fetchPositionsForSymbol
+         * @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
+         * @param {string} symbol unified market symbol
+         * @param {object} params extra parameters specific to the endpoint
+         * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
+         */
+        throw new NotSupported (this.id + ' fetchPositionsForSymbol() is not supported yet');
+    }
+
+    async fetchPositionsForSymbolWs (symbol: string, params: Dict = {}): Promise<Position[]> {
+        /**
+         * @method
+         * @name exchange#fetchPositionsForSymbol
+         * @description fetches all open positions for specific symbol, unlike fetchPositions (which is designed to work with multiple symbols) so this method might be preffered for one-market position, because of less rate-limit consumption and speed
+         * @param {string} symbol unified market symbol
+         * @param {object} params extra parameters specific to the endpoint
+         * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure} with maximum 3 items - possible one position for "one-way" mode, and possible two positions (long & short) for "two-way" (a.k.a. hedge) mode
+         */
+        throw new NotSupported (this.id + ' fetchPositionsForSymbol() is not supported yet');
+    }
+
+    async watchPosition (symbol: Str = undefined, params: Dict = {}): Promise<Position> {
+        throw new NotSupported (this.id + ' watchPosition() is not supported yet');
+    }
+
+    async watchMyTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' watchMyTradesForSymbols() is not supported yet');
+    }
+
+    async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' watchTradesForSymbols() is not supported yet');
+    }
+
+    async fetchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchBidsAsks() is not supported yet');
+    }
+
+    async fetchMarkPrice (symbol: string, params: Dict = {}): Promise<Ticker> {
+        if (this.has['fetchMarkPrices'] !== undefined && this.has['fetchMarkPrices'] !== false) {
+            await this.loadMarkets ();
+            const market = this.market (symbol);
+            const symbolResolved: string = market['symbol'];
+            const tickers = await this.fetchMarkPrices ([ symbolResolved ], params);
+            const ticker = this.safeDict (tickers, symbolResolved);
+            if (ticker === undefined) {
+                throw new NullResponse (this.id + ' fetchMarkPrices() could not find a ticker for ' + symbolResolved);
+            } else {
+                return ticker as Ticker;
+            }
+        } else {
+            throw new NotSupported (this.id + ' fetchMarkPrices() is not supported yet');
+        }
+    }
+
+    async fetchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchMarkPrices() is not supported yet');
+    }
+
+    async watchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' watchBidsAsks() is not supported yet');
+    }
+
+    async watchMarkPrice (symbol: string, params: Dict = {}): Promise<Ticker> {
+        /**
+         * @method
+         * @name exchange#watchMarkPrice
+         * @description watches a mark price for a specific market
+         * @param {string} symbol unified symbol of the market to fetch the ticker for
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+         */
+        throw new NotSupported (this.id + ' watchMarkPrice () is not supported yet');
+    }
+
+    async watchMarkPrices (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        /**
+         * @method
+         * @name exchange#watchMarkPrices
+         * @description watches the mark price for all markets
+         * @param {string[]} symbols unified symbol of the market to fetch the ticker for
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+         */
+        throw new NotSupported (this.id + ' watchMarkPrices () is not supported yet');
+    }
+
+    async fetchL3OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBookL3> {
+        throw new BadRequest (this.id + ' fetchL3OrderBook() is not supported yet');
+    }
+
+    async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        throw new NotSupported (this.id + ' watchOrderBookForSymbols() is not supported yet');
+    }
+
+    async watchOrdersForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' watchOrdersForSymbols() is not supported yet');
+    }
+
+    async cancelAllOrdersWs (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelAllOrdersWs() is not supported yet');
+    }
+
+    async cancelOrderWs (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' cancelOrderWs() is not supported yet');
+    }
+
+    async cancelOrdersWs (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelOrdersWs() is not supported yet');
+    }
+
+    async createLimitBuyOrderWs (symbol: string, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'limit', 'buy', amount, price, params);
+    }
+
+    async createLimitOrderWs (symbol: string, side: OrderSide, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'limit', side, amount, price, params);
+    }
+
+    async createLimitSellOrderWs (symbol: string, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'limit', 'sell', amount, price, params);
+    }
+
+    async createMarketBuyOrderWs (symbol: string, amount: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'market', 'buy', amount, undefined, params);
+    }
+
+    async createMarketOrderWithCostWs (symbol: string, side: OrderSide, cost: number, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createMarketOrderWithCostWs
+         * @description create a market order by providing the symbol, side and cost
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} cost how much you want to trade in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if ((this.has['createMarketOrderWithCostWs'] !== undefined && this.has['createMarketOrderWithCostWs'] !== false) || ((this.has['createMarketBuyOrderWithCostWs'] !== undefined && this.has['createMarketBuyOrderWithCostWs'] !== false) && (this.has['createMarketSellOrderWithCostWs'] !== undefined && this.has['createMarketSellOrderWithCostWs'] !== false))) {
+            return await this.createOrderWs (symbol, 'market', side, cost, 1, params);
+        }
+        throw new NotSupported (this.id + ' createMarketOrderWithCostWs() is not supported yet');
+    }
+
+    async createMarketOrderWs (symbol: string, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'market', side, amount, price, params);
+    }
+
+    async createMarketSellOrderWs (symbol: string, amount: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrderWs (symbol, 'market', 'sell', amount, undefined, params);
+    }
+
+    async createOrderWithTakeProfitAndStopLossWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, takeProfit: Num = undefined, stopLoss: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createOrderWithTakeProfitAndStopLossWs
+         * @description create an order with a stop loss or take profit attached (type 3)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} [takeProfit] the take profit price, in units of the quote currency
+         * @param {float} [stopLoss] the stop loss price, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {string} [params.takeProfitType] *not available on all exchanges* 'limit' or 'market'
+         * @param {string} [params.stopLossType] *not available on all exchanges* 'limit' or 'market'
+         * @param {string} [params.takeProfitPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
+         * @param {string} [params.stopLossPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
+         * @param {float} [params.takeProfitLimitPrice] *not available on all exchanges* limit price for a limit take profit order
+         * @param {float} [params.stopLossLimitPrice] *not available on all exchanges* stop loss for a limit stop loss order
+         * @param {float} [params.takeProfitAmount] *not available on all exchanges* the amount for a take profit
+         * @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        const paramsValue: Dict = this.setTakeProfitAndStopLossParams (symbol, type, side, amount, price, takeProfit, stopLoss, params);
+        if (this.has['createOrderWithTakeProfitAndStopLossWs'] !== undefined && this.has['createOrderWithTakeProfitAndStopLossWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, paramsValue);
+        }
+        throw new NotSupported (this.id + ' createOrderWithTakeProfitAndStopLossWs() is not supported yet');
+    }
+
+    async createOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' createOrderWs() is not supported yet');
+    }
+
+    async createOrdersWs (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        /**
+         * @method
+         * @name exchange#createOrdersWs
+         * @description create a list of trade orders
+         * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        throw new NotSupported (this.id + ' createOrdersWs () is not supported yet');
+    }
+
+    async createPostOnlyOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createPostOnlyOrderWs'] === undefined || this.has['createPostOnlyOrderWs'] === false) {
+            throw new NotSupported (this.id + ' createPostOnlyOrderWs() is not supported yet');
+        }
+        const query = this.extend (params, { 'postOnly': true });
+        return await this.createOrderWs (symbol, type, side, amount, price, query);
+    }
+
+    async createReduceOnlyOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createReduceOnlyOrderWs'] === undefined || this.has['createReduceOnlyOrderWs'] === false) {
+            throw new NotSupported (this.id + ' createReduceOnlyOrderWs() is not supported yet');
+        }
+        const query = this.extend (params, { 'reduceOnly': true });
+        return await this.createOrderWs (symbol, type, side, amount, price, query);
+    }
+
+    async createStopLimitOrderWs (symbol: string, side: OrderSide, amount: number, price: number, triggerPrice: number, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopLimitOrderWs'] === undefined || this.has['createStopLimitOrderWs'] === false) {
+            throw new NotSupported (this.id + ' createStopLimitOrderWs() is not supported yet');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrderWs (symbol, 'limit', side, amount, price, query);
+    }
+
+    async createStopLossOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, stopLossPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createStopLossOrderWs
+         * @description create a trigger stop loss order (type 2)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} stopLossPrice the price to trigger the stop loss order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (stopLossPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createStopLossOrderWs() requires a stopLossPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'stopLossPrice': stopLossPrice });
+        if (this.has['createStopLossOrderWs'] !== undefined && this.has['createStopLossOrderWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createStopLossOrderWs() is not supported yet');
+    }
+
+    async createStopMarketOrderWs (symbol: string, side: OrderSide, amount: number, triggerPrice: number, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopMarketOrderWs'] === undefined || this.has['createStopMarketOrderWs'] === false) {
+            throw new NotSupported (this.id + ' createStopMarketOrderWs() is not supported yet');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrderWs (symbol, 'market', side, amount, undefined, query);
+    }
+
+    async createStopOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, triggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopOrderWs'] === undefined || this.has['createStopOrderWs'] === false) {
+            throw new NotSupported (this.id + ' createStopOrderWs() is not supported yet');
+        }
+        if (triggerPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createStopOrderWs() requires a stopPrice argument');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrderWs (symbol, type, side, amount, price, query);
+    }
+
+    async createTakeProfitOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, takeProfitPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTakeProfitOrderWs
+         * @description create a trigger take profit order (type 2)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} takeProfitPrice the price to trigger the take profit order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (takeProfitPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTakeProfitOrderWs() requires a takeProfitPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'takeProfitPrice': takeProfitPrice });
+        if (this.has['createTakeProfitOrderWs'] !== undefined && this.has['createTakeProfitOrderWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createTakeProfitOrderWs() is not supported yet');
+    }
+
+    async createTrailingAmountOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, trailingAmount: Num = undefined, trailingTriggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTrailingAmountOrderWs
+         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
+         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} trailingAmount the quote amount to trail away from the current market price
+         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (trailingAmount === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTrailingAmountOrderWs() requires a trailingAmount argument');
+        }
+        params['trailingAmount'] = trailingAmount;
+        if (trailingTriggerPrice !== undefined) {
+            params['trailingTriggerPrice'] = trailingTriggerPrice;
+        }
+        if (this.has['createTrailingAmountOrderWs'] !== undefined && this.has['createTrailingAmountOrderWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, params);
+        }
+        throw new NotSupported (this.id + ' createTrailingAmountOrderWs() is not supported yet');
+    }
+
+    async createTrailingPercentOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, trailingPercent: Num = undefined, trailingTriggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTrailingPercentOrderWs
+         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
+         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} trailingPercent the percent to trail away from the current market price
+         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (trailingPercent === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTrailingPercentOrderWs() requires a trailingPercent argument');
+        }
+        params['trailingPercent'] = trailingPercent;
+        if (trailingTriggerPrice !== undefined) {
+            params['trailingTriggerPrice'] = trailingTriggerPrice;
+        }
+        if (this.has['createTrailingPercentOrderWs'] !== undefined && this.has['createTrailingPercentOrderWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, params);
+        }
+        throw new NotSupported (this.id + ' createTrailingPercentOrderWs() is not supported yet');
+    }
+
+    async createTriggerOrderWs (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, triggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTriggerOrderWs
+         * @description create a trigger stop order (type 1)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} triggerPrice the price to trigger the stop order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (triggerPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTriggerOrderWs() requires a triggerPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'triggerPrice': triggerPrice });
+        if (this.has['createTriggerOrderWs'] !== undefined && this.has['createTriggerOrderWs'] !== false) {
+            return await this.createOrderWs (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createTriggerOrderWs() is not supported yet');
+    }
+
+    async editOrderWs (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        await this.cancelOrderWs (id, symbol);
+        return await this.createOrderWs (symbol, type, side, amount as number, price, params);
+    }
+
+    async fetchClosedOrdersWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.has['fetchOrdersWs'] !== undefined && this.has['fetchOrdersWs'] !== false) {
+            const orders = await this.fetchOrdersWs (symbol, since, limit, params);
+            return this.filterBy (orders, 'status', 'closed') as Order[];
+        }
+        throw new NotSupported (this.id + ' fetchClosedOrdersWs() is not supported yet');
+    }
+
+    async fetchMyTradesWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' fetchMyTradesWs() is not supported yet');
+    }
+
+    async fetchOpenOrdersWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.has['fetchOrdersWs'] !== undefined && this.has['fetchOrdersWs'] !== false) {
+            const orders = await this.fetchOrdersWs (symbol, since, limit, params);
+            return this.filterBy (orders, 'status', 'open') as Order[];
+        }
+        throw new NotSupported (this.id + ' fetchOpenOrdersWs() is not supported yet');
+    }
+
+    async fetchOrderBookWs (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        throw new NotSupported (this.id + ' fetchOrderBookWs() is not supported yet');
+    }
+
+    async fetchOrderWs (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' fetchOrderWs() is not supported yet');
+    }
+
+    async fetchOrdersWs (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' fetchOrdersWs() is not supported yet');
+    }
+
+    async fetchPositionWs (symbol: string, params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' fetchPositionWs() is not supported yet');
+    }
+
+    async fetchPositionsWs (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' fetchPositions() is not supported yet');
+    }
+
+    async fetchTickerWs (symbol: string, params: Dict = {}): Promise<Ticker> {
+        if (this.has['fetchTickersWs'] !== undefined && this.has['fetchTickersWs'] !== false) {
+            await this.loadMarkets ();
+            const market = this.market (symbol);
+            const symbolResolved: string = market['symbol'];
+            const tickers = await this.fetchTickersWs ([ symbolResolved ], params);
+            const ticker = this.safeDict (tickers, symbolResolved);
+            if (ticker === undefined) {
+                throw new NullResponse (this.id + ' fetchTickerWs() could not find a ticker for ' + symbolResolved);
+            } else {
+                return ticker as Ticker;
+            }
+        } else {
+            throw new NotSupported (this.id + ' fetchTickerWs() is not supported yet');
+        }
+    }
+
+    async fetchTickersWs (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchTickersWs() is not supported yet');
+    }
+
+    async fetchTradesWs (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' fetchTradesWs() is not supported yet');
+    }
+
+    async loadOrderBook (client: any, messageHash: string, symbol: string, limit: Int = undefined, params: Dict = {}) {
+        if (!(symbol in this.orderbooks)) {
+            client.reject (new ExchangeError (this.id + ' loadOrderBook() orderbook is not initiated'), messageHash);
+            return;
+        }
+        const maxRetries = this.handleOption ('watchOrderBook', 'snapshotMaxRetries', 3);
+        let tries = 0;
+        let error: any = undefined;
+        try {
+            const stored = this.orderbooks[symbol];
+            while (tries < maxRetries) {
+                const cache = stored.cache;
+                const orderBook = await this.fetchRestOrderBookSafe (symbol, limit, params);
+                const index = this.getCacheIndex (orderBook, cache);
+                if (index >= 0) {
+                    stored.reset (orderBook);
+                    this.handleBookDeltas (stored, cache.slice (index));
+                    stored.cache.length = 0;
+                    client.resolve (stored, messageHash);
+                    return;
+                }
+                tries++;
+            }
+            error = new ExchangeError (this.id + ' nonce is behind the cache after ' + maxRetries.toString () + ' tries.');
+        } catch (e) {
+            error = e;
+        }
+        // a failed synchronization must not recurse into another attempt with the
+        // same broken state - previously the catch invoked loadOrderBook again,
+        // recursing endlessly when the snapshot request kept failing, see
+        // https://github.com/ccxt/ccxt/pull/24224 and https://github.com/ccxt/ccxt/issues/14567
+        // instead, reject the watcher, close and drop the connection and the cached
+        // orderbook, so the next watchOrderBook () call resubscribes cleanly
+        client.reject (error, messageHash);
+        if (client.error === undefined) {
+            client.error = error; // onClose must not treat this as a server disconnect
+        }
+        client.close ();
+        if (this.clients[client.url] === client) {
+            delete this.clients[client.url];
+        }
+        this.orderbooks[symbol] = this.orderBook (); // clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753
+    }
+
+    async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' fetchTrades() is not supported yet');
+    }
+
+    async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' watchTrades() is not supported yet');
+    }
+
+    async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        throw new NotSupported (this.id + ' fetchOrderBook() is not supported yet');
+    }
+
+    async fetchRestOrderBookSafe (symbol: any, limit: Int = undefined, params: Dict = {}): Promise<OrderBook | undefined> {
+        const fetchSnapshotMaxRetries = this.handleOption ('watchOrderBook', 'maxRetries', 3);
+        for (let i = 0; i < fetchSnapshotMaxRetries; i++) {
+            try {
+                const orderBook = await this.fetchOrderBook (symbol, limit, params);
+                return orderBook;
+            } catch (e) {
+                if ((i + 1) === fetchSnapshotMaxRetries) {
+                    throw e;
+                }
+            }
+        }
+        return undefined;
+    }
+
+    async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        throw new NotSupported (this.id + ' watchOrderBook() is not supported yet');
+    }
+
+    async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
+        if (this.has['fetchOpenInterests'] !== undefined && this.has['fetchOpenInterests'] !== false) {
+            const openInterests = await this.fetchOpenInterests ([ symbol ], params);
+            const openInterest = this.safeDict (openInterests, symbol);
+            return openInterest as OpenInterest;
+        } else {
+            throw new NotSupported (this.id + ' fetchOpenInterest() is not supported yet');
+        }
+    }
+
+    async fetchL2OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<any> {
+        const orderbook = await this.fetchOrderBook (symbol, limit, params);
+        return this.extend (orderbook, {
+            'asks': this.sortBy (this.aggregate (orderbook['asks']), 0),
+            'bids': this.sortBy (this.aggregate (orderbook['bids']), 0, true),
+        });
+    }
+
+    async editLimitBuyOrder (id: string, symbol: string, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        return await this.editLimitOrder (id, symbol, 'buy', amount, price, params);
+    }
+
+    async editLimitSellOrder (id: string, symbol: string, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        return await this.editLimitOrder (id, symbol, 'sell', amount, price, params);
+    }
+
+    async editLimitOrder (id: string, symbol: string, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        return await this.editOrder (id, symbol, 'limit', side, amount, price, params);
+    }
+
+    async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        await this.cancelOrder (id, symbol);
+        return await this.createOrder (symbol, type, side, amount as number, price, params);
+    }
+
+    async editOrderWithClientOrderId (clientOrderId: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        const extendedParams = this.extend (params, { 'clientOrderId': clientOrderId });
+        return await this.editOrder ('', symbol, type, side, amount, price, extendedParams);
+    }
+
+    async fetchPosition (symbol: string, params: Dict = {}): Promise<Position> {
+        throw new NotSupported (this.id + ' fetchPosition() is not supported yet');
+    }
+
+    async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' watchPositions() is not supported yet');
+    }
+
+    async watchPositionForSymbols (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
+        return await this.watchPositions (symbols, since, limit, params);
+    }
+
+    async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
+        throw new NotSupported (this.id + ' fetchPositions() is not supported yet');
+    }
+
+    async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        if (this.has['fetchTickers'] !== undefined && this.has['fetchTickers'] !== false) {
+            await this.loadMarkets ();
+            const market = this.market (symbol);
+            const symbolResolved: string = market['symbol'];
+            const tickers = await this.fetchTickers ([ symbolResolved ], params);
+            const ticker = this.safeDict (tickers, symbolResolved);
+            if (ticker === undefined) {
+                throw new NullResponse (this.id + ' fetchTickers() could not find a ticker for ' + symbolResolved);
+            } else {
+                return ticker as Ticker;
+            }
+        } else {
+            throw new NotSupported (this.id + ' fetchTicker() is not supported yet');
+        }
+    }
+
+    async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        throw new NotSupported (this.id + ' watchTicker() is not supported yet');
+    }
+
+    async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' fetchTickers() is not supported yet');
+    }
+
+    async watchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
+        throw new NotSupported (this.id + ' watchTickers() is not supported yet');
+    }
+
+    async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' fetchOrder() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name fetchOrderWithClientOrderId
+     * @description create a market order by providing the symbol, side and cost
+     * @param {string} clientOrderId client order Id
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async fetchOrderWithClientOrderId (clientOrderId: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        const extendedParams = this.extend (params, { 'clientOrderId': clientOrderId });
+        return await this.fetchOrder ('', symbol, extendedParams);
+    }
+
+    async fetchOrderStatus (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Str> {
+        // TODO: TypeScript: change method signature by replacing
+        // Promise<string> with Promise<Order['status']>.
+        const order = await this.fetchOrder (id, symbol, params);
+        return this.safeString (order, 'status');
+    }
+
+    async fetchUnifiedOrder (order: Order, params: Dict = {}): Promise<Order> {
+        return await this.fetchOrder (this.safeString (order, 'id', ''), this.safeString (order, 'symbol'), params);
+    }
+
+    async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' createOrder() is not supported yet');
+    }
+
+    async createTrailingAmountOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, trailingAmount: Num = undefined, trailingTriggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTrailingAmountOrder
+         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingAmount
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
+         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} trailingAmount the quote amount to trail away from the current market price
+         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (trailingAmount === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTrailingAmountOrder() requires a trailingAmount argument');
+        }
+        params['trailingAmount'] = trailingAmount;
+        if (trailingTriggerPrice !== undefined) {
+            params['trailingTriggerPrice'] = trailingTriggerPrice;
+        }
+        if (this.has['createTrailingAmountOrder'] !== undefined && this.has['createTrailingAmountOrder'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, params);
+        }
+        throw new NotSupported (this.id + ' createTrailingAmountOrder() is not supported yet');
+    }
+
+    async createTrailingPercentOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, trailingPercent: Num = undefined, trailingTriggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTrailingPercentOrder
+         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
+         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+         * @param {float} trailingPercent the percent to trail away from the current market price
+         * @param {float} [trailingTriggerPrice] the price to activate a trailing order, default uses the price argument
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (trailingPercent === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTrailingPercentOrder() requires a trailingPercent argument');
+        }
+        params['trailingPercent'] = trailingPercent;
+        if (trailingTriggerPrice !== undefined) {
+            params['trailingTriggerPrice'] = trailingTriggerPrice;
+        }
+        if (this.has['createTrailingPercentOrder'] !== undefined && this.has['createTrailingPercentOrder'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, params);
+        }
+        throw new NotSupported (this.id + ' createTrailingPercentOrder() is not supported yet');
+    }
+
+    async createMarketOrderWithCost (symbol: string, side: OrderSide, cost: number, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createMarketOrderWithCost
+         * @description create a market order by providing the symbol, side and cost
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} cost how much you want to trade in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if ((this.has['createMarketOrderWithCost'] !== undefined && this.has['createMarketOrderWithCost'] !== false) || ((this.has['createMarketBuyOrderWithCost'] !== undefined && this.has['createMarketBuyOrderWithCost'] !== false) && (this.has['createMarketSellOrderWithCost'] !== undefined && this.has['createMarketSellOrderWithCost'] !== false))) {
+            return await this.createOrder (symbol, 'market', side, cost, 1, params);
+        }
+        throw new NotSupported (this.id + ' createMarketOrderWithCost() is not supported yet');
+    }
+
+    async createMarketBuyOrderWithCost (symbol: string, cost: number, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createMarketBuyOrderWithCost
+         * @description create a market buy order by providing the symbol and cost
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {float} cost how much you want to trade in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if ((this.options['createMarketBuyOrderRequiresPrice'] === true) || (this.has['createMarketBuyOrderWithCost'] !== undefined && this.has['createMarketBuyOrderWithCost'] !== false)) {
+            return await this.createOrder (symbol, 'market', 'buy', cost, 1, params);
+        }
+        throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() is not supported yet');
+    }
+
+    async createMarketSellOrderWithCost (symbol: string, cost: number, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createMarketSellOrderWithCost
+         * @description create a market sell order by providing the symbol and cost
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {float} cost how much you want to trade in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if ((this.options['createMarketSellOrderRequiresPrice'] === true) || (this.has['createMarketSellOrderWithCost'] !== undefined && this.has['createMarketSellOrderWithCost'] !== false)) {
+            return await this.createOrder (symbol, 'market', 'sell', cost, 1, params);
+        }
+        throw new NotSupported (this.id + ' createMarketSellOrderWithCost() is not supported yet');
+    }
+
+    async createTriggerOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, triggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTriggerOrder
+         * @description create a trigger stop order (type 1)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} triggerPrice the price to trigger the stop order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (triggerPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTriggerOrder() requires a triggerPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'triggerPrice': triggerPrice });
+        if (this.has['createTriggerOrder'] !== undefined && this.has['createTriggerOrder'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createTriggerOrder() is not supported yet');
+    }
+
+    async createStopLossOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, stopLossPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createStopLossOrder
+         * @description create a trigger stop loss order (type 2)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} stopLossPrice the price to trigger the stop loss order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (stopLossPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createStopLossOrder() requires a stopLossPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'stopLossPrice': stopLossPrice });
+        if (this.has['createStopLossOrder'] !== undefined && this.has['createStopLossOrder'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createStopLossOrder() is not supported yet');
+    }
+
+    async createTakeProfitOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, takeProfitPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createTakeProfitOrder
+         * @description create a trigger take profit order (type 2)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} takeProfitPrice the price to trigger the take profit order, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        if (takeProfitPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' createTakeProfitOrder() requires a takeProfitPrice argument');
+        }
+        const paramsExtended: Dict = this.extend (params, { 'takeProfitPrice': takeProfitPrice });
+        if (this.has['createTakeProfitOrder'] !== undefined && this.has['createTakeProfitOrder'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, paramsExtended);
+        }
+        throw new NotSupported (this.id + ' createTakeProfitOrder() is not supported yet');
+    }
+
+    async createOrderWithTakeProfitAndStopLoss (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, takeProfit: Num = undefined, stopLoss: Num = undefined, params: Dict = {}): Promise<Order> {
+        /**
+         * @method
+         * @name createOrderWithTakeProfitAndStopLoss
+         * @description create an order with a stop loss or take profit attached (type 3)
+         * @param {string} symbol unified symbol of the market to create an order in
+         * @param {string} type 'market' or 'limit'
+         * @param {string} side 'buy' or 'sell'
+         * @param {float} amount how much you want to trade in units of the base currency or the number of contracts
+         * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
+         * @param {float} [takeProfit] the take profit price, in units of the quote currency
+         * @param {float} [stopLoss] the stop loss price, in units of the quote currency
+         * @param {object} [params] extra parameters specific to the exchange API endpoint
+         * @param {string} [params.takeProfitType] *not available on all exchanges* 'limit' or 'market'
+         * @param {string} [params.stopLossType] *not available on all exchanges* 'limit' or 'market'
+         * @param {string} [params.takeProfitPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
+         * @param {string} [params.stopLossPriceType] *not available on all exchanges* 'last', 'mark' or 'index'
+         * @param {float} [params.takeProfitLimitPrice] *not available on all exchanges* limit price for a limit take profit order
+         * @param {float} [params.stopLossLimitPrice] *not available on all exchanges* stop loss for a limit stop loss order
+         * @param {float} [params.takeProfitAmount] *not available on all exchanges* the amount for a take profit
+         * @param {float} [params.stopLossAmount] *not available on all exchanges* the amount for a stop loss
+         * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+         */
+        const paramsValue: Dict = this.setTakeProfitAndStopLossParams (symbol, type, side, amount, price, takeProfit, stopLoss, params);
+        if (this.has['createOrderWithTakeProfitAndStopLoss'] !== undefined && this.has['createOrderWithTakeProfitAndStopLoss'] !== false) {
+            return await this.createOrder (symbol, type, side, amount, price, paramsValue);
+        }
+        throw new NotSupported (this.id + ' createOrderWithTakeProfitAndStopLoss() is not supported yet');
+    }
+
+    async createOrders (orders: OrderRequest[], params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' createOrders() is not supported yet');
+    }
+
+    async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        throw new NotSupported (this.id + ' cancelOrder() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name cancelOrderWithClientOrderId
+     * @description create a market order by providing the symbol, side and cost
+     * @param {string} clientOrderId client order Id
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async cancelOrderWithClientOrderId (clientOrderId: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
+        const extendedParams = this.extend (params, { 'clientOrderId': clientOrderId });
+        return await this.cancelOrder ('', symbol, extendedParams);
+    }
+
+    async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelOrders() is not supported yet');
+    }
+
+    /**
+     * @method
+     * @name cancelOrdersWithClientOrderIds
+     * @description create a market order by providing the symbol, side and cost
+     * @param {string[]} clientOrderIds client order Ids
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async cancelOrdersWithClientOrderIds (clientOrderIds: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        const extendedParams = this.extend (params, { 'clientOrderIds': clientOrderIds });
+        return await this.cancelOrders ([], symbol, extendedParams);
+    }
+
+    async cancelAllOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' cancelAllOrders() is not supported yet');
+    }
+
+    async cancelUnifiedOrder (order: Order, params: Dict = {}): Promise<Order> {
+        return await this.cancelOrder (this.safeString (order, 'id', ''), this.safeString (order, 'symbol'), params);
+    }
+
+    async fetchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if ((this.has['fetchOpenOrders'] !== undefined && this.has['fetchOpenOrders'] !== false) && (this.has['fetchClosedOrders'] !== undefined && this.has['fetchClosedOrders'] !== false)) {
+            throw new NotSupported (this.id + ' fetchOrders() is not supported yet, consider using fetchOpenOrders() and fetchClosedOrders() instead');
+        }
+        throw new NotSupported (this.id + ' fetchOrders() is not supported yet');
+    }
+
+    async fetchOrderTrades (id: string, symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' fetchOrderTrades() is not supported yet');
+    }
+
+    async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' watchOrders() is not supported yet');
+    }
+
+    async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.has['fetchOrders'] !== undefined && this.has['fetchOrders'] !== false) {
+            const orders = await this.fetchOrders (symbol, since, limit, params);
+            return this.filterBy (orders, 'status', 'open') as Order[];
+        }
+        throw new NotSupported (this.id + ' fetchOpenOrders() is not supported yet');
+    }
+
+    async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.has['fetchOrders'] !== undefined && this.has['fetchOrders'] !== false) {
+            const orders = await this.fetchOrders (symbol, since, limit, params);
+            return this.filterBy (orders, 'status', 'closed') as Order[];
+        }
+        throw new NotSupported (this.id + ' fetchClosedOrders() is not supported yet');
+    }
+
+    async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        throw new NotSupported (this.id + ' fetchCanceledOrders() is not supported yet');
+    }
+
+    async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' fetchMyTrades() is not supported yet');
+    }
+
+    async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        throw new NotSupported (this.id + ' watchMyTrades() is not supported yet');
+    }
+
+    async createLimitOrder (symbol: string, side: OrderSide, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'limit', side, amount, price, params);
+    }
+
+    async createMarketOrder (symbol: string, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'market', side, amount, price, params);
+    }
+
+    async createLimitBuyOrder (symbol: string, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'limit', 'buy', amount, price, params);
+    }
+
+    async createLimitSellOrder (symbol: string, amount: number, price: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'limit', 'sell', amount, price, params);
+    }
+
+    async createMarketBuyOrder (symbol: string, amount: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'market', 'buy', amount, undefined, params);
+    }
+
+    async createMarketSellOrder (symbol: string, amount: number, params: Dict = {}): Promise<Order> {
+        return await this.createOrder (symbol, 'market', 'sell', amount, undefined, params);
+    }
+
+    async createPostOnlyOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createPostOnlyOrder'] === undefined || this.has['createPostOnlyOrder'] === false) {
+            throw new NotSupported (this.id + ' createPostOnlyOrder() is not supported yet');
+        }
+        const query = this.extend (params, { 'postOnly': true });
+        return await this.createOrder (symbol, type, side, amount, price, query);
+    }
+
+    async createReduceOnlyOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createReduceOnlyOrder'] === undefined || this.has['createReduceOnlyOrder'] === false) {
+            throw new NotSupported (this.id + ' createReduceOnlyOrder() is not supported yet');
+        }
+        const query = this.extend (params, { 'reduceOnly': true });
+        return await this.createOrder (symbol, type, side, amount, price, query);
+    }
+
+    async createStopOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, triggerPrice: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopOrder'] === undefined || this.has['createStopOrder'] === false) {
+            throw new NotSupported (this.id + ' createStopOrder() is not supported yet');
+        }
+        if (triggerPrice === undefined) {
+            throw new ArgumentsRequired (this.id + ' create_stop_order() requires a stopPrice argument');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrder (symbol, type, side, amount, price, query);
+    }
+
+    async createStopLimitOrder (symbol: string, side: OrderSide, amount: number, price: number, triggerPrice: number, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopLimitOrder'] === undefined || this.has['createStopLimitOrder'] === false) {
+            throw new NotSupported (this.id + ' createStopLimitOrder() is not supported yet');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrder (symbol, 'limit', side, amount, price, query);
+    }
+
+    async createStopMarketOrder (symbol: string, side: OrderSide, amount: number, triggerPrice: number, params: Dict = {}): Promise<Order> {
+        if (this.has['createStopMarketOrder'] === undefined || this.has['createStopMarketOrder'] === false) {
+            throw new NotSupported (this.id + ' createStopMarketOrder() is not supported yet');
+        }
+        const query = this.extend (params, { 'stopPrice': triggerPrice });
+        return await this.createOrder (symbol, 'market', side, amount, undefined, query);
+    }
+
+    async fetchTradingFee (symbol: string, params: Dict = {}): Promise<TradingFeeInterface> {
+        if (this.has['fetchTradingFees'] === undefined || this.has['fetchTradingFees'] === false) {
+            throw new NotSupported (this.id + ' fetchTradingFee() is not supported yet');
+        }
+        const fees = await this.fetchTradingFees (params);
+        const fee = this.safeDict (fees, symbol);
+        return fee as TradingFeeInterface;
     }
 }
 

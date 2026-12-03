@@ -1,17 +1,28 @@
+import { OrderBookSide } from './OrderBookSide.js';
+import { Int, Str, Dict, List } from '../types.js';
 interface CustomOrderBookProp {
-    cache: any[];
 }
 declare class OrderBook implements CustomOrderBookProp {
-    cache: any[];
-    constructor(snapshot?: {}, depth?: any);
-    limit(): this;
-    update(snapshot: any): this;
-    reset(snapshot?: {}): this;
+    cache: List;
+    asks: OrderBookSide;
+    bids: OrderBookSide;
+    timestamp: Int;
+    datetime: Str;
+    nonce: Int;
+    symbol: Str;
+    outcome: Str;
+    outcomeId: Str;
+    market: Str;
+    constructor(snapshot?: Dict, depth?: Int);
+    limit(): OrderBook;
+    update(snapshot: Dict): OrderBook;
+    reset(snapshot?: Dict): OrderBook;
+    copy(): OrderBook;
 }
 declare class CountedOrderBook extends OrderBook {
-    constructor(snapshot?: {}, depth?: any);
+    constructor(snapshot?: Dict, depth?: Int);
 }
 declare class IndexedOrderBook extends OrderBook {
-    constructor(snapshot?: {}, depth?: any);
+    constructor(snapshot?: Dict, depth?: Int);
 }
-export { OrderBook, CountedOrderBook, IndexedOrderBook, };
+export { OrderBook, OrderBook as WsOrderBook, CountedOrderBook, IndexedOrderBook, };

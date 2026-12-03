@@ -7,15 +7,16 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchOpenInterestHistory(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchOpenInterestHistory(BaseExchange exchange, object skippedProperties, object symbol)
     {
-        object method = "fetchOpenInterestHistory";
-        object openInterestHistory = await exchange.fetchOpenInterestHistory(symbol);
-        assert(((openInterestHistory is IList<object>) || (openInterestHistory.GetType().IsGenericType && openInterestHistory.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must return an array, returned "), exchange.json(openInterestHistory)));
-        for (object i = 0; isLessThan(i, getArrayLength(openInterestHistory)); postFixIncrement(ref i))
+        string method = "fetchOpenInterestHistory";
+        object openInterestHistory = await invokeExchangeDynamically(exchange, "fetchOpenInterestHistory", symbol);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, openInterestHistory, symbol);
+        for (int i = 0; i < getArrayLength(openInterestHistory); i++)
         {
             testOpenInterest(exchange, skippedProperties, method, getValue(openInterestHistory, i));
         }
+        return true;
     }
 
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Collections;
 
@@ -5,7 +6,7 @@ namespace ccxt;
 
 using dict = Dictionary<string, object>;
 
-public partial class Exchange
+public partial class BaseExchange
 {
 
     // aux method
@@ -34,21 +35,25 @@ public partial class Exchange
     }
     // falsy and truthy methods wrappers
 
-    // tmp safe number
-    public static object SafeNumberN(object obj, List<object> keys, object defaultValue = null) => SafeFloatN(obj, keys, defaultValue);
-    public object safeNumberN(object obj, List<object> keys, object defaultValue = null) => safeFloatN(obj, keys, defaultValue);
-    // public static object safeNumberN(object obj, List<object> keys, object defaultValue = null) => safeFloatN(obj, keys, defaultValue);
-    // public float safeNumber(object obj, object key, float defaultValue = -1) => safeFloatN(obj, new List<object> { key }, defaultValue);
-    // public float safeNumber2(object obj, object key1, object key2, float defaultValue = -1) => safeFloatN(obj, new List<object> { key1, key2 }, defaultValue);
+    // delegates to SafeFloatN, whose return type is already double? — the `object`
+    // signature only erased the type the forwarded value already had
+    public double? safeNumberN(object obj, List<object> keys, object defaultValue = null) => safeFloatN(obj, keys, defaultValue);
 
     ////////////////////////////////////////////////////////
 
-    public object safeTimestampN(object obj, List<object> keys, object defaultValue = null)
+    // Int64? : all three value paths compute Convert.ToInt64 (...) (an Int64 box), and the
+    // fallback hands back the caller's default — the only non-null default in the tree is
+    // woo's `this.safeInteger (...)`, an Int64? box
+    public Int64? safeTimestampN(object obj, List<object> keys, object defaultValue = null)
     {
         var result = safeValueN(obj, keys, defaultValue);
         if (result == null)
-            return defaultValue;
+            return (defaultValue == null) ? (Int64?)null : Convert.ToInt64(defaultValue, CultureInfo.InvariantCulture);
         if (result is string && ((string)result).IndexOf(".") > -1)
+        {
+            return Convert.ToInt64(Convert.ToDouble(result, CultureInfo.InvariantCulture) * 1000);
+        }
+        else if (result is double && ((double)result).ToString(CultureInfo.InvariantCulture).Contains("."))
         {
             return Convert.ToInt64(Convert.ToDouble(result, CultureInfo.InvariantCulture) * 1000);
         }
@@ -60,42 +65,70 @@ public partial class Exchange
         return Convert.ToInt64(result, CultureInfo.InvariantCulture.NumberFormat) * 1000;
     }
 
-    public object safeTimestamp(object obj, object key, object defaultValue = null)
+    public Int64? safeTimestamp(object obj, object key, object defaultValue = null)
     {
         return safeTimestampN(obj, new List<object> { key }, defaultValue);
     }
 
-    public object safeTimestamp2(object obj, object key1, object key2, object defaultValue = null)
+    public Int64? safeTimestamp2(object obj, object key1, object key2, object defaultValue = null)
     {
         return safeTimestampN(obj, new List<object> { key1, key2 }, defaultValue);
     }
 
-    public object safeInteger(object obj, object key, object defaultValue = null) => SafeInteger(obj, key, defaultValue);
+    public Int64? safeInteger(object obj, object key, object defaultValue = null) => SafeInteger(obj, key, defaultValue);
     public static Int64? SafeInteger(object obj, object key, object defaultValue = null)
     {
         var res = SafeIntegerN(obj, new List<object> { key }, defaultValue);
-        return res == null ? null : (Int64)res;
+        return res == null ? null : res;
     }
 
-    public object safeInteger2(object obj, object key1, object key2, object defaultValue = null) => safeIntegerN(obj, new List<object> { key1, key2 }, defaultValue);
+    public Int64? safeInteger2(object obj, object key1, object key2, object defaultValue = null) => SafeIntegerN(obj, new List<object> { key1, key2 }, defaultValue);
 
-    public object safeFloat(object obj, object key, object defaultValue = null) => safeFloatN(obj, new List<object> { key }, defaultValue);
+    public double? safeFloat(object obj, object key, object defaultValue = null) => safeFloatN(obj, new List<object> { key }, defaultValue);
     public static double? SafeFloat(object obj, object key, object defaultValue = null)
     {
         var res = SafeFloatN(obj, new List<object> { key }, defaultValue);
-        return res == null ? null : Convert.ToDouble(res);
+        return res == null ? null : res;
     }
 
-    public object safeFloat2(object obj, object key1, object key2, object defaultValue = null) => safeFloatN(obj, new List<object> { key1, key2 }, defaultValue);
+    public double? safeFloat2(object obj, object key1, object key2, object defaultValue = null) => safeFloatN(obj, new List<object> { key1, key2 }, defaultValue);
 
     public static string SafeString(object obj, object key, object defaultValue = null)
     {
-        var res = SafeStringN(obj, new List<object> { key });
-        return res == null ? null : (string)res;
+        var result = SafeValue(obj, key);
+        if (result != null) {
+            if (result is string && ((string)result).Length > 0)
+            {
+                return (string)result;
+            }
+            else if (result is float)
+            {
+                return ((float)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is double)
+            {
+                return ((double)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is decimal)
+            {
+                return ((decimal)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is int || result is long || result is uint || result is ulong || result is sbyte || result is byte || result is short || result is ushort)
+            {
+                return Convert.ToString(result, CultureInfo.InvariantCulture);
+            }
+        }
+        return defaultValue as string;
     }
-    public object safeString(object obj, object key, object defaultValue = null) => safeStringN(obj, new List<object> { key }, defaultValue);
 
-    public object safeString2(object obj, object key1, object key2, object defaultValue = null) => safeStringN(obj, new List<object> { key1, key2 }, defaultValue);
+    public static string SafeString2(object obj, object key1, object key2, object defaultValue = null)
+    {
+        var result = SafeString (obj, key1);
+        return result != null ? result : SafeString (obj, key2, defaultValue);
+    }
+    public string? safeString(object obj, object key, object defaultValue = null) => SafeString(obj, key, defaultValue);
+
+    public string? safeString2(object obj, object key1, object key2, object defaultValue = null) => SafeString2(obj, key1, key2, defaultValue);
 
     public object safeValue2(object obj, object key1, object key2, object defaultValue = null) => safeValueN(obj, new List<object> { key1, key2 }, defaultValue);
 
@@ -103,60 +136,69 @@ public partial class Exchange
     public object safeValue(object obj, object key1, object defaultValue = null) => safeValueN(obj, new List<object> { key1 }, defaultValue);
 
 
-    public object safeStringUpper(object obj, object key, object defaultValue = null)
+    public string? safeStringUpper(object obj, object key, object defaultValue = null)
     {
-        var result = toStringOrNull(safeString(obj, key, defaultValue));
-        return result == null ? defaultValue : result.ToUpper();
+        var result = safeString(obj, key);
+        return result == null ? defaultValue as string : result.ToUpper();
     }
 
-    public object safeStringUpper2(object obj, object key1, object key2, object defaultValue = null)
+    public string? safeStringUpper2(object obj, object key1, object key2, object defaultValue = null)
     {
-        var result = safeString2(obj, key1, key2, defaultValue);
-        return result == null ? defaultValue : ((string)result).ToUpper();
+        var result = safeString2(obj, key1, key2);
+        return result == null ? defaultValue as string : result.ToUpper();
     }
 
-    public object safeStringUpperN(object obj, List<object> keys, object defaultValue = null)
+    public string? safeStringUpperN(object obj, List<object> keys, object defaultValue = null)
     {
-        var result = safeStringN(obj, keys, defaultValue);
-        return result == null ? defaultValue : ((string)result).ToUpper();
+        var result = safeStringN(obj, keys);
+        return result == null ? defaultValue as string : result.ToUpper();
     }
 
-    public object safeStringLower(object obj, object key, object defaultValue = null)
+    public string? safeStringLower(object obj, object key, object defaultValue = null)
     {
-        var result = safeString(obj, key, defaultValue);
-        return result == null ? defaultValue : ((string)result).ToLower();
+        var result = safeString(obj, key);
+        return result == null ? defaultValue as string : result.ToLower();
     }
 
-    public object safeStringLower2(object obj, object key1, object key2, object defaultValue = null)
+    public string? safeStringLower2(object obj, object key1, object key2, object defaultValue = null)
     {
-        var result = safeString2(obj, key1, key2, defaultValue);
-        return result == null ? defaultValue : ((string)result).ToLower();
+        var result = safeString2(obj, key1, key2);
+        return result == null ? defaultValue as string : result.ToLower();
     }
 
-    public object safeStringLowerN(object obj, List<object> keys, string defaultValue = null)
+    public string? safeStringLowerN(object obj, List<object> keys, string defaultValue = null)
     {
-        var result = safeStringN(obj, keys, defaultValue);
-        return result == null ? defaultValue : ((string)result).ToLower();
+        var result = safeStringN(obj, keys);
+        return result == null ? defaultValue : result.ToLower();
     }
 
-    public object safeIntegerProduct(object obj, object key, object multiplier = null, object defaultValue = null)
+    public Int64? safeIntegerProduct(object obj, object key, object multiplier = null, object defaultValue = null)
     {
         multiplier ??= 1;
-        var result = safeValueN(obj, new List<object> { key }, defaultValue);
+        var result = safeValueN(obj, new List<object> { key });
+        Int64? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToInt64(defaultValue);
         if (result == null)
         {
-            return defaultValue;
+            return convertedDefaultValue;
         }
-        object parsedValue = null;
+        Int64? parsedValue = null;
         try
         {
-            parsedValue = Convert.ToInt64((Convert.ToDouble(result) * Convert.ToDouble(multiplier)));
+            parsedValue = (Int64)(Convert.ToDouble(result) * Convert.ToDouble(multiplier));
         }
         catch (Exception e)
         {
 
         }
-        return parsedValue == null ? defaultValue : parsedValue;
+        return parsedValue == null ? convertedDefaultValue : parsedValue;
+    }
+
+    // the 4-argument form every caller uses is exactly Int64?: the object overload's only
+    // non-Int64 box is the caller-supplied `defaultValue`, dead when the caller passes none
+    // (overload resolution prefers the fewest declared parameters, so this arity binds here)
+    public Int64? safeIntegerProduct2(object obj, object key1, object key2, object multiplier = null)
+    {
+        return (Int64?)safeIntegerProduct2(obj, key1, key2, multiplier, null);
     }
 
     public object safeIntegerProduct2(object obj, object key1, object key2, object multiplier = null, object defaultValue = null)
@@ -172,6 +214,13 @@ public partial class Exchange
 
         }
         return parsedValue == null ? defaultValue : parsedValue;
+    }
+
+    // same shape as safeIntegerProduct2 above: the 3-argument form (no default) is exactly
+    // Int64?, while a 4-argument call with a default keeps the object overload and its box
+    public Int64? safeIntegerProductN(object obj, List<object> keys, object multiplier = null)
+    {
+        return (Int64?)safeIntegerProductN(obj, keys, multiplier, null);
     }
 
     public object safeIntegerProductN(object obj, List<object> keys, object multiplier = null, object defaultValue = null)
@@ -191,15 +240,13 @@ public partial class Exchange
         return parsedValue == null ? defaultValue : parsedValue;
     }
 
-    public object safeIntegerN(object obj, List<object> keys, object defaultValue = null) => SafeIntegerN(obj, keys, defaultValue);
+    public Int64? safeIntegerN(object obj, List<object> keys, object defaultValue = null) => SafeIntegerN(obj, keys, defaultValue);
     public static Int64? SafeIntegerN(object obj, List<object> keys, object defaultValue = null)
     {
         var result = SafeValueN(obj, keys, defaultValue);
+        Int64? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToInt64(defaultValue);
         if (result == null || result.ToString().Length == 0)
-            if (defaultValue != null)
-                return Convert.ToInt64(defaultValue);
-            else
-                return null;
+            return convertedDefaultValue;
         Int64? parsedValue = null;
         try
         {
@@ -236,58 +283,49 @@ public partial class Exchange
             // }
 
         }
-        return parsedValue == null ? Convert.ToInt64(defaultValue) : parsedValue;
+        return parsedValue == null ? convertedDefaultValue : parsedValue;
     }
 
-    public object safeStringN(object obj, object keys, object defaultValue = null) => SafeStringN(obj, keys, defaultValue);
+    public string? safeStringN(object obj, object keys, object defaultValue = null) => SafeStringN(obj, keys, defaultValue);
 
-    public static object SafeStringN(object obj, object keys, object defaultValue = null)
+    public static string? SafeStringN(object obj, object keys, object defaultValue = null)
     {
-        var result = SafeValueN(obj, keys, defaultValue);
-        if (result == null)
-            return defaultValue;
-        string returnResult = null;
-        if (result.GetType() == typeof(float))
-        {
-            returnResult = ((float)result).ToString(CultureInfo.InvariantCulture);
-        }
-        else if (result.GetType() == typeof(double))
-        {
-            returnResult = ((double)result).ToString(CultureInfo.InvariantCulture);
-        }
-        else if (result is double)
-        {
-            returnResult = ((double)result).ToString(CultureInfo.InvariantCulture);
-
-        }
-        else if (result is decimal)
-        {
-            returnResult = ((decimal)result).ToString(CultureInfo.InvariantCulture);
-        }
-        else
-        {
-            returnResult = result.ToString();
-        }
-        if (returnResult != null)
-        {
-            var stringRest = (string)returnResult;
-            if (stringRest.Length > 0)
+        var result = SafeValueN(obj, keys);
+        if (result != null) {
+            if (result is string && ((string)result).Length > 0)
             {
-                return stringRest;
+                return (string)result;
+            }
+            else if (result is float)
+            {
+                return ((float)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is double)
+            {
+                return ((double)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is decimal)
+            {
+                return ((decimal)result).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (result is sbyte || result is byte || result is short || result is ushort || result is int || result is uint || result is long || result is ulong)
+            {
+                return Convert.ToString(result, CultureInfo.InvariantCulture);
             }
         }
-        return defaultValue;
+        return defaultValue as string;
     }
 
 
-    public object safeFloatN(object obj, object keys, object defaultValue = null) => SafeFloatN(obj, keys as List<object>, defaultValue);
-    public static object SafeFloatN(object obj, List<object> keys, object defaultValue = null)
+    public double? safeFloatN(object obj, object keys, object defaultValue = null) => SafeFloatN(obj, keys as List<object>, defaultValue);
+    public static double? SafeFloatN(object obj, List<object> keys, object defaultValue = null)
     {
         defaultValue ??= null;
+        double? convertedDefaultValue = (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
         var result = SafeValueN(obj, keys, defaultValue);
         if (result == null)
-            return defaultValue;
-        object parsedValue = null;
+            return convertedDefaultValue;
+        double? parsedValue = null;
         try
         {
             parsedValue = Convert.ToDouble(result, CultureInfo.InvariantCulture); // altough the name is float right now it is double
@@ -296,7 +334,7 @@ public partial class Exchange
         {
 
         }
-        return parsedValue == null ? defaultValue : Convert.ToDouble(result, CultureInfo.InvariantCulture);
+        return parsedValue == null ? convertedDefaultValue : parsedValue;
     }
     public object safeValueN(object obj, object keys2, object defaultValue = null) => SafeValueN(obj, keys2, defaultValue);
     public static object SafeValueN(object obj, object keys2, object defaultValue = null)
@@ -426,4 +464,14 @@ public partial class Exchange
         return defaultValue;
     }
 
+    public static bool? SafeBool(object obj, object key1, bool? defaultValue = null)
+    {
+        var value = SafeValue(obj, key1);
+
+        if (value is bool)
+        {
+            return (bool)value;
+        }
+        return defaultValue;
+    }
 }

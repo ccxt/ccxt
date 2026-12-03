@@ -5,20 +5,19 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.blockchaincom import ImplicitAPI
-from ccxt.base.types import Balances, Currency, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
-from typing import List
+from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderBookL3, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import OrderNotFound
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class blockchaincom(Exchange, ImplicitAPI):
 
-    def describe(self):
+    def describe(self) -> dict:
         return self.deep_extend(super(blockchaincom, self).describe(), {
             'id': 'blockchaincom',
             'secret': None,
@@ -43,8 +42,11 @@ class blockchaincom(Exchange, ImplicitAPI):
                 'fetchBalance': True,
                 'fetchCanceledOrders': True,
                 'fetchClosedOrders': True,
+                'fetchCurrencies': False,
                 'fetchDeposit': True,
                 'fetchDepositAddress': True,
+                'fetchDepositAddresses': False,
+                'fetchDepositAddressesByNetwork': False,
                 'fetchDeposits': True,
                 'fetchFundingHistory': False,
                 'fetchFundingRate': False,
@@ -74,13 +76,13 @@ class blockchaincom(Exchange, ImplicitAPI):
                 'fetchTransfers': False,
                 'fetchWithdrawal': True,
                 'fetchWithdrawals': True,
-                'fetchWithdrawalWhitelist': True,  # fetches exchange specific benficiary-ids needed for withdrawals
+                'fetchWithdrawalWhitelist': True,  # fetches exchange specific beneficiary-ids needed for withdrawals
                 'transfer': False,
                 'withdraw': True,
             },
             'timeframes': None,
             'urls': {
-                'logo': 'https://user-images.githubusercontent.com/1294454/147515585-1296e91b-7398-45e5-9d32-f6121538533f.jpeg',
+                'logo': 'https://github.com/user-attachments/assets/975e3054-3399-4363-bcee-ec3c6d63d4e8',
                 'test': {
                     'public': 'https://testnet-api.delta.exchange',
                     'private': 'https://testnet-api.delta.exchange',
@@ -98,38 +100,39 @@ class blockchaincom(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'tickers': 1,  # fetchTickers
-                        'tickers/{symbol}': 1,  # fetchTicker
-                        'symbols': 1,  # fetchMarkets
-                        'symbols/{symbol}': 1,  # fetchMarket
-                        'l2/{symbol}': 1,  # fetchL2OrderBook
-                        'l3/{symbol}': 1,  # fetchL3OrderBook
+                        'tickers': {'cost': 1},  # fetchTickers
+                        'tickers/{symbol}': {'cost': 1},  # fetchTicker
+                        'symbols': {'cost': 1},  # fetchMarkets
+                        'symbols/{symbol}': {'cost': 1},  # fetchMarket
+                        'l2/{symbol}': {'cost': 1},  # fetchL2OrderBook
+                        'l3/{symbol}': {'cost': 1},  # fetchL3OrderBook
                     },
                 },
                 'private': {
                     'get': {
-                        'fees': 1,  # fetchFees
-                        'orders': 1,  # fetchOpenOrders, fetchClosedOrders
-                        'orders/{orderId}': 1,  # fetchOrder(id)
-                        'trades': 1,
-                        'fills': 1,  # fetchMyTrades
-                        'deposits': 1,  # fetchDeposits
-                        'deposits/{depositId}': 1,  # fetchDeposit
-                        'accounts': 1,  # fetchBalance
-                        'accounts/{account}/{currency}': 1,
-                        'whitelist': 1,  # fetchWithdrawalWhitelist
-                        'whitelist/{currency}': 1,  # fetchWithdrawalWhitelistByCurrency
-                        'withdrawals': 1,  # fetchWithdrawalWhitelist
-                        'withdrawals/{withdrawalId}': 1,  # fetchWithdrawalById
+                        'fees': {'cost': 1},  # fetchFees
+                        'internal/orders': {'cost': 1},  # getOrdersInternal
+                        'orders': {'cost': 1},  # fetchOpenOrders, fetchClosedOrders
+                        'orders/{orderId}': {'cost': 1},  # fetchOrder(id)
+                        'trades': {'cost': 1},
+                        'fills': {'cost': 1},  # fetchMyTrades
+                        'deposits': {'cost': 1},  # fetchDeposits
+                        'deposits/{depositId}': {'cost': 1},  # fetchDeposit
+                        'accounts': {'cost': 1},  # fetchBalance
+                        'accounts/{account}/{currency}': {'cost': 1},
+                        'whitelist': {'cost': 1},  # fetchWithdrawalWhitelist
+                        'whitelist/{currency}': {'cost': 1},  # fetchWithdrawalWhitelistByCurrency
+                        'withdrawals': {'cost': 1},  # fetchWithdrawalWhitelist
+                        'withdrawals/{withdrawalId}': {'cost': 1},  # fetchWithdrawalById
                     },
                     'post': {
-                        'orders': 1,  # createOrder
-                        'deposits/{currency}': 1,  # fetchDepositAddress by currency(only crypto supported)
-                        'withdrawals': 1,  # withdraw
+                        'orders': {'cost': 1},  # createOrder
+                        'deposits/{currency}': {'cost': 1},  # fetchDepositAddress by currency (only crypto supported)
+                        'withdrawals': {'cost': 1},  # withdraw
                     },
                     'delete': {
-                        'orders': 1,  # cancelOrders
-                        'orders/{orderId}': 1,  # cancelOrder
+                        'orders': {'cost': 1},  # cancelOrders
+                        'orders/{orderId}': {'cost': 1},  # cancelOrder
                     },
                 },
             },
@@ -140,9 +143,9 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'percentage': True,
                     'tiers': {
                         'taker': [
-                            [self.parse_number('0'), self.parse_number('0.004')],
-                            [self.parse_number('10000'), self.parse_number('0.0022')],
-                            [self.parse_number('50000'), self.parse_number('0.002')],
+                            [self.parse_number('0'), self.parse_number('0.0045')],
+                            [self.parse_number('10000'), self.parse_number('0.0035')],
+                            [self.parse_number('50000'), self.parse_number('0.0018')],
                             [self.parse_number('100000'), self.parse_number('0.0018')],
                             [self.parse_number('500000'), self.parse_number('0.0018')],
                             [self.parse_number('1000000'), self.parse_number('0.0018')],
@@ -154,11 +157,11 @@ class blockchaincom(Exchange, ImplicitAPI):
                             [self.parse_number('1000000000'), self.parse_number('0.0006')],
                         ],
                         'maker': [
-                            [self.parse_number('0'), self.parse_number('0.002')],
-                            [self.parse_number('10000'), self.parse_number('0.0012')],
-                            [self.parse_number('50000'), self.parse_number('0.001')],
+                            [self.parse_number('0'), self.parse_number('0.004')],
+                            [self.parse_number('10000'), self.parse_number('0.0017')],
+                            [self.parse_number('50000'), self.parse_number('0.0015')],
                             [self.parse_number('100000'), self.parse_number('0.0008')],
-                            [self.parse_number('500000'), self.parse_number('0.0007000000000000001')],
+                            [self.parse_number('500000'), self.parse_number('0.0007')],
                             [self.parse_number('1000000'), self.parse_number('0.0006')],
                             [self.parse_number('2500000'), self.parse_number('0.0005')],
                             [self.parse_number('5000000'), self.parse_number('0.0004')],
@@ -186,7 +189,7 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'BCH': 'BCH',
                     'BSV': 'BSV',
                     'BTC': 'BTC',
-                    # 'BEP20': 'BNB',  # todo
+                    # 'BEP20': 'BNB', // todo
                     'DCR': 'DCR',
                     'DESO': 'DESO',
                     'DASH': 'DASH',
@@ -210,11 +213,79 @@ class blockchaincom(Exchange, ImplicitAPI):
                     'XTZ': 'XTZ',
                     'ZEC': 'ZEC',
                     'ZIL': 'ZIL',
-                    # 'THETA': 'THETA',  # todo: possible TFUEL THETA FUEL is also same, but API might have a mistake
+                    # 'THETA': 'THETA', // todo: possible TFUEL THETA FUEL is also same, but API might have a mistake
                     # todo: uncomment below after consensus
                     # 'MOBILECOIN': 'MOB',
                     # 'KIN': 'KIN',
                     # 'DIGITALGOLD': 'DGLD',
+                },
+            },
+            'features': {
+                'spot': {
+                    'sandbox': False,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': True,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,  # todo
+                        'takeProfitPrice': False,  # todo
+                        'attachedStopLossTakeProfit': None,
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': False,
+                            'GTD': True,  # todo implementation
+                        },
+                        'hedged': False,
+                        'leverage': False,
+                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': False,
+                        'selfTradePrevention': False,
+                        'trailing': False,
+                        'iceberg': False,
+                    },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 1000,
+                        'daysBack': 100000,  # todo implementation
+                        'untilDays': 100000,  # todo implementation
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': False,
+                        'symbolRequired': False,
+                        'trailing': False,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': 1000,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': None,  # todo implement
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 1000,
+                        'daysBack': 100000,
+                        'daysBackCanceled': 1,
+                        'untilDays': 100000,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOHLCV': None,  # todo webapi
+                },
+                'swap': {
+                    'linear': None,
+                    'inverse': None,
+                },
+                'future': {
+                    'linear': None,
+                    'inverse': None,
                 },
             },
             'precisionMode': TICK_SIZE,
@@ -227,10 +298,12 @@ class blockchaincom(Exchange, ImplicitAPI):
             },
         })
 
-    async def fetch_markets(self, params={}):
+    async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for blockchaincom
-        :see: https://api.blockchain.com/v3/#/unauthenticated/getSymbols
+
+        https://api.blockchain.com/v3/#getsymbols
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
@@ -261,11 +334,13 @@ class blockchaincom(Exchange, ImplicitAPI):
         result = []
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
-            market = self.safe_value(markets, marketId)
+            market = self.safe_dict(markets, marketId)
             baseId = self.safe_string(market, 'base_currency')
             quoteId = self.safe_string(market, 'counter_currency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             numericId = self.safe_number(market, 'id')
             active = None
             marketState = self.safe_string(market, 'status')
@@ -291,14 +366,12 @@ class blockchaincom(Exchange, ImplicitAPI):
             minOrderSize = self.parse_number(minOrderSizePreciseString)
             # maximum order size
             maxOrderSize = None
-            maxOrderSize = self.safe_string(market, 'max_order_size')
-            if maxOrderSize != '0':
+            maxOrderSizeRaw = self.safe_string(market, 'max_order_size')
+            if maxOrderSizeRaw != '0':
                 maxOrderSizeScaleString = self.safe_string(market, 'max_order_size_scale')
                 maxOrderSizeScalePrecisionString = self.parse_precision(maxOrderSizeScaleString)
-                maxOrderSizeString = Precise.string_mul(maxOrderSize, maxOrderSizeScalePrecisionString)
-                maxOrderSize = self.parse_number(maxOrderSizeString)
-            else:
-                maxOrderSize = None
+                maxOrderSizeValueString = Precise.string_mul(maxOrderSizeRaw, maxOrderSizeScalePrecisionString)
+                maxOrderSize = self.parse_number(maxOrderSizeValueString)
             result.append({
                 'info': market,
                 'id': marketId,
@@ -351,27 +424,32 @@ class blockchaincom(Exchange, ImplicitAPI):
             })
         return result
 
-    async def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://api.blockchain.com/v3/#/unauthenticated/getL3OrderBook
+
+        https://api.blockchain.com/v3/#getl3orderbook
+
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/#/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return await self.fetch_l3_order_book(symbol, limit, params)
+        return await self.fetch_l2_order_book(symbol, limit, params)
 
-    async def fetch_l3_order_book(self, symbol: str, limit: Int = None, params={}):
+    async def fetch_l3_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBookL3:
         """
         fetches level 3 information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://api.blockchain.com/v3/#/unauthenticated/getL3OrderBook
+
+        https://api.blockchain.com/v3/#getl3orderbook
+
         :param str symbol: unified market symbol
         :param int [limit]: max number of orders to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order book structure <https://docs.ccxt.com/#/?id=order-book-structure>`
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -379,10 +457,11 @@ class blockchaincom(Exchange, ImplicitAPI):
         if limit is not None:
             request['depth'] = limit
         response = await self.publicGetL3Symbol(self.extend(request, params))
-        return self.parse_order_book(response, market['symbol'], None, 'bids', 'asks', 'px', 'qty')
+        return self.parse_order_book_l3(response, market['symbol'], None, 'bids', 'asks', 'px', 'qty', 'num')
 
-    async def fetch_l2_order_book(self, symbol: str, limit: Int = None, params={}):
-        await self.load_markets()
+    async def fetch_l2_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -392,7 +471,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         response = await self.publicGetL2Symbol(self.extend(request, params))
         return self.parse_order_book(response, market['symbol'], None, 'bids', 'asks', 'px', 'qty')
 
-    def parse_ticker(self, ticker, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #     {
         #     "symbol": "BTC-USD",
@@ -429,15 +508,18 @@ class blockchaincom(Exchange, ImplicitAPI):
             'info': ticker,
         }, market)
 
-    async def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :see: https://api.blockchain.com/v3/#/unauthenticated/getTickerBySymbol
+
+        https://api.blockchain.com/v3/#gettickerbysymbol
+
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ticker structure <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -445,19 +527,22 @@ class blockchaincom(Exchange, ImplicitAPI):
         response = await self.publicGetTickersSymbol(self.extend(request, params))
         return self.parse_ticker(response, market)
 
-    async def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-        :see: https://api.blockchain.com/v3/#/unauthenticated/getTickers
+
+        https://api.blockchain.com/v3/#gettickers
+
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         tickers = await self.publicGetTickers(params)
         return self.parse_tickers(tickers, symbols)
 
-    def parse_order_state(self, state):
+    def parse_order_state(self, state: Str) -> Str:
         states = {
             'OPEN': 'open',
             'REJECTED': 'rejected',
@@ -468,7 +553,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         }
         return self.safe_string(states, state, state)
 
-    def parse_order(self, order, market: Market = None) -> Order:
+    def parse_order(self, order: dict, market: Market = None) -> Order:
         #
         #     {
         #         "clOrdId": "00001",
@@ -524,24 +609,28 @@ class blockchaincom(Exchange, ImplicitAPI):
         })
         return result
 
-    async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
-        :see: https://api.blockchain.com/v3/#/trading/createOrder
+
+        https://api.blockchain.com/v3/#createorder
+
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
         orderType = self.safe_string(params, 'ordType', type)
         uppercaseOrderType = orderType.upper()
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clOrdId', self.uuid16())
-        params = self.omit(params, ['ordType', 'clientOrderId', 'clOrdId'])
+        paramsOmitted = self.omit(params, ['ordType', 'clientOrderId', 'clOrdId'])
+        self.check_required_argument('createOrder', side, 'side')
         request = {
             # 'stopPx' : limit price
             # 'timeInForce' : "GTC" for Good Till Cancel, "IOC" for Immediate or Cancel, "FOK" for Fill or Kill, "GTD" Good Till Date
@@ -553,58 +642,64 @@ class blockchaincom(Exchange, ImplicitAPI):
             'orderQty': self.amount_to_precision(symbol, amount),
             'clOrdId': clientOrderId,
         }
-        stopPrice = self.safe_value_2(params, 'stopPx', 'stopPrice')
-        params = self.omit(params, ['stopPx', 'stopPrice'])
+        triggerPrice = self.safe_string_n(paramsOmitted, ['triggerPrice', 'stopPx', 'stopPrice'])
+        paramsOmitted2 = self.omit(paramsOmitted, ['triggerPrice', 'stopPx', 'stopPrice'])
         if uppercaseOrderType == 'STOP' or uppercaseOrderType == 'STOPLIMIT':
-            if stopPrice is None:
-                raise ArgumentsRequired(self.id + ' createOrder() requires a stopPx or stopPrice param for a ' + uppercaseOrderType + ' order')
-        if stopPrice is not None:
+            if triggerPrice is None:
+                raise ArgumentsRequired(self.id + ' createOrder() requires a stopPx or triggerPrice param for a ' + uppercaseOrderType + ' order')
+        if triggerPrice is not None:
             if uppercaseOrderType == 'MARKET':
                 request['ordType'] = 'STOP'
             elif uppercaseOrderType == 'LIMIT':
                 request['ordType'] = 'STOPLIMIT'
+        ordType = self.safe_string(request, 'ordType')
         priceRequired = False
         stopPriceRequired = False
-        if request['ordType'] == 'LIMIT' or request['ordType'] == 'STOPLIMIT':
+        if ordType == 'LIMIT' or ordType == 'STOPLIMIT':
             priceRequired = True
-        if request['ordType'] == 'STOP' or request['ordType'] == 'STOPLIMIT':
+        if ordType == 'STOP' or ordType == 'STOPLIMIT':
             stopPriceRequired = True
         if priceRequired:
             request['price'] = self.price_to_precision(symbol, price)
         if stopPriceRequired:
-            request['stopPx'] = self.price_to_precision(symbol, stopPrice)
-        response = await self.privatePostOrders(self.extend(request, params))
+            request['stopPx'] = self.price_to_precision(symbol, triggerPrice)
+        response = await self.privatePostOrders(self.extend(request, paramsOmitted2))
         return self.parse_order(response, market)
 
-    async def cancel_order(self, id: str, symbol: Str = None, params={}):
+    async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order
-        :see: https://api.blockchain.com/v3/#/trading/deleteOrder
+
+        https://api.blockchain.com/v3/#deleteorder
+
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
             'orderId': id,
         }
         response = await self.privateDeleteOrdersOrderId(self.extend(request, params))
-        return {
+        return self.safe_order({
             'id': id,
             'info': response,
-        }
+        })
 
-    async def cancel_all_orders(self, symbol: Str = None, params={}):
+    async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
-        :see: https://api.blockchain.com/v3/#/trading/deleteAllOrders
-        :param str symbol: unified market symbol of the market to cancel orders in, all markets are used if None, default is None
+
+        https://api.blockchain.com/v3/#deleteallorders
+
+        :param str [symbol]: unified market symbol of the market to cancel orders in, all markets are used if None, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         # cancels all open orders if no symbol specified
         # cancels all open orders of specified symbol, if symbol is specified
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
             # 'symbol': marketId,
         }
@@ -612,19 +707,26 @@ class blockchaincom(Exchange, ImplicitAPI):
             marketId = self.market_id(symbol)
             request['symbol'] = marketId
         response = await self.privateDeleteOrders(self.extend(request, params))
-        return {
-            'symbol': symbol,
-            'info': response,
-        }
+        #
+        # {}
+        #
+        return [
+            self.safe_order({
+                'info': response,
+            }),
+        ]
 
-    async def fetch_trading_fees(self, params={}):
+    async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
-        :see: https://api.blockchain.com/v3/#/trading/getFees
+
+        https://api.blockchain.com/v3/#getfees
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>` indexed by market symbols
+        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         response = await self.privateGetFees(params)
         #
         #     {
@@ -636,8 +738,9 @@ class blockchaincom(Exchange, ImplicitAPI):
         makerFee = self.safe_number(response, 'makerRate')
         takerFee = self.safe_number(response, 'takerRate')
         result = {}
-        for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+        symbols = self.symbols
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -646,47 +749,54 @@ class blockchaincom(Exchange, ImplicitAPI):
             }
         return result
 
-    async def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    async def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple canceled orders made by the user
-        :see: https://api.blockchain.com/v3/#/trading/getOrders
+
+        https://api.blockchain.com/v3/#getorders
+
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: timestamp in ms of the earliest order, default is None
         :param int [limit]: max number of orders to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         state = 'CANCELED'
         return await self.fetch_orders_by_state(state, symbol, since, limit, params)
 
-    async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
-        :see: https://api.blockchain.com/v3/#/trading/getOrders
+
+        https://api.blockchain.com/v3/#getorders
+
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         state = 'FILLED'
         return await self.fetch_orders_by_state(state, symbol, since, limit, params)
 
-    async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
-        :see: https://api.blockchain.com/v3/#/trading/getOrders
+
+        https://api.blockchain.com/v3/#getorders
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
         :param int [limit]: the maximum number of  open orders structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         state = 'OPEN'
         return await self.fetch_orders_by_state(state, symbol, since, limit, params)
 
-    async def fetch_orders_by_state(self, state, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        await self.load_markets()
+    async def fetch_orders_by_state(self, state: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        if self.markets is None:
+            await self.load_markets()
         request = {
             # 'to': unix epoch ms
             # 'from': unix epoch ms
@@ -700,7 +810,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         response = await self.privateGetOrders(self.extend(request, params))
         return self.parse_orders(response, market, since, limit)
 
-    def parse_trade(self, trade, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         #     {
         #         "exOrdId":281685751028507,
@@ -716,18 +826,18 @@ class blockchaincom(Exchange, ImplicitAPI):
         #
         orderId = self.safe_string(trade, 'exOrdId')
         tradeId = self.safe_string(trade, 'tradeId')
-        side = self.safe_string(trade, 'side').lower()
+        side = self.safe_string_lower(trade, 'side')
         marketId = self.safe_string(trade, 'symbol')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'qty')
         timestamp = self.safe_integer(trade, 'timestamp')
         datetime = self.iso8601(timestamp)
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         fee = None
         feeCostString = self.safe_string(trade, 'fee')
         if feeCostString is not None:
-            feeCurrency = market['quote']
+            feeCurrency = self.safe_string(marketResolved, 'quote', '')
             fee = {'cost': feeCostString, 'currency': feeCurrency}
         return self.safe_trade({
             'id': tradeId,
@@ -743,19 +853,22 @@ class blockchaincom(Exchange, ImplicitAPI):
             'cost': None,
             'fee': fee,
             'info': trade,
-        }, market)
+        }, marketResolved)
 
-    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
-        :see: https://api.blockchain.com/v3/#/trading/getFills
+
+        https://api.blockchain.com/v3/#getfills
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {}
         if limit is not None:
             request['limit'] = limit
@@ -766,15 +879,18 @@ class blockchaincom(Exchange, ImplicitAPI):
         trades = await self.privateGetFills(self.extend(request, params))
         return self.parse_trades(trades, market, since, limit, params)  # need to define
 
-    async def fetch_deposit_address(self, code: str, params={}):
+    async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         fetch the deposit address for a currency associated with self account
-        :see: https://api.blockchain.com/v3/#/payments/getDepositAddress
+
+        https://api.blockchain.com/v3/#getdepositaddress
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `address structure <https://docs.ccxt.com/#/?id=address-structure>`
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = self.currency(code)
         request = {
             'currency': currency['id'],
@@ -788,14 +904,15 @@ class blockchaincom(Exchange, ImplicitAPI):
             # if a tag or memo is used it is separated by a colon in the 'address' value
             tag = self.safe_string(addressParts, 0)
             address = self.safe_string(addressParts, 1)
-        result = {'info': response}
-        result['currency'] = currency['code']
-        result['address'] = address
-        if tag is not None:
-            result['tag'] = tag
-        return result
+        return {
+            'info': response,
+            'currency': currency['code'],
+            'network': None,
+            'address': address,
+            'tag': tag,
+        }
 
-    def parse_transaction_state(self, state):
+    def parse_transaction_state(self, state: Str) -> Str:
         states = {
             'COMPLETED': 'ok',  #
             'REJECTED': 'failed',
@@ -805,7 +922,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         }
         return self.safe_string(states, state, state)
 
-    def parse_transaction(self, transaction, currency: Currency = None) -> Transaction:
+    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
         # deposit
         #
@@ -824,7 +941,7 @@ class blockchaincom(Exchange, ImplicitAPI):
         #     {
         #         "amount":30.0,
         #         "currency":"USDT",
-        #         "beneficiary":"cab00d11-6e7f-46b7-b453-2e8ef6f101fa",  # blockchain specific id
+        #         "beneficiary":"cab00d11-6e7f-46b7-b453-2e8ef6f101fa", // blockchain specific id
         #         "withdrawalId":"99df5ef7-eab6-4033-be49-312930fbd1ea",
         #         "fee":34.005078,
         #         "state":"COMPLETED",
@@ -838,12 +955,14 @@ class blockchaincom(Exchange, ImplicitAPI):
         currencyId = self.safe_string(transaction, 'currency')
         code = self.safe_currency_code(currencyId, currency)
         state = self.safe_string(transaction, 'state')
-        if 'depositId' in transaction:
+        depositId = self.safe_string(transaction, 'depositId')
+        withdrawalId = self.safe_string(transaction, 'withdrawalId')
+        if depositId is not None:
             type = 'deposit'
-            id = self.safe_string(transaction, 'depositId')
-        elif 'withdrawalId' in transaction:
+            id = depositId
+        elif withdrawalId is not None:
             type = 'withdrawal'
-            id = self.safe_string(transaction, 'withdrawalId')
+            id = withdrawalId
         feeCost = self.safe_number(transaction, 'fee') if (type == 'withdrawal') else None
         fee = None
         if feeCost is not None:
@@ -866,25 +985,28 @@ class blockchaincom(Exchange, ImplicitAPI):
             'type': type,
             'amount': amount,
             'currency': code,
-            'status': self.parse_transaction_state(state),  # 'status':   'pending',   # 'ok', 'failed', 'canceled', string
+            'status': self.parse_transaction_state(state),  # 'status':   'pending',   // 'ok', 'failed', 'canceled', string
             'updated': None,
             'comment': None,
             'internal': None,
             'fee': fee,
         }
 
-    async def withdraw(self, code: str, amount: float, address, tag=None, params={}):
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
-        :see: https://api.blockchain.com/v3/#/payments/createWithdrawal
+
+        https://api.blockchain.com/v3/#createwithdrawal
+
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         currency = self.currency(code)
         request = {
             'amount': amount,
@@ -906,17 +1028,20 @@ class blockchaincom(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all withdrawals made from an account
-        :see: https://api.blockchain.com/v3/#/payments/getWithdrawals
+
+        https://api.blockchain.com/v3/#getwithdrawals
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
             # 'from' : integer timestamp in ms
             # 'to' : integer timestamp in ms
@@ -929,33 +1054,39 @@ class blockchaincom(Exchange, ImplicitAPI):
         response = await self.privateGetWithdrawals(self.extend(request, params))
         return self.parse_transactions(response, currency, since, limit)
 
-    async def fetch_withdrawal(self, id: str, code: Str = None, params={}):
+    async def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch data on a currency withdrawal via the withdrawal id
-        :see: https://api.blockchain.com/v3/#/payments/getWithdrawalById
+
+        https://api.blockchain.com/v3/#getwithdrawalbyid
+
         :param str id: withdrawal id
         :param str code: not used by blockchaincom.fetchWithdrawal
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
             'withdrawalId': id,
         }
         response = await self.privateGetWithdrawalsWithdrawalId(self.extend(request, params))
         return self.parse_transaction(response)
 
-    async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all deposits made to an account
-        :see: https://api.blockchain.com/v3/#/payments/getDeposits
+
+        https://api.blockchain.com/v3/#getdeposits
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch deposits for
         :param int [limit]: the maximum number of deposits structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
             # 'from' : integer timestamp in ms
             # 'to' : integer timestap in ms
@@ -968,16 +1099,19 @@ class blockchaincom(Exchange, ImplicitAPI):
         response = await self.privateGetDeposits(self.extend(request, params))
         return self.parse_transactions(response, currency, since, limit)
 
-    async def fetch_deposit(self, id: str, code: Str = None, params={}):
+    async def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch information on a deposit
-        :see: https://api.blockchain.com/v3/#/payments/getDepositById
+
+        https://api.blockchain.com/v3/#getdepositbyid
+
         :param str id: deposit id
-        :param str code: not used by blockchaincom fetchDeposit()
+        :param str code: not used by fetchDeposit()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         depositId = self.safe_string(params, 'depositId', id)
         request = {
             'depositId': depositId,
@@ -985,20 +1119,23 @@ class blockchaincom(Exchange, ImplicitAPI):
         deposit = await self.privateGetDepositsDepositId(self.extend(request, params))
         return self.parse_transaction(deposit)
 
-    async def fetch_balance(self, params={}) -> Balances:
+    async def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
-        :see: https://api.blockchain.com/v3/#/payments/getAccounts
+
+        https://api.blockchain.com/v3/#getaccounts
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         accountName = self.safe_string(params, 'account', 'primary')
-        params = self.omit(params, 'account')
+        paramsOmitted = self.omit(params, 'account')
         request = {
             'account': accountName,
         }
-        response = await self.privateGetAccounts(self.extend(request, params))
+        response = await self.privateGetAccounts(self.extend(request, paramsOmitted))
         #
         #     {
         #         "primary": [
@@ -1014,12 +1151,12 @@ class blockchaincom(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        balances = self.safe_value(response, accountName)
+        balances = self.safe_list(response, accountName)
         if balances is None:
             raise ExchangeError(self.id + ' fetchBalance() could not find the "' + accountName + '" account')
         result = {'info': response}
         for i in range(0, len(balances)):
-            entry = balances[i]
+            entry = self.safe_dict(balances, i)
             currencyId = self.safe_string(entry, 'currency')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -1028,17 +1165,21 @@ class blockchaincom(Exchange, ImplicitAPI):
             result[code] = account
         return self.safe_balance(result)
 
-    async def fetch_order(self, id: str, symbol: Str = None, params={}):
+    async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user
-        :see: https://api.blockchain.com/v3/#/trading/getOrderById
+
+        https://api.blockchain.com/v3/#getorderbyid
+
+        :param str id: the order id
         :param str symbol: not used by blockchaincom fetchOrder
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         # note: only works with exchange-order-id
         # does not work with clientOrderId
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         request = {
             'orderId': id,
         }
@@ -1063,27 +1204,38 @@ class blockchaincom(Exchange, ImplicitAPI):
         #
         return self.parse_order(response)
 
-    def sign(self, path, api='public', method='GET', params={}, headers=None, body=None):
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestPath = '/' + self.implode_params(path, params)
-        url = self.urls['api'][api] + requestPath
+        apiName = api[0]
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + requestPath
         query = self.omit(params, self.extract_params(path))
-        if api == 'public':
-            if query:
+        isPrivate = (apiName == 'private')
+        privateHeaders = {
+            'X-API-Token': self.secret,
+        }
+        requestHeaders = None
+        if isPrivate:
+            requestHeaders = privateHeaders
+        isPrivatePost = isPrivate and (method != 'GET')
+        requestBody = None
+        if isPrivatePost:
+            requestBody = self.json(query)
+        if apiName == 'public':
+            if len(query) > 0:
                 url += '?' + self.urlencode(query)
-        elif api == 'private':
+        elif isPrivate:
             self.check_required_credentials()
-            headers = {
-                'X-API-Token': self.secret,
-            }
             if (method == 'GET'):
-                if query:
+                if len(query) > 0:
                     url += '?' + self.urlencode(query)
             else:
-                body = self.json(query)
-                headers['Content-Type'] = 'application/json'
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+                privateHeaders['Content-Type'] = 'application/json'
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code, reason, url, method, headers, body, response, requestHeaders, requestBody):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
         # {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
         if response is None:
             return None
@@ -1093,8 +1245,8 @@ class blockchaincom(Exchange, ImplicitAPI):
                 raise InsufficientFunds(self.id + ' ' + body)
         errorCode = self.safe_string(response, 'status')
         errorMessage = self.safe_string(response, 'error')
-        if code is not None:
-            feedback = self.id + ' ' + self.json(response)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
-            self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
+        # code is an int: it is never undefined, the guard was dead
+        feedback = self.id + ' ' + self.json(response)
+        self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
+        self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
         return None

@@ -7,17 +7,18 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchMyTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMyTrades(BaseExchange exchange, object skippedProperties, object symbol)
     {
-        object method = "fetchMyTrades";
-        object trades = await exchange.fetchMyTrades(symbol);
-        assert(((trades is IList<object>) || (trades.GetType().IsGenericType && trades.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an array. "), exchange.json(trades)));
-        object now = exchange.milliseconds();
-        for (object i = 0; isLessThan(i, getArrayLength(trades)); postFixIncrement(ref i))
+        string method = "fetchMyTrades";
+        object trades = await invokeExchangeDynamically(exchange, "fetchMyTrades", symbol);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol);
+        Int64 now = exchange.milliseconds();
+        for (int i = 0; i < getArrayLength(trades); i++)
         {
-            testTrade(exchange, skippedProperties, method, getValue(trades, i), symbol, now);
+            testTrade(exchange, skippedProperties, method, getValue(trades, i), symbol, now, false);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, symbol, trades);
+        return true;
     }
 
 }

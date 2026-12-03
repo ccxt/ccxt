@@ -6,13 +6,19 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bybit import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Greeks, Int, Leverage, Market, Order, TransferEntry, OrderBook, OrderRequest, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
-from typing import List
+import math
+from ccxt.base.types import ADL, Balances, BorrowInterest, Bool, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Liquidation, LongShortRatio, MarginMode, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
+from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
+from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import NoChange
 from ccxt.base.errors import MarginModeAlreadySet
+from ccxt.base.errors import ManualInteractionNeeded
+from ccxt.base.errors import RestrictedLocation
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
@@ -20,15 +26,13 @@ from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import InvalidNonce
 from ccxt.base.errors import RequestTimeout
-from ccxt.base.errors import AuthenticationError
-from ccxt.base.errors import NoChange
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bybit(Exchange, ImplicitAPI):
 
-    def describe(self):
+    def describe(self) -> dict:
         return self.deep_extend(super(bybit, self).describe(), {
             'id': 'bybit',
             'name': 'Bybit',
@@ -36,7 +40,7 @@ class bybit(Exchange, ImplicitAPI):
             'version': 'v5',
             'userAgent': None,
             'rateLimit': 20,
-            'hostname': 'bybit.com',  # bybit.com, bytick.com
+            'hostname': 'bybit.com',  # bybit.com, bytick.com, bybit.nl, bybit.com.hk
             'pro': True,
             'certified': True,
             'has': {
@@ -48,9 +52,13 @@ class bybit(Exchange, ImplicitAPI):
                 'option': True,
                 'borrowCrossMargin': True,
                 'cancelAllOrders': True,
+                'cancelAllOrdersAfter': True,
                 'cancelOrder': True,
+                'cancelOrders': True,
+                'cancelOrdersForSymbols': True,
                 'closeAllPositions': False,
                 'closePosition': False,
+                'createConvertTrade': True,
                 'createMarketBuyOrderWithCost': True,
                 'createMarketSellOrderWithCost': True,
                 'createOrder': True,
@@ -66,14 +74,21 @@ class bybit(Exchange, ImplicitAPI):
                 'createTrailingAmountOrder': True,
                 'createTriggerOrder': True,
                 'editOrder': True,
+                'editOrders': True,
+                'fetchAllGreeks': True,
                 'fetchBalance': True,
-                'fetchBorrowInterest': False,  # temporarily disabled, doesn't work
+                'fetchBidsAsks': 'emulated',
+                'fetchBorrowInterest': True,
                 'fetchBorrowRateHistories': False,
-                'fetchBorrowRateHistory': False,
+                'fetchBorrowRateHistory': True,
                 'fetchCanceledAndClosedOrders': True,
                 'fetchCanceledOrders': True,
                 'fetchClosedOrder': True,
                 'fetchClosedOrders': True,
+                'fetchConvertCurrencies': True,
+                'fetchConvertQuote': True,
+                'fetchConvertTrade': True,
+                'fetchConvertTradeHistory': True,
                 'fetchCrossBorrowRate': True,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
@@ -84,7 +99,8 @@ class bybit(Exchange, ImplicitAPI):
                 'fetchDeposits': True,
                 'fetchDepositWithdrawFee': 'emulated',
                 'fetchDepositWithdrawFees': True,
-                'fetchFundingRate': True,  # emulated in exchange
+                'fetchFundingHistory': True,
+                'fetchFundingRate': 'emulated',  # emulated in exchange
                 'fetchFundingRateHistory': True,
                 'fetchFundingRates': True,
                 'fetchGreeks': True,
@@ -93,6 +109,11 @@ class bybit(Exchange, ImplicitAPI):
                 'fetchIsolatedBorrowRates': False,
                 'fetchLedger': True,
                 'fetchLeverage': True,
+                'fetchLeverageTiers': True,
+                'fetchLongShortRatio': False,
+                'fetchLongShortRatioHistory': True,
+                'fetchMarginAdjustmentHistory': False,
+                'fetchMarginMode': True,
                 'fetchMarketLeverageTiers': True,
                 'fetchMarkets': True,
                 'fetchMarkOHLCV': True,
@@ -104,14 +125,20 @@ class bybit(Exchange, ImplicitAPI):
                 'fetchOpenInterestHistory': True,
                 'fetchOpenOrder': True,
                 'fetchOpenOrders': True,
-                'fetchOrder': False,
+                'fetchOption': True,
+                'fetchOptionChain': True,
+                'fetchOrder': True,
                 'fetchOrderBook': True,
-                'fetchOrders': False,
                 'fetchOrderTrades': True,
                 'fetchPosition': True,
+                'fetchPositionADLRank': True,
+                'fetchPositionHistory': 'emulated',
                 'fetchPositions': True,
+                'fetchPositionsADLRank': True,
+                'fetchPositionsHistory': True,
                 'fetchPremiumIndexOHLCV': True,
                 'fetchSettlementHistory': True,
+                'fetchStatus': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
                 'fetchTime': True,
@@ -124,6 +151,7 @@ class bybit(Exchange, ImplicitAPI):
                 'fetchVolatilityHistory': True,
                 'fetchWithdrawals': True,
                 'repayCrossMargin': True,
+                'sandbox': True,
                 'setLeverage': True,
                 'setMarginMode': True,
                 'setPositionMode': True,
@@ -153,13 +181,20 @@ class bybit(Exchange, ImplicitAPI):
                     'public': 'https://api-testnet.{hostname}',
                     'private': 'https://api-testnet.{hostname}',
                 },
-                'logo': 'https://user-images.githubusercontent.com/51840849/76547799-daff5b80-649e-11ea-87fb-3be9bac08954.jpg',
+                'logo': 'https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed',
                 'api': {
                     'spot': 'https://api.{hostname}',
                     'futures': 'https://api.{hostname}',
                     'v2': 'https://api.{hostname}',
                     'public': 'https://api.{hostname}',
                     'private': 'https://api.{hostname}',
+                },
+                'demotrading': {
+                    'spot': 'https://api-demo.{hostname}',
+                    'futures': 'https://api-demo.{hostname}',
+                    'v2': 'https://api-demo.{hostname}',
+                    'public': 'https://api-demo.{hostname}',
+                    'private': 'https://api-demo.{hostname}',
                 },
                 'www': 'https://www.bybit.com',
                 'doc': [
@@ -168,347 +203,519 @@ class bybit(Exchange, ImplicitAPI):
                     'https://github.com/bybit-exchange',
                 ],
                 'fees': 'https://help.bybit.com/hc/en-us/articles/360039261154',
-                'referral': 'https://www.bybit.com/register?affiliate_id=35953',
+                'referral': 'https://www.bybit.com/invite?ref=XDK12WP',
             },
             'api': {
                 'public': {
                     'get': {
                         # spot
-                        'spot/v3/public/symbols': 1,
-                        'spot/v3/public/quote/depth': 1,
-                        'spot/v3/public/quote/depth/merged': 1,
-                        'spot/v3/public/quote/trades': 1,
-                        'spot/v3/public/quote/kline': 1,
-                        'spot/v3/public/quote/ticker/24hr': 1,
-                        'spot/v3/public/quote/ticker/price': 1,
-                        'spot/v3/public/quote/ticker/bookTicker': 1,
-                        'spot/v3/public/server-time': 1,
-                        'spot/v3/public/infos': 1,
-                        'spot/v3/public/margin-product-infos': 1,
-                        'spot/v3/public/margin-ensure-tokens': 1,
+                        'spot/v3/public/symbols': {'cost': 1},
+                        'spot/v3/public/quote/depth': {'cost': 1},
+                        'spot/v3/public/quote/depth/merged': {'cost': 1},
+                        'spot/v3/public/quote/trades': {'cost': 1},
+                        'spot/v3/public/quote/kline': {'cost': 1},
+                        'spot/v3/public/quote/ticker/24hr': {'cost': 1},
+                        'spot/v3/public/quote/ticker/price': {'cost': 1},
+                        'spot/v3/public/quote/ticker/bookTicker': {'cost': 1},
+                        'spot/v3/public/server-time': {'cost': 1},
+                        'spot/v3/public/infos': {'cost': 1},
+                        'spot/v3/public/margin-product-infos': {'cost': 1},
+                        'spot/v3/public/margin-ensure-tokens': {'cost': 1},
                         # data
-                        'v3/public/time': 1,
-                        'contract/v3/public/copytrading/symbol/list': 1,
+                        'v3/public/time': {'cost': 1},
+                        'contract/v3/public/copytrading/symbol/list': {'cost': 1},
                         # derivative
-                        'derivatives/v3/public/order-book/L2': 1,
-                        'derivatives/v3/public/kline': 1,
-                        'derivatives/v3/public/tickers': 1,
-                        'derivatives/v3/public/instruments-info': 1,
-                        'derivatives/v3/public/mark-price-kline': 1,
-                        'derivatives/v3/public/index-price-kline': 1,
-                        'derivatives/v3/public/funding/history-funding-rate': 1,
-                        'derivatives/v3/public/risk-limit/list': 1,
-                        'derivatives/v3/public/delivery-price': 1,
-                        'derivatives/v3/public/recent-trade': 1,
-                        'derivatives/v3/public/open-interest': 1,
-                        'derivatives/v3/public/insurance': 1,
+                        'derivatives/v3/public/order-book/L2': {'cost': 1},
+                        'derivatives/v3/public/kline': {'cost': 1},
+                        'derivatives/v3/public/tickers': {'cost': 1},
+                        'derivatives/v3/public/instruments-info': {'cost': 1},
+                        'derivatives/v3/public/mark-price-kline': {'cost': 1},
+                        'derivatives/v3/public/index-price-kline': {'cost': 1},
+                        'derivatives/v3/public/funding/history-funding-rate': {'cost': 1},
+                        'derivatives/v3/public/risk-limit/list': {'cost': 1},
+                        'derivatives/v3/public/delivery-price': {'cost': 1},
+                        'derivatives/v3/public/recent-trade': {'cost': 1},
+                        'derivatives/v3/public/open-interest': {'cost': 1},
+                        'derivatives/v3/public/insurance': {'cost': 1},
                         # v5
-                        'v5/announcements/index': 5,  # 10/s = 1000 / (20 * 5)
+                        'v5/announcements/index': {'cost': 5},  # 10/s = 1000 / (20 * 5)
+                        'v5/system/status': {'cost': 5},
                         # market
-                        'v5/market/time': 5,
-                        'v5/market/kline': 5,
-                        'v5/market/mark-price-kline': 5,
-                        'v5/market/index-price-kline': 5,
-                        'v5/market/premium-index-price-kline': 5,
-                        'v5/market/instruments-info': 5,
-                        'v5/market/orderbook': 5,
-                        'v5/market/tickers': 5,
-                        'v5/market/funding/history': 5,
-                        'v5/market/recent-trade': 5,
-                        'v5/market/open-interest': 5,
-                        'v5/market/historical-volatility': 5,
-                        'v5/market/insurance': 5,
-                        'v5/market/risk-limit': 5,
-                        'v5/market/delivery-price': 5,
-                        'v5/market/account-ratio': 5,
+                        'v5/market/time': {'cost': 5},
+                        'v5/market/kline': {'cost': 5},
+                        'v5/market/mark-price-kline': {'cost': 5},
+                        'v5/market/index-price-kline': {'cost': 5},
+                        'v5/market/premium-index-price-kline': {'cost': 5},
+                        'v5/market/instruments-info': {'cost': 5},
+                        'v5/market/orderbook': {'cost': 5},
+                        'v5/market/rpi_orderbook': {'cost': 5},
+                        'v5/market/full_orderbook': {'cost': 5},
+                        'v5/market/tickers': {'cost': 5},
+                        'v5/market/funding/history': {'cost': 5},
+                        'v5/market/recent-trade': {'cost': 5},
+                        'v5/market/open-interest': {'cost': 5},
+                        'v5/market/historical-volatility': {'cost': 5},
+                        'v5/market/insurance': {'cost': 5},
+                        'v5/market/risk-limit': {'cost': 5},
+                        'v5/market/delivery-price': {'cost': 5},
+                        'v5/market/new-delivery-price': {'cost': 5},
+                        'v5/market/account-ratio': {'cost': 5},
+                        'v5/market/index-price-components': {'cost': 5},
+                        'v5/market/price-limit': {'cost': 5},
+                        'v5/market/adlAlert': {'cost': 5},
+                        'v5/market/fee-group-info': {'cost': 5},
                         # spot leverage token
-                        'v5/spot-lever-token/info': 5,
-                        'v5/spot-lever-token/reference': 5,
+                        'v5/spot-lever-token/info': {'cost': 5},
+                        'v5/spot-lever-token/reference': {'cost': 5},
                         # spot margin trade
-                        'v5/spot-margin-trade/data': 5,
-                        'v5/spot-cross-margin-trade/data': 5,
-                        'v5/spot-cross-margin-trade/pledge-token': 5,
-                        'v5/spot-cross-margin-trade/borrow-token': 5,
+                        'v5/spot-margin-trade/data': {'cost': 5},
+                        'v5/spot-margin-trade/collateral': {'cost': 5},
+                        'v5/spot-cross-margin-trade/data': {'cost': 5},
+                        'v5/spot-cross-margin-trade/pledge-token': {'cost': 5},
+                        'v5/spot-cross-margin-trade/borrow-token': {'cost': 5},
+                        # crypto loan
+                        'v5/crypto-loan/collateral-data': {'cost': 5},
+                        'v5/crypto-loan/loanable-data': {'cost': 5},
+                        # crypto loan (new)
+                        'v5/crypto-loan-common/loanable-data': {'cost': 5},
+                        'v5/crypto-loan-common/collateral-data': {'cost': 5},
+                        'v5/crypto-loan-fixed/supply-order-quote': {'cost': 5},
+                        'v5/crypto-loan-fixed/borrow-order-quote': {'cost': 5},
                         # institutional lending
-                        'v5/ins-loan/product-infos': 5,
-                        'v5/ins-loan/ensure-tokens-convert': 5,
+                        'v5/ins-loan/product-infos': {'cost': 5},
+                        'v5/ins-loan/ensure-tokens-convert': {'cost': 5},
+                        # earn
+                        'v5/earn/product': {'cost': 5},
+                        # spot-x
+                        'v5/spot-x/launchpool/project/list': {'cost': 5},
+                        'v5/spot-x/puzzle/project/list': {'cost': 5},
+                        'v5/spot-x/token-splash/project/list': {'cost': 5},
+                        # event trading
+                        'v5/event/instruments-info': {'cost': 5},
+                        'v5/event/orderbook': {'cost': 5},
                     },
                 },
                 'private': {
                     'get': {
+                        'v5/market/instruments-info': {'cost': 5},
                         # Legacy inverse swap
-                        'v2/private/wallet/fund/records': 25,  # 120 per minute = 2 per second => cost = 50 / 2 = 25
+                        'v2/private/wallet/fund/records': {'cost': 25},  # 120 per minute = 2 per second => cost = 50 / 2 = 25
                         # spot
-                        'spot/v3/private/order': 2.5,
-                        'spot/v3/private/open-orders': 2.5,
-                        'spot/v3/private/history-orders': 2.5,
-                        'spot/v3/private/my-trades': 2.5,
-                        'spot/v3/private/account': 2.5,
-                        'spot/v3/private/reference': 2.5,
-                        'spot/v3/private/record': 2.5,
-                        'spot/v3/private/cross-margin-orders': 10,
-                        'spot/v3/private/cross-margin-account': 10,
-                        'spot/v3/private/cross-margin-loan-info': 10,
-                        'spot/v3/private/cross-margin-repay-history': 10,
-                        'spot/v3/private/margin-loan-infos': 10,
-                        'spot/v3/private/margin-repaid-infos': 10,
-                        'spot/v3/private/margin-ltv': 10,
+                        'spot/v3/private/order': {'cost': 2.5},
+                        'spot/v3/private/open-orders': {'cost': 2.5},
+                        'spot/v3/private/history-orders': {'cost': 2.5},
+                        'spot/v3/private/my-trades': {'cost': 2.5},
+                        'spot/v3/private/account': {'cost': 2.5},
+                        'spot/v3/private/reference': {'cost': 2.5},
+                        'spot/v3/private/record': {'cost': 2.5},
+                        'spot/v3/private/cross-margin-orders': {'cost': 10},
+                        'spot/v3/private/cross-margin-account': {'cost': 10},
+                        'spot/v3/private/cross-margin-loan-info': {'cost': 10},
+                        'spot/v3/private/cross-margin-repay-history': {'cost': 10},
+                        'spot/v3/private/margin-loan-infos': {'cost': 10},
+                        'spot/v3/private/margin-repaid-infos': {'cost': 10},
+                        'spot/v3/private/margin-ltv': {'cost': 10},
                         # account
-                        'asset/v3/private/transfer/inter-transfer/list/query': 50,  # 60 per minute = 1 per second => cost = 50 / 1 = 50
-                        'asset/v3/private/transfer/sub-member/list/query': 50,
-                        'asset/v3/private/transfer/sub-member-transfer/list/query': 50,
-                        'asset/v3/private/transfer/universal-transfer/list/query': 25,
-                        'asset/v3/private/coin-info/query': 25,  # 2/s
-                        'asset/v3/private/deposit/address/query': 10,
-                        'contract/v3/private/copytrading/order/list': 30,  # 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
-                        'contract/v3/private/copytrading/position/list': 40,  # 75 req/min = 1000 / (20 * 40) = 1.25/s
-                        'contract/v3/private/copytrading/wallet/balance': 25,  # 120 req/min = 1000 / (20 * 25) = 2/s
-                        'contract/v3/private/position/limit-info': 25,  # 120 per minute = 2 per second => cost = 50 / 2 = 25
-                        'contract/v3/private/order/unfilled-orders': 1,
-                        'contract/v3/private/order/list': 1,
-                        'contract/v3/private/position/list': 1,
-                        'contract/v3/private/execution/list': 1,
-                        'contract/v3/private/position/closed-pnl': 1,
-                        'contract/v3/private/account/wallet/balance': 1,
-                        'contract/v3/private/account/fee-rate': 1,
-                        'contract/v3/private/account/wallet/fund-records': 1,
+                        'asset/v3/private/transfer/inter-transfer/list/query': {'cost': 50},  # 60 per minute = 1 per second => cost = 50 / 1 = 50
+                        'asset/v3/private/transfer/sub-member/list/query': {'cost': 50},
+                        'asset/v3/private/transfer/sub-member-transfer/list/query': {'cost': 50},
+                        'asset/v3/private/transfer/universal-transfer/list/query': {'cost': 25},
+                        'asset/v3/private/coin-info/query': {'cost': 25},  # 2/s
+                        'asset/v3/private/deposit/address/query': {'cost': 10},
+                        'contract/v3/private/copytrading/order/list': {'cost': 30},  # 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
+                        'contract/v3/private/copytrading/position/list': {'cost': 40},  # 75 req/min = 1000 / (20 * 40) = 1.25/s
+                        'contract/v3/private/copytrading/wallet/balance': {'cost': 25},  # 120 req/min = 1000 / (20 * 25) = 2/s
+                        'contract/v3/private/position/limit-info': {'cost': 25},  # 120 per minute = 2 per second => cost = 50 / 2 = 25
+                        'contract/v3/private/order/unfilled-orders': {'cost': 1},
+                        'contract/v3/private/order/list': {'cost': 1},
+                        'contract/v3/private/position/list': {'cost': 1},
+                        'contract/v3/private/execution/list': {'cost': 1},
+                        'contract/v3/private/position/closed-pnl': {'cost': 1},
+                        'contract/v3/private/account/wallet/balance': {'cost': 1},
+                        'contract/v3/private/account/fee-rate': {'cost': 1},
+                        'contract/v3/private/account/wallet/fund-records': {'cost': 1},
                         # derivative
-                        'unified/v3/private/order/unfilled-orders': 1,
-                        'unified/v3/private/order/list': 1,
-                        'unified/v3/private/position/list': 1,
-                        'unified/v3/private/execution/list': 1,
-                        'unified/v3/private/delivery-record': 1,
-                        'unified/v3/private/settlement-record': 1,
-                        'unified/v3/private/account/wallet/balance': 1,
-                        'unified/v3/private/account/transaction-log': 1,
-                        'unified/v3/private/account/borrow-history': 1,
-                        'unified/v3/private/account/borrow-rate': 1,
-                        'unified/v3/private/account/info': 1,
-                        'user/v3/private/frozen-sub-member': 10,  # 5/s
-                        'user/v3/private/query-sub-members': 5,  # 10/s
-                        'user/v3/private/query-api': 5,  # 10/s
-                        'user/v3/private/get-member-type': 1,
-                        'asset/v3/private/transfer/transfer-coin/list/query': 50,
-                        'asset/v3/private/transfer/account-coin/balance/query': 50,
-                        'asset/v3/private/transfer/account-coins/balance/query': 25,
-                        'asset/v3/private/transfer/asset-info/query': 50,
-                        'asset/v3/public/deposit/allowed-deposit-list/query': 0.17,  # 300/s
-                        'asset/v3/private/deposit/record/query': 10,
-                        'asset/v3/private/withdraw/record/query': 10,
+                        'unified/v3/private/order/unfilled-orders': {'cost': 1},
+                        'unified/v3/private/order/list': {'cost': 1},
+                        'unified/v3/private/position/list': {'cost': 1},
+                        'unified/v3/private/execution/list': {'cost': 1},
+                        'unified/v3/private/delivery-record': {'cost': 1},
+                        'unified/v3/private/settlement-record': {'cost': 1},
+                        'unified/v3/private/account/wallet/balance': {'cost': 1},
+                        'unified/v3/private/account/transaction-log': {'cost': 1},
+                        'unified/v3/private/account/borrow-history': {'cost': 1},
+                        'unified/v3/private/account/borrow-rate': {'cost': 1},
+                        'unified/v3/private/account/info': {'cost': 1},
+                        'user/v3/private/frozen-sub-member': {'cost': 10},  # 5/s
+                        'user/v3/private/query-sub-members': {'cost': 5},  # 10/s
+                        'user/v3/private/query-api': {'cost': 5},  # 10/s
+                        'user/v3/private/get-member-type': {'cost': 1},
+                        'asset/v3/private/transfer/transfer-coin/list/query': {'cost': 50},
+                        'asset/v3/private/transfer/account-coin/balance/query': {'cost': 50},
+                        'asset/v3/private/transfer/account-coins/balance/query': {'cost': 25},
+                        'asset/v3/private/transfer/asset-info/query': {'cost': 50},
+                        'asset/v3/public/deposit/allowed-deposit-list/query': {'cost': 0.17},  # 300/s
+                        'asset/v3/private/deposit/record/query': {'cost': 10},
+                        'asset/v3/private/withdraw/record/query': {'cost': 10},
                         # v5
                         # trade
-                        'v5/order/realtime': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/history': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/spot-borrow-check': 1,  # 50/s = 1000 / (20 * 1)
+                        'v5/order/realtime': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/history': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/spot-borrow-check': {'cost': 1},  # 50/s = 1000 / (20 * 1)
                         # position
-                        'v5/position/list': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/execution/list': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/closed-pnl': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/move-history': 5,  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/list': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/execution/list': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/closed-pnl': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/get-closed-positions': {'cost': 5},
+                        'v5/position/move-history': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/symbol-info': {'cost': 5},
                         # pre-upgrade
-                        'v5/pre-upgrade/order/history': 5,
-                        'v5/pre-upgrade/execution/list': 5,
-                        'v5/pre-upgrade/position/closed-pnl': 5,
-                        'v5/pre-upgrade/account/transaction-log': 5,
-                        'v5/pre-upgrade/asset/delivery-record': 5,
-                        'v5/pre-upgrade/asset/settlement-record': 5,
+                        'v5/pre-upgrade/order/history': {'cost': 5},
+                        'v5/pre-upgrade/execution/list': {'cost': 5},
+                        'v5/pre-upgrade/position/closed-pnl': {'cost': 5},
+                        'v5/pre-upgrade/account/transaction-log': {'cost': 5},
+                        'v5/pre-upgrade/asset/delivery-record': {'cost': 5},
+                        'v5/pre-upgrade/asset/settlement-record': {'cost': 5},
                         # account
-                        'v5/account/wallet-balance': 1,
-                        'v5/account/borrow-history': 1,
-                        'v5/account/collateral-info': 1,
-                        'v5/asset/coin-greeks': 1,
-                        'v5/account/fee-rate': 10,  # 5/s = 1000 / (20 * 10)
-                        'v5/account/info': 5,
-                        'v5/account/transaction-log': 1,
-                        'v5/account/smp-group': 1,
-                        'v5/account/mmp-state': 5,
+                        'v5/account/wallet-balance': {'cost': 1},
+                        'v5/account/borrow-history': {'cost': 1},
+                        'v5/account/instruments-info': {'cost': 1},
+                        'v5/account/collateral-info': {'cost': 1},
+                        'v5/account/option-asset-info': {'cost': 1},
+                        'v5/asset/coin-greeks': {'cost': 1},
+                        'v5/account/fee-rate': {'cost': 10},  # 5/s = 1000 / (20 * 10)
+                        'v5/account/info': {'cost': 5},
+                        'v5/account/transaction-log': {'cost': 1.66},  # 30/s = 50 / 30
+                        'v5/account/contract-transaction-log': {'cost': 1},  # deprecated
+                        'v5/account/query-dcp-info': {'cost': 5},
+                        'v5/account/user-setting-config': {'cost': 5},
+                        'v5/account/pay-info': {'cost': 5},
+                        'v5/account/trade-info-for-analysis': {'cost': 5},
+                        'v5/account/smp-group': {'cost': 1},
+                        'v5/account/mmp-state': {'cost': 5},
+                        'v5/account/withdrawal': {'cost': 5},
                         # asset
-                        'v5/asset/exchange/order-record': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/asset/delivery-record': 5,
-                        'v5/asset/settlement-record': 5,
-                        'v5/asset/transfer/query-asset-info': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-account-coins-balance': 25,  # 2/s => cost = 50 / 2 = 25
-                        'v5/asset/transfer/query-account-coin-balance': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-transfer-coin-list': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-inter-transfer-list': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-sub-member-list': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/transfer/query-universal-transfer-list': 25,  # 2/s => cost = 50 / 2 = 25
-                        'v5/asset/deposit/query-allowed-list': 5,
-                        'v5/asset/deposit/query-record': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-sub-member-record': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-internal-record': 5,
-                        'v5/asset/deposit/query-address': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/query-sub-member-address': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/coin/query-info': 28,  # should be 25 but exceeds ratelimit unless the weight is 28 or higher
-                        'v5/asset/withdraw/query-record': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/withdraw/withdrawable-amount': 5,
+                        'v5/asset/asset-overview': {'cost': 5},
+                        'v5/asset/exchange/query-coin-list': {'cost': 0.5},  # 100/s => cost = 50 / 100 = 0.5
+                        'v5/asset/exchange/convert-result-query': {'cost': 0.5},  # 100/s => cost = 50 / 100 = 0.5
+                        'v5/asset/exchange/query-convert-history': {'cost': 0.5},  # 100/s => cost = 50 / 100 = 0.5
+                        'v5/asset/exchange/order-record': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/asset/fundinghistory': {'cost': 5},
+                        'v5/asset/portfolio-margin': {'cost': 5},
+                        'v5/asset/total-members-assets': {'cost': 5},
+                        'v5/asset/delivery-record': {'cost': 5},
+                        'v5/asset/settlement-record': {'cost': 5},
+                        'v5/asset/transfer/query-asset-info': {'cost': 50},  # deprecated, 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/query-account-coins-balance': {'cost': 25},  # 2/s => cost = 50 / 2 = 25
+                        'v5/asset/transfer/query-account-coin-balance': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/query-transfer-coin-list': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/query-inter-transfer-list': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/query-sub-member-list': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/query-universal-transfer-list': {'cost': 25},  # 2/s => cost = 50 / 2 = 25
+                        'v5/asset/deposit/query-allowed-list': {'cost': 5},
+                        'v5/asset/deposit/query-record': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/deposit/query-sub-member-record': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/deposit/query-internal-record': {'cost': 5},
+                        'v5/asset/deposit/query-address': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/deposit/query-sub-member-address': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/coin/query-info': {'cost': 28},  # should be 25 but exceeds ratelimit unless the weight is 28 or higher
+                        'v5/asset/withdraw/query-address': {'cost': 10},
+                        'v5/asset/withdraw/query-record': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/withdraw/withdrawable-amount': {'cost': 5},
+                        'v5/asset/withdraw/vasp/list': {'cost': 5},
+                        'v5/asset/covert/small-balance-list': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/asset/covert/small-balance-history': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/asset/convert/small-balance-list': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/asset/convert/small-balance-history': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/fiat/query-coin-list': {'cost': 5},
+                        'v5/fiat/reference-price': {'cost': 5},
+                        'v5/fiat/trade-query': {'cost': 5},
+                        'v5/fiat/query-trade-history': {'cost': 5},
+                        'v5/fiat/balance-query': {'cost': 5},
                         # user
-                        'v5/user/query-sub-members': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/user/query-api': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/user/sub-apikeys': 5,
-                        'v5/user/get-member-type': 5,
-                        'v5/user/aff-customer-info': 5,
-                        'v5/user/del-submember': 5,
+                        'v5/user/query-sub-members': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/user/query-api': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/user/sub-apikeys': {'cost': 5},
+                        'v5/user/get-member-type': {'cost': 5},
+                        'v5/user/aff-customer-info': {'cost': 5},
+                        'v5/user/del-submember': {'cost': 5},
+                        'v5/user/submembers': {'cost': 5},
+                        'v5/user/escrow_sub_members': {'cost': 5},
+                        'v5/user/invitation/referrals': {'cost': 5},
+                        'v5/user/invitation/code': {'cost': 5},
+                        # affilate
+                        'v5/affiliate/aff-user-list': {'cost': 5},
+                        'v5/affiliate/affiliate-sub-list': {'cost': 5},
                         # spot leverage token
-                        'v5/spot-lever-token/order-record': 1,  # 50/s => cost = 50 / 50 = 1
+                        'v5/spot-lever-token/order-record': {'cost': 1},  # 50/s => cost = 50 / 50 = 1
                         # spot margin trade
-                        'v5/spot-margin-trade/state': 5,
-                        'v5/spot-cross-margin-trade/loan-info': 1,  # 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/account': 1,  # 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/orders': 1,  # 50/s => cost = 50 / 50 = 1
-                        'v5/spot-cross-margin-trade/repay-history': 1,  # 50/s => cost = 50 / 50 = 1
+                        'v5/spot-margin-trade/flexible-available-inventory': {'cost': 5},
+                        'v5/spot-margin-trade/fixed-available-inventory': {'cost': 5},
+                        'v5/spot-margin-trade/interest-rate-history': {'cost': 5},
+                        'v5/spot-margin-trade/state': {'cost': 5},
+                        'v5/spot-margin-trade/max-borrowable': {'cost': 5},
+                        'v5/spot-margin-trade/position-tiers': {'cost': 5},
+                        'v5/spot-margin-trade/coinstate': {'cost': 5},
+                        'v5/spot-margin-trade/currency-data': {'cost': 5},
+                        'v5/spot-margin-trade/fixedborrow-contract-info': {'cost': 5},
+                        'v5/spot-margin-trade/fixedborrow-order-info': {'cost': 5},
+                        'v5/spot-margin-trade/fixedborrow-order-quote': {'cost': 5},
+                        'v5/spot-margin-trade/liability': {'cost': 5},
+                        'v5/spot-margin-trade/repayment-available-amount': {'cost': 5},
+                        'v5/spot-margin-trade/get-auto-repay-mode': {'cost': 5},
+                        'v5/spot-cross-margin-trade/loan-info': {'cost': 1},  # 50/s => cost = 50 / 50 = 1
+                        'v5/spot-cross-margin-trade/account': {'cost': 1},  # 50/s => cost = 50 / 50 = 1
+                        'v5/spot-cross-margin-trade/orders': {'cost': 1},  # 50/s => cost = 50 / 50 = 1
+                        'v5/spot-cross-margin-trade/repay-history': {'cost': 1},  # 50/s => cost = 50 / 50 = 1
+                        # crypto loan
+                        'v5/crypto-loan/borrowable-collateralisable-number': {'cost': 5},
+                        'v5/crypto-loan/ongoing-orders': {'cost': 5},
+                        'v5/crypto-loan/repayment-history': {'cost': 5},
+                        'v5/crypto-loan/borrow-history': {'cost': 5},
+                        'v5/crypto-loan/max-collateral-amount': {'cost': 5},
+                        'v5/crypto-loan/adjustment-history': {'cost': 5},
+                        # crypto loan (new)
+                        'v5/crypto-loan-common/max-collateral-amount': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-common/adjustment-history': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-common/position': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-flexible/ongoing-coin': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-flexible/borrow-history': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-flexible/repayment-history': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/borrow-contract-info': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/supply-contract-info': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/borrow-order-info': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/renew-info': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/supply-order-info': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/repayment-history': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-fixed/available-inventory': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-flexible/available-inventory': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
                         # institutional lending
-                        'v5/ins-loan/product-infos': 5,
-                        'v5/ins-loan/ensure-tokens-convert': 5,
-                        'v5/ins-loan/loan-order': 5,
-                        'v5/ins-loan/repaid-history': 5,
-                        'v5/ins-loan/ltv-convert': 5,
+                        'v5/ins-loan/product-infos': {'cost': 5},
+                        'v5/ins-loan/ensure-tokens': {'cost': 5},  # deprecated
+                        'v5/ins-loan/ensure-tokens-convert': {'cost': 5},
+                        'v5/ins-loan/loan-order': {'cost': 5},
+                        'v5/ins-loan/repaid-history': {'cost': 5},
+                        'v5/ins-loan/ltv': {'cost': 5},  # deprecated
+                        'v5/ins-loan/ltv-convert': {'cost': 5},
+                        'v5/ins-loan/coin-delta-amount': {'cost': 5},
                         # c2c lending
-                        'v5/lending/info': 5,
-                        'v5/lending/history-order': 5,
-                        'v5/lending/account': 5,
+                        'v5/lending/info': {'cost': 5},  # deprecated
+                        'v5/lending/history-order': {'cost': 5},  # deprecated
+                        'v5/lending/account': {'cost': 5},  # deprecated
                         # broker
-                        'v5/broker/earning-record': 5,
-                        'v5/broker/earnings-info': 5,
-                        'v5/broker/account-info': 5,
+                        'v5/broker/earning-record': {'cost': 5},  # deprecated
+                        'v5/broker/earnings-info': {'cost': 5},
+                        'v5/broker/account-info': {'cost': 5},
+                        'v5/broker/asset/query-sub-member-deposit-record': {'cost': 10},
+                        # earn
+                        'v5/earn/product': {'cost': 5},
+                        'v5/earn/order': {'cost': 5},
+                        'v5/earn/position': {'cost': 5},
+                        'v5/earn/yield': {'cost': 5},
+                        'v5/earn/hourly-yield': {'cost': 5},
+                        # event trading
+                        'v5/event/order-realtime': {'cost': 5},
+                        'v5/event/order-list': {'cost': 5},
+                        'v5/event/positions': {'cost': 5},
+                        'v5/event/trades': {'cost': 5},
+                        'v5/event/settlements': {'cost': 5},
+                        # spot-x
+                        'v5/spot-x/launchpool/user/current-staking': {'cost': 5},
+                        'v5/spot-x/token-splash/user/activity-params': {'cost': 5},
+                        # rfq
+                        'v5/rfq/rfq-detail-list': {'cost': 5},
+                        # alpha prediction market
+                        'v5/alpha/prediction/engine-status': {'cost': 5},
+                        'v5/alpha/prediction/pay-token-list': {'cost': 5},
+                        'v5/alpha/prediction/sports/timeline-stages': {'cost': 5},
                     },
                     'post': {
-                        # Legacy option USDC
-                        'option/usdc/openapi/private/v1/place-order': 2.5,
-                        'option/usdc/openapi/private/v1/replace-order': 2.5,
-                        'option/usdc/openapi/private/v1/cancel-order': 2.5,
-                        'option/usdc/openapi/private/v1/cancel-all': 2.5,
-                        'option/usdc/openapi/private/v1/query-active-orders': 2.5,
-                        'option/usdc/openapi/private/v1/query-order-history': 2.5,
-                        'option/usdc/openapi/private/v1/execution-list': 2.5,
-                        'option/usdc/openapi/private/v1/query-position': 2.5,
-                        # Legacy perpetual swap USDC
-                        'perpetual/usdc/openapi/private/v1/place-order': 2.5,
-                        'perpetual/usdc/openapi/private/v1/replace-order': 2.5,
-                        'perpetual/usdc/openapi/private/v1/cancel-order': 2.5,
-                        'perpetual/usdc/openapi/private/v1/cancel-all': 2.5,
-                        'perpetual/usdc/openapi/private/v1/position/leverage/save': 2.5,
                         # spot
-                        'spot/v3/private/order': 2.5,
-                        'spot/v3/private/cancel-order': 2.5,
-                        'spot/v3/private/cancel-orders': 2.5,
-                        'spot/v3/private/cancel-orders-by-ids': 2.5,
-                        'spot/v3/private/purchase': 2.5,
-                        'spot/v3/private/redeem': 2.5,
-                        'spot/v3/private/cross-margin-loan': 10,
-                        'spot/v3/private/cross-margin-repay': 10,
+                        'spot/v3/private/order': {'cost': 2.5},
+                        'spot/v3/private/cancel-order': {'cost': 2.5},
+                        'spot/v3/private/cancel-orders': {'cost': 2.5},
+                        'spot/v3/private/cancel-orders-by-ids': {'cost': 2.5},
+                        'spot/v3/private/purchase': {'cost': 2.5},
+                        'spot/v3/private/redeem': {'cost': 2.5},
+                        'spot/v3/private/cross-margin-loan': {'cost': 10},
+                        'spot/v3/private/cross-margin-repay': {'cost': 10},
                         # account
-                        'asset/v3/private/transfer/inter-transfer': 150,  # 20 per minute = 0.333 per second => cost = 50 / 0.3333 = 150
-                        'asset/v3/private/withdraw/create': 300,
-                        'asset/v3/private/withdraw/cancel': 50,
-                        'asset/v3/private/transfer/sub-member-transfer': 150,
-                        'asset/v3/private/transfer/transfer-sub-member-save': 150,
-                        'asset/v3/private/transfer/universal-transfer': 10,  # 5/s
-                        'user/v3/private/create-sub-member': 10,  # 5/s
-                        'user/v3/private/create-sub-api': 10,  # 5/s
-                        'user/v3/private/update-api': 10,  # 5/s
-                        'user/v3/private/delete-api': 10,  # 5/s
-                        'user/v3/private/update-sub-api': 10,  # 5/s
-                        'user/v3/private/delete-sub-api': 10,  # 5/s
+                        'asset/v3/private/transfer/inter-transfer': {'cost': 150},  # 20 per minute = 0.333 per second => cost = 50 / 0.3333 = 150
+                        'asset/v3/private/withdraw/create': {'cost': 300},
+                        'asset/v3/private/withdraw/cancel': {'cost': 50},
+                        'asset/v3/private/transfer/sub-member-transfer': {'cost': 150},
+                        'asset/v3/private/transfer/transfer-sub-member-save': {'cost': 150},
+                        'asset/v3/private/transfer/universal-transfer': {'cost': 10},  # 5/s
+                        'user/v3/private/create-sub-member': {'cost': 10},  # 5/s
+                        'user/v3/private/create-sub-api': {'cost': 10},  # 5/s
+                        'user/v3/private/update-api': {'cost': 10},  # 5/s
+                        'user/v3/private/delete-api': {'cost': 10},  # 5/s
+                        'user/v3/private/update-sub-api': {'cost': 10},  # 5/s
+                        'user/v3/private/delete-sub-api': {'cost': 10},  # 5/s
                         # contract
-                        'contract/v3/private/copytrading/order/create': 30,  # 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
-                        'contract/v3/private/copytrading/order/cancel': 30,
-                        'contract/v3/private/copytrading/order/close': 30,
-                        'contract/v3/private/copytrading/position/close': 40,  # 75 req/min = 1000 / (20 * 40) = 1.25/s
-                        'contract/v3/private/copytrading/position/set-leverage': 40,
-                        'contract/v3/private/copytrading/wallet/transfer': 25,  # 120 req/min = 1000 / (20 * 25) = 2/s
-                        'contract/v3/private/copytrading/order/trading-stop': 2.5,
-                        'contract/v3/private/order/create': 1,
-                        'contract/v3/private/order/cancel': 1,
-                        'contract/v3/private/order/cancel-all': 1,
-                        'contract/v3/private/order/replace': 1,
-                        'contract/v3/private/position/set-auto-add-margin': 1,
-                        'contract/v3/private/position/switch-isolated': 1,
-                        'contract/v3/private/position/switch-mode': 1,
-                        'contract/v3/private/position/switch-tpsl-mode': 1,
-                        'contract/v3/private/position/set-leverage': 1,
-                        'contract/v3/private/position/trading-stop': 1,
-                        'contract/v3/private/position/set-risk-limit': 1,
-                        'contract/v3/private/account/setMarginMode': 1,
+                        'contract/v3/private/copytrading/order/create': {'cost': 30},  # 100 req/min = 1000 / (20 * 30) = 1.66666666667/s
+                        'contract/v3/private/copytrading/order/cancel': {'cost': 30},
+                        'contract/v3/private/copytrading/order/close': {'cost': 30},
+                        'contract/v3/private/copytrading/position/close': {'cost': 40},  # 75 req/min = 1000 / (20 * 40) = 1.25/s
+                        'contract/v3/private/copytrading/position/set-leverage': {'cost': 40},
+                        'contract/v3/private/copytrading/wallet/transfer': {'cost': 25},  # 120 req/min = 1000 / (20 * 25) = 2/s
+                        'contract/v3/private/copytrading/order/trading-stop': {'cost': 2.5},
+                        'contract/v3/private/order/create': {'cost': 1},
+                        'contract/v3/private/order/cancel': {'cost': 1},
+                        'contract/v3/private/order/cancel-all': {'cost': 1},
+                        'contract/v3/private/order/replace': {'cost': 1},
+                        'contract/v3/private/position/set-auto-add-margin': {'cost': 1},
+                        'contract/v3/private/position/switch-isolated': {'cost': 1},
+                        'contract/v3/private/position/switch-mode': {'cost': 1},
+                        'contract/v3/private/position/switch-tpsl-mode': {'cost': 1},
+                        'contract/v3/private/position/set-leverage': {'cost': 1},
+                        'contract/v3/private/position/trading-stop': {'cost': 1},
+                        'contract/v3/private/position/set-risk-limit': {'cost': 1},
+                        'contract/v3/private/account/setMarginMode': {'cost': 1},
                         # derivative
-                        'unified/v3/private/order/create': 30,  # 100 req/min(shared) = 1000 / (20 * 30) = 1.66666666667/s
-                        'unified/v3/private/order/replace': 30,
-                        'unified/v3/private/order/cancel': 30,
-                        'unified/v3/private/order/create-batch': 30,
-                        'unified/v3/private/order/replace-batch': 30,
-                        'unified/v3/private/order/cancel-batch': 30,
-                        'unified/v3/private/order/cancel-all': 30,
-                        'unified/v3/private/position/set-leverage': 2.5,
-                        'unified/v3/private/position/tpsl/switch-mode': 2.5,
-                        'unified/v3/private/position/set-risk-limit': 2.5,
-                        'unified/v3/private/position/trading-stop': 2.5,
-                        'unified/v3/private/account/upgrade-unified-account': 2.5,
-                        'unified/v3/private/account/setMarginMode': 2.5,
+                        'unified/v3/private/order/create': {'cost': 30},  # 100 req/min (shared) = 1000 / (20 * 30) = 1.66666666667/s
+                        'unified/v3/private/order/replace': {'cost': 30},
+                        'unified/v3/private/order/cancel': {'cost': 30},
+                        'unified/v3/private/order/create-batch': {'cost': 30},
+                        'unified/v3/private/order/replace-batch': {'cost': 30},
+                        'unified/v3/private/order/cancel-batch': {'cost': 30},
+                        'unified/v3/private/order/cancel-all': {'cost': 30},
+                        'unified/v3/private/position/set-leverage': {'cost': 2.5},
+                        'unified/v3/private/position/tpsl/switch-mode': {'cost': 2.5},
+                        'unified/v3/private/position/set-risk-limit': {'cost': 2.5},
+                        'unified/v3/private/position/trading-stop': {'cost': 2.5},
+                        'unified/v3/private/account/upgrade-unified-account': {'cost': 2.5},
+                        'unified/v3/private/account/setMarginMode': {'cost': 2.5},
                         # tax
-                        'fht/compliance/tax/v3/private/registertime': 50,
-                        'fht/compliance/tax/v3/private/create': 50,
-                        'fht/compliance/tax/v3/private/status': 50,
-                        'fht/compliance/tax/v3/private/url': 50,
+                        'fht/compliance/tax/v3/private/registertime': {'cost': 50},
+                        'fht/compliance/tax/v3/private/create': {'cost': 50},
+                        'fht/compliance/tax/v3/private/status': {'cost': 50},
+                        'fht/compliance/tax/v3/private/url': {'cost': 50},
                         # v5
                         # trade
-                        'v5/order/create': 2.5,  # 20/s = 1000 / (20 * 2.5)
-                        'v5/order/amend': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/cancel': 2.5,
-                        'v5/order/cancel-all': 50,  # 1/s = 1000 / (20 * 50)
-                        'v5/order/create-batch': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/amend-batch': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/cancel-batch': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/order/disconnected-cancel-all': 5,
+                        'v5/order/create': {'cost': 2.5},  # 20/s = 1000 / (20 * 2.5)
+                        'v5/order/amend': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/cancel': {'cost': 2.5},
+                        'v5/order/cancel-all': {'cost': 50},  # 1/s = 1000 / (20 * 50)
+                        'v5/order/create-batch': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/amend-batch': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/cancel-batch': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/order/disconnected-cancel-all': {'cost': 5},
+                        'v5/order/pre-check': {'cost': 5},
                         # position
-                        'v5/position/set-leverage': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/switch-isolated': 5,
-                        'v5/position/set-tpsl-mode': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/switch-mode': 5,
-                        'v5/position/set-risk-limit': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/trading-stop': 5,  # 10/s => cost = 50 / 10 = 5
-                        'v5/position/set-auto-add-margin': 5,
-                        'v5/position/add-margin': 5,
-                        'v5/position/move-positions': 5,
-                        'v5/position/confirm-pending-mmr': 5,
+                        'v5/position/set-leverage': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/switch-isolated': {'cost': 5},  # deprecated
+                        'v5/position/set-tpsl-mode': {'cost': 5},  # deprecated, 10/s => cost = 50 / 10 = 5
+                        'v5/position/switch-mode': {'cost': 5},
+                        'v5/position/set-risk-limit': {'cost': 5},  # deprecated, 10/s => cost = 50 / 10 = 5
+                        'v5/position/trading-stop': {'cost': 5},  # 10/s => cost = 50 / 10 = 5
+                        'v5/position/set-auto-add-margin': {'cost': 5},
+                        'v5/position/add-margin': {'cost': 5},
+                        'v5/position/move-positions': {'cost': 5},
+                        'v5/position/confirm-pending-mmr': {'cost': 5},
                         # account
-                        'v5/account/upgrade-to-uta': 5,
-                        'v5/account/quick-repayment': 5,
-                        'v5/account/set-margin-mode': 5,
-                        'v5/account/set-hedging-mode': 5,
-                        'v5/account/mmp-modify': 5,
-                        'v5/account/mmp-reset': 5,
+                        'v5/account/upgrade-to-uta': {'cost': 5},
+                        'v5/account/quick-repayment': {'cost': 5},
+                        'v5/account/set-margin-mode': {'cost': 5},
+                        'v5/account/set-hedging-mode': {'cost': 5},
+                        'v5/account/mmp-modify': {'cost': 5},
+                        'v5/account/mmp-reset': {'cost': 5},
+                        'v5/account/borrow': {'cost': 5},
+                        'v5/account/repay': {'cost': 5},
+                        'v5/account/no-convert-repay': {'cost': 5},
+                        'v5/account/set-limit-px-action': {'cost': 5},
+                        'v5/account/set-delta-mode': {'cost': 5},
                         # asset
-                        'v5/asset/transfer/inter-transfer': 150,  # 1/3/s => cost = 50 / 1/3 = 150
-                        'v5/asset/transfer/save-transfer-sub-member': 150,  # 1/3/s => cost = 50 / 1/3 = 150
-                        'v5/asset/transfer/universal-transfer': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/asset/deposit/deposit-to-account': 5,
-                        'v5/asset/withdraw/create': 50,  # 1/s => cost = 50 / 1 = 50
-                        'v5/asset/withdraw/cancel': 50,  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/exchange/quote-apply': {'cost': 1},  # 50/s
+                        'v5/asset/exchange/convert-execute': {'cost': 1},  # 50/s
+                        'v5/asset/transfer/inter-transfer': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/transfer/save-transfer-sub-member': {'cost': 150},  # deprecated, 1/3/s => cost = 50 / 1/3 = 150
+                        'v5/asset/transfer/universal-transfer': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/deposit/deposit-to-account': {'cost': 5},
+                        'v5/asset/travel-rule/deposit/submit': {'cost': 5},
+                        'v5/asset/withdraw/create': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/withdraw/cancel': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/asset/covert/get-quote': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/asset/covert/small-balance-execute': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/fiat/quote-apply': {'cost': 10},
+                        'v5/fiat/trade-execute': {'cost': 10},
                         # user
-                        'v5/user/create-sub-member': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/create-sub-api': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/frozen-sub-member': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/update-api': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/update-sub-api': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/delete-api': 10,  # 5/s => cost = 50 / 5 = 10
-                        'v5/user/delete-sub-api': 10,  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/create-sub-member': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/create-sub-api': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/frozen-sub-member': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/update-api': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/update-sub-api': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/delete-api': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/delete-sub-api': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/agreement': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/user/create-demo-member': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
                         # spot leverage token
-                        'v5/spot-lever-token/purchase': 2.5,  # 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-lever-token/redeem': 2.5,  # 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-lever-token/purchase': {'cost': 2.5},  # 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-lever-token/redeem': {'cost': 2.5},  # 20/s => cost = 50 / 20 = 2.5
                         # spot margin trade
-                        'v5/spot-margin-trade/switch-mode': 5,
-                        'v5/spot-margin-trade/set-leverage': 5,
-                        'v5/spot-cross-margin-trade/loan': 2.5,  # 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-cross-margin-trade/repay': 2.5,  # 20/s => cost = 50 / 20 = 2.5
-                        'v5/spot-cross-margin-trade/switch': 2.5,  # 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-margin-trade/switch-mode': {'cost': 5},
+                        'v5/spot-margin-trade/set-leverage': {'cost': 5},
+                        'v5/spot-margin-trade/set-auto-repay-mode': {'cost': 5},
+                        'v5/spot-margin-trade/fixedborrow': {'cost': 5},
+                        'v5/spot-margin-trade/fixedborrow-renew': {'cost': 5},
+                        'v5/spot-cross-margin-trade/loan': {'cost': 2.5},  # 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-cross-margin-trade/repay': {'cost': 2.5},  # 20/s => cost = 50 / 20 = 2.5
+                        'v5/spot-cross-margin-trade/switch': {'cost': 2.5},  # 20/s => cost = 50 / 20 = 2.5
+                        # crypto loan
+                        'v5/crypto-loan/borrow': {'cost': 5},
+                        'v5/crypto-loan/repay': {'cost': 5},
+                        'v5/crypto-loan/adjust-ltv': {'cost': 5},
+                        # crypto loan (new)
+                        'v5/crypto-loan-common/adjust-ltv': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-common/max-loan': {'cost': 10},  # 5/s => cost = 50 / 5 = 10
+                        'v5/crypto-loan-flexible/borrow': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-flexible/repay': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-flexible/repay-collateral': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/borrow': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/renew': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/supply': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/borrow-order-cancel': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/supply-order-cancel': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/fully-repay': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
+                        'v5/crypto-loan-fixed/repay-collateral': {'cost': 50},  # 1/s => cost = 50 / 1 = 50
                         # institutional lending
-                        'v5/ins-loan/association-uid': 5,
+                        'v5/ins-loan/association-uid': {'cost': 5},
+                        'v5/ins-loan/repay-loan': {'cost': 5},
                         # c2c lending
-                        'v5/lending/purchase': 5,
-                        'v5/lending/redeem': 5,
-                        'v5/lending/redeem-cancel': 5,
-                        'v5/account/set-collateral-switch': 5,
-                        'v5/account/set-collateral-switch-batch': 5,
+                        'v5/lending/purchase': {'cost': 5},  # deprecated
+                        'v5/lending/redeem': {'cost': 5},  # deprecated
+                        'v5/lending/redeem-cancel': {'cost': 5},  # deprecated
+                        'v5/account/set-collateral-switch': {'cost': 5},
+                        'v5/account/set-collateral-switch-batch': {'cost': 5},
+                        # demo trading
+                        'v5/account/demo-apply-money': {'cost': 5},
+                        # broker
+                        'v5/broker/award/info': {'cost': 5},
+                        'v5/broker/award/distribute-award': {'cost': 5},
+                        'v5/broker/award/distribution-record': {'cost': 5},
+                        # earn
+                        'v5/earn/place-order': {'cost': 5},
+                        # event trading
+                        'v5/event/quotes': {'cost': 5},
+                        'v5/event/cancel': {'cost': 5},
+                        # spot-x
+                        'v5/spot-x/launchpool/user/activity-log': {'cost': 5},
+                        'v5/spot-x/launchpool/user/history': {'cost': 5},
+                        # alpha prediction market
+                        'v5/alpha/prediction/event-detail': {'cost': 5},
+                        'v5/alpha/prediction/order-estimate': {'cost': 5},
+                        'v5/alpha/prediction/buy': {'cost': 5},
+                        'v5/alpha/prediction/sell': {'cost': 5},
+                        'v5/alpha/prediction/order-list': {'cost': 5},
+                        'v5/alpha/prediction/order-book': {'cost': 5},
+                        'v5/alpha/prediction/token-price': {'cost': 5},
+                        'v5/alpha/prediction/price-history': {'cost': 5},
+                        'v5/alpha/prediction/position-list': {'cost': 5},
+                        'v5/alpha/prediction/position-history': {'cost': 5},
+                        'v5/alpha/prediction/portfolio-summary': {'cost': 5},
+                        'v5/alpha/prediction/side-market-list': {'cost': 5},
+                        'v5/alpha/prediction/sports/match-list': {'cost': 5},
+                        'v5/alpha/prediction/sports/group-stage-detail': {'cost': 5},
                     },
                 },
             },
@@ -517,21 +724,21 @@ class bybit(Exchange, ImplicitAPI):
             },
             'exceptions': {
                 # Uncodumented explanation of error strings:
-                # - oc_diff: order cost needed to place self order
+                # - oc_diff: order cost needed to place this order
                 # - new_oc: total order cost of open orders including the order you are trying to open
                 # - ob: order balance - the total cost of current open orders
                 # - ab: available balance
                 'exact': {
                     '-10009': BadRequest,  # {"ret_code":-10009,"ret_msg":"Invalid period!","result":null,"token":null}
                     '-1004': BadRequest,  # {"ret_code":-1004,"ret_msg":"Missing required parameter \u0027symbol\u0027","ext_code":null,"ext_info":null,"result":null}
-                    '-1021': BadRequest,  # {"ret_code":-1021,"ret_msg":"Timestamp for self request is outside of the recvWindow.","ext_code":null,"ext_info":null,"result":null}
+                    '-1021': BadRequest,  # {"ret_code":-1021,"ret_msg":"Timestamp for this request is outside of the recvWindow.","ext_code":null,"ext_info":null,"result":null}
                     '-1103': BadRequest,  # An unknown parameter was sent.
                     '-1140': InvalidOrder,  # {"ret_code":-1140,"ret_msg":"Transaction amount lower than the minimum.","result":{},"ext_code":"","ext_info":null,"time_now":"1659204910.248576"}
                     '-1197': InvalidOrder,  # {"ret_code":-1197,"ret_msg":"Your order quantity to buy is too large. The filled price may deviate significantly from the market price. Please try again","result":{},"ext_code":"","ext_info":null,"time_now":"1659204531.979680"}
                     '-2013': InvalidOrder,  # {"ret_code":-2013,"ret_msg":"Order does not exist.","ext_code":null,"ext_info":null,"result":null}
                     '-2015': AuthenticationError,  # Invalid API-key, IP, or permissions for action.
                     '-6017': BadRequest,  # Repayment amount has exceeded the total liability
-                    '-6025': BadRequest,  # Amount to borrow cannot be lower than the min. amount to borrow(per transaction)
+                    '-6025': BadRequest,  # Amount to borrow cannot be lower than the min. amount to borrow (per transaction)
                     '-6029': BadRequest,  # Amount to borrow has exceeded the user's estimated max amount to borrow
                     '5004': ExchangeError,  # {"retCode":5004,"retMsg":"Server Timeout","result":null,"retExtInfo":{},"time":1667577060106}
                     '7001': BadRequest,  # {"retCode":7001,"retMsg":"request params type error"}
@@ -542,7 +749,7 @@ class bybit(Exchange, ImplicitAPI):
                     '10005': PermissionDenied,  # permission denied for current apikey
                     '10006': RateLimitExceeded,  # too many requests
                     '10007': AuthenticationError,  # api_key not found in your request parameters
-                    '10008': AuthenticationError,  # User had been banned
+                    '10008': AccountSuspended,  # User had been banned
                     '10009': AuthenticationError,  # IP had been banned
                     '10010': PermissionDenied,  # request ip mismatch
                     '10014': BadRequest,  # Request is duplicate
@@ -585,7 +792,7 @@ class bybit(Exchange, ImplicitAPI):
                     '110026': MarginModeAlreadySet,  # Cross/isolated margin mode is not modified
                     '110027': NoChange,  # Margin is not modified
                     '110028': BadRequest,  # Open orders exist, so you cannot change position mode
-                    '110029': BadRequest,  # Hedge mode is not available for self symbol
+                    '110029': BadRequest,  # Hedge mode is not available for this symbol
                     '110030': InvalidOrder,  # Duplicate orderId
                     '110031': InvalidOrder,  # risk limit info does not exists
                     '110032': InvalidOrder,  # Illegal order
@@ -593,7 +800,7 @@ class bybit(Exchange, ImplicitAPI):
                     '110034': InvalidOrder,  # There is no net position
                     '110035': InvalidOrder,  # Cancel order is not completed before liquidation
                     '110036': InvalidOrder,  # Cross margin mode is not allowed to change leverage
-                    '110037': InvalidOrder,  # User setting list does not have self symbol
+                    '110037': InvalidOrder,  # User setting list does not have this symbol
                     '110038': InvalidOrder,  # Portfolio margin mode is not allowed to change leverage
                     '110039': InvalidOrder,  # Maintain margin rate is too high, which may trigger liquidation
                     '110040': InvalidOrder,  # Order will trigger forced liquidation, please resubmit the order
@@ -604,7 +811,7 @@ class bybit(Exchange, ImplicitAPI):
                     '110045': InsufficientFunds,  # Insufficient wallet balance
                     '110046': BadRequest,  # Any adjustments made will trigger immediate liquidation
                     '110047': BadRequest,  # Risk limit cannot be adjusted due to insufficient available margin
-                    '110048': BadRequest,  # Risk limit cannot be adjusted current/expected position value held exceeds the revised risk limit
+                    '110048': BadRequest,  # Risk limit cannot be adjusted as the current/expected position value held exceeds the revised risk limit
                     '110049': BadRequest,  # Tick notes can only be numbers
                     '110050': BadRequest,  # Coin is not in the range of selected
                     '110051': InsufficientFunds,  # The user's available balance cannot cover the lowest price of the current market
@@ -630,6 +837,9 @@ class bybit(Exchange, ImplicitAPI):
                     '110071': ExchangeError,  # Sorry, we're revamping the Unified Margin Account! Currently, new upgrades are not supported. If you have any questions, please contact our 24/7 customer support.
                     '110072': InvalidOrder,  # OrderLinkedID is duplicate
                     '110073': ExchangeError,  # Set margin mode failed
+                    '110092': InvalidOrder,  # expect Rising, but trigger_price[XXXXX] <= current[XXXXX]
+                    '110093': InvalidOrder,  # expect Falling, but trigger_price[XXXXX] >= current[XXXXX]
+                    '110094': InvalidOrder,  # Order notional value below the lower limit
                     '130006': InvalidOrder,  # {"ret_code":130006,"ret_msg":"The number of contracts exceeds maximum limit allowed: too large","ext_code":"","ext_info":"","result":null,"time_now":"1658397095.099030","rate_limit_status":99,"rate_limit_reset_ms":1658397095097,"rate_limit":100}
                     '130021': InsufficientFunds,  # {"ret_code":130021,"ret_msg":"orderfix price failed for CannotAffordOrderCost.","ext_code":"","ext_info":"","result":null,"time_now":"1644588250.204878","rate_limit_status":98,"rate_limit_reset_ms":1644588250200,"rate_limit":100} |  {"ret_code":130021,"ret_msg":"oc_diff[1707966351], new_oc[1707966351] with ob[....]+AB[....]","ext_code":"","ext_info":"","result":null,"time_now":"1658395300.872766","rate_limit_status":99,"rate_limit_reset_ms":1658395300855,"rate_limit":100} caused issues/9149#issuecomment-1146559498
                     '130074': InvalidOrder,  # {"ret_code":130074,"ret_msg":"expect Rising, but trigger_price[190000000] \u003c= current[211280000]??LastPrice","ext_code":"","ext_info":"","result":null,"time_now":"1655386638.067076","rate_limit_status":97,"rate_limit_reset_ms":1655386638065,"rate_limit":100}
@@ -646,20 +856,20 @@ class bybit(Exchange, ImplicitAPI):
                     '131208': ExchangeError,  # Forbid transfer
                     '131209': BadRequest,  # Get subMember relation error
                     '131210': BadRequest,  # Amount accuracy error
-                    '131211': BadRequest,  # fromAccountType can't be the same
+                    '131211': BadRequest,  # fromAccountType can't be the same as toAccountType
                     '131212': InsufficientFunds,  # Insufficient balance
                     '131213': BadRequest,  # TransferLTV check error
                     '131214': BadRequest,  # TransferId exist
                     '131215': BadRequest,  # Amount error
                     '131216': ExchangeError,  # Query balance error
                     '131217': ExchangeError,  # Risk check error
-                    '131231': NotSupported,  # Transfers into self account are not supported
-                    '131232': NotSupported,  # Transfers out self account are not supported
+                    '131231': NotSupported,  # Transfers into this account are not supported
+                    '131232': NotSupported,  # Transfers out this account are not supported
                     '131002': BadRequest,  # Parameter error
                     '131003': ExchangeError,  # Interal error
                     '131004': AuthenticationError,  # KYC needed
-                    '131085': InsufficientFunds,  # Withdrawal amount is greater than your availale balance(the deplayed withdrawal is triggered)
-                    '131086': BadRequest,  # Withdrawal amount exceeds risk limit(the risk limit of margin trade is triggered)
+                    '131085': InsufficientFunds,  # Withdrawal amount is greater than your availale balance (the deplayed withdrawal is triggered)
+                    '131086': BadRequest,  # Withdrawal amount exceeds risk limit (the risk limit of margin trade is triggered)
                     '131088': BadRequest,  # The withdrawal amount exceeds the remaining withdrawal limit of your identity verification level. The current available amount for withdrawal : %s
                     '131089': BadRequest,  # User sensitive operation, withdrawal is prohibited within 24 hours
                     '131090': ExchangeError,  # User withdraw has been banned
@@ -669,7 +879,7 @@ class bybit(Exchange, ImplicitAPI):
                     '131094': BadRequest,  # UserId is not in the whitelist
                     '131095': BadRequest,  # Withdrawl amount exceeds the 24 hour platform limit
                     '131096': BadRequest,  # Withdraw amount does not satify the lower limit or upper limit
-                    '131097': ExchangeError,  # Withdrawal of self currency has been closed
+                    '131097': ExchangeError,  # Withdrawal of this currency has been closed
                     '131098': ExchangeError,  # Withdrawal currently is not availble from new address
                     '131099': ExchangeError,  # Hot wallet status can cancel the withdraw
                     '140001': OrderNotFound,  # Order does not exist
@@ -699,7 +909,7 @@ class bybit(Exchange, ImplicitAPI):
                     '140026': BadRequest,  # Cross/isolated margin mode is not modified
                     '140027': BadRequest,  # Margin is not modified
                     '140028': InvalidOrder,  # Open orders exist, so you cannot change position mode
-                    '140029': BadRequest,  # Hedge mode is not available for self symbol
+                    '140029': BadRequest,  # Hedge mode is not available for this symbol
                     '140030': InvalidOrder,  # Duplicate orderId
                     '140031': BadRequest,  # risk limit info does not exists
                     '140032': InvalidOrder,  # Illegal order
@@ -707,7 +917,7 @@ class bybit(Exchange, ImplicitAPI):
                     '140034': InvalidOrder,  # There is no net position
                     '140035': InvalidOrder,  # Cancel order is not completed before liquidation
                     '140036': BadRequest,  # Cross margin mode is not allowed to change leverage
-                    '140037': InvalidOrder,  # User setting list does not have self symbol
+                    '140037': InvalidOrder,  # User setting list does not have this symbol
                     '140038': BadRequest,  # Portfolio margin mode is not allowed to change leverage
                     '140039': BadRequest,  # Maintain margin rate is too high, which may trigger liquidation
                     '140040': InvalidOrder,  # Order will trigger forced liquidation, please resubmit the order
@@ -718,7 +928,7 @@ class bybit(Exchange, ImplicitAPI):
                     '140045': InsufficientFunds,  # Insufficient wallet balance
                     '140046': BadRequest,  # Any adjustments made will trigger immediate liquidation
                     '140047': BadRequest,  # Risk limit cannot be adjusted due to insufficient available margin
-                    '140048': BadRequest,  # Risk limit cannot be adjusted current/expected position value held exceeds the revised risk limit
+                    '140048': BadRequest,  # Risk limit cannot be adjusted as the current/expected position value held exceeds the revised risk limit
                     '140049': BadRequest,  # Tick notes can only be numbers
                     '140050': InvalidOrder,  # Coin is not in the range of selected
                     '140051': InsufficientFunds,  # The user's available balance cannot cover the lowest price of the current market
@@ -742,8 +952,11 @@ class bybit(Exchange, ImplicitAPI):
                     '140069': PermissionDenied,  # Do not allow OTC lending users to trade
                     '140070': InvalidOrder,  # ETP symbols are not allowed to be traded
                     '170001': ExchangeError,  # Internal error.
-                    '170007': RequestTimeout,  # Timeout waiting for response from backend server.
                     '170005': InvalidOrder,  # Too many new orders; current limit is %s orders per %s.
+                    '170007': RequestTimeout,  # Timeout waiting for response from backend server.
+                    '170010': InvalidOrder,  # Purchase failed: Exceed the maximum position limit of leveraged tokens, the current available limit is %s USDT
+                    '170011': InvalidOrder,  # "Purchase failed: Exceed the maximum position limit of innovation tokens,
+                    '170019': InvalidOrder,  # the current available limit is replaceKey0 USDT"
                     '170031': ExchangeError,  # The feature has been suspended
                     '170032': ExchangeError,  # Network error. Please try again later
                     '170033': InsufficientFunds,  # margin Insufficient account balance
@@ -756,6 +969,7 @@ class bybit(Exchange, ImplicitAPI):
                     '170116': InvalidOrder,  # Invalid orderType.
                     '170117': InvalidOrder,  # Invalid side.
                     '170121': InvalidOrder,  # Invalid symbol.
+                    '170124': InvalidOrder,  # Order amount too large.
                     '170130': BadRequest,  # Data sent for paramter '%s' is not valid.
                     '170131': InsufficientFunds,  # Balance insufficient
                     '170132': InvalidOrder,  # Order price too high.
@@ -766,7 +980,6 @@ class bybit(Exchange, ImplicitAPI):
                     '170137': InvalidOrder,  # Order volume decimal too long
                     '170139': InvalidOrder,  # Order has been filled.
                     '170140': InvalidOrder,  # Transaction amount lower than the minimum.
-                    '170124': InvalidOrder,  # Order amount too large.
                     '170141': InvalidOrder,  # Duplicate clientOrderId
                     '170142': InvalidOrder,  # Order has been canceled
                     '170143': InvalidOrder,  # Cannot be found on order book
@@ -791,8 +1004,18 @@ class bybit(Exchange, ImplicitAPI):
                     '170198': InvalidOrder,  # Your order quantity to sell is too large. The filled price may deviate significantly from the market price. Please try again
                     '170199': InvalidOrder,  # Your order quantity to buy is too large. The filled price may deviate significantly from the nav. Please try again.
                     '170200': InvalidOrder,  # Your order quantity to sell is too large. The filled price may deviate significantly from the nav. Please try again.
+                    '170201': PermissionDenied,  # Your account has been restricted for trades. If you have any questions, please email us at support@bybit.com
+                    '170202': InvalidOrder,  # Invalid orderFilter parameter.
+                    '170203': InvalidOrder,  # Please enter the TP/SL price.
+                    '170204': InvalidOrder,  # trigger price cannot be higher than 110% price.
+                    '170206': InvalidOrder,  # trigger price cannot be lower than 90% of qty.
+                    '170209': RestrictedLocation,  # {"retCode":170209,"retMsg":"This trading pair is only available to the Brunei,Kampuchea (Cambodia ],Indonesia,Laos,Malaysia,Burma,Philippines,Thailand,Timor-Leste,Vietnam region.","result":{},"retExtInfo":{},"time":1769526868171}
+                    '170210': InvalidOrder,  # New order rejected.
+                    '170213': OrderNotFound,  # Order does not exist.
+                    '170217': InvalidOrder,  # Only LIMIT-MAKER order is supported for the current pair.
+                    '170218': InvalidOrder,  # The LIMIT-MAKER order is rejected due to invalid price.
                     '170221': BadRequest,  # This coin does not exist.
-                    '170222': RateLimitExceeded,  # Too many hasattr(self, requests) time frame.
+                    '170222': RateLimitExceeded,  # Too many requests in this time frame.
                     '170223': InsufficientFunds,  # Your Spot Account with Institutional Lending triggers an alert or liquidation.
                     '170224': PermissionDenied,  # You're not a user of the Innovation Zone.
                     '170226': InsufficientFunds,  # Your Spot Account for Margin Trading is being liquidated.
@@ -800,18 +1023,9 @@ class bybit(Exchange, ImplicitAPI):
                     '170228': InvalidOrder,  # The purchase amount of each order exceeds the estimated maximum purchase amount.
                     '170229': InvalidOrder,  # The sell quantity per order exceeds the estimated maximum sell quantity.
                     '170234': ExchangeError,  # System Error
-                    '170210': InvalidOrder,  # New order rejected.
-                    '170213': OrderNotFound,  # Order does not exist.
-                    '170217': InvalidOrder,  # Only LIMIT-MAKER order is supported for the current pair.
-                    '170218': InvalidOrder,  # The LIMIT-MAKER order is rejected due to invalid price.
-                    '170010': InvalidOrder,  # Purchase failed: Exceed the maximum position limit of leveraged tokens, the current available limit is %s USDT
-                    '170011': InvalidOrder,  # "Purchase failed: Exceed the maximum position limit of innovation tokens,
-                    '170019': InvalidOrder,  # the current available limit is replaceKey0 USDT"
-                    '170201': PermissionDenied,  # Your account has been restricted for trades. If you have any questions, please email us at support@bybit.com
-                    '170202': InvalidOrder,  # Invalid orderFilter parameter.
-                    '170203': InvalidOrder,  # Please enter the TP/SL price.
-                    '170204': InvalidOrder,  # trigger price cannot be higher than 110% price.
-                    '170206': InvalidOrder,  # trigger price cannot be lower than 90% of qty.
+                    '170241': ManualInteractionNeeded,  # To proceed with trading, users must read through and confirm that they fully understand the project's risk disclosure document.
+                    '170371': InvalidOrder,  # {"retCode":170371,"retMsg":"Order price cannot be lower than 0.0025, the price limitation.","result":{},"retExtInfo":{},"time":1766500057720}
+                    '170372': InvalidOrder,  # {"retCode":170372,"retMsg":"Order price cannot be higher than 24.2175, the price limitation","result":{},"retExtInfo":{},"time":1766500129105}
                     '175000': InvalidOrder,  # The serialNum is already in use.
                     '175001': InvalidOrder,  # Daily purchase limit has been exceeded. Please try again later.
                     '175002': InvalidOrder,  # There's a large number of purchase orders. Please try again later.
@@ -853,8 +1067,8 @@ class bybit(Exchange, ImplicitAPI):
                     '176022': BadRequest,  # Coins to borrow not generally available yet
                     '176023': BadRequest,  # Pair to borrow not generally available yet
                     '176024': BadRequest,  # Invalid user status
-                    '176025': BadRequest,  # Amount to borrow cannot be lower than the min. amount to borrow(per transaction)
-                    '176026': BadRequest,  # Amount to borrow cannot be larger than the max. amount to borrow(per transaction)
+                    '176025': BadRequest,  # Amount to borrow cannot be lower than the min. amount to borrow (per transaction)
+                    '176026': BadRequest,  # Amount to borrow cannot be larger than the max. amount to borrow (per transaction)
                     '176027': BadRequest,  # Amount to borrow cannot be higher than the max. amount to borrow per user
                     '176028': BadRequest,  # Amount to borrow has exceeded Bybit's max. amount to borrow
                     '176029': BadRequest,  # Amount to borrow has exceeded the user's estimated max. amount to borrow
@@ -908,8 +1122,8 @@ class bybit(Exchange, ImplicitAPI):
                     '30008': InvalidOrder,  # invalid order_type
                     '30009': ExchangeError,  # no position found
                     '30010': InsufficientFunds,  # insufficient wallet balance
-                    '30011': PermissionDenied,  # operation not allowed is undergoing liquidation
-                    '30012': PermissionDenied,  # operation not allowed is undergoing ADL
+                    '30011': PermissionDenied,  # operation not allowed as position is undergoing liquidation
+                    '30012': PermissionDenied,  # operation not allowed as position is undergoing ADL
                     '30013': PermissionDenied,  # position is in liq or adl status
                     '30014': InvalidOrder,  # invalid closing order, qty should not greater than size
                     '30015': InvalidOrder,  # invalid closing order, side should be opposite
@@ -937,9 +1151,9 @@ class bybit(Exchange, ImplicitAPI):
                     '30037': InvalidOrder,  # order already cancelled
                     '30041': ExchangeError,  # no position found
                     '30042': InsufficientFunds,  # insufficient wallet balance
-                    '30043': InvalidOrder,  # operation not allowed is undergoing liquidation
-                    '30044': InvalidOrder,  # operation not allowed is undergoing AD
-                    '30045': InvalidOrder,  # operation not allowed is not normal status
+                    '30043': InvalidOrder,  # operation not allowed as position is undergoing liquidation
+                    '30044': InvalidOrder,  # operation not allowed as position is undergoing AD
+                    '30045': InvalidOrder,  # operation not allowed as position is not normal status
                     '30049': InsufficientFunds,  # insufficient available balance
                     '30050': ExchangeError,  # any adjustments made will trigger immediate liquidation
                     '30051': ExchangeError,  # due to risk limit, cannot adjust leverage
@@ -952,7 +1166,7 @@ class bybit(Exchange, ImplicitAPI):
                     '30074': InvalidOrder,  # can't create the stop order, because you expect the order will be triggered when the LastPrice(or IndexPrice、 MarkPrice, determined by trigger_by) is raising to stop_px, but the LastPrice(or IndexPrice、 MarkPrice) is already equal to or greater than stop_px, please adjust base_price or stop_px
                     '30075': InvalidOrder,  # can't create the stop order, because you expect the order will be triggered when the LastPrice(or IndexPrice、 MarkPrice, determined by trigger_by) is falling to stop_px, but the LastPrice(or IndexPrice、 MarkPrice) is already equal to or less than stop_px, please adjust base_price or stop_px
                     '30078': ExchangeError,  # {"ret_code":30078,"ret_msg":"","ext_code":"","ext_info":"","result":null,"time_now":"1644853040.916000","rate_limit_status":73,"rate_limit_reset_ms":1644853040912,"rate_limit":75}
-                    # '30084': BadRequest,  # Isolated not modified, see handleErrors below
+                    # '30084': BadRequest, // Isolated not modified, see handleErrors below
                     '33004': AuthenticationError,  # apikey already expired
                     '34026': ExchangeError,  # the limit is no change
                     '34036': BadRequest,  # {"ret_code":34036,"ret_msg":"leverage not modified","ext_code":"","ext_info":"","result":null,"time_now":"1652376449.258918","rate_limit_status":74,"rate_limit_reset_ms":1652376449255,"rate_limit":75}
@@ -964,10 +1178,11 @@ class bybit(Exchange, ImplicitAPI):
                     '3200300': InsufficientFunds,  # {"retCode":3200300,"retMsg":"Insufficient margin balance.","result":null,"retExtMap":{}}
                 },
                 'broad': {
+                    'Not supported symbols': BadSymbol,  # {"retCode":10001,"retMsg":"Not supported symbols","result":{},"retExtInfo":{},"time":1726147060461}
                     'Request timeout': RequestTimeout,  # {"retCode":10016,"retMsg":"Request timeout, please try again later","result":{},"retExtInfo":{},"time":1675307914985}
                     'unknown orderInfo': OrderNotFound,  # {"ret_code":-1,"ret_msg":"unknown orderInfo","ext_code":"","ext_info":"","result":null,"time_now":"1584030414.005545","rate_limit_status":99,"rate_limit_reset_ms":1584030414003,"rate_limit":100}
                     'invalid api_key': AuthenticationError,  # {"ret_code":10003,"ret_msg":"invalid api_key","ext_code":"","ext_info":"","result":null,"time_now":"1599547085.415797"}
-                    # the below two issues are caused: issues/9149#issuecomment-1146559498, when response is such:  {"ret_code":130021,"ret_msg":"oc_diff[1707966351], new_oc[1707966351] with ob[....]+AB[....]","ext_code":"","ext_info":"","result":null,"time_now":"1658395300.872766","rate_limit_status":99,"rate_limit_reset_ms":1658395300855,"rate_limit":100}
+                    # the below two issues are caused as described: issues/9149#issuecomment-1146559498, when response is such:  {"ret_code":130021,"ret_msg":"oc_diff[1707966351], new_oc[1707966351] with ob[....]+AB[....]","ext_code":"","ext_info":"","result":null,"time_now":"1658395300.872766","rate_limit_status":99,"rate_limit_reset_ms":1658395300855,"rate_limit":100}
                     'oc_diff': InsufficientFunds,
                     'new_oc': InsufficientFunds,
                     'openapi sign params error!': AuthenticationError,  # {"retCode":10001,"retMsg":"empty value: apiTimestamp[] apiKey[] apiSignature[xxxxxxxxxxxxxxxxxxxxxxx]: openapi sign params error!","result":null,"retExtInfo":null,"time":1664789597123}
@@ -975,10 +1190,20 @@ class bybit(Exchange, ImplicitAPI):
             },
             'precisionMode': TICK_SIZE,
             'options': {
-                'fetchMarkets': ['spot', 'linear', 'inverse', 'option'],
+                'enableDemoTrading': False,
+                'fetchMarkets': {
+                    'usePrivateInstrumentsInfo': False,
+                    'types': ['spot', 'linear', 'inverse', 'option'],
+                    'options': ['BTC', 'ETH', 'SOL', 'XRP', 'MNT', 'DOGE'],
+                    'loadAllOptions': False,  # load all possible option markets, adds significant load time
+                    'loadExpiredOptions': False,  # loads expired options, to load all possible expired options set loadAllOptions to true
+                },
                 'enableUnifiedMargin': None,
                 'enableUnifiedAccount': None,
-                'createMarketBuyOrderRequiresPrice': True,  # only True for classic accounts
+                'unifiedMarginStatus': None,
+                'createOrder': {
+                    'createMarketBuyOrderRequiresPrice': False,  # only true for classic accounts
+                },
                 'createUnifiedMarginAccount': False,
                 'defaultType': 'swap',  # 'swap', 'future', 'option', 'spot'
                 'defaultSubType': 'linear',  # 'linear', 'inverse'
@@ -987,8 +1212,6 @@ class bybit(Exchange, ImplicitAPI):
                 'recvWindow': 5 * 1000,  # 5 sec default
                 'timeDifference': 0,  # the difference between system clock and exchange server clock
                 'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
-                'loadAllOptions': False,  # load all possible option markets, adds signficant load time
-                'loadExpiredOptions': False,  # loads expired options, to load all possible expired options set loadAllOptions to True
                 'brokerId': 'CCXT',
                 'accountsByType': {
                     'spot': 'SPOT',
@@ -1012,18 +1235,83 @@ class bybit(Exchange, ImplicitAPI):
                     'FUND': 'fund',
                 },
                 'networks': {
+                    'BTC': 'BTC',
+                    'BRC20': 'BTC',
                     'ERC20': 'ETH',
                     'TRC20': 'TRX',
                     'BEP20': 'BSC',
-                    'OMNI': 'OMNI',
-                    'SPL': 'SOL',
+                    'SOL': 'SOL',
+                    'ACA': 'ACA',
+                    'ADA': 'ADA',
+                    'ALGO': 'ALGO',
+                    'APT': 'APTOS',
+                    'ARBITRUM': 'ARBI',
+                    'ARBITRUM_NOVA': 'ARBINOVA',
+                    'AVAXC': 'CAVAX',
+                    'AVAXX': 'XAVAX',
+                    'COSMOS': 'ATOM',
+                    'ATOM': 'ATOM',
+                    'BCH': 'BCH',
+                    'BEP2': 'BNB',
+                    'DOGE': 'DOGE',
+                    'DOT': 'DOT',
+                    'EGLD': 'EGLD',
+                    'EOS': 'EOS',
+                    'ETC': 'ETC',
+                    'ETHW': 'ETHW',
+                    'FIL': 'FIL',
+                    'STEP': 'FITFI',
+                    'SONIC': 'SONIC',  # previously fantom & FTM
+                    'GLMR': 'GLMR',
+                    'HBAR': 'HBAR',
+                    'ICP': 'ICP',
+                    'KLAY': 'KLAY',
+                    'LTC': 'LTC',
+                    # 'TERRA': 'LUNANEW',
+                    # 'TERRACLASSIC': 'LUNA',
+                    'POLYGON': 'MATIC',
+                    'MATIC': 'MATIC',
+                    'NEAR': 'NEAR',
+                    'OASYS': 'OAS',
+                    'OASIS': 'ROSE',
+                    'ONE': 'ONE',  # harmony one
+                    'OP': 'OP',  # 'OPTIMISM'
+                    'SCRT': 'SCRT',
+                    'STX': 'STX',
+                    'TON': 'TON',
+                    'WAX': 'WAXP',
+                    'XEC': 'XEC',
+                    'XLM': 'XLM',
+                    'XRP': 'XRP',
+                    'XTZ': 'XTZ',
+                    'ZIL': 'ZIL',
+                    'ZKSYNCLITE': 'ZKSYNC',
+                    'ZKSYNCERA': 'ZKV2',
+                    '0G': 'ZEROGRAVITY',
+                    'MANTLE': 'MANTLE',
+                    'CHZ': 'CHILIZ',
+                    'BASE': 'BASE',
+                    'CELO': 'CELO',
+                    'SCROLL': 'SCROLL',
+                    'SUI': 'SUI',
+                    # 'SEI': 'SEI', SEIEVM ?
+                    'DYDX': 'DYDX',
+                    'HUMANITY': 'HUMANITY',
+                    'HYPER': 'HYPEREVM',
+                    # 'KAVA': 'KAVA',  KAVAEVM ?
+                    'MONAD': 'MONAD',
+                    'MOVE': 'MOVE',
+                    # 'LUNA2': 'LUNANEW' (Terra)
+                    # 'LUNA1': 'LUNA' (Terra)
                 },
                 'networksById': {
+                    'BTC': 'BTC',  # BTC and BRC20 share the id 'BTC', the native chain wins
                     'ETH': 'ERC20',
                     'TRX': 'TRC20',
                     'BSC': 'BEP20',
-                    'OMNI': 'OMNI',
-                    'SPL': 'SOL',
+                    'OP': 'OP',
+                    'MATIC': 'MATIC',
+                    'SPL': 'SOL',  # see https://github.com/ccxt/ccxt/issues/23989
                 },
                 'defaultNetwork': 'ERC20',
                 'defaultNetworks': {
@@ -1036,6 +1324,116 @@ class bybit(Exchange, ImplicitAPI):
                     '1h': '1h',
                     '4h': '4h',
                     '1d': '1d',
+                },
+                'useMarkPriceForPositionCollateral': False,  # use mark price for position collateral
+            },
+            'features': {
+                'default': {
+                    'sandbox': True,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': True,
+                        'triggerPriceType': {
+                            'last': True,
+                            'mark': True,
+                            'index': True,
+                        },
+                        'triggerDirection': True,
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': True,
+                                'mark': True,
+                                'index': True,
+                            },
+                            'price': True,
+                        },
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': True,
+                            'GTD': False,
+                        },
+                        'hedged': True,
+                        'selfTradePrevention': True,  # todo: implement
+                        'trailing': True,
+                        'iceberg': False,
+                        'leverage': False,
+                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': True,
+                    },
+                    'createOrders': {
+                        'max': 10,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': 365 * 2,  # 2 years
+                        'untilDays': 7,  # days between start-end
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': 50,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 50,
+                        'daysBack': 365 * 2,  # 2 years
+                        'daysBackCanceled': 1,
+                        'untilDays': 7,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1000,
+                    },
+                    'editOrders': {
+                        'max': 10,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                    'fetchCurrencies': {
+                        'private': True,
+                    },
+                    'createOrder': {
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': None,
+                            'price': True,
+                        },
+                        'marketBuyRequiresPrice': True,
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'default',
+                    },
+                    'inverse': {
+                        'extends': 'default',
+                    },
+                },
+                'future': {
+                    'linear': {
+                        'extends': 'default',
+                    },
+                    'inverse': {
+                        'extends': 'default',
+                    },
                 },
             },
             'fees': {
@@ -1053,14 +1451,47 @@ class bybit(Exchange, ImplicitAPI):
                     'deposit': {},
                 },
             },
+            'currencies': {
+                'EUR': self.safe_currency_structure({'id': 'EUR', 'code': 'EUR', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'CHF': self.safe_currency_structure({'id': 'CHF', 'code': 'CHF', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'PLN': self.safe_currency_structure({'id': 'PLN', 'code': 'PLN', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'ARS': self.safe_currency_structure({'id': 'ARS', 'code': 'ARS', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'COP': self.safe_currency_structure({'id': 'COP', 'code': 'COP', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'USD': self.safe_currency_structure({'id': 'USD', 'code': 'USD', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'CLP': self.safe_currency_structure({'id': 'CLP', 'code': 'CLP', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'PEN': self.safe_currency_structure({'id': 'PEN', 'code': 'PEN', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'BOB': self.safe_currency_structure({'id': 'BOB', 'code': 'BOB', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+                'BRL': self.safe_currency_structure({'id': 'BRL', 'code': 'BRL', 'precision': self.parse_number('0.01'), 'type': 'fiat'}),
+            },
+            'rollingWindowSize': 5000.0,  # According to the docs (https://bybit-exchange.github.io/docs/v5/rate-limit), tested with 90000.0 with no errors
         })
 
-    def nonce(self):
-        return self.milliseconds() - self.options['timeDifference']
+    def enable_demo_trading(self, enable: bool):
+        """
+        enables or disables demo trading mode
 
-    def add_pagination_cursor_to_result(self, response):
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value_n(result, ['list', 'rows', 'data', 'dataList'], [])
+        https://bybit-exchange.github.io/docs/v5/demo
+
+        :param boolean [enable]: True if demo trading should be enabled, False otherwise
+        """
+        if self.isSandboxModeEnabled:
+            raise NotSupported(self.id + ' demo trading does not support in sandbox environment')
+        # enable demo trading in bybit, see: https://bybit-exchange.github.io/docs/v5/demo
+        if enable:
+            self.urls['apiBackupDemoTrading'] = self.urls['api']
+            self.urls['api'] = self.urls['demotrading']
+        elif 'apiBackupDemoTrading' in self.urls:
+            self.urls['api'] = self.urls['apiBackupDemoTrading']
+            newUrls = self.omit(self.urls, 'apiBackupDemoTrading')
+            self.urls = newUrls
+        self.options['enableDemoTrading'] = enable
+
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
+
+    def add_pagination_cursor_to_result(self, response: dict) -> list[object]:
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list_n(result, ['list', 'rows', 'data', 'dataList'], [])
         paginationCursor = self.safe_string_2(result, 'nextPageCursor', 'cursor')
         dataLength = len(data)
         if (paginationCursor is not None) and (dataLength > 0):
@@ -1069,14 +1500,33 @@ class bybit(Exchange, ImplicitAPI):
             data[0] = first
         return data
 
-    def is_unified_enabled(self, params={}):
-        # The API key of user id must own one of permissions will be allowed to call following API endpoints.
+    def is_unified_enabled(self, params: dict = {}) -> list:
+        """
+
+        https://bybit-exchange.github.io/docs/v5/user/apikey-info#http-request
+        https://bybit-exchange.github.io/docs/v5/account/account-info
+
+        returns [enableUnifiedMargin, enableUnifiedAccount] so the user can check if unified account is enabled
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: [enableUnifiedMargin, enableUnifiedAccount]
+        """
+        # The API key of user id must own one of permissions will be allowed to call following API endpoints:
         # SUB UID: "Account Transfer"
         # MASTER UID: "Account Transfer", "Subaccount Transfer", "Withdrawal"
-        enableUnifiedMargin = self.safe_value(self.options, 'enableUnifiedMargin')
-        enableUnifiedAccount = self.safe_value(self.options, 'enableUnifiedAccount')
+        enableUnifiedMargin = self.safe_bool(self.options, 'enableUnifiedMargin')
+        enableUnifiedAccount = self.safe_bool(self.options, 'enableUnifiedAccount')
         if enableUnifiedMargin is None or enableUnifiedAccount is None:
-            response = self.privateGetV5UserQueryApi(params)
+            if self.safe_bool(self.options, 'enableDemoTrading', False):
+                # info endpoint is not available in demo trading
+                # so we're assuming UTA is enabled
+                self.options['enableUnifiedMargin'] = False
+                self.options['enableUnifiedAccount'] = True
+                self.options['unifiedMarginStatus'] = 6
+                return [self.options['enableUnifiedMargin'], self.options['enableUnifiedAccount']]
+            rawPromises = [self.privateGetV5UserQueryApi(params), self.privateGetV5AccountInfo(params)]
+            promises = rawPromises
+            response = self.safe_dict(promises, 0)
+            accountInfo = self.safe_dict(promises, 1)
             #
             #     {
             #         "retCode": 0,
@@ -1111,129 +1561,113 @@ class bybit(Exchange, ImplicitAPI):
             #             "mktMakerLevel": "0",
             #             "affiliateID": 0,
             #             "rsaPublicKey": "",
-            #             "isMaster": False
+            #             "isMaster": false
             #         },
             #         "retExtInfo": {},
             #         "time": 1676891757649
             #     }
+            # account info
+            #     {
+            #         "retCode": 0,
+            #         "retMsg": "OK",
+            #         "result": {
+            #             "marginMode": "REGULAR_MARGIN",
+            #             "updatedTime": "1697078946000",
+            #             "unifiedMarginStatus": 4,
+            #             "dcpStatus": "OFF",
+            #             "timeWindow": 10,
+            #             "smpGroup": 0,
+            #             "isMasterTrader": false,
+            #             "spotHedgingStatus": "OFF"
+            #         }
+            #     }
             #
-            result = self.safe_value(response, 'result', {})
+            result = self.safe_dict(response, 'result', {})
+            accountResult = self.safe_dict(accountInfo, 'result', {})
             self.options['enableUnifiedMargin'] = self.safe_integer(result, 'unified') == 1
             self.options['enableUnifiedAccount'] = self.safe_integer(result, 'uta') == 1
+            self.options['unifiedMarginStatus'] = self.safe_integer(accountResult, 'unifiedMarginStatus', 6)  # default to uta 2.0 pro if not found
         return [self.options['enableUnifiedMargin'], self.options['enableUnifiedAccount']]
 
-    def upgrade_unified_trade_account(self, params={}):
+    def upgrade_unified_trade_account(self, params: dict = {}):
+        """
+        upgrades the account to unified trade account *warning* self is irreversible
+
+        https://bybit-exchange.github.io/docs/v5/account/upgrade-unified-account
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: nothing
+        """
         return self.privatePostV5AccountUpgradeToUta(params)
 
-    def convert_expire_date(self, date):
-        # parse YYMMDD to timestamp
-        year = date[0:2]
-        month = date[2:4]
-        day = date[4:6]
-        reconstructedDate = '20' + year + '-' + month + '-' + day + 'T00:00:00Z'
-        return reconstructedDate
-
-    def convert_expire_date_to_market_id_date(self, date):
-        # parse 231229 to 29DEC23
-        year = date[0:2]
-        monthRaw = date[2:4]
-        month = None
-        day = date[4:6]
-        if monthRaw == '01':
-            month = 'JAN'
-        elif monthRaw == '02':
-            month = 'FEB'
-        elif monthRaw == '03':
-            month = 'MAR'
-        elif monthRaw == '04':
-            month = 'APR'
-        elif monthRaw == '05':
-            month = 'MAY'
-        elif monthRaw == '06':
-            month = 'JUN'
-        elif monthRaw == '07':
-            month = 'JUL'
-        elif monthRaw == '08':
-            month = 'AUG'
-        elif monthRaw == '09':
-            month = 'SEP'
-        elif monthRaw == '10':
-            month = 'OCT'
-        elif monthRaw == '11':
-            month = 'NOV'
-        elif monthRaw == '12':
-            month = 'DEC'
-        reconstructedDate = day + month + year
-        return reconstructedDate
-
-    def convert_market_id_expire_date(self, date):
-        # parse 22JAN23 to 230122
-        monthMappping = {
-            'JAN': '01',
-            'FEB': '02',
-            'MAR': '03',
-            'APR': '04',
-            'MAY': '05',
-            'JUN': '06',
-            'JUL': '07',
-            'AUG': '08',
-            'SEP': '09',
-            'OCT': '10',
-            'NOV': '11',
-            'DEC': '12',
-        }
-        year = date[0:2]
-        monthName = date[2:5]
-        month = self.safe_string(monthMappping, monthName)
-        day = date[5:7]
-        reconstructedDate = day + month + year
-        return reconstructedDate
-
-    def create_expired_option_market(self, symbol: str):
+    def create_expired_option_market(self, symbol: str) -> MarketInterface:
         # support expired option contracts
-        quote = 'USD'
-        settle = 'USDC'
+        quote = None
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
-        base = None
         expiry = None
-        if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
+        hasSlash = symbol.find('/') > -1
+        baseName = self.safe_string(optionParts, 0, '')
+        if hasSlash:
+            baseName = self.safe_string(symbolBase, 0, '')
             expiry = self.safe_string(optionParts, 1)
+            symbolQuoteAndSettle = self.safe_string(symbolBase, 1)
+            if symbolQuoteAndSettle is None:
+                raise ExchangeError(self.id + ' createExpiredOptionMarket() missing symbolQuoteAndSettle')
+            splitQuote = symbolQuoteAndSettle.split(':')
+            quoteAndSettle = self.safe_string(splitQuote, 0)
+            quote = quoteAndSettle
         else:
-            base = self.safe_string(optionParts, 0)
             expiry = self.convert_market_id_expire_date(self.safe_string(optionParts, 1))
+            if symbol.endswith('-USDT'):
+                quote = 'USDT'
+            else:
+                quote = 'USDC'
         strike = self.safe_string(optionParts, 2)
         optionType = self.safe_string(optionParts, 3)
         datetime = self.convert_expire_date(expiry)
         timestamp = self.parse8601(datetime)
+        amountPrecision = None
+        pricePrecision = None
+        # hard coded amount and price precisions from fetchOptionMarkets
+        if baseName == 'BTC':
+            amountPrecision = self.parse_number('0.01')
+            pricePrecision = self.parse_number('5')
+        elif baseName == 'ETH':
+            amountPrecision = self.parse_number('0.1')
+            pricePrecision = self.parse_number('0.1')
+        elif baseName == 'SOL':
+            amountPrecision = self.parse_number('1')
+            pricePrecision = self.parse_number('0.01')
+        convertedExpireDate = self.convert_expire_date_to_market_id_date(expiry)
         return {
-            'id': base + '-' + self.convert_expire_date_to_market_id_date(expiry) + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
-            'base': base,
+            'id': baseName + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
+            'symbol': baseName + '/' + quote + ':' + quote + '-' + expiry + '-' + strike + '-' + optionType,
+            'base': baseName,
             'quote': quote,
-            'settle': settle,
-            'baseId': base,
+            'settle': quote,
+            'baseId': baseName,
             'quoteId': quote,
-            'settleId': settle,
+            'settleId': quote,
             'active': False,
             'type': 'option',
-            'linear': None,
-            'inverse': None,
+            'subType': 'inverse' if (baseName == quote) else 'linear',
+            'linear': (baseName != quote),
+            'inverse': (baseName == quote),
             'spot': False,
             'swap': False,
             'future': False,
             'option': True,
             'margin': False,
             'contract': True,
-            'contractSize': None,
+            'contractSize': self.parse_number('1'),
             'expiry': timestamp,
             'expiryDatetime': datetime,
             'optionType': 'call' if (optionType == 'C') else 'put',
             'strike': self.parse_number(strike),
             'precision': {
-                'amount': None,
-                'price': None,
+                'amount': amountPrecision,
+                'price': pricePrecision,
             },
             'limits': {
                 'amount': {
@@ -1252,26 +1686,111 @@ class bybit(Exchange, ImplicitAPI):
             'info': None,
         }
 
-    def safe_market(self, marketId=None, market=None, delimiter=None, marketType=None):
+    def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         isOption = (marketId is not None) and ((marketId.find('-C') > -1) or (marketId.find('-P') > -1))
-        if isOption and not (marketId in self.markets_by_id):
+        if isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
             # handle expired option contracts
             return self.create_expired_option_market(marketId)
         return super(bybit, self).safe_market(marketId, market, delimiter, marketType)
 
-    def get_bybit_type(self, method, market, params={}):
-        type = None
-        type, params = self.handle_market_type_and_params(method, market, params)
-        subType = None
-        subType, params = self.handle_sub_type_and_params(method, market, params)
+    def get_bybit_type(self, method: str, market: Market = None, params: dict = {}) -> list:
+        type, paramsMarketType = self.handle_market_type_and_params(method, market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params(method, market, paramsMarketType)
         if type == 'option' or type == 'spot':
-            return [type, params]
-        return [subType, params]
+            return [type, paramsSubType]
+        return [subType, paramsSubType]
 
-    def fetch_time(self, params={}):
+    def get_amount(self, symbol: Str, amount: float | None) -> Str:
+        # some markets like options might not have the precision available
+        # and we shouldn't crash in those cases
+        market = self.market(symbol)
+        emptyPrecisionAmount = (self.safe_number(market['precision'], 'amount') is None)
+        amountString = self.number_to_string(amount)
+        if not emptyPrecisionAmount and (amountString != '0'):
+            return self.amount_to_precision(symbol, amount)
+        return amountString
+
+    def get_price(self, symbol: Str, price: Str) -> Str:
+        if price is None:
+            return price
+        market = self.market(symbol)
+        emptyPrecisionPrice = (self.safe_number(market['precision'], 'price') is None)
+        if not emptyPrecisionPrice:
+            return self.price_to_precision(symbol, price)
+        return price
+
+    def get_cost(self, symbol: Str, cost: Str) -> Str:
+        market = self.market(symbol)
+        emptyPrecisionPrice = (self.safe_number(market['precision'], 'price') is None)
+        if not emptyPrecisionPrice:
+            return self.cost_to_precision(symbol, cost)
+        return cost
+
+    def fetch_status(self, params: dict = {}) -> Status:
+        """
+        the latest known information on the availability of the exchange API
+
+        https://bybit-exchange.github.io/docs/v5/system-status
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
+        """
+        response = self.publicGetV5SystemStatus(params)
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "list": [
+        #                 {
+        #                     "id": "f9d6842d-5331-11f0-8fd3-c241b123dd9e",
+        #                     "title": "t01",
+        #                     "state": "completed",
+        #                     "begin": "1751012688000",
+        #                     "end": "1751012760000",
+        #                     "href": "",
+        #                     "serviceTypes": [ 1, 2, 3, 4, 5 ],
+        #                     "product": [ 1, 2, 3, 4 ],
+        #                     "uidSuffix": [],
+        #                     "maintainType": 3,
+        #                     "env": 2
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1751858399649
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        list = self.safe_list(result, 'list', [])
+        status = 'ok'
+        eta = None
+        url = None
+        for i in range(0, len(list)):
+            event = self.safe_dict(list, i)
+            state = self.safe_string(event, 'state')
+            if state == 'ongoing':
+                status = 'maintenance'
+                eta = self.safe_integer(event, 'end')
+                url = self.safe_string(event, 'href')
+                break
+            elif state == 'scheduled':
+                eta = self.safe_integer(event, 'begin')
+                url = self.safe_string(event, 'href')
+        return {
+            'status': status,
+            'updated': None,
+            'eta': eta,
+            'url': url,
+            'info': response,
+        }
+
+    def fetch_time(self, params: dict = {}) -> Int:
         """
         fetches the current integer timestamp in milliseconds from the exchange server
-        :see: https://bybit-exchange.github.io/docs/v5/market/time
+
+        https://bybit-exchange.github.io/docs/v5/market/time
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
@@ -1290,15 +1809,19 @@ class bybit(Exchange, ImplicitAPI):
         #
         return self.safe_integer(response, 'time')
 
-    def fetch_currencies(self, params={}):
+    def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
         fetches all available currencies on an exchange
-        :see: https://bybit-exchange.github.io/docs/v5/asset/coin-info
+
+        https://bybit-exchange.github.io/docs/v5/asset/coin-info
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an associative dictionary of currencies
         """
         if not self.check_required_credentials(False):
-            return None
+            return {}
+        if self.safe_bool(self.options, 'enableDemoTrading', False):
+            return {}
         response = self.privateGetV5AssetCoinQueryInfo(params)
         #
         #     {
@@ -1330,102 +1853,91 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672194582264
         #     }
         #
-        data = self.safe_value(response, 'result', [])
-        rows = self.safe_value(data, 'rows', [])
-        result = {}
-        for i in range(0, len(rows)):
-            currency = rows[i]
-            currencyId = self.safe_string(currency, 'coin')
-            code = self.safe_currency_code(currencyId)
-            name = self.safe_string(currency, 'name')
-            chains = self.safe_value(currency, 'chains', [])
-            networks = {}
-            minPrecision = None
-            minWithdrawFeeString = None
-            minWithdrawString = None
-            minDepositString = None
-            deposit = False
-            withdraw = False
-            for j in range(0, len(chains)):
-                chain = chains[j]
-                networkId = self.safe_string(chain, 'chain')
-                networkCode = self.network_id_to_code(networkId)
-                precision = self.parse_number(self.parse_precision(self.safe_string(chain, 'minAccuracy')))
-                minPrecision = precision if (minPrecision is None) else min(minPrecision, precision)
-                depositAllowed = self.safe_integer(chain, 'chainDeposit') == 1
-                deposit = depositAllowed if (depositAllowed) else deposit
-                withdrawAllowed = self.safe_integer(chain, 'chainWithdraw') == 1
-                withdraw = withdrawAllowed if (withdrawAllowed) else withdraw
-                withdrawFeeString = self.safe_string(chain, 'withdrawFee')
-                if withdrawFeeString is not None:
-                    minWithdrawFeeString = withdrawFeeString if (minWithdrawFeeString is None) else Precise.string_min(withdrawFeeString, minWithdrawFeeString)
-                minNetworkWithdrawString = self.safe_string(chain, 'withdrawMin')
-                if minNetworkWithdrawString is not None:
-                    minWithdrawString = minNetworkWithdrawString if (minWithdrawString is None) else Precise.string_min(minNetworkWithdrawString, minWithdrawString)
-                minNetworkDepositString = self.safe_string(chain, 'depositMin')
-                if minNetworkDepositString is not None:
-                    minDepositString = minNetworkDepositString if (minDepositString is None) else Precise.string_min(minNetworkDepositString, minDepositString)
+        data = self.safe_dict(response, 'result', {})
+        rows = self.safe_list(data, 'rows', [])
+        return self.parse_currencies(rows)
+
+    def parse_currency(self, currency: dict) -> CurrencyInterface:
+        currencyId = self.safe_string(currency, 'coin')
+        code = self.safe_currency_code(currencyId)
+        name = self.safe_string(currency, 'name')
+        chains = self.safe_list(currency, 'chains', [])
+        networks = {}
+        for j in range(0, len(chains)):
+            chain = chains[j]
+            networkId = self.safe_string(chain, 'chain')
+            networkCode = self.network_id_to_code(networkId, code)
+            if networkCode is not None:
                 networks[networkCode] = {
                     'info': chain,
                     'id': networkId,
                     'network': networkCode,
-                    'active': depositAllowed and withdrawAllowed,
-                    'deposit': depositAllowed,
-                    'withdraw': withdrawAllowed,
-                    'fee': self.parse_number(withdrawFeeString),
-                    'precision': precision,
+                    'active': None,
+                    'deposit': self.safe_integer(chain, 'chainDeposit') == 1,
+                    'withdraw': self.safe_integer(chain, 'chainWithdraw') == 1,
+                    'fee': self.safe_number(chain, 'withdrawFee'),
+                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'minAccuracy'))),
                     'limits': {
                         'withdraw': {
-                            'min': self.parse_number(minNetworkWithdrawString),
+                            'min': self.safe_number(chain, 'withdrawMin'),
                             'max': None,
                         },
                         'deposit': {
-                            'min': self.parse_number(minNetworkDepositString),
+                            'min': self.safe_number(chain, 'depositMin'),
                             'max': None,
                         },
                     },
                 }
-            result[code] = {
-                'info': currency,
-                'code': code,
-                'id': currencyId,
-                'name': name,
-                'active': deposit and withdraw,
-                'deposit': deposit,
-                'withdraw': withdraw,
-                'fee': self.parse_number(minWithdrawFeeString),
-                'precision': minPrecision,
-                'limits': {
-                    'amount': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'withdraw': {
-                        'min': self.parse_number(minWithdrawString),
-                        'max': None,
-                    },
-                    'deposit': {
-                        'min': self.parse_number(minDepositString),
-                        'max': None,
-                    },
+        return self.safe_currency_structure({
+            'info': currency,
+            'code': code,
+            'id': currencyId,
+            'name': name,
+            'active': None,
+            'deposit': None,
+            'withdraw': None,
+            'fee': None,
+            'precision': None,
+            'limits': {
+                'amount': {
+                    'min': None,
+                    'max': None,
                 },
-                'networks': networks,
-            }
-        return result
+                'withdraw': {
+                    'min': None,
+                    'max': None,
+                },
+                'deposit': {
+                    'min': None,
+                    'max': None,
+                },
+            },
+            'networks': networks,
+            'type': 'crypto',  # atm exchange api provides only cryptos
+        })
 
-    def fetch_markets(self, params={}):
+    def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for bybit
-        :see: https://bybit-exchange.github.io/docs/v5/market/instrument
+
+        https://bybit-exchange.github.io/docs/v5/market/instrument
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        if self.options['adjustForTimeDifference']:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
         promisesUnresolved = []
-        fetchMarkets = self.safe_value(self.options, 'fetchMarkets', ['spot', 'linear', 'inverse'])
-        for i in range(0, len(fetchMarkets)):
-            marketType = fetchMarkets[i]
+        types = None
+        defaultTypes = ['spot', 'linear', 'inverse', 'option']
+        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        if fetchMarketsOptions is not None:
+            types = self.safe_list(fetchMarketsOptions, 'types', defaultTypes)
+        else:
+            # for backward-compatibility
+            types = self.safe_list(self.options, 'fetchMarkets', defaultTypes)
+        for i in range(0, len(types)):
+            marketType = types[i]
             if marketType == 'spot':
                 promisesUnresolved.append(self.fetch_spot_markets(params))
             elif marketType == 'linear':
@@ -1433,29 +1945,40 @@ class bybit(Exchange, ImplicitAPI):
             elif marketType == 'inverse':
                 promisesUnresolved.append(self.fetch_future_markets({'category': 'inverse'}))
             elif marketType == 'option':
-                promisesUnresolved.append(self.fetch_option_markets({'baseCoin': 'BTC'}))
-                promisesUnresolved.append(self.fetch_option_markets({'baseCoin': 'ETH'}))
-                promisesUnresolved.append(self.fetch_option_markets({'baseCoin': 'SOL'}))
+                optionsCurrencies = self.safe_list(fetchMarketsOptions, 'options', ['BTC', 'ETH', 'SOL'])
+                for j in range(0, len(optionsCurrencies)):
+                    currency = optionsCurrencies[j]
+                    promisesUnresolved.append(self.fetch_option_markets({'baseCoin': currency}))
             else:
                 raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + marketType + '" is not a supported market type')
         promises = promisesUnresolved
-        spotMarkets = self.safe_value(promises, 0, [])
-        linearMarkets = self.safe_value(promises, 1, [])
-        inverseMarkets = self.safe_value(promises, 2, [])
-        btcOptionMarkets = self.safe_value(promises, 3, [])
-        ethOptionMarkets = self.safe_value(promises, 4, [])
-        solOptionMarkets = self.safe_value(promises, 5, [])
-        futureMarkets = self.array_concat(linearMarkets, inverseMarkets)
-        optionMarkets = self.array_concat(btcOptionMarkets, ethOptionMarkets)
-        optionMarkets = self.array_concat(optionMarkets, solOptionMarkets)
-        derivativeMarkets = self.array_concat(futureMarkets, optionMarkets)
-        return self.array_concat(spotMarkets, derivativeMarkets)
+        result = []
+        for i in range(0, len(promises)):
+            parsedMarket = promises[i]
+            result = self.array_concat(result, parsedMarket)
+        # const spotMarkets = this.safeList (promises, 0, []);
+        # const linearMarkets = this.safeList (promises, 1, []);
+        # const inverseMarkets = this.safeList (promises, 2, []);
+        # const btcOptionMarkets = this.safeList (promises, 3, []);
+        # const ethOptionMarkets = this.safeList (promises, 4, []);
+        # const solOptionMarkets = this.safeList (promises, 5, []);
+        # const futureMarkets = this.arrayConcat (linearMarkets, inverseMarkets);
+        # let optionMarkets = this.arrayConcat (btcOptionMarkets, ethOptionMarkets);
+        # optionMarkets = this.arrayConcat (optionMarkets, solOptionMarkets);
+        # const derivativeMarkets = this.arrayConcat (futureMarkets, optionMarkets);
+        # return this.arrayConcat (spotMarkets, derivativeMarkets);
+        return result
 
-    def fetch_spot_markets(self, params):
+    def fetch_spot_markets(self, params: object) -> list[Market]:
         request = {
             'category': 'spot',
         }
-        response = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
+        usePrivateInstrumentsInfo = self.handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', False)
+        response: dict
+        if usePrivateInstrumentsInfo is True:
+            response = self.privateGetV5MarketInstrumentsInfo(self.extend(request, params))
+        else:
+            response = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
         #
         #     {
         #         "retCode": 0,
@@ -1469,6 +1992,7 @@ class bybit(Exchange, ImplicitAPI):
         #                     "quoteCoin": "USDT",
         #                     "innovation": "0",
         #                     "status": "Trading",
+        #                     "marginTrading": "both",
         #                     "lotSizeFilter": {
         #                         "basePrecision": "0.000001",
         #                         "quotePrecision": "0.00000001",
@@ -1487,8 +2011,8 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672712468011
         #     }
         #
-        responseResult = self.safe_value(response, 'result', {})
-        markets = self.safe_value(responseResult, 'list', [])
+        responseResult = self.safe_dict(response, 'result', {})
+        markets = self.safe_list(responseResult, 'list', [])
         result = []
         takerFee = self.parse_number('0.001')
         makerFee = self.parse_number('0.001')
@@ -1499,13 +2023,17 @@ class bybit(Exchange, ImplicitAPI):
             quoteId = self.safe_string(market, 'quoteCoin')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             symbol = base + '/' + quote
             status = self.safe_string(market, 'status')
             active = (status == 'Trading')
-            lotSizeFilter = self.safe_value(market, 'lotSizeFilter')
-            priceFilter = self.safe_value(market, 'priceFilter')
+            lotSizeFilter = self.safe_dict(market, 'lotSizeFilter')
+            priceFilter = self.safe_dict(market, 'priceFilter')
             quotePrecision = self.safe_number(lotSizeFilter, 'quotePrecision')
-            result.append({
+            marginTrading = self.safe_string(market, 'marginTrading', 'none')
+            allowsMargin = marginTrading != 'none'
+            result.append(self.safe_market_structure({
                 'id': id,
                 'symbol': symbol,
                 'base': base,
@@ -1516,7 +2044,7 @@ class bybit(Exchange, ImplicitAPI):
                 'settleId': None,
                 'type': 'spot',
                 'spot': True,
-                'margin': None,
+                'margin': allowsMargin,
                 'swap': False,
                 'future': False,
                 'option': False,
@@ -1555,22 +2083,38 @@ class bybit(Exchange, ImplicitAPI):
                 },
                 'created': None,
                 'info': market,
-            })
+            }))
         return result
 
-    def fetch_future_markets(self, params):
-        params = self.extend(params)
-        params['limit'] = 1000  # minimize number of requests
-        response = self.publicGetV5MarketInstrumentsInfo(params)
-        data = self.safe_value(response, 'result', {})
-        markets = self.safe_value(data, 'list', [])
+    def fetch_future_markets(self, params: dict = {}) -> list[Market]:
+        paramsExtended = self.extend(params, {})
+        paramsExtended['limit'] = 1000  # minimize number of requests
+        preLaunchMarkets = []
+        usePrivateInstrumentsInfo = self.handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', False)
+        response = None
+        if usePrivateInstrumentsInfo is True:
+            response = self.privateGetV5MarketInstrumentsInfo(paramsExtended)
+        else:
+            linearPromises = [
+                self.publicGetV5MarketInstrumentsInfo(paramsExtended),
+                self.publicGetV5MarketInstrumentsInfo(self.extend(paramsExtended, {'status': 'PreLaunch'})),
+            ]
+            promises = linearPromises
+            response = self.safe_dict(promises, 0, {})
+            preLaunchMarkets = self.safe_dict(promises, 1, {})
+        data = self.safe_dict(response, 'result', {})
+        markets = self.safe_list(data, 'list', [])
         paginationCursor = self.safe_string(data, 'nextPageCursor')
         if paginationCursor is not None:
             while(paginationCursor is not None):
-                params['cursor'] = paginationCursor
-                responseInner = self.publicGetV5MarketInstrumentsInfo(params)
-                dataNew = self.safe_value(responseInner, 'result', {})
-                rawMarkets = self.safe_value(dataNew, 'list', [])
+                paramsExtended['cursor'] = paginationCursor
+                responseInner: dict
+                if usePrivateInstrumentsInfo is True:
+                    responseInner = self.privateGetV5MarketInstrumentsInfo(paramsExtended)
+                else:
+                    responseInner = self.publicGetV5MarketInstrumentsInfo(paramsExtended)
+                dataNew = self.safe_dict(responseInner, 'result', {})
+                rawMarkets = self.safe_list(dataNew, 'list', [])
                 rawMarketsLength = len(rawMarkets)
                 if rawMarketsLength == 0:
                     break
@@ -1609,7 +2153,7 @@ class bybit(Exchange, ImplicitAPI):
         #                         "qtyStep": "0.001",
         #                         "postOnlyMaxOrderQty": "1000.000"
         #                     },
-        #                     "unifiedMarginTrade": True,
+        #                     "unifiedMarginTrade": true,
         #                     "fundingInterval": 480,
         #                     "settleCoin": "USDT"
         #                 }
@@ -1620,6 +2164,9 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672712495660
         #     }
         #
+        preLaunchData = self.safe_dict(preLaunchMarkets, 'result', {})
+        preLaunchMarketsList = self.safe_list(preLaunchData, 'list', [])
+        markets = self.array_concat(markets, preLaunchMarketsList)
         result = []
         category = self.safe_string(data, 'category')
         for i in range(0, len(markets)):
@@ -1636,19 +2183,23 @@ class bybit(Exchange, ImplicitAPI):
             id = self.safe_string(market, 'symbol')
             baseId = self.safe_string(market, 'baseCoin')
             quoteId = self.safe_string(market, 'quoteCoin')
-            defaultSettledId = quoteId if linear else baseId
+            defaultSettledId = baseId
+            if linear:
+                defaultSettledId = quoteId
             settleId = self.safe_string(market, 'settleCoin', defaultSettledId)
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             settle = None
             if linearPerpetual and (settleId == 'USD'):
                 settle = 'USDC'
             else:
                 settle = self.safe_currency_code(settleId)
             symbol = base + '/' + quote
-            lotSizeFilter = self.safe_value(market, 'lotSizeFilter', {})
-            priceFilter = self.safe_value(market, 'priceFilter', {})
-            leverage = self.safe_value(market, 'leverageFilter', {})
+            lotSizeFilter = self.safe_dict(market, 'lotSizeFilter', {})
+            priceFilter = self.safe_dict(market, 'priceFilter', {})
+            leverage = self.safe_dict(market, 'leverageFilter', {})
             status = self.safe_string(market, 'status')
             swap = linearPerpetual or inversePerpetual
             future = inverseFutures or linearFutures
@@ -1660,15 +2211,15 @@ class bybit(Exchange, ImplicitAPI):
             expiry = None
             # some swaps have deliveryTime meaning delisting time
             if not swap:
-                expiry = self.omit_zero(self.safe_string(market, 'deliveryTime'))
-                if expiry is not None:
-                    expiry = int(expiry)
+                deliveryTime = self.omit_zero(self.safe_string(market, 'deliveryTime'))
+                if deliveryTime is not None:
+                    expiry = self.parse_to_int(deliveryTime)
             expiryDatetime = self.iso8601(expiry)
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + settle
             if expiry is not None:
                 symbol = symbol + '-' + self.yymmdd(expiry)
             contractSize = self.safe_number_2(lotSizeFilter, 'minTradingQty', 'minOrderQty') if inverse else self.parse_number('1')
-            result.append({
+            parsedMarket = self.safe_market_structure({
                 'id': id,
                 'symbol': symbol,
                 'base': base,
@@ -1712,31 +2263,42 @@ class bybit(Exchange, ImplicitAPI):
                         'max': self.safe_number(priceFilter, 'maxPrice'),
                     },
                     'cost': {
-                        'min': None,
+                        'min': self.safe_number(lotSizeFilter, 'minNotionalValue') if linear else None,  # https://bybit-exchange.github.io/docs/v5/market/instrument
                         'max': None,
                     },
                 },
                 'created': self.safe_integer(market, 'launchTime'),
                 'info': market,
             })
+            result.append(parsedMarket)
         return result
 
-    def fetch_option_markets(self, params):
+    def fetch_option_markets(self, params: object) -> list[Market]:
         request = {
             'category': 'option',
         }
-        response = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
-        data = self.safe_value(response, 'result', {})
-        markets = self.safe_value(data, 'list', [])
-        if self.options['loadAllOptions']:
+        usePrivateInstrumentsInfo = self.handle_option('fetchMarkets', 'usePrivateInstrumentsInfo', False)
+        response: dict
+        if usePrivateInstrumentsInfo is True:
+            response = self.privateGetV5MarketInstrumentsInfo(self.extend(request, params))
+        else:
+            response = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
+        data = self.safe_dict(response, 'result', {})
+        markets = self.safe_list(data, 'list', [])
+        loadAllOptions = self.handle_option('fetchMarkets', 'loadAllOptions')
+        if loadAllOptions is True:
             request['limit'] = 1000
             paginationCursor = self.safe_string(data, 'nextPageCursor')
             if paginationCursor is not None:
                 while(paginationCursor is not None):
                     request['cursor'] = paginationCursor
-                    responseInner = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
-                    dataNew = self.safe_value(responseInner, 'result', {})
-                    rawMarkets = self.safe_value(dataNew, 'list', [])
+                    responseInner: dict
+                    if usePrivateInstrumentsInfo is True:
+                        responseInner = self.privateGetV5MarketInstrumentsInfo(self.extend(request, params))
+                    else:
+                        responseInner = self.publicGetV5MarketInstrumentsInfo(self.extend(request, params))
+                    dataNew = self.safe_dict(responseInner, 'result', {})
+                    rawMarkets = self.safe_list(dataNew, 'list', [])
                     rawMarketsLength = len(rawMarkets)
                     if rawMarketsLength == 0:
                         break
@@ -1786,17 +2348,23 @@ class bybit(Exchange, ImplicitAPI):
             settleId = self.safe_string(market, 'settleCoin')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             settle = self.safe_currency_code(settleId)
-            lotSizeFilter = self.safe_value(market, 'lotSizeFilter', {})
-            priceFilter = self.safe_value(market, 'priceFilter', {})
+            lotSizeFilter = self.safe_dict(market, 'lotSizeFilter', {})
+            priceFilter = self.safe_dict(market, 'priceFilter', {})
             status = self.safe_string(market, 'status')
             expiry = self.safe_integer(market, 'deliveryTime')
+            if id is None:
+                raise ExchangeError(self.id + ' method() missing id')
             splitId = id.split('-')
-            strike = self.safe_string(splitId, 2)
-            optionLetter = self.safe_string(splitId, 3)
+            strike = self.safe_string(splitId, 2, '')
+            optionLetter = self.safe_string(splitId, 3, '')
             isActive = (status == 'Trading')
-            if isActive or (self.options['loadAllOptions']) or (self.options['loadExpiredOptions']):
-                result.append({
+            isInverse = base == settle
+            loadExpiredOptions = self.handle_option('fetchMarkets', 'loadExpiredOptions')
+            if isActive or (loadAllOptions is True) or (loadExpiredOptions is True):
+                result.append(self.safe_market_structure({
                     'id': id,
                     'symbol': base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry) + '-' + strike + '-' + optionLetter,
                     'base': base,
@@ -1806,6 +2374,7 @@ class bybit(Exchange, ImplicitAPI):
                     'quoteId': quoteId,
                     'settleId': settleId,
                     'type': 'option',
+                    'subType': None,
                     'spot': False,
                     'margin': False,
                     'swap': False,
@@ -1813,11 +2382,11 @@ class bybit(Exchange, ImplicitAPI):
                     'option': True,
                     'active': isActive,
                     'contract': True,
-                    'linear': None,
-                    'inverse': None,
+                    'linear': not isInverse,
+                    'inverse': isInverse,
                     'taker': self.safe_number(market, 'takerFee', self.parse_number('0.0006')),
                     'maker': self.safe_number(market, 'makerFee', self.parse_number('0.0001')),
-                    'contractSize': self.safe_number(lotSizeFilter, 'minOrderQty'),
+                    'contractSize': self.parse_number('1'),
                     'expiry': expiry,
                     'expiryDatetime': self.iso8601(expiry),
                     'strike': self.parse_number(strike),
@@ -1846,10 +2415,10 @@ class bybit(Exchange, ImplicitAPI):
                     },
                     'created': self.safe_integer(market, 'launchTime'),
                     'info': market,
-                })
+                }))
         return result
 
-    def parse_ticker(self, ticker, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         # spot
         #
@@ -1930,9 +2499,11 @@ class bybit(Exchange, ImplicitAPI):
         isSpot = self.safe_string(ticker, 'openInterestValue') is None
         timestamp = self.safe_integer(ticker, 'time')
         marketId = self.safe_string(ticker, 'symbol')
-        type = 'spot' if isSpot else 'contract'
-        market = self.safe_market(marketId, market, None, type)
-        symbol = self.safe_symbol(marketId, market, None, type)
+        type = 'contract'
+        if isSpot:
+            type = 'spot'
+        marketResolved = self.safe_market(marketId, market, None, type)
+        symbol = self.safe_symbol(marketId, marketResolved, None, type)
         last = self.safe_string(ticker, 'lastPrice')
         open = self.safe_string(ticker, 'prevPrice24h')
         percentage = self.safe_string(ticker, 'price24hPcnt')
@@ -1963,36 +2534,34 @@ class bybit(Exchange, ImplicitAPI):
             'average': None,
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
+            'markPrice': self.safe_string(ticker, 'markPrice'),
+            'indexPrice': self.safe_string(ticker, 'indexPrice'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
-    def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :see: https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ticker structure <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchTicker() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
             # 'baseCoin': '', Base coin. For option only
             # 'expDate': '', Expiry date. e.g., 25DEC22. For option only
         }
-        if market['spot']:
-            request['category'] = 'spot'
-        else:
-            if market['option']:
-                request['category'] = 'option'
-            elif market['linear']:
-                request['category'] = 'linear'
-            elif market['inverse']:
-                request['category'] = 'inverse'
-        response = self.publicGetV5MarketTickers(self.extend(request, params))
+        category, paramsValue = self.get_bybit_type('fetchTicker', market, params)
+        request['category'] = category
+        response = self.publicGetV5MarketTickers(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -2031,58 +2600,71 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672376496682
         #     }
         #
-        result = self.safe_value(response, 'result', [])
-        tickers = self.safe_value(result, 'list', [])
-        rawTicker = self.safe_value(tickers, 0)
+        result = self.safe_dict(response, 'result', {})
+        tickers = self.safe_list(result, 'list', [])
+        rawTicker = self.safe_dict(tickers, 0, {})
         return self.parse_ticker(rawTicker, market)
 
-    def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-        :see: https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
         :param str[] symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an array of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :param str [params.subType]: *contract only* 'linear', 'inverse'
+        :param str [params.baseCoin]: *option only* base coin, default is 'BTC'
+        :returns dict: an array of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        code = self.safe_string_n(params, ['code', 'currency', 'baseCoin'])
         market = None
         parsedSymbols = None
+        hasOptionSymbol = False
         if symbols is not None:
             parsedSymbols = []
-            marketTypeInfo = self.handle_market_type_and_params('fetchTickers', None, params)
-            defaultType = marketTypeInfo[0]  # don't omit here
-            # we can't use marketSymbols here due to the conflicing ids between markets
+            defaultType = self.handle_market_type_and_params('fetchTickers', None, params)[0]  # don't omit here
+            # we can't use marketSymbols here due to the conflicting ids between markets
             currentType = None
             for i in range(0, len(symbols)):
                 symbol = symbols[i]
                 # using safeMarket here because if the user provides for instance BTCUSDT and "type": "spot" in params we should
-                # infer the market type from the type provided and not from the conflicting id(BTCUSDT might be swap or spot)
-                isExchangeSpecificSymbol = (symbol.find('/') == -1)
+                # infer the market type from the type provided and not from the conflicting id (BTCUSDT might be swap or spot)
+                isExchangeSpecificSymbol = (symbol.find('/') < 0)
                 if isExchangeSpecificSymbol:
                     market = self.safe_market(symbol, None, None, defaultType)
                 else:
                     market = self.market(symbol)
                 if currentType is None:
-                    currentType = market['type']
-                elif market['type'] != currentType:
+                    currentType = self.safe_string(market, 'type')
+                elif self.safe_string(market, 'type') != currentType:
                     raise BadRequest(self.id + ' fetchTickers can only accept a list of symbols of the same type')
+                if self.safe_bool(market, 'option', False):
+                    marketBase = self.safe_string(market, 'base')
+                    if code is not None and code != marketBase:
+                        raise BadRequest(self.id + ' fetchTickers the base currency must be the same for all symbols, self endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers')
+                    if code is None:
+                        code = self.safe_string(market, 'base')
+                    hasOptionSymbol = True
                 parsedSymbols.append(market['symbol'])
         request = {
             # 'symbol': market['id'],
-            # 'baseCoin': '',  # Base coin. For option only
-            # 'expDate': '',  # Expiry date. e.g., 25DEC22. For option only
+            # 'baseCoin': '', // Base coin. For option only
+            # 'expDate': '', // Expiry date. e.g., 25DEC22. For option only
         }
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTickers', market, params)
-        if type == 'spot':
-            request['category'] = 'spot'
-        elif type == 'swap' or type == 'future':
-            subType = None
-            subType, params = self.handle_sub_type_and_params('fetchTickers', market, params, 'linear')
-            request['category'] = subType
-        elif type == 'option':
+        paramsOmitted = params
+        if hasOptionSymbol:
+            paramsOmitted = self.omit(params, ['code', 'currency'])
+        category, paramsCategory = self.get_bybit_type('fetchTickers', market, paramsOmitted)
+        request['category'] = category
+        if category == 'option':
             request['category'] = 'option'
-        response = self.publicGetV5MarketTickers(self.extend(request, params))
+            if code is None:
+                code = 'BTC'
+            request['baseCoin'] = code
+        response = self.publicGetV5MarketTickers(self.extend(request, paramsCategory))
         #
         #     {
         #         "retCode": 0,
@@ -2121,11 +2703,34 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672376496682
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        tickerList = self.safe_value(result, 'list', [])
+        result = self.safe_dict(response, 'result', {})
+        tickerList = self.safe_list(result, 'list', [])
+        if category == 'spot':
+            # bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
+            # resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
+            spotTickers = []
+            for i in range(0, len(tickerList)):
+                tickerMarket = self.safe_market(self.safe_string(tickerList[i], 'symbol'), None, None, 'spot')
+                if not self.safe_bool(tickerMarket, 'contract', False):
+                    spotTickers.append(tickerList[i])
+            tickerList = spotTickers
         return self.parse_tickers(tickerList, parsedSymbols)
 
-    def parse_ohlcv(self, ohlcv, market: Market = None) -> list:
+    def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+        """
+        fetches the bid and ask price and volume for multiple markets
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        :param str[]|None symbols: unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.subType]: *contract only* 'linear', 'inverse'
+        :param str [params.baseCoin]: *option only* base coin, default is 'BTC'
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        return self.fetch_tickers(symbols, params)
+
+    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
         #     [
         #         "1621162800",
@@ -2137,7 +2742,8 @@ class bybit(Exchange, ImplicitAPI):
         #         "2.4343353100000003"
         #     ]
         #
-        volumeIndex = 6 if (market['inverse']) else 5
+        isInverse = self.safe_bool(market, 'inverse', False)
+        volumeIndex = 6 if isInverse else 5
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -2147,13 +2753,15 @@ class bybit(Exchange, ImplicitAPI):
             self.safe_number(ohlcv, volumeIndex),
         ]
 
-    def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params={}) -> List[list]:
+    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-        :see: https://bybit-exchange.github.io/docs/v5/market/kline
-        :see: https://bybit-exchange.github.io/docs/v5/market/mark-kline
-        :see: https://bybit-exchange.github.io/docs/v5/market/index-kline
-        :see: https://bybit-exchange.github.io/docs/v5/market/preimum-index-kline
+
+        https://bybit-exchange.github.io/docs/v5/market/kline
+        https://bybit-exchange.github.io/docs/v5/market/mark-kline
+        https://bybit-exchange.github.io/docs/v5/market/index-kline
+        https://bybit-exchange.github.io/docs/v5/market/preimum-index-kline
+
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
@@ -2161,48 +2769,57 @@ class bybit(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch orders for
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a symbol argument')
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 1000)
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000)
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
-        if limit is None:
-            limit = 200  # default is 200 when requested with `since`
+        # default is 200 when requested with `since`
+        limitResolved = limit
+        if limitResolved is None:
+            limitResolved = 200
         if since is not None:
-            request['start'] = since
-        if limit is not None:
-            request['limit'] = limit  # max 1000, default 1000
-        request, params = self.handle_until_option('end', request, params)
+            # bybit returns the candle that contains `start`, whose timestamp is
+            # before a mid-interval `since` and gets dropped by the client-side
+            # since-filter, emptying a limit=1 request entirely, see issue
+            # https://github.com/ccxt/ccxt/issues/26736 - align the requested
+            # start up to the interval boundary so that the exchange returns
+            # candles from the first bucket at or after `since`
+            duration = self.parse_timeframe(timeframe) * 1000
+            request['start'] = self.parse_to_int(int(math.ceil(since / duration))) * duration
+        request['limit'] = limitResolved  # max 1000, default 1000
+        paramsUntil = None
+        request, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
         request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
-        response = None
-        if market['spot']:
+        response: dict
+        if self.safe_bool(market, 'spot', False):
             request['category'] = 'spot'
-            response = self.publicGetV5MarketKline(self.extend(request, params))
+            response = self.publicGetV5MarketKline(self.extend(request, paramsUntil))
         else:
-            price = self.safe_string(params, 'price')
-            params = self.omit(params, 'price')
-            if market['linear']:
+            price = self.safe_string(paramsUntil, 'price')
+            paramsOmitted = self.omit(paramsUntil, 'price')
+            if self.safe_bool(market, 'linear', False):
                 request['category'] = 'linear'
-            elif market['inverse']:
+            elif self.safe_bool(market, 'inverse', False):
                 request['category'] = 'inverse'
             else:
                 raise NotSupported(self.id + ' fetchOHLCV() is not supported for option markets')
             if price == 'mark':
-                response = self.publicGetV5MarketMarkPriceKline(self.extend(request, params))
+                response = self.publicGetV5MarketMarkPriceKline(self.extend(request, paramsOmitted))
             elif price == 'index':
-                response = self.publicGetV5MarketIndexPriceKline(self.extend(request, params))
+                response = self.publicGetV5MarketIndexPriceKline(self.extend(request, paramsOmitted))
             elif price == 'premiumIndex':
-                response = self.publicGetV5MarketPremiumIndexPriceKline(self.extend(request, params))
+                response = self.publicGetV5MarketPremiumIndexPriceKline(self.extend(request, paramsOmitted))
             else:
-                response = self.publicGetV5MarketKline(self.extend(request, params))
+                response = self.publicGetV5MarketKline(self.extend(request, paramsOmitted))
         #
         #     {
         #         "retCode": 0,
@@ -2244,11 +2861,12 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672025956592
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        ohlcvs = self.safe_value(result, 'list', [])
-        return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
+        result = self.safe_dict(response, 'result', {})
+        ohlcvs = self.safe_list(result, 'list', [])
+        return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def parse_funding_rate(self, ticker, market: Market = None):
+    def parse_funding_rate(self, ticker: dict, market: Market = None) -> FundingRate:
+        #
         #     {
         #         "symbol": "BTCUSDT",
         #         "bidPrice": "19255",
@@ -2274,15 +2892,21 @@ class bybit(Exchange, ImplicitAPI):
         #     }
         #
         timestamp = self.safe_integer(ticker, 'timestamp')  # added artificially to avoid changing the signature
-        ticker = self.omit(ticker, 'timestamp')
-        marketId = self.safe_string(ticker, 'symbol')
+        tickerOmitted = self.omit(ticker, 'timestamp')
+        marketId = self.safe_string(tickerOmitted, 'symbol')
         symbol = self.safe_symbol(marketId, market, None, 'swap')
-        fundingRate = self.safe_number(ticker, 'fundingRate')
-        fundingTimestamp = self.safe_integer(ticker, 'nextFundingTime')
-        markPrice = self.safe_number(ticker, 'markPrice')
-        indexPrice = self.safe_number(ticker, 'indexPrice')
+        fundingRate = self.safe_number(tickerOmitted, 'fundingRate')
+        fundingTimestamp = self.safe_integer(tickerOmitted, 'nextFundingTime')
+        markPrice = self.safe_number(tickerOmitted, 'markPrice')
+        indexPrice = self.safe_number(tickerOmitted, 'indexPrice')
+        info = self.safe_dict(self.safe_market(marketId, market, None, 'swap'), 'info')
+        fundingInterval = self.safe_integer(info, 'fundingInterval')
+        intervalString = None
+        if fundingInterval is not None:
+            interval = self.parse_to_int(fundingInterval / 60)
+            intervalString = str(interval) + 'h'
         return {
-            'info': ticker,
+            'info': tickerOmitted,
             'symbol': symbol,
             'markPrice': markPrice,
             'indexPrice': indexPrice,
@@ -2299,34 +2923,36 @@ class bybit(Exchange, ImplicitAPI):
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
+            'interval': intervalString,
         }
 
-    def fetch_funding_rates(self, symbols: Strings = None, params={}):
+    def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
         fetches funding rates for multiple markets
-        :see: https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
         :param str[] symbols: unified symbols of the markets to fetch the funding rates for, all market funding rates are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an array of `funding rate structures <https://docs.ccxt.com/#/?id=funding-rate-structure>`
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = None
         request = {}
-        if symbols is not None:
-            symbols = self.market_symbols(symbols)
-            market = self.market(symbols[0])
-            symbolsLength = len(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if symbolsNormalized is not None:
+            symbolMarket = self.market(symbolsNormalized[0])
+            market = symbolMarket
+            symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                request['symbol'] = market['id']
-        type = None
-        type, params = self.handle_market_type_and_params('fetchFundingRates', market, params)
-        if type != 'swap':
-            raise NotSupported(self.id + ' fetchFundingRates() does not support ' + type + ' markets')
-        else:
-            subType = None
-            subType, params = self.handle_sub_type_and_params('fetchFundingRates', market, params, 'linear')
-            request['category'] = subType
-        response = self.publicGetV5MarketTickers(self.extend(request, params))
+                request['symbol'] = symbolMarket['id']
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchFundingRates', market, params)
+        if marketType != 'swap':
+            raise NotSupported(self.id + ' fetchFundingRates() does not support ' + marketType + ' markets')
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingRates', market, paramsMarketType, 'linear')
+        request['category'] = subType
+        response = self.publicGetV5MarketTickers(self.extend(request, paramsSubType))
         #
         #     {
         #         "retCode": 0,
@@ -2363,67 +2989,68 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1663670053454
         #     }
         #
-        tickerList = self.safe_value(response, 'result', [])
+        data = self.safe_dict(response, 'result', {})
+        tickerList = self.safe_list(data, 'list', [])
         timestamp = self.safe_integer(response, 'time')
-        tickerList = self.safe_value(tickerList, 'list')
-        fundingRates = {}
         for i in range(0, len(tickerList)):
-            rawTicker = tickerList[i]
-            rawTicker['timestamp'] = timestamp  # will be removed inside the parser
-            ticker = self.parse_funding_rate(tickerList[i], None)
-            symbol = ticker['symbol']
-            fundingRates[symbol] = ticker
-        return self.filter_by_array(fundingRates, 'symbol', symbols)
+            tickerList[i]['timestamp'] = timestamp  # will be removed inside the parser
+        return self.parse_funding_rates(tickerList, symbolsNormalized)
 
-    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
         fetches historical funding rate prices
-        :see: https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+
+        https://bybit-exchange.github.io/docs/v5/market/history-fund-rate
+
         :param str symbol: unified symbol of the market to fetch the funding rate history for
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
-        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/#/?id=funding-rate-history-structure>` to fetch
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest funding rate
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/#/?id=funding-rate-history-structure>`
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
-        self.load_markets()
-        if limit is None:
-            limit = 200
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', params, 200)
+            return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 200)
+        limitResolved = 200 if (limit is None) else limit
         request = {
-            # 'category': '',  # Product type. linear,inverse
-            # 'symbol': '',  # Symbol name
-            # 'startTime': 0,  # The start timestamp(ms)
-            # 'endTime': 0,  # The end timestamp(ms)
-            'limit': limit,  # Limit for data size per page. [1, 200]. Default: 200
+            # 'category': '', // Product type. linear,inverse
+            # 'symbol': '', // Symbol name
+            # 'startTime': 0, // The start timestamp (ms)
+            # 'endTime': 0, // The end timestamp (ms)
+            'limit': limitResolved,  # Limit for data size per page. [1, 200]. Default: 200
         }
         market = self.market(symbol)
-        symbol = market['symbol']
+        fundingTimeFrameMins = self.safe_integer(market['info'], 'fundingInterval')
+        symbolValue = market['symbol']
         request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchFundingRateHistory', market, params)
+        type, paramsValue = self.get_bybit_type('fetchFundingRateHistory', market, paramsPaginate)
         if type == 'spot' or type == 'option':
             raise NotSupported(self.id + ' fetchFundingRateHistory() only support linear and inverse market')
         request['category'] = type
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer_2(params, 'until', 'till')  # unified in milliseconds
-        endTime = self.safe_integer(params, 'endTime', until)  # exchange-specific in milliseconds
-        params = self.omit(params, ['endTime', 'till', 'until'])
+        until = self.safe_integer(paramsValue, 'until')  # unified in milliseconds
+        endTime = self.safe_integer(paramsValue, 'endTime', until)  # exchange-specific in milliseconds
+        paramsOmitted = self.omit(paramsValue, ['endTime', 'until'])
         if endTime is not None:
             request['endTime'] = endTime
         else:
             if since is not None:
                 # end time is required when since is not empty
                 fundingInterval = 60 * 60 * 8 * 1000
-                request['endTime'] = since + limit * fundingInterval
-        response = self.publicGetV5MarketFundingHistory(self.extend(request, params))
+                if fundingTimeFrameMins is not None:
+                    fundingInterval = fundingTimeFrameMins * 60 * 1000
+                if limit is None:
+                    request['endTime'] = self.sum(since, 200 * fundingInterval)
+                else:
+                    request['endTime'] = self.sum(since, limit * fundingInterval)
+        response = self.publicGetV5MarketFundingHistory(self.extend(request, paramsOmitted))
         #
         #     {
         #         "retCode": 0,
@@ -2443,8 +3070,8 @@ class bybit(Exchange, ImplicitAPI):
         #     }
         #
         rates = []
-        result = self.safe_value(response, 'result')
-        resultList = self.safe_value(result, 'list')
+        result = self.safe_dict(response, 'result')
+        resultList = self.safe_list(result, 'list', [])
         for i in range(0, len(resultList)):
             entry = resultList[i]
             timestamp = self.safe_integer(entry, 'fundingRateTimestamp')
@@ -2456,9 +3083,9 @@ class bybit(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
+        return self.filter_by_symbol_since_limit(sorted, symbolValue, since, limitResolved)
 
-    def parse_trade(self, trade, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # public https://bybit-exchange.github.io/docs/v5/market/recent-trade
         #
@@ -2469,7 +3096,7 @@ class bybit(Exchange, ImplicitAPI):
         #         "size": "1",
         #         "side": "Sell",
         #         "time": "1669191277315",
-        #         "isBlockTrade": False
+        #         "isBlockTrade": false
         #     }
         #
         # private trades classic spot https://bybit-exchange.github.io/docs/v5/position/execution
@@ -2491,7 +3118,7 @@ class bybit(Exchange, ImplicitAPI):
         #         "execType": "",
         #         "execValue": "",
         #         "execTime": "1698161716634",
-        #         "isMaker": True,
+        #         "isMaker": true,
         #         "feeRate": "",
         #         "tradeIv": "",
         #         "markIv": "",
@@ -2526,7 +3153,7 @@ class bybit(Exchange, ImplicitAPI):
         #         "side": "Buy",
         #         "indexPrice": "",
         #         "leavesQty": "3.642",
-        #         "isMaker": True,
+        #         "isMaker": true,
         #         "execFee": "0.0000025",
         #         "execId": "2210000000101610464",
         #         "execQty": "0.01",
@@ -2552,17 +3179,72 @@ class bybit(Exchange, ImplicitAPI):
         #         "tradeId": "0e94eaf5-b08e-5505-b43f-7f1f30b1ca80"
         #     }
         #
+        # watchMyTrades execution.fast
+        #
+        #     {
+        #         "category": "linear",
+        #         "symbol": "ICPUSDT",
+        #         "execId": "3510f361-0add-5c7b-a2e7-9679810944fc",
+        #         "execPrice": "12.015",
+        #         "execQty": "3000",
+        #         "orderId": "443d63fa-b4c3-4297-b7b1-23bca88b04dc",
+        #         "isMaker": false,
+        #         "orderLinkId": "test-00001",
+        #         "side": "Sell",
+        #         "execTime": "1716800399334",
+        #         "seq": 34771365464
+        #     }
+        #
+        # watchMyTrades execution
+        #
+        #     {
+        #         "category": "linear",
+        #         "symbol": "BTCUSDT",
+        #         "closedSize": "0",
+        #         "execFee": "0.0679239",
+        #         "execId": "135dbae5-cbed-5275-9290-3956bb2ed907",
+        #         "execPrice": "123498",
+        #         "execQty": "0.001",
+        #         "execType": "Trade",
+        #         "execValue": "123.498",
+        #         "feeRate": "0.00055",
+        #         "tradeIv": "",
+        #         "markIv": "",
+        #         "blockTradeId": "",
+        #         "markPrice": "122392",
+        #         "indexPrice": "",
+        #         "underlyingPrice": "",
+        #         "leavesQty": "0",
+        #         "orderId": "aee7453a-a100-465f-857a-3db780e9329a",
+        #         "orderLinkId": "",
+        #         "orderPrice": "123615.9",
+        #         "orderQty": "0.001",
+        #         "orderType": "Market",
+        #         "stopOrderType": "UNKNOWN",
+        #         "side": "Buy",
+        #         "execTime": "1757837580469",
+        #         "isLeverage": "0",
+        #         "isMaker": false,
+        #         "seq": 9517074055,
+        #         "marketUnit": "",
+        #         "execPnl": "0",
+        #         "createType": "CreateByUser",
+        #         "extraFees": [],
+        #         "feeCoin": "USDT"
+        #  }
+        #
         id = self.safe_string_n(trade, ['execId', 'id', 'tradeId'])
         marketId = self.safe_string(trade, 'symbol')
-        marketType = 'contract'
-        if market is not None:
-            marketType = market['type']
+        marketType = 'spot'
+        if 'createType' in trade:
+            marketType = 'contract'
         category = self.safe_string(trade, 'category')
         if category is not None:
-            if category == 'spot':
-                marketType = 'spot'
-        market = self.safe_market(marketId, market, None, marketType)
-        symbol = market['symbol']
+            marketType = 'spot' if (category == 'spot') else 'contract'
+        if market is not None:
+            marketType = self.safe_string(market, 'type')
+        marketResolved = self.safe_market(marketId, market, None, marketType)
+        symbol = marketResolved['symbol']
         amountString = self.safe_string_n(trade, ['execQty', 'orderQty', 'size'])
         priceString = self.safe_string_n(trade, ['execPrice', 'orderPrice', 'price'])
         costString = self.safe_string(trade, 'execValue')
@@ -2571,8 +3253,8 @@ class bybit(Exchange, ImplicitAPI):
         if side is None:
             isBuyer = self.safe_integer(trade, 'isBuyer')
             if isBuyer is not None:
-                side = 'buy' if isBuyer else 'sell'
-        isMaker = self.safe_value(trade, 'isMaker')
+                side = 'buy' if (isBuyer != 0) else 'sell'
+        isMaker = self.safe_bool(trade, 'isMaker')
         takerOrMaker = None
         if isMaker is not None:
             takerOrMaker = 'maker' if isMaker else 'taker'
@@ -2593,22 +3275,22 @@ class bybit(Exchange, ImplicitAPI):
         if feeCostString is not None:
             feeRateString = self.safe_string(trade, 'feeRate')
             feeCurrencyCode = None
-            if market['spot']:
+            if self.safe_bool(marketResolved, 'spot', False):
                 if Precise.string_gt(feeCostString, '0'):
                     if side == 'buy':
-                        feeCurrencyCode = market['base']
+                        feeCurrencyCode = marketResolved['base']
                     else:
-                        feeCurrencyCode = market['quote']
+                        feeCurrencyCode = marketResolved['quote']
                 else:
                     if side == 'buy':
-                        feeCurrencyCode = market['quote']
+                        feeCurrencyCode = marketResolved['quote']
                     else:
-                        feeCurrencyCode = market['base']
+                        feeCurrencyCode = marketResolved['base']
             else:
-                feeCurrencyCode = market['base'] if market['inverse'] else market['settle']
+                feeCurrencyCode = marketResolved['base'] if (self.safe_bool(marketResolved, 'inverse', False)) else marketResolved['settle']
             fee = {
                 'cost': feeCostString,
-                'currency': feeCurrencyCode,
+                'currency': self.safe_string(trade, 'feeCoin', feeCurrencyCode),
                 'rate': feeRateString,
             }
         return self.safe_trade({
@@ -2625,37 +3307,39 @@ class bybit(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
-    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
-        :see: https://bybit-exchange.github.io/docs/v5/market/recent-trade
+
+        https://bybit-exchange.github.io/docs/v5/market/recent-trade
+
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: market type, ['swap', 'option', 'spot']
         :param str [params.subType]: market subType, ['linear', 'inverse']
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchTrades() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            # 'baseCoin': '',  # Base coin. For option only. If not passed, return BTC data by default
-            # 'optionType': 'Call',  # Option type. Call or Put. For option only
+            # 'baseCoin': '', // Base coin. For option only. If not passed, return BTC data by default
+            # 'optionType': 'Call', // Option type. Call or Put. For option only
         }
         if limit is not None:
             # spot: [1,60], default: 60.
             # others: [1,1000], default: 500
             request['limit'] = limit
-        type = None
-        type, params = self.get_bybit_type('fetchTrades', market, params)
+        type, paramsValue = self.get_bybit_type('fetchTrades', market, params)
         request['category'] = type
-        response = self.publicGetV5MarketRecentTrade(self.extend(request, params))
+        response = self.publicGetV5MarketRecentTrade(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -2670,7 +3354,7 @@ class bybit(Exchange, ImplicitAPI):
         #                     "size": "0.00012",
         #                     "side": "Buy",
         #                     "time": "1672052955758",
-        #                     "isBlockTrade": False
+        #                     "isBlockTrade": false
         #                 }
         #             ]
         #         },
@@ -2678,40 +3362,43 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672053054358
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        trades = self.safe_value(result, 'list', [])
+        result = self.safe_dict(response, 'result', {})
+        trades = self.safe_list(result, 'list', [])
         return self.parse_trades(trades, market, since, limit)
 
-    def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://bybit-exchange.github.io/docs/v5/market/orderbook
+
+        https://bybit-exchange.github.io/docs/v5/market/orderbook
+
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/#/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOrderBook() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
         defaultLimit = 25
-        if market['spot']:
+        if self.safe_bool(market, 'spot', False):
             # limit: [1, 50]. Default: 1
             defaultLimit = 50
             request['category'] = 'spot'
         else:
-            if market['option']:
+            if self.safe_bool(market, 'option', False):
                 # limit: [1, 25]. Default: 1
                 request['category'] = 'option'
-            elif market['linear']:
-                # limit: [1, 200]. Default: 25
+            elif self.safe_bool(market, 'linear', False):
+                # limit: [1, 500]. Default: 25
                 request['category'] = 'linear'
-            elif market['inverse']:
-                # limit: [1, 200]. Default: 25
+            elif self.safe_bool(market, 'inverse', False):
+                # limit: [1, 500]. Default: 25
                 request['category'] = 'inverse'
         request['limit'] = limit if (limit is not None) else defaultLimit
         response = self.publicGetV5MarketOrderbook(self.extend(request, params))
@@ -2740,11 +3427,11 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672765737734
         #     }
         #
-        result = self.safe_value(response, 'result', [])
+        result = self.safe_dict(response, 'result', {})
         timestamp = self.safe_integer(result, 'ts')
         return self.parse_order_book(result, symbol, timestamp, 'b', 'a')
 
-    def parse_balance(self, response) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         # cross
         #     {
@@ -2853,8 +3540,8 @@ class bybit(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
-        responseResult = self.safe_value(response, 'result', {})
-        currencyList = self.safe_value_n(responseResult, ['loanAccountList', 'list', 'balance'])
+        responseResult = self.safe_dict(response, 'result', {})
+        currencyList = self.safe_list_n(responseResult, ['loanAccountList', 'list', 'balance'])
         if currencyList is None:
             # usdc wallet
             code = 'USDC'
@@ -2864,23 +3551,33 @@ class bybit(Exchange, ImplicitAPI):
             result[code] = account
         else:
             for i in range(0, len(currencyList)):
-                entry = currencyList[i]
+                entry = self.safe_dict(currencyList, i)
                 accountType = self.safe_string(entry, 'accountType')
                 if accountType == 'UNIFIED' or accountType == 'CONTRACT' or accountType == 'SPOT':
-                    coins = self.safe_value(entry, 'coin')
+                    coins = self.safe_list(entry, 'coin', [])
                     for j in range(0, len(coins)):
                         account = self.account()
-                        coinEntry = coins[j]
+                        coinEntry = self.safe_dict(coins, j)
                         loan = self.safe_string(coinEntry, 'borrowAmount')
                         interest = self.safe_string(coinEntry, 'accruedInterest')
                         if (loan is not None) and (interest is not None):
                             account['debt'] = Precise.string_add(loan, interest)
                         account['total'] = self.safe_string(coinEntry, 'walletBalance')
-                        account['free'] = self.safe_string_2(coinEntry, 'availableToWithdraw', 'free')
-                        # account['used'] = self.safe_string(coinEntry, 'locked')
+                        free = self.safe_string_2(coinEntry, 'availableToWithdraw', 'free')
+                        if free is not None:
+                            account['free'] = free
+                        else:
+                            locked = self.safe_string(coinEntry, 'locked', '0')
+                            totalPositionIm = self.safe_string(coinEntry, 'totalPositionIM', '0')
+                            totalOrderIm = self.safe_string(coinEntry, 'totalOrderIM', '0')
+                            totalUsed = Precise.string_add(locked, totalPositionIm)
+                            totalUsed = Precise.string_add(totalUsed, totalOrderIm)
+                            account['used'] = totalUsed
+                        # account['used'] = this.safeString (coinEntry, 'locked');
                         currencyId = self.safe_string(coinEntry, 'coin')
                         code = self.safe_currency_code(currencyId)
-                        result[code] = account
+                        if code is not None:
+                            result[code] = account
                 else:
                     account = self.account()
                     loan = self.safe_string(entry, 'loan')
@@ -2892,48 +3589,67 @@ class bybit(Exchange, ImplicitAPI):
                     account['used'] = self.safe_string(entry, 'locked')
                     currencyId = self.safe_string_n(entry, ['tokenId', 'coin', 'currencyCoin'])
                     code = self.safe_currency_code(currencyId)
-                    result[code] = account
+                    if code is not None:
+                        result[code] = account
         return self.safe_balance(result)
 
-    def fetch_balance(self, params={}) -> Balances:
+    def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
-        :see: https://bybit-exchange.github.io/docs/v5/spot-margin-normal/account-info
-        :see: https://bybit-exchange.github.io/docs/v5/asset/all-balance
-        :see: https://bybit-exchange.github.io/docs/v5/account/wallet-balance
+
+        https://bybit-exchange.github.io/docs/v5/spot-margin-normal/account-info
+        https://bybit-exchange.github.io/docs/v5/asset/all-balance
+        https://bybit-exchange.github.io/docs/v5/account/wallet-balance
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: wallet type, ['spot', 'swap', 'fund']
-        :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
+        :param str [params.type]: wallet type, ['spot', 'swap', 'funding']
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         request = {}
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchBalance', None, params)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
+        # don't use getBybitType here
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
+        type = marketType
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchBalance', None, paramsMarketType)
+        if (type == 'swap') or (type == 'future'):
+            type = subType
+        lowercaseRawType = type.lower() if (type is not None) else None
         isSpot = (type == 'spot')
-        isSwap = (type == 'swap')
+        isLinear = (type == 'linear')
+        isInverse = (type == 'inverse')
+        isFunding = (lowercaseRawType == 'fund') or (lowercaseRawType == 'funding')
         if isUnifiedAccount:
-            if isSpot or isSwap:
-                type = 'unified'
+            unifiedMarginStatus = self.safe_integer(self.options, 'unifiedMarginStatus', 6)
+            if unifiedMarginStatus < 5:
+                # it's not uta.20 where inverse are unified
+                if isInverse:
+                    type = 'contract'
+                else:
+                    type = 'unified'
+            else:
+                type = 'unified'  # uta.20 where inverse are unified
         else:
-            if isSwap:
+            if isLinear or isInverse:
                 type = 'contract'
-        accountTypes = self.safe_value(self.options, 'accountsByType', {})
+        accountTypes = self.safe_dict(self.options, 'accountsByType', {})
         unifiedType = self.safe_string_upper(accountTypes, type, type)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchBalance', params)
-        response = None
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBalance', paramsSubType)
+        response: dict
         if isSpot and (marginMode is not None):
-            response = self.privateGetV5SpotCrossMarginTradeAccount(self.extend(request, params))
-        elif unifiedType == 'FUND':
-            # use self endpoint only we have no other choice
+            response = self.privateGetV5SpotCrossMarginTradeAccount(self.extend(request, paramsMarginMode))
+        elif isFunding:
+            # use this endpoint only we have no other choice
             # because it requires transfer permission
-            request['accountType'] = unifiedType
-            response = self.privateGetV5AssetTransferQueryAccountCoinsBalance(self.extend(request, params))
+            request['accountType'] = 'FUND'
+            response = self.privateGetV5AssetTransferQueryAccountCoinsBalance(self.extend(request, paramsMarginMode))
         else:
             request['accountType'] = unifiedType
-            response = self.privateGetV5AccountWalletBalance(self.extend(request, params))
+            response = self.privateGetV5AccountWalletBalance(self.extend(request, paramsMarginMode))
         #
         # cross
         #     {
@@ -3038,7 +3754,7 @@ class bybit(Exchange, ImplicitAPI):
         #
         return self.parse_balance(response)
 
-    def parse_order_status(self, status):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             # v3 spot
             'NEW': 'open',
@@ -3058,7 +3774,7 @@ class bybit(Exchange, ImplicitAPI):
             'Filled': 'closed',
             'PendingCancel': 'open',
             'Cancelled': 'canceled',
-            # below self line the status only pertains to conditional orders
+            # below this line the status only pertains to conditional orders
             'Untriggered': 'open',
             'Deactivated': 'canceled',
             'Triggered': 'open',
@@ -3066,7 +3782,7 @@ class bybit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_time_in_force(self, timeInForce):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'GoodTillCancel': 'GTC',
             'ImmediateOrCancel': 'IOC',
@@ -3075,7 +3791,7 @@ class bybit(Exchange, ImplicitAPI):
         }
         return self.safe_string(timeInForces, timeInForce, timeInForce)
 
-    def parse_order(self, order, market: Market = None) -> Order:
+    def parse_order(self, order: dict, market: Market = None) -> Order:
         #
         # v1 for usdc normal account
         #     {
@@ -3116,48 +3832,56 @@ class bybit(Exchange, ImplicitAPI):
         #
         # v5
         #     {
-        #         "orderId": "14bad3a1-6454-43d8-bcf2-5345896cf74d",
-        #         "orderLinkId": "YLxaWKMiHU",
-        #         "blockTradeId": "",
         #         "symbol": "BTCUSDT",
-        #         "price": "26864.40",
-        #         "qty": "0.003",
-        #         "side": "Buy",
-        #         "isLeverage": "",
-        #         "positionIdx": 1,
-        #         "orderStatus": "Cancelled",
+        #         "orderType": "Market",
+        #         "orderLinkId": "",
+        #         "slLimitPrice": "0",
+        #         "orderId": "f5f2d355-9a11-4af3-9b83-aa1d6ab6ddfe",
         #         "cancelType": "UNKNOWN",
-        #         "rejectReason": "EC_PostOnlyWillTakeLiquidity",
-        #         "avgPrice": "0",
-        #         "leavesQty": "0.000",
-        #         "leavesValue": "0",
-        #         "cumExecQty": "0.000",
-        #         "cumExecValue": "0",
-        #         "cumExecFee": "0",
-        #         "timeInForce": "PostOnly",
-        #         "orderType": "Limit",
-        #         "stopOrderType": "UNKNOWN",
-        #         "orderIv": "",
-        #         "triggerPrice": "0.00",
-        #         "takeProfit": "0.00",
-        #         "stopLoss": "0.00",
-        #         "tpTriggerBy": "UNKNOWN",
-        #         "slTriggerBy": "UNKNOWN",
-        #         "triggerDirection": 0,
-        #         "triggerBy": "UNKNOWN",
-        #         "lastPriceOnCreated": "0.00",
-        #         "reduceOnly": False,
-        #         "closeOnTrigger": False,
-        #         "smpType": "None",
-        #         "smpGroup": 0,
-        #         "smpOrderId": "",
+        #         "avgPrice": "122529.9",
+        #         "stopOrderType": "",
+        #         "lastPriceOnCreated": "123747.9",
+        #         "orderStatus": "Filled",
+        #         "createType": "CreateByUser",
+        #         "takeProfit": "",
+        #         "cumExecValue": "122.5299",
         #         "tpslMode": "",
-        #         "tpLimitPrice": "",
-        #         "slLimitPrice": "",
+        #         "smpType": "None",
+        #         "triggerDirection": 0,
+        #         "blockTradeId": "",
+        #         "cumFeeDetail": {
+        #             "USDT": "0.06739145"
+        #         },
+        #         "rejectReason": "EC_NoError",
+        #         "isLeverage": "",
+        #         "price": "120518",
+        #         "orderIv": "",
+        #         "createdTime": "1757837618905",
+        #         "tpTriggerBy": "",
+        #         "positionIdx": 0,
+        #         "timeInForce": "IOC",
+        #         "leavesValue": "0",
+        #         "updatedTime": "1757837618909",
+        #         "side": "Sell",
+        #         "smpGroup": 0,
+        #         "triggerPrice": "",
+        #         "tpLimitPrice": "0",
+        #         "cumExecFee": "0.06739145",
+        #         "slTriggerBy": "",
+        #         "leavesQty": "0",
+        #         "closeOnTrigger": false,
+        #         "slippageToleranceType": "UNKNOWN",
         #         "placeType": "",
-        #         "createdTime": "1684476068369",
-        #         "updatedTime": "1684476068372"
+        #         "cumExecQty": "0.001",
+        #         "reduceOnly": true,
+        #         "qty": "0.001",
+        #         "stopLoss": "",
+        #         "smpOrderId": "",
+        #         "slippageTolerance": "0",
+        #         "triggerBy": "",
+        #         "extraFees": ""
         #     }
+        #
         # createOrders failed order
         #    {
         #        "category": "linear",
@@ -3173,55 +3897,55 @@ class bybit(Exchange, ImplicitAPI):
         if code is not None:
             if code != '0':
                 category = self.safe_string(order, 'category')
-                inferedMarketType = 'spot' if (category == 'spot') else 'contract'
+                inferredMarketType = 'contract'
+                if category == 'spot':
+                    inferredMarketType = 'spot'
                 return self.safe_order({
                     'info': order,
                     'status': 'rejected',
                     'id': self.safe_string(order, 'orderId'),
                     'clientOrderId': self.safe_string(order, 'orderLinkId'),
-                    'symbol': self.safe_symbol(self.safe_string(order, 'symbol'), None, None, inferedMarketType),
+                    'symbol': self.safe_symbol(self.safe_string(order, 'symbol'), None, None, inferredMarketType),
                 })
         marketId = self.safe_string(order, 'symbol')
         isContract = ('tpslMode' in order)
         marketType = None
         if market is not None:
-            marketType = market['type']
+            marketType = self.safe_string(market, 'type')
         else:
             marketType = 'contract' if isContract else 'spot'
-        market = self.safe_market(marketId, market, None, marketType)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, None, marketType)
+        symbol = marketResolved['symbol']
         timestamp = self.safe_integer_2(order, 'createdTime', 'createdAt')
+        marketUnit = self.safe_string(order, 'marketUnit')  # '' is filtered by safeString, do not force a default:
+        # bybit's spot Market Buy qty is quote-denominated unless marketUnit is explicitly 'baseCoin',
+        # see https://github.com/ccxt/ccxt/issues/27725
         id = self.safe_string(order, 'orderId')
         type = self.safe_string_lower(order, 'orderType')
         price = self.safe_string(order, 'price')
-        amount = self.safe_string(order, 'qty')
-        cost = self.safe_string(order, 'cumExecValue')
+        side = self.safe_string_lower(order, 'side')
+        amount = None
+        cost = None
+        qtyIsQuote = (marketResolved['spot'] is True) and (type == 'market') and ((marketUnit == 'quoteCoin') or ((marketUnit is None) and (side == 'buy')))
+        if qtyIsQuote:
+            # qty is denominated in the quote currency, safeOrder derives amount from filled + remaining
+            cost = self.safe_string(order, 'cumExecValue')
+        else:
+            amount = self.safe_string(order, 'qty')
+            cost = self.safe_string(order, 'cumExecValue')
         filled = self.safe_string(order, 'cumExecQty')
         remaining = self.safe_string(order, 'leavesQty')
         lastTradeTimestamp = self.safe_integer_2(order, 'updatedTime', 'updatedAt')
         rawStatus = self.safe_string(order, 'orderStatus')
         status = self.parse_order_status(rawStatus)
-        side = self.safe_string_lower(order, 'side')
         fee = None
-        feeCostString = self.safe_string(order, 'cumExecFee')
-        if feeCostString is not None:
-            feeCurrencyCode = None
-            if market['spot']:
-                if Precise.string_gt(feeCostString, '0'):
-                    if side == 'buy':
-                        feeCurrencyCode = market['base']
-                    else:
-                        feeCurrencyCode = market['quote']
-                else:
-                    if side == 'buy':
-                        feeCurrencyCode = market['quote']
-                    else:
-                        feeCurrencyCode = market['base']
-            else:
-                feeCurrencyCode = market['base'] if market['inverse'] else market['settle']
+        cumFeeDetail = self.safe_dict(order, 'cumFeeDetail', {})
+        feeCoins = list(cumFeeDetail.keys())
+        feeCoinId = self.safe_string(feeCoins, 0)
+        if feeCoinId is not None:
             fee = {
-                'cost': feeCostString,
-                'currency': feeCurrencyCode,
+                'cost': self.safe_number(cumFeeDetail, feeCoinId),
+                'currency': feeCoinId,
             }
         clientOrderId = self.safe_string(order, 'orderLinkId')
         if (clientOrderId is not None) and (len(clientOrderId) < 1):
@@ -3229,29 +3953,29 @@ class bybit(Exchange, ImplicitAPI):
         avgPrice = self.omit_zero(self.safe_string(order, 'avgPrice'))
         rawTimeInForce = self.safe_string(order, 'timeInForce')
         timeInForce = self.parse_time_in_force(rawTimeInForce)
-        stopPrice = self.omit_zero(self.safe_string(order, 'triggerPrice'))
-        reduceOnly = self.safe_value(order, 'reduceOnly')
+        triggerPrice = self.omit_zero(self.safe_string(order, 'triggerPrice'))
+        reduceOnly = self.safe_bool(order, 'reduceOnly')
         takeProfitPrice = self.omit_zero(self.safe_string(order, 'takeProfit'))
         stopLossPrice = self.omit_zero(self.safe_string(order, 'stopLoss'))
         triggerDirection = self.safe_string(order, 'triggerDirection')
         isAscending = (triggerDirection == '1')
-        isStopOrderType2 = (stopPrice is not None) and reduceOnly
-        if (stopLossPrice is None) and isStopOrderType2:
+        isStopOrderType2 = (triggerPrice is not None) and reduceOnly
+        if (stopLossPrice is None) and (isStopOrderType2 is True):
             # check if order is stop order type 2 - stopLossPrice
             if isAscending and (side == 'buy'):
                 # stopLoss order against short position
-                stopLossPrice = stopPrice
+                stopLossPrice = triggerPrice
             if not isAscending and (side == 'sell'):
                 # stopLoss order against a long position
-                stopLossPrice = stopPrice
-        if (takeProfitPrice is None) and isStopOrderType2:
+                stopLossPrice = triggerPrice
+        if (takeProfitPrice is None) and (isStopOrderType2 is True):
             # check if order is stop order type 2 - takeProfitPrice
             if isAscending and (side == 'sell'):
                 # takeprofit order against a long position
-                takeProfitPrice = stopPrice
+                takeProfitPrice = triggerPrice
             if not isAscending and (side == 'buy'):
                 # takeprofit order against a short position
-                takeProfitPrice = stopPrice
+                takeProfitPrice = triggerPrice
         return self.safe_order({
             'info': order,
             'id': id,
@@ -3264,11 +3988,10 @@ class bybit(Exchange, ImplicitAPI):
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': None,
-            'reduceOnly': self.safe_value(order, 'reduceOnly'),
+            'reduceOnly': self.safe_bool(order, 'reduceOnly'),
             'side': side,
             'price': price,
-            'stopPrice': stopPrice,
-            'triggerPrice': stopPrice,
+            'triggerPrice': triggerPrice,
             'takeProfitPrice': takeProfitPrice,
             'stopLossPrice': stopLossPrice,
             'amount': amount,
@@ -3279,87 +4002,112 @@ class bybit(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def create_market_buy_order_with_cost(self, symbol: str, cost: float, params={}):
+    def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
-        :see: https://bybit-exchange.github.io/docs/v5/order/create-order
         create a market buy order by providing the symbol and cost
-        :param str symbol: unified symbol of the market to create an order in
-        :param float cost: how much you want to trade in units of the quote currency
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        market = self.market(symbol)
-        if not market['spot']:
-            raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
-        return self.create_order(symbol, 'market', 'buy', cost, 1, params)
 
-    def create_market_sell_order_with_cost(self, symbol: str, cost: float, params={}):
-        """
-        :see: https://bybit-exchange.github.io/docs/v5/order/create-order
-        create a market sell order by providing the symbol and cost
+        https://bybit-exchange.github.io/docs/v5/order/create-order
+
         :param str symbol: unified symbol of the market to create an order in
         :param float cost: how much you want to trade in units of the quote currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        if not self.safe_bool(market, 'spot', False):
+            raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
+        req = {
+            'cost': cost,
+        }
+        return self.create_order(symbol, 'market', 'buy', -1, None, self.extend(req, params))
+
+    def create_market_sell_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
+        """
+        create a market sell order by providing the symbol and cost
+
+        https://bybit-exchange.github.io/docs/v5/order/create-order
+
+        :param str symbol: unified symbol of the market to create an order in
+        :param float cost: how much you want to trade in units of the quote currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
         types = self.is_unified_enabled()
-        enableUnifiedAccount = types[1]
-        if not enableUnifiedAccount:
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
+        if enableUnifiedAccount is not True:
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports UTA accounts only')
         market = self.market(symbol)
-        if not market['spot']:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot orders only')
-        return self.create_order(symbol, 'market', 'sell', cost, 1, params)
+        req = {
+            'cost': cost,
+        }
+        return self.create_order(symbol, 'market', 'sell', -1, None, self.extend(req, params))
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
-        :see: https://bybit-exchange.github.io/docs/v5/order/create-order
-        :see: https://bybit-exchange.github.io/docs/v5/position/trading-stop
+
+        https://bybit-exchange.github.io/docs/v5/order/create-order
+        https://bybit-exchange.github.io/docs/v5/position/trading-stop
+
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.timeInForce]: "GTC", "IOC", "FOK"
         :param bool [params.postOnly]: True or False whether the order is post-only
         :param bool [params.reduceOnly]: True or False whether the order is reduce-only
-        :param str [params.positionIdx]: *contracts only*  0 for one-way mode, 1 buy side  of hedged mode, 2 sell side of hedged mode
-        :param boolean [params.isLeverage]: *unified spot only* False then spot trading True then margin trading
-        :param str [params.tpslMode]: *contract only* 'full' or 'partial'
+        :param str [params.positionIdx]: *contracts only* 0 for one-way mode, 1 buy side of hedged mode, 2 sell side of hedged mode
+        :param bool [params.hedged]: *contracts only* True for hedged mode, False for one way mode, default is False
+        :param int [params.isLeverage]: *unified spot only* False then spot trading True then margin trading
+        :param str [params.tpslMode]: *contract only* 'Full' or 'Partial'
         :param str [params.mmp]: *option only* market maker protection
-        :param str [params.triggerDirection]: *contract only* the direction for trigger orders, 'above' or 'below'
+        :param str [params.triggerDirection]: *contract only* the direction for trigger orders, 'ascending' or 'descending'
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
         :param float [params.stopLossPrice]: The price at which a stop loss order is triggered at
+        :param float [params.stopLossLimitPrice]: The limit price for a stoploss order(only when used in OCO with takeProfitPrice)
         :param float [params.takeProfitPrice]: The price at which a take profit order is triggered at
+        :param float [params.takeProfitLimitPrice]: The limit price for a takeprofit order(only when used in OCO combination with stopLossPrice)
         :param dict [params.takeProfit]: *takeProfit object in params* containing the triggerPrice at which the attached take profit order will be triggered
         :param float [params.takeProfit.triggerPrice]: take profit trigger price
         :param dict [params.stopLoss]: *stopLoss object in params* containing the triggerPrice at which the attached stop loss order will be triggered
         :param float [params.stopLoss.triggerPrice]: stop loss trigger price
         :param str [params.trailingAmount]: the quote amount to trail away from the current market price
         :param str [params.trailingTriggerPrice]: the price to trigger a trailing order, default uses the price argument
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param boolean [params.tradingStopEndpoint]: whether to enforce using the tradingStop(https://bybit-exchange.github.io/docs/v5/position/trading-stop) endpoint, makes difference when submitting single tp/sl order
+        :param boolean [params.rpiTakerAccess]: set to True to match a taker order against retail price improvement quotes(https://announcements.bybit.com/en/article/rpi-liquidity-now-available-to-api-taker-orders-bltb943887bfa4c4d17/), supported order combinations: (1) orderType=Market;(2) orderType=Limit with timeInForce=IOC or FOK
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        isUsdcSettled = market['settle'] == 'USDC'
-        if isUsdcSettled and not isUnifiedAccount:
-            return self.create_usdc_order(symbol, type, side, amount, price, params)
-        trailingAmount = self.safe_string_2(params, 'trailingAmount', 'trailingStop')
-        isTrailingAmountOrder = trailingAmount is not None
+        parts = self.is_unified_enabled()
+        enableUnifiedAccount = self.safe_bool(parts, 1, False)
+        isTrailingOrder = self.safe_string_2(params, 'trailingAmount', 'trailingStop') is not None
+        isStopLossOrder = self.safe_string(params, 'stopLossPrice') is not None
+        isTakeProfitOrder = self.safe_string(params, 'takeProfitPrice') is not None
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params, enableUnifiedAccount)
-        response = None
-        if isTrailingAmountOrder:
+        switchToOco = (isStopLossOrder and isTakeProfitOrder) or self.safe_bool(params, 'tradingStopEndpoint', False)
+        defaultMethod = None
+        if (isTrailingOrder or (switchToOco)) and (not self.safe_bool(market, 'spot', False)):
+            defaultMethod = 'privatePostV5PositionTradingStop'
+        else:
+            defaultMethod = 'privatePostV5OrderCreate'
+        method = self.handle_option_string_and_params(params, 'createOrder', 'method', defaultMethod)[0]
+        response: dict
+        if method == 'privatePostV5PositionTradingStop':
             response = self.privatePostV5PositionTradingStop(orderRequest)
         else:
-            response = self.privatePostV5OrderCreate(orderRequest)  # already extended inside createOrderRequest
+            response = self.privatePostV5OrderCreate(orderRequest)
         #
         #     {
         #         "retCode": 0,
@@ -3372,53 +4120,158 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672211918471
         #     }
         #
-        order = self.safe_value(response, 'result', {})
+        order = self.safe_dict(response, 'result', {})
         return self.parse_order(order, market)
 
-    def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}, isUTA=True):
+    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}, isUTA: Bool = True) -> dict:
+        if type is None:
+            raise ArgumentsRequired(self.id + ' requires a type argument')
+        if side is None:
+            raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = market['symbol']
         lowerCaseType = type.lower()
-        if (price is None) and (lowerCaseType == 'limit'):
-            raise ArgumentsRequired(self.id + ' createOrder requires a price argument for limit orders')
         request = {
             'symbol': market['id'],
-            'side': self.capitalize(side),
-            'orderType': self.capitalize(lowerCaseType),  # limit or market
-            # 'timeInForce': 'GTC',  # IOC, FOK, PostOnly
-            # 'takeProfit': 123.45,  # take profit price, only take effect upon opening the position
-            # 'stopLoss': 123.45,  # stop loss price, only take effect upon opening the position
-            # 'reduceOnly': False,  # reduce only, required for linear orders
+            # 'side': this.capitalize (side),
+            # 'orderType': this.capitalize (lowerCaseType), // limit or market
+            # 'timeInForce': 'GTC', // IOC, FOK, PostOnly
+            # 'takeProfit': 123.45, // take profit price, only take effect upon opening the position
+            # 'stopLoss': 123.45, // stop loss price, only take effect upon opening the position
+            # 'reduceOnly': false, // reduce only, required for linear orders
             # when creating a closing order, bybit recommends a True value for
             #  closeOnTrigger to avoid failing due to insufficient available margin
-            # 'closeOnTrigger': False, required for linear orders
-            # 'orderLinkId': 'string',  # unique client order id, max 36 characters
-            # 'triggerPrice': 123.46,  # trigger price, required for conditional orders
-            # 'triggerBy': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # 'tpTriggerby': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # 'slTriggerBy': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # 'mmp': False  # market maker protection
-            # 'positionIdx': 0,  # Position mode. Unified account has one-way mode only(0)
-            # 'triggerDirection': 1,  # Conditional order param. Used to identify the expected direction of the conditional order. 1: triggered when market price rises to triggerPrice 2: triggered when market price falls to triggerPrice
+            # 'closeOnTrigger': false, required for linear orders
+            # 'orderLinkId': 'string', // unique client order id, max 36 characters
+            # 'triggerPrice': 123.46, // trigger price, required for conditional orders
+            # 'triggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # 'tpTriggerby': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # 'slTriggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # 'mmp': false // market maker protection
+            # 'positionIdx': 0, // Position mode. Unified account has one-way mode only (0)
+            # 'triggerDirection': 1, // Conditional order param. Used to identify the expected direction of the conditional order. 1: triggered when market price rises to triggerPrice 2: triggered when market price falls to triggerPrice
             # Valid for spot only.
-            # 'isLeverage': 0,  # Whether to borrow. 0(default): False, 1: True
-            # 'orderFilter': 'Order'  # Order,tpslOrder. If not passed, Order by default
+            # 'isLeverage': 0, // Whether to borrow. 0(default): false, 1: true
+            # 'orderFilter': 'Order' // Order,tpslOrder. If not passed, Order by default
             # Valid for option only.
-            # 'orderIv': '0',  # Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
+            # 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         }
-        if market['spot']:
-            request['category'] = 'spot'
-        elif market['linear']:
-            request['category'] = 'linear'
-        elif market['inverse']:
-            request['category'] = 'inverse'
-        elif market['option']:
-            request['category'] = 'option'
-        cost = self.safe_string(params, 'cost')
-        params = self.omit(params, 'cost')
+        hedged = self.safe_bool(params, 'hedged', False)
+        reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+        triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
+        stopLossTriggerPrice = self.safe_string(params, 'stopLossPrice')
+        takeProfitTriggerPrice = self.safe_string(params, 'takeProfitPrice')
+        stopLoss = self.safe_value(params, 'stopLoss')
+        takeProfit = self.safe_value(params, 'takeProfit')
+        trailingTriggerPrice = self.safe_string_2(params, 'trailingTriggerPrice', 'activePrice', self.number_to_string(price))
+        trailingAmount = self.safe_string_2(params, 'trailingAmount', 'trailingStop')
+        isTrailingOrder = trailingAmount is not None
+        isTriggerOrder = triggerPrice is not None
+        isStopLossOrder = stopLossTriggerPrice is not None
+        isTakeProfitOrder = takeProfitTriggerPrice is not None
+        hasStopLoss = stopLoss is not None
+        hasTakeProfit = takeProfit is not None
+        isMarket = lowerCaseType == 'market'
+        isLimit = lowerCaseType == 'limit'
+        isBuy = side == 'buy'
+        switchToOco = (isStopLossOrder and isTakeProfitOrder) or self.safe_bool(params, 'tradingStopEndpoint', False)
+        defaultMethod = None
+        if isTrailingOrder or (switchToOco):
+            defaultMethod = 'privatePostV5PositionTradingStop'
+        else:
+            defaultMethod = 'privatePostV5OrderCreate'
+        method = None
+        query = None
+        method, query = self.handle_option_string_and_params(params, 'createOrder', 'method', defaultMethod)
+        endpointIsTradingStop = method == 'privatePostV5PositionTradingStop'
+        if (price is None) and (lowerCaseType == 'limit') and not endpointIsTradingStop:
+            raise ArgumentsRequired(self.id + ' createOrder requires a price argument for limit orders')
+        # workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
+        amountValue = None
+        if Precise.string_gt(self.number_to_string(amount), '0'):
+            amountValue = amount
+        amountString = self.get_amount(symbolValue, amountValue) if (amountValue is not None) else None
+        priceString = self.get_price(symbolValue, self.number_to_string(price)) if (price is not None) else None
+        if endpointIsTradingStop:
+            if hasStopLoss or hasTakeProfit or isTriggerOrder or (self.safe_bool(market, 'spot', False)):
+                raise InvalidOrder(self.id + ' the API endpoint used only supports contract trailingAmount, stopLossPrice and takeProfitPrice orders')
+            if isStopLossOrder or isTakeProfitOrder:
+                tpslModeSl = None
+                tpslModeTp = None
+                if isStopLossOrder:
+                    request['stopLoss'] = self.get_price(symbolValue, stopLossTriggerPrice)
+                    stopLossLimitPrice = self.safe_string_2(query, 'stopLossLimitPrice', 'slLimitPrice')
+                    if stopLossLimitPrice is not None:
+                        tpslModeSl = 'Partial'
+                        request['slOrderType'] = 'Limit'
+                        request['slLimitPrice'] = stopLossLimitPrice
+                        request['slSize'] = amountString
+                    else:
+                        request['slOrderType'] = 'Market'
+                        if amountString is not None:
+                            request['slSize'] = amountString
+                            tpslModeSl = 'Partial'
+                        else:
+                            tpslModeSl = 'Full'
+                if isTakeProfitOrder:
+                    request['takeProfit'] = self.get_price(symbolValue, takeProfitTriggerPrice)
+                    takeProfitLimitPrice = self.safe_string_2(query, 'takeProfitLimitPrice', 'tpLimitPrice')
+                    if takeProfitLimitPrice is not None:
+                        tpslModeTp = 'Partial'
+                        request['tpOrderType'] = 'Limit'
+                        request['tpLimitPrice'] = takeProfitLimitPrice
+                        request['tpSize'] = amountString
+                    else:
+                        request['tpOrderType'] = 'Market'
+                        if amountString is not None:
+                            request['tpSize'] = amountString
+                            tpslModeTp = 'Partial'
+                        else:
+                            tpslModeTp = 'Full'
+                if isTakeProfitOrder and isStopLossOrder and tpslModeSl != tpslModeTp:
+                    raise InvalidOrder(self.id + ' createOrder() requires both stopLoss and takeProfit to be full or partial when using combination')
+                if tpslModeSl is not None:
+                    request['tpslMode'] = tpslModeSl
+                else:
+                    request['tpslMode'] = tpslModeTp
+                query = self.omit(query, ['stopLossLimitPrice', 'takeProfitLimitPrice', 'tradingStopEndpoint'])
+        else:
+            request['side'] = self.capitalize(side)
+            request['orderType'] = self.capitalize(lowerCaseType)
+            timeInForce = self.safe_string_lower(query, 'timeInForce')  # this is same as exchange specific param
+            postOnly = None
+            postOnly, query = self.handle_post_only(isMarket, timeInForce == 'postonly', query)
+            if postOnly:
+                request['timeInForce'] = 'PostOnly'
+            elif timeInForce == 'gtc':
+                request['timeInForce'] = 'GTC'
+            elif timeInForce == 'fok':
+                request['timeInForce'] = 'FOK'
+            elif timeInForce == 'ioc':
+                request['timeInForce'] = 'IOC'
+            if self.safe_bool(market, 'spot', False):
+                # only works for spot market
+                if triggerPrice is not None:
+                    request['orderFilter'] = 'StopOrder'
+                elif isStopLossOrder or isTakeProfitOrder:
+                    request['orderFilter'] = 'tpslOrder'
+            clientOrderId = self.safe_string(query, 'clientOrderId')
+            if clientOrderId is not None:
+                request['orderLinkId'] = clientOrderId
+            elif self.safe_bool(market, 'option', False):
+                # mandatory field for options
+                request['orderLinkId'] = self.uuid16()
+            if isLimit:
+                request['price'] = priceString
+        category = None
+        category, query = self.get_bybit_type('createOrderRequest', market, query)
+        request['category'] = category
+        cost = self.safe_string(query, 'cost')
+        query = self.omit(query, 'cost')
         # if the cost is inferable, let's keep the old logic and ignore marketUnit, to minimize the impact of the changes
         isMarketBuyAndCostInferable = (lowerCaseType == 'market') and (side == 'buy') and ((price is not None) or (cost is not None))
-        if market['spot'] and (type == 'market') and isUTA and not isMarketBuyAndCostInferable:
+        isMarketOrder = lowerCaseType == 'market'
+        if (self.safe_bool(market, 'spot', False)) and isMarketOrder and isUTA and not isMarketBuyAndCostInferable:
             # UTA account can specify the cost of the order on both sides
             if (cost is not None) or (price is not None):
                 request['marketUnit'] = 'quoteCoin'
@@ -3426,155 +4279,151 @@ class bybit(Exchange, ImplicitAPI):
                 if cost is not None:
                     orderCost = cost
                 else:
-                    amountString = self.number_to_string(amount)
-                    priceString = self.number_to_string(price)
                     quoteAmount = Precise.string_mul(amountString, priceString)
                     orderCost = quoteAmount
-                request['qty'] = self.cost_to_precision(symbol, orderCost)
+                request['qty'] = self.get_cost(symbolValue, orderCost)
             else:
                 request['marketUnit'] = 'baseCoin'
-                request['qty'] = self.amount_to_precision(symbol, amount)
-        elif market['spot'] and (type == 'market') and (side == 'buy'):
+                request['qty'] = amountString
+        elif (self.safe_bool(market, 'spot', False)) and isMarketOrder and (side == 'buy'):
             # classic accounts
             # for market buy it requires the amount of quote currency to spend
             createMarketBuyOrderRequiresPrice = True
-            createMarketBuyOrderRequiresPrice, params = self.handle_option_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+            createMarketBuyOrderRequiresPrice, query = self.handle_option_bool_and_params(query, 'createOrder', 'createMarketBuyOrderRequiresPrice', False)
             if createMarketBuyOrderRequiresPrice:
                 if (price is None) and (cost is None):
-                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend(amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
+                    raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
                 else:
-                    amountString = self.number_to_string(amount)
-                    priceString = self.number_to_string(price)
-                    quoteAmount = Precise.string_mul(amountString, priceString)
-                    costRequest = cost if (cost is not None) else quoteAmount
-                    request['qty'] = self.cost_to_precision(symbol, costRequest)
+                    quoteAmount = Precise.string_mul(self.number_to_string(amountValue), priceString)
+                    costRequest = quoteAmount
+                    if cost is not None:
+                        costRequest = cost
+                    request['qty'] = self.get_cost(symbolValue, costRequest)
             else:
-                request['qty'] = self.cost_to_precision(symbol, amount)
+                if cost is not None:
+                    request['qty'] = self.get_cost(symbolValue, self.number_to_string(cost))
+                elif price is not None:
+                    request['qty'] = self.get_cost(symbolValue, Precise.string_mul(amountString, priceString))
+                else:
+                    request['qty'] = amountString
         else:
-            request['qty'] = self.amount_to_precision(symbol, amount)
-        isMarket = lowerCaseType == 'market'
-        isLimit = lowerCaseType == 'limit'
-        if isLimit:
-            request['price'] = self.price_to_precision(symbol, price)
-        timeInForce = self.safe_string_lower(params, 'timeInForce')  # self is same specific param
-        postOnly = None
-        postOnly, params = self.handle_post_only(isMarket, timeInForce == 'postonly', params)
-        if postOnly:
-            request['timeInForce'] = 'PostOnly'
-        elif timeInForce == 'gtc':
-            request['timeInForce'] = 'GTC'
-        elif timeInForce == 'fok':
-            request['timeInForce'] = 'FOK'
-        elif timeInForce == 'ioc':
-            request['timeInForce'] = 'IOC'
-        triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
-        stopLossTriggerPrice = self.safe_value(params, 'stopLossPrice')
-        takeProfitTriggerPrice = self.safe_value(params, 'takeProfitPrice')
-        stopLoss = self.safe_value(params, 'stopLoss')
-        takeProfit = self.safe_value(params, 'takeProfit')
-        trailingTriggerPrice = self.safe_string_2(params, 'trailingTriggerPrice', 'activePrice', self.number_to_string(price))
-        trailingAmount = self.safe_string_2(params, 'trailingAmount', 'trailingStop')
-        isTrailingAmountOrder = trailingAmount is not None
-        isStopLossTriggerOrder = stopLossTriggerPrice is not None
-        isTakeProfitTriggerOrder = takeProfitTriggerPrice is not None
-        isStopLoss = stopLoss is not None
-        isTakeProfit = takeProfit is not None
-        isBuy = side == 'buy'
-        if isTrailingAmountOrder:
+            if not isTrailingOrder and not endpointIsTradingStop:
+                request['qty'] = amountString
+        if isTrailingOrder:
             if trailingTriggerPrice is not None:
-                request['activePrice'] = self.price_to_precision(symbol, trailingTriggerPrice)
+                request['activePrice'] = self.get_price(symbolValue, trailingTriggerPrice)
             request['trailingStop'] = trailingAmount
-        elif triggerPrice is not None:
-            triggerDirection = self.safe_string(params, 'triggerDirection')
-            params = self.omit(params, ['triggerPrice', 'stopPrice', 'triggerDirection'])
-            if market['spot']:
+        elif isTriggerOrder and not endpointIsTradingStop:
+            triggerDirection = self.safe_string(query, 'triggerDirection')
+            query = self.omit(query, ['triggerPrice', 'stopPrice', 'triggerDirection'])
+            if self.safe_bool(market, 'spot', False):
                 if triggerDirection is not None:
                     raise NotSupported(self.id + ' createOrder() : trigger order does not support triggerDirection for spot markets yet')
             else:
                 if triggerDirection is None:
-                    raise ArgumentsRequired(self.id + ' stop/trigger orders require a triggerDirection parameter, either "above" or "below" to determine the direction of the trigger.')
-                isAsending = ((triggerDirection == 'above') or (triggerDirection == '1'))
+                    raise ArgumentsRequired(self.id + ' stop/trigger orders require a triggerDirection parameter, either "ascending" or "descending" to determine the direction of the trigger.')
+                isAsending = ((triggerDirection == 'ascending') or (triggerDirection == 'above') or (triggerDirection == '1'))
                 request['triggerDirection'] = 1 if isAsending else 2
-            request['triggerPrice'] = self.price_to_precision(symbol, triggerPrice)
-        elif isStopLossTriggerOrder or isTakeProfitTriggerOrder:
+            request['triggerPrice'] = self.get_price(symbolValue, triggerPrice)
+        elif (isStopLossOrder or isTakeProfitOrder) and not endpointIsTradingStop:
             if isBuy:
-                request['triggerDirection'] = 1 if isStopLossTriggerOrder else 2
+                request['triggerDirection'] = 1 if isStopLossOrder else 2
             else:
-                request['triggerDirection'] = 2 if isStopLossTriggerOrder else 1
-            triggerPrice = stopLossTriggerPrice if isStopLossTriggerOrder else takeProfitTriggerPrice
-            request['triggerPrice'] = self.price_to_precision(symbol, triggerPrice)
+                request['triggerDirection'] = 2 if isStopLossOrder else 1
+            if isStopLossOrder:
+                triggerPrice = stopLossTriggerPrice
+            else:
+                triggerPrice = takeProfitTriggerPrice
+            request['triggerPrice'] = self.get_price(symbolValue, triggerPrice)
             request['reduceOnly'] = True
-        if isStopLoss or isTakeProfit:
-            if isStopLoss:
-                slTriggerPrice = self.safe_value_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
-                request['stopLoss'] = self.price_to_precision(symbol, slTriggerPrice)
-                slLimitPrice = self.safe_value(stopLoss, 'price')
+        if (hasStopLoss or hasTakeProfit) and not endpointIsTradingStop:
+            if hasStopLoss:
+                slTriggerPrice = self.safe_string_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
+                request['stopLoss'] = self.get_price(symbolValue, slTriggerPrice)
+                slLimitPrice = self.safe_string(stopLoss, 'price')
                 if slLimitPrice is not None:
                     request['tpslMode'] = 'Partial'
                     request['slOrderType'] = 'Limit'
-                    request['slLimitPrice'] = self.price_to_precision(symbol, slLimitPrice)
-            if isTakeProfit:
-                tpTriggerPrice = self.safe_value_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
-                request['takeProfit'] = self.price_to_precision(symbol, tpTriggerPrice)
-                tpLimitPrice = self.safe_value(takeProfit, 'price')
+                    request['slLimitPrice'] = self.get_price(symbolValue, slLimitPrice)
+                else:
+                    # for spot market, we need to add this
+                    if self.safe_bool(market, 'spot', False):
+                        request['slOrderType'] = 'Market'
+                # for spot market, we need to add this
+                if (self.safe_bool(market, 'spot', False)) and isMarketOrder:
+                    raise InvalidOrder(self.id + ' createOrder(): attached stopLoss is not supported for spot market orders')
+            if hasTakeProfit:
+                tpTriggerPrice = self.safe_string_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
+                request['takeProfit'] = self.get_price(symbolValue, tpTriggerPrice)
+                tpLimitPrice = self.safe_string(takeProfit, 'price')
                 if tpLimitPrice is not None:
                     request['tpslMode'] = 'Partial'
                     request['tpOrderType'] = 'Limit'
-                    request['tpLimitPrice'] = self.price_to_precision(symbol, tpLimitPrice)
-        if market['spot']:
-            # only works for spot market
-            if triggerPrice is not None:
-                request['orderFilter'] = 'StopOrder'
-            elif stopLossTriggerPrice is not None or takeProfitTriggerPrice is not None or isStopLoss or isTakeProfit:
-                request['orderFilter'] = 'tpslOrder'
-        clientOrderId = self.safe_string(params, 'clientOrderId')
-        if clientOrderId is not None:
-            request['orderLinkId'] = clientOrderId
-        elif market['option']:
-            # mandatory field for options
-            request['orderLinkId'] = self.uuid16()
-        params = self.omit(params, ['stopPrice', 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'clientOrderId', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingAmount', 'trailingTriggerPrice'])
-        return self.extend(request, params)
+                    request['tpLimitPrice'] = self.get_price(symbolValue, tpLimitPrice)
+                else:
+                    # for spot market, we need to add this
+                    if self.safe_bool(market, 'spot', False):
+                        request['tpOrderType'] = 'Market'
+                # for spot market, we need to add this
+                if (self.safe_bool(market, 'spot', False)) and isMarketOrder:
+                    raise InvalidOrder(self.id + ' createOrder(): attached takeProfit is not supported for spot market orders')
+        if (not self.safe_bool(market, 'spot', False)) and (hedged):
+            if reduceOnly:
+                query = self.omit(query, 'reduceOnly')
+            # a reduce-only order closes the position on the opposite side
+            isBuyPosition = False
+            if reduceOnly:
+                isBuyPosition = side == 'sell'
+            else:
+                isBuyPosition = side == 'buy'
+            request['positionIdx'] = 1 if (isBuyPosition) else 2
+        query = self.omit(query, ['stopPrice', 'timeInForce', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'clientOrderId', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingAmount', 'trailingTriggerPrice', 'hedged'])
+        return self.extend(request, query)
 
-    def create_orders(self, orders: List[OrderRequest], params={}):
+    def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
         create a list of trade orders
-        :see: https://bybit-exchange.github.io/docs/v5/order/batch-place
+
+        https://bybit-exchange.github.io/docs/v5/order/batch-place
+
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         accounts = self.is_unified_enabled()
-        isUta = accounts[1]
+        isUta = self.safe_bool(accounts, 1, False)
         ordersRequests = []
         orderSymbols = []
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
             amount = self.safe_value(rawOrder, 'amount')
             price = self.safe_value(rawOrder, 'price')
-            orderParams = self.safe_value(rawOrder, 'params', {})
+            orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_order_request(marketId, type, side, amount, price, orderParams, isUta)
+            del orderRequest['category']
             ordersRequests.append(orderRequest)
         symbols = self.market_symbols(orderSymbols, None, False, True, True)
         market = self.market(symbols[0])
-        category = None
-        category, params = self.get_bybit_type('createOrders', market, params)
-        if (category == 'spot') or (category == 'inverse'):
-            raise NotSupported(self.id + ' createOrders does not allow spot or inverse orders')
+        unifiedMarginStatus = self.safe_integer(self.options, 'unifiedMarginStatus', 6)
+        category, paramsValue = self.get_bybit_type('createOrders', market, params)
+        if (category == 'inverse') and (unifiedMarginStatus < 5):
+            raise NotSupported(self.id + ' createOrders does not allow inverse orders for non UTA2.0 account')
         request = {
             'category': category,
             'request': ordersRequests,
         }
-        response = self.privatePostV5OrderCreateBatch(self.extend(request, params))
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'list', [])
-        retInfo = self.safe_value(response, 'retExtInfo', {})
-        codes = self.safe_value(retInfo, 'list', [])
-        # self.extend the error with the unsuccessful orders
+        response = self.privatePostV5OrderCreateBatch(self.extend(request, paramsValue))
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
+        retInfo = self.safe_dict(response, 'retExtInfo', {})
+        codes = self.safe_list(retInfo, 'list', [])
+        # extend the error with the unsuccessful orders
         for i in range(0, len(codes)):
             code = codes[i]
             retCode = self.safe_integer(code, 'code')
@@ -3619,178 +4468,86 @@ class bybit(Exchange, ImplicitAPI):
         #
         return self.parse_orders(data)
 
-    def create_usdc_order(self, symbol, type, side, amount: float, price: float = None, params={}):
-        self.load_markets()
+    def edit_order_request(self, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
+        if type is None:
+            raise ArgumentsRequired(self.id + ' requires a type argument')
+        if side is None:
+            raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        if type == 'market':
-            raise NotSupported(self.id + ' createOrder does not allow market orders for ' + symbol + ' markets')
-        lowerCaseType = type.lower()
-        if (price is None) and (lowerCaseType == 'limit'):
-            raise ArgumentsRequired(self.id + ' createOrder requires a price argument for limit orders')
         request = {
             'symbol': market['id'],
-            'side': self.capitalize(side),
-            'orderType': self.capitalize(lowerCaseType),  # limit or market
-            'timeInForce': 'GoodTillCancel',  # ImmediateOrCancel, FillOrKill, PostOnly
-            'orderQty': self.amount_to_precision(symbol, amount),
-            # 'takeProfit': 123.45,  # take profit price, only take effect upon opening the position
-            # 'stopLoss': 123.45,  # stop loss price, only take effect upon opening the position
-            # 'reduceOnly': False,  # reduce only, required for linear orders
-            # when creating a closing order, bybit recommends a True value for
-            #  closeOnTrigger to avoid failing due to insufficient available margin
-            # 'closeOnTrigger': False, required for linear orders
-            # 'orderLinkId': 'string',  # unique client order id, max 36 characters
-            # 'triggerPrice': 123.45,  # trigger price, required for conditional orders
-            # 'trigger_by': 'MarkPrice',  # IndexPrice, MarkPrice
-            # 'tptriggerby': 'MarkPrice',  # IndexPrice, MarkPrice
-            # 'slTriggerBy': 'MarkPrice',  # IndexPrice, MarkPrice
-            # 'orderFilter': 'Order' or 'StopOrder'
-            # 'mmp': False  # market maker protection
+            # 'orderId': id,
+            # 'orderLinkId': 'string', // unique client order id, max 36 characters
+            # 'takeProfit': 123.45, // take profit price, only take effect upon opening the position
+            # 'stopLoss': 123.45, // stop loss price, only take effect upon opening the position
+            # 'triggerPrice': 123.45, // trigger price, required for conditional orders
+            # 'triggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # 'tpTriggerby': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # 'slTriggerBy': 'MarkPrice', // IndexPrice, MarkPrice, LastPrice
+            # Valid for option only.
+            # 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         }
-        isMarket = lowerCaseType == 'market'
-        isLimit = lowerCaseType == 'limit'
-        if isLimit is not None:
-            request['orderPrice'] = self.price_to_precision(symbol, price)
-        exchangeSpecificParam = self.safe_string(params, 'time_in_force')
-        timeInForce = self.safe_string_lower(params, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, exchangeSpecificParam == 'PostOnly', params)
-        if postOnly:
-            request['time_in_force'] = 'PostOnly'
-        elif timeInForce == 'gtc':
-            request['time_in_force'] = 'GoodTillCancel'
-        elif timeInForce == 'fok':
-            request['time_in_force'] = 'FillOrKill'
-        elif timeInForce == 'ioc':
-            request['time_in_force'] = 'ImmediateOrCancel'
-        if market['swap']:
-            triggerPrice = self.safe_value_2(params, 'stopPrice', 'triggerPrice')
-            stopLossTriggerPrice = self.safe_value(params, 'stopLossPrice', triggerPrice)
-            takeProfitTriggerPrice = self.safe_value(params, 'takeProfitPrice')
-            stopLoss = self.safe_value(params, 'stopLoss')
-            takeProfit = self.safe_value(params, 'takeProfit')
-            isStopLossTriggerOrder = stopLossTriggerPrice is not None
-            isTakeProfitTriggerOrder = takeProfitTriggerPrice is not None
-            isStopLoss = stopLoss is not None
-            isTakeProfit = takeProfit is not None
-            isStopOrder = isStopLossTriggerOrder or isTakeProfitTriggerOrder
-            if isStopOrder:
-                request['orderFilter'] = 'StopOrder'
-                request['trigger_by'] = 'LastPrice'
-                stopPx = stopLossTriggerPrice if isStopLossTriggerOrder else takeProfitTriggerPrice
-                preciseStopPrice = self.price_to_precision(symbol, stopPx)
-                request['triggerPrice'] = preciseStopPrice
-                delta = self.number_to_string(market['precision']['price'])
-                request['basePrice'] = Precise.string_sub(preciseStopPrice, delta) if isStopLossTriggerOrder else Precise.string_add(preciseStopPrice, delta)
-            elif isStopLoss or isTakeProfit:
-                if isStopLoss:
-                    slTriggerPrice = self.safe_value_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
-                    request['stopLoss'] = self.price_to_precision(symbol, slTriggerPrice)
-                if isTakeProfit:
-                    tpTriggerPrice = self.safe_value_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
-                    request['takeProfit'] = self.price_to_precision(symbol, tpTriggerPrice)
-            else:
-                request['orderFilter'] = 'Order'
-        clientOrderId = self.safe_string(params, 'clientOrderId')
-        if clientOrderId is not None:
+        clientOrderId = self.safe_string_2(params, 'orderLinkId', 'clientOrderId')
+        if clientOrderId is None:
+            request['orderId'] = id
+        else:
             request['orderLinkId'] = clientOrderId
-        elif market['option']:
-            # mandatory field for options
-            request['orderLinkId'] = self.uuid16()
-        params = self.omit(params, ['stopPrice', 'timeInForce', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'postOnly', 'clientOrderId'])
-        response = None
-        if market['option']:
-            response = self.privatePostOptionUsdcOpenapiPrivateV1PlaceOrder(self.extend(request, params))
-        else:
-            response = self.privatePostPerpetualUsdcOpenapiPrivateV1PlaceOrder(self.extend(request, params))
-        #
-        #     {
-        #         "retCode":0,
-        #         "retMsg":"",
-        #         "result":{
-        #            "orderId":"34450a59-325e-4296-8af0-63c7c524ae33",
-        #            "orderLinkId":"",
-        #            "mmp":false,
-        #            "symbol":"BTCPERP",
-        #            "orderType":"Limit",
-        #            "side":"Buy",
-        #            "orderQty":"0.00100000",
-        #            "orderPrice":"20000.00",
-        #            "iv":"0",
-        #            "timeInForce":"GoodTillCancel",
-        #            "orderStatus":"Created",
-        #            "createdAt":"1652261746007873",
-        #            "basePrice":"0.00",
-        #            "triggerPrice":"0.00",
-        #            "takeProfit":"0.00",
-        #            "stopLoss":"0.00",
-        #            "slTriggerBy":"UNKNOWN",
-        #            "tpTriggerBy":"UNKNOWN"
-        #     }
-        #
-        order = self.safe_value(response, 'result', {})
-        return self.parse_order(order, market)
-
-    def edit_usdc_order(self, id, symbol, type, side, amount=None, price=None, params={}):
-        self.load_markets()
-        market = self.market(symbol)
-        request = {
-            'symbol': market['id'],
-            'orderId': id,
-        }
+        category, paramsValue = self.get_bybit_type('editOrderRequest', market, params)
+        request['category'] = category
         if amount is not None:
-            request['orderQty'] = self.amount_to_precision(symbol, amount)
+            request['qty'] = self.get_amount(symbol, amount)
         if price is not None:
-            request['orderPrice'] = self.price_to_precision(symbol, price)
-        response = None
-        if market['option']:
-            response = self.privatePostOptionUsdcOpenapiPrivateV1ReplaceOrder(self.extend(request, params))
-        else:
-            isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-            triggerPrice = self.safe_value_2(params, 'stopPrice', 'triggerPrice')
-            stopLossPrice = self.safe_value(params, 'stopLossPrice')
-            isStopLossOrder = stopLossPrice is not None
-            takeProfitPrice = self.safe_value(params, 'takeProfitPrice')
-            isTakeProfitOrder = takeProfitPrice is not None
-            isStopOrder = isStopLossOrder or isTakeProfitOrder or isStop
-            if isStopOrder:
-                request['orderFilter'] = 'StopOrder' if isStop else 'Order'
-                if triggerPrice is not None:
-                    request['triggerPrice'] = self.price_to_precision(symbol, triggerPrice)
-                if stopLossPrice is not None:
-                    request['stopLoss'] = self.price_to_precision(symbol, stopLossPrice)
-                if takeProfitPrice is not None:
-                    request['takeProfit'] = self.price_to_precision(symbol, takeProfitPrice)
-            params = self.omit(params, ['stop', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
-            response = self.privatePostPerpetualUsdcOpenapiPrivateV1ReplaceOrder(self.extend(request, params))
-        #
-        #    {
-        #        "retCode": 0,
-        #        "retMsg": "OK",
-        #        "result": {
-        #            "outRequestId": "",
-        #            "symbol": "BTC-13MAY22-40000-C",
-        #            "orderId": "8c65df91-91fc-461d-9b14-786379ef138c",
-        #            "orderLinkId": "AAAAA41133"
-        #        },
-        #        "retExtMap": {}
-        #   }
-        #
-        result = self.safe_value(response, 'result', {})
-        return self.parse_order(result, market)
+            request['price'] = self.get_price(symbol, self.number_to_string(price))
+        triggerPrice = self.safe_string_2(paramsValue, 'triggerPrice', 'stopPrice')
+        stopLossTriggerPrice = self.safe_string(paramsValue, 'stopLossPrice')
+        takeProfitTriggerPrice = self.safe_string(paramsValue, 'takeProfitPrice')
+        stopLoss = self.safe_value(paramsValue, 'stopLoss')
+        takeProfit = self.safe_value(paramsValue, 'takeProfit')
+        isStopLossOrder = stopLossTriggerPrice is not None
+        isTakeProfitOrder = takeProfitTriggerPrice is not None
+        hasStopLoss = stopLoss is not None
+        hasTakeProfit = takeProfit is not None
+        if isStopLossOrder or isTakeProfitOrder:
+            if isStopLossOrder:
+                triggerPrice = stopLossTriggerPrice
+            else:
+                triggerPrice = takeProfitTriggerPrice
+        if triggerPrice is not None:
+            triggerPriceRequest = triggerPrice if (triggerPrice == '0') else self.get_price(symbol, triggerPrice)
+            request['triggerPrice'] = triggerPriceRequest
+            triggerBy = self.safe_string(paramsValue, 'triggerBy', 'LastPrice')
+            request['triggerBy'] = triggerBy
+        if hasStopLoss or hasTakeProfit:
+            if hasStopLoss:
+                slTriggerPrice = self.safe_string_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
+                stopLossRequest = slTriggerPrice if (slTriggerPrice == '0') else self.get_price(symbol, slTriggerPrice)
+                request['stopLoss'] = stopLossRequest
+                slTriggerBy = self.safe_string(paramsValue, 'slTriggerBy', 'LastPrice')
+                request['slTriggerBy'] = slTriggerBy
+            if hasTakeProfit:
+                tpTriggerPrice = self.safe_string_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
+                takeProfitRequest = tpTriggerPrice if (tpTriggerPrice == '0') else self.get_price(symbol, tpTriggerPrice)
+                request['takeProfit'] = takeProfitRequest
+                tpTriggerBy = self.safe_string(paramsValue, 'tpTriggerBy', 'LastPrice')
+                request['tpTriggerBy'] = tpTriggerBy
+        return request
 
-    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: float = None, price: float = None, params={}):
+    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
         edit a trade order
-        :see: https://bybit-exchange.github.io/docs/v5/order/amend-order
-        :see: https://bybit-exchange.github.io/docs/derivatives/unified/replace-order
-        :see: https://bybit-exchange.github.io/docs/api-explorer/derivatives/trade/contract/replace-order
+
+        https://bybit-exchange.github.io/docs/v5/order/amend-order
+        https://bybit-exchange.github.io/docs/derivatives/unified/replace-order
+        https://bybit-exchange.github.io/docs/api-explorer/derivatives/trade/contract/replace-order
+
         :param str id: cancel order id
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float price: the price at which the order is to be fullfilled, in units of the base currency, ignored in market orders
+        :param float price: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.clientOrderId]: unique client order id
         :param float [params.triggerPrice]: The price that a trigger order is triggered at
         :param float [params.stopLossPrice]: The price that a stop loss order is triggered at
         :param float [params.takeProfitPrice]: The price that a take profit order is triggered at
@@ -3801,77 +4558,13 @@ class bybit(Exchange, ImplicitAPI):
         :param str [params.triggerBy]: 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for triggerPrice
         :param str [params.slTriggerBy]: 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for stopLoss
         :param str [params.tpTriggerby]: 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' editOrder() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.check_required_argument('editOrder', symbol, 'symbol')
         market = self.market(symbol)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        isUsdcSettled = market['settle'] == 'USDC'
-        if isUsdcSettled and not isUnifiedAccount:
-            return self.edit_usdc_order(id, symbol, type, side, amount, price, params)
-        request = {
-            'symbol': market['id'],
-            'orderId': id,
-            # 'orderLinkId': 'string',  # unique client order id, max 36 characters
-            # 'takeProfit': 123.45,  # take profit price, only take effect upon opening the position
-            # 'stopLoss': 123.45,  # stop loss price, only take effect upon opening the position
-            # 'triggerPrice': 123.45,  # trigger price, required for conditional orders
-            # 'triggerBy': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # 'tpTriggerby': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # 'slTriggerBy': 'MarkPrice',  # IndexPrice, MarkPrice, LastPrice
-            # Valid for option only.
-            # 'orderIv': '0',  # Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
-        }
-        if market['spot']:
-            request['category'] = 'spot'
-        elif market['linear']:
-            request['category'] = 'linear'
-        elif market['inverse']:
-            request['category'] = 'inverse'
-        elif market['option']:
-            request['category'] = 'option'
-        if amount is not None:
-            request['qty'] = self.amount_to_precision(symbol, amount)
-        if price is not None:
-            request['price'] = self.price_to_precision(symbol, price)
-        if amount is not None:
-            request['qty'] = self.amount_to_precision(symbol, amount)
-        triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
-        stopLossTriggerPrice = self.safe_string(params, 'stopLossPrice')
-        takeProfitTriggerPrice = self.safe_string(params, 'takeProfitPrice')
-        stopLoss = self.safe_value(params, 'stopLoss')
-        takeProfit = self.safe_value(params, 'takeProfit')
-        isStopLossTriggerOrder = stopLossTriggerPrice is not None
-        isTakeProfitTriggerOrder = takeProfitTriggerPrice is not None
-        isStopLoss = stopLoss is not None
-        isTakeProfit = takeProfit is not None
-        if isStopLossTriggerOrder or isTakeProfitTriggerOrder:
-            triggerPrice = stopLossTriggerPrice if isStopLossTriggerOrder else takeProfitTriggerPrice
-        if triggerPrice is not None:
-            triggerPriceRequest = triggerPrice if (triggerPrice == '0') else self.price_to_precision(symbol, triggerPrice)
-            request['triggerPrice'] = triggerPriceRequest
-            triggerBy = self.safe_string(params, 'triggerBy', 'LastPrice')
-            request['triggerBy'] = triggerBy
-        if isStopLoss or isTakeProfit:
-            if isStopLoss:
-                slTriggerPrice = self.safe_string_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
-                stopLossRequest = slTriggerPrice if (slTriggerPrice == '0') else self.price_to_precision(symbol, slTriggerPrice)
-                request['stopLoss'] = stopLossRequest
-                slTriggerBy = self.safe_string(params, 'slTriggerBy', 'LastPrice')
-                request['slTriggerBy'] = slTriggerBy
-            if isTakeProfit:
-                tpTriggerPrice = self.safe_string_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
-                takeProfitRequest = tpTriggerPrice if (tpTriggerPrice == '0') else self.price_to_precision(symbol, tpTriggerPrice)
-                request['takeProfit'] = takeProfitRequest
-                tpTriggerBy = self.safe_string(params, 'tpTriggerBy', 'LastPrice')
-                request['tpTriggerBy'] = tpTriggerBy
-        clientOrderId = self.safe_string(params, 'clientOrderId')
-        if clientOrderId is not None:
-            request['orderLinkId'] = clientOrderId
-        params = self.omit(params, ['stopPrice', 'stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'clientOrderId', 'stopLoss', 'takeProfit'])
+        request = self.edit_order_request(id, symbol, type, side, amount, price, params)
         response = self.privatePostV5OrderAmend(self.extend(request, params))
         #
         #     {
@@ -3885,91 +4578,139 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672217093461
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         return self.safe_order({
             'info': response,
             'id': self.safe_string(result, 'orderId'),
-        })
+            'clientOrderId': self.safe_string(result, 'orderLinkId'),
+        }, market)
 
-    def cancel_usdc_order(self, id, symbol: Str = None, params={}):
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' cancelUsdcOrder() requires a symbol argument')
-        self.load_markets()
-        market = self.market(symbol)
-        request = {
-            'symbol': market['id'],
-            # 'orderLinkId': 'string',  # one of order_id, stop_order_id or order_link_id is required
-            # 'orderId': id,
-        }
-        isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
-        if id is not None:  # The user can also use argument params["order_link_id"]
-            request['orderId'] = id
-        response = None
-        if market['option']:
-            response = self.privatePostOptionUsdcOpenapiPrivateV1CancelOrder(self.extend(request, params))
-        else:
-            request['orderFilter'] = 'StopOrder' if isStop else 'Order'
-            response = self.privatePostPerpetualUsdcOpenapiPrivateV1CancelOrder(self.extend(request, params))
-        #
-        #     {
-        #         "retCode": 0,
-        #         "retMsg": "OK",
-        #         "result": {
-        #             "outRequestId": "",
-        #             "symbol": "BTC-13MAY22-40000-C",
-        #             "orderId": "8c65df91-91fc-461d-9b14-786379ef138c",
-        #             "orderLinkId": ""
-        #         },
-        #         "retExtMap": {}
-        #     }
-        #
-        result = self.safe_value(response, 'result', {})
-        return self.parse_order(result, market)
-
-    def cancel_order(self, id: str, symbol: Str = None, params={}):
+    def edit_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
-        cancels an open order
-        :see: https://bybit-exchange.github.io/docs/v5/order/cancel-order
-        :param str id: order id
-        :param str symbol: unified symbol of the market the order was made in
+        edit a list of trade orders
+
+        https://bybit-exchange.github.io/docs/v5/order/batch-amend
+
+        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: *spot only* whether the order is a stop order
-        :param str [params.orderFilter]: *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        ordersRequests = []
+        orderSymbols = []
+        for i in range(0, len(orders)):
+            rawOrder = self.safe_dict(orders, i)
+            symbol = self.safe_string(rawOrder, 'symbol')
+            orderSymbols.append(symbol)
+            id = self.safe_string(rawOrder, 'id')
+            type = self.safe_string(rawOrder, 'type')
+            side = self.safe_string(rawOrder, 'side')
+            amount = self.safe_value(rawOrder, 'amount')
+            price = self.safe_value(rawOrder, 'price')
+            orderParams = self.safe_dict(rawOrder, 'params', {})
+            orderRequest = self.edit_order_request(id, symbol, type, side, amount, price, orderParams)
+            del orderRequest['category']
+            ordersRequests.append(orderRequest)
+        symbols = self.market_symbols(orderSymbols, None, False, True, True)
+        market = self.market(symbols[0])
+        unifiedMarginStatus = self.safe_integer(self.options, 'unifiedMarginStatus', 6)
+        category, paramsValue = self.get_bybit_type('editOrders', market, params)
+        if (category == 'inverse') and (unifiedMarginStatus < 5):
+            raise NotSupported(self.id + ' editOrders does not allow inverse orders for non UTA2.0 account')
+        request = {
+            'category': category,
+            'request': ordersRequests,
+        }
+        response = self.privatePostV5OrderAmendBatch(self.extend(request, paramsValue))
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
+        retInfo = self.safe_dict(response, 'retExtInfo', {})
+        codes = self.safe_list(retInfo, 'list', [])
+        # extend the error with the unsuccessful orders
+        for i in range(0, len(codes)):
+            code = codes[i]
+            retCode = self.safe_integer(code, 'code')
+            if retCode != 0:
+                data[i] = self.extend(data[i], code)
+        #
+        # {
+        #     "retCode": 0,
+        #     "retMsg": "OK",
+        #     "result": {
+        #         "list": [
+        #             {
+        #                 "category": "option",
+        #                 "symbol": "ETH-30DEC22-500-C",
+        #                 "orderId": "b551f227-7059-4fb5-a6a6-699c04dbd2f2",
+        #                 "orderLinkId": ""
+        #             },
+        #             {
+        #                 "category": "option",
+        #                 "symbol": "ETH-30DEC22-700-C",
+        #                 "orderId": "fa6a595f-1a57-483f-b9d3-30e9c8235a52",
+        #                 "orderLinkId": ""
+        #             }
+        #         ]
+        #     },
+        #     "retExtInfo": {
+        #         "list": [
+        #             {
+        #                 "code": 0,
+        #                 "msg": "OK"
+        #             },
+        #             {
+        #                 "code": 0,
+        #                 "msg": "OK"
+        #             }
+        #         ]
+        #     },
+        #     "time": 1672222808060
+        # }
+        #
+        return self.parse_orders(data)
+
+    def cancel_order_request(self, id: str, symbol: Str = None, params: dict = {}) -> dict:
         market = self.market(symbol)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        isUsdcSettled = market['settle'] == 'USDC'
-        if isUsdcSettled and not isUnifiedAccount:
-            return self.cancel_usdc_order(id, symbol, params)
         request = {
             'symbol': market['id'],
             # 'orderLinkId': 'string',
             # 'orderId': id,
             # conditional orders
-            # 'orderFilter': '',  # Valid for spot only. Order,tpslOrder. If not passed, Order by default
+            # 'orderFilter': '', // Valid for spot only. Order,tpslOrder. If not passed, Order by default
         }
-        if market['spot']:
+        if self.safe_bool(market, 'spot', False):
             # only works for spot market
-            isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-            params = self.omit(params, ['stop', 'trigger'])
-            request['orderFilter'] = 'StopOrder' if isStop else 'Order'
+            isTrigger = self.safe_bool_2(params, 'stop', 'trigger', False)
+            request['orderFilter'] = 'StopOrder' if (isTrigger) else 'Order'
         if id is not None:  # The user can also use argument params["orderLinkId"]
             request['orderId'] = id
-        if market['spot']:
-            request['category'] = 'spot'
-        elif market['linear']:
-            request['category'] = 'linear'
-        elif market['inverse']:
-            request['category'] = 'inverse'
-        elif market['option']:
-            request['category'] = 'option'
-        response = self.privatePostV5OrderCancel(self.extend(request, params))
+        paramsOmitted = self.omit(params, ['stop', 'trigger']) if (self.safe_bool(market, 'spot', False)) else params
+        category, paramsCategory = self.get_bybit_type('cancelOrderRequest', market, paramsOmitted)
+        request['category'] = category
+        return self.extend(request, paramsCategory)
+
+    def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
+        """
+        cancels an open order
+
+        https://bybit-exchange.github.io/docs/v5/order/cancel-order
+
+        :param str id: order id
+        :param str symbol: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: *spot only* whether the order is a trigger order
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.orderFilter]: *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if symbol is None:
+            raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        requestExtended = self.cancel_order_request(id, symbol, params)
+        response = self.privatePostV5OrderCancel(requestExtended)
         #
         #     {
         #         "retCode": 0,
@@ -3982,89 +4723,252 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672217377164
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         return self.parse_order(result, market)
 
-    def cancel_all_usdc_orders(self, symbol: Str = None, params={}):
+    def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
+        """
+        cancel multiple orders
+
+        https://bybit-exchange.github.io/docs/v5/order/batch-cancel
+
+        :param str[] ids: order ids
+        :param str symbol: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str[] [params.clientOrderIds]: client order ids
+        :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
         if symbol is None:
-            raise ArgumentsRequired(self.id + ' cancelAllUsdcOrders() requires a symbol argument')
-        self.load_markets()
+            raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument')
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
+        types = self.is_unified_enabled()
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
+        if enableUnifiedAccount is not True:
+            raise NotSupported(self.id + ' cancelOrders() supports UTA accounts only')
+        category, paramsValue = self.get_bybit_type('cancelOrders', market, params)
+        if category == 'inverse':
+            raise NotSupported(self.id + ' cancelOrders does not allow inverse orders')
+        ordersRequests = []
+        clientOrderIds = self.safe_list_2(paramsValue, 'clientOrderIds', 'clientOids', [])
+        paramsOmitted = self.omit(paramsValue, ['clientOrderIds', 'clientOids'])
+        for i in range(0, len(clientOrderIds)):
+            ordersRequests.append({
+                'symbol': market['id'],
+                'orderLinkId': self.safe_string(clientOrderIds, i),
+            })
+        for i in range(0, len(ids)):
+            ordersRequests.append({
+                'symbol': market['id'],
+                'orderId': self.safe_string(ids, i),
+            })
         request = {
-            'symbol': market['id'],
+            'category': category,
+            'request': ordersRequests,
         }
-        response = None
-        if market['option']:
-            response = self.privatePostOptionUsdcOpenapiPrivateV1CancelAll(self.extend(request, params))
-        else:
-            isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-            if isStop:
-                request['orderFilter'] = 'StopOrder'
-            else:
-                request['orderFilter'] = 'Order'
-            params = self.omit(params, ['stop', 'trigger'])
-            response = self.privatePostPerpetualUsdcOpenapiPrivateV1CancelAll(self.extend(request, params))
+        response = self.privatePostV5OrderCancelBatch(self.extend(request, paramsOmitted))
         #
         #     {
-        #         "retCode": 0,
+        #         "retCode": "0",
         #         "retMsg": "OK",
-        #         "retExtMap": {},
-        #         "result": [
-        #             {
-        #                 "outRequestId": "cancelAll-290119-1652176443114-0",
-        #                 "symbol": "BTC-13MAY22-40000-C",
-        #                 "orderId": "fa6cd740-56ed-477d-9385-90ccbfee49ca",
-        #                 "orderLinkId": "",
-        #                 "errorCode": 0,
-        #                 "errorDesc": ""
-        #             }
-        #         ]
+        #         "result": {
+        #             "list": [
+        #                 {
+        #                     "category": "spot",
+        #                     "symbol": "BTCUSDT",
+        #                     "orderId": "1636282505818800896",
+        #                     "orderLinkId": "1636282505818800897"
+        #                 },
+        #                 {
+        #                     "category": "spot",
+        #                     "symbol": "BTCUSDT",
+        #                     "orderId": "1636282505818800898",
+        #                     "orderLinkId": "1636282505818800899"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {
+        #             "list": [
+        #                 {
+        #                     "code": "0",
+        #                     "msg": "OK"
+        #                 },
+        #                 {
+        #                     "code": "0",
+        #                     "msg": "OK"
+        #                 }
+        #             ]
+        #         },
+        #         "time": "1709796158501"
         #     }
         #
-        result = self.safe_value(response, 'result', [])
-        if not isinstance(result, list):
-            return response
-        return self.parse_orders(result, market)
+        result = self.safe_dict(response, 'result', {})
+        row = self.safe_list(result, 'list', [])
+        return self.parse_orders(row, market)
 
-    def cancel_all_orders(self, symbol: Str = None, params={}):
+    def cancel_all_orders_after(self, timeout: Int, params: dict = {}) -> dict:
+        """
+        dead man's switch, cancel all orders after the given timeout
+
+        https://bybit-exchange.github.io/docs/v5/order/dcp
+
+        :param number timeout: time in milliseconds
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.product]: OPTIONS, DERIVATIVES, SPOT, default is 'DERIVATIVES'
+        :returns dict: the api result
+        """
+        if self.markets is None:
+            self.load_markets()
+        if timeout is None:
+            raise ExchangeError(self.id + ' cancelAllOrdersAfter() missing timeout')
+        request = {
+            'timeWindow': self.parse_to_int(timeout / 1000),
+        }
+        type, paramsMarketType = self.handle_market_type_and_params('cancelAllOrdersAfter', None, params, 'swap')
+        productMap = {
+            'spot': 'SPOT',
+            'swap': 'DERIVATIVES',
+            'option': 'OPTIONS',
+        }
+        product = self.safe_string(productMap, type, type)
+        request['product'] = product
+        response = self.privatePostV5OrderDisconnectedCancelAll(self.extend(request, paramsMarketType))
+        #
+        # {
+        #     "retCode": 0,
+        #     "retMsg": "success"
+        # }
+        #
+        return response
+
+    def cancel_orders_for_symbols(self, orders: list[CancellationRequest], params: dict = {}) -> list[Order]:
+        """
+        cancel multiple orders for multiple symbols
+
+        https://bybit-exchange.github.io/docs/v5/order/batch-cancel
+
+        :param CancellationRequest[] orders: list of order ids with symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        types = self.is_unified_enabled()
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
+        if enableUnifiedAccount is not True:
+            raise NotSupported(self.id + ' cancelOrdersForSymbols() supports UTA accounts only')
+        ordersRequests = []
+        category = None
+        # getBybitType consumes its options from the params threaded through every order
+        query = params
+        for i in range(0, len(orders)):
+            order = self.safe_dict(orders, i)
+            symbol = self.safe_string(order, 'symbol')
+            market = self.market(symbol)
+            currentCategory = None
+            currentCategory, query = self.get_bybit_type('cancelOrders', market, query)
+            if currentCategory == 'inverse':
+                raise NotSupported(self.id + ' cancelOrdersForSymbols does not allow inverse orders')
+            if (category is not None) and (category != currentCategory):
+                raise ExchangeError(self.id + ' cancelOrdersForSymbols requires all orders to be of the same category (linear, spot or option))')
+            category = currentCategory
+            id = self.safe_string(order, 'id')
+            clientOrderId = self.safe_string(order, 'clientOrderId')
+            idKey = 'orderId'
+            if clientOrderId is not None:
+                idKey = 'orderLinkId'
+            orderItem = {
+                'symbol': market['id'],
+            }
+            orderItem[idKey] = id if (idKey == 'orderId') else clientOrderId
+            ordersRequests.append(orderItem)
+        request = {
+            'category': category,
+            'request': ordersRequests,
+        }
+        response = self.privatePostV5OrderCancelBatch(self.extend(request, query))
+        #
+        #     {
+        #         "retCode": "0",
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "list": [
+        #                 {
+        #                     "category": "spot",
+        #                     "symbol": "BTCUSDT",
+        #                     "orderId": "1636282505818800896",
+        #                     "orderLinkId": "1636282505818800897"
+        #                 },
+        #                 {
+        #                     "category": "spot",
+        #                     "symbol": "BTCUSDT",
+        #                     "orderId": "1636282505818800898",
+        #                     "orderLinkId": "1636282505818800899"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {
+        #             "list": [
+        #                 {
+        #                     "code": "0",
+        #                     "msg": "OK"
+        #                 },
+        #                 {
+        #                     "code": "0",
+        #                     "msg": "OK"
+        #                 }
+        #             ]
+        #         },
+        #         "time": "1709796158501"
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        row = self.safe_list(result, 'list', [])
+        return self.parse_orders(row)
+
+    def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
-        :see: https://bybit-exchange.github.io/docs/v5/order/cancel-all
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+
+        https://bybit-exchange.github.io/docs/v5/order/cancel-all
+
+        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: True if stop order
+        :param boolean [params.trigger]: True if trigger order
+        :param boolean [params.stop]: alias for trigger
         :param str [params.type]: market type, ['swap', 'option', 'spot']
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
         :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
-        :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         market = None
         request = {}
         if symbol is not None:
-            market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
-            if isUsdcSettled and not isUnifiedAccount:
-                return self.cancel_all_usdc_orders(symbol, params)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('cancelAllOrders', market, params)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('cancelAllOrders', market, params)
         request['category'] = type
         if (type == 'option') and not isUnifiedAccount:
             raise NotSupported(self.id + ' cancelAllOrders() Normal Account not support ' + type + ' market')
         if (type == 'linear') or (type == 'inverse'):
-            baseCoin = self.safe_string(params, 'baseCoin')
+            baseCoin = self.safe_string(paramsValue, 'baseCoin')
             if symbol is None and baseCoin is None:
                 defaultSettle = self.safe_string(self.options, 'defaultSettle', 'USDT')
-                request['settleCoin'] = self.safe_string(params, 'settleCoin', defaultSettle)
-        isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
-        if isStop:
+                request['settleCoin'] = self.safe_string(paramsValue, 'settleCoin', defaultSettle)
+        isTrigger = self.safe_bool_2(paramsValue, 'stop', 'trigger', False)
+        paramsOmitted = self.omit(paramsValue, ['stop', 'trigger'])
+        if isTrigger:
             request['orderFilter'] = 'StopOrder'
-        response = self.privatePostV5OrderCancelAll(self.extend(request, params))
+        response = self.privatePostV5OrderCancelAll(self.extend(request, paramsOmitted))
         #
         # linear / inverse / option
         #     {
@@ -4093,549 +4997,77 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1676962409398
         #     }
         #
-        result = self.safe_value(response, 'result', [])
-        orders = self.safe_value(result, 'list')
+        result = self.safe_dict(response, 'result', {})
+        orders = self.safe_list(result, 'list')
         if not isinstance(orders, list):
-            return response
+            return [self.safe_order({'info': response})]
         return self.parse_orders(orders, market)
 
-    def fetch_usdc_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        self.load_markets()
-        market = None
-        request = {
-            # 'category': '',  # Type. PERPETUAL, OPTION
-            # 'symbol': '',  # Contract name
-            # 'baseCoin': '',  # Base currency
-            # 'orderId': '',  # Order ID
-            # 'orderLinkId': '',  # Custom ID used for cross-platform strategy remarks; a max. of 32 characters
-            # 'orderStatus': '',  # Order status
-            # 'orderFilter': '',  # refer to Order Filter
-            # 'direction': '',  # prev: prev page, next: next page.
-            # 'limit': 0,  # Limit for data size per page, max size is 50. Default 20 pieces of data per page
-            # 'cursor': '',  # API pass-through
-        }
-        if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.handle_market_type_and_params('fetchOrders', market, params)
-        if type == 'swap':
-            request['category'] = 'PERPETUAL'
-        else:
-            request['category'] = 'OPTION'
-        isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
-        if isStop:
-            request['orderFilter'] = 'StopOrder'
-        if limit is not None:
-            request['limit'] = limit
-        response = self.privatePostOptionUsdcOpenapiPrivateV1QueryOrderHistory(self.extend(request, params))
-        #
-        #     {
-        #         "result": {
-        #         "cursor": "640034d1-97ec-4382-9983-694898c03ba3%3A1640854950675%2C640034d1-97ec-4382-9983-694898c03ba3%3A1640854950675",
-        #             "resultTotalSize": 1,
-        #             "dataList": [
-        #             {
-        #                 "symbol": "ETHPERP",
-        #                 "orderType": "Limit",
-        #                 "orderLinkId": "",
-        #                 "orderId": "c04ad17d-ca85-45d1-859e-561e7236f6db",
-        #                 "cancelType": "UNKNOWN",
-        #                 "stopOrderType": "UNKNOWN",
-        #                 "orderStatus": "Filled",
-        #                 "updateTimeStamp": "1666178097006",
-        #                 "takeProfit": "0.0000",
-        #                 "cumExecValue": "12.9825",
-        #                 "createdAt": "1666178096996",
-        #                 "blockTradeId": "",
-        #                 "orderPnl": "",
-        #                 "price": "1300.0",
-        #                 "tpTriggerBy": "UNKNOWN",
-        #                 "timeInForce": "GoodTillCancel",
-        #                 "updatedAt": "1666178097006",
-        #                 "basePrice": "",
-        #                 "realisedPnl": "0.0000",
-        #                 "side": "Buy",
-        #                 "triggerPrice": "0.0",
-        #                 "cumExecFee": "0.0078",
-        #                 "leavesQty": "0.000",
-        #                 "cashFlow": "",
-        #                 "slTriggerBy": "UNKNOWN",
-        #                 "iv": "",
-        #                 "closeOnTrigger": "UNKNOWN",
-        #                 "cumExecQty": "0.010",
-        #                 "reduceOnly": 0,
-        #                 "qty": "0.010",
-        #                 "stopLoss": "0.0000",
-        #                 "triggerBy": "UNKNOWN",
-        #                 "orderIM": ""
-        #             }
-        #         ]
-        #         },
-        #         "retCode": 0,
-        #         "retMsg": "Success."
-        #     }
-        #
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'dataList', [])
-        return self.parse_orders(data, market, since, limit)
-
-    def fetch_order_classic(self, id: str, symbol: Str = None, params={}):
+    def fetch_order_classic(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user *classic accounts only*
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if market['spot']:
+        if self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' fetchOrder() is not supported for spot markets')
         request = {
             'orderId': id,
         }
-        result = self.fetch_orders(symbol, None, None, self.extend(request, params))
+        result = self.fetch_orders_classic(symbol, None, None, self.extend(request, params))
         length = len(result)
         if length == 0:
-            isTrigger = self.safe_bool_n(params, ['trigger', 'stop'], False)
-            extra = '' if isTrigger else 'If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
+            isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
+            extra = '' if (isTrigger) else ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
             raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
         if length > 1:
             raise InvalidOrder(self.id + ' returned more than one order')
-        return self.safe_value(result, 0)
+        return self.safe_dict(result, 0)
 
-    def fetch_order(self, id: str, symbol: Str = None, params={}) -> Order:
+    def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
-         *classic accounts only/ spot not supported*  fetches information on an order made by the user *classic accounts only*
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
+classic accounts only/ spot not supported*  fetches information on an order made by the user *classic accounts only*
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str id: the order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param dict [params.acknowledged]: to suppress the warning, set to True
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        res = self.is_unified_enabled()
-        enableUnifiedAccount = self.safe_bool(res, 1)
-        if enableUnifiedAccount:
-            raise NotSupported(self.id + ' fetchOrder() is not supported after the 5/02 update for UTA accounts, please use fetchOpenOrder or fetchClosedOrder')
-        return self.fetch_order_classic(id, symbol, params)
-
-    def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
-        res = self.is_unified_enabled()
-        """
-        *classic accounts only/ spot not supported* fetches information on multiple orders made by the user *classic accounts only/ spot not supported*
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str symbol: unified market symbol of the market orders were made in
-        :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: True if stop order
-        :param str [params.type]: market type, ['swap', 'option']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        enableUnifiedAccount = self.safe_bool(res, 1)
-        if enableUnifiedAccount:
-            raise NotSupported(self.id + ' fetchOrders() is not supported after the 5/02 update for UTA accounts, please use fetchOpenOrders, fetchClosedOrders or fetchCanceledOrders')
-        return self.fetch_orders_classic(symbol, since, limit, params)
-
-    def fetch_orders_classic(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
-        """
-        fetches information on multiple orders made by the user *classic accounts only*
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str symbol: unified market symbol of the market orders were made in
-        :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: True if stop order
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOrders', 'paginate')
-        if paginate:
-            return self.fetch_paginated_call_cursor('fetchOrders', symbol, since, limit, params, 'nextPageCursor', 'cursor', None, 50)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        request = {}
-        market = None
-        isUsdcSettled = False
-        if symbol is not None:
-            market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchOrders', market, params)
-        if ((type == 'option') or isUsdcSettled) and not isUnifiedAccount:
-            return self.fetch_usdc_orders(symbol, since, limit, params)
-        if type == 'spot':
-            raise NotSupported(self.id + ' fetchOrders() is not supported for spot markets')
-        request['category'] = type
-        isStop = self.safe_bool_n(params, ['trigger', 'stop'], False)
-        params = self.omit(params, ['trigger', 'stop'])
-        if isStop:
-            request['orderFilter'] = 'StopOrder'
-        if limit is not None:
-            request['limit'] = limit
-        if since is not None:
-            request['startTime'] = since
-        until = self.safe_integer_2(params, 'until', 'till')  # unified in milliseconds
-        endTime = self.safe_integer(params, 'endTime', until)  # exchange-specific in milliseconds
-        params = self.omit(params, ['endTime', 'till', 'until'])
-        if endTime is not None:
-            request['endTime'] = endTime
-        response = self.privateGetV5OrderHistory(self.extend(request, params))
-        #
-        #     {
-        #         "retCode": 0,
-        #         "retMsg": "OK",
-        #         "result": {
-        #             "nextPageCursor": "03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387%2C03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387",
-        #             "category": "linear",
-        #             "list": [
-        #                 {
-        #                     "symbol": "BTCUSDT",
-        #                     "orderType": "Limit",
-        #                     "orderLinkId": "test-001",
-        #                     "orderId": "03234de9-1332-41eb-b805-4a9f42c136a3",
-        #                     "cancelType": "CancelByUser",
-        #                     "avgPrice": "0",
-        #                     "stopOrderType": "UNKNOWN",
-        #                     "lastPriceOnCreated": "16656.5",
-        #                     "orderStatus": "Cancelled",
-        #                     "takeProfit": "",
-        #                     "cumExecValue": "0",
-        #                     "triggerDirection": 0,
-        #                     "blockTradeId": "",
-        #                     "rejectReason": "EC_PerCancelRequest",
-        #                     "isLeverage": "",
-        #                     "price": "18000",
-        #                     "orderIv": "",
-        #                     "createdTime": "1672220109387",
-        #                     "tpTriggerBy": "UNKNOWN",
-        #                     "positionIdx": 0,
-        #                     "timeInForce": "GoodTillCancel",
-        #                     "leavesValue": "0",
-        #                     "updatedTime": "1672220114123",
-        #                     "side": "Sell",
-        #                     "triggerPrice": "",
-        #                     "cumExecFee": "0",
-        #                     "slTriggerBy": "UNKNOWN",
-        #                     "leavesQty": "0",
-        #                     "closeOnTrigger": False,
-        #                     "cumExecQty": "0",
-        #                     "reduceOnly": False,
-        #                     "qty": "0.1",
-        #                     "stopLoss": "",
-        #                     "triggerBy": "UNKNOWN"
-        #                 }
-        #             ]
-        #         },
-        #         "retExtInfo": {},
-        #         "time": 1672221263862
-        #     }
-        #
-        data = self.add_pagination_cursor_to_result(response)
-        return self.parse_orders(data, market, since, limit)
-
-    def fetch_closed_order(self, id: str, symbol: Str = None, params={}):
-        """
-        fetches information on a closed order made by the user
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str id: order id
-        :param str [symbol]: unified symbol of the market the order was made in
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: set to True for fetching a closed stop order
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
+        if not isUnifiedAccount:
+            return self.fetch_order_classic(id, symbol, params)
+        acknowledge, paramsAcknowledged = self.handle_option_bool_and_params(params, 'fetchOrder', 'acknowledged', False)
+        if not acknowledge:
+            raise ArgumentsRequired(self.id + ' fetchOrder() can only access an order if it is in last 500 orders (of any status) for your account. Set params["acknowledged"] = True to hide self warning. Alternatively, we suggest to use fetchOpenOrder or fetchClosedOrder')
+        market = self.market(symbol)
+        marketType, paramsValue = self.get_bybit_type('fetchOrder', market, paramsAcknowledged)
         request = {
+            'symbol': market['id'],
             'orderId': id,
+            'category': marketType,
         }
-        result = self.fetch_closed_orders(symbol, None, None, self.extend(request, params))
-        length = len(result)
-        if length == 0:
-            isTrigger = self.safe_bool_n(params, ['trigger', 'stop'], False)
-            extra = '' if isTrigger else 'If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
-            raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
-        if length > 1:
-            raise InvalidOrder(self.id + ' returned more than one order')
-        return self.safe_value(result, 0)
-
-    def fetch_open_order(self, id: str, symbol: Str = None, params={}):
-        """
-        fetches information on an open order made by the user
-        :see: https://bybit-exchange.github.io/docs/v5/order/open-order
-        :param str id: order id
-        :param str [symbol]: unified symbol of the market the order was made in
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: set to True for fetching an open stop order
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
-        :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        request = {
-            'orderId': id,
-        }
-        result = self.fetch_open_orders(symbol, None, None, self.extend(request, params))
-        length = len(result)
-        if length == 0:
-            isTrigger = self.safe_bool_n(params, ['trigger', 'stop'], False)
-            extra = '' if isTrigger else 'If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
-            raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
-        if length > 1:
-            raise InvalidOrder(self.id + ' returned more than one order')
-        return self.safe_value(result, 0)
-
-    def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
-        """
-        fetches information on multiple canceled and closed orders made by the user
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str [symbol]: unified market symbol of the market orders were made in
-        :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: set to True for fetching stop orders
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchCanceledAndClosedOrders', 'paginate')
-        if paginate:
-            return self.fetch_paginated_call_cursor('fetchCanceledAndClosedOrders', symbol, since, limit, params, 'nextPageCursor', 'cursor', None, 50)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        request = {}
-        market = None
-        isUsdcSettled = False
-        if symbol is not None:
-            market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchCanceledAndClosedOrders', market, params)
-        if ((type == 'option') or isUsdcSettled) and not isUnifiedAccount:
-            return self.fetch_usdc_orders(symbol, since, limit, params)
-        request['category'] = type
-        isStop = self.safe_bool_n(params, ['trigger', 'stop'], False)
-        params = self.omit(params, ['trigger', 'stop'])
-        if isStop:
+        isTrigger, paramsTrigger = self.handle_param_bool_2(paramsValue, 'trigger', 'stop', False)
+        if isTrigger is True:
             request['orderFilter'] = 'StopOrder'
-        if limit is not None:
-            request['limit'] = limit
-        if since is not None:
-            request['startTime'] = since
-        until = self.safe_integer_2(params, 'until', 'till')  # unified in milliseconds
-        endTime = self.safe_integer(params, 'endTime', until)  # exchange-specific in milliseconds
-        params = self.omit(params, ['endTime', 'till', 'until'])
-        if endTime is not None:
-            request['endTime'] = endTime
-        response = self.privateGetV5OrderHistory(self.extend(request, params))
-        #
-        #     {
-        #         "retCode": 0,
-        #         "retMsg": "OK",
-        #         "result": {
-        #             "nextPageCursor": "03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387%2C03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387",
-        #             "category": "linear",
-        #             "list": [
-        #                 {
-        #                     "symbol": "BTCUSDT",
-        #                     "orderType": "Limit",
-        #                     "orderLinkId": "test-001",
-        #                     "orderId": "03234de9-1332-41eb-b805-4a9f42c136a3",
-        #                     "cancelType": "CancelByUser",
-        #                     "avgPrice": "0",
-        #                     "stopOrderType": "UNKNOWN",
-        #                     "lastPriceOnCreated": "16656.5",
-        #                     "orderStatus": "Cancelled",
-        #                     "takeProfit": "",
-        #                     "cumExecValue": "0",
-        #                     "triggerDirection": 0,
-        #                     "blockTradeId": "",
-        #                     "rejectReason": "EC_PerCancelRequest",
-        #                     "isLeverage": "",
-        #                     "price": "18000",
-        #                     "orderIv": "",
-        #                     "createdTime": "1672220109387",
-        #                     "tpTriggerBy": "UNKNOWN",
-        #                     "positionIdx": 0,
-        #                     "timeInForce": "GoodTillCancel",
-        #                     "leavesValue": "0",
-        #                     "updatedTime": "1672220114123",
-        #                     "side": "Sell",
-        #                     "triggerPrice": "",
-        #                     "cumExecFee": "0",
-        #                     "slTriggerBy": "UNKNOWN",
-        #                     "leavesQty": "0",
-        #                     "closeOnTrigger": False,
-        #                     "cumExecQty": "0",
-        #                     "reduceOnly": False,
-        #                     "qty": "0.1",
-        #                     "stopLoss": "",
-        #                     "triggerBy": "UNKNOWN"
-        #                 }
-        #             ]
-        #         },
-        #         "retExtInfo": {},
-        #         "time": 1672221263862
-        #     }
-        #
-        data = self.add_pagination_cursor_to_result(response)
-        return self.parse_orders(data, market, since, limit)
-
-    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
-        """
-        fetches information on multiple closed orders made by the user
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str [symbol]: unified market symbol of the market orders were made in
-        :param int [since]: the earliest time in ms to fetch orders for
-        :param int [limit]: the maximum number of order structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: set to True for fetching closed stop orders
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        request = {
-            'orderStatus': 'Filled',
-        }
-        return self.fetch_canceled_and_closed_orders(symbol, since, limit, self.extend(request, params))
-
-    def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        """
-        fetches information on multiple canceled orders made by the user
-        :see: https://bybit-exchange.github.io/docs/v5/order/order-list
-        :param str [symbol]: unified market symbol of the market orders were made in
-        :param int [since]: timestamp in ms of the earliest order, default is None
-        :param int [limit]: max number of orders to return, default is None
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: True if stop order
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :param int [params.until]: the latest time in ms to fetch entries for
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        request = {
-            'orderStatus': 'Cancelled',
-        }
-        return self.fetch_canceled_and_closed_orders(symbol, since, limit, self.extend(request, params))
-
-    def fetch_usdc_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        self.load_markets()
-        request = {}
-        market = None
-        if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.handle_market_type_and_params('fetchUsdcOpenOrders', market, params)
-        request['category'] = 'perpetual' if (type == 'swap') else 'option'
-        response = self.privatePostOptionUsdcOpenapiPrivateV1QueryActiveOrders(self.extend(request, params))
-        result = self.safe_value(response, 'result', {})
-        orders = self.safe_value(result, 'dataList', [])
-        #
-        #     {
-        #         "retCode": 0,
-        #         "retMsg": "OK",
-        #         "result": {
-        #             "resultTotalSize": 1,
-        #             "cursor": "id%3D1662019818569%23df31e03b-fc00-4b4c-bd1c-b97fd72b5c5c",
-        #             "dataList": [
-        #                 {
-        #                     "orderId": "df31e03b-fc00-4b4c-bd1c-b97fd72b5c5c",
-        #                     "orderLinkId": "",
-        #                     "symbol": "BTC-2SEP22-18000-C",
-        #                     "orderStatus": "New",
-        #                     "orderPrice": "500",
-        #                     "side": "Buy",
-        #                     "remainingQty": "0.1",
-        #                     "orderType": "Limit",
-        #                     "qty": "0.1",
-        #                     "iv": "0.0000",
-        #                     "cancelType": "",
-        #                     "updateTimestamp": "1662019818579"
-        #                 }
-        #             ]
-        #         }
-        #     }
-        #
-        return self.parse_orders(orders, market, since, limit)
-
-    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
-        """
-        fetch all unfilled currently open orders
-        :see: https://bybit-exchange.github.io/docs/v5/order/open-order
-        :param str symbol: unified market symbol
-        :param int [since]: the earliest time in ms to fetch open orders for
-        :param int [limit]: the maximum number of open orders structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.stop]: set to True for fetching open stop orders
-        :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :param str [params.subType]: market subType, ['linear', 'inverse']
-        :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
-        :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
-        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        request = {}
-        market = None
-        isUsdcSettled = False
-        if symbol is not None:
-            market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchOpenOrders', market, params)
-        if type == 'linear' or type == 'inverse':
-            baseCoin = self.safe_string(params, 'baseCoin')
-            if symbol is None and baseCoin is None:
-                defaultSettle = self.safe_string(self.options, 'defaultSettle', 'USDT')
-                settleCoin = self.safe_string(params, 'settleCoin', defaultSettle)
-                request['settleCoin'] = settleCoin
-                isUsdcSettled = (settleCoin == 'USDC')
-        if ((type == 'option') or isUsdcSettled) and not isUnifiedAccount:
-            return self.fetch_usdc_open_orders(symbol, since, limit, params)
-        request['category'] = type
-        isStop = self.safe_value_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
-        if isStop:
-            request['orderFilter'] = 'StopOrder'
-        if limit is not None:
-            request['limit'] = limit
-        response = self.privateGetV5OrderRealtime(self.extend(request, params))
+        response = self.privateGetV5OrderRealtime(self.extend(request, paramsTrigger))
         #
         #     {
         #         "retCode": 0,
@@ -4672,9 +5104,9 @@ class bybit(Exchange, ImplicitAPI):
         #                     "cumExecFee": "0",
         #                     "leavesQty": "0",
         #                     "slTriggerBy": "",
-        #                     "closeOnTrigger": False,
+        #                     "closeOnTrigger": false,
         #                     "cumExecQty": "0",
-        #                     "reduceOnly": False,
+        #                     "reduceOnly": false,
         #                     "qty": "0.5",
         #                     "stopLoss": "",
         #                     "triggerBy": "1192.5"
@@ -4685,19 +5117,476 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672219526294
         #     }
         #
+        result = self.safe_dict(response, 'result', {})
+        innerList = self.safe_list(result, 'list', [])
+        # the xLength idiom transpiles to count() in php, inline .length here mis-transpiled to strlen(),
+        # see https://github.com/ccxt/ccxt/pull/29602
+        innerListLength = len(innerList)
+        if innerListLength == 0:
+            extra = ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
+            if isTrigger is True:
+                extra = ''
+            raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
+        order = self.safe_dict(innerList, 0, {})
+        return self.parse_order(order, market)
+
+    def fetch_orders_classic(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetches information on multiple orders made by the user *classic accounts only*
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str symbol: unified market symbol of the market orders were made in
+        :param int [since]: the earliest time in ms to fetch orders for
+        :param int [limit]: the maximum number of order structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: True if trigger order
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :param int [params.until]: the latest time in ms to fetch entries for
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersClassic', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchOrdersClassic', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
+        request = {}
+        market = None
+        if symbol is not None:
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchOrdersClassic', market, paramsPaginate)
+        if type == 'spot':
+            raise NotSupported(self.id + ' fetchOrdersClassic() is not supported for spot markets')
+        request['category'] = type
+        isTrigger = self.safe_bool_2(paramsValue, 'trigger', 'stop', False)
+        paramsOmitted = self.omit(paramsValue, ['trigger', 'stop'])
+        if isTrigger:
+            request['orderFilter'] = 'StopOrder'
+        if limit is not None:
+            request['limit'] = limit
+        if since is not None:
+            request['startTime'] = since
+        until = self.safe_integer(paramsOmitted, 'until')  # unified in milliseconds
+        endTime = self.safe_integer(paramsOmitted, 'endTime', until)  # exchange-specific in milliseconds
+        paramsOmitted2 = self.omit(paramsOmitted, ['endTime', 'until'])
+        if endTime is not None:
+            request['endTime'] = endTime
+        response = self.privateGetV5OrderHistory(self.extend(request, paramsOmitted2))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "nextPageCursor": "03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387%2C03234de9-1332-41eb-b805-4a9f42c136a3%3A1672220109387",
+        #             "category": "linear",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTCUSDT",
+        #                     "orderType": "Limit",
+        #                     "orderLinkId": "test-001",
+        #                     "orderId": "03234de9-1332-41eb-b805-4a9f42c136a3",
+        #                     "cancelType": "CancelByUser",
+        #                     "avgPrice": "0",
+        #                     "stopOrderType": "UNKNOWN",
+        #                     "lastPriceOnCreated": "16656.5",
+        #                     "orderStatus": "Cancelled",
+        #                     "takeProfit": "",
+        #                     "cumExecValue": "0",
+        #                     "triggerDirection": 0,
+        #                     "blockTradeId": "",
+        #                     "rejectReason": "EC_PerCancelRequest",
+        #                     "isLeverage": "",
+        #                     "price": "18000",
+        #                     "orderIv": "",
+        #                     "createdTime": "1672220109387",
+        #                     "tpTriggerBy": "UNKNOWN",
+        #                     "positionIdx": 0,
+        #                     "timeInForce": "GoodTillCancel",
+        #                     "leavesValue": "0",
+        #                     "updatedTime": "1672220114123",
+        #                     "side": "Sell",
+        #                     "triggerPrice": "",
+        #                     "cumExecFee": "0",
+        #                     "slTriggerBy": "UNKNOWN",
+        #                     "leavesQty": "0",
+        #                     "closeOnTrigger": false,
+        #                     "cumExecQty": "0",
+        #                     "reduceOnly": false,
+        #                     "qty": "0.1",
+        #                     "stopLoss": "",
+        #                     "triggerBy": "UNKNOWN"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1672221263862
+        #     }
+        #
         data = self.add_pagination_cursor_to_result(response)
         return self.parse_orders(data, market, since, limit)
 
-    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_closed_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
+        """
+        fetches information on a closed order made by the user
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str id: order id
+        :param str [symbol]: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: set to True for fetching a closed trigger order
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'orderId': id,
+        }
+        result = self.fetch_closed_orders(symbol, None, None, self.extend(request, params))
+        length = len(result)
+        if length == 0:
+            isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
+            extra = '' if (isTrigger) else ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
+            raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
+        if length > 1:
+            raise InvalidOrder(self.id + ' returned more than one order')
+        order = self.safe_dict(result, 0)
+        return order
+
+    def fetch_open_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
+        """
+        fetches information on an open order made by the user
+
+        https://bybit-exchange.github.io/docs/v5/order/open-order
+
+        :param str id: order id
+        :param str [symbol]: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: set to True for fetching an open trigger order
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
+        :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'orderId': id,
+        }
+        result = self.fetch_open_orders(symbol, None, None, self.extend(request, params))
+        length = len(result)
+        if length == 0:
+            isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
+            extra = '' if (isTrigger) else ' If you are trying to fetch SL/TP conditional order, you might try setting params["trigger"] = True'
+            raise OrderNotFound('Order ' + str(id) + ' was not found.' + extra)
+        if length > 1:
+            raise InvalidOrder(self.id + ' returned more than one order')
+        order = self.safe_dict(result, 0)
+        return order
+
+    def fetch_canceled_and_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetches information on multiple canceled and closed orders made by the user
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str [symbol]: unified market symbol of the market orders were made in
+        :param int [since]: the earliest time in ms to fetch orders for
+        :param int [limit]: the maximum number of order structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: set to True for fetching trigger orders
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :param int [params.until]: the latest time in ms to fetch entries for
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchCanceledAndClosedOrders', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchCanceledAndClosedOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
+        request = {}
+        market = None
+        if symbol is not None:
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchCanceledAndClosedOrders', market, paramsPaginate)
+        request['category'] = type
+        isTrigger = self.safe_bool_2(paramsValue, 'trigger', 'stop', False)
+        paramsOmitted = self.omit(paramsValue, ['trigger', 'stop'])
+        if isTrigger:
+            request['orderFilter'] = 'StopOrder'
+        if limit is not None:
+            request['limit'] = limit
+        if since is not None:
+            request['startTime'] = since
+        until = self.safe_integer(paramsOmitted, 'until')  # unified in milliseconds
+        endTime = self.safe_integer(paramsOmitted, 'endTime', until)  # exchange-specific in milliseconds
+        paramsOmitted2 = self.omit(paramsOmitted, ['endTime', 'until'])
+        if endTime is not None:
+            request['endTime'] = endTime
+        response = self.privateGetV5OrderHistory(self.extend(request, paramsOmitted2))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "nextPageCursor": "f5f2d355-9a11-4af3-9b83-aa1d6ab6ddfe%3A1757837618905%2Caee7453a-a100-465f-857a-3db780e9329a%3A1757837580469",
+        #             "category": "linear",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTCUSDT",
+        #                     "orderType": "Market",
+        #                     "orderLinkId": "",
+        #                     "slLimitPrice": "0",
+        #                     "orderId": "f5f2d355-9a11-4af3-9b83-aa1d6ab6ddfe",
+        #                     "cancelType": "UNKNOWN",
+        #                     "avgPrice": "122529.9",
+        #                     "stopOrderType": "",
+        #                     "lastPriceOnCreated": "123747.9",
+        #                     "orderStatus": "Filled",
+        #                     "createType": "CreateByUser",
+        #                     "takeProfit": "",
+        #                     "cumExecValue": "122.5299",
+        #                     "tpslMode": "",
+        #                     "smpType": "None",
+        #                     "triggerDirection": 0,
+        #                     "blockTradeId": "",
+        #                     "cumFeeDetail": {
+        #                         "USDT": "0.06739145"
+        #                     },
+        #                     "rejectReason": "EC_NoError",
+        #                     "isLeverage": "",
+        #                     "price": "120518",
+        #                     "orderIv": "",
+        #                     "createdTime": "1757837618905",
+        #                     "tpTriggerBy": "",
+        #                     "positionIdx": 0,
+        #                     "timeInForce": "IOC",
+        #                     "leavesValue": "0",
+        #                     "updatedTime": "1757837618909",
+        #                     "side": "Sell",
+        #                     "smpGroup": 0,
+        #                     "triggerPrice": "",
+        #                     "tpLimitPrice": "0",
+        #                     "cumExecFee": "0.06739145",
+        #                     "slTriggerBy": "",
+        #                     "leavesQty": "0",
+        #                     "closeOnTrigger": false,
+        #                     "slippageToleranceType": "UNKNOWN",
+        #                     "placeType": "",
+        #                     "cumExecQty": "0.001",
+        #                     "reduceOnly": true,
+        #                     "qty": "0.001",
+        #                     "stopLoss": "",
+        #                     "smpOrderId": "",
+        #                     "slippageTolerance": "0",
+        #                     "triggerBy": "",
+        #                     "extraFees": ""
+        #                 },
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1758187806376
+        #     }
+        #
+        data = self.add_pagination_cursor_to_result(response)
+        return self.parse_orders(data, market, since, limit)
+
+    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetches information on multiple closed orders made by the user
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str [symbol]: unified market symbol of the market orders were made in
+        :param int [since]: the earliest time in ms to fetch orders for
+        :param int [limit]: the maximum number of order structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: set to True for fetching closed trigger orders
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :param int [params.until]: the latest time in ms to fetch entries for
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'orderStatus': 'Filled',
+        }
+        return self.fetch_canceled_and_closed_orders(symbol, since, limit, self.extend(request, params))
+
+    def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetches information on multiple canceled orders made by the user
+
+        https://bybit-exchange.github.io/docs/v5/order/order-list
+
+        :param str [symbol]: unified market symbol of the market orders were made in
+        :param int [since]: timestamp in ms of the earliest order, default is None
+        :param int [limit]: max number of orders to return, default is None
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: True if trigger order
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :param int [params.until]: the latest time in ms to fetch entries for
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'orderStatus': 'Cancelled',
+        }
+        return self.fetch_canceled_and_closed_orders(symbol, since, limit, self.extend(request, params))
+
+    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        """
+        fetch all unfilled currently open orders
+
+        https://bybit-exchange.github.io/docs/v5/order/open-order
+
+        :param str symbol: unified market symbol
+        :param int [since]: the earliest time in ms to fetch open orders for
+        :param int [limit]: the maximum number of open orders structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.trigger]: set to True for fetching open trigger orders
+        :param boolean [params.stop]: alias for trigger
+        :param str [params.type]: market type, ['swap', 'option', 'spot']
+        :param str [params.subType]: market subType, ['linear', 'inverse']
+        :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
+        :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
+        :param str [params.orderFilter]: 'Order' or 'StopOrder' or 'tpslOrder'
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchOpenOrders', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
+        request = {}
+        market = None
+        if symbol is not None:
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchOpenOrders', market, paramsPaginate)
+        if type == 'linear' or type == 'inverse':
+            baseCoin = self.safe_string(paramsValue, 'baseCoin')
+            if symbol is None and baseCoin is None:
+                defaultSettle = self.safe_string(self.options, 'defaultSettle', 'USDT')
+                settleCoin = self.safe_string(paramsValue, 'settleCoin', defaultSettle)
+                request['settleCoin'] = settleCoin
+        request['category'] = type
+        isTrigger = self.safe_bool_2(paramsValue, 'stop', 'trigger', False)
+        paramsOmitted = self.omit(paramsValue, ['stop', 'trigger'])
+        if isTrigger:
+            request['orderFilter'] = 'StopOrder'
+        if limit is not None:
+            request['limit'] = limit
+        response = self.privateGetV5OrderRealtime(self.extend(request, paramsOmitted))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "nextPageCursor": "f5f2d355-9a11-4af3-9b83-aa1d6ab6ddfe%3A1757837618905%2Caee7453a-a100-465f-857a-3db780e9329a%3A1757837580469",
+        #             "category": "linear",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTCUSDT",
+        #                     "orderType": "Market",
+        #                     "orderLinkId": "",
+        #                     "slLimitPrice": "0",
+        #                     "orderId": "f5f2d355-9a11-4af3-9b83-aa1d6ab6ddfe",
+        #                     "cancelType": "UNKNOWN",
+        #                     "avgPrice": "122529.9",
+        #                     "stopOrderType": "",
+        #                     "lastPriceOnCreated": "123747.9",
+        #                     "orderStatus": "Filled",
+        #                     "createType": "CreateByUser",
+        #                     "takeProfit": "",
+        #                     "cumExecValue": "122.5299",
+        #                     "tpslMode": "",
+        #                     "smpType": "None",
+        #                     "triggerDirection": 0,
+        #                     "blockTradeId": "",
+        #                     "cumFeeDetail": {
+        #                         "USDT": "0.06739145"
+        #                     },
+        #                     "rejectReason": "EC_NoError",
+        #                     "isLeverage": "",
+        #                     "price": "120518",
+        #                     "orderIv": "",
+        #                     "createdTime": "1757837618905",
+        #                     "tpTriggerBy": "",
+        #                     "positionIdx": 0,
+        #                     "timeInForce": "IOC",
+        #                     "leavesValue": "0",
+        #                     "updatedTime": "1757837618909",
+        #                     "side": "Sell",
+        #                     "smpGroup": 0,
+        #                     "triggerPrice": "",
+        #                     "tpLimitPrice": "0",
+        #                     "cumExecFee": "0.06739145",
+        #                     "slTriggerBy": "",
+        #                     "leavesQty": "0",
+        #                     "closeOnTrigger": false,
+        #                     "slippageToleranceType": "UNKNOWN",
+        #                     "placeType": "",
+        #                     "cumExecQty": "0.001",
+        #                     "reduceOnly": true,
+        #                     "qty": "0.001",
+        #                     "stopLoss": "",
+        #                     "smpOrderId": "",
+        #                     "slippageTolerance": "0",
+        #                     "triggerBy": "",
+        #                     "extraFees": ""
+        #                 },
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1758187806376
+        #     }
+        #
+        data = self.add_pagination_cursor_to_result(response)
+        return self.parse_orders(data, market, since, limit)
+
+    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all the trades made from a single order
-        :see: https://bybit-exchange.github.io/docs/v5/position/execution
+
+        https://bybit-exchange.github.io/docs/v5/position/execution
+
         :param str id: order id
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         request = {}
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'orderLinkId')
@@ -4705,56 +5594,15 @@ class bybit(Exchange, ImplicitAPI):
             request['orderLinkId'] = clientOrderId
         else:
             request['orderId'] = id
-        params = self.omit(params, ['clientOrderId', 'orderLinkId'])
-        return self.fetch_my_trades(symbol, since, limit, self.extend(request, params))
+        paramsOmitted = self.omit(params, ['clientOrderId', 'orderLinkId'])
+        return self.fetch_my_trades(symbol, since, limit, self.extend(request, paramsOmitted))
 
-    def fetch_my_usdc_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        self.load_markets()
-        market = None
-        request = {}
-        if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-            request['category'] = 'OPTION' if market['option'] else 'PERPETUAL'
-        else:
-            request['category'] = 'PERPETUAL'
-        response = self.privatePostOptionUsdcOpenapiPrivateV1ExecutionList(self.extend(request, params))
-        #
-        #     {
-        #       "result": {
-        #         "cursor": "29%3A1%2C28%3A1",
-        #         "resultTotalSize": 2,
-        #         "dataList": [
-        #           {
-        #             "symbol": "ETHPERP",
-        #             "orderLinkId": "",
-        #             "side": "Sell",
-        #             "orderId": "d83f8b4d-2f60-4e04-a64a-a3f207989dc6",
-        #             "execFee": "0.0210",
-        #             "feeRate": "0.000600",
-        #             "blockTradeId": "",
-        #             "tradeTime": "1669196423581",
-        #             "execPrice": "1161.45",
-        #             "lastLiquidityInd": "TAKER",
-        #             "execValue": "34.8435",
-        #             "execType": "Trade",
-        #             "execQty": "0.030",
-        #             "tradeId": "d9aa8590-9e6a-575e-a1be-d6261e6ed2e5"
-        #           }, ...
-        #         ]
-        #       },
-        #       "retCode": 0,
-        #       "retMsg": "Success."
-        #     }
-        #
-        result = self.safe_value(response, 'result', {})
-        dataList = self.safe_value(result, 'dataList', [])
-        return self.parse_trades(dataList, market, since, limit)
-
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
-        :see: https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
+
+        https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
@@ -4762,33 +5610,29 @@ class bybit(Exchange, ImplicitAPI):
         :param str [params.type]: market type, ['swap', 'option', 'spot']
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, params, 'nextPageCursor', 'cursor', None, 100)
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        request = {}
+            return self.fetch_paginated_call_cursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 100)
+        request = {
+            'execType': 'Trade',
+        }
         market = None
-        isUsdcSettled = False
         if symbol is not None:
-            market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchMyTrades', market, params)
-        if ((type == 'option') or isUsdcSettled) and not isUnifiedAccount:
-            return self.fetch_my_usdc_trades(symbol, since, limit, params)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchMyTrades', market, paramsPaginate)
         request['category'] = type
         if limit is not None:
             request['limit'] = limit
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetV5ExecutionList(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsValue)
+        response = self.privateGetV5ExecutionList(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "retCode": 0,
@@ -4808,7 +5652,7 @@ class bybit(Exchange, ImplicitAPI):
         #                     "stopOrderType": "UNKNOWN",
         #                     "leavesQty": "0",
         #                     "execTime": "1672282722429",
-        #                     "isMaker": False,
+        #                     "isMaker": false,
         #                     "execFee": "0.071409",
         #                     "feeRate": "0.0006",
         #                     "execId": "e0cbe81d-0f18-5866-9415-cf319b5dab3b",
@@ -4832,7 +5676,7 @@ class bybit(Exchange, ImplicitAPI):
         trades = self.add_pagination_cursor_to_result(response)
         return self.parse_trades(trades, market, since, limit)
 
-    def parse_deposit_address(self, depositAddress, currency: Currency = None):
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "chainType": "ERC20",
@@ -4844,30 +5688,35 @@ class bybit(Exchange, ImplicitAPI):
         address = self.safe_string(depositAddress, 'addressDeposit')
         tag = self.safe_string(depositAddress, 'tagDeposit')
         code = self.safe_string(currency, 'code')
-        chain = self.safe_string(depositAddress, 'chain')
         self.check_address(address)
         return {
+            'info': depositAddress,
             'currency': code,
+            'network': self.network_id_to_code(self.safe_string(depositAddress, 'chain'), code),
             'address': address,
             'tag': tag,
-            'network': chain,
-            'info': depositAddress,
         }
 
-    def fetch_deposit_addresses_by_network(self, code: str, params={}):
+    def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
         fetch a dictionary of addresses for a currency, indexed by network
-        :see: https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
+
+        https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
+
         :param str code: unified currency code of the currency for the deposit address
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `address structures <https://docs.ccxt.com/#/?id=address-structure>` indexed by the network
+        :returns dict: a dictionary of `address structures <https://docs.ccxt.com/?id=address-structure>` indexed by the network
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
         }
-        response = self.privateGetV5AssetDepositQueryAddress(self.extend(request, params))
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
+        if networkCode is not None:
+            request['chainType'] = self.network_code_to_id(networkCode, code)
+        response = self.privateGetV5AssetDepositQueryAddress(self.extend(request, paramsNetworkCode))
         #
         #     {
         #         "retCode": 0,
@@ -4887,81 +5736,57 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672192792860
         #     }
         #
-        result = self.safe_value(response, 'result', [])
-        chains = self.safe_value(result, 'chains', [])
+        result = self.safe_dict(response, 'result', {})
+        chains = self.safe_list(result, 'chains', [])
         coin = self.safe_string(result, 'coin')
-        currency = self.currency(coin)
-        parsed = self.parse_deposit_addresses(chains, [currency['code']], False, {
-            'currency': currency['id'],
+        currencyFromResponse = self.currency(coin)
+        parsed = self.parse_deposit_addresses(chains, [currencyFromResponse['code']], False, {
+            'currency': currencyFromResponse['code'],
         })
         return self.index_by(parsed, 'network')
 
-    def fetch_deposit_address(self, code: str, params={}):
+    def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         fetch the deposit address for a currency associated with self account
-        :see: https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
+
+        https://bybit-exchange.github.io/docs/v5/asset/master-deposit-addr
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `address structure <https://docs.ccxt.com/#/?id=address-structure>`
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        self.load_markets()
-        networkCode, query = self.handle_network_code_and_params(params)
-        networkId = self.network_code_to_id(networkCode)
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
-        request = {
-            'coin': currency['id'],
-        }
-        if networkId is not None:
-            request['chainType'] = networkId
-        response = self.privateGetV5AssetDepositQueryAddress(self.extend(request, query))
-        #
-        #     {
-        #         "retCode": 0,
-        #         "retMsg": "success",
-        #         "result": {
-        #             "coin": "USDT",
-        #             "chains": [
-        #                 {
-        #                     "chainType": "ERC20",
-        #                     "addressDeposit": "0xd9e1cd77afa0e50b452a62fbb68a3340602286c3",
-        #                     "tagDeposit": "",
-        #                     "chain": "ETH"
-        #                 }
-        #             ]
-        #         },
-        #         "retExtInfo": {},
-        #         "time": 1672192792860
-        #     }
-        #
-        result = self.safe_value(response, 'result', {})
-        chains = self.safe_value(result, 'chains', [])
-        chainsIndexedById = self.index_by(chains, 'chain')
-        selectedNetworkId = self.select_network_id_from_raw_networks(code, networkCode, chainsIndexedById)
-        addressObject = self.safe_value(chainsIndexedById, selectedNetworkId, {})
-        return self.parse_deposit_address(addressObject, currency)
+        networkCode, paramsOmited = self.handle_network_code_and_params(params)
+        indexedAddresses = self.fetch_deposit_addresses_by_network(code, paramsOmited)
+        selectedNetworkCode = self.select_network_key_from_networks(currency['code'], networkCode, indexedAddresses, True)
+        return self.safe_dict(indexedAddresses, selectedNetworkCode)
 
-    def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all deposits made to an account
-        :see: https://bybit-exchange.github.io/docs/v5/asset/deposit-record
+
+        https://bybit-exchange.github.io/docs/v5/asset/deposit-record
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch deposits for, default = 30 days before the current time
         :param int [limit]: the maximum number of deposits structures to retrieve, default = 50, max = 50
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch deposits for, default = 30 days after since
-         * EXCHANGE SPECIFIC PARAMETERS
+ EXCHANGE SPECIFIC PARAMETERS
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :param str [params.cursor]: used for pagination
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchDeposits', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_cursor('fetchDeposits', code, since, limit, params, 'nextPageCursor', 'cursor', None, 50)
+            return self.fetch_paginated_call_cursor('fetchDeposits', code, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
         request = {
             # 'coin': currency['id'],
-            # 'limit': 20,  # max 50
+            # 'limit': 20, // max 50
             # 'cursor': '',
         }
         currency = None
@@ -4972,8 +5797,8 @@ class bybit(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetV5AssetDepositQueryRecord(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
+        response = self.privateGetV5AssetDepositQueryRecord(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "retCode": 0,
@@ -5004,26 +5829,28 @@ class bybit(Exchange, ImplicitAPI):
         data = self.add_pagination_cursor_to_result(response)
         return self.parse_transactions(data, currency, since, limit)
 
-    def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all withdrawals made from an account
-        :see: https://bybit-exchange.github.io/docs/v5/asset/withdraw-record
+
+        https://bybit-exchange.github.io/docs/v5/asset/withdraw-record
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, limit, params, 'nextPageCursor', 'cursor', None, 50)
+            return self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
         request = {
             # 'coin': currency['id'],
-            # 'limit': 20,  # max 50
+            # 'limit': 20, // max 50
             # 'cusor': '',
         }
         currency = None
@@ -5034,8 +5861,8 @@ class bybit(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetV5AssetWithdrawQueryRecord(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
+        response = self.privateGetV5AssetWithdrawQueryRecord(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "retCode": 0,
@@ -5080,7 +5907,7 @@ class bybit(Exchange, ImplicitAPI):
         data = self.add_pagination_cursor_to_result(response)
         return self.parse_transactions(data, currency, since, limit)
 
-    def parse_transaction_status(self, status):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             # v3 deposit status
             '0': 'unknown',
@@ -5099,7 +5926,7 @@ class bybit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_transaction(self, transaction, currency: Currency = None) -> Transaction:
+    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
         # fetchWithdrawals
         #
@@ -5146,7 +5973,9 @@ class bybit(Exchange, ImplicitAPI):
         updated = self.safe_integer(transaction, 'updateTime')
         status = self.parse_transaction_status(self.safe_string(transaction, 'status'))
         feeCost = self.safe_number_2(transaction, 'depositFee', 'withdrawFee')
-        type = 'deposit' if ('depositFee' in transaction) else 'withdrawal'
+        type = 'withdrawal'
+        if 'depositFee' in transaction:
+            type = 'deposit'
         fee = None
         if feeCost is not None:
             fee = {
@@ -5160,7 +5989,7 @@ class bybit(Exchange, ImplicitAPI):
             'txid': self.safe_string(transaction, 'txID'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'network': self.network_id_to_code(self.safe_string(transaction, 'chain')),
+            'network': self.network_id_to_code(self.safe_string(transaction, 'chain'), code),
             'address': None,
             'addressTo': toAddress,
             'addressFrom': None,
@@ -5177,40 +6006,50 @@ class bybit(Exchange, ImplicitAPI):
             'comment': None,
         }
 
-    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
-        fetch the history of changes, actions done by the user or operations that altered balance of the user
-        :see: https://bybit-exchange.github.io/docs/v5/account/transaction-log
-        :param str code: unified currency code, default is None
+        fetch the history of changes, actions done by the user or operations that altered the balance of the user
+
+        https://bybit-exchange.github.io/docs/v5/account/transaction-log
+        https://bybit-exchange.github.io/docs/v5/account/contract-transaction-log
+
+        :param str [code]: unified currency code, default is None
         :param int [since]: timestamp in ms of the earliest ledger entry, default is None
-        :param int [limit]: max number of ledger entrys to return, default is None
+        :param int [limit]: max number of ledger entries to return, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ledger structure <https://docs.ccxt.com/#/?id=ledger-structure>`
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :param str [params.subType]: if inverse will use v5/account/contract-transaction-log
+        :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchLedger', code, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
         request = {
             # 'coin': currency['id'],
-            # 'currency': currency['id'],  # alias
-            # 'start_date': self.iso8601(since),
-            # 'end_date': self.iso8601(till),
-            # 'wallet_fund_type': 'Deposit',  # Withdraw, RealisedPNL, Commission, Refund, Prize, ExchangeOrderWithdraw, ExchangeOrderDeposit
+            # 'currency': currency['id'], // alias
+            # 'start_date': this.iso8601 (since),
+            # 'end_date': this.iso8601 (until),
+            # 'wallet_fund_type': 'Deposit', // Withdraw, RealisedPNL, Commission, Refund, Prize, ExchangeOrderWithdraw, ExchangeOrderDeposit
             # 'page': 1,
-            # 'limit': 20,  # max 50
+            # 'limit': 20, // max 50
             # v5 transaction log
             # 'accountType': '', Account Type. UNIFIED
             # 'category': '', Product type. spot,linear,option
             # 'currency': '', Currency
             # 'baseCoin': '', BaseCoin. e.g., BTC of BTCPERP
             # 'type': '', Types of transaction logs
-            # 'startTime': 0, The start timestamp(ms)
-            # 'endTime': 0, The end timestamp(ms)
+            # 'startTime': 0, The start timestamp (ms)
+            # 'endTime': 0, The end timestamp (ms)
             # 'limit': 0, Limit for data size per page. [1, 50]. Default: 20
             # 'cursor': '', Cursor. Used for pagination
         }
-        enableUnified = self.is_unified_enabled()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnified = self.safe_bool(unifiedEnabled, 1, False)
         currency = None
         currencyKey = 'coin'
-        if enableUnified[1]:
+        if enableUnified:
             currencyKey = 'currency'
             if since is not None:
                 request['startTime'] = since
@@ -5222,11 +6061,16 @@ class bybit(Exchange, ImplicitAPI):
             request[currencyKey] = currency['id']
         if limit is not None:
             request['limit'] = limit
-        response = None
-        if enableUnified[1]:
-            response = self.privateGetV5AccountTransactionLog(self.extend(request, params))
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchLedger', None, paramsPaginate)
+        response: dict
+        if enableUnified:
+            unifiedMarginStatus = self.safe_integer(self.options, 'unifiedMarginStatus', 5)  # 3/4 uta 1.0, 5/6 uta 2.0
+            if subType == 'inverse' and (unifiedMarginStatus < 5):
+                response = self.privateGetV5AccountContractTransactionLog(self.extend(request, paramsSubType))
+            else:
+                response = self.privateGetV5AccountTransactionLog(self.extend(request, paramsSubType))
         else:
-            response = self.privateGetV2PrivateWalletFundRecords(self.extend(request, params))
+            response = self.privateGetV5AccountContractTransactionLog(self.extend(request, paramsSubType))
         #
         #     {
         #         "ret_code": 0,
@@ -5333,7 +6177,7 @@ class bybit(Exchange, ImplicitAPI):
         data = self.add_pagination_cursor_to_result(response)
         return self.parse_ledger(data, currency, since, limit)
 
-    def parse_ledger_entry(self, item, currency: Currency = None):
+    def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
         #     {
         #         "id": 234467,
@@ -5372,38 +6216,49 @@ class bybit(Exchange, ImplicitAPI):
         #
         currencyId = self.safe_string_2(item, 'coin', 'currency')
         code = self.safe_currency_code(currencyId, currency)
-        amount = self.safe_string_2(item, 'amount', 'change')
-        after = self.safe_string_2(item, 'wallet_balance', 'cashBalance')
-        direction = 'out' if Precise.string_lt(amount, '0') else 'in'
+        currencyResolved = self.safe_currency(currencyId, currency)
+        amountString = self.safe_string_2(item, 'amount', 'change')
+        afterString = self.safe_string_2(item, 'wallet_balance', 'cashBalance')
+        direction = 'in'
+        if Precise.string_lt(amountString, '0'):
+            direction = 'out'
         before = None
-        if after is not None and amount is not None:
-            difference = amount if (direction == 'out') else Precise.string_neg(amount)
-            before = Precise.string_add(after, difference)
+        after = None
+        amount = None
+        if afterString is not None and amountString is not None:
+            difference = None
+            if direction == 'out':
+                difference = amountString
+            else:
+                difference = Precise.string_neg(amountString)
+            before = self.parse_to_numeric(Precise.string_add(afterString, difference))
+            after = self.parse_to_numeric(afterString)
+            amount = self.parse_to_numeric(Precise.string_abs(amountString))
         timestamp = self.parse8601(self.safe_string(item, 'exec_time'))
         if timestamp is None:
             timestamp = self.safe_integer(item, 'transactionTime')
-        type = self.parse_ledger_entry_type(self.safe_string(item, 'type'))
-        id = self.safe_string(item, 'id')
-        referenceId = self.safe_string(item, 'tx_id')
-        return {
-            'id': id,
-            'currency': code,
-            'account': self.safe_string(item, 'wallet_id'),
-            'referenceAccount': None,
-            'referenceId': referenceId,
-            'status': None,
-            'amount': self.parse_number(Precise.string_abs(amount)),
-            'before': self.parse_number(before),
-            'after': self.parse_number(after),
-            'fee': self.parse_number(self.safe_string(item, 'fee')),
+        return self.safe_ledger_entry({
+            'info': item,
+            'id': self.safe_string(item, 'id'),
             'direction': direction,
+            'account': self.safe_string(item, 'wallet_id'),
+            'referenceId': self.safe_string(item, 'tx_id'),
+            'referenceAccount': None,
+            'type': self.parse_ledger_entry_type(self.safe_string(item, 'type')),
+            'currency': code,
+            'amount': amount,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'type': type,
-            'info': item,
-        }
+            'before': before,
+            'after': after,
+            'status': 'ok',
+            'fee': {
+                'currency': code,
+                'cost': self.safe_number(item, 'fee'),
+            },
+        }, currencyResolved)
 
-    def parse_ledger_entry_type(self, type):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
             'Deposit': 'transaction',
             'Withdraw': 'transaction',
@@ -5428,31 +6283,41 @@ class bybit(Exchange, ImplicitAPI):
         }
         return self.safe_string(types, type, type)
 
-    def withdraw(self, code: str, amount: float, address, tag=None, params={}):
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
-        :see: https://bybit-exchange.github.io/docs/v5/asset/withdraw
+
+        https://bybit-exchange.github.io/docs/v5/asset/withdraw
+
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+        :param str [params.accountType]: 'UTA', 'FUND', 'FUND,UTA', and 'SPOT (for classic accounts only)
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.load_markets()
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        accounts = self.is_unified_enabled()
+        isUta = self.safe_bool(accounts, 1, False)
+        accountTypeOption, paramsAccountType = self.handle_option_string_and_params(paramsWithdrawTag, 'withdraw', 'accountType')
+        defaultAccountType = 'UTA' if (isUta is True) else 'SPOT'
+        accountType = defaultAccountType if (accountTypeOption is None) else accountTypeOption
+        if self.markets is None:
+            self.load_markets()
+        self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
             'amount': self.number_to_string(amount),
             'address': address,
             'timestamp': self.milliseconds(),
+            'accountType': accountType,
         }
-        if tag is not None:
-            request['tag'] = tag
-        networkCode, query = self.handle_network_code_and_params(params)
-        networkId = self.network_code_to_id(networkCode)
+        if tagWithdrawTag is not None:
+            request['tag'] = tagWithdrawTag
+        networkCode, query = self.handle_network_code_and_params(paramsAccountType)
+        networkId = self.network_code_to_id(networkCode, code)
         if networkId is not None:
             request['chain'] = networkId.upper()
         response = self.privatePostV5AssetWithdrawCreate(self.extend(request, query))
@@ -5467,36 +6332,31 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": "1666892894902"
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         return self.parse_transaction(result, currency)
 
-    def fetch_position(self, symbol: str, params={}):
+    def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
         fetch data on a single open contract trade position
-        :see: https://bybit-exchange.github.io/docs/v5/position
+
+        https://bybit-exchange.github.io/docs/v5/position
+
         :param str symbol: unified market symbol of the market the position is held in, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `position structure <https://docs.ccxt.com/#/?id=position-structure>`
+        :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchPosition() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        isUsdcSettled = market['settle'] == 'USDC'
         response = None
-        type = None
-        type, params = self.get_bybit_type('fetchPosition', market, params)
-        if (type == 'option' or isUsdcSettled) and not isUnifiedAccount:
-            request['category'] = 'OPTION' if (type == 'option') else 'PERPETUAL'
-            response = self.privatePostOptionUsdcOpenapiPrivateV1QueryPosition(self.extend(request, params))
-        else:
-            request['category'] = type
-            response = self.privateGetV5PositionList(self.extend(request, params))
+        type, paramsValue = self.get_bybit_type('fetchPosition', market, params)
+        request['category'] = type
+        response = self.privateGetV5PositionList(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -5546,129 +6406,62 @@ class bybit(Exchange, ImplicitAPI):
         position['datetime'] = self.iso8601(timestamp)
         return position
 
-    def fetch_usdc_positions(self, symbols: Strings = None, params={}):
-        self.load_markets()
-        request = {}
-        market = None
-        if isinstance(symbols, list):
-            length = len(symbols)
-            if length != 1:
-                raise ArgumentsRequired(self.id + ' fetchUsdcPositions() takes an array with exactly one symbol')
-            symbol = self.safe_string(symbols, 0)
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        elif symbols is not None:
-            market = self.market(symbols)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchUsdcPositions', market, params)
-        request['category'] = 'OPTION' if (type == 'option') else 'PERPETUAL'
-        response = self.privatePostOptionUsdcOpenapiPrivateV1QueryPosition(self.extend(request, params))
-        #
-        #     {
-        #         "result": {
-        #             "cursor": "BTC-31DEC21-24000-P%3A1640834421431%2CBTC-31DEC21-24000-P%3A1640834421431",
-        #             "resultTotalSize": 1,
-        #             "dataList": [
-        #                 {
-        #                 "symbol": "BTC-31DEC21-24000-P",
-        #                 "leverage": "",
-        #                 "occClosingFee": "",
-        #                 "liqPrice": "",
-        #                 "positionValue": "",
-        #                 "takeProfit": "",
-        #                 "riskId": "",
-        #                 "trailingStop": "",
-        #                 "unrealisedPnl": "",
-        #                 "createdAt": "1640834421431",
-        #                 "markPrice": "0.00",
-        #                 "cumRealisedPnl": "",
-        #                 "positionMM": "359.5271",
-        #                 "positionIM": "467.0633",
-        #                 "updatedAt": "1640834421431",
-        #                 "tpSLMode": "",
-        #                 "side": "Sell",
-        #                 "bustPrice": "",
-        #                 "deleverageIndicator": 0,
-        #                 "entryPrice": "1.4",
-        #                 "size": "-0.100",
-        #                 "sessionRPL": "",
-        #                 "positionStatus": "",
-        #                 "sessionUPL": "",
-        #                 "stopLoss": "",
-        #                 "orderMargin": "",
-        #                 "sessionAvgPrice": "1.5"
-        #                 }
-        #             ]
-        #         },
-        #         "retCode": 0,
-        #         "retMsg": "Success."
-        #     }
-        #
-        result = self.safe_value(response, 'result', {})
-        positions = self.safe_value(result, 'dataList', [])
-        results = []
-        for i in range(0, len(positions)):
-            rawPosition = positions[i]
-            if ('data' in rawPosition) and ('is_valid' in rawPosition):
-                # futures only
-                rawPosition = self.safe_value(rawPosition, 'data')
-            results.append(self.parse_position(rawPosition, market))
-        return self.filter_by_array_positions(results, 'symbol', symbols, False)
-
-    def fetch_positions(self, symbols: Strings = None, params={}):
+    def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
         fetch all open positions
-        :see: https://bybit-exchange.github.io/docs/v5/position
+
+        https://bybit-exchange.github.io/docs/v5/position
+
         :param str[] symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: market type, ['swap', 'option', 'spot']
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :param str [params.baseCoin]: Base coin. Supports linear, inverse & option
         :param str [params.settleCoin]: Settle coin. Supports linear, inverse & option
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/#/?id=position-structure>`
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchPositions', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchPositions', symbols, None, None, paramsPaginate, 'nextPageCursor', 'cursor', None, 200)
         symbol = None
+        symbolsNormalized = None
         if (symbols is not None) and isinstance(symbols, list):
             symbolsLength = len(symbols)
             if symbolsLength > 1:
                 raise ArgumentsRequired(self.id + ' fetchPositions() does not accept an array with more than one symbol')
             elif symbolsLength == 1:
                 symbol = symbols[0]
-            symbols = self.market_symbols(symbols)
+            symbolsNormalized = self.market_symbols(symbols)
         elif symbols is not None:
             symbol = symbols
-            symbols = [self.symbol(symbol)]
-        self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
+            symbolsNormalized = [self.symbol(symbol)]
         request = {}
         market = None
-        isUsdcSettled = False
         if symbol is not None:
-            market = self.market(symbol)
-            symbol = market['symbol']
-            request['symbol'] = market['id']
-            isUsdcSettled = market['settle'] == 'USDC'
-        type = None
-        type, params = self.get_bybit_type('fetchPositions', market, params)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            symbol = symbolMarket['symbol']
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchPositions', market, paramsPaginate)
         if type == 'linear' or type == 'inverse':
-            baseCoin = self.safe_string(params, 'baseCoin')
+            baseCoin = self.safe_string(paramsValue, 'baseCoin')
             if type == 'linear':
                 if symbol is None and baseCoin is None:
                     defaultSettle = self.safe_string(self.options, 'defaultSettle', 'USDT')
-                    settleCoin = self.safe_string(params, 'settleCoin', defaultSettle)
+                    settleCoin = self.safe_string(paramsValue, 'settleCoin', defaultSettle)
                     request['settleCoin'] = settleCoin
-                    isUsdcSettled = (settleCoin == 'USDC')
             else:
                 # inverse
                 if symbol is None and baseCoin is None:
                     request['category'] = 'inverse'
-        if ((type == 'option') or isUsdcSettled) and not isUnifiedAccount:
-            return self.fetch_usdc_positions(symbols, params)
-        params = self.omit(params, ['type'])
+        if self.safe_integer(paramsValue, 'limit') is None:
+            request['limit'] = 200  # max limit
+        paramsOmitted = self.omit(paramsValue, ['type'])
         request['category'] = type
-        response = self.privateGetV5PositionList(self.extend(request, params))
+        response = self.privateGetV5PositionList(self.extend(request, paramsOmitted))
         #
         #     {
         #         "retCode": 0,
@@ -5710,11 +6503,11 @@ class bybit(Exchange, ImplicitAPI):
             rawPosition = positions[i]
             if ('data' in rawPosition) and ('is_valid' in rawPosition):
                 # futures only
-                rawPosition = self.safe_value(rawPosition, 'data')
+                rawPosition = self.safe_dict(rawPosition, 'data')
             results.append(self.parse_position(rawPosition))
-        return self.filter_by_array_positions(results, 'symbol', symbols, False)
+        return self.filter_by_array_positions(results, 'symbol', symbolsNormalized)
 
-    def parse_position(self, position, market: Market = None):
+    def parse_position(self, position: dict, market: Market = None) -> Position:
         #
         # linear swap
         #
@@ -5828,65 +6621,121 @@ class bybit(Exchange, ImplicitAPI):
         #         "tradeMode": 0
         #     }
         #
+        # fetchPositionsHistory
+        #
+        #    {
+        #        symbol: 'XRPUSDT',
+        #        orderType: 'Market',
+        #        leverage: '10',
+        #        updatedTime: '1712717265572',
+        #        side: 'Sell',
+        #        orderId: '071749f3-a9fa-427b-b5ca-27b2f52b81de',
+        #        closedPnl: '-0.00049568',
+        #        avgEntryPrice: '0.6045',
+        #        qty: '3',
+        #        cumEntryValue: '1.8135',
+        #        createdTime: '1712717265566',
+        #        orderPrice: '0.5744',
+        #        closedSize: '3',
+        #        avgExitPrice: '0.605',
+        #        execType: 'Trade',
+        #        fillCount: '1',
+        #        cumExitValue: '1.815'
+        #    }
+        #
+        closedSize = self.safe_string(position, 'closedSize')
+        isHistory = (closedSize is not None)
         contract = self.safe_string(position, 'symbol')
-        market = self.safe_market(contract, market, None, 'contract')
-        size = Precise.string_abs(self.safe_string(position, 'size'))
+        marketResolved = self.safe_market(contract, market, None, 'contract')
+        size = Precise.string_abs(self.safe_string_2(position, 'size', 'qty'))
         side = self.safe_string(position, 'side')
-        if side is not None:
+        positionIdx = self.safe_string(position, 'positionIdx')
+        hedged = None
+        if positionIdx is not None:
+            hedged = (positionIdx != '0')
+        if (hedged is not None) and hedged:
+            side = 'long' if (positionIdx == '1') else 'short'
+        elif side is not None:
             if side == 'Buy':
-                side = 'long'
+                side = 'short' if isHistory else 'long'
             elif side == 'Sell':
-                side = 'short'
+                side = 'long' if isHistory else 'short'
             else:
                 side = None
-        notional = self.safe_string(position, 'positionValue')
+        notional = None
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        markPrice = self.safe_string(position, 'markPrice')
+        if self.safe_bool(marketResolved, 'inverse', False):
+            notional = Precise.string_div(Precise.string_mul(size, contractSize), markPrice)
+        else:
+            notional = self.safe_string_2(position, 'positionValue', 'cumExitValue')
         unrealisedPnl = self.omit_zero(self.safe_string(position, 'unrealisedPnl'))
-        initialMarginString = self.safe_string(position, 'positionIM')
+        initialMarginString = self.safe_string_2(position, 'positionIM', 'cumEntryValue')
         maintenanceMarginString = self.safe_string(position, 'positionMM')
-        timestamp = self.parse8601(self.safe_string(position, 'updated_at'))
-        if timestamp is None:
-            timestamp = self.safe_integer_n(position, ['updatedTime', 'updatedAt'])
-        collateralString = self.safe_string(position, 'positionBalance')
-        entryPrice = self.omit_zero(self.safe_string_2(position, 'entryPrice', 'avgPrice'))
+        timestamp = self.safe_integer_2(position, 'createdTime', 'createdAt')
+        lastUpdateTimestamp = self.parse8601(self.safe_string(position, 'updated_at'))
+        if lastUpdateTimestamp is None:
+            lastUpdateTimestamp = self.safe_integer_2(position, 'updatedTime', 'updatedAt')
+        # positionBalance is position margin excluding uPnL (deprecated, often '' on UTA)
+        positionMarginString = self.omit_zero(self.safe_string(position, 'positionBalance'))
+        collateralString = None
+        if positionMarginString is not None:
+            collateralString = positionMarginString
+            if unrealisedPnl is not None:
+                collateralString = Precise.string_add(positionMarginString, unrealisedPnl)
+        entryPrice = self.omit_zero(self.safe_string_n(position, ['entryPrice', 'avgPrice', 'avgEntryPrice']))
         liquidationPrice = self.omit_zero(self.safe_string(position, 'liqPrice'))
         leverage = self.safe_string(position, 'leverage')
         if liquidationPrice is not None:
-            if market['settle'] == 'USDC':
+            settle = self.safe_string(marketResolved, 'settle')
+            if settle == 'USDC':
                 #  (Entry price - Liq price) * Contracts + Maintenance Margin + (unrealised pnl) = Collateral
-                difference = Precise.string_abs(Precise.string_sub(entryPrice, liquidationPrice))
+                useMarkPrice = self.safe_bool(self.options, 'useMarkPriceForPositionCollateral', False)
+                price = entryPrice
+                if useMarkPrice:
+                    price = markPrice
+                difference = Precise.string_abs(Precise.string_sub(price, liquidationPrice))
                 collateralString = Precise.string_add(Precise.string_add(Precise.string_mul(difference, size), maintenanceMarginString), unrealisedPnl)
+                positionMarginString = None  # derived from collateral by safePosition
             else:
-                bustPrice = self.safe_string(position, 'bustPrice')
-                if market['linear']:
-                    # derived from the following formulas
+                bustPrice = self.omit_zero(self.safe_string(position, 'bustPrice'))
+                closingFee = self.omit_zero(self.safe_string(position, 'occClosingFee'))
+                if self.safe_bool(marketResolved, 'linear', False):
+                    # derived from the following formula:
                     #  (Entry price - Bust price) * Contracts = Collateral
                     #  (Entry price - Liq price) * Contracts = Collateral - Maintenance Margin
                     # Maintenance Margin = (Bust price - Liq price) x Contracts
-                    maintenanceMarginPriceDifference = Precise.string_abs(Precise.string_sub(liquidationPrice, bustPrice))
-                    maintenanceMarginString = Precise.string_mul(maintenanceMarginPriceDifference, size)
-                    # Initial Margin = Contracts x Entry Price / Leverage
-                    if entryPrice is not None:
+                    if (maintenanceMarginString is None) and (bustPrice is not None) and not Precise.string_eq(bustPrice, liquidationPrice):
+                        maintenanceMarginPriceDifference = Precise.string_abs(Precise.string_sub(liquidationPrice, bustPrice))
+                        maintenanceMarginString = Precise.string_mul(maintenanceMarginPriceDifference, size)
+                    # Initial Margin = Contracts x Entry Price / Leverage + Closing Fee
+                    if (entryPrice is not None) and (initialMarginString is None):
                         initialMarginString = Precise.string_div(Precise.string_mul(size, entryPrice), leverage)
+                        if closingFee is not None:
+                            initialMarginString = Precise.string_add(initialMarginString, closingFee)
                 else:
                     # Contracts * (1 / Entry price - 1 / Bust price) = Collateral
                     # Contracts * (1 / Entry price - 1 / Liq price) = Collateral - Maintenance Margin
                     # Maintenance Margin = Contracts * (1 / Liq price - 1 / Bust price)
                     # Maintenance Margin = Contracts * (Bust price - Liq price) / (Liq price x Bust price)
-                    difference = Precise.string_abs(Precise.string_sub(bustPrice, liquidationPrice))
-                    multiply = Precise.string_mul(bustPrice, liquidationPrice)
-                    maintenanceMarginString = Precise.string_div(Precise.string_mul(size, difference), multiply)
-                    # Initial Margin = Leverage x Contracts / EntryPrice
-                    if entryPrice is not None:
+                    if (maintenanceMarginString is None) and (bustPrice is not None) and not Precise.string_eq(bustPrice, liquidationPrice):
+                        difference = Precise.string_abs(Precise.string_sub(bustPrice, liquidationPrice))
+                        multiply = Precise.string_mul(bustPrice, liquidationPrice)
+                        maintenanceMarginString = Precise.string_div(Precise.string_mul(size, difference), multiply)
+                    # Initial Margin = Contracts / (EntryPrice x Leverage) + Closing Fee
+                    if (entryPrice is not None) and (initialMarginString is None):
                         initialMarginString = Precise.string_div(size, Precise.string_mul(entryPrice, leverage))
+                        if closingFee is not None:
+                            initialMarginString = Precise.string_add(initialMarginString, closingFee)
         maintenanceMarginPercentage = Precise.string_div(maintenanceMarginString, notional)
         marginRatio = Precise.string_div(maintenanceMarginString, collateralString, 4)
         return self.safe_position({
             'info': position,
             'id': None,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'lastUpdateTimestamp': None,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'initialMargin': self.parse_number(initialMarginString),
             'initialMarginPercentage': self.parse_number(Precise.string_div(initialMarginString, notional)),
             'maintenanceMargin': self.parse_number(maintenanceMarginString),
@@ -5895,34 +6744,40 @@ class bybit(Exchange, ImplicitAPI):
             'notional': self.parse_number(notional),
             'leverage': self.parse_number(leverage),
             'unrealizedPnl': self.parse_number(unrealisedPnl),
+            'realizedPnl': self.safe_number_2(position, 'curRealisedPnl', 'closedPnl'),
             'contracts': self.parse_number(size),  # in USD for inverse swaps
-            'contractSize': self.safe_number(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'marginRatio': self.parse_number(marginRatio),
             'liquidationPrice': self.parse_number(liquidationPrice),
-            'markPrice': self.safe_number(position, 'markPrice'),
-            'lastPrice': None,
+            'markPrice': self.parse_number(markPrice),
+            'lastPrice': self.safe_number(position, 'avgExitPrice'),
             'collateral': self.parse_number(collateralString),
-            'marginMode': None,
+            'positionMargin': self.parse_number(positionMarginString),
+            'marginMode': None,  # tradeMode was deprecated
             'side': side,
             'percentage': None,
             'stopLossPrice': self.safe_number_2(position, 'stop_loss', 'stopLoss'),
             'takeProfitPrice': self.safe_number_2(position, 'take_profit', 'takeProfit'),
+            'hedged': hedged,
         })
 
-    def fetch_leverage(self, symbol: str, params={}) -> Leverage:
+    def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
         """
         fetch the set leverage for a market
-        :see: https://bybit-exchange.github.io/docs/v5/position
+
+        https://bybit-exchange.github.io/docs/v5/position
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `leverage structure <https://docs.ccxt.com/#/?id=leverage-structure>`
+        :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         position = self.fetch_position(symbol, params)
         return self.parse_leverage(position, market)
 
-    def parse_leverage(self, leverage, market=None) -> Leverage:
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = self.safe_string(leverage, 'symbol')
         leverageValue = self.safe_integer(leverage, 'leverage')
         return {
@@ -5933,54 +6788,55 @@ class bybit(Exchange, ImplicitAPI):
             'shortLeverage': leverageValue,
         }
 
-    def set_margin_mode(self, marginMode: str, symbol: Str = None, params={}):
+    def set_margin_mode(self, marginMode: str, symbol: Str = None, params: dict = {}) -> dict:
         """
         set margin mode(account) or trade mode(symbol)
-        :see: https://bybit-exchange.github.io/docs/v5/account/set-margin-mode
-        :see: https://bybit-exchange.github.io/docs/v5/position/cross-isolate
+
+        https://bybit-exchange.github.io/docs/v5/account/set-margin-mode
+        https://bybit-exchange.github.io/docs/v5/position/cross-isolate
+
         :param str marginMode: account mode must be either [isolated, cross, portfolio], trade mode must be either [isolated, cross]
         :param str symbol: unified market symbol of the market the position is held in, default is None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.leverage]: the rate of leverage, is required if setting trade mode(symbol)
         :returns dict: response from the exchange
         """
-        self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         market = None
-        response = None
+        response: dict
+        marginModes = {
+            'isolated': 'ISOLATED_MARGIN',
+            'cross': 'REGULAR_MARGIN',
+            'portfolio': 'PORTFOLIO_MARGIN',
+        }
         if isUnifiedAccount:
-            if marginMode == 'isolated':
-                marginMode = 'ISOLATED_MARGIN'
-            elif marginMode == 'cross':
-                marginMode = 'REGULAR_MARGIN'
-            elif marginMode == 'portfolio':
-                marginMode = 'PORTFOLIO_MARGIN'
-            else:
+            unifiedMarginMode = self.safe_string(marginModes, marginMode)
+            if unifiedMarginMode is None:
                 raise NotSupported(self.id + ' setMarginMode() marginMode must be either [isolated, cross, portfolio]')
             request = {
-                'setMarginMode': marginMode,
+                'setMarginMode': unifiedMarginMode,
             }
             response = self.privatePostV5AccountSetMarginMode(self.extend(request, params))
         else:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' setMarginMode() requires a symbol parameter for non unified account')
             market = self.market(symbol)
-            isUsdcSettled = market['settle'] == 'USDC'
+            marketSettle = self.safe_string(market, 'settle')
+            isUsdcSettled = marketSettle == 'USDC'
             if isUsdcSettled:
-                if marginMode == 'cross':
-                    marginMode = 'REGULAR_MARGIN'
-                elif marginMode == 'portfolio':
-                    marginMode = 'PORTFOLIO_MARGIN'
-                else:
+                if (marginMode != 'cross') and (marginMode != 'portfolio'):
                     raise NotSupported(self.id + ' setMarginMode() for usdc market marginMode must be either [cross, portfolio]')
                 request = {
-                    'setMarginMode': marginMode,
+                    'setMarginMode': self.safe_string(marginModes, marginMode),
                 }
                 response = self.privatePostV5AccountSetMarginMode(self.extend(request, params))
             else:
-                type = None
-                type, params = self.get_bybit_type('setPositionMode', market, params)
+                type, paramsType = self.get_bybit_type('setPositionMode', market, params)
                 tradeMode = None
                 if marginMode == 'cross':
                     tradeMode = 0
@@ -5990,21 +6846,22 @@ class bybit(Exchange, ImplicitAPI):
                     raise NotSupported(self.id + ' setMarginMode() with symbol marginMode must be either [isolated, cross]')
                 sellLeverage = None
                 buyLeverage = None
-                leverage = self.safe_string(params, 'leverage')
+                leverage = self.safe_string(paramsType, 'leverage')
+                paramsOmitted = None
                 if leverage is None:
-                    sellLeverage = self.safe_string_2(params, 'sell_leverage', 'sellLeverage')
-                    buyLeverage = self.safe_string_2(params, 'buy_leverage', 'buyLeverage')
+                    sellLeverage = self.safe_string_2(paramsType, 'sell_leverage', 'sellLeverage')
+                    buyLeverage = self.safe_string_2(paramsType, 'buy_leverage', 'buyLeverage')
                     if sellLeverage is None and buyLeverage is None:
                         raise ArgumentsRequired(self.id + ' setMarginMode() requires a leverage parameter or sell_leverage and buy_leverage parameters')
                     if buyLeverage is None:
                         buyLeverage = sellLeverage
                     if sellLeverage is None:
                         sellLeverage = buyLeverage
-                    params = self.omit(params, ['buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage'])
+                    paramsOmitted = self.omit(paramsType, ['buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage'])
                 else:
                     sellLeverage = leverage
                     buyLeverage = leverage
-                    params = self.omit(params, 'leverage')
+                    paramsOmitted = self.omit(paramsType, 'leverage')
                 request = {
                     'category': type,
                     'symbol': market['id'],
@@ -6012,13 +6869,15 @@ class bybit(Exchange, ImplicitAPI):
                     'buyLeverage': buyLeverage,
                     'sellLeverage': sellLeverage,
                 }
-                response = self.privatePostV5PositionSwitchIsolated(self.extend(request, params))
+                response = self.privatePostV5PositionSwitchIsolated(self.extend(request, paramsOmitted))
         return response
 
-    def set_leverage(self, leverage: Int, symbol: Str = None, params={}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
         set the level of leverage for a market
-        :see: https://bybit-exchange.github.io/docs/v5/position/leverage
+
+        https://bybit-exchange.github.io/docs/v5/position/leverage
+
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -6028,47 +6887,43 @@ class bybit(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' setLeverage() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         # WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
         # AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin or enableUnifiedAccount)
-        isUsdcSettled = market['settle'] == 'USDC'
         # engage in leverage setting
         # we reuse the code here instead of having two methods
-        leverage = self.number_to_string(leverage)
+        leverageString = self.number_to_string(leverage)
         request = {
             'symbol': market['id'],
-            'buyLeverage': leverage,
-            'sellLeverage': leverage,
+            'buyLeverage': leverageString,
+            'sellLeverage': leverageString,
         }
-        response = None
-        if isUsdcSettled and not isUnifiedAccount:
-            request['leverage'] = leverage
-            response = self.privatePostPerpetualUsdcOpenapiPrivateV1PositionLeverageSave(self.extend(request, params))
+        request['buyLeverage'] = leverageString
+        request['sellLeverage'] = leverageString
+        if self.safe_bool(market, 'linear', False):
+            request['category'] = 'linear'
+        elif self.safe_bool(market, 'inverse', False):
+            request['category'] = 'inverse'
         else:
-            request['buyLeverage'] = leverage
-            request['sellLeverage'] = leverage
-            if market['linear']:
-                request['category'] = 'linear'
-            elif market['inverse']:
-                request['category'] = 'inverse'
-            else:
-                raise NotSupported(self.id + ' setLeverage() only support linear and inverse market')
-            response = self.privatePostV5PositionSetLeverage(self.extend(request, params))
+            raise NotSupported(self.id + ' setLeverage() only support linear and inverse market')
+        response = self.privatePostV5PositionSetLeverage(self.extend(request, params))
         return response
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params={}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
-        :see: https://bybit-exchange.github.io/docs/v5/position/position-mode
+
+        https://bybit-exchange.github.io/docs/v5/position/position-mode
+
         :param bool hedged:
         :param str symbol: used for unified account with inverse market
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: response from the exchange
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = None
         if symbol is not None:
             market = self.market(symbol)
@@ -6083,15 +6938,17 @@ class bybit(Exchange, ImplicitAPI):
         if symbol is None:
             request['coin'] = 'USDT'
         else:
-            request['symbol'] = market['id']
+            request['symbol'] = self.safe_string(market, 'id')
+        query = params
         if symbol is not None:
-            request['category'] = 'linear' if market['linear'] else 'inverse'
+            isLinear = self.safe_bool(market, 'linear', False)
+            request['category'] = 'linear' if isLinear else 'inverse'
         else:
             type = None
-            type, params = self.get_bybit_type('setPositionMode', market, params)
+            type, query = self.get_bybit_type('setPositionMode', market, params)
             request['category'] = type
-        params = self.omit(params, 'type')
-        response = self.privatePostV5PositionSwitchMode(self.extend(request, params))
+        paramsOmitted = self.omit(query, 'type')
+        response = self.privatePostV5PositionSwitchMode(self.extend(request, paramsOmitted))
         #
         # v5
         #     {
@@ -6103,12 +6960,15 @@ class bybit(Exchange, ImplicitAPI):
         #     }
         return response
 
-    def fetch_derivatives_open_interest_history(self, symbol: str, timeframe='1h', since: Int = None, limit: Int = None, params={}):
-        self.load_markets()
+    def fetch_derivatives_open_interest_history(self, symbol: str, timeframe: Str = '1h', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        subType = 'linear' if market['linear'] else 'inverse'
+        subType = 'inverse'
+        if self.safe_bool(market, 'linear', False):
+            subType = 'linear'
         category = self.safe_string(params, 'category', subType)
-        intervals = self.safe_value(self.options, 'intervals')
+        intervals = self.safe_dict(self.options, 'intervals')
         interval = self.safe_string(intervals, timeframe)  # 5min,15min,30min,1h,4h,1d
         if interval is None:
             raise BadRequest(self.id + ' fetchOpenInterestHistory() cannot use the ' + timeframe + ' timeframe')
@@ -6119,13 +6979,20 @@ class bybit(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer_2(params, 'until', 'till')  # unified in milliseconds
-        params = self.omit(params, ['till', 'until'])
+        until = self.safe_integer(params, 'until')  # unified in milliseconds
+        paramsOmitted = self.omit(params, ['until'])
         if until is not None:
             request['endTime'] = until
+        elif since is not None:
+            # the endpoint walks backwards from endTime and ignores a lone startTime
+            duration = self.parse_timeframe(timeframe)
+            if limit is None:
+                request['endTime'] = self.sum(since, duration * 50 * 1000)  # exchange default
+            else:
+                request['endTime'] = self.sum(since, duration * limit * 1000)
         if limit is not None:
             request['limit'] = limit
-        response = self.publicGetV5MarketOpenInterest(self.extend(request, params))
+        response = self.publicGetV5MarketOpenInterest(self.extend(request, paramsOmitted))
         #
         #     {
         #         "retCode": 0,
@@ -6149,32 +7016,37 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672053548579
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         data = self.add_pagination_cursor_to_result(response)
         id = self.safe_string(result, 'symbol')
-        market = self.safe_market(id, market, None, 'contract')
-        return self.parse_open_interests(data, market, since, limit)
+        safeMarketObj = self.safe_market(id, market, None, 'contract')
+        return self.parse_open_interests_history(data, safeMarketObj, since, limit)
 
-    def fetch_open_interest(self, symbol: str, params={}):
+    def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
         Retrieves the open interest of a derivative trading pair
-        :see: https://bybit-exchange.github.io/docs/v5/market/open-interest
+
+        https://bybit-exchange.github.io/docs/v5/market/open-interest
+
         :param str symbol: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
         :param str [params.interval]: 5m, 15m, 30m, 1h, 4h, 1d
         :param str [params.category]: "linear" or "inverse"
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/#/?id=open-interest-structure:
+        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if not market['contract']:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         timeframe = self.safe_string(params, 'interval', '1h')
-        intervals = self.safe_value(self.options, 'intervals')
+        intervals = self.safe_dict(self.options, 'intervals')
         interval = self.safe_string(intervals, timeframe)  # 5min,15min,30min,1h,4h,1d
         if interval is None:
             raise BadRequest(self.id + ' fetchOpenInterest() cannot use the ' + timeframe + ' timeframe')
-        subType = 'linear' if market['linear'] else 'inverse'
+        subType = 'inverse'
+        if self.safe_bool(market, 'linear', False):
+            subType = 'linear'
         category = self.safe_string(params, 'category', subType)
         request = {
             'symbol': market['id'],
@@ -6205,32 +7077,38 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672053548579
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         id = self.safe_string(result, 'symbol')
-        market = self.safe_market(id, market, None, 'contract')
+        safeMarketObj = self.safe_market(id, market, None, 'contract')
         data = self.add_pagination_cursor_to_result(response)
-        return self.parse_open_interest(data[0], market)
+        return self.parse_open_interest(data[0], safeMarketObj)
 
-    def fetch_open_interest_history(self, symbol: str, timeframe='1h', since: Int = None, limit: Int = None, params={}):
+    def fetch_open_interest_history(self, symbol: str, timeframe='1h', since: Int = None, limit: Int = None, params: dict = {}):
         """
         Gets the total amount of unsettled contracts. In other words, the total number of contracts held in open positions
-        :see: https://bybit-exchange.github.io/docs/v5/market/open-interest
+
+        https://bybit-exchange.github.io/docs/v5/market/open-interest
+
         :param str symbol: Unified market symbol
         :param str timeframe: "5m", 15m, 30m, 1h, 4h, 1d
-        :param int [since]: Not used by Bybit
+        :param int [since]: Timestamp in ms of the earliest open interest to fetch
         :param int [limit]: The number of open interest structures to return. Max 200, default 50
         :param dict [params]: Exchange specific parameters
+        :param int [params.until]: Timestamp in ms of the latest open interest to fetch
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns: An array of open interest structures
         """
         if timeframe == '1m':
-            raise BadRequest(self.id + 'fetchOpenInterestHistory cannot use the 1m timeframe')
-        self.load_markets()
-        paginate = self.safe_bool(params, 'paginate')
+            raise BadRequest(self.id + ' fetchOpenInterestHistory cannot use the 1m timeframe')
+        if self.markets is None:
+            self.load_markets()
+        paginate = self.safe_bool(params, 'paginate', False)
         if paginate:
-            params = self.omit(params, 'paginate')
-            return self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, timeframe, params, 500)
+            paramsPaginate = self.omit(params, 'paginate')
+            paramsPaginate['timeframe'] = timeframe
+            return self.fetch_paginated_call_cursor('fetchOpenInterestHistory', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 200)
         market = self.market(symbol)
-        if market['spot'] or market['option']:
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'option', False)):
             raise BadRequest(self.id + ' fetchOpenInterestHistory() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -6239,7 +7117,7 @@ class bybit(Exchange, ImplicitAPI):
             request['limit'] = limit
         return self.fetch_derivatives_open_interest_history(symbol, timeframe, since, limit, params)
 
-    def parse_open_interest(self, interest, market: Market = None):
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #    {
         #        "openInterest": 64757.62400000,
@@ -6247,82 +7125,125 @@ class bybit(Exchange, ImplicitAPI):
         #    }
         #
         timestamp = self.safe_integer(interest, 'timestamp')
-        value = self.safe_number_2(interest, 'open_interest', 'openInterest')
+        openInterest = self.safe_number_2(interest, 'open_interest', 'openInterest')
+        # the openInterest is in the base asset for linear and quote asset for inverse
+        isLinear = self.safe_bool(market, 'linear', False)
+        isInverse = self.safe_bool(market, 'inverse', False)
+        amount = openInterest if isLinear else None
+        value = openInterest if isInverse else None
         return self.safe_open_interest({
-            'symbol': market['symbol'],
-            'openInterestAmount': None,
+            'symbol': self.safe_string(market, 'symbol'),
+            'openInterestAmount': amount,
             'openInterestValue': value,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
         }, market)
 
-    def fetch_cross_borrow_rate(self, code: str, params={}):
+    def fetch_cross_borrow_rate(self, code: str, params: dict = {}) -> CrossBorrowRate:
         """
         fetch the rate of interest to borrow a currency for margin trading
-        :see: https://bybit-exchange.github.io/docs/zh-TW/v5/spot-margin-normal/interest-quota
+
+        https://bybit-exchange.github.io/docs/v5/spot-margin-uta/vip-margin
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `borrow rate structure <https://docs.ccxt.com/#/?id=borrow-rate-structure>`
+        :param str [params.vipLevel]: the vip level to fetch the borrow rate for, defaults to 'No VIP'
+        :returns dict: a `borrow rate structure <https://docs.ccxt.com/?id=borrow-rate-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
-            'coin': currency['id'],
+            'currency': currency['id'],
+            'vipLevel': 'No VIP',
         }
-        response = self.privateGetV5SpotCrossMarginTradeLoanInfo(self.extend(request, params))
+        response = self.publicGetV5SpotMarginTradeData(self.extend(request, params))
         #
-        #    {
-        #         "retCode": "0",
+        #     {
+        #         "retCode": 0,
         #         "retMsg": "success",
         #         "result": {
-        #             "coin": "USDT",
-        #             "interestRate": "0.000107000000",
-        #             "loanAbleAmount": "",
-        #             "maxLoanAmount": "79999.999"
+        #             "vipCoinList": [
+        #                 {
+        #                     "list": [
+        #                         {
+        #                             "borrowable": true,
+        #                             "collateralRatio": "0.98",
+        #                             "currency": "BTC",
+        #                             "hourlyBorrowRate": "0.0000005030430000",
+        #                             "liquidationOrder": "3",
+        #                             "marginCollateral": true,
+        #                             "maxBorrowingAmount": "300"
+        #                         }
+        #                     ],
+        #                     "vipLevel": "No VIP"
+        #                 }
+        #             ]
         #         },
-        #         "retExtInfo": null,
-        #         "time": "1666734490778"
+        #         "retExtInfo": "{}",
+        #         "time": 1786958191900
         #     }
         #
         timestamp = self.safe_integer(response, 'time')
-        data = self.safe_value(response, 'result', {})
-        data['timestamp'] = timestamp
-        return self.parse_borrow_rate(data, currency)
+        data = self.safe_dict(response, 'result', {})
+        vipCoinList = self.safe_list(data, 'vipCoinList', [])
+        firstVip = self.safe_dict(vipCoinList, 0, {})
+        coins = self.safe_list(firstVip, 'list', [])
+        coin = self.safe_dict(coins, 0, {})
+        coin['timestamp'] = timestamp
+        return self.parse_borrow_rate(coin, currency)
 
-    def parse_borrow_rate(self, info, currency: Currency = None):
+    def parse_borrow_rate(self, info: object, currency: Currency = None):
         #
+        # fetchCrossBorrowRate
         #     {
-        #         "coin": "USDT",
-        #         "interestRate": "0.000107000000",
-        #         "loanAbleAmount": "",
-        #         "maxLoanAmount": "79999.999",
-        #         "timestamp": 1666734490778
+        #         "borrowable": true,
+        #         "collateralRatio": "0.98",
+        #         "currency": "BTC",
+        #         "hourlyBorrowRate": "0.0000005030430000",
+        #         "liquidationOrder": "3",
+        #         "marginCollateral": true,
+        #         "maxBorrowingAmount": "300",
+        #         "timestamp": 1786958191900
+        #     }
+        #
+        # fetchBorrowRateHistory
+        #     {
+        #         "timestamp": 1721469600000,
+        #         "currency": "USDC",
+        #         "hourlyBorrowRate": "0.000014621596",
+        #         "vipLevel": "No VIP"
         #     }
         #
         timestamp = self.safe_integer(info, 'timestamp')
-        currencyId = self.safe_string(info, 'coin')
+        currencyId = self.safe_string_2(info, 'coin', 'currency')
+        hourlyBorrowRate = self.safe_number(info, 'hourlyBorrowRate')
+        period = 3600000 if (hourlyBorrowRate is not None) else 86400000  # 1h or 1d
         return {
             'currency': self.safe_currency_code(currencyId, currency),
-            'rate': self.safe_number(info, 'interestRate'),
-            'period': 86400000,  # Daily
+            'rate': self.safe_number(info, 'interestRate', hourlyBorrowRate),
+            'period': period,  # Daily
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': info,
         }
 
-    def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[BorrowInterest]:
         """
         fetch the interest owed by the user for borrowing currency for margin trading
-        :see: https://bybit-exchange.github.io/docs/zh-TW/v5/spot-margin-normal/account-info
+
+        https://bybit-exchange.github.io/docs/zh-TW/v5/spot-margin-normal/account-info
+
         :param str code: unified currency code
         :param str symbol: unified market symbol when fetch interest in isolated markets
         :param number [since]: the earliest time in ms to fetch borrrow interest for
         :param number [limit]: the maximum number of structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/#/?id=borrow-interest-structure>`
+        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/?id=borrow-interest-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         request = {}
         response = self.privateGetV5SpotCrossMarginTradeAccount(self.extend(request, params))
         #
@@ -6350,12 +7271,61 @@ class bybit(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'result', {})
-        rows = self.safe_value(data, 'loanAccountList', [])
-        interest = self.parse_borrow_interests(rows, None)
+        data = self.safe_dict(response, 'result', {})
+        rows = self.safe_list(data, 'loanAccountList', [])
+        interest = self.parse_borrow_interests(rows)
         return self.filter_by_currency_since_limit(interest, code, since, limit)
 
-    def parse_borrow_interest(self, info, market: Market = None):
+    def fetch_borrow_rate_history(self, code: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
+        """
+        retrieves a history of a currencies borrow interest rate at specific time slots
+
+        https://bybit-exchange.github.io/docs/v5/spot-margin-uta/historical-interest
+
+        :param str code: unified currency code
+        :param int [since]: timestamp for the earliest borrow rate
+        :param int [limit]: the maximum number of `borrow rate structures <https://docs.ccxt.com/?id=borrow-rate-structure>` to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms to fetch entries for
+        :returns dict[]: an array of `borrow rate structures <https://docs.ccxt.com/?id=borrow-rate-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        currency = self.currency(code)
+        request = {
+            'currency': currency['id'],
+        }
+        sinceResolved = self.milliseconds() - 2592000000 if (since is None) else since  # last 30 days
+        request['startTime'] = sinceResolved
+        endTime = self.safe_integer_2(params, 'until', 'endTime')
+        paramsOmitted = self.omit(params, ['until'])
+        if endTime is None:
+            endTime = sinceResolved + 2592000000  # since + 30 days
+        request['endTime'] = endTime
+        response = self.privateGetV5SpotMarginTradeInterestRateHistory(self.extend(request, paramsOmitted))
+        #
+        #   {
+        #       "retCode": 0,
+        #       "retMsg": "OK",
+        #       "result": {
+        #           "list": [
+        #               {
+        #                   "timestamp": 1721469600000,
+        #                   "currency": "USDC",
+        #                   "hourlyBorrowRate": "0.000014621596",
+        #                   "vipLevel": "No VIP"
+        #               }
+        #           ]
+        #       },
+        #       "retExtInfo": "{}",
+        #       "time": 1721899048991
+        #   }
+        #
+        data = self.safe_dict(response, 'result')
+        rows = self.safe_list(data, 'list', [])
+        return self.parse_borrow_rate_history(rows, code, sinceResolved, limit)
+
+    def parse_borrow_interest(self, info: dict, market: Market = None) -> BorrowInterest:
         #
         #     {
         #         "tokenId": "BTC",
@@ -6367,32 +7337,35 @@ class bybit(Exchange, ImplicitAPI):
         #     },
         #
         return {
+            'info': info,
             'symbol': None,
-            'marginMode': 'cross',
             'currency': self.safe_currency_code(self.safe_string(info, 'tokenId')),
             'interest': self.safe_number(info, 'interest'),
             'interestRate': None,
             'amountBorrowed': self.safe_number(info, 'loan'),
+            'marginMode': 'cross',
             'timestamp': None,
             'datetime': None,
-            'info': info,
         }
 
-    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params={}) -> TransferEntry:
+    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
         transfer currency internally between wallets on the same account
-        :see: https://bybit-exchange.github.io/docs/v5/asset/create-inter-transfer
+
+        https://bybit-exchange.github.io/docs/v5/asset/create-inter-transfer
+
         :param str code: unified currency code
         :param float amount: amount to transfer
         :param str fromAccount: account to transfer from
         :param str toAccount: account to transfer to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.transferId]: UUID, which is unique across the platform
-        :returns dict: a `transfer structure <https://docs.ccxt.com/#/?id=transfer-structure>`
+        :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         transferId = self.safe_string(params, 'transferId', self.uuid())
-        accountTypes = self.safe_value(self.options, 'accountsByType', {})
+        accountTypes = self.safe_dict(self.options, 'accountsByType', {})
         fromId = self.safe_string(accountTypes, fromAccount, fromAccount)
         toId = self.safe_string(accountTypes, toAccount, toAccount)
         currency = self.currency(code)
@@ -6417,8 +7390,8 @@ class bybit(Exchange, ImplicitAPI):
         # }
         #
         timestamp = self.safe_integer(response, 'time')
-        transfer = self.safe_value(response, 'result', {})
-        statusRaw = self.safe_string_n(response, ['retCode', 'retMsg'])
+        transfer = self.safe_dict(response, 'result', {})
+        statusRaw = self.safe_string_2(response, 'retCode', 'retMsg')
         status = self.parse_transfer_status(statusRaw)
         return self.extend(self.parse_transfer(transfer, currency), {
             'timestamp': timestamp,
@@ -6429,34 +7402,36 @@ class bybit(Exchange, ImplicitAPI):
             'status': status,
         })
 
-    def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
         """
         fetch a history of internal transfers made on an account
-        :see: https://bybit-exchange.github.io/docs/v5/asset/inter-transfer-list
+
+        https://bybit-exchange.github.io/docs/v5/asset/inter-transfer-list
+
         :param str code: unified currency code of the currency transferred
         :param int [since]: the earliest time in ms to fetch transfers for
         :param int [limit]: the maximum number of transfer structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: the latest time in ms to fetch entries for
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/#/?id=transfer-structure>`
+        :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTransfers', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTransfers', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_cursor('fetchTransfers', code, since, limit, params, 'nextPageCursor', 'cursor', None, 50)
+            return self.fetch_paginated_call_cursor('fetchTransfers', code, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 50)
         currency = None
         request = {}
         if code is not None:
-            currency = self.safe_currency_code(code)
-            request['coin'] = currency
+            currency = self.safe_currency(code)
+            request['coin'] = currency['id']
         if since is not None:
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetV5AssetTransferQueryInterTransferList(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsPaginate)
+        response = self.privateGetV5AssetTransferQueryInterTransferList(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "retCode": 0,
@@ -6482,99 +7457,103 @@ class bybit(Exchange, ImplicitAPI):
         data = self.add_pagination_cursor_to_result(response)
         return self.parse_transfers(data, currency, since, limit)
 
-    def borrow_cross_margin(self, code: str, amount: float, params={}):
+    def borrow_cross_margin(self, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         create a loan to borrow margin
-        :see: https://bybit-exchange.github.io/docs/v5/spot-margin-normal/borrow
+
+        https://bybit-exchange.github.io/docs/v5/account/borrow
+
         :param str code: unified currency code of the currency to borrow
         :param float amount: the amount to borrow
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
-            'qty': self.currency_to_precision(code, amount),
+            'amount': self.currency_to_precision(code, amount),
         }
-        response = self.privatePostV5SpotCrossMarginTradeLoan(self.extend(request, params))
+        response = self.privatePostV5AccountBorrow(self.extend(request, params))
         #
         #     {
         #         "retCode": 0,
         #         "retMsg": "success",
         #         "result": {
-        #             "transactId": "14143"
+        #             "coin": "BTC",
+        #             "amount": "0.001"
         #         },
-        #         "retExtInfo": null,
-        #         "time": 1662617848970
+        #         "retExtInfo": {},
+        #         "time": 1763194940073
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        transaction = self.parse_margin_loan(result, currency)
-        return self.extend(transaction, {
-            'symbol': None,
-            'amount': amount,
-        })
+        result = self.safe_dict(response, 'result', {})
+        return self.parse_margin_loan(result, currency)
 
-    def repay_cross_margin(self, code: str, amount, params={}):
+    def repay_cross_margin(self, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         repay borrowed margin and interest
-        :see: https://bybit-exchange.github.io/docs/v5/spot-margin-normal/repay
+
+        https://bybit-exchange.github.io/docs/v5/account/no-convert-repay
+
         :param str code: unified currency code of the currency to repay
         :param float amount: the amount to repay
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
-            'qty': self.number_to_string(amount),
+            'amount': self.number_to_string(amount),
         }
-        response = self.privatePostV5SpotCrossMarginTradeRepay(self.extend(request, params))
+        response = self.privatePostV5AccountNoConvertRepay(self.extend(request, params))
         #
         #     {
         #         "retCode": 0,
         #         "retMsg": "success",
         #         "result": {
-        #            "repayId": "12128"
+        #             "resultStatus": "SU"
         #         },
-        #         "retExtInfo": null,
-        #         "time": 1662618298452
+        #         "retExtInfo": {},
+        #         "time": 1763195201119
         #     }
         #
-        result = self.safe_value(response, 'result', {})
+        result = self.safe_dict(response, 'result', {})
         transaction = self.parse_margin_loan(result, currency)
         return self.extend(transaction, {
-            'symbol': None,
             'amount': amount,
         })
 
-    def parse_margin_loan(self, info, currency: Currency = None):
+    def parse_margin_loan(self, info: dict, currency: Currency = None) -> MarginLoan:
         #
-        # borrowMargin
-        #
-        #     {
-        #         "transactId": "14143"
-        #     }
-        #
-        # repayMargin
+        # borrowCrossMargin
         #
         #     {
-        #         "repayId": "12128"
+        #         "coin": "BTC",
+        #         "amount": "0.001"
         #     }
         #
+        # repayCrossMargin
+        #
+        #     {
+        #         "resultStatus": "SU"
+        #     }
+        #
+        currencyId = self.safe_string(info, 'coin')
         return {
-            'id': self.safe_string_2(info, 'transactId', 'repayId'),
-            'currency': self.safe_string(currency, 'code'),
-            'amount': None,
+            'id': None,
+            'currency': self.safe_currency_code(currencyId, currency),
+            'amount': self.safe_number(info, 'amount'),
             'symbol': None,
             'timestamp': None,
             'datetime': None,
             'info': info,
         }
 
-    def parse_transfer_status(self, status):
+    def parse_transfer_status(self, status: Str) -> Str:
         statuses = {
             '0': 'ok',
             'OK': 'ok',
@@ -6582,7 +7561,7 @@ class bybit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_transfer(self, transfer, currency: Currency = None):
+    def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
         # transfer
         #
@@ -6606,7 +7585,7 @@ class bybit(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(transfer, 'timestamp')
         fromAccountId = self.safe_string(transfer, 'fromAccountType')
         toAccountId = self.safe_string(transfer, 'toAccountType')
-        accountIds = self.safe_value(self.options, 'accountsById', {})
+        accountIds = self.safe_dict(self.options, 'accountsById', {})
         fromAccount = self.safe_string(accountIds, fromAccountId, fromAccountId)
         toAccount = self.safe_string(accountIds, toAccountId, toAccountId)
         return {
@@ -6621,15 +7600,16 @@ class bybit(Exchange, ImplicitAPI):
             'status': self.parse_transfer_status(self.safe_string(transfer, 'status')),
         }
 
-    def fetch_derivatives_market_leverage_tiers(self, symbol: str, params={}):
-        self.load_markets()
+    def fetch_derivatives_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
         }
-        if market['linear']:
+        if self.safe_bool(market, 'linear', False):
             request['category'] = 'linear'
-        elif market['inverse']:
+        elif self.safe_bool(market, 'inverse', False):
             request['category'] = 'inverse'
         response = self.publicGetV5MarketRiskLimit(self.extend(request, params))
         #
@@ -6655,57 +7635,30 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672054488010
         #     }
         #
-        result = self.safe_value(response, 'result')
-        tiers = self.safe_value(result, 'list')
+        result = self.safe_dict(response, 'result')
+        tiers = self.safe_list(result, 'list')
         return self.parse_market_leverage_tiers(tiers, market)
 
-    def fetch_market_leverage_tiers(self, symbol: str, params={}):
+    def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
         """
         retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
-        :see: https://bybit-exchange.github.io/docs/v5/market/risk-limit
+
+        https://bybit-exchange.github.io/docs/v5/market/risk-limit
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `leverage tiers structure <https://docs.ccxt.com/#/?id=leverage-tiers-structure>`
+        :returns dict: a `leverage tiers structure <https://docs.ccxt.com/?id=leverage-tiers-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         request = {}
-        market = None
         market = self.market(symbol)
-        if market['spot'] or market['option']:
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'option', False)):
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() symbol does not support market ' + symbol)
         request['symbol'] = market['id']
         return self.fetch_derivatives_market_leverage_tiers(symbol, params)
 
-    def parse_market_leverage_tiers(self, info, market: Market = None):
-        #
-        #     {
-        #         "id": 1,
-        #         "symbol": "BTCUSD",
-        #         "riskLimitValue": "150",
-        #         "maintenanceMargin": "0.5",
-        #         "initialMargin": "1",
-        #         "isLowestRisk": 1,
-        #         "maxLeverage": "100.00"
-        #     }
-        #
-        minNotional = 0
-        tiers = []
-        for i in range(0, len(info)):
-            item = info[i]
-            maxNotional = self.safe_number(item, 'riskLimitValue')
-            tiers.append({
-                'tier': self.sum(i, 1),
-                'currency': market['base'],
-                'minNotional': minNotional,
-                'maxNotional': maxNotional,
-                'maintenanceMarginRate': self.safe_number(item, 'maintenanceMargin'),
-                'maxLeverage': self.safe_number(item, 'maxLeverage'),
-                'info': item,
-            })
-            minNotional = maxNotional
-        return tiers
-
-    def parse_trading_fee(self, fee, market: Market = None):
+    def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -6714,30 +7667,38 @@ class bybit(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(fee, 'symbol')
-        symbol = self.safe_symbol(marketId, None, None, 'contract')
+        defaultType = 'contract'
+        if market is not None:
+            defaultType = self.safe_string(market, 'type')
+        symbol = self.safe_symbol(marketId, market, None, defaultType)
         return {
             'info': fee,
             'symbol': symbol,
             'maker': self.safe_number(fee, 'makerFeeRate'),
             'taker': self.safe_number(fee, 'takerFeeRate'),
+            'percentage': None,
+            'tierBased': None,
         }
 
-    def fetch_trading_fee(self, symbol: str, params={}):
+    def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
         fetch the trading fees for a market
-        :see: https://bybit-exchange.github.io/docs/v5/account/fee-rate
+
+        https://bybit-exchange.github.io/docs/v5/account/fee-rate
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `fee structure <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if market['spot']:
-            raise NotSupported(self.id + ' fetchTradingFee() is not supported for spot market')
         request = {
             'symbol': market['id'],
         }
-        response = self.privateGetV5AccountFeeRate(self.extend(request, params))
+        category, paramsValue = self.get_bybit_type('fetchTradingFee', market, params)
+        request['category'] = category
+        response = self.privateGetV5AccountFeeRate(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -6755,25 +7716,27 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1676360412576
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        fees = self.safe_value(result, 'list', [])
-        first = self.safe_value(fees, 0, {})
-        return self.parse_trading_fee(first)
+        result = self.safe_dict(response, 'result', {})
+        fees = self.safe_list(result, 'list', [])
+        first = self.safe_dict(fees, 0, {})
+        return self.parse_trading_fee(first, market)
 
-    def fetch_trading_fees(self, params={}):
+    def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
-        :see: https://bybit-exchange.github.io/docs/v5/account/fee-rate
+
+        https://bybit-exchange.github.io/docs/v5/account/fee-rate
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.type]: market type, ['swap', 'option', 'spot']
-        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>` indexed by market symbols
+        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        self.load_markets()
-        type = None
-        type, params = self.handle_option_and_params(params, 'fetchTradingFees', 'type', 'future')
+        if self.markets is None:
+            self.load_markets()
+        type, paramsType = self.handle_option_string_and_params(params, 'fetchTradingFees', 'type', 'future')
         if type == 'spot':
             raise NotSupported(self.id + ' fetchTradingFees() is not supported for spot market')
-        response = self.privateGetV5AccountFeeRate(params)
+        response = self.privateGetV5AccountFeeRate(paramsType)
         #
         #     {
         #         "retCode": 0,
@@ -6791,16 +7754,17 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1676360412576
         #     }
         #
-        fees = self.safe_value(response, 'result', {})
-        fees = self.safe_value(fees, 'list', [])
+        feeRates = self.safe_dict(response, 'result', {})
+        fees = self.safe_list(feeRates, 'list', [])
         result = {}
         for i in range(0, len(fees)):
             fee = self.parse_trading_fee(fees[i])
             symbol = fee['symbol']
-            result[symbol] = fee
+            if symbol is not None:
+                result[symbol] = fee
         return result
 
-    def parse_deposit_withdraw_fee(self, fee, currency: Currency = None):
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
         #
         #    {
         #        "name": "BTC",
@@ -6821,7 +7785,7 @@ class bybit(Exchange, ImplicitAPI):
         #        ]
         #    }
         #
-        chains = self.safe_value(fee, 'chains', [])
+        chains = self.safe_list(fee, 'chains', [])
         chainsLength = len(chains)
         result = {
             'info': fee,
@@ -6837,29 +7801,33 @@ class bybit(Exchange, ImplicitAPI):
         }
         if chainsLength != 0:
             for i in range(0, chainsLength):
-                chain = chains[i]
+                chain = self.safe_dict(chains, i)
                 networkId = self.safe_string(chain, 'chain')
                 currencyCode = self.safe_string(currency, 'code')
                 networkCode = self.network_id_to_code(networkId, currencyCode)
-                result['networks'][networkCode] = {
-                    'deposit': {'fee': None, 'percentage': None},
-                    'withdraw': {'fee': self.safe_number(chain, 'withdrawFee'), 'percentage': False},
-                }
+                if networkCode is not None:
+                    result['networks'][networkCode] = {
+                        'deposit': {'fee': None, 'percentage': None},
+                        'withdraw': {'fee': self.safe_number(chain, 'withdrawFee'), 'percentage': False},
+                    }
                 if chainsLength == 1:
                     result['withdraw']['fee'] = self.safe_number(chain, 'withdrawFee')
                     result['withdraw']['percentage'] = False
         return result
 
-    def fetch_deposit_withdraw_fees(self, codes: Strings = None, params={}):
+    def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
         """
         fetch deposit and withdraw fees
-        :see: https://bybit-exchange.github.io/docs/v5/asset/coin-info
+
+        https://bybit-exchange.github.io/docs/v5/asset/coin-info
+
         :param str[] codes: list of unified currency codes
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
         self.check_required_credentials()
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateGetV5AssetCoinQueryInfo(params)
         #
         #     {
@@ -6891,14 +7859,16 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1672194582264
         #     }
         #
-        data = self.safe_value(response, 'result', {})
-        rows = self.safe_value(data, 'rows', [])
+        data = self.safe_dict(response, 'result', {})
+        rows = self.safe_list(data, 'rows', [])
         return self.parse_deposit_withdraw_fees(rows, codes, 'coin')
 
-    def fetch_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         """
         fetches historical settlement records
-        :see: https://bybit-exchange.github.io/docs/v5/market/delivery-price
+
+        https://bybit-exchange.github.io/docs/v5/market/delivery-price
+
         :param str symbol: unified market symbol of the settlement history
         :param int [since]: timestamp in ms
         :param int [limit]: number of records
@@ -6907,20 +7877,21 @@ class bybit(Exchange, ImplicitAPI):
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :returns dict[]: a list of [settlement history objects]
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchSettlementHistory', market, params)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchSettlementHistory', market, params)
         if type == 'spot':
             raise NotSupported(self.id + ' fetchSettlementHistory() is not supported for spot market')
         request['category'] = type
         if limit is not None:
             request['limit'] = limit
-        response = self.publicGetV5MarketDeliveryPrice(self.extend(request, params))
+        response = self.publicGetV5MarketDeliveryPrice(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -6940,16 +7911,18 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1689043527231
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'list', [])
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
         settlements = self.parse_settlements(data, market)
         sorted = self.sort_by(settlements, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
-    def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         """
         fetches historical settlement records of the user
-        :see: https://bybit-exchange.github.io/docs/v5/asset/delivery
+
+        https://bybit-exchange.github.io/docs/v5/asset/delivery
+
         :param str symbol: unified market symbol of the settlement history
         :param int [since]: timestamp in ms
         :param int [limit]: number of records
@@ -6958,20 +7931,21 @@ class bybit(Exchange, ImplicitAPI):
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :returns dict[]: a list of [settlement history objects]
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchMySettlementHistory', market, params)
-        if type == 'spot' or type == 'inverse':
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchMySettlementHistory', market, params)
+        if type == 'spot':
             raise NotSupported(self.id + ' fetchMySettlementHistory() is not supported for spot market')
-        request['category'] = 'linear'
+        request['category'] = type
         if limit is not None:
             request['limit'] = limit
-        response = self.privateGetV5AssetDeliveryRecord(self.extend(request, params))
+        response = self.privateGetV5AssetDeliveryRecord(self.extend(request, paramsValue))
         #
         #     {
         #         "retCode": 0,
@@ -6996,13 +7970,13 @@ class bybit(Exchange, ImplicitAPI):
         #         "time": 1689043527231
         #     }
         #
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'list', [])
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
         settlements = self.parse_settlements(data, market)
         sorted = self.sort_by(settlements, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
-    def parse_settlement(self, settlement, market):
+    def parse_settlement(self, settlement: dict, market: Market) -> dict:
         #
         # fetchSettlementHistory
         #
@@ -7035,7 +8009,7 @@ class bybit(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def parse_settlements(self, settlements, market):
+    def parse_settlements(self, settlements: list[object], market: Market) -> list:
         #
         # fetchSettlementHistory
         #
@@ -7067,16 +8041,19 @@ class bybit(Exchange, ImplicitAPI):
             result.append(self.parse_settlement(settlements[i], market))
         return result
 
-    def fetch_volatility_history(self, code: str, params={}):
+    def fetch_volatility_history(self, code: str, params: dict = {}) -> list[dict]:
         """
         fetch the historical volatility of an option market based on an underlying asset
-        :see: https://bybit-exchange.github.io/docs/v5/market/iv
+
+        https://bybit-exchange.github.io/docs/v5/market/iv
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.period]: the period in days to fetch the volatility for: 7,14,21,30,60,90,180,270
-        :returns dict[]: a list of `volatility history objects <https://docs.ccxt.com/#/?id=volatility-structure>`
+        :returns dict[]: a list of `volatility history objects <https://docs.ccxt.com/?id=volatility-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
             'category': 'option',
@@ -7097,10 +8074,10 @@ class bybit(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        volatility = self.safe_value(response, 'result', [])
+        volatility = self.safe_list(response, 'result', [])
         return self.parse_volatility_history(volatility)
 
-    def parse_volatility_history(self, volatility):
+    def parse_volatility_history(self, volatility: list[object]) -> list:
         #
         #     {
         #         "period": 7,
@@ -7110,7 +8087,7 @@ class bybit(Exchange, ImplicitAPI):
         #
         result = []
         for i in range(0, len(volatility)):
-            entry = volatility[i]
+            entry = self.safe_dict(volatility, i)
             timestamp = self.safe_integer(entry, 'time')
             result.append({
                 'info': volatility,
@@ -7120,15 +8097,18 @@ class bybit(Exchange, ImplicitAPI):
             })
         return result
 
-    def fetch_greeks(self, symbol: str, params={}) -> Greeks:
+    def fetch_greeks(self, symbol: str, params: dict = {}) -> Greeks:
         """
         fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
-        :see: https://bybit-exchange.github.io/docs/api-explorer/v5/market/tickers
+
+        https://bybit-exchange.github.io/docs/api-explorer/v5/market/tickers
+
         :param str symbol: unified symbol of the market to fetch greeks for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `greeks structure <https://docs.ccxt.com/#/?id=greeks-structure>`
+        :returns dict: a `greeks structure <https://docs.ccxt.com/?id=greeks-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -7176,15 +8156,84 @@ class bybit(Exchange, ImplicitAPI):
         #     }
         #
         timestamp = self.safe_integer(response, 'time')
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'list', [])
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
         greeks = self.parse_greeks(data[0], market)
         return self.extend(greeks, {
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         })
 
-    def parse_greeks(self, greeks, market: Market = None):
+    def fetch_all_greeks(self, symbols: Strings = None, params: dict = {}) -> AllGreeks:
+        """
+        fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
+
+        https://bybit-exchange.github.io/docs/api-explorer/v5/market/tickers
+
+        :param str[] [symbols]: unified symbols of the markets to fetch greeks for, all markets are returned if not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.baseCoin]: the baseCoin of the symbol, default is BTC
+        :returns dict: a dictionary of `greeks structures <https://docs.ccxt.com/?id=greeks-structure>` indexed by market symbol
+        """
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
+        baseCoin = self.safe_string(params, 'baseCoin', 'BTC')
+        request = {
+            'category': 'option',
+            'baseCoin': baseCoin,
+        }
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
+            if symbolsLength == 1:
+                symbolMarket = self.market(symbolsNormalized[0])
+                request['symbol'] = symbolMarket['id']
+        response = self.publicGetV5MarketTickers(self.extend(request, params))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "SUCCESS",
+        #         "result": {
+        #             "category": "option",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTC-26JAN24-39000-C",
+        #                     "bid1Price": "3205",
+        #                     "bid1Size": "7.1",
+        #                     "bid1Iv": "0.5478",
+        #                     "ask1Price": "3315",
+        #                     "ask1Size": "1.98",
+        #                     "ask1Iv": "0.5638",
+        #                     "lastPrice": "3230",
+        #                     "highPrice24h": "3255",
+        #                     "lowPrice24h": "3200",
+        #                     "markPrice": "3273.02263032",
+        #                     "indexPrice": "36790.96",
+        #                     "markIv": "0.5577",
+        #                     "underlyingPrice": "37649.67254894",
+        #                     "openInterest": "19.67",
+        #                     "turnover24h": "170140.33875912",
+        #                     "volume24h": "4.56",
+        #                     "totalVolume": "22",
+        #                     "totalTurnover": "789305",
+        #                     "delta": "0.49640971",
+        #                     "gamma": "0.00004131",
+        #                     "vega": "69.08651675",
+        #                     "theta": "-24.9443226",
+        #                     "predictedDeliveryPrice": "0",
+        #                     "change24h": "0.18532111"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1699584008326
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
+        return self.parse_all_greeks(data, symbolsNormalized)
+
+    def parse_greeks(self, greeks: dict, market: Market = None) -> Greeks:
         #
         #     {
         #         "symbol": "BTC-26JAN24-39000-C",
@@ -7238,10 +8287,12 @@ class bybit(Exchange, ImplicitAPI):
             'info': greeks,
         }
 
-    def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         retrieves the users liquidated positions
-        :see: https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
+
+        https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
+
         :param str [symbol]: unified CCXT market symbol
         :param int [since]: the earliest time in ms to fetch liquidations for
         :param int [limit]: the maximum number of liquidation structures to retrieve
@@ -7249,29 +8300,29 @@ class bybit(Exchange, ImplicitAPI):
         :param str [params.type]: market type, ['swap', 'option', 'spot']
         :param str [params.subType]: market subType, ['linear', 'inverse']
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/#/?id=liquidation-structure>`
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyLiquidations', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyLiquidations', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_cursor('fetchMyLiquidations', symbol, since, limit, params, 'nextPageCursor', 'cursor', None, 100)
+            return self.fetch_paginated_call_cursor('fetchMyLiquidations', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 100)
         request = {
             'execType': 'BustTrade',
         }
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
-        type = None
-        type, params = self.get_bybit_type('fetchMyLiquidations', market, params)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchMyLiquidations', market, paramsPaginate)
         request['category'] = type
         if limit is not None:
             request['limit'] = limit
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetV5ExecutionList(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsValue)
+        response = self.privateGetV5ExecutionList(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "retCode": 0,
@@ -7291,7 +8342,7 @@ class bybit(Exchange, ImplicitAPI):
         #                     "stopOrderType": "UNKNOWN",
         #                     "leavesQty": "0",
         #                     "execTime": "1672282722429",
-        #                     "isMaker": False,
+        #                     "isMaker": false,
         #                     "execFee": "0.071409",
         #                     "feeRate": "0.0006",
         #                     "execId": "e0cbe81d-0f18-5866-9415-cf319b5dab3b",
@@ -7315,7 +8366,7 @@ class bybit(Exchange, ImplicitAPI):
         liquidations = self.add_pagination_cursor_to_result(response)
         return self.parse_liquidations(liquidations, market, since, limit)
 
-    def parse_liquidation(self, liquidation, market: Market = None):
+    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
         #
         #     {
         #         "symbol": "ETHPERP",
@@ -7328,7 +8379,7 @@ class bybit(Exchange, ImplicitAPI):
         #         "stopOrderType": "UNKNOWN",
         #         "leavesQty": "0",
         #         "execTime": "1672282722429",
-        #         "isMaker": False,
+        #         "isMaker": false,
         #         "execFee": "0.071409",
         #         "feeRate": "0.0006",
         #         "execId": "e0cbe81d-0f18-5866-9415-cf319b5dab3b",
@@ -7353,7 +8404,7 @@ class bybit(Exchange, ImplicitAPI):
         quoteValueString = Precise.string_mul(baseValueString, priceString)
         return self.safe_liquidation({
             'info': liquidation,
-            'symbol': self.safe_symbol(marketId, market),
+            'symbol': self.safe_symbol(marketId, market, None, 'contract'),
             'contracts': self.parse_number(contractsString),
             'contractSize': self.parse_number(contractSizeString),
             'price': self.parse_number(priceString),
@@ -7363,12 +8414,1096 @@ class bybit(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         })
 
-    def sign(self, path, api='public', method='GET', params={}, headers=None, body=None):
-        url = self.implode_hostname(self.urls['api'][api]) + '/' + path
-        if api == 'public':
-            if params:
-                url += '?' + self.rawencode(params)
-        elif api == 'private':
+    def get_leverage_tiers_paginated(self, symbol: Str = None, params: dict = {}) -> list[object]:
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'getLeverageTiersPaginated', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('getLeverageTiersPaginated', symbol, None, None, paramsPaginate, 'nextPageCursor', 'cursor', None, 100)
+        subType, paramsSubType = self.handle_sub_type_and_params('getLeverageTiersPaginated', market, paramsPaginate, 'linear')
+        request = {
+            'category': subType,
+        }
+        response = self.publicGetV5MarketRiskLimit(self.extend(request, paramsSubType))
+        result = self.add_pagination_cursor_to_result(response)
+        first = self.safe_dict(result, 0)
+        total = len(result)
+        lastIndex = total - 1
+        last = self.safe_dict(result, lastIndex, {})
+        cursorValue = self.safe_string(first, 'nextPageCursor')
+        last['info'] = {
+            'nextPageCursor': cursorValue,
+        }
+        result[lastIndex] = last
+        return self.to_array(result)
+
+    def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
+        """
+        retrieve information on the maximum leverage, for different trade sizes
+
+        https://bybit-exchange.github.io/docs/v5/market/risk-limit
+
+        :param str[] [symbols]: a list of unified market symbols
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.subType]: market subType, ['linear', 'inverse'], default is 'linear'
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict: a dictionary of `leverage tiers structures <https://docs.ccxt.com/?id=leverage-tiers-structure>`, indexed by market symbols
+        """
+        if self.markets is None:
+            self.load_markets()
+        symbol = None
+        if symbols is not None:
+            market = self.market(symbols[0])
+            if self.safe_bool(market, 'spot', False):
+                raise NotSupported(self.id + ' fetchLeverageTiers() is not supported for spot market')
+            symbol = self.safe_string(market, 'symbol')
+        data = self.get_leverage_tiers_paginated(symbol, self.extend({'paginate': True, 'paginationCalls': 200}, params))
+        symbolsNormalized = self.market_symbols(symbols)
+        return self.parse_leverage_tiers(data, symbolsNormalized, 'symbol')
+
+    def parse_leverage_tiers(self, response: object, symbols: Strings = None, marketIdKey: Str = None) -> LeverageTiers:
+        #
+        #  [
+        #      {
+        #          "id": 1,
+        #          "symbol": "BTCUSD",
+        #          "riskLimitValue": "150",
+        #          "maintenanceMargin": "0.5",
+        #          "initialMargin": "1",
+        #          "isLowestRisk": 1,
+        #          "maxLeverage": "100.00"
+        #      }
+        #  ]
+        #
+        tiers = {}
+        marketIds = self.market_ids(symbols)
+        idKey = 'symbol' if (marketIdKey is None) else marketIdKey
+        filteredResults = self.filter_by_array(response, idKey, marketIds, False)
+        grouped = self.group_by(filteredResults, idKey)
+        keys = list(grouped.keys())
+        for i in range(0, len(keys)):
+            marketId = keys[i]
+            entry = grouped[marketId]
+            for j in range(0, len(entry)):
+                id = self.safe_integer(entry[j], 'id')
+                entry[j]['id'] = id
+            market = self.safe_market(marketId, None, None, 'contract')
+            symbol = market['symbol']
+            tiers[symbol] = self.parse_market_leverage_tiers(self.sort_by(entry, 'id'), market)
+        return tiers
+
+    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+        #
+        #  [
+        #      {
+        #          "id": 1,
+        #          "symbol": "BTCUSD",
+        #          "riskLimitValue": "150",
+        #          "maintenanceMargin": "0.5",
+        #          "initialMargin": "1",
+        #          "isLowestRisk": 1,
+        #          "maxLeverage": "100.00"
+        #      }
+        #  ]
+        #
+        tiers = []
+        for i in range(0, len(info)):
+            tier = self.safe_dict(info, i)
+            marketId = self.safe_string(tier, 'symbol')
+            marketResolved = self.safe_market(marketId, market, None, 'contract')
+            minNotional = self.parse_number('0')
+            if i != 0:
+                minNotional = self.safe_number(info[i - 1], 'riskLimitValue')
+            tiers.append({
+                'tier': self.safe_integer(tier, 'id'),
+                'symbol': self.safe_symbol(marketId, marketResolved),
+                'currency': marketResolved['settle'],
+                'minNotional': minNotional,
+                'maxNotional': self.safe_number(tier, 'riskLimitValue'),
+                'maintenanceMarginRate': self.safe_number(tier, 'maintenanceMargin'),
+                'maxLeverage': self.safe_number(tier, 'maxLeverage'),
+                'info': tier,
+            })
+        return tiers
+
+    def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
+        """
+        fetch the history of funding payments paid and received on self account
+
+        https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
+
+        :param str [symbol]: unified market symbol
+        :param int [since]: the earliest time in ms to fetch funding history for
+        :param int [limit]: the maximum number of funding history structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingHistory', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_cursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 100)
+        request = {
+            'execType': 'Funding',
+        }
+        market = None
+        if symbol is not None:
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
+        type, paramsValue = self.get_bybit_type('fetchFundingHistory', market, paramsPaginate)
+        request['category'] = type
+        if symbol is not None:
+            request['symbol'] = self.safe_string(market, 'id')
+        if since is not None:
+            request['startTime'] = since
+        if limit is not None:
+            request['size'] = limit
+        else:
+            request['size'] = 100
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsValue)
+        response = self.privateGetV5ExecutionList(self.extend(requestUntil, paramsUntil))
+        fundings = self.add_pagination_cursor_to_result(response)
+        return self.parse_incomes(fundings, market, since, limit)
+
+    def parse_income(self, income: dict, market: Market = None) -> object:
+        #
+        # {
+        #     "symbol": "XMRUSDT",
+        #     "orderType": "UNKNOWN",
+        #     "underlyingPrice": "",
+        #     "orderLinkId": "",
+        #     "orderId": "a11e5fe2-1dbf-4bab-a9b2-af80a14efc5d",
+        #     "stopOrderType": "UNKNOWN",
+        #     "execTime": "1710950400000",
+        #     "feeCurrency": "",
+        #     "createType": "",
+        #     "feeRate": "-0.000761",
+        #     "tradeIv": "",
+        #     "blockTradeId": "",
+        #     "markPrice": "136.79",
+        #     "execPrice": "137.11",
+        #     "markIv": "",
+        #     "orderQty": "0",
+        #     "orderPrice": "0",
+        #     "execValue": "134.3678",
+        #     "closedSize": "0",
+        #     "execType": "Funding",
+        #     "seq": "28097658790",
+        #     "side": "Sell",
+        #     "indexPrice": "",
+        #     "leavesQty": "0",
+        #     "isMaker": false,
+        #     "execFee": "-0.10232512",
+        #     "execId": "8d1ef156-4ec6-4445-9a6c-1c0c24dbd046",
+        #     "marketUnit": "",
+        #     "execQty": "0.98",
+        #     "nextPageCursor": "5774437%3A0%2C5771289%3A0"
+        # }
+        #
+        marketId = self.safe_string(income, 'symbol')
+        marketResolved = self.safe_market(marketId, market, None, 'contract')
+        code = 'USDT'
+        if self.safe_bool(marketResolved, 'inverse', False):
+            code = marketResolved['quote']
+        timestamp = self.safe_integer(income, 'execTime')
+        return {
+            'info': income,
+            'symbol': self.safe_symbol(marketId, marketResolved, '-', 'swap'),
+            'code': code,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': self.safe_string(income, 'execId'),
+            'amount': self.safe_number(income, 'execFee'),
+            'rate': self.safe_number(income, 'feeRate'),
+        }
+
+    def fetch_option(self, symbol: str, params: dict = {}) -> Option:
+        """
+        fetches option data that is commonly found in an option chain
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `option chain structure <https://docs.ccxt.com/?id=option-chain-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'category': 'option',
+            'symbol': market['id'],
+        }
+        response = self.publicGetV5MarketTickers(self.extend(request, params))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "SUCCESS",
+        #         "result": {
+        #             "category": "option",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTC-27DEC24-55000-P",
+        #                     "bid1Price": "0",
+        #                     "bid1Size": "0",
+        #                     "bid1Iv": "0",
+        #                     "ask1Price": "0",
+        #                     "ask1Size": "0",
+        #                     "ask1Iv": "0",
+        #                     "lastPrice": "10980",
+        #                     "highPrice24h": "0",
+        #                     "lowPrice24h": "0",
+        #                     "markPrice": "11814.66756236",
+        #                     "indexPrice": "63838.92",
+        #                     "markIv": "0.8866",
+        #                     "underlyingPrice": "71690.55303594",
+        #                     "openInterest": "0.01",
+        #                     "turnover24h": "0",
+        #                     "volume24h": "0",
+        #                     "totalVolume": "2",
+        #                     "totalTurnover": "78719",
+        #                     "delta": "-0.23284954",
+        #                     "gamma": "0.0000055",
+        #                     "vega": "191.70757975",
+        #                     "theta": "-30.43617927",
+        #                     "predictedDeliveryPrice": "0",
+        #                     "change24h": "0"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1711162003672
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        resultList = self.safe_list(result, 'list', [])
+        chain = self.safe_dict(resultList, 0, {})
+        return self.parse_option(chain, None, market)
+
+    def fetch_option_chain(self, code: str, params: dict = {}) -> OptionChain:
+        """
+        fetches data for an underlying asset that is commonly found in an option chain
+
+        https://bybit-exchange.github.io/docs/v5/market/tickers
+
+        :param str code: base currency to fetch an option chain for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a list of `option chain structures <https://docs.ccxt.com/?id=option-chain-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        currency = self.currency(code)
+        request = {
+            'category': 'option',
+            'baseCoin': currency['id'],
+        }
+        response = self.publicGetV5MarketTickers(self.extend(request, params))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "SUCCESS",
+        #         "result": {
+        #             "category": "option",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTC-27DEC24-55000-P",
+        #                     "bid1Price": "0",
+        #                     "bid1Size": "0",
+        #                     "bid1Iv": "0",
+        #                     "ask1Price": "0",
+        #                     "ask1Size": "0",
+        #                     "ask1Iv": "0",
+        #                     "lastPrice": "10980",
+        #                     "highPrice24h": "0",
+        #                     "lowPrice24h": "0",
+        #                     "markPrice": "11814.66756236",
+        #                     "indexPrice": "63838.92",
+        #                     "markIv": "0.8866",
+        #                     "underlyingPrice": "71690.55303594",
+        #                     "openInterest": "0.01",
+        #                     "turnover24h": "0",
+        #                     "volume24h": "0",
+        #                     "totalVolume": "2",
+        #                     "totalTurnover": "78719",
+        #                     "delta": "-0.23284954",
+        #                     "gamma": "0.0000055",
+        #                     "vega": "191.70757975",
+        #                     "theta": "-30.43617927",
+        #                     "predictedDeliveryPrice": "0",
+        #                     "change24h": "0"
+        #                 },
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1711162003672
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        resultList = self.safe_list(result, 'list', [])
+        return self.parse_option_chain(resultList, None, 'symbol')
+
+    def parse_option(self, chain: dict, currency: Currency = None, market: Market = None) -> Option:
+        #
+        #     {
+        #         "symbol": "BTC-27DEC24-55000-P",
+        #         "bid1Price": "0",
+        #         "bid1Size": "0",
+        #         "bid1Iv": "0",
+        #         "ask1Price": "0",
+        #         "ask1Size": "0",
+        #         "ask1Iv": "0",
+        #         "lastPrice": "10980",
+        #         "highPrice24h": "0",
+        #         "lowPrice24h": "0",
+        #         "markPrice": "11814.66756236",
+        #         "indexPrice": "63838.92",
+        #         "markIv": "0.8866",
+        #         "underlyingPrice": "71690.55303594",
+        #         "openInterest": "0.01",
+        #         "turnover24h": "0",
+        #         "volume24h": "0",
+        #         "totalVolume": "2",
+        #         "totalTurnover": "78719",
+        #         "delta": "-0.23284954",
+        #         "gamma": "0.0000055",
+        #         "vega": "191.70757975",
+        #         "theta": "-30.43617927",
+        #         "predictedDeliveryPrice": "0",
+        #         "change24h": "0"
+        #     }
+        #
+        marketId = self.safe_string(chain, 'symbol')
+        marketResolved = self.safe_market(marketId, market)
+        return {
+            'info': chain,
+            'currency': None,
+            'symbol': marketResolved['symbol'],
+            'timestamp': None,
+            'datetime': None,
+            'impliedVolatility': self.safe_number(chain, 'markIv'),
+            'openInterest': self.safe_number(chain, 'openInterest'),
+            'bidPrice': self.safe_number(chain, 'bid1Price'),
+            'askPrice': self.safe_number(chain, 'ask1Price'),
+            'midPrice': None,
+            'markPrice': self.safe_number(chain, 'markPrice'),
+            'lastPrice': self.safe_number(chain, 'lastPrice'),
+            'underlyingPrice': self.safe_number(chain, 'underlyingPrice'),
+            'change': self.safe_number(chain, 'change24h'),
+            'percentage': None,
+            'baseVolume': self.safe_number(chain, 'totalVolume'),
+            'quoteVolume': None,
+        }
+
+    def fetch_positions_history(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
+        """
+        fetches historical positions
+
+        https://bybit-exchange.github.io/docs/v5/position/close-pnl
+
+        :param str[] symbols: a list of unified market symbols
+        :param int [since]: timestamp in ms of the earliest position to fetch, params["until"] - since <= 7 days
+        :param int [limit]: the maximum amount of records to fetch, default=50, max=100
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest position to fetch, params["until"] - since <= 7 days
+        :param str [params.subType]: 'linear' or 'inverse'
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        symbolsLength = 0
+        if symbols is not None:
+            symbolsLength = len(symbols)
+            if symbolsLength > 0:
+                market = self.market(symbols[0])
+        until = self.safe_integer(params, 'until')
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionsHistory', market, params, 'linear')
+        paramsOmitted = self.omit(paramsSubType, 'until')
+        request = {
+            'category': subType,
+        }
+        if (symbols is not None) and (symbolsLength == 1):
+            request['symbol'] = self.safe_string(market, 'id')
+        if since is not None:
+            request['startTime'] = since
+        if limit is not None:
+            request['limit'] = limit
+        if until is not None:
+            request['endTime'] = until
+        response = self.privateGetV5PositionClosedPnl(self.extend(request, paramsOmitted))
+        #
+        #    {
+        #        retCode: '0',
+        #        retMsg: 'OK',
+        #        result: {
+        #            nextPageCursor: '071749f3-a9fa-427b-b5ca-27b2f52b81de%3A1712717265566520788%2C071749f3-a9fa-427b-b5ca-27b2f52b81de%3A1712717265566520788',
+        #            category: 'linear',
+        #            list: [
+        #                {
+        #                    symbol: 'XRPUSDT',
+        #                    orderType: 'Market',
+        #                    leverage: '10',
+        #                    updatedTime: '1712717265572',
+        #                    side: 'Sell',
+        #                    orderId: '071749f3-a9fa-427b-b5ca-27b2f52b81de',
+        #                    closedPnl: '-0.00049568',
+        #                    avgEntryPrice: '0.6045',
+        #                    qty: '3',
+        #                    cumEntryValue: '1.8135',
+        #                    createdTime: '1712717265566',
+        #                    orderPrice: '0.5744',
+        #                    closedSize: '3',
+        #                    avgExitPrice: '0.605',
+        #                    execType: 'Trade',
+        #                    fillCount: '1',
+        #                    cumExitValue: '1.815'
+        #                }
+        #            ]
+        #        },
+        #        retExtInfo: {},
+        #        time: '1712717286073'
+        #    }
+        #
+        result = self.safe_dict(response, 'result')
+        rawPositions = self.safe_list(result, 'list')
+        rawPositionsList = []
+        if rawPositions is not None:
+            rawPositionsList = rawPositions
+        positions = self.parse_positions(rawPositionsList, symbols, paramsOmitted)
+        return self.filter_by_since_limit(positions, since, limit)
+
+    def fetch_convert_currencies(self, params: dict = {}) -> Currencies:
+        """
+        fetches all available currencies that can be converted
+
+        https://bybit-exchange.github.io/docs/v5/asset/convert/convert-coin-list
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.accountType]: eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+        :returns dict: an associative dictionary of currencies
+        """
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
+        accountTypeDefault = 'eb_convert_spot'
+        if isUnifiedAccount:
+            accountTypeDefault = 'eb_convert_uta'
+        accountType, paramsAccountType = self.handle_option_string_and_params(params, 'fetchConvertCurrencies', 'accountType', accountTypeDefault)
+        request = {
+            'accountType': accountType,
+        }
+        response = self.privateGetV5AssetExchangeQueryCoinList(self.extend(request, paramsAccountType))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "ok",
+        #         "result": {
+        #             "coins": [
+        #                 {
+        #                     "coin": "MATIC",
+        #                     "fullName": "MATIC",
+        #                     "icon": "https://s1.bycsi.com/app/assets/token/0552ae79c535c3095fa18f7b377dd2e9.svg",
+        #                     "iconNight": "https://t1.bycsi.com/app/assets/token/f59301aef2d6ac2165c4c4603e672fb4.svg",
+        #                     "accuracyLength": 8,
+        #                     "coinType": "crypto",
+        #                     "balance": "0",
+        #                     "uBalance": "0",
+        #                     "timePeriod": 0,
+        #                     "singleFromMinLimit": "1.1",
+        #                     "singleFromMaxLimit": "20001",
+        #                     "singleToMinLimit": "0",
+        #                     "singleToMaxLimit": "0",
+        #                     "dailyFromMinLimit": "0",
+        #                     "dailyFromMaxLimit": "0",
+        #                     "dailyToMinLimit": "0",
+        #                     "dailyToMaxLimit": "0",
+        #                     "disableFrom": false,
+        #                     "disableTo": false
+        #                 },
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1727256416250
+        #     }
+        #
+        result = {}
+        data = self.safe_dict(response, 'result', {})
+        coins = self.safe_list(data, 'coins', [])
+        for i in range(0, len(coins)):
+            entry = coins[i]
+            id = self.safe_string(entry, 'coin')
+            disableFrom = self.safe_bool(entry, 'disableFrom', False)
+            disableTo = self.safe_bool(entry, 'disableTo', False)
+            inactive = disableFrom or disableTo
+            code = self.safe_currency_code(id)
+            if code is not None:
+                result[code] = {
+                    'info': entry,
+                    'id': id,
+                    'code': code,
+                    'networks': None,
+                    'type': self.safe_string(entry, 'coinType'),
+                    'name': self.safe_string(entry, 'fullName'),
+                    'active': not inactive,
+                    'deposit': None,
+                    'withdraw': self.safe_number(entry, 'balance'),
+                    'fee': None,
+                    'precision': None,
+                    'limits': {
+                        'amount': {
+                            'min': self.safe_number(entry, 'singleFromMinLimit'),
+                            'max': self.safe_number(entry, 'singleFromMaxLimit'),
+                        },
+                        'withdraw': {
+                            'min': None,
+                            'max': None,
+                        },
+                        'deposit': {
+                            'min': None,
+                            'max': None,
+                        },
+                    },
+                    'created': None,
+                }
+        return result
+
+    def fetch_convert_quote(self, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        fetch a quote for converting from one currency to another
+
+        https://bybit-exchange.github.io/docs/v5/asset/convert/apply-quote
+
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float [amount]: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.accountType]: eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
+        accountTypeDefault = 'eb_convert_spot'
+        if isUnifiedAccount:
+            accountTypeDefault = 'eb_convert_uta'
+        accountType, paramsAccountType = self.handle_option_string_and_params(params, 'fetchConvertQuote', 'accountType', accountTypeDefault)
+        request = {
+            'fromCoin': fromCode,
+            'toCoin': toCode,
+            'requestAmount': self.number_to_string(amount),
+            'requestCoin': fromCode,
+            'accountType': accountType,
+        }
+        response = self.privatePostV5AssetExchangeQuoteApply(self.extend(request, paramsAccountType))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "ok",
+        #         "result": {
+        #             "quoteTxId": "1010020692439481682687668224",
+        #             "exchangeRate": "0.000015330836780000",
+        #             "fromCoin": "USDT",
+        #             "fromCoinType": "crypto",
+        #             "toCoin": "BTC",
+        #             "toCoinType": "crypto",
+        #             "fromAmount": "10",
+        #             "toAmount": "0.000153308367800000",
+        #             "expiredTime": "1727257413353",
+        #             "requestId": ""
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1727257398375
+        #     }
+        #
+        data = self.safe_dict(response, 'result', {})
+        fromCurrencyId = self.safe_string(data, 'fromCoin', fromCode)
+        fromCurrency = self.currency(fromCurrencyId)
+        toCurrencyId = self.safe_string(data, 'toCoin', toCode)
+        toCurrency = self.currency(toCurrencyId)
+        return self.parse_conversion(data, fromCurrency, toCurrency)
+
+    def create_convert_trade(self, id: str, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        convert from one currency to another
+
+        https://bybit-exchange.github.io/docs/v5/asset/convert/confirm-quote
+
+        :param str id: the id of the trade that you want to make
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float amount: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'quoteTxId': id,
+        }
+        response = self.privatePostV5AssetExchangeConvertExecute(self.extend(request, params))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "ok",
+        #         "result": {
+        #             "exchangeStatus": "processing",
+        #             "quoteTxId": "1010020692439483803499737088"
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1727257904969
+        #     }
+        #
+        data = self.safe_dict(response, 'result', {})
+        return self.parse_conversion(data)
+
+    def fetch_convert_trade(self, id: str, code: Str = None, params: dict = {}) -> Conversion:
+        """
+        fetch the data for a conversion trade
+
+        https://bybit-exchange.github.io/docs/v5/asset/convert/get-convert-result
+
+        :param str id: the id of the trade that you want to fetch
+        :param str [code]: the unified currency code of the conversion trade
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.accountType]: eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
+        accountTypeDefault = 'eb_convert_spot'
+        if isUnifiedAccount:
+            accountTypeDefault = 'eb_convert_uta'
+        accountType, paramsAccountType = self.handle_option_string_and_params(params, 'fetchConvertTrade', 'accountType', accountTypeDefault)
+        request = {
+            'quoteTxId': id,
+            'accountType': accountType,
+        }
+        response = self.privateGetV5AssetExchangeConvertResultQuery(self.extend(request, paramsAccountType))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "ok",
+        #         "result": {
+        #             "result": {
+        #                 "accountType": "eb_convert_uta",
+        #                 "exchangeTxId": "1010020692439483803499737088",
+        #                 "userId": "100406395",
+        #                 "fromCoin": "USDT",
+        #                 "fromCoinType": "crypto",
+        #                 "fromAmount": "10",
+        #                 "toCoin": "BTC",
+        #                 "toCoinType": "crypto",
+        #                 "toAmount": "0.00015344889",
+        #                 "exchangeStatus": "success",
+        #                 "extInfo": {},
+        #                 "convertRate": "0.000015344889",
+        #                 "createdAt": "1727257904726"
+        #             }
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1727258257216
+        #     }
+        #
+        data = self.safe_dict(response, 'result', {})
+        result = self.safe_dict(data, 'result', {})
+        fromCurrencyId = self.safe_string(result, 'fromCoin')
+        toCurrencyId = self.safe_string(result, 'toCoin')
+        fromCurrency = None
+        toCurrency = None
+        if fromCurrencyId is not None:
+            fromCurrency = self.currency(fromCurrencyId)
+        if toCurrencyId is not None:
+            toCurrency = self.currency(toCurrencyId)
+        return self.parse_conversion(result, fromCurrency, toCurrency)
+
+    def fetch_convert_trade_history(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Conversion]:
+        """
+        fetch the users history of conversion trades
+
+        https://bybit-exchange.github.io/docs/v5/asset/convert/get-convert-history
+
+        :param str [code]: the unified currency code
+        :param int [since]: the earliest time in ms to fetch conversions for
+        :param int [limit]: the maximum number of conversion structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.accountType]: eb_convert_uta, eb_convert_spot, eb_convert_funding, eb_convert_inverse, or eb_convert_contract
+        :returns dict[]: a list of `conversion structures <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {}
+        if limit is not None:
+            request['limit'] = limit
+        response = self.privateGetV5AssetExchangeQueryConvertHistory(self.extend(request, params))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "ok",
+        #         "result": {
+        #             "list": [
+        #                 {
+        #                     "accountType": "eb_convert_uta",
+        #                     "exchangeTxId": "1010020692439483803499737088",
+        #                     "userId": "100406395",
+        #                     "fromCoin": "USDT",
+        #                     "fromCoinType": "crypto",
+        #                     "fromAmount": "10",
+        #                     "toCoin": "BTC",
+        #                     "toCoinType": "crypto",
+        #                     "toAmount": "0.00015344889",
+        #                     "exchangeStatus": "success",
+        #                     "extInfo": {},
+        #                     "convertRate": "0.000015344889",
+        #                     "createdAt": "1727257904726"
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1727258761874
+        #     }
+        #
+        data = self.safe_dict(response, 'result', {})
+        dataList = self.safe_list(data, 'list', [])
+        return self.parse_conversions(dataList, code, 'fromCoin', 'toCoin', since, limit)
+
+    def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
+        #
+        # fetchConvertQuote
+        #
+        #     {
+        #         "quoteTxId": "1010020692439481682687668224",
+        #         "exchangeRate": "0.000015330836780000",
+        #         "fromCoin": "USDT",
+        #         "fromCoinType": "crypto",
+        #         "toCoin": "BTC",
+        #         "toCoinType": "crypto",
+        #         "fromAmount": "10",
+        #         "toAmount": "0.000153308367800000",
+        #         "expiredTime": "1727257413353",
+        #         "requestId": ""
+        #     }
+        #
+        # createConvertTrade
+        #
+        #     {
+        #         "exchangeStatus": "processing",
+        #         "quoteTxId": "1010020692439483803499737088"
+        #     }
+        #
+        # fetchConvertTrade, fetchConvertTradeHistory
+        #
+        #     {
+        #         "accountType": "eb_convert_uta",
+        #         "exchangeTxId": "1010020692439483803499737088",
+        #         "userId": "100406395",
+        #         "fromCoin": "USDT",
+        #         "fromCoinType": "crypto",
+        #         "fromAmount": "10",
+        #         "toCoin": "BTC",
+        #         "toCoinType": "crypto",
+        #         "toAmount": "0.00015344889",
+        #         "exchangeStatus": "success",
+        #         "extInfo": {},
+        #         "convertRate": "0.000015344889",
+        #         "createdAt": "1727257904726"
+        #     }
+        #
+        timestamp = self.safe_integer_2(conversion, 'expiredTime', 'createdAt')
+        fromCoin = self.safe_string(conversion, 'fromCoin')
+        fromCode = self.safe_currency_code(fromCoin, fromCurrency)
+        to = self.safe_string(conversion, 'toCoin')
+        toCode = self.safe_currency_code(to, toCurrency)
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': self.safe_string_2(conversion, 'quoteTxId', 'exchangeTxId'),
+            'fromCurrency': fromCode,
+            'fromAmount': self.safe_number(conversion, 'fromAmount'),
+            'toCurrency': toCode,
+            'toAmount': self.safe_number(conversion, 'toAmount'),
+            'price': None,
+            'fee': None,
+        }
+
+    def fetch_long_short_ratio_history(self, symbol: Str = None, timeframe: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LongShortRatio]:
+        """
+        fetches the long short ratio history for a unified market symbol
+
+        https://bybit-exchange.github.io/docs/v5/market/long-short-ratio
+
+        :param str symbol: unified symbol of the market to fetch the long short ratio for
+        :param str [timeframe]: the period for the ratio, default is 24 hours
+        :param int [since]: the earliest time in ms to fetch ratios for
+        :param int [limit]: the maximum number of long short ratio structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: an array of `long short ratio structures <https://docs.ccxt.com/?id=long-short-ratio-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        type, paramsValue = self.get_bybit_type('fetchLongShortRatioHistory', market, params)
+        if type == 'spot' or type == 'option':
+            raise NotSupported(self.id + ' fetchLongShortRatioHistory() only support linear and inverse markets')
+        request = {
+            'symbol': market['id'],
+            'period': '1d' if (timeframe is None) else timeframe,
+            'category': type,
+        }
+        if limit is not None:
+            request['limit'] = limit
+        response = self.publicGetV5MarketAccountRatio(self.extend(request, paramsValue))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTCUSDT",
+        #                     "buyRatio": "0.5707",
+        #                     "sellRatio": "0.4293",
+        #                     "timestamp": "1729123200000"
+        #                 },
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1729147842516
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
+        return self.parse_long_short_ratio_history(data, market)
+
+    def parse_long_short_ratio(self, info: dict, market: Market = None) -> LongShortRatio:
+        #
+        #     {
+        #         "symbol": "BTCUSDT",
+        #         "buyRatio": "0.5707",
+        #         "sellRatio": "0.4293",
+        #         "timestamp": "1729123200000"
+        #     }
+        #
+        marketId = self.safe_string(info, 'symbol')
+        timestamp = self.safe_integer_omit_zero(info, 'timestamp')
+        longString = self.safe_string(info, 'buyRatio')
+        shortString = self.safe_string(info, 'sellRatio')
+        return {
+            'info': info,
+            'symbol': self.safe_symbol(marketId, market, None, 'contract'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'timeframe': None,
+            'longShortRatio': self.parse_to_numeric(Precise.string_div(longString, shortString)),
+        }
+
+    def fetch_positions_adl_rank(self, symbols: Strings = None, params: dict = {}) -> list[ADL]:
+        """
+        fetches the auto deleveraging rank and risk percentage for a list of symbols
+
+        https://bybit-exchange.github.io/docs/v5/position#response-parameters
+
+        :param str[] [symbols]: list of unified market symbols
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: an array of `auto de leverage structures <https://docs.ccxt.com/?id=auto-de-leverage-structure>`
+        """
+        if symbols is None:
+            raise ArgumentsRequired(self.id + ' fetchPositionsADLRank() requires a symbols argument')
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
+        market = self.get_market_from_symbols(symbolsNormalized)
+        request = {}
+        if market is not None:
+            request['symbol'] = market['id']
+        type, paramsValue = self.get_bybit_type('fetchPositionsADLRank', market, params)
+        request['category'] = type
+        response = self.privateGetV5PositionList(self.extend(request, paramsValue))
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "nextPageCursor": "BTCUSDT%2C1767085496112%2C0",
+        #             "category": "linear",
+        #             "list": [
+        #                 {
+        #                     "symbol": "BTCUSDT",
+        #                     "leverage": "",
+        #                     "autoAddMargin": 0,
+        #                     "avgPrice": "177489.6",
+        #                     "liqPrice": "",
+        #                     "riskLimitValue": "",
+        #                     "takeProfit": "",
+        #                     "positionValue": "1774.896",
+        #                     "isReduceOnly": false,
+        #                     "positionIMByMp": "",
+        #                     "tpslMode": "Full",
+        #                     "riskId": 0,
+        #                     "trailingStop": "0",
+        #                     "unrealisedPnl": "-3.016",
+        #                     "markPrice": "177188",
+        #                     "adlRankIndicator": 2,
+        #                     "cumRealisedPnl": "-9782.391468",
+        #                     "positionMM": "",
+        #                     "createdTime": "1699928551230",
+        #                     "positionIdx": 0,
+        #                     "positionIM": "",
+        #                     "positionMMByMp": "",
+        #                     "seq": 9558506126,
+        #                     "updatedTime": "1767085496112",
+        #                     "side": "Buy",
+        #                     "bustPrice": "",
+        #                     "positionBalance": "",
+        #                     "leverageSysUpdatedTime": "",
+        #                     "curRealisedPnl": "-0.9761928",
+        #                     "size": "0.01",
+        #                     "positionStatus": "Normal",
+        #                     "mmrSysUpdatedTime": "",
+        #                     "stopLoss": "",
+        #                     "tradeMode": 0,
+        #                     "sessionAvgPrice": ""
+        #                 }
+        #             ]
+        #         },
+        #         "retExtInfo": {},
+        #         "time": 1767085741416
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        ranks = self.safe_list(result, 'list', [])
+        return self.parse_adl_ranks(ranks, symbolsNormalized)
+
+    def parse_adl_rank(self, info: dict, market: Market = None) -> ADL:
+        #
+        # fetchPositionsADLRank
+        #
+        #     {
+        #         "symbol": "BTCUSDT",
+        #         "leverage": "",
+        #         "autoAddMargin": 0,
+        #         "avgPrice": "177489.6",
+        #         "liqPrice": "",
+        #         "riskLimitValue": "",
+        #         "takeProfit": "",
+        #         "positionValue": "1774.896",
+        #         "isReduceOnly": false,
+        #         "positionIMByMp": "",
+        #         "tpslMode": "Full",
+        #         "riskId": 0,
+        #         "trailingStop": "0",
+        #         "unrealisedPnl": "-3.016",
+        #         "markPrice": "177188",
+        #         "adlRankIndicator": 2,
+        #         "cumRealisedPnl": "-9782.391468",
+        #         "positionMM": "",
+        #         "createdTime": "1699928551230",
+        #         "positionIdx": 0,
+        #         "positionIM": "",
+        #         "positionMMByMp": "",
+        #         "seq": 9558506126,
+        #         "updatedTime": "1767085496112",
+        #         "side": "Buy",
+        #         "bustPrice": "",
+        #         "positionBalance": "",
+        #         "leverageSysUpdatedTime": "",
+        #         "curRealisedPnl": "-0.9761928",
+        #         "size": "0.01",
+        #         "positionStatus": "Normal",
+        #         "mmrSysUpdatedTime": "",
+        #         "stopLoss": "",
+        #         "tradeMode": 0,
+        #         "sessionAvgPrice": ""
+        #     }
+        #
+        marketId = self.safe_string(info, 'symbol')
+        timestamp = self.safe_integer(info, 'updatedTime')
+        return {
+            'info': info,
+            'symbol': self.safe_symbol(marketId, market, None, 'contract'),
+            'rank': self.safe_integer(info, 'adlRankIndicator'),
+            'rating': None,
+            'percentage': None,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+        }
+
+    def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
+        """
+        fetches the margin mode of the trading pair
+
+        https://bybit-exchange.github.io/docs/v5/account/account-info
+
+        :param str [symbol]: unified symbol of the market to fetch the margin mode for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `margin mode structure <https://docs.ccxt.com/?id=margin-mode-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        response = self.privateGetV5AccountInfo(params)
+        #
+        #     {
+        #         "retCode": 0,
+        #         "retMsg": "OK",
+        #         "result": {
+        #             "marginMode": "REGULAR_MARGIN",
+        #             "updatedTime": "1723481446000",
+        #             "unifiedMarginStatus": 5,
+        #             "dcpStatus": "OFF",
+        #             "timeWindow": 0,
+        #             "smpGroup": 0,
+        #             "isMasterTrader": false,
+        #             "spotHedgingStatus": "OFF"
+        #         }
+        #     }
+        #
+        result = self.safe_dict(response, 'result', {})
+        return self.parse_margin_mode(result, market)
+
+    def parse_margin_mode(self, marginMode: dict, market: Market = None) -> MarginMode:
+        marginType = self.safe_string(marginMode, 'marginMode')
+        return {
+            'info': marginMode,
+            'symbol': self.safe_symbol(None, market),
+            'marginMode': self.parse_margin_mode_type(marginType),
+        }
+
+    def parse_margin_mode_type(self, marginMode: Str) -> Str:
+        marginModes = {
+            'ISOLATED_MARGIN': 'isolated',
+            'REGULAR_MARGIN': 'cross',
+            'PORTFOLIO_MARGIN': 'portfolio',
+        }
+        return self.safe_string(marginModes, marginMode, marginMode)
+
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        requestBody = None
+        requestHeaders = None
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_hostname(apiUrl) + '/' + path
+        if apiName == 'public':
+            if len(params) > 0:
+                url = self.implode_hostname(apiUrl) + '/' + path + '?' + self.rawencode(params)
+        elif apiName == 'private':
             self.check_required_credentials()
             isOpenapi = url.find('openapi') >= 0
             isV3UnifiedMargin = url.find('unified/v3') >= 0
@@ -7376,45 +9511,45 @@ class bybit(Exchange, ImplicitAPI):
             isV5UnifiedAccount = url.find('v5') >= 0
             timestamp = str(self.nonce())
             if isOpenapi:
-                if params:
-                    body = self.json(params)
+                if len(params) > 0:
+                    requestBody = self.json(params)
                 else:
-                    # self fix for PHP is required otherwise it generates
+                    # this fix for PHP is required otherwise it generates
                     # '[]' on empty arrays even when forced to use objects
-                    body = '{}'
-                payload = timestamp + self.apiKey + body
+                    requestBody = '{}'
+                payload = timestamp + self.apiKey + requestBody
                 signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'hex')
-                headers = {
+                requestHeaders = {
                     'Content-Type': 'application/json',
                     'X-BAPI-API-KEY': self.apiKey,
                     'X-BAPI-TIMESTAMP': timestamp,
                     'X-BAPI-SIGN': signature,
                 }
             elif isV3UnifiedMargin or isV3Contract or isV5UnifiedAccount:
-                headers = {
+                requestHeaders = {
                     'Content-Type': 'application/json',
                     'X-BAPI-API-KEY': self.apiKey,
                     'X-BAPI-TIMESTAMP': timestamp,
-                    'X-BAPI-RECV-WINDOW': str(self.options['recvWindow']),
+                    'X-BAPI-RECV-WINDOW': self.safe_string(self.options, 'recvWindow', ''),
                 }
                 if isV3UnifiedMargin or isV3Contract:
-                    headers['X-BAPI-SIGN-TYPE'] = '2'
+                    requestHeaders['X-BAPI-SIGN-TYPE'] = '2'
                 query = self.extend({}, params)
                 queryEncoded = self.rawencode(query)
-                auth_base = str(timestamp) + self.apiKey + str(self.options['recvWindow'])
+                auth_base = timestamp + self.apiKey + self.safe_string(self.options, 'recvWindow', '')
                 authFull = None
                 if method == 'POST':
-                    body = self.json(query)
-                    authFull = auth_base + body
+                    requestBody = self.json(query)
+                    authFull = auth_base + requestBody
                 else:
                     authFull = auth_base + queryEncoded
-                    url += '?' + self.rawencode(query)
+                    url = self.implode_hostname(apiUrl) + '/' + path + '?' + queryEncoded
                 signature = None
                 if self.secret.find('PRIVATE KEY') > -1:
                     signature = self.rsa(authFull, self.secret, 'sha256')
                 else:
                     signature = self.hmac(self.encode(authFull), self.encode(self.secret), hashlib.sha256)
-                headers['X-BAPI-SIGN'] = signature
+                requestHeaders['X-BAPI-SIGN'] = signature
             else:
                 query = self.extend(params, {
                     'api_key': self.apiKey,
@@ -7422,7 +9557,7 @@ class bybit(Exchange, ImplicitAPI):
                     'timestamp': timestamp,
                 })
                 sortedQuery = self.keysort(query)
-                auth = self.rawencode(sortedQuery)
+                auth = self.rawencode(sortedQuery, True)
                 signature = None
                 if self.secret.find('PRIVATE KEY') > -1:
                     signature = self.rsa(auth, self.secret, 'sha256')
@@ -7434,32 +9569,35 @@ class bybit(Exchange, ImplicitAPI):
                         'sign': signature,
                     })
                     if isSpot:
-                        body = self.urlencode(extendedQuery)
-                        headers = {
+                        requestBody = self.urlencode(extendedQuery)
+                        requestHeaders = {
                             'Content-Type': 'application/x-www-form-urlencoded',
                         }
                     else:
-                        body = self.json(extendedQuery)
-                        headers = {
+                        requestBody = self.json(extendedQuery)
+                        requestHeaders = {
                             'Content-Type': 'application/json',
                         }
                 else:
-                    url += '?' + self.rawencode(sortedQuery)
+                    url = self.implode_hostname(apiUrl) + '/' + path + '?' + self.rawencode(sortedQuery, True)
                     url += '&sign=' + signature
         if method == 'POST':
-            brokerId = self.safe_string(self.options, 'brokerId')
-            if brokerId is not None:
-                headers['Referer'] = brokerId
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            brokerId = self.safe_string(self.options, 'brokerId', 'CCXT')
+            headersBase = requestHeaders
+            requestHeaders = {} if (headersBase is None) else headersBase
+            requestHeaders['Referer'] = brokerId
+        bodyResolved = requestBody
+        headersResolved = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody):
-        if not response:
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+        if response is None:
             return None  # fallback to default error handler
         #
         #     {
         #         "ret_code": 10001,
-        #         "ret_msg": "ReadMapCB: expect {or n, but found \u0000, error " +
-        #         "found in  #0 byte of ...||..., bigger context " +
+        #         "ret_msg": "ReadMapCB: expect { or n, but found \u0000, error " +
+        #         "found in #0 byte of ...||..., bigger context " +
         #         "...||...",
         #         "ext_code": '',
         #         "ext_info": '',
@@ -7482,11 +9620,11 @@ class bybit(Exchange, ImplicitAPI):
                 # POST https://api.bybit.com/v2/private/position/switch-isolated 200 OK
                 # {"ret_code":30084,"ret_msg":"Isolated not modified","ext_code":"","ext_info":"","result":null,"time_now":"1642005219.937988","rate_limit_status":73,"rate_limit_reset_ms":1642005219894,"rate_limit":75}
                 return None
-            feedback = None
+            feedback = self.id + ' ' + body
             if errorCode == '10005' and url.find('order') < 0:
                 feedback = self.id + ' private api uses /user/v3/private/query-api to check if you have a unified account. The API key of user id must own one of permissions: "Account Transfer", "Subaccount Transfer", "Withdrawal" ' + body
-            else:
-                feedback = self.id + ' ' + body
+            if body.find('Withdraw address chain or destination tag are not equal') > -1:
+                feedback = feedback + '; You might also need to ensure the address is whitelisted'
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
             raise ExchangeError(feedback)  # unknown message

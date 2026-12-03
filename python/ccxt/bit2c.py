@@ -6,22 +6,21 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bit2c import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade
-from typing import List
+from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import OrderNotFound
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import InvalidNonce
-from ccxt.base.errors import AuthenticationError
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class bit2c(Exchange, ImplicitAPI):
 
-    def describe(self):
+    def describe(self) -> dict:
         return self.deep_extend(super(bit2c, self).describe(), {
             'id': 'bit2c',
             'name': 'Bit2C',
@@ -36,54 +35,93 @@ class bit2c(Exchange, ImplicitAPI):
                 'future': False,
                 'option': False,
                 'addMargin': False,
+                'borrowCrossMargin': False,
+                'borrowIsolatedMargin': False,
+                'borrowMargin': False,
                 'cancelAllOrders': False,
                 'cancelOrder': True,
                 'closeAllPositions': False,
                 'closePosition': False,
                 'createOrder': True,
+                'createOrderWithTakeProfitAndStopLoss': False,
+                'createOrderWithTakeProfitAndStopLossWs': False,
                 'createReduceOnlyOrder': False,
                 'fetchBalance': True,
+                'fetchBorrowInterest': False,
+                'fetchBorrowRate': False,
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
+                'fetchBorrowRates': False,
+                'fetchBorrowRatesPerSymbol': False,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchDepositAddress': True,
+                'fetchDepositAddresses': False,
+                'fetchDepositAddressesByNetwork': False,
                 'fetchFundingHistory': False,
+                'fetchFundingInterval': False,
+                'fetchFundingIntervals': False,
                 'fetchFundingRate': False,
                 'fetchFundingRateHistory': False,
                 'fetchFundingRates': False,
+                'fetchGreeks': False,
                 'fetchIndexOHLCV': False,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
+                'fetchIsolatedPositions': False,
                 'fetchLeverage': False,
+                'fetchLeverages': False,
                 'fetchLeverageTiers': False,
+                'fetchLiquidations': False,
+                'fetchLongShortRatio': False,
+                'fetchLongShortRatioHistory': False,
+                'fetchMarginAdjustmentHistory': False,
                 'fetchMarginMode': False,
+                'fetchMarginModes': False,
+                'fetchMarketLeverageTiers': False,
                 'fetchMarkOHLCV': False,
+                'fetchMarkPrices': False,
+                'fetchMyLiquidations': False,
+                'fetchMySettlementHistory': False,
                 'fetchMyTrades': True,
+                'fetchOpenInterest': False,
                 'fetchOpenInterestHistory': False,
+                'fetchOpenInterests': False,
                 'fetchOpenOrders': True,
+                'fetchOption': False,
+                'fetchOptionChain': False,
                 'fetchOrder': True,
                 'fetchOrderBook': True,
                 'fetchPosition': False,
+                'fetchPositionHistory': False,
                 'fetchPositionMode': False,
                 'fetchPositions': False,
+                'fetchPositionsForSymbol': False,
+                'fetchPositionsHistory': False,
                 'fetchPositionsRisk': False,
                 'fetchPremiumIndexOHLCV': False,
+                'fetchSettlementHistory': False,
                 'fetchTicker': True,
                 'fetchTrades': True,
                 'fetchTradingFee': False,
                 'fetchTradingFees': True,
                 'fetchTransfer': False,
                 'fetchTransfers': False,
+                'fetchUnderlyingAssets': False,
+                'fetchVolatilityHistory': False,
                 'reduceMargin': False,
+                'repayCrossMargin': False,
+                'repayIsolatedMargin': False,
+                'repayMargin': False,
                 'setLeverage': False,
+                'setMargin': False,
                 'setMarginMode': False,
                 'setPositionMode': False,
                 'transfer': False,
                 'ws': False,
             },
             'urls': {
-                'logo': 'https://user-images.githubusercontent.com/1294454/27766119-3593220e-5ece-11e7-8b3a-5a041f6bcc3f.jpg',
+                'logo': 'https://github.com/user-attachments/assets/db0bce50-6842-4c09-a1d5-0c87d22118aa',
                 'api': {
                     'rest': 'https://bit2c.co.il',
                 },
@@ -96,37 +134,40 @@ class bit2c(Exchange, ImplicitAPI):
             },
             'api': {
                 'public': {
-                    'get': [
-                        'Exchanges/{pair}/Ticker',
-                        'Exchanges/{pair}/orderbook',
-                        'Exchanges/{pair}/trades',
-                        'Exchanges/{pair}/lasttrades',
-                    ],
+                    'get': {
+                        'Exchanges/{pair}/Ticker': {'cost': 1},
+                        'Exchanges/{pair}/orderbook': {'cost': 1},
+                        'Exchanges/{pair}/orderbook-top': {'cost': 1},
+                        'Exchanges/{pair}/trades': {'cost': 1},
+                        'Exchanges/{pair}/lasttrades': {'cost': 1},
+                    },
                 },
                 'private': {
-                    'post': [
-                        'Merchant/CreateCheckout',
-                        'Funds/AddCoinFundsRequest',
-                        'Order/AddFund',
-                        'Order/AddOrder',
-                        'Order/GetById',
-                        'Order/AddOrderMarketPriceBuy',
-                        'Order/AddOrderMarketPriceSell',
-                        'Order/CancelOrder',
-                        'Order/AddCoinFundsRequest',
-                        'Order/AddStopOrder',
-                        'Payment/GetMyId',
-                        'Payment/Send',
-                        'Payment/Pay',
-                    ],
-                    'get': [
-                        'Account/Balance',
-                        'Account/Balance/v2',
-                        'Order/MyOrders',
-                        'Order/GetById',
-                        'Order/AccountHistory',
-                        'Order/OrderHistory',
-                    ],
+                    'post': {
+                        'Merchant/CreateCheckout': {'cost': 1},
+                        'Funds/AddCoinFundsRequest': {'cost': 1},
+                        'Funds/WithdrawCoin': {'cost': 1},
+                        'Order/AddFund': {'cost': 1},
+                        'Order/AddOrder': {'cost': 1},
+                        'Order/GetById': {'cost': 1},
+                        'Order/AddOrderMarketPriceBuy': {'cost': 1},
+                        'Order/AddOrderMarketPriceSell': {'cost': 1},
+                        'Order/CancelOrder': {'cost': 1},
+                        'Order/AddCoinFundsRequest': {'cost': 1},
+                        'Order/AddStopOrder': {'cost': 1},
+                        'Payment/GetMyId': {'cost': 1},
+                        'Payment/Send': {'cost': 1},
+                        'Payment/Pay': {'cost': 1},
+                    },
+                    'get': {
+                        'Account/Balance': {'cost': 1},
+                        'Account/Balance/v2': {'cost': 1},
+                        'Order/MyOrders': {'cost': 1},
+                        'Order/GetById': {'cost': 1},
+                        'Order/AccountHistory': {'cost': 1},
+                        'Order/OrderHistory': {'cost': 1},
+                        'Order/HistoryByOrderId': {'cost': 1},
+                    },
                 },
             },
             'markets': {
@@ -174,24 +215,85 @@ class bit2c(Exchange, ImplicitAPI):
                 },
             },
             'options': {
-                'fetchTradesMethod': 'public_get_exchanges_pair_trades',
+                'fetchTrades': {
+                    'method': 'publicGetExchangesPairTrades',
+                },
+            },
+            'features': {
+                'spot': {
+                    'sandbox': False,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': None,
+                        'timeInForce': {
+                            'IOC': False,
+                            'FOK': False,
+                            'PO': False,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'leverage': False,
+                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': False,
+                        'selfTradePrevention': False,
+                        'iceberg': False,
+                    },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 100,
+                        'daysBack': 30,
+                        'untilDays': 30,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': None,  # todo implement
+                    'fetchOHLCV': None,
+                },
+                'swap': {
+                    'linear': None,
+                    'inverse': None,
+                },
+                'future': {
+                    'linear': None,
+                    'inverse': None,
+                },
             },
             'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
-                    'Please provide valid APIkey': AuthenticationError,  # {"error" : "Please provide valid APIkey"}
-                    'No order found.': OrderNotFound,  # {"Error" : "No order found."}
+                    'Please provide valid APIkey': AuthenticationError,  # { "error" : "Please provide valid APIkey" }
+                    'No order found.': OrderNotFound,  # { "Error" : "No order found." }
                 },
                 'broad': {
-                    # {"error": "Please provide valid nonce in Request Nonce(1598218490) is not bigger than last nonce(1598218490)."}
-                    # {"error": "Please provide valid nonce in Request UInt64.TryParse failed for nonce :"}
+                    # { "error": "Please provide valid nonce in Request Nonce (1598218490) is not bigger than last nonce (1598218490)."}
+                    # { "error": "Please provide valid nonce in Request UInt64.TryParse failed for nonce :" }
                     'Please provide valid nonce': InvalidNonce,
-                    'please approve new terms of use on site': PermissionDenied,  # {"error" : "please approve new terms of use on site."}
+                    'please approve new terms of use on site': PermissionDenied,  # { "error" : "please approve new terms of use on site." }
                 },
             },
         })
 
-    def parse_balance(self, response) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -202,21 +304,25 @@ class bit2c(Exchange, ImplicitAPI):
             code = codes[i]
             account = self.account()
             currency = self.currency(code)
-            uppercase = currency['id'].upper()
-            if uppercase in response:
+            currencyId = self.safe_string(currency, 'id', '')
+            uppercase = currencyId.upper()
+            if self.safe_string(response, uppercase) is not None:
                 account['free'] = self.safe_string(response, 'AVAILABLE_' + uppercase)
                 account['total'] = self.safe_string(response, uppercase)
             result[code] = account
         return self.safe_balance(result)
 
-    def fetch_balance(self, params={}) -> Balances:
+    def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
-        :see: https://bit2c.co.il/home/api#balance
+
+        https://bit2c.co.il/home/api#balance
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `balance structure <https://docs.ccxt.com/#/?id=balance-structure>`
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateGetAccountBalanceV2(params)
         #
         #     {
@@ -248,38 +354,63 @@ class bit2c(Exchange, ImplicitAPI):
         #         "GRIN": 0.0,
         #         "LOCKED_GRIN": 0.0,
         #         "Fees": {
-        #             "BtcNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "EthNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "BchabcNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "LtcNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "EtcNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "BtgNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "LtcBtc": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "BchsvNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "GrinNis": {"FeeMaker": 1.0, "FeeTaker": 1.0}
+        #             "BtcNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "EthNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "BchabcNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "LtcNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "EtcNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "BtgNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "LtcBtc": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "BchsvNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "GrinNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 }
         #         }
         #     }
         #
         return self.parse_balance(response)
 
-    def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://bit2c.co.il/home/api#orderb
+
+        https://bit2c.co.il/home/api#orderb
+
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/#/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'pair': market['id'],
         }
         orderbook = self.publicGetExchangesPairOrderbook(self.extend(request, params))
-        return self.parse_order_book(orderbook, symbol)
+        # the full orderbook.json snapshot can contain dead orders - rows
+        # published with a zero amount at their limit price, hours-stable and
+        # sometimes crossing the real market. per the api docs the endpoint
+        # contains open orders only, and the venue's own orderbook-top.json ui
+        # feed filters these rows out, so a non-positive amount is a dead order
+        # their full snapshot failed to purge - it is removed here, which also
+        # uncrosses the book. rows are positional price and amount pairs
+        rawBids = self.safe_list(orderbook, 'bids', [])
+        rawAsks = self.safe_list(orderbook, 'asks', [])
+        bids = []
+        asks = []
+        for i in range(0, len(rawBids)):
+            bidRow = rawBids[i]
+            bidAmount = self.safe_string(bidRow, 1)
+            if Precise.string_gt(bidAmount, '0'):
+                bids.append(bidRow)
+        for i in range(0, len(rawAsks)):
+            askRow = rawAsks[i]
+            askAmount = self.safe_string(askRow, 1)
+            if Precise.string_gt(askAmount, '0'):
+                asks.append(askRow)
+        filtered = {'bids': bids, 'asks': asks}
+        return self.parse_order_book(filtered, symbol)
 
-    def parse_ticker(self, ticker, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         symbol = self.safe_symbol(None, market)
         averagePrice = self.safe_string(ticker, 'av')
         baseVolume = self.safe_string(ticker, 'a')
@@ -307,15 +438,18 @@ class bit2c(Exchange, ImplicitAPI):
             'info': ticker,
         }, market)
 
-    def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :see: https://bit2c.co.il/home/api#ticker
+
+        https://bit2c.co.il/home/api#ticker
+
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ticker structure <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'pair': market['id'],
@@ -323,20 +457,24 @@ class bit2c(Exchange, ImplicitAPI):
         response = self.publicGetExchangesPairTicker(self.extend(request, params))
         return self.parse_ticker(response, market)
 
-    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
-        :see: https://bit2c.co.il/home/api#transactions
-        :see: https://bit2c.co.il/home/api#trades
+
+        https://bit2c.co.il/home/api#transactions
+        https://bit2c.co.il/home/api#trades
+
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        method = self.options['fetchTradesMethod']  # public_get_exchanges_pair_trades or public_get_exchanges_pair_lasttrades
+        optionValue = self.safe_string(self.options, 'fetchTradesMethod')  # kept here for backward compatibility #29154
+        method = self.safe_string(self.handle_option_and_params({}, 'fetchTrades', 'method', optionValue), 0)  # publicGetExchangesPairTrades or publicGetExchangesPairLasttrades
         request = {
             'pair': market['id'],
         }
@@ -344,30 +482,37 @@ class bit2c(Exchange, ImplicitAPI):
             request['date'] = self.parse_to_int(since)
         if limit is not None:
             request['limit'] = limit  # max 100000
-        response = None
-        if method == 'public_get_exchanges_pair_trades':
+        responseList = []
+        if (method == 'publicGetExchangesPairTrades') or (method == 'public_get_exchanges_pair_trades'):
             response = self.publicGetExchangesPairTrades(self.extend(request, params))
+            #
+            #     [
+            #         {"date":1651785980,"price":127975.68,"amount":0.3750321,"isBid":true,"tid":1261018},
+            #         {"date":1651785980,"price":127987.70,"amount":0.0389527820303982335802581029,"isBid":true,"tid":1261020},
+            #         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
+            #     ]
+            #
+            if isinstance(response, str):
+                raise ExchangeError(response)
+            responseList = self.to_array(response)
         else:
             response = self.publicGetExchangesPairLasttrades(self.extend(request, params))
-        #
-        #     [
-        #         {"date":1651785980,"price":127975.68,"amount":0.3750321,"isBid":true,"tid":1261018},
-        #         {"date":1651785980,"price":127987.70,"amount":0.0389527820303982335802581029,"isBid":true,"tid":1261020},
-        #         {"date":1651786701,"price":128084.03,"amount":0.0015614749161156156626239821,"isBid":true,"tid":1261022},
-        #     ]
-        #
-        if isinstance(response, str):
-            raise ExchangeError(response)
-        return self.parse_trades(response, market, since, limit)
+            if isinstance(response, str):
+                raise ExchangeError(response)
+            responseList = self.to_array(response)
+        return self.parse_trades(responseList, market, since, limit)
 
-    def fetch_trading_fees(self, params={}):
+    def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
-        :see: https://bit2c.co.il/home/api#balance
+
+        https://bit2c.co.il/home/api#balance
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>` indexed by market symbols
+        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateGetAccountBalance(params)
         #
         #     {
@@ -379,19 +524,19 @@ class bit2c(Exchange, ImplicitAPI):
         #         "LOCKED_BTC": 0.0,
         #         ...
         #         "Fees": {
-        #             "BtcNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
-        #             "EthNis": {"FeeMaker": 1.0, "FeeTaker": 1.0},
+        #             "BtcNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
+        #             "EthNis": { "FeeMaker": 1.0, "FeeTaker": 1.0 },
         #             ...
         #         }
         #     }
         #
-        fees = self.safe_value(response, 'Fees', {})
+        fees = self.safe_dict(response, 'Fees', {})
         keys = list(fees.keys())
         result = {}
         for i in range(0, len(keys)):
             marketId = keys[i]
             symbol = self.safe_symbol(marketId)
-            fee = self.safe_value(fees, marketId)
+            fee = self.safe_dict(fees, marketId)
             makerString = self.safe_string(fee, 'FeeMaker')
             takerString = self.safe_string(fee, 'FeeTaker')
             maker = self.parse_number(Precise.string_div(makerString, '100'))
@@ -406,82 +551,98 @@ class bit2c(Exchange, ImplicitAPI):
             }
         return result
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
-        :see: https://bit2c.co.il/home/api#addo
+
+        https://bit2c.co.il/home/api#addo
+
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
         :param float amount: how much of currency you want to trade in units of base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        method = 'privatePostOrderAddOrder'
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'Amount': amount,
             'Pair': market['id'],
         }
+        response = None
         if type == 'market':
-            method += 'MarketPrice' + self.capitalize(side)
+            if side == 'buy':
+                response = self.privatePostOrderAddOrderMarketPriceBuy(self.extend(request, params))
+            else:
+                response = self.privatePostOrderAddOrderMarketPriceSell(self.extend(request, params))
         else:
             request['Price'] = price
             amountString = self.number_to_string(amount)
             priceString = self.number_to_string(price)
             request['Total'] = self.parse_to_numeric(Precise.string_mul(amountString, priceString))
             request['IsBid'] = (side == 'buy')
-        response = getattr(self, method)(self.extend(request, params))
+            response = self.privatePostOrderAddOrder(self.extend(request, params))
         return self.parse_order(response, market)
 
-    def cancel_order(self, id: str, symbol: Str = None, params={}):
+    def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order
-        :see: https://bit2c.co.il/home/api#cancelo
+
+        https://bit2c.co.il/home/api#cancelo
+
         :param str id: order id
         :param str symbol: Not used by bit2c cancelOrder()
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         request = {
             'id': id,
         }
-        return self.privatePostOrderCancelOrder(self.extend(request, params))
+        response = self.privatePostOrderCancelOrder(self.extend(request, params))
+        return self.parse_order(response)
 
-    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
-        :see: https://bit2c.co.il/home/api#geto
+
+        https://bit2c.co.il/home/api#geto
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
         :param int [limit]: the maximum number of open order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOpenOrders() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'pair': market['id'],
         }
         response = self.privateGetOrderMyOrders(self.extend(request, params))
-        orders = self.safe_value(response, market['id'], {})
-        asks = self.safe_value(orders, 'ask', [])
-        bids = self.safe_value(orders, 'bid', [])
+        orders = self.safe_dict(response, market['id'], {})
+        asks = self.safe_list(orders, 'ask', [])
+        bids = self.safe_list(orders, 'bid', [])
         return self.parse_orders(self.array_concat(asks, bids), market, since, limit)
 
-    def fetch_order(self, id: str, symbol: Str = None, params={}):
+    def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user
-        :see: https://bit2c.co.il/home/api#getoid
+
+        https://bit2c.co.il/home/api#getoid
+
+        :param str id: the order id
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'id': id,
@@ -503,7 +664,7 @@ class bit2c(Exchange, ImplicitAPI):
         #
         return self.parse_order(response, market)
 
-    def parse_order(self, order, market: Market = None) -> Order:
+    def parse_order(self, order: dict, market: Market = None) -> Order:
         #
         #      createOrder
         #      {
@@ -536,8 +697,9 @@ class bit2c(Exchange, ImplicitAPI):
         #
         orderUnified = None
         isNewOrder = False
-        if 'NewOrder' in order:
-            orderUnified = order['NewOrder']
+        newOrder = self.safe_value(order, 'NewOrder')
+        if newOrder is not None:
+            orderUnified = newOrder
             isNewOrder = True
         else:
             orderUnified = order
@@ -598,7 +760,6 @@ class bit2c(Exchange, ImplicitAPI):
             'postOnly': None,
             'side': side,
             'price': price,
-            'stopPrice': None,
             'triggerPrice': None,
             'amount': amount,
             'filled': None,
@@ -610,17 +771,20 @@ class bit2c(Exchange, ImplicitAPI):
             'average': None,
         }, market)
 
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
-        :see: https://bit2c.co.il/home/api#orderh
+
+        https://bit2c.co.il/home/api#orderh
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = None
         request = {}
         if limit is not None:
@@ -671,16 +835,17 @@ class bit2c(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_trades(response, market, since, limit)
+        responseList = self.to_array(response)
+        return self.parse_trades(responseList, market, since, limit)
 
-    def remove_comma_from_value(self, str):
+    def remove_comma_from_value(self, str: str) -> str:
         newString = ''
         strParts = str.split(',')
         for i in range(0, len(strParts)):
             newString += strParts[i]
         return newString
 
-    def parse_trade(self, trade, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # public fetchTrades
         #
@@ -713,32 +878,34 @@ class bit2c(Exchange, ImplicitAPI):
         #         "isMaker": True,
         #     }
         #
-        timestamp = None
-        id = None
+        timestamp: Int
+        id: Str
         price = None
         amount = None
         orderId = None
         fee = None
-        side = None
+        side: str
         makerOrTaker = None
+        tradeMarket = None
         reference = self.safe_string(trade, 'reference')
         if reference is not None:
             id = reference
             timestamp = self.safe_timestamp(trade, 'ticks')
-            price = self.safe_string(trade, 'price')
-            price = self.remove_comma_from_value(price)
+            rawPrice = self.safe_string(trade, 'price')
+            if rawPrice is not None:
+                price = self.remove_comma_from_value(rawPrice)
             amount = self.safe_string(trade, 'firstAmount')
             reference_parts = reference.split('|')  # reference contains 'pair|orderId_by_taker|orderId_by_maker'
             marketId = self.safe_string(trade, 'pair')
-            market = self.safe_market(marketId, market)
-            market = self.safe_market(reference_parts[0], market)
-            isMaker = self.safe_value(trade, 'isMaker')
+            marketByPair = self.safe_market(marketId, market)
+            tradeMarket = self.safe_market(reference_parts[0], marketByPair)
+            isMaker = self.safe_bool(trade, 'isMaker', False)
             makerOrTaker = 'maker' if isMaker else 'taker'
             orderId = reference_parts[2] if isMaker else reference_parts[1]
-            side = self.safe_integer(trade, 'action')
-            if side == 0:
+            action = self.safe_integer(trade, 'action')
+            if action == 0:
                 side = 'buy'
-            elif side == 1:
+            else:
                 side = 'sell'
             feeCost = self.safe_string(trade, 'feeAmount')
             if feeCost is not None:
@@ -751,19 +918,18 @@ class bit2c(Exchange, ImplicitAPI):
             id = self.safe_string(trade, 'tid')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'amount')
+            tradeMarket = self.safe_market(None, market)
             side = self.safe_value(trade, 'isBid')
             if side is not None:
-                if side:
-                    side = 'buy'
-                else:
-                    side = 'sell'
-        market = self.safe_market(None, market)
+                # safeValue already drops an empty string, so a present isBid is a buy here
+                side = 'buy'
+        marketResolved = self.safe_market(None, tradeMarket)
         return self.safe_trade({
             'info': trade,
             'id': id,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': None,
             'side': side,
@@ -772,20 +938,23 @@ class bit2c(Exchange, ImplicitAPI):
             'amount': amount,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
-    def is_fiat(self, code):
+    def is_fiat(self, code: Str) -> bool:
         return code == 'NIS'
 
-    def fetch_deposit_address(self, code: str, params={}):
+    def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         fetch the deposit address for a currency associated with self account
-        :see: https://bit2c.co.il/home/api#addc
+
+        https://bit2c.co.il/home/api#addc
+
         :param str code: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `address structure <https://docs.ccxt.com/#/?id=address-structure>`
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         if self.is_fiat(code):
             raise NotSupported(self.id + ' fetchDepositAddress() does not support fiat currencies')
@@ -801,7 +970,7 @@ class bit2c(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_address(response, currency)
 
-    def parse_deposit_address(self, depositAddress, currency: Currency = None):
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "address": "0xf14b94518d74aff2b1a6d3429471bcfcd3881d42",
@@ -812,47 +981,55 @@ class bit2c(Exchange, ImplicitAPI):
         self.check_address(address)
         code = self.safe_currency_code(None, currency)
         return {
+            'info': depositAddress,
             'currency': code,
             'network': None,
             'address': address,
             'tag': None,
-            'info': depositAddress,
         }
 
-    def nonce(self):
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path, api='public', method='GET', params={}, headers=None, body=None):
-        url = self.urls['api']['rest'] + '/' + self.implode_params(path, params)
-        if api == 'public':
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + self.implode_params(path, params)
+        requestBody = None
+        requestHeaders = None
+        if api[0] == 'public':
             url += '.json'
         else:
             self.check_required_credentials()
-            nonce = self.nonce()
+            # bit2c requires an increasing nonce per key
+            nonce = self.incrementing_nonce()
             query = self.extend({
                 'nonce': nonce,
             }, params)
             auth = self.urlencode(query)
             if method == 'GET':
-                if query:
+                if len(query) > 0:
                     url += '?' + auth
             else:
-                body = auth
+                requestBody = auth
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha512, 'base64')
-            headers = {
+            requestHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'key': self.apiKey,
                 'sign': signature,
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        bodyResult = requestBody
+        headersResult = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
 
-    def handle_errors(self, httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
         if response is None:
             return None  # fallback to default error handler
         #
-        #     {"error" : "please approve new terms of use on site."}
-        #     {"error": "Please provide valid nonce in Request Nonce(1598218490) is not bigger than last nonce(1598218490)."}
-        #     {"Error" : "No order found."}
+        #     { "error" : "please approve new terms of use on site." }
+        #     { "error": "Please provide valid nonce in Request Nonce (1598218490) is not bigger than last nonce (1598218490)."}
+        #     { "Error" : "No order found." }
         #
         error = self.safe_string(response, 'error')
         if error is None:

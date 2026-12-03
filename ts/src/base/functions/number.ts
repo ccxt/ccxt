@@ -1,16 +1,8 @@
+import { Precise } from '../Precise.js';
 
-// ------------------------------------------------------------------------
-//
-//  NB: initially, I used objects for options passing:
-//
-//          decimalToPrecision ('123.456', { digits: 2, round: true, afterPoint: true })
-//
-//  ...but it turns out it's hard to port that across different languages and it is also
-//     probably has a performance penalty -- while it's a performance critical code! So
-//     I switched to using named constants instead, as it is actually more readable and
-//     succinct, and surely doesn't come with any inherent performance downside:
-//
-//          decimalToPrecision ('123.456', ROUND, 2, DECIMAL_PLACES)
+// NB: options are passed as named constants, not an options object:
+//         decimalToPrecision ('123.456', ROUND, 2, DECIMAL_PLACES)
+// object options are hard to port across languages and cost performance in this hot path
 
 const TRUNCATE = 0;                // rounding mode
 const ROUND = 1;
@@ -33,14 +25,19 @@ const precisionConstants = {
     PAD_WITH_ZERO,
 };
 
+const assert = (x: any, y: string | undefined = undefined) => { if (!x) throw new Error (y || 'assertion failed'); };
+
 /*  ------------------------------------------------------------------------ */
 
 // See https://stackoverflow.com/questions/1685680/how-to-avoid-scientific-notation-for-large-numbers-in-javascript for discussion
 
-function numberToString (x) { // avoids scientific notation for too large and too small numbers
+function numberToString (x: number | string): string;
+function numberToString (x: any): string | undefined;
+function numberToString (x: any): string | undefined { // avoids scientific notation for too large and too small numbers
     if (x === undefined) return undefined;
     if (typeof x !== 'number') return x.toString ();
     const s = x.toString ();
+    if (s.indexOf ('e') < 0) return s; // fast path: nothing to expand without scientific notation
     if (Math.abs (x) < 1.0) {
         const n_e = s.split ('e-');
         const n = n_e[0].replace ('.', '');
@@ -69,9 +66,39 @@ function numberToString (x) { // avoids scientific notation for too large and to
 //-----------------------------------------------------------------------------
 // expects non-scientific notation
 
-const truncate_regExpCache = [];
-const truncate_to_string = (num, precision = 0) => {
-    num = numberToString (num);
+const truncate_regExpCache: any[] = [];
+// Enough places for the quotient to reach the last tick exactly: a tick is at
+// most 18 decimals and the widest amount the exchanges quote is 18 more.
+const TICK_QUOTIENT_DIGITS = 36;
+
+const stripDecimals = (value: string): string => {
+    if (value.indexOf ('.') < 0) {
+        return value;
+    }
+    let end = value.length;
+    while ((end > 0) && (value[end - 1] === '0')) {
+        end--;
+    }
+    if ((end > 0) && (value[end - 1] === '.')) {
+        end--;
+    }
+    const stripped = value.slice (0, end);
+    return (stripped === '') ? '0' : stripped;
+};
+
+const padDecimals = (value: string, places: number): string => {
+    if (places <= 0) {
+        const point = value.indexOf ('.');
+        return (point < 0) ? value : value.slice (0, point);
+    }
+    const point = value.indexOf ('.');
+    const whole = (point < 0) ? value : value.slice (0, point);
+    const fraction = (point < 0) ? '' : value.slice (point + 1);
+    return whole + '.' + (fraction + '0'.repeat (places)).slice (0, places);
+};
+
+const truncate_to_string = (num: number | string, precision = 0) => {
+    num = numberToString (num) as string;
     if (precision > 0) {
         const re = truncate_regExpCache[precision] || (truncate_regExpCache[precision] = new RegExp ('([-]*\\d+\\.\\d{' + precision + '})(\\d)'));
         const [ , result ] = num.toString ().match (re) || [ null, num ];
@@ -79,44 +106,83 @@ const truncate_to_string = (num, precision = 0) => {
     }
     return parseInt (num).toString ();
 };
-const truncate = (num, precision = 0) => parseFloat (truncate_to_string (num, precision));
+const truncate = (num: number | string, precision = 0): number => parseFloat (truncate_to_string (num, precision));
 
-function precisionFromString (str) {
+function precisionFromString (str: string | undefined): number {
+    if (str === undefined) {
+        return 0;
+    }
     // support string formats like '1e-4'
-    if (str.indexOf ('e') > -1) {
-        const numStr = str.replace (/\de/, '')
-        return parseInt (numStr) * -1
+    let exponentIndex = str.indexOf ('e');
+    if (exponentIndex < 0) {
+        exponentIndex = str.indexOf ('E');
+    }
+    if (exponentIndex >= 0) {
+        return 0 - parseInt (str.slice (exponentIndex + 1));
     }
     // support integer formats (without dot) like '1', '10' etc [Note: bug in decimalToPrecision, so this should not be used atm]
     // if (str.indexOf ('.') === -1) {
     //     return str.length * -1
     // }
     // default strings like '0.0001'
-    const split = str.replace (/0+$/g, '').split ('.')
-    return (split.length > 1) ? (split[1].length) : 0
+    // equivalent to str.replace (/0+$/g, '').split ('.') but without the intermediate allocations
+    let dot = -1;
+    let secondDot = -1;
+    let lastNonZero = -1;
+    const strLength = str.length;
+    for (let i = 0; i < strLength; i++) {
+        const c = str.charCodeAt (i);
+        if (c !== 48) {              // '0'
+            lastNonZero = i;
+            if (c === 46) {          // '.'
+                if (dot < 0) {
+                    dot = i;
+                } else if (secondDot < 0) {
+                    secondDot = i;
+                }
+            }
+        }
+    }
+    if (dot < 0) {
+        return 0
+    }
+    return ((secondDot < 0) ? (lastNonZero + 1) : secondDot) - dot - 1
 }
 
 /*  ------------------------------------------------------------------------ */
 
 const decimalToPrecision = (
-    x,
-    roundingMode,
-    numPrecisionDigits,
-    countingMode = DECIMAL_PLACES,
-    paddingMode = NO_PADDING
-) => {
-    if (countingMode === TICK_SIZE) {
-        if (typeof numPrecisionDigits === 'string') {
-            numPrecisionDigits = parseFloat(numPrecisionDigits)
-        }
-        if (numPrecisionDigits <= 0) {
-            throw new Error ('TICK_SIZE cant be used with negative or zero numPrecisionDigits');
-        }
+    x: string | number | undefined,
+    roundingMode: number,
+    numPrecisionDigits: any,
+    countingMode: number = DECIMAL_PLACES,
+    paddingMode: number = NO_PADDING
+): string => {
+    return _decimalToPrecision (x, roundingMode, numPrecisionDigits, countingMode, paddingMode);
+}
+
+const _decimalToPrecision = (x: any, roundingMode: number, numPrecisionDigits: any, countingMode: number = DECIMAL_PLACES, paddingMode: number = NO_PADDING): string => {
+    assert (numPrecisionDigits !== undefined, 'numPrecisionDigits should not be undefined');
+
+    if (typeof numPrecisionDigits === 'string') {
+        numPrecisionDigits = parseFloat (numPrecisionDigits)
     }
+    assert (Number.isFinite (numPrecisionDigits), 'numPrecisionDigits has an invalid number');
+    if (countingMode === TICK_SIZE) {
+        assert (numPrecisionDigits > 0, 'negative or zero numPrecisionDigits can not be used with TICK_SIZE precisionMode');
+    } else {
+        assert (Number.isInteger (numPrecisionDigits), 'numPrecisionDigits must be an integer with DECIMAL_PLACES or SIGNIFICANT_DIGITS precisionMode');
+    }
+
+    assert((roundingMode === ROUND) || (roundingMode === TRUNCATE), 'invalid roundingMode provided');
+    assert(countingMode === DECIMAL_PLACES || countingMode === SIGNIFICANT_DIGITS || countingMode === TICK_SIZE, 'invalid countingMode provided');
+    assert(paddingMode === NO_PADDING || paddingMode === PAD_WITH_ZERO, 'invalid paddingMode provided');
+    // end of checks
+
     if (numPrecisionDigits < 0) {
         const toNearest = Math.pow (10, -numPrecisionDigits);
         if (roundingMode === ROUND) {
-            return (toNearest * decimalToPrecision (x / toNearest, roundingMode, 0, countingMode, paddingMode)).toString ();
+            return (toNearest * parseFloat (_decimalToPrecision (x / toNearest, roundingMode, 0, countingMode, paddingMode))).toString ();
         }
         if (roundingMode === TRUNCATE) {
             return (x - (x % toNearest)).toString ();
@@ -124,12 +190,38 @@ const decimalToPrecision = (
     }
     /*  handle tick size */
     if (countingMode === TICK_SIZE) {
-        const precisionDigitsString = decimalToPrecision (numPrecisionDigits, ROUND, 22, DECIMAL_PLACES, NO_PADDING);
+        const precisionDigitsString = _decimalToPrecision (numPrecisionDigits, ROUND, 22, DECIMAL_PLACES, NO_PADDING);
         const newNumPrecisionDigits = precisionFromString (precisionDigitsString);
+        
+        if (roundingMode === TRUNCATE) {
+            // The tick step stays in decimal strings. A float64 round trip prints a
+            // result under 1e-6 as '1e-8', which decimalToPrecision itself then
+            // rejects, and drops digits above 2^53.
+            const tickString = numberToString (numPrecisionDigits);
+            const xString = numberToString (x);
+            // stringDiv answers undefined on a zero tick, which the caller reaches
+            // through a market whose precision is missing rather than through a price.
+            const quotient = Precise.stringDiv (xString, tickString, TICK_QUOTIENT_DIGITS);
+            if (quotient === undefined) {
+                return '0';
+            }
+            const point = quotient.indexOf ('.');
+            let ticks = (point < 0) ? quotient : quotient.slice (0, point);
+            if ((ticks === '') || (ticks === '-')) {
+                ticks = '0';
+            }
+            let result = Precise.stringMul (ticks, tickString) as string;
+            if (paddingMode === PAD_WITH_ZERO) {
+                result = padDecimals (result, newNumPrecisionDigits);
+            } else {
+                result = stripDecimals (result);
+            }
+            return (result === '-0') ? '0' : result;
+        }
         let missing = x % numPrecisionDigits;
         // See: https://github.com/ccxt/ccxt/pull/6486
-        missing = Number (decimalToPrecision (missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
-        const fpError = decimalToPrecision (missing / numPrecisionDigits, ROUND, Math.max (newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
+        missing = Number (_decimalToPrecision (missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+        const fpError = _decimalToPrecision (missing / numPrecisionDigits, ROUND, Math.max (newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
         if (precisionFromString (fpError) !== 0) {
             if (roundingMode === ROUND) {
                 if (x > 0) {
@@ -145,16 +237,14 @@ const decimalToPrecision = (
                         x = Number (x) - missing - numPrecisionDigits;
                     }
                 }
-            } else if (roundingMode === TRUNCATE) {
-                x = x - missing;
             }
         }
-        return decimalToPrecision (x, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode);
+        return _decimalToPrecision (x, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, paddingMode);
     }
 
     /*  Convert to a string (if needed), skip leading minus sign (if any)   */
 
-    const str = numberToString (x);
+    const str = numberToString (x) as string;
     const isNegative = str[0] === '-';
     const strStart = isNegative ? 1 : 0;
     const strEnd = str.length;
@@ -168,7 +258,6 @@ const decimalToPrecision = (
 
     /*  Char code constants         */
 
-    const MINUS = 45;
     const DOT = 46;
     const ZERO = 48;
     const ONE = (ZERO + 1);
@@ -270,29 +359,29 @@ const decimalToPrecision = (
     const padEnd = (padStart + pad);                    //  -123.456     ( )
     const isInteger = (nAfterDot + pad) === 0;             //  -123
 
-    /*  Fill the output buffer with characters    */
+    /*  Build the output string from characters    */
 
-    const out = new Uint8Array (nBeforeDot + (isInteger ? 0 : 1) + nAfterDot + pad);
-    // ------------------------------------------------------------------------------------------ // ---------------------
-    if (signNeeded) out[0] = MINUS;     // -     minus sign
-    for (i = nSign, j = readStart; i < nBeforeDot; i++, j++) out[i] = chars[j];  // 123   before dot
-    if (!isInteger) out[nBeforeDot] = DOT;       // .     dot
-    for (i = nBeforeDot + 1, j = afterDot; i < padStart; i++, j++) out[i] = chars[j];  // 456   after dot
-    for (i = padStart; i < padEnd; i++) out[i] = ZERO;      // 000   padding
+    let out = signNeeded ? '-' : '';                                                                // -     minus sign
+    for (i = nSign, j = readStart; i < nBeforeDot; i++, j++) out += String.fromCharCode (chars[j]);  // 123   before dot
+    if (!isInteger) out += '.';       // .     dot
+    for (i = nBeforeDot + 1, j = afterDot; i < padStart; i++, j++) out += String.fromCharCode (chars[j]);  // 456   after dot
+    for (i = padStart; i < padEnd; i++) out += '0';      // 000   padding
 
-    /*  Build a string from the output buffer     */
-
-    return String.fromCharCode (...out);
+    return out;
 };
 
-function omitZero (stringNumber) {
-    if (stringNumber === undefined || stringNumber === '') {
-        return undefined;
+function omitZero (stringNumber: string | undefined) {
+    try {
+        if (stringNumber === undefined || stringNumber === '') {
+            return undefined;
+        }
+        if (parseFloat (stringNumber) === 0) {
+            return undefined;
+        }
+        return stringNumber;
+    } catch (e) {
+        return stringNumber;
     }
-    if (parseFloat (stringNumber) === 0) {
-        return undefined;
-    }
-    return stringNumber;
 }
 
 /*  ------------------------------------------------------------------------ */

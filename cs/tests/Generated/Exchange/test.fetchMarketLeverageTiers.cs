@@ -7,17 +7,16 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchMarketLeverageTiers(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMarketLeverageTiers(BaseExchange exchange, object skippedProperties, object symbol)
     {
-        object method = "fetchMarketLeverageTiers";
-        object tiers = await exchange.fetchMarketLeverageTiers(symbol);
-        assert(((tiers is IList<object>) || (tiers.GetType().IsGenericType && tiers.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an array. "), exchange.json(tiers)));
-        object arrayLength = getArrayLength(tiers);
-        assert(isGreaterThanOrEqual(arrayLength, 1), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an array with at least one entry. "), exchange.json(tiers)));
-        for (object j = 0; isLessThan(j, getArrayLength(tiers)); postFixIncrement(ref j))
+        string method = "fetchMarketLeverageTiers";
+        object tiers = await invokeExchangeDynamically(exchange, "fetchMarketLeverageTiers", symbol);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tiers, symbol);
+        for (int j = 0; j < getArrayLength(tiers); j++)
         {
             testLeverageTier(exchange, skippedProperties, method, getValue(tiers, j));
         }
+        return true;
     }
 
 }

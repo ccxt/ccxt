@@ -1,2 +1,3 @@
-declare function testFetchOrderBooks(exchange: any, skippedProperties: any): Promise<void>;
+import { Exchange } from "../../../ccxt.js";
+declare function testFetchOrderBooks(exchange: Exchange, skippedProperties: object): Promise<boolean>;
 export default testFetchOrderBooks;

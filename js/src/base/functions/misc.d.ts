@@ -1,7 +1,9 @@
-declare const parseTimeframe: (timeframe: string) => number;
-declare const roundTimeframe: (timeframe: any, timestamp: any, direction?: number) => number;
-declare const extractParams: (string: any) => any[];
-declare const implodeParams: (string: any, params: any) => any;
-declare function vwap(baseVolume: any, quoteVolume: any): number;
-declare function aggregate(bidasks: any): number[][];
-export { aggregate, parseTimeframe, roundTimeframe, implodeParams, extractParams, vwap, };
+import { Dictionary, Num } from '../types.js';
+declare const parseTimeframe: (timeframe: string | undefined) => number;
+declare const roundTimeframe: (timeframe: string, timestamp: number, direction?: number) => number;
+declare const extractParams: (string: string) => string[];
+declare const implodeParams: (string: string | undefined, params: Dictionary<any> | any[]) => string;
+declare function vwap(baseVolume: number, quoteVolume: number): Num;
+declare function aggregate(bidasks: any[]): number[][];
+declare function selfIsDefined(): boolean;
+export { aggregate, parseTimeframe, roundTimeframe, implodeParams, extractParams, vwap, selfIsDefined };

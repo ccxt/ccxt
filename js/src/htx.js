@@ -5,14 +5,14 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 //  ---------------------------------------------------------------------------
+import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/htx.js';
-import { AccountNotEnabled, ArgumentsRequired, AuthenticationError, ExchangeError, PermissionDenied, ExchangeNotAvailable, OnMaintenance, InvalidOrder, OrderNotFound, InsufficientFunds, BadSymbol, BadRequest, RateLimitExceeded, RequestTimeout, NetworkError, NotSupported } from './base/errors.js';
+import { AccountNotEnabled, ArgumentsRequired, AuthenticationError, ExchangeError, PermissionDenied, ExchangeNotAvailable, OnMaintenance, InvalidOrder, OrderNotFound, InsufficientFunds, BadSymbol, BadRequest, RateLimitExceeded, RequestTimeout, OperationFailed, NotSupported, NullResponse } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE, TRUNCATE } from './base/functions/number.js';
-import { sha256 } from './static_dependencies/noble-hashes/sha256.js';
 //  ---------------------------------------------------------------------------
 /**
- * @class huobi
+ * @class htx
  * @augments Exchange
  */
 export default class htx extends Exchange {
@@ -23,9 +23,9 @@ export default class htx extends Exchange {
             'countries': ['CN'],
             'rateLimit': 100,
             'userAgent': this.userAgents['chrome100'],
-            'certified': true,
+            'certified': false,
             'version': 'v1',
-            'hostname': 'api.huobi.pro',
+            'hostname': 'api.huobi.pro', // api.testnet.huobi.pro
             'pro': true,
             'has': {
                 'CORS': undefined,
@@ -38,8 +38,11 @@ export default class htx extends Exchange {
                 'borrowCrossMargin': true,
                 'borrowIsolatedMargin': true,
                 'cancelAllOrders': true,
+                'cancelAllOrdersAfter': true,
                 'cancelOrder': true,
                 'cancelOrders': true,
+                'closeAllPositions': false,
+                'closePosition': true,
                 'createDepositAddress': undefined,
                 'createMarketBuyOrderWithCost': true,
                 'createMarketOrderWithCost': false,
@@ -60,7 +63,7 @@ export default class htx extends Exchange {
                 'fetchBorrowInterest': true,
                 'fetchBorrowRateHistories': undefined,
                 'fetchBorrowRateHistory': undefined,
-                'fetchCanceledOrders': undefined,
+                'fetchCanceledOrders': true,
                 'fetchClosedOrder': undefined,
                 'fetchClosedOrders': true,
                 'fetchCrossBorrowRate': false,
@@ -87,7 +90,8 @@ export default class htx extends Exchange {
                 'fetchLeverage': false,
                 'fetchLeverageTiers': true,
                 'fetchLiquidations': true,
-                'fetchMarketLeverageTiers': true,
+                'fetchMarginAdjustmentHistory': false,
+                'fetchMarketLeverageTiers': 'emulated',
                 'fetchMarkets': true,
                 'fetchMarkOHLCV': true,
                 'fetchMyLiquidations': false,
@@ -95,6 +99,7 @@ export default class htx extends Exchange {
                 'fetchOHLCV': true,
                 'fetchOpenInterest': true,
                 'fetchOpenInterestHistory': true,
+                'fetchOpenInterests': true,
                 'fetchOpenOrder': undefined,
                 'fetchOpenOrders': true,
                 'fetchOrder': true,
@@ -103,7 +108,11 @@ export default class htx extends Exchange {
                 'fetchOrders': true,
                 'fetchOrderTrades': true,
                 'fetchPosition': true,
+                'fetchPositionADLRank': true,
+                'fetchPositionHistory': 'emulated',
                 'fetchPositions': true,
+                'fetchPositionsADLRank': true,
+                'fetchPositionsHistory': false,
                 'fetchPositionsRisk': false,
                 'fetchPremiumIndexOHLCV': true,
                 'fetchSettlementHistory': true,
@@ -118,7 +127,7 @@ export default class htx extends Exchange {
                 'fetchTransactionFee': undefined,
                 'fetchTransactionFees': undefined,
                 'fetchTransactions': undefined,
-                'fetchTransfers': undefined,
+                'fetchTransfers': true,
                 'fetchWithdrawAddresses': true,
                 'fetchWithdrawal': undefined,
                 'fetchWithdrawals': true,
@@ -153,19 +162,8 @@ export default class htx extends Exchange {
                 // },
                 'logo': 'https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg',
                 'hostnames': {
-                    'contract': 'api.hbdm.com',
+                    'contract': 'api.hbdm.vn', // alternatively use api.hbdm.com
                     'spot': 'api.huobi.pro',
-                    'status': {
-                        'spot': 'status.huobigroup.com',
-                        'future': {
-                            'inverse': 'status-dm.huobigroup.com',
-                            'linear': 'status-linear-swap.huobigroup.com', // USDT-Margined Contracts
-                        },
-                        'swap': {
-                            'inverse': 'status-swap.huobigroup.com',
-                            'linear': 'status-linear-swap.huobigroup.com', // USDT-Margined Contracts
-                        },
-                    },
                     // recommended for AWS
                     // 'contract': 'api.hbdm.vn',
                     // 'spot': 'api-aws.huobi.pro',
@@ -181,7 +179,7 @@ export default class htx extends Exchange {
                 },
                 'www': 'https://www.huobi.com',
                 'referral': {
-                    'url': 'https://www.huobi.com/en-us/v/register/double-invite/?inviter_id=11343840&invite_code=6rmm2223',
+                    'url': 'https://www.htx.com/invite/en-us/1h?invite_code=6rmm2223',
                     'discount': 0.15,
                 },
                 'doc': [
@@ -198,662 +196,567 @@ export default class htx extends Exchange {
                 // old api definitions
                 'v2Public': {
                     'get': {
-                        'reference/currencies': 1,
-                        'market-status': 1, // 获取当前市场状态
+                        'reference/currencies': { 'cost': 1 }, // 币链参考信息
+                        'market-status': { 'cost': 1 }, // 获取当前市场状态
                     },
                 },
                 'v2Private': {
                     'get': {
-                        'account/ledger': 1,
-                        'account/withdraw/quota': 1,
-                        'account/withdraw/address': 1,
-                        'account/deposit/address': 1,
-                        'account/repayment': 5,
-                        'reference/transact-fee-rate': 1,
-                        'account/asset-valuation': 0.2,
-                        'point/account': 5,
-                        'sub-user/user-list': 1,
-                        'sub-user/user-state': 1,
-                        'sub-user/account-list': 1,
-                        'sub-user/deposit-address': 1,
-                        'sub-user/query-deposit': 1,
-                        'user/api-key': 1,
-                        'user/uid': 1,
-                        'algo-orders/opening': 1,
-                        'algo-orders/history': 1,
-                        'algo-orders/specific': 1,
-                        'c2c/offers': 1,
-                        'c2c/offer': 1,
-                        'c2c/transactions': 1,
-                        'c2c/repayment': 1,
-                        'c2c/account': 1,
-                        'etp/reference': 1,
-                        'etp/transactions': 5,
-                        'etp/transaction': 5,
-                        'etp/rebalance': 1,
-                        'etp/limit': 1, // 获取ETP持仓限额
+                        'account/ledger': { 'cost': 1 },
+                        'account/withdraw/quota': { 'cost': 1 },
+                        'account/withdraw/address': { 'cost': 1 }, // 提币地址查询(限母用户可用)
+                        'account/deposit/address': { 'cost': 1 },
+                        'account/repayment': { 'cost': 5 }, // 还币交易记录查询
+                        'reference/transact-fee-rate': { 'cost': 1 },
+                        'account/asset-valuation': { 'cost': 0.2 }, // 获取账户资产估值
+                        'point/account': { 'cost': 5 }, // 点卡余额查询
+                        'sub-user/user-list': { 'cost': 1 }, // 获取子用户列表
+                        'sub-user/user-state': { 'cost': 1 }, // 获取特定子用户的用户状态
+                        'sub-user/account-list': { 'cost': 1 }, // 获取特定子用户的账户列表
+                        'sub-user/deposit-address': { 'cost': 1 }, // 子用户充币地址查询
+                        'sub-user/query-deposit': { 'cost': 1 }, // 子用户充币记录查询
+                        'user/api-key': { 'cost': 1 }, // 母子用户API key信息查询
+                        'user/uid': { 'cost': 1 }, // 母子用户获取用户UID
+                        'algo-orders/opening': { 'cost': 1 }, // 查询未触发OPEN策略委托
+                        'algo-orders/history': { 'cost': 1 }, // 查询策略委托历史
+                        'algo-orders/specific': { 'cost': 1 }, // 查询特定策略委托
+                        'c2c/offers': { 'cost': 1 }, // 查询借入借出订单
+                        'c2c/offer': { 'cost': 1 }, // 查询特定借入借出订单及其交易记录
+                        'c2c/transactions': { 'cost': 1 }, // 查询借入借出交易记录
+                        'c2c/repayment': { 'cost': 1 }, // 查询还币交易记录
+                        'c2c/account': { 'cost': 1 }, // 查询账户余额
+                        'etp/reference': { 'cost': 1 }, // 基础参考信息
+                        'etp/transactions': { 'cost': 5 }, // 获取杠杆ETP申赎记录
+                        'etp/transaction': { 'cost': 5 }, // 获取特定杠杆ETP申赎记录
+                        'etp/rebalance': { 'cost': 1 }, // 获取杠杆ETP调仓记录
+                        'etp/limit': { 'cost': 1 }, // 获取ETP持仓限额
                     },
                     'post': {
-                        'account/transfer': 1,
-                        'account/repayment': 5,
-                        'point/transfer': 5,
-                        'sub-user/management': 1,
-                        'sub-user/creation': 1,
-                        'sub-user/tradable-market': 1,
-                        'sub-user/transferability': 1,
-                        'sub-user/api-key-generation': 1,
-                        'sub-user/api-key-modification': 1,
-                        'sub-user/api-key-deletion': 1,
-                        'sub-user/deduct-mode': 1,
-                        'algo-orders': 1,
-                        'algo-orders/cancel-all-after': 1,
-                        'algo-orders/cancellation': 1,
-                        'c2c/offer': 1,
-                        'c2c/cancellation': 1,
-                        'c2c/cancel-all': 1,
-                        'c2c/repayment': 1,
-                        'c2c/transfer': 1,
-                        'etp/creation': 5,
-                        'etp/redemption': 5,
-                        'etp/{transactId}/cancel': 10,
-                        'etp/batch-cancel': 50, // 杠杆ETP批量撤单
+                        'account/transfer': { 'cost': 1 },
+                        'account/repayment': { 'cost': 5 }, // 归还借币（全仓逐仓通用）
+                        'point/transfer': { 'cost': 5 }, // 点卡划转
+                        'sub-user/management': { 'cost': 1 }, // 冻结/解冻子用户
+                        'sub-user/creation': { 'cost': 1 }, // 子用户创建
+                        'sub-user/tradable-market': { 'cost': 1 }, // 设置子用户交易权限
+                        'sub-user/transferability': { 'cost': 1 }, // 设置子用户资产转出权限
+                        'sub-user/api-key-generation': { 'cost': 1 }, // 子用户API key创建
+                        'sub-user/api-key-modification': { 'cost': 1 }, // 修改子用户API key
+                        'sub-user/api-key-deletion': { 'cost': 1 }, // 删除子用户API key
+                        'sub-user/deduct-mode': { 'cost': 1 }, // 设置子用户手续费抵扣模式
+                        'algo-orders': { 'cost': 1 }, // 策略委托下单
+                        'algo-orders/cancel-all-after': { 'cost': 1 }, // 自动撤销订单
+                        'algo-orders/cancellation': { 'cost': 1 }, // 策略委托（触发前）撤单
+                        'c2c/offer': { 'cost': 1 }, // 借入借出下单
+                        'c2c/cancellation': { 'cost': 1 }, // 借入借出撤单
+                        'c2c/cancel-all': { 'cost': 1 }, // 撤销所有借入借出订单
+                        'c2c/repayment': { 'cost': 1 }, // 还币
+                        'c2c/transfer': { 'cost': 1 }, // 资产划转
+                        'etp/creation': { 'cost': 5 }, // 杠杆ETP换入
+                        'etp/redemption': { 'cost': 5 }, // 杠杆ETP换出
+                        'etp/{transactId}/cancel': { 'cost': 10 }, // 杠杆ETP单个撤单
+                        'etp/batch-cancel': { 'cost': 50 }, // 杠杆ETP批量撤单
                     },
                 },
                 'public': {
                     'get': {
-                        'common/symbols': 1,
-                        'common/currencys': 1,
-                        'common/timestamp': 1,
-                        'common/exchange': 1,
-                        'settings/currencys': 1, // ?language=en-US
+                        'common/symbols': { 'cost': 1 }, // 查询系统支持的所有交易对
+                        'common/currencys': { 'cost': 1 }, // 查询系统支持的所有币种
+                        'common/timestamp': { 'cost': 1 }, // 查询系统当前时间
+                        'common/exchange': { 'cost': 1 }, // order limits
+                        'settings/currencys': { 'cost': 1 }, // ?language=en-US
                     },
                 },
                 'private': {
                     'get': {
-                        'account/accounts': 0.2,
-                        'account/accounts/{id}/balance': 0.2,
-                        'account/accounts/{sub-uid}': 1,
-                        'account/history': 4,
-                        'cross-margin/loan-info': 1,
-                        'margin/loan-info': 1,
-                        'fee/fee-rate/get': 1,
-                        'order/openOrders': 0.4,
-                        'order/orders': 0.4,
-                        'order/orders/{id}': 0.4,
-                        'order/orders/{id}/matchresults': 0.4,
-                        'order/orders/getClientOrder': 0.4,
-                        'order/history': 1,
-                        'order/matchresults': 1,
+                        'account/accounts': { 'cost': 0.2 }, // 查询当前用户的所有账户(即account-id)
+                        'account/accounts/{id}/balance': { 'cost': 0.2 }, // 查询指定账户的余额
+                        'account/accounts/{sub-uid}': { 'cost': 1 },
+                        'account/history': { 'cost': 4 },
+                        'cross-margin/loan-info': { 'cost': 1 },
+                        'margin/loan-info': { 'cost': 1 }, // 查询借币币息率及额度
+                        'fee/fee-rate/get': { 'cost': 1 },
+                        'order/openOrders': { 'cost': 0.4 },
+                        'order/orders': { 'cost': 0.4 },
+                        'order/orders/{id}': { 'cost': 0.4 }, // 查询某个订单详情
+                        'order/orders/{id}/matchresults': { 'cost': 0.4 }, // 查询某个订单的成交明细
+                        'order/orders/getClientOrder': { 'cost': 0.4 },
+                        'order/history': { 'cost': 1 }, // 查询当前委托、历史委托
+                        'order/matchresults': { 'cost': 1 }, // 查询当前成交、历史成交
                         // 'dw/withdraw-virtual/addresses', // 查询虚拟币提现地址（Deprecated）
-                        'query/deposit-withdraw': 1,
+                        'query/deposit-withdraw': { 'cost': 1 },
                         // 'margin/loan-info', // duplicate
-                        'margin/loan-orders': 0.2,
-                        'margin/accounts/balance': 0.2,
-                        'cross-margin/loan-orders': 1,
-                        'cross-margin/accounts/balance': 1,
-                        'points/actions': 1,
-                        'points/orders': 1,
-                        'subuser/aggregate-balance': 10,
-                        'stable-coin/exchange_rate': 1,
-                        'stable-coin/quote': 1,
+                        'margin/loan-orders': { 'cost': 0.2 }, // 借贷订单
+                        'margin/accounts/balance': { 'cost': 0.2 }, // 借贷账户详情
+                        'cross-margin/loan-orders': { 'cost': 1 }, // 查询借币订单
+                        'cross-margin/accounts/balance': { 'cost': 1 }, // 借币账户详情
+                        'points/actions': { 'cost': 1 },
+                        'points/orders': { 'cost': 1 },
+                        'subuser/aggregate-balance': { 'cost': 10 },
+                        'stable-coin/exchange_rate': { 'cost': 1 },
+                        'stable-coin/quote': { 'cost': 1 },
                     },
                     'post': {
-                        'account/transfer': 1,
-                        'futures/transfer': 1,
-                        'order/batch-orders': 0.4,
-                        'order/orders/place': 0.2,
-                        'order/orders/submitCancelClientOrder': 0.2,
-                        'order/orders/batchCancelOpenOrders': 0.4,
+                        'account/transfer': { 'cost': 1 }, // 资产划转(该节点为母用户和子用户进行资产划转的通用接口。)
+                        'futures/transfer': { 'cost': 1 },
+                        'order/batch-orders': { 'cost': 0.4 },
+                        'order/orders/place': { 'cost': 0.2 }, // 创建并执行一个新订单 (一步下单， 推荐使用)
+                        'order/orders/submitCancelClientOrder': { 'cost': 0.2 },
+                        'order/orders/batchCancelOpenOrders': { 'cost': 0.4 },
                         // 'order/orders', // 创建一个新的订单请求 （仅创建订单，不执行下单）
                         // 'order/orders/{id}/place', // 执行一个订单 （仅执行已创建的订单）
-                        'order/orders/{id}/submitcancel': 0.2,
-                        'order/orders/batchcancel': 0.4,
+                        'order/orders/{id}/submitcancel': { 'cost': 0.2 }, // 申请撤销一个订单请求
+                        'order/orders/batchcancel': { 'cost': 0.4 }, // 批量撤销订单
                         // 'dw/balance/transfer', // 资产划转
-                        'dw/withdraw/api/create': 1,
+                        'dw/withdraw/api/create': { 'cost': 1 }, // 申请提现虚拟币
                         // 'dw/withdraw-virtual/create', // 申请提现虚拟币
                         // 'dw/withdraw-virtual/{id}/place', // 确认申请虚拟币提现（Deprecated）
-                        'dw/withdraw-virtual/{id}/cancel': 1,
-                        'dw/transfer-in/margin': 10,
-                        'dw/transfer-out/margin': 10,
-                        'margin/orders': 10,
-                        'margin/orders/{id}/repay': 10,
-                        'cross-margin/transfer-in': 1,
-                        'cross-margin/transfer-out': 1,
-                        'cross-margin/orders': 1,
-                        'cross-margin/orders/{id}/repay': 1,
-                        'stable-coin/exchange': 1,
-                        'subuser/transfer': 10,
+                        'dw/withdraw-virtual/{id}/cancel': { 'cost': 1 }, // 申请取消提现虚拟币
+                        'dw/transfer-in/margin': { 'cost': 10 }, // 现货账户划入至借贷账户
+                        'dw/transfer-out/margin': { 'cost': 10 }, // 借贷账户划出至现货账户
+                        'margin/orders': { 'cost': 10 }, // 申请借贷
+                        'margin/orders/{id}/repay': { 'cost': 10 }, // 归还借贷
+                        'cross-margin/transfer-in': { 'cost': 1 }, // 资产划转
+                        'cross-margin/transfer-out': { 'cost': 1 }, // 资产划转
+                        'cross-margin/orders': { 'cost': 1 }, // 申请借币
+                        'cross-margin/orders/{id}/repay': { 'cost': 1 }, // 归还借币
+                        'stable-coin/exchange': { 'cost': 1 },
+                        'subuser/transfer': { 'cost': 10 },
                     },
                 },
                 // ------------------------------------------------------------
                 // new api definitions
-                // 'https://status.huobigroup.com/api/v2/summary.json': 1,
-                // 'https://status-dm.huobigroup.com/api/v2/summary.json': 1,
-                // 'https://status-swap.huobigroup.com/api/v2/summary.json': 1,
-                // 'https://status-linear-swap.huobigroup.com/api/v2/summary.json': 1,
-                'status': {
-                    'public': {
-                        'spot': {
-                            'get': {
-                                'api/v2/summary.json': 1,
-                            },
-                        },
-                        'future': {
-                            'inverse': {
-                                'get': {
-                                    'api/v2/summary.json': 1,
-                                },
-                            },
-                            'linear': {
-                                'get': {
-                                    'api/v2/summary.json': 1,
-                                },
-                            },
-                        },
-                        'swap': {
-                            'inverse': {
-                                'get': {
-                                    'api/v2/summary.json': 1,
-                                },
-                            },
-                            'linear': {
-                                'get': {
-                                    'api/v2/summary.json': 1,
-                                },
-                            },
-                        },
-                    },
-                },
                 'spot': {
                     'public': {
                         'get': {
-                            'v2/market-status': 1,
-                            'v1/common/symbols': 1,
-                            'v1/common/currencys': 1,
-                            'v2/settings/common/currencies': 1,
-                            'v2/reference/currencies': 1,
-                            'v1/common/timestamp': 1,
-                            'v1/common/exchange': 1,
-                            'v1/settings/common/chains': 1,
-                            'v1/settings/common/currencys': 1,
-                            'v1/settings/common/symbols': 1,
-                            'v2/settings/common/symbols': 1,
-                            'v1/settings/common/market-symbols': 1,
+                            'v2/market-status': { 'cost': 1 },
+                            'v1/common/symbols': { 'cost': 1 },
+                            'v1/common/currencys': { 'cost': 1 },
+                            'v2/settings/common/currencies': { 'cost': 1 },
+                            'v2/reference/currencies': { 'cost': 1 },
+                            'v1/common/timestamp': { 'cost': 1 },
+                            'v1/common/exchange': { 'cost': 1 }, // order limits
+                            'v1/settings/common/chains': { 'cost': 1 },
+                            'v1/settings/common/currencys': { 'cost': 1 },
+                            'v1/settings/common/symbols': { 'cost': 1 },
+                            'v2/settings/common/symbols': { 'cost': 1 },
+                            'v1/settings/common/market-symbols': { 'cost': 1 },
                             // Market Data
-                            'market/history/candles': 1,
-                            'market/history/kline': 1,
-                            'market/detail/merged': 1,
-                            'market/tickers': 1,
-                            'market/detail': 1,
-                            'market/depth': 1,
-                            'market/trade': 1,
-                            'market/history/trade': 1,
-                            'market/etp': 1,
+                            'market/history/candles': { 'cost': 1 },
+                            'market/history/kline': { 'cost': 1 },
+                            'market/detail/merged': { 'cost': 1 },
+                            'market/tickers': { 'cost': 1 },
+                            'market/detail': { 'cost': 1 },
+                            'market/depth': { 'cost': 1 },
+                            'market/trade': { 'cost': 1 },
+                            'market/history/trade': { 'cost': 1 },
+                            'market/etp': { 'cost': 1 }, // Get real-time equity of leveraged ETP
                             // ETP
-                            'v2/etp/reference': 1,
-                            'v2/etp/rebalance': 1,
+                            'v2/etp/reference': { 'cost': 1 },
+                            'v2/etp/rebalance': { 'cost': 1 },
                         },
                     },
                     'private': {
                         'get': {
                             // Account
-                            'v1/account/accounts': 0.2,
-                            'v1/account/accounts/{account-id}/balance': 0.2,
-                            'v2/account/valuation': 1,
-                            'v2/account/asset-valuation': 0.2,
-                            'v1/account/history': 4,
-                            'v2/account/ledger': 1,
-                            'v2/point/account': 5,
+                            'v1/account/accounts': { 'cost': 0.2 },
+                            'v1/account/accounts/{account-id}/balance': { 'cost': 0.2 },
+                            'v2/account/valuation': { 'cost': 1 },
+                            'v2/account/asset-valuation': { 'cost': 0.2 },
+                            'v1/account/history': { 'cost': 4 },
+                            'v2/account/ledger': { 'cost': 1 },
+                            'v2/point/account': { 'cost': 5 },
                             // Wallet (Deposit and Withdraw)
-                            'v2/account/deposit/address': 1,
-                            'v2/account/withdraw/quota': 1,
-                            'v2/account/withdraw/address': 1,
-                            'v2/reference/currencies': 1,
-                            'v1/query/deposit-withdraw': 1,
-                            'v1/query/withdraw/client-order-id': 1,
+                            'v2/account/deposit/address': { 'cost': 1 },
+                            'v2/account/withdraw/quota': { 'cost': 1 },
+                            'v2/account/withdraw/address': { 'cost': 1 },
+                            'v2/reference/currencies': { 'cost': 1 },
+                            'v1/query/deposit-withdraw': { 'cost': 1 },
+                            'v1/query/withdraw/client-order-id': { 'cost': 1 },
                             // Sub user management
-                            'v2/user/api-key': 1,
-                            'v2/user/uid': 1,
-                            'v2/sub-user/user-list': 1,
-                            'v2/sub-user/user-state': 1,
-                            'v2/sub-user/account-list': 1,
-                            'v2/sub-user/deposit-address': 1,
-                            'v2/sub-user/query-deposit': 1,
-                            'v1/subuser/aggregate-balance': 10,
-                            'v1/account/accounts/{sub-uid}': 1,
+                            'v2/user/api-key': { 'cost': 1 },
+                            'v2/user/uid': { 'cost': 1 },
+                            'v2/sub-user/user-list': { 'cost': 1 },
+                            'v2/sub-user/user-state': { 'cost': 1 },
+                            'v2/sub-user/account-list': { 'cost': 1 },
+                            'v2/sub-user/deposit-address': { 'cost': 1 },
+                            'v2/sub-user/query-deposit': { 'cost': 1 },
+                            'v1/subuser/aggregate-balance': { 'cost': 10 },
+                            'v1/account/accounts/{sub-uid}': { 'cost': 1 },
                             // Trading
-                            'v1/order/openOrders': 0.4,
-                            'v1/order/orders/{order-id}': 0.4,
-                            'v1/order/orders/getClientOrder': 0.4,
-                            'v1/order/orders/{order-id}/matchresult': 0.4,
-                            'v1/order/orders/{order-id}/matchresults': 0.4,
-                            'v1/order/orders': 0.4,
-                            'v1/order/history': 1,
-                            'v1/order/matchresults': 1,
-                            'v2/reference/transact-fee-rate': 1,
+                            'v1/order/openOrders': { 'cost': 0.4 },
+                            'v1/order/orders/{order-id}': { 'cost': 0.4 },
+                            'v1/order/orders/getClientOrder': { 'cost': 0.4 },
+                            'v1/order/orders/{order-id}/matchresult': { 'cost': 0.4 },
+                            'v1/order/orders/{order-id}/matchresults': { 'cost': 0.4 },
+                            'v1/order/orders': { 'cost': 0.4 },
+                            'v1/order/history': { 'cost': 1 },
+                            'v1/order/matchresults': { 'cost': 1 },
+                            'v2/reference/transact-fee-rate': { 'cost': 1 },
                             // Conditional Order
-                            'v2/algo-orders/opening': 1,
-                            'v2/algo-orders/history': 1,
-                            'v2/algo-orders/specific': 1,
+                            'v2/algo-orders/opening': { 'cost': 1 },
+                            'v2/algo-orders/history': { 'cost': 1 },
+                            'v2/algo-orders/specific': { 'cost': 1 },
                             // Margin Loan (Cross/Isolated)
-                            'v1/margin/loan-info': 1,
-                            'v1/margin/loan-orders': 0.2,
-                            'v1/margin/accounts/balance': 0.2,
-                            'v1/cross-margin/loan-info': 1,
-                            'v1/cross-margin/loan-orders': 1,
-                            'v1/cross-margin/accounts/balance': 1,
-                            'v2/account/repayment': 5,
+                            'v1/margin/loan-info': { 'cost': 1 },
+                            'v1/margin/loan-orders': { 'cost': 0.2 },
+                            'v1/margin/accounts/balance': { 'cost': 0.2 },
+                            'v1/cross-margin/loan-info': { 'cost': 1 },
+                            'v1/cross-margin/loan-orders': { 'cost': 1 },
+                            'v1/cross-margin/accounts/balance': { 'cost': 1 },
+                            'v2/account/repayment': { 'cost': 5 },
+                            // Universal Transfer
+                            'v5/account/universal_transfer_records': { 'cost': 4 }, // 5 requests per 2 seconds
                             // Stable Coin Exchange
-                            'v1/stable-coin/quote': 1,
-                            'v1/stable_coin/exchange_rate': 1,
+                            'v1/stable-coin/quote': { 'cost': 1 },
+                            'v1/stable_coin/exchange_rate': { 'cost': 1 },
                             // ETP
-                            'v2/etp/transactions': 5,
-                            'v2/etp/transaction': 5,
-                            'v2/etp/limit': 1,
+                            'v2/etp/transactions': { 'cost': 5 },
+                            'v2/etp/transaction': { 'cost': 5 },
+                            'v2/etp/limit': { 'cost': 1 },
+                            // Referral
+                            'v2/invitee/rebate/referrals': { 'cost': 10 }, // 1 request per second
+                            'v2/invitee/rebate/detail': { 'cost': 1 },
+                            'v2/invitee/rebate/history': { 'cost': 1 },
+                            'v2/invitee/rebate/all_rebate/detail': { 'cost': 1 },
+                            'v2/invitee/rebate/batcher_rebate/detail': { 'cost': 1 },
                         },
                         'post': {
                             // Account
-                            'v1/account/transfer': 1,
-                            'v1/futures/transfer': 1,
-                            'v2/point/transfer': 5,
-                            'v2/account/transfer': 1,
+                            'v1/account/transfer': { 'cost': 1 },
+                            'v1/futures/transfer': { 'cost': 1 }, // future transfers
+                            'v2/point/transfer': { 'cost': 5 },
+                            'v2/account/transfer': { 'cost': 1 }, // swap transfers
                             // Wallet (Deposit and Withdraw)
-                            'v1/dw/withdraw/api/create': 1,
-                            'v1/dw/withdraw-virtual/{withdraw-id}/cancel': 1,
+                            'v1/dw/withdraw/api/create': { 'cost': 1 },
+                            'v1/dw/withdraw-virtual/{withdraw-id}/cancel': { 'cost': 1 },
                             // Sub user management
-                            'v2/sub-user/deduct-mode': 1,
-                            'v2/sub-user/creation': 1,
-                            'v2/sub-user/management': 1,
-                            'v2/sub-user/tradable-market': 1,
-                            'v2/sub-user/transferability': 1,
-                            'v2/sub-user/api-key-generation': 1,
-                            'v2/sub-user/api-key-modification': 1,
-                            'v2/sub-user/api-key-deletion': 1,
-                            'v1/subuser/transfer': 10,
+                            'v2/sub-user/deduct-mode': { 'cost': 1 },
+                            'v2/sub-user/creation': { 'cost': 1 },
+                            'v2/sub-user/management': { 'cost': 1 },
+                            'v2/sub-user/tradable-market': { 'cost': 1 },
+                            'v2/sub-user/transferability': { 'cost': 1 },
+                            'v2/sub-user/api-key-generation': { 'cost': 1 },
+                            'v2/sub-user/api-key-modification': { 'cost': 1 },
+                            'v2/sub-user/api-key-deletion': { 'cost': 1 },
+                            'v1/subuser/transfer': { 'cost': 10 },
+                            'v1/trust/user/active/credit': { 'cost': 10 },
                             // Trading
-                            'v1/order/orders/place': 0.2,
-                            'v1/order/batch-orders': 0.4,
-                            'v1/order/auto/place': 0.2,
-                            'v1/order/orders/{order-id}/submitcancel': 0.2,
-                            'v1/order/orders/submitCancelClientOrder': 0.2,
-                            'v1/order/orders/batchCancelOpenOrders': 0.4,
-                            'v1/order/orders/batchcancel': 0.4,
-                            'v2/algo-orders/cancel-all-after': 1,
+                            'v1/order/orders/place': { 'cost': 0.2 },
+                            'v1/order/batch-orders': { 'cost': 0.4 },
+                            'v1/order/auto/place': { 'cost': 0.2 },
+                            'v1/order/orders/{order-id}/submitcancel': { 'cost': 0.2 },
+                            'v1/order/orders/submitCancelClientOrder': { 'cost': 0.2 },
+                            'v1/order/orders/batchCancelOpenOrders': { 'cost': 0.4 },
+                            'v1/order/orders/batchcancel': { 'cost': 0.4 },
+                            'v2/algo-orders/cancel-all-after': { 'cost': 1 },
                             // Conditional Order
-                            'v2/algo-orders': 1,
-                            'v2/algo-orders/cancellation': 1,
+                            'v2/algo-orders': { 'cost': 1 },
+                            'v2/algo-orders/cancellation': { 'cost': 1 },
                             // Margin Loan (Cross/Isolated)
-                            'v2/account/repayment': 5,
-                            'v1/dw/transfer-in/margin': 10,
-                            'v1/dw/transfer-out/margin': 10,
-                            'v1/margin/orders': 10,
-                            'v1/margin/orders/{order-id}/repay': 10,
-                            'v1/cross-margin/transfer-in': 1,
-                            'v1/cross-margin/transfer-out': 1,
-                            'v1/cross-margin/orders': 1,
-                            'v1/cross-margin/orders/{order-id}/repay': 1,
+                            'v2/account/repayment': { 'cost': 5 },
+                            'v1/dw/transfer-in/margin': { 'cost': 10 },
+                            'v1/dw/transfer-out/margin': { 'cost': 10 },
+                            'v1/margin/orders': { 'cost': 10 },
+                            'v1/margin/orders/{order-id}/repay': { 'cost': 10 },
+                            'v1/cross-margin/transfer-in': { 'cost': 1 },
+                            'v1/cross-margin/transfer-out': { 'cost': 1 },
+                            'v1/cross-margin/orders': { 'cost': 1 },
+                            'v1/cross-margin/orders/{order-id}/repay': { 'cost': 1 },
                             // Stable Coin Exchange
-                            'v1/stable-coin/exchange': 1,
+                            'v1/stable-coin/exchange': { 'cost': 1 },
                             // ETP
-                            'v2/etp/creation': 5,
-                            'v2/etp/redemption': 5,
-                            'v2/etp/{transactId}/cancel': 10,
-                            'v2/etp/batch-cancel': 50,
+                            'v2/etp/creation': { 'cost': 5 },
+                            'v2/etp/redemption': { 'cost': 5 },
+                            'v2/etp/{transactId}/cancel': { 'cost': 10 },
+                            'v2/etp/batch-cancel': { 'cost': 50 },
+                            // Universal Transfer
+                            'v5/account/universal_transfer': { 'cost': 4 }, // 5 requests per 2 seconds
                         },
                     },
                 },
                 'contract': {
                     'public': {
                         'get': {
-                            'api/v1/timestamp': 1,
-                            'heartbeat/': 1,
+                            'api/v1/timestamp': { 'cost': 1 },
+                            'heartbeat/': { 'cost': 1 }, // backslash is not a typo
                             // Future Market Data interface
-                            'api/v1/contract_contract_info': 1,
-                            'api/v1/contract_index': 1,
-                            'api/v1/contract_query_elements': 1,
-                            'api/v1/contract_price_limit': 1,
-                            'api/v1/contract_open_interest': 1,
-                            'api/v1/contract_delivery_price': 1,
-                            'market/depth': 1,
-                            'market/bbo': 1,
-                            'market/history/kline': 1,
-                            'index/market/history/mark_price_kline': 1,
-                            'market/detail/merged': 1,
-                            'market/detail/batch_merged': 1,
-                            'v2/market/detail/batch_merged': 1,
-                            'market/trade': 1,
-                            'market/history/trade': 1,
-                            'api/v1/contract_risk_info': 1,
-                            'api/v1/contract_insurance_fund': 1,
-                            'api/v1/contract_adjustfactor': 1,
-                            'api/v1/contract_his_open_interest': 1,
-                            'api/v1/contract_ladder_margin': 1,
-                            'api/v1/contract_api_state': 1,
-                            'api/v1/contract_elite_account_ratio': 1,
-                            'api/v1/contract_elite_position_ratio': 1,
-                            'api/v1/contract_liquidation_orders': 1,
-                            'api/v1/contract_settlement_records': 1,
-                            'index/market/history/index': 1,
-                            'index/market/history/basis': 1,
-                            'api/v1/contract_estimated_settlement_price': 1,
-                            'api/v3/contract_liquidation_orders': 1,
+                            'api/v1/contract_contract_info': { 'cost': 1 },
+                            'api/v1/contract_index': { 'cost': 1 },
+                            'api/v1/contract_query_elements': { 'cost': 1 },
+                            'api/v1/contract_price_limit': { 'cost': 1 },
+                            'api/v1/contract_open_interest': { 'cost': 1 },
+                            'api/v1/contract_delivery_price': { 'cost': 1 },
+                            'market/depth': { 'cost': 1 },
+                            'market/bbo': { 'cost': 1 },
+                            'market/history/kline': { 'cost': 1 },
+                            'index/market/history/mark_price_kline': { 'cost': 1 },
+                            'market/detail/merged': { 'cost': 1 },
+                            'market/detail/batch_merged': { 'cost': 1 },
+                            'v2/market/detail/batch_merged': { 'cost': 1 },
+                            'market/trade': { 'cost': 1 },
+                            'market/history/trade': { 'cost': 1 },
+                            'api/v1/contract_risk_info': { 'cost': 1 },
+                            'api/v1/contract_insurance_fund': { 'cost': 1 },
+                            'api/v1/contract_adjustfactor': { 'cost': 1 },
+                            'api/v1/contract_his_open_interest': { 'cost': 1 },
+                            'api/v1/contract_ladder_margin': { 'cost': 1 },
+                            'api/v1/contract_api_state': { 'cost': 1 },
+                            'api/v1/contract_elite_account_ratio': { 'cost': 1 },
+                            'api/v1/contract_elite_position_ratio': { 'cost': 1 },
+                            'api/v1/contract_liquidation_orders': { 'cost': 1 },
+                            'api/v1/contract_settlement_records': { 'cost': 1 },
+                            'index/market/history/index': { 'cost': 1 },
+                            'index/market/history/basis': { 'cost': 1 },
+                            'api/v1/contract_estimated_settlement_price': { 'cost': 1 },
+                            'api/v3/contract_liquidation_orders': { 'cost': 1 },
                             // Swap Market Data interface
-                            'swap-api/v1/swap_contract_info': 1,
-                            'swap-api/v1/swap_index': 1,
-                            'swap-api/v1/swap_query_elements': 1,
-                            'swap-api/v1/swap_price_limit': 1,
-                            'swap-api/v1/swap_open_interest': 1,
-                            'swap-ex/market/depth': 1,
-                            'swap-ex/market/bbo': 1,
-                            'swap-ex/market/history/kline': 1,
-                            'index/market/history/swap_mark_price_kline': 1,
-                            'swap-ex/market/detail/merged': 1,
-                            'v2/swap-ex/market/detail/batch_merged': 1,
-                            'index/market/history/swap_premium_index_kline': 1,
-                            'swap-ex/market/detail/batch_merged': 1,
-                            'swap-ex/market/trade': 1,
-                            'swap-ex/market/history/trade': 1,
-                            'swap-api/v1/swap_risk_info': 1,
-                            'swap-api/v1/swap_insurance_fund': 1,
-                            'swap-api/v1/swap_adjustfactor': 1,
-                            'swap-api/v1/swap_his_open_interest': 1,
-                            'swap-api/v1/swap_ladder_margin': 1,
-                            'swap-api/v1/swap_api_state': 1,
-                            'swap-api/v1/swap_elite_account_ratio': 1,
-                            'swap-api/v1/swap_elite_position_ratio': 1,
-                            'swap-api/v1/swap_estimated_settlement_price': 1,
-                            'swap-api/v1/swap_liquidation_orders': 1,
-                            'swap-api/v1/swap_settlement_records': 1,
-                            'swap-api/v1/swap_funding_rate': 1,
-                            'swap-api/v1/swap_batch_funding_rate': 1,
-                            'swap-api/v1/swap_historical_funding_rate': 1,
-                            'swap-api/v3/swap_liquidation_orders': 1,
-                            'index/market/history/swap_estimated_rate_kline': 1,
-                            'index/market/history/swap_basis': 1,
-                            // Swap Market Data interface
-                            'linear-swap-api/v1/swap_contract_info': 1,
-                            'linear-swap-api/v1/swap_index': 1,
-                            'linear-swap-api/v1/swap_query_elements': 1,
-                            'linear-swap-api/v1/swap_price_limit': 1,
-                            'linear-swap-api/v1/swap_open_interest': 1,
-                            'linear-swap-ex/market/depth': 1,
-                            'linear-swap-ex/market/bbo': 1,
-                            'linear-swap-ex/market/history/kline': 1,
-                            'index/market/history/linear_swap_mark_price_kline': 1,
-                            'linear-swap-ex/market/detail/merged': 1,
-                            'linear-swap-ex/market/detail/batch_merged': 1,
-                            'v2/linear-swap-ex/market/detail/batch_merged': 1,
-                            'linear-swap-ex/market/trade': 1,
-                            'linear-swap-ex/market/history/trade': 1,
-                            'linear-swap-api/v1/swap_risk_info': 1,
-                            'swap-api/v1/linear-swap-api/v1/swap_insurance_fund': 1,
-                            'linear-swap-api/v1/swap_adjustfactor': 1,
-                            'linear-swap-api/v1/swap_cross_adjustfactor': 1,
-                            'linear-swap-api/v1/swap_his_open_interest': 1,
-                            'linear-swap-api/v1/swap_ladder_margin': 1,
-                            'linear-swap-api/v1/swap_cross_ladder_margin': 1,
-                            'linear-swap-api/v1/swap_api_state': 1,
-                            'linear-swap-api/v1/swap_cross_transfer_state': 1,
-                            'linear-swap-api/v1/swap_cross_trade_state': 1,
-                            'linear-swap-api/v1/swap_elite_account_ratio': 1,
-                            'linear-swap-api/v1/swap_elite_position_ratio': 1,
-                            'linear-swap-api/v1/swap_liquidation_orders': 1,
-                            'linear-swap-api/v1/swap_settlement_records': 1,
-                            'linear-swap-api/v1/swap_funding_rate': 1,
-                            'linear-swap-api/v1/swap_batch_funding_rate': 1,
-                            'linear-swap-api/v1/swap_historical_funding_rate': 1,
-                            'linear-swap-api/v3/swap_liquidation_orders': 1,
-                            'index/market/history/linear_swap_premium_index_kline': 1,
-                            'index/market/history/linear_swap_estimated_rate_kline': 1,
-                            'index/market/history/linear_swap_basis': 1,
-                            'linear-swap-api/v1/swap_estimated_settlement_price': 1,
+                            'swap-api/v1/swap_contract_info': { 'cost': 1 },
+                            'swap-api/v1/swap_index': { 'cost': 1 },
+                            'swap-api/v1/swap_query_elements': { 'cost': 1 },
+                            'swap-api/v1/swap_price_limit': { 'cost': 1 },
+                            'swap-api/v1/swap_open_interest': { 'cost': 1 },
+                            'swap-ex/market/depth': { 'cost': 1 },
+                            'swap-ex/market/bbo': { 'cost': 1 },
+                            'swap-ex/market/history/kline': { 'cost': 1 },
+                            'index/market/history/swap_mark_price_kline': { 'cost': 1 },
+                            'swap-ex/market/detail/merged': { 'cost': 1 },
+                            'v2/swap-ex/market/detail/batch_merged': { 'cost': 1 },
+                            'index/market/history/swap_premium_index_kline': { 'cost': 1 },
+                            'swap-ex/market/detail/batch_merged': { 'cost': 1 },
+                            'swap-ex/market/trade': { 'cost': 1 },
+                            'swap-ex/market/history/trade': { 'cost': 1 },
+                            'swap-api/v1/swap_risk_info': { 'cost': 1 },
+                            'swap-api/v1/swap_insurance_fund': { 'cost': 1 },
+                            'swap-api/v1/swap_adjustfactor': { 'cost': 1 },
+                            'swap-api/v1/swap_his_open_interest': { 'cost': 1 },
+                            'swap-api/v1/swap_ladder_margin': { 'cost': 1 },
+                            'swap-api/v1/swap_api_state': { 'cost': 1 },
+                            'swap-api/v1/swap_elite_account_ratio': { 'cost': 1 },
+                            'swap-api/v1/swap_elite_position_ratio': { 'cost': 1 },
+                            'swap-api/v1/swap_estimated_settlement_price': { 'cost': 1 },
+                            'swap-api/v1/swap_liquidation_orders': { 'cost': 1 },
+                            'swap-api/v1/swap_settlement_records': { 'cost': 1 },
+                            'swap-api/v1/swap_funding_rate': { 'cost': 1 },
+                            'swap-api/v1/swap_batch_funding_rate': { 'cost': 1 },
+                            'swap-api/v1/swap_historical_funding_rate': { 'cost': 1 },
+                            'swap-api/v3/swap_liquidation_orders': { 'cost': 1 },
+                            'index/market/history/swap_estimated_rate_kline': { 'cost': 1 },
+                            'index/market/history/swap_basis': { 'cost': 1 },
+                            // Linear Swap Market Data interface
+                            'linear-swap-api/v1/swap_contract_info': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_index': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_query_elements': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_price_limit': { 'cost': 1 },
+                            'linear-swap-ex/market/depth': { 'cost': 1 },
+                            'linear-swap-ex/market/bbo': { 'cost': 1 },
+                            'linear-swap-ex/market/history/kline': { 'cost': 1 },
+                            'index/market/history/linear_swap_mark_price_kline': { 'cost': 1 },
+                            'linear-swap-ex/market/detail/merged': { 'cost': 1 },
+                            'linear-swap-ex/market/detail/batch_merged': { 'cost': 1 },
+                            'v2/linear-swap-ex/market/detail/batch_merged': { 'cost': 1 },
+                            'linear-swap-ex/market/trade': { 'cost': 1 },
+                            'linear-swap-ex/market/history/trade': { 'cost': 1 },
+                            'swap-api/v1/linear-swap-api/v1/swap_insurance_fund': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_adjustfactor': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_cross_adjustfactor': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_his_open_interest': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_ladder_margin': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_cross_ladder_margin': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_api_state': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_elite_account_ratio': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_elite_position_ratio': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_settlement_records': { 'cost': 1 },
+                            'linear-swap-api/v3/swap_liquidation_orders': { 'cost': 1 },
+                            'index/market/history/linear_swap_premium_index_kline': { 'cost': 1 },
+                            'index/market/history/linear_swap_estimated_rate_kline': { 'cost': 1 },
+                            'index/market/history/linear_swap_basis': { 'cost': 1 },
+                            'linear-swap-api/v1/swap_estimated_settlement_price': { 'cost': 1 },
+                            'v5/market/funding_rate': { 'cost': 0.125 }, // 80 requests per second = 1000ms / ( 100 * 0.125)
+                            'v5/market/funding_rate_history': { 'cost': 0.125 },
+                            'v5/market/open_interest': { 'cost': 0.125 },
+                            'v5/market/liquidation_orders': { 'cost': 0.125 },
+                            'v5/market/settlement_history': { 'cost': 0.125 },
+                            'v5/market/elite_account_ratio': { 'cost': 0.125 },
+                            'v5/market/elite_position_ratio': { 'cost': 0.125 },
+                            'v5/market/estimated_settlement_price': { 'cost': 0.125 },
+                            'v5/market/price_limit': { 'cost': 0.125 },
                         },
                     },
                     'private': {
                         'get': {
                             // Future Account Interface
-                            'api/v1/contract_sub_auth_list': 1,
-                            'api/v1/contract_api_trading_status': 1,
+                            'api/v1/contract_sub_auth_list': { 'cost': 1 },
+                            'api/v1/contract_api_trading_status': { 'cost': 1 },
                             // Swap Account Interface
-                            'swap-api/v1/swap_sub_auth_list': 1,
-                            'swap-api/v1/swap_api_trading_status': 1,
-                            // Swap Account Interface
-                            'linear-swap-api/v1/swap_sub_auth_list': 1,
-                            'linear-swap-api/v1/swap_api_trading_status': 1,
-                            'linear-swap-api/v1/swap_cross_position_side': 1,
-                            'linear-swap-api/v1/swap_position_side': 1,
-                            'linear-swap-api/v3/unified_account_info': 1,
-                            'linear-swap-api/v3/fix_position_margin_change_record': 1,
-                            'linear-swap-api/v3/swap_unified_account_type': 1,
-                            'linear-swap-api/v3/linear_swap_overview_account_info': 1,
+                            'swap-api/v1/swap_sub_auth_list': { 'cost': 1 },
+                            'swap-api/v1/swap_api_trading_status': { 'cost': 1 },
+                            // Linear Swap Interface
+                            'v5/account/asset_mode': { 'cost': 0.20834 }, // 48 requests per second = 1000ms / ( 100 * 0.20834)
+                            'v5/account/balance': { 'cost': 0.20834 },
+                            'v5/account/bills': { 'cost': 0.20834 },
+                            'v5/account/fee_deduction_currency': { 'cost': 0.20834 },
+                            'v5/trade/position/opens': { 'cost': 0.41679 }, // 24 requests per second = 1000ms / ( 100 * 0.41679)
+                            'v5/trade/order/opens': { 'cost': 0.41679 },
+                            'v5/trade/order/details': { 'cost': 0.41679 },
+                            'v5/trade/order/history': { 'cost': 0.41679 },
+                            'v5/trade/order': { 'cost': 0.41679 },
+                            'v5/position/lever': { 'cost': 0.20834 },
+                            'v5/position/mode': { 'cost': 0.20834 },
+                            'v5/position/risk/limit': { 'cost': 0.20834 },
+                            'v5/position/risk/limit_tier': { 'cost': 0.20834 },
+                            'v5/market/risk/limit': { 'cost': 0.125 },
+                            'v5/market/assets_deduction_currency': { 'cost': 0.125 },
+                            'v5/market/multi_assets_margin': { 'cost': 0.125 },
+                            'v5/algo/order/opens': { 'cost': 0.41679 },
+                            'v5/algo/order': { 'cost': 0.41679 },
+                            'v5/algo/order/history': { 'cost': 0.41679 },
+                            // Copy Trading
+                            'api/v6/copyTrading/trader/instruments': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/statistics': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/profit-sharing-history': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/profit-sharing-history-summary': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/unrealized-profit-sharing-summary': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/followers': { 'cost': 2 },
                         },
                         'post': {
                             // Future Account Interface
-                            'api/v1/contract_balance_valuation': 1,
-                            'api/v1/contract_account_info': 1,
-                            'api/v1/contract_position_info': 1,
-                            'api/v1/contract_sub_auth': 1,
-                            'api/v1/contract_sub_account_list': 1,
-                            'api/v1/contract_sub_account_info_list': 1,
-                            'api/v1/contract_sub_account_info': 1,
-                            'api/v1/contract_sub_position_info': 1,
-                            'api/v1/contract_financial_record': 1,
-                            'api/v1/contract_financial_record_exact': 1,
-                            'api/v1/contract_user_settlement_records': 1,
-                            'api/v1/contract_order_limit': 1,
-                            'api/v1/contract_fee': 1,
-                            'api/v1/contract_transfer_limit': 1,
-                            'api/v1/contract_position_limit': 1,
-                            'api/v1/contract_account_position_info': 1,
-                            'api/v1/contract_master_sub_transfer': 1,
-                            'api/v1/contract_master_sub_transfer_record': 1,
-                            'api/v1/contract_available_level_rate': 1,
-                            'api/v3/contract_financial_record': 1,
-                            'api/v3/contract_financial_record_exact': 1,
+                            'api/v1/contract_balance_valuation': { 'cost': 1 },
+                            'api/v1/contract_account_info': { 'cost': 1 },
+                            'api/v1/contract_position_info': { 'cost': 1 },
+                            'api/v1/contract_sub_auth': { 'cost': 1 },
+                            'api/v1/contract_sub_account_list': { 'cost': 1 },
+                            'api/v1/contract_sub_account_info_list': { 'cost': 1 },
+                            'api/v1/contract_sub_account_info': { 'cost': 1 },
+                            'api/v1/contract_sub_position_info': { 'cost': 1 },
+                            'api/v1/contract_financial_record': { 'cost': 1 },
+                            'api/v1/contract_financial_record_exact': { 'cost': 1 },
+                            'api/v1/contract_user_settlement_records': { 'cost': 1 },
+                            'api/v1/contract_order_limit': { 'cost': 1 },
+                            'api/v1/contract_fee': { 'cost': 1 },
+                            'api/v1/contract_transfer_limit': { 'cost': 1 },
+                            'api/v1/contract_position_limit': { 'cost': 1 },
+                            'api/v1/contract_account_position_info': { 'cost': 1 },
+                            'api/v1/contract_master_sub_transfer': { 'cost': 1 },
+                            'api/v1/contract_master_sub_transfer_record': { 'cost': 1 },
+                            'api/v1/contract_available_level_rate': { 'cost': 1 },
+                            'api/v3/contract_financial_record': { 'cost': 1 },
+                            'api/v3/contract_financial_record_exact': { 'cost': 1 },
                             // Future Trade Interface
-                            'api/v1/contract-cancel-after': 1,
-                            'api/v1/contract_order': 1,
-                            'api/v1/contract_batchorder': 1,
-                            'api/v1/contract_cancel': 1,
-                            'api/v1/contract_cancelall': 1,
-                            'api/v1/contract_switch_lever_rate': 1,
-                            'api/v1/lightning_close_position': 1,
-                            'api/v1/contract_order_info': 1,
-                            'api/v1/contract_order_detail': 1,
-                            'api/v1/contract_openorders': 1,
-                            'api/v1/contract_hisorders': 1,
-                            'api/v1/contract_hisorders_exact': 1,
-                            'api/v1/contract_matchresults': 1,
-                            'api/v1/contract_matchresults_exact': 1,
-                            'api/v3/contract_hisorders': 1,
-                            'api/v3/contract_hisorders_exact': 1,
-                            'api/v3/contract_matchresults': 1,
-                            'api/v3/contract_matchresults_exact': 1,
+                            'api/v1/contract-cancel-after': { 'cost': 1 },
+                            'api/v1/contract_order': { 'cost': 1 },
+                            'api/v1/contract_batchorder': { 'cost': 1 },
+                            'api/v1/contract_cancel': { 'cost': 1 },
+                            'api/v1/contract_cancelall': { 'cost': 1 },
+                            'api/v1/contract_switch_lever_rate': { 'cost': 30 },
+                            'api/v1/lightning_close_position': { 'cost': 1 },
+                            'api/v1/contract_order_info': { 'cost': 1 },
+                            'api/v1/contract_order_detail': { 'cost': 1 },
+                            'api/v1/contract_openorders': { 'cost': 1 },
+                            'api/v1/contract_hisorders': { 'cost': 1 },
+                            'api/v1/contract_hisorders_exact': { 'cost': 1 },
+                            'api/v1/contract_matchresults': { 'cost': 1 },
+                            'api/v1/contract_matchresults_exact': { 'cost': 1 },
+                            'api/v3/contract_hisorders': { 'cost': 1 },
+                            'api/v3/contract_hisorders_exact': { 'cost': 1 },
+                            'api/v3/contract_matchresults': { 'cost': 1 },
+                            'api/v3/contract_matchresults_exact': { 'cost': 1 },
                             // Contract Strategy Order Interface
-                            'api/v1/contract_trigger_order': 1,
-                            'api/v1/contract_trigger_cancel': 1,
-                            'api/v1/contract_trigger_cancelall': 1,
-                            'api/v1/contract_trigger_openorders': 1,
-                            'api/v1/contract_trigger_hisorders': 1,
-                            'api/v1/contract_tpsl_order': 1,
-                            'api/v1/contract_tpsl_cancel': 1,
-                            'api/v1/contract_tpsl_cancelall': 1,
-                            'api/v1/contract_tpsl_openorders': 1,
-                            'api/v1/contract_tpsl_hisorders': 1,
-                            'api/v1/contract_relation_tpsl_order': 1,
-                            'api/v1/contract_track_order': 1,
-                            'api/v1/contract_track_cancel': 1,
-                            'api/v1/contract_track_cancelall': 1,
-                            'api/v1/contract_track_openorders': 1,
-                            'api/v1/contract_track_hisorders': 1,
+                            'api/v1/contract_trigger_order': { 'cost': 1 },
+                            'api/v1/contract_trigger_cancel': { 'cost': 1 },
+                            'api/v1/contract_trigger_cancelall': { 'cost': 1 },
+                            'api/v1/contract_trigger_openorders': { 'cost': 1 },
+                            'api/v1/contract_trigger_hisorders': { 'cost': 1 },
+                            'api/v1/contract_tpsl_order': { 'cost': 1 },
+                            'api/v1/contract_tpsl_cancel': { 'cost': 1 },
+                            'api/v1/contract_tpsl_cancelall': { 'cost': 1 },
+                            'api/v1/contract_tpsl_openorders': { 'cost': 1 },
+                            'api/v1/contract_tpsl_hisorders': { 'cost': 1 },
+                            'api/v1/contract_relation_tpsl_order': { 'cost': 1 },
+                            'api/v1/contract_track_order': { 'cost': 1 },
+                            'api/v1/contract_track_cancel': { 'cost': 1 },
+                            'api/v1/contract_track_cancelall': { 'cost': 1 },
+                            'api/v1/contract_track_openorders': { 'cost': 1 },
+                            'api/v1/contract_track_hisorders': { 'cost': 1 },
                             // Swap Account Interface
-                            'swap-api/v1/swap_balance_valuation': 1,
-                            'swap-api/v1/swap_account_info': 1,
-                            'swap-api/v1/swap_position_info': 1,
-                            'swap-api/v1/swap_account_position_info': 1,
-                            'swap-api/v1/swap_sub_auth': 1,
-                            'swap-api/v1/swap_sub_account_list': 1,
-                            'swap-api/v1/swap_sub_account_info_list': 1,
-                            'swap-api/v1/swap_sub_account_info': 1,
-                            'swap-api/v1/swap_sub_position_info': 1,
-                            'swap-api/v1/swap_financial_record': 1,
-                            'swap-api/v1/swap_financial_record_exact': 1,
-                            'swap-api/v1/swap_user_settlement_records': 1,
-                            'swap-api/v1/swap_available_level_rate': 1,
-                            'swap-api/v1/swap_order_limit': 1,
-                            'swap-api/v1/swap_fee': 1,
-                            'swap-api/v1/swap_transfer_limit': 1,
-                            'swap-api/v1/swap_position_limit': 1,
-                            'swap-api/v1/swap_master_sub_transfer': 1,
-                            'swap-api/v1/swap_master_sub_transfer_record': 1,
-                            'swap-api/v3/swap_financial_record': 1,
-                            'swap-api/v3/swap_financial_record_exact': 1,
+                            'swap-api/v1/swap_balance_valuation': { 'cost': 1 },
+                            'swap-api/v1/swap_account_info': { 'cost': 1 },
+                            'swap-api/v1/swap_position_info': { 'cost': 1 },
+                            'swap-api/v1/swap_account_position_info': { 'cost': 1 },
+                            'swap-api/v1/swap_sub_auth': { 'cost': 1 },
+                            'swap-api/v1/swap_sub_account_list': { 'cost': 1 },
+                            'swap-api/v1/swap_sub_account_info_list': { 'cost': 1 },
+                            'swap-api/v1/swap_sub_account_info': { 'cost': 1 },
+                            'swap-api/v1/swap_sub_position_info': { 'cost': 1 },
+                            'swap-api/v1/swap_financial_record': { 'cost': 1 },
+                            'swap-api/v1/swap_financial_record_exact': { 'cost': 1 },
+                            'swap-api/v1/swap_user_settlement_records': { 'cost': 1 },
+                            'swap-api/v1/swap_available_level_rate': { 'cost': 1 },
+                            'swap-api/v1/swap_order_limit': { 'cost': 1 },
+                            'swap-api/v1/swap_fee': { 'cost': 1 },
+                            'swap-api/v1/swap_transfer_limit': { 'cost': 1 },
+                            'swap-api/v1/swap_position_limit': { 'cost': 1 },
+                            'swap-api/v1/swap_master_sub_transfer': { 'cost': 1 },
+                            'swap-api/v1/swap_master_sub_transfer_record': { 'cost': 1 },
+                            'swap-api/v3/swap_financial_record': { 'cost': 1 },
+                            'swap-api/v3/swap_financial_record_exact': { 'cost': 1 },
                             // Swap Trade Interface
-                            'swap-api/v1/swap-cancel-after': 1,
-                            'swap-api/v1/swap_order': 1,
-                            'swap-api/v1/swap_batchorder': 1,
-                            'swap-api/v1/swap_cancel': 1,
-                            'swap-api/v1/swap_cancelall': 1,
-                            'swap-api/v1/swap_lightning_close_position': 1,
-                            'swap-api/v1/swap_switch_lever_rate': 1,
-                            'swap-api/v1/swap_order_info': 1,
-                            'swap-api/v1/swap_order_detail': 1,
-                            'swap-api/v1/swap_openorders': 1,
-                            'swap-api/v1/swap_hisorders': 1,
-                            'swap-api/v1/swap_hisorders_exact': 1,
-                            'swap-api/v1/swap_matchresults': 1,
-                            'swap-api/v1/swap_matchresults_exact': 1,
-                            'swap-api/v3/swap_matchresults': 1,
-                            'swap-api/v3/swap_matchresults_exact': 1,
-                            'swap-api/v3/swap_hisorders': 1,
-                            'swap-api/v3/swap_hisorders_exact': 1,
+                            'swap-api/v1/swap-cancel-after': { 'cost': 1 },
+                            'swap-api/v1/swap_order': { 'cost': 1 },
+                            'swap-api/v1/swap_batchorder': { 'cost': 1 },
+                            'swap-api/v1/swap_cancel': { 'cost': 1 },
+                            'swap-api/v1/swap_cancelall': { 'cost': 1 },
+                            'swap-api/v1/swap_lightning_close_position': { 'cost': 1 },
+                            'swap-api/v1/swap_switch_lever_rate': { 'cost': 30 },
+                            'swap-api/v1/swap_order_info': { 'cost': 1 },
+                            'swap-api/v1/swap_order_detail': { 'cost': 1 },
+                            'swap-api/v1/swap_openorders': { 'cost': 1 },
+                            'swap-api/v1/swap_hisorders': { 'cost': 1 },
+                            'swap-api/v1/swap_hisorders_exact': { 'cost': 1 },
+                            'swap-api/v1/swap_matchresults': { 'cost': 1 },
+                            'swap-api/v1/swap_matchresults_exact': { 'cost': 1 },
+                            'swap-api/v3/swap_matchresults': { 'cost': 1 },
+                            'swap-api/v3/swap_matchresults_exact': { 'cost': 1 },
+                            'swap-api/v3/swap_hisorders': { 'cost': 1 },
+                            'swap-api/v3/swap_hisorders_exact': { 'cost': 1 },
                             // Swap Strategy Order Interface
-                            'swap-api/v1/swap_trigger_order': 1,
-                            'swap-api/v1/swap_trigger_cancel': 1,
-                            'swap-api/v1/swap_trigger_cancelall': 1,
-                            'swap-api/v1/swap_trigger_openorders': 1,
-                            'swap-api/v1/swap_trigger_hisorders': 1,
-                            'swap-api/v1/swap_tpsl_order': 1,
-                            'swap-api/v1/swap_tpsl_cancel': 1,
-                            'swap-api/v1/swap_tpsl_cancelall': 1,
-                            'swap-api/v1/swap_tpsl_openorders': 1,
-                            'swap-api/v1/swap_tpsl_hisorders': 1,
-                            'swap-api/v1/swap_relation_tpsl_order': 1,
-                            'swap-api/v1/swap_track_order': 1,
-                            'swap-api/v1/swap_track_cancel': 1,
-                            'swap-api/v1/swap_track_cancelall': 1,
-                            'swap-api/v1/swap_track_openorders': 1,
-                            'swap-api/v1/swap_track_hisorders': 1,
-                            // Swap Account Interface
-                            'linear-swap-api/v1/swap_lever_position_limit': 1,
-                            'linear-swap-api/v1/swap_cross_lever_position_limit': 1,
-                            'linear-swap-api/v1/swap_balance_valuation': 1,
-                            'linear-swap-api/v1/swap_account_info': 1,
-                            'linear-swap-api/v1/swap_cross_account_info': 1,
-                            'linear-swap-api/v1/swap_position_info': 1,
-                            'linear-swap-api/v1/swap_cross_position_info': 1,
-                            'linear-swap-api/v1/swap_account_position_info': 1,
-                            'linear-swap-api/v1/swap_cross_account_position_info': 1,
-                            'linear-swap-api/v1/swap_sub_auth': 1,
-                            'linear-swap-api/v1/swap_sub_account_list': 1,
-                            'linear-swap-api/v1/swap_cross_sub_account_list': 1,
-                            'linear-swap-api/v1/swap_sub_account_info_list': 1,
-                            'linear-swap-api/v1/swap_cross_sub_account_info_list': 1,
-                            'linear-swap-api/v1/swap_sub_account_info': 1,
-                            'linear-swap-api/v1/swap_cross_sub_account_info': 1,
-                            'linear-swap-api/v1/swap_sub_position_info': 1,
-                            'linear-swap-api/v1/swap_cross_sub_position_info': 1,
-                            'linear-swap-api/v1/swap_financial_record': 1,
-                            'linear-swap-api/v1/swap_financial_record_exact': 1,
-                            'linear-swap-api/v1/swap_user_settlement_records': 1,
-                            'linear-swap-api/v1/swap_cross_user_settlement_records': 1,
-                            'linear-swap-api/v1/swap_available_level_rate': 1,
-                            'linear-swap-api/v1/swap_cross_available_level_rate': 1,
-                            'linear-swap-api/v1/swap_order_limit': 1,
-                            'linear-swap-api/v1/swap_fee': 1,
-                            'linear-swap-api/v1/swap_transfer_limit': 1,
-                            'linear-swap-api/v1/swap_cross_transfer_limit': 1,
-                            'linear-swap-api/v1/swap_position_limit': 1,
-                            'linear-swap-api/v1/swap_cross_position_limit': 1,
-                            'linear-swap-api/v1/swap_master_sub_transfer': 1,
-                            'linear-swap-api/v1/swap_master_sub_transfer_record': 1,
-                            'linear-swap-api/v1/swap_transfer_inner': 1,
-                            'linear-swap-api/v3/swap_financial_record': 1,
-                            'linear-swap-api/v3/swap_financial_record_exact': 1,
-                            // Swap Trade Interface
-                            'linear-swap-api/v1/swap_order': 1,
-                            'linear-swap-api/v1/swap_cross_order': 1,
-                            'linear-swap-api/v1/swap_batchorder': 1,
-                            'linear-swap-api/v1/swap_cross_batchorder': 1,
-                            'linear-swap-api/v1/swap_cancel': 1,
-                            'linear-swap-api/v1/swap_cross_cancel': 1,
-                            'linear-swap-api/v1/swap_cancelall': 1,
-                            'linear-swap-api/v1/swap_cross_cancelall': 1,
-                            'linear-swap-api/v1/swap_switch_lever_rate': 1,
-                            'linear-swap-api/v1/swap_cross_switch_lever_rate': 1,
-                            'linear-swap-api/v1/swap_lightning_close_position': 1,
-                            'linear-swap-api/v1/swap_cross_lightning_close_position': 1,
-                            'linear-swap-api/v1/swap_order_info': 1,
-                            'linear-swap-api/v1/swap_cross_order_info': 1,
-                            'linear-swap-api/v1/swap_order_detail': 1,
-                            'linear-swap-api/v1/swap_cross_order_detail': 1,
-                            'linear-swap-api/v1/swap_openorders': 1,
-                            'linear-swap-api/v1/swap_cross_openorders': 1,
-                            'linear-swap-api/v1/swap_hisorders': 1,
-                            'linear-swap-api/v1/swap_cross_hisorders': 1,
-                            'linear-swap-api/v1/swap_hisorders_exact': 1,
-                            'linear-swap-api/v1/swap_cross_hisorders_exact': 1,
-                            'linear-swap-api/v1/swap_matchresults': 1,
-                            'linear-swap-api/v1/swap_cross_matchresults': 1,
-                            'linear-swap-api/v1/swap_matchresults_exact': 1,
-                            'linear-swap-api/v1/swap_cross_matchresults_exact': 1,
-                            'linear-swap-api/v1/linear-cancel-after': 1,
-                            'linear-swap-api/v1/swap_switch_position_mode': 1,
-                            'linear-swap-api/v1/swap_cross_switch_position_mode': 1,
-                            'linear-swap-api/v3/swap_matchresults': 1,
-                            'linear-swap-api/v3/swap_cross_matchresults': 1,
-                            'linear-swap-api/v3/swap_matchresults_exact': 1,
-                            'linear-swap-api/v3/swap_cross_matchresults_exact': 1,
-                            'linear-swap-api/v3/swap_hisorders': 1,
-                            'linear-swap-api/v3/swap_cross_hisorders': 1,
-                            'linear-swap-api/v3/swap_hisorders_exact': 1,
-                            'linear-swap-api/v3/swap_cross_hisorders_exact': 1,
-                            'linear-swap-api/v3/fix_position_margin_change': 1,
-                            'linear-swap-api/v3/swap_switch_account_type': 1,
-                            'linear-swap-api/v3/linear_swap_fee_switch': 1,
-                            // Swap Strategy Order Interface
-                            'linear-swap-api/v1/swap_trigger_order': 1,
-                            'linear-swap-api/v1/swap_cross_trigger_order': 1,
-                            'linear-swap-api/v1/swap_trigger_cancel': 1,
-                            'linear-swap-api/v1/swap_cross_trigger_cancel': 1,
-                            'linear-swap-api/v1/swap_trigger_cancelall': 1,
-                            'linear-swap-api/v1/swap_cross_trigger_cancelall': 1,
-                            'linear-swap-api/v1/swap_trigger_openorders': 1,
-                            'linear-swap-api/v1/swap_cross_trigger_openorders': 1,
-                            'linear-swap-api/v1/swap_trigger_hisorders': 1,
-                            'linear-swap-api/v1/swap_cross_trigger_hisorders': 1,
-                            'linear-swap-api/v1/swap_tpsl_order': 1,
-                            'linear-swap-api/v1/swap_cross_tpsl_order': 1,
-                            'linear-swap-api/v1/swap_tpsl_cancel': 1,
-                            'linear-swap-api/v1/swap_cross_tpsl_cancel': 1,
-                            'linear-swap-api/v1/swap_tpsl_cancelall': 1,
-                            'linear-swap-api/v1/swap_cross_tpsl_cancelall': 1,
-                            'linear-swap-api/v1/swap_tpsl_openorders': 1,
-                            'linear-swap-api/v1/swap_cross_tpsl_openorders': 1,
-                            'linear-swap-api/v1/swap_tpsl_hisorders': 1,
-                            'linear-swap-api/v1/swap_cross_tpsl_hisorders': 1,
-                            'linear-swap-api/v1/swap_relation_tpsl_order': 1,
-                            'linear-swap-api/v1/swap_cross_relation_tpsl_order': 1,
-                            'linear-swap-api/v1/swap_track_order': 1,
-                            'linear-swap-api/v1/swap_cross_track_order': 1,
-                            'linear-swap-api/v1/swap_track_cancel': 1,
-                            'linear-swap-api/v1/swap_cross_track_cancel': 1,
-                            'linear-swap-api/v1/swap_track_cancelall': 1,
-                            'linear-swap-api/v1/swap_cross_track_cancelall': 1,
-                            'linear-swap-api/v1/swap_track_openorders': 1,
-                            'linear-swap-api/v1/swap_cross_track_openorders': 1,
-                            'linear-swap-api/v1/swap_track_hisorders': 1,
-                            'linear-swap-api/v1/swap_cross_track_hisorders': 1,
+                            'swap-api/v1/swap_trigger_order': { 'cost': 1 },
+                            'swap-api/v1/swap_trigger_cancel': { 'cost': 1 },
+                            'swap-api/v1/swap_trigger_cancelall': { 'cost': 1 },
+                            'swap-api/v1/swap_trigger_openorders': { 'cost': 1 },
+                            'swap-api/v1/swap_trigger_hisorders': { 'cost': 1 },
+                            'swap-api/v1/swap_tpsl_order': { 'cost': 1 },
+                            'swap-api/v1/swap_tpsl_cancel': { 'cost': 1 },
+                            'swap-api/v1/swap_tpsl_cancelall': { 'cost': 1 },
+                            'swap-api/v1/swap_tpsl_openorders': { 'cost': 1 },
+                            'swap-api/v1/swap_tpsl_hisorders': { 'cost': 1 },
+                            'swap-api/v1/swap_relation_tpsl_order': { 'cost': 1 },
+                            'swap-api/v1/swap_track_order': { 'cost': 1 },
+                            'swap-api/v1/swap_track_cancel': { 'cost': 1 },
+                            'swap-api/v1/swap_track_cancelall': { 'cost': 1 },
+                            'swap-api/v1/swap_track_openorders': { 'cost': 1 },
+                            'swap-api/v1/swap_track_hisorders': { 'cost': 1 },
+                            // Linear Swap Interface
+                            'v5/account/asset_mode': { 'cost': 100 }, // 0.1 requests per second = 1000ms / (100 * 100)
+                            'v5/trade/order': { 'cost': 0.41679 },
+                            'v5/trade/batch_orders': { 'cost': 0.41679 },
+                            'v5/trade/cancel_order': { 'cost': 0.41679 },
+                            'v5/trade/cancel_batch_orders': { 'cost': 0.41679 },
+                            'v5/trade/cancel_all_orders': { 'cost': 0.41679 },
+                            'v5/trade/cancel-after': { 'cost': 0.41679 },
+                            'v5/trade/position': { 'cost': 0.41679 },
+                            'v5/trade/position_all': { 'cost': 0.41679 },
+                            'v5/position/lever': { 'cost': 0.20834 },
+                            'v5/position/mode': { 'cost': 0.20834 },
+                            'v5/position/margin': { 'cost': 0.20834 },
+                            'v5/account/fee_deduction_currency': { 'cost': 0.20834 },
+                            'v5/algo/order': { 'cost': 0.41679 },
+                            'v5/algo/cancel_orders': { 'cost': 0.41679 },
+                            // Copy Trading
+                            'api/v6/copyTrading/trader/follower': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/transfer': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/follower-settings': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/config': { 'cost': 2 },
+                            'api/v6/copyTrading/trader/apikey': { 'cost': 2 },
                         },
                     },
                 },
@@ -875,87 +778,93 @@ export default class htx extends Exchange {
                 },
                 'exact': {
                     // err-code
-                    '403': AuthenticationError,
-                    '1010': AccountNotEnabled,
-                    '1003': AuthenticationError,
-                    '1013': BadSymbol,
-                    '1017': OrderNotFound,
-                    '1034': InvalidOrder,
-                    '1036': InvalidOrder,
-                    '1039': InvalidOrder,
-                    '1041': InvalidOrder,
-                    '1047': InsufficientFunds,
-                    '1048': InsufficientFunds,
-                    '1051': InvalidOrder,
-                    '1066': BadSymbol,
-                    '1067': InvalidOrder,
-                    '1094': InvalidOrder,
-                    '1220': AccountNotEnabled,
-                    '1303': BadRequest,
-                    '1461': InvalidOrder,
-                    '4007': BadRequest,
+                    '403': AuthenticationError, // {"status":"error","err_code":403,"err_msg":"Incorrect Access key [Access key错误]","ts":1652774224344}
+                    '1010': AccountNotEnabled, // {"status":"error","err_code":1010,"err_msg":"Account doesnt exist.","ts":1648137970490}
+                    '1003': AuthenticationError, // {code: '1003', message: 'invalid signature'}
+                    '1013': BadSymbol, // {"status":"error","err_code":1013,"err_msg":"This contract symbol doesnt exist.","ts":1640550459583}
+                    '1017': OrderNotFound, // {"status":"error","err_code":1017,"err_msg":"Order doesnt exist.","ts":1640550859242}
+                    '1034': InvalidOrder, // {"status":"error","err_code":1034,"err_msg":"Incorrect field of order price type.","ts":1643802870182}
+                    '1036': InvalidOrder, // {"status":"error","err_code":1036,"err_msg":"Incorrect field of open long form.","ts":1643802518986}
+                    '1039': InvalidOrder, // {"status":"error","err_code":1039,"err_msg":"Buy price must be lower than 39270.9USDT. Sell price must exceed 37731USDT.","ts":1643802374403}
+                    '1041': InvalidOrder, // {"status":"error","err_code":1041,"err_msg":"The order amount exceeds the limit (170000Cont), please modify and order again.","ts":1643802784940}
+                    '1047': InsufficientFunds, // {"status":"error","err_code":1047,"err_msg":"Insufficient margin available.","ts":1643802672652}
+                    '1048': InsufficientFunds, // {"status":"error","err_code":1048,"err_msg":"Insufficient close amount available.","ts":1652772408864}
+                    '1061': OrderNotFound, // {"status":"ok","data":{"errors":[{"order_id":"1349442392365359104","err_code":1061,"err_msg":"The order does not exist."}],"successes":""},"ts":1741773744526}
+                    '1051': InvalidOrder, // {"status":"error","err_code":1051,"err_msg":"No orders to cancel.","ts":1652552125876}
+                    '1066': BadSymbol, // {"status":"error","err_code":1066,"err_msg":"The symbol field cannot be empty. Please re-enter.","ts":1640550819147}
+                    '1067': InvalidOrder, // {"status":"error","err_code":1067,"err_msg":"The client_order_id field is invalid. Please re-enter.","ts":1643802119413}
+                    '1094': InvalidOrder, // {"status":"error","err_code":1094,"err_msg":"The leverage cannot be empty, please switch the leverage or contact customer service","ts":1640496946243}
+                    '1220': AccountNotEnabled, // {"status":"error","err_code":1220,"err_msg":"You don’t have access permission as you have not opened contracts trading.","ts":1645096660718}
+                    '1303': BadRequest, // {"code":1303,"data":null,"message":"Each transfer-out cannot be less than 5USDT.","success":false,"print-log":true}
+                    '1461': InvalidOrder, // {"status":"error","err_code":1461,"err_msg":"Current positions have triggered position limits (5000USDT). Please modify.","ts":1652554651234}
+                    '4007': BadRequest, // {"code":"4007","msg":"Unified account special interface, non - one account is not available","data":null,"ts":"1698413427651"}'
                     'bad-request': BadRequest,
-                    'validation-format-error': BadRequest,
-                    'validation-constraints-required': BadRequest,
-                    'base-date-limit-error': BadRequest,
-                    'api-not-support-temp-addr': PermissionDenied,
-                    'timeout': RequestTimeout,
-                    'gateway-internal-error': ExchangeNotAvailable,
-                    'account-frozen-balance-insufficient-error': InsufficientFunds,
-                    'invalid-amount': InvalidOrder,
-                    'order-limitorder-amount-min-error': InvalidOrder,
-                    'order-limitorder-amount-max-error': InvalidOrder,
-                    'order-marketorder-amount-min-error': InvalidOrder,
-                    'order-limitorder-price-min-error': InvalidOrder,
-                    'order-limitorder-price-max-error': InvalidOrder,
-                    'order-stop-order-hit-trigger': InvalidOrder,
-                    'order-value-min-error': InvalidOrder,
-                    'order-invalid-price': InvalidOrder,
-                    'order-holding-limit-failed': InvalidOrder,
-                    'order-orderprice-precision-error': InvalidOrder,
-                    'order-etp-nav-price-max-error': InvalidOrder,
-                    'order-orderstate-error': OrderNotFound,
-                    'order-queryorder-invalid': OrderNotFound,
-                    'order-update-error': ExchangeNotAvailable,
+                    'validation-format-error': BadRequest, // {"status":"error","err-code":"validation-format-error","err-msg":"Format Error: order-id.","data":null}
+                    'validation-constraints-required': BadRequest, // {"status":"error","err-code":"validation-constraints-required","err-msg":"Field is missing: client-order-id.","data":null}
+                    'base-date-limit-error': BadRequest, // {"status":"error","err-code":"base-date-limit-error","err-msg":"date less than system limit","data":null}
+                    'api-not-support-temp-addr': PermissionDenied, // {"status":"error","err-code":"api-not-support-temp-addr","err-msg":"API withdrawal does not support temporary addresses","data":null}
+                    'timeout': RequestTimeout, // {"ts":1571653730865,"status":"error","err-code":"timeout","err-msg":"Request Timeout"}
+                    'gateway-internal-error': ExchangeNotAvailable, // {"status":"error","err-code":"gateway-internal-error","err-msg":"Failed to load data. Try again later.","data":null}
+                    'account-frozen-balance-insufficient-error': InsufficientFunds, // {"status":"error","err-code":"account-frozen-balance-insufficient-error","err-msg":"trade account balance is not enough, left: `0.0027`","data":null}
+                    'invalid-amount': InvalidOrder, // eg "Paramemter `amount` is invalid."
+                    'order-limitorder-amount-min-error': InvalidOrder, // limit order amount error, min: `0.001`
+                    'order-limitorder-amount-max-error': InvalidOrder, // market order amount error, max: `1000000`
+                    'order-marketorder-amount-min-error': InvalidOrder, // market order amount error, min: `0.01`
+                    'order-limitorder-price-min-error': InvalidOrder, // limit order price error
+                    'order-limitorder-price-max-error': InvalidOrder, // limit order price error
+                    'order-limitorder-price-buy-min-error': InvalidOrder, // {"status":"error","err-code":"order-limitorder-price-buy-min-error","err-msg":"The price cannot be lower than 0.0006 USDT","data":null}
+                    'order-limitorder-price-buy-max-error': InvalidOrder, // limit order price error
+                    'order-limitorder-price-sell-min-error': InvalidOrder, // limit order price error
+                    'order-limitorder-price-sell-max-error': InvalidOrder, // limit order price error
+                    'order-stop-order-hit-trigger': InvalidOrder, // {"status":"error","err-code":"order-stop-order-hit-trigger","err-msg":"Orders that are triggered immediately are not supported.","data":null}
+                    'order-value-min-error': InvalidOrder, // {"status":"error","err-code":"order-value-min-error","err-msg":"Order total cannot be lower than: 1 USDT","data":null}
+                    'order-invalid-price': InvalidOrder, // {"status":"error","err-code":"order-invalid-price","err-msg":"invalid price","data":null}
+                    'order-holding-limit-failed': InvalidOrder, // {"status":"error","err-code":"order-holding-limit-failed","err-msg":"Order failed, exceeded the holding limit of this currency","data":null}
+                    'order-orderprice-precision-error': InvalidOrder, // {"status":"error","err-code":"order-orderprice-precision-error","err-msg":"order price precision error, scale: `4`","data":null}
+                    'order-etp-nav-price-max-error': InvalidOrder, // {"status":"error","err-code":"order-etp-nav-price-max-error","err-msg":"Order price cannot be higher than 5% of NAV","data":null}
+                    'order-orderstate-error': OrderNotFound, // canceling an already canceled order
+                    'order-queryorder-invalid': OrderNotFound, // querying a non-existent order
+                    'order-update-error': ExchangeNotAvailable, // undocumented error
                     'api-signature-check-failed': AuthenticationError,
-                    'api-signature-not-valid': AuthenticationError,
-                    'base-record-invalid': OrderNotFound,
-                    'base-symbol-trade-disabled': BadSymbol,
-                    'base-symbol-error': BadSymbol,
-                    'system-maintenance': OnMaintenance,
-                    'base-request-exceed-frequency-limit': RateLimitExceeded,
+                    'api-signature-not-valid': AuthenticationError, // {"status":"error","err-code":"api-signature-not-valid","err-msg":"Signature not valid: Incorrect Access key [Access key错误]","data":null}
+                    'base-record-invalid': OrderNotFound, // https://github.com/ccxt/ccxt/issues/5750
+                    'base-symbol-trade-disabled': BadSymbol, // {"status":"error","err-code":"base-symbol-trade-disabled","err-msg":"Trading is disabled for this symbol","data":null}
+                    'base-symbol-error': BadSymbol, // {"status":"error","err-code":"base-symbol-error","err-msg":"The symbol is invalid","data":null}
+                    'system-maintenance': OnMaintenance, // {"status": "error", "err-code": "system-maintenance", "err-msg": "System is in maintenance!", "data": null}
+                    'base-request-exceed-frequency-limit': RateLimitExceeded, // {"status":"error","err-code":"base-request-exceed-frequency-limit","err-msg":"Frequency of requests has exceeded the limit, please try again later","data":null}
+                    'rate-too-many-requests': RateLimitExceeded, // {"status":"error","err-code":"rate-too-many-requests","err-msg":"exceeded rate limit","data":null}
                     // err-msg
-                    'invalid symbol': BadSymbol,
-                    'symbol trade not open now': BadSymbol,
-                    'require-symbol': BadSymbol,
-                    'invalid-address': BadRequest,
-                    'base-currency-chain-error': BadRequest,
-                    'dw-insufficient-balance': InsufficientFunds,
-                    'base-withdraw-fee-error': BadRequest,
-                    'dw-withdraw-min-limit': BadRequest,
+                    'invalid symbol': BadSymbol, // {"ts":1568813334794,"status":"error","err-code":"invalid-parameter","err-msg":"invalid symbol"}
+                    'symbol trade not open now': BadSymbol, // {"ts":1576210479343,"status":"error","err-code":"invalid-parameter","err-msg":"symbol trade not open now"}
+                    'require-symbol': BadSymbol, // {"status":"error","err-code":"require-symbol","err-msg":"Parameter `symbol` is required.","data":null},
+                    'invalid-address': BadRequest, // {"status":"error","err-code":"invalid-address","err-msg":"Invalid address.","data":null},
+                    'base-currency-chain-error': BadRequest, // {"status":"error","err-code":"base-currency-chain-error","err-msg":"The current currency chain does not exist","data":null},
+                    'dw-insufficient-balance': InsufficientFunds, // {"status":"error","err-code":"dw-insufficient-balance","err-msg":"Insufficient balance. You can only transfer `12.3456` at most.","data":null}
+                    'base-withdraw-fee-error': BadRequest, // {"status":"error","err-code":"base-withdraw-fee-error","err-msg":"withdrawal fee is not within limits","data":null}
+                    'dw-withdraw-min-limit': BadRequest, // {"status":"error","err-code":"dw-withdraw-min-limit","err-msg":"The withdrawal amount is less than the minimum limit.","data":null}
                     'request limit': RateLimitExceeded, // {"ts":1687004814731,"status":"error","err-code":"invalid-parameter","err-msg":"request limit"}
                 },
             },
             'precisionMode': TICK_SIZE,
             'options': {
+                'include_OS_certificates': false, // temporarily leave this, remove in future
                 'fetchMarkets': {
                     'types': {
                         'spot': true,
-                        'future': {
-                            'linear': true,
-                            'inverse': true,
-                        },
-                        'swap': {
-                            'linear': true,
-                            'inverse': true,
-                        },
+                        'linear': true,
+                        'inverse': true,
                     },
+                },
+                'timeDifference': 0, // the difference between system clock and exchange clock
+                'adjustForTimeDifference': false, // controls the adjustment logic upon instantiation
+                'fetchOHLCV': {
+                    'useHistoricalEndpointForSpot': true,
                 },
                 'withdraw': {
                     'includeFee': false,
                 },
-                'defaultType': 'spot',
-                'defaultSubType': 'linear',
+                'defaultType': 'spot', // spot, future, swap
+                'defaultSubType': 'linear', // inverse, linear
                 'defaultNetwork': 'ERC20',
                 'defaultNetworks': {
                     'ETH': 'ERC20',
@@ -964,9 +873,9 @@ export default class htx extends Exchange {
                 },
                 'networks': {
                     // by displaynames
-                    'TRC20': 'TRX',
+                    'TRC20': 'TRX', // TRON for mainnet
                     'BTC': 'BTC',
-                    'ERC20': 'ETH',
+                    'ERC20': 'ETH', // ETH for mainnet
                     'SOL': 'SOLANA',
                     'HRC20': 'HECO',
                     'BEP20': 'BSC',
@@ -974,7 +883,7 @@ export default class htx extends Exchange {
                     'LTC': 'LTC',
                     'XRP': 'XRP',
                     'XLM': 'XLM',
-                    'CRONOS': 'CRO',
+                    'CRC20': 'CRO',
                     'CRO': 'CRO',
                     'GLMR': 'GLMR',
                     'POLYGON': 'MATIC',
@@ -1154,8 +1063,11 @@ export default class htx extends Exchange {
                     // 'BCC': 'BCC', BCH's somewhat chain
                     // 'DBC1': 'DBC1',
                 },
+                'networksById': {
+                    'MATIC': 'MATIC',
+                },
                 // https://github.com/ccxt/ccxt/issues/5376
-                'fetchOrdersByStatesMethod': 'spot_private_get_v1_order_orders',
+                'fetchOrdersByStatesMethod': 'spot_private_get_v1_order_orders', // 'spot_private_get_v1_order_history' // https://github.com/ccxt/ccxt/pull/5392
                 'createMarketBuyOrderRequiresPrice': true,
                 'language': 'en-US',
                 'broker': {
@@ -1177,6 +1089,9 @@ export default class htx extends Exchange {
                     'grid-trading': 'grid-trading',
                     'deposit-earning': 'deposit-earning',
                     'otc-options': 'otc-options',
+                    'linear-swap': 'swap',
+                    'swap': 'swap',
+                    'futures': 'future',
                 },
                 'typesByAccount': {
                     'pro': 'spot',
@@ -1217,251 +1132,250 @@ export default class htx extends Exchange {
                 // https://github.com/ccxt/ccxt/issues/6081
                 // https://github.com/ccxt/ccxt/issues/3365
                 // https://github.com/ccxt/ccxt/issues/2873
-                'GET': 'Themis',
-                'GTC': 'Game.com',
-                'HIT': 'HitChain',
+                'NGL': 'GFNGL',
+                'GET': 'THEMIS', // conflict with GET (Guaranteed Entrance Token, GET Protocol)
+                'GTC': 'GAMECOM', // conflict with Gitcoin and Gastrocoin
+                'HIT': 'HITCHAIN',
                 // https://github.com/ccxt/ccxt/issues/7399
                 // https://coinmarketcap.com/currencies/pnetwork/
                 // https://coinmarketcap.com/currencies/penta/markets/
                 // https://en.cryptonomist.ch/blog/eidoo/the-edo-to-pnt-upgrade-what-you-need-to-know-updated/
-                'PNT': 'Penta',
-                'SBTC': 'Super Bitcoin',
-                'SOUL': 'Soulsaver',
-                'BIFI': 'Bitcoin File', // conflict with Beefy.Finance https://github.com/ccxt/ccxt/issues/8706
+                'PNT': 'PENTA',
+                'SBTC': 'SUPERBITCOIN',
+                'SOUL': 'SOULSAVER',
+                'BIFI': 'BITCOINFILE', // conflict with Beefy.Finance https://github.com/ccxt/ccxt/issues/8706
+                'FUD': 'FTX Users Debt',
             },
+            'features': {
+                'spot': {
+                    'sandbox': true,
+                    'createOrder': {
+                        'marginMode': true,
+                        'triggerPrice': true,
+                        'triggerDirection': true,
+                        'triggerPriceType': undefined,
+                        'stopLossPrice': false, // todo: add support by triggerprice
+                        'takeProfitPrice': false,
+                        'attachedStopLossTakeProfit': undefined,
+                        'timeInForce': {
+                            'IOC': true,
+                            'FOK': true,
+                            'PO': true,
+                            'GTD': false,
+                        },
+                        'hedged': false,
+                        'trailing': false,
+                        'iceberg': false,
+                        'selfTradePrevention': true, // todo implement
+                        'leverage': true, // todo implement
+                        'marketBuyByCost': true,
+                        'marketBuyRequiresPrice': true,
+                    },
+                    'createOrders': {
+                        'max': 10,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': false,
+                        'limit': 500,
+                        'daysBack': 120,
+                        'untilDays': 2,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrder': {
+                        'marginMode': false,
+                        'trigger': false,
+                        'trailing': false,
+                        'symbolRequired': false,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': false,
+                        'trigger': true,
+                        'trailing': false,
+                        'limit': 500,
+                        'symbolRequired': false,
+                    },
+                    'fetchOrders': {
+                        'marginMode': false,
+                        'trigger': true,
+                        'trailing': false,
+                        'limit': 500,
+                        'untilDays': 2,
+                        'daysBack': 180,
+                        'symbolRequired': false,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': false,
+                        'trigger': true,
+                        'trailing': false,
+                        'untilDays': 2,
+                        'limit': 500,
+                        'daysBack': 180,
+                        'daysBackCanceled': 1 / 12,
+                        'symbolRequired': false,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1000, // 2000 for non-historical
+                    },
+                },
+                'forDerivatives': {
+                    'extends': 'spot',
+                    'createOrder': {
+                        'stopLossPrice': true,
+                        'takeProfitPrice': true,
+                        'trailing': true,
+                        'hedged': true,
+                        // 'leverage': true, // todo
+                    },
+                    'createOrders': {
+                        'max': 25,
+                    },
+                    'fetchOrder': {
+                        'marginMode': true,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': true,
+                        'trigger': true,
+                        'trailing': true,
+                        'limit': 50,
+                    },
+                    'fetchOrders': {
+                        'marginMode': true,
+                        'trigger': true,
+                        'trailing': true,
+                        'limit': 50,
+                        'daysBack': 90,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': true,
+                        'trigger': true,
+                        'trailing': true,
+                        'untilDays': 2,
+                        'limit': 50,
+                        'daysBack': 90,
+                        'daysBackCanceled': 1 / 12,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 2000,
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
+                    },
+                },
+                'future': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
+                    },
+                },
+            },
+            'rollingWindowSize': 2000.0,
         });
     }
+    /**
+     * @method
+     * @name htx#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-market-status
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#query-whether-the-system-is-available  // contractPublicGetHeartbeat
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */
     async fetchStatus(params = {}) {
-        await this.loadMarkets();
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchStatus', undefined, params);
-        const enabledForContracts = this.handleOption('fetchStatus', 'enableForContracts', false); // temp fix for: https://status-linear-swap.huobigroup.com/api/v2/summary.json
-        let response = undefined;
-        if (marketType !== 'spot' && enabledForContracts) {
-            const subType = this.safeString(params, 'subType', this.options['defaultSubType']);
-            if (marketType === 'swap') {
-                if (subType === 'linear') {
-                    response = await this.statusPublicSwapLinearGetApiV2SummaryJson();
-                }
-                else if (subType === 'inverse') {
-                    response = await this.statusPublicSwapInverseGetApiV2SummaryJson();
-                }
-            }
-            else if (marketType === 'future') {
-                if (subType === 'linear') {
-                    response = await this.statusPublicFutureLinearGetApiV2SummaryJson();
-                }
-                else if (subType === 'inverse') {
-                    response = await this.statusPublicFutureInverseGetApiV2SummaryJson();
-                }
-            }
-            else if (marketType === 'contract') {
-                response = await this.contractPublicGetHeartbeat();
-            }
-        }
-        else if (marketType === 'spot') {
-            response = await this.statusPublicSpotGetApiV2SummaryJson();
-        }
-        //
-        // statusPublicSpotGetApiV2SummaryJson, statusPublicSwapInverseGetApiV2SummaryJson, statusPublicFutureLinearGetApiV2SummaryJson, statusPublicFutureInverseGetApiV2SummaryJson
-        //
-        //      {
-        //          "page": {
-        //              "id":"mn7l2lw8pz4p",
-        //              "name":"Huobi Futures-USDT-margined Swaps",
-        //              "url":"https://status-linear-swap.huobigroup.com",
-        //              "time_zone":"Asia/Singapore",
-        //              "updated_at":"2022-04-29T12:47:21.319+08:00"},
-        //              "components": [
-        //                  {
-        //                      "id":"lrv093qk3yp5",
-        //                      "name":"market data",
-        //                      "status":"operational",
-        //                      "created_at":"2020-10-29T14:08:59.427+08:00",
-        //                      "updated_at":"2020-10-29T14:08:59.427+08:00",
-        //                      "position":1,"description":null,
-        //                      "showcase":false,
-        //                      "start_date":null,
-        //                      "group_id":null,
-        //                      "page_id":"mn7l2lw8pz4p",
-        //                      "group":true,
-        //                      "only_show_if_degraded":false,
-        //                      "components": [
-        //                          "82k5jxg7ltxd" // list of related components
-        //                      ]
-        //                  },
-        //              ],
-        //              "incidents": [ // empty array if there are no issues
-        //                  {
-        //                      "id": "rclfxz2g21ly",  // incident id
-        //                      "name": "Market data is delayed",  // incident name
-        //                      "status": "investigating",  // incident status
-        //                      "created_at": "2020-02-11T03:15:01.913Z",  // incident create time
-        //                      "updated_at": "2020-02-11T03:15:02.003Z",   // incident update time
-        //                      "monitoring_at": null,
-        //                      "resolved_at": null,
-        //                      "impact": "minor",  // incident impact
-        //                      "shortlink": "http://stspg.io/pkvbwp8jppf9",
-        //                      "started_at": "2020-02-11T03:15:01.906Z",
-        //                      "page_id": "p0qjfl24znv5",
-        //                      "incident_updates": [
-        //                          {
-        //                              "id": "dwfsk5ttyvtb",
-        //                              "status": "investigating",
-        //                              "body": "Market data is delayed",
-        //                              "incident_id": "rclfxz2g21ly",
-        //                              "created_at": "2020-02-11T03:15:02.000Z",
-        //                              "updated_at": "2020-02-11T03:15:02.000Z",
-        //                              "display_at": "2020-02-11T03:15:02.000Z",
-        //                              "affected_components": [
-        //                                  {
-        //                                      "code": "nctwm9tghxh6",
-        //                                      "name": "Market data",
-        //                                      "old_status": "operational",
-        //                                      "new_status": "degraded_performance"
-        //                                  }
-        //                              ],
-        //                              "deliver_notifications": true,
-        //                              "custom_tweet": null,
-        //                              "tweet_id": null
-        //                          }
-        //                      ],
-        //                      "components": [
-        //                          {
-        //                              "id": "nctwm9tghxh6",
-        //                              "name": "Market data",
-        //                              "status": "degraded_performance",
-        //                              "created_at": "2020-01-13T09:34:48.284Z",
-        //                              "updated_at": "2020-02-11T03:15:01.951Z",
-        //                              "position": 8,
-        //                              "description": null,
-        //                              "showcase": false,
-        //                              "group_id": null,
-        //                              "page_id": "p0qjfl24znv5",
-        //                              "group": false,
-        //                              "only_show_if_degraded": false
-        //                          }
-        //                      ]
-        //                  }, ...
-        //              ],
-        //              "scheduled_maintenances":[ // empty array if there are no scheduled maintenances
-        //                  {
-        //                      "id": "k7g299zl765l", // incident id
-        //                      "name": "Schedule maintenance", // incident name
-        //                      "status": "scheduled", // incident status
-        //                      "created_at": "2020-02-11T03:16:31.481Z",  // incident create time
-        //                      "updated_at": "2020-02-11T03:16:31.530Z",  // incident update time
-        //                      "monitoring_at": null,
-        //                      "resolved_at": null,
-        //                      "impact": "maintenance",  // incident impact
-        //                      "shortlink": "http://stspg.io/md4t4ym7nytd",
-        //                      "started_at": "2020-02-11T03:16:31.474Z",
-        //                      "page_id": "p0qjfl24znv5",
-        //                      "incident_updates": [
-        //                          {
-        //                              "id": "8whgr3rlbld8",
-        //                              "status": "scheduled",
-        //                              "body": "We will be undergoing scheduled maintenance during this time.",
-        //                              "incident_id": "k7g299zl765l",
-        //                              "created_at": "2020-02-11T03:16:31.527Z",
-        //                              "updated_at": "2020-02-11T03:16:31.527Z",
-        //                              "display_at": "2020-02-11T03:16:31.527Z",
-        //                              "affected_components": [
-        //                                  {
-        //                                      "code": "h028tnzw1n5l",
-        //                                      "name": "Deposit And Withdraw - Deposit",
-        //                                      "old_status": "operational",
-        //                                      "new_status": "operational"
-        //                                  }
-        //                              ],
-        //                              "deliver_notifications": true,
-        //                              "custom_tweet": null,
-        //                              "tweet_id": null
-        //                          }
-        //                      ],
-        //                      "components": [
-        //                          {
-        //                              "id": "h028tnzw1n5l",
-        //                              "name": "Deposit",
-        //                              "status": "operational",
-        //                              "created_at": "2019-12-05T02:07:12.372Z",
-        //                              "updated_at": "2020-02-10T12:34:52.970Z",
-        //                              "position": 1,
-        //                              "description": null,
-        //                              "showcase": false,
-        //                              "group_id": "gtd0nyr3pf0k",
-        //                              "page_id": "p0qjfl24znv5",
-        //                              "group": false,
-        //                              "only_show_if_degraded": false
-        //                          }
-        //                      ],
-        //                      "scheduled_for": "2020-02-15T00:00:00.000Z",  // scheduled maintenance start time
-        //                      "scheduled_until": "2020-02-15T01:00:00.000Z"  // scheduled maintenance end time
-        //                  }
-        //              ],
-        //              "status": {
-        //                  "indicator":"none", // none, minor, major, critical, maintenance
-        //                  "description":"all systems operational" // All Systems Operational, Minor Service Outage, Partial System Outage, Partially Degraded Service, Service Under Maintenance
-        //              }
-        //          }
-        //
-        //
-        // contractPublicGetHeartbeat
-        //
-        //      {
-        //          "status": "ok", // 'ok', 'error'
-        //          "data": {
-        //              "heartbeat": 1, // future 1: available, 0: maintenance with service suspended
-        //              "estimated_recovery_time": null, // estimated recovery time in milliseconds
-        //              "swap_heartbeat": 1,
-        //              "swap_estimated_recovery_time": null,
-        //              "option_heartbeat": 1,
-        //              "option_estimated_recovery_time": null,
-        //              "linear_swap_heartbeat": 1,
-        //              "linear_swap_estimated_recovery_time": null
-        //          },
-        //          "ts": 1557714418033
-        //      }
-        //
+        // the former statuspage endpoints (status*.huobigroup.com) were
+        // decommissioned after the huobi -> htx rebrand and no longer resolve,
+        // so this method uses the live native endpoints instead
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchStatus', undefined, params);
         let status = undefined;
-        let updated = undefined;
-        let url = undefined;
-        if (marketType === 'contract') {
-            const statusRaw = this.safeString(response, 'status');
-            if (statusRaw === undefined) {
-                status = undefined;
+        let eta = undefined;
+        let response = undefined;
+        if (marketType === 'spot') {
+            response = await this.spotPublicGetV2MarketStatus(paramsMarketType);
+            //
+            //     {
+            //         "code": 200,
+            //         "message": "success",
+            //         "data": {
+            //             "marketStatus": 1, // 1 normal, 2 halted, 3 cancel-only
+            //             "haltStartTime": 1614852011000, // only when halted
+            //             "haltEndTime": 1614852400000 // only when the end time is estimable
+            //         }
+            //     }
+            //
+            const data = this.safeDict(response, 'data', {});
+            const marketStatus = this.safeInteger(data, 'marketStatus');
+            if (marketStatus === 1) {
+                status = 'ok';
             }
             else {
-                status = (statusRaw === 'ok') ? 'ok' : 'maintenance'; // 'ok', 'error'
+                status = 'maintenance';
             }
-            updated = this.safeString(response, 'ts');
+            eta = this.safeInteger(data, 'haltEndTime');
         }
         else {
-            const statusData = this.safeValue(response, 'status', {});
-            const statusRaw = this.safeString(statusData, 'indicator');
-            status = (statusRaw === 'none') ? 'ok' : 'maintenance'; // none, minor, major, critical, maintenance
-            const pageData = this.safeValue(response, 'page', {});
-            const datetime = this.safeString(pageData, 'updated_at');
-            updated = this.parse8601(datetime);
-            url = this.safeString(pageData, 'url');
+            const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchStatus', undefined, paramsMarketType);
+            response = await this.contractPublicGetHeartbeat(paramsSubType);
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": {
+            //             "heartbeat": 1, // 1 available, 0 unavailable
+            //             "estimated_recovery_time": null,
+            //             "swap_heartbeat": 1,
+            //             "swap_estimated_recovery_time": null,
+            //             "option_heartbeat": 1,
+            //             "option_estimated_recovery_time": null,
+            //             "linear_swap_heartbeat": 1,
+            //             "linear_swap_estimated_recovery_time": null
+            //         },
+            //         "ts": 1557714418033 // stale on the exchange side, do not trust as an update time
+            //     }
+            //
+            const data = this.safeDict(response, 'data', {});
+            let heartbeatKey = 'heartbeat';
+            let etaKey = 'estimated_recovery_time';
+            if (subType === 'linear') {
+                heartbeatKey = 'linear_swap_heartbeat';
+                etaKey = 'linear_swap_estimated_recovery_time';
+            }
+            else if (marketType === 'swap') {
+                heartbeatKey = 'swap_heartbeat';
+                etaKey = 'swap_estimated_recovery_time';
+            }
+            const heartbeat = this.safeInteger(data, heartbeatKey);
+            if (heartbeat === 1) {
+                status = 'ok';
+            }
+            else {
+                status = 'maintenance';
+            }
+            eta = this.safeInteger(data, etaKey);
         }
         return {
             'status': status,
-            'updated': updated,
-            'eta': undefined,
-            'url': url,
+            'updated': undefined,
+            'eta': eta,
+            'url': undefined,
             'info': response,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchTime
+     * @description fetches the current integer timestamp in milliseconds from the exchange server
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-current-timestamp
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-current-system-timestamp
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {int} the current integer timestamp in milliseconds from the exchange server
+     */
     async fetchTime(params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchTime
-         * @description fetches the current integer timestamp in milliseconds from the exchange server
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {int} the current integer timestamp in milliseconds from the exchange server
-         */
-        const options = this.safeValue(this.options, 'fetchTime', {});
+        const options = this.safeDict(this.options, 'fetchTime', {});
         const defaultType = this.safeString(this.options, 'defaultType', 'spot');
         let type = this.safeString(options, 'type', defaultType);
         type = this.safeString(params, 'type', type);
@@ -1493,24 +1407,28 @@ export default class htx extends Exchange {
         //         "makerFeeRate":"0.002"
         //     }
         //
-        const marketId = this.safeString(fee, 'symbol');
         return {
             'info': fee,
-            'symbol': this.safeSymbol(marketId, market),
+            'symbol': this.safeSymbol(this.safeString(fee, 'symbol'), market),
             'maker': this.safeNumber(fee, 'actualMakerRate'),
             'taker': this.safeNumber(fee, 'actualTakerRate'),
+            'percentage': undefined,
+            'tierBased': undefined,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchTradingFee
+     * @description fetch the trading fees for a market
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-current-fee-rate-applied-to-the-user
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
+     */
     async fetchTradingFee(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchTradingFee
-         * @description fetch the trading fees for a market
-         * @param {string} symbol unified market symbol
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [fee structure]{@link https://docs.ccxt.com/#/?id=fee-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'symbols': market['id'], // trading symbols comma-separated
@@ -1531,25 +1449,40 @@ export default class htx extends Exchange {
         //         "success":true
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
-        const first = this.safeValue(data, 0, {});
+        const data = this.safeList(response, 'data', []);
+        const first = this.safeDict(data, 0, {});
         return this.parseTradingFee(first, market);
     }
     async fetchTradingLimits(symbols = undefined, params = {}) {
         // this method should not be called directly, use loadTradingLimits () instead
         //  by default it will try load withdrawal fees of all currencies (with separate requests)
         //  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        let symbolsValue = symbols;
         if (symbols === undefined) {
-            symbols = this.symbols;
+            symbolsValue = this.symbols;
+        }
+        if (symbolsValue === undefined) {
+            throw new ExchangeError(this.id + ' markets not loaded');
         }
         const result = {};
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsValue.length; i++) {
+            const symbol = symbolsValue[i];
             result[symbol] = await this.fetchTradingLimitsById(this.marketId(symbol), params);
         }
         return result;
     }
+    /**
+     * @ignore
+     * @method
+     * @name htx#fetchTradingLimitsById
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-current-fee-rate-applied-to-the-user
+     * @param {string} id market id
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the limits object of a market structure
+     */
     async fetchTradingLimitsById(id, params = {}) {
         const request = {
             'symbol': id,
@@ -1571,7 +1504,7 @@ export default class htx extends Exchange {
         //                 "market-sell-order-rate-must-less-than":  0.1,
         //                  "market-buy-order-rate-must-less-than":  0.1        } }
         //
-        return this.parseTradingLimits(this.safeValue(response, 'data', {}));
+        return this.parseTradingLimits(this.safeDict(response, 'data', {}));
     }
     parseTradingLimits(limits, symbol = undefined, params = {}) {
         //
@@ -1600,74 +1533,86 @@ export default class htx extends Exchange {
         };
     }
     costToPrecision(symbol, cost) {
-        return this.decimalToPrecision(cost, TRUNCATE, this.markets[symbol]['precision']['cost'], this.precisionMode);
+        return this.decimalToPrecision(cost, TRUNCATE, this.market(symbol)['precision']['cost'], this.precisionMode);
     }
+    /**
+     * @method
+     * @name htx#fetchMarkets
+     * @description retrieves data on all markets for huobi
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-supported-trading-symbol-v1-deprecated
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-contract-info
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-swap-info
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-swap-info
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of objects representing market data
+     */
     async fetchMarkets(params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchMarkets
-         * @description retrieves data on all markets for huobi
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} an array of objects representing market data
-         */
-        const options = this.safeValue(this.options, 'fetchMarkets', {});
-        const types = this.safeValue(options, 'types', {});
+        if (this.safeBool(this.options, 'adjustForTimeDifference', false)) {
+            await this.loadTimeDifference();
+        }
+        let types = {};
+        let paramsTypes = {};
+        [types, paramsTypes] = this.handleOptionAndParams(params, 'fetchMarkets', 'types', {});
         let allMarkets = [];
-        let promises = [];
+        const promises = [];
         const keys = Object.keys(types);
         for (let i = 0; i < keys.length; i++) {
-            const type = keys[i];
-            const value = this.safeValue(types, type);
-            if (value === true) {
-                promises.push(this.fetchMarketsByTypeAndSubType(type, undefined, params));
-            }
-            else if (value) {
-                const subKeys = Object.keys(value);
-                for (let j = 0; j < subKeys.length; j++) {
-                    const subType = subKeys[j];
-                    const subValue = this.safeValue(value, subType);
-                    if (subValue) {
-                        promises.push(this.fetchMarketsByTypeAndSubType(type, subType, params));
-                    }
+            const key = keys[i];
+            if (this.safeBool(types, key, false)) {
+                if (key === 'spot') {
+                    promises.push(this.fetchMarketsByTypeAndSubType('spot', undefined, paramsTypes));
+                }
+                else if (key === 'linear') {
+                    promises.push(this.fetchMarketsByTypeAndSubType(undefined, 'linear', paramsTypes));
+                }
+                else if (key === 'inverse') {
+                    promises.push(this.fetchMarketsByTypeAndSubType('swap', 'inverse', paramsTypes));
+                    promises.push(this.fetchMarketsByTypeAndSubType('future', 'inverse', paramsTypes));
                 }
             }
         }
-        promises = await Promise.all(promises);
-        for (let i = 0; i < promises.length; i++) {
-            allMarkets = this.arrayConcat(allMarkets, promises[i]);
+        const responses = await Promise.all(promises);
+        for (let i = 0; i < responses.length; i++) {
+            allMarkets = this.arrayConcat(allMarkets, responses[i]);
         }
         return allMarkets;
     }
+    /**
+     * @ignore
+     * @method
+     * @name htx#fetchMarketsByTypeAndSubType
+     * @description retrieves data on all markets of a certain type and/or subtype
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-supported-trading-symbol-v1-deprecated
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-contract-info
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-swap-info
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-swap-info
+     * @param {string} [type] 'spot', 'swap' or 'future'
+     * @param {string} [subType] 'linear' or 'inverse'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of objects representing market data
+     */
     async fetchMarketsByTypeAndSubType(type, subType, params = {}) {
-        const query = this.omit(params, ['type', 'subType']);
-        const spot = (type === 'spot');
-        const contract = (type !== 'spot');
-        const future = (type === 'future');
-        const swap = (type === 'swap');
-        let linear = undefined;
-        let inverse = undefined;
+        const typeStr = type;
+        const subTypeStr = subType;
+        const isSpot = (typeStr === 'spot');
         const request = {};
         let response = undefined;
-        if (contract) {
-            linear = (subType === 'linear');
-            inverse = (subType === 'inverse');
-            if (linear) {
-                if (future) {
-                    request['business_type'] = 'futures';
-                }
-                response = await this.contractPublicGetLinearSwapApiV1SwapContractInfo(this.extend(request, query));
+        if (!isSpot) {
+            if (subTypeStr === 'linear') {
+                request['business_type'] = 'all'; // override default to fetch all linear markets
+                response = await this.contractPublicGetLinearSwapApiV1SwapContractInfo(this.extend(request, params));
             }
-            else if (inverse) {
-                if (future) {
-                    response = await this.contractPublicGetApiV1ContractContractInfo(this.extend(request, query));
+            else if (subTypeStr === 'inverse') {
+                if (typeStr === 'future') {
+                    response = await this.contractPublicGetApiV1ContractContractInfo(this.extend(request, params));
                 }
-                else if (swap) {
-                    response = await this.contractPublicGetSwapApiV1SwapContractInfo(this.extend(request, query));
+                else if (typeStr === 'swap') {
+                    response = await this.contractPublicGetSwapApiV1SwapContractInfo(this.extend(request, params));
                 }
             }
         }
         else {
-            response = await this.spotPublicGetV1CommonSymbols(this.extend(request, query));
+            response = await this.spotPublicGetV1CommonSymbols(this.extend(request, params));
         }
         //
         // spot
@@ -1707,94 +1652,102 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        // inverse future
+        // inverse (swap & future)
         //
         //     {
         //         "status":"ok",
         //         "data":[
         //             {
         //                 "symbol":"BTC",
-        //                 "contract_code":"BTC211126",
-        //                 "contract_type":"this_week",
-        //                 "contract_size":100.000000000000000000,
-        //                 "price_tick":0.010000000000000000,
-        //                 "delivery_date":"20211126",
-        //                 "delivery_time":"1637913600000",
+        //                 "contract_code":"BTC211126", /// BTC-USD in swap
+        //                 "contract_type":"this_week", // only in future
+        //                 "contract_size":100,
+        //                 "price_tick":0.1,
+        //                 "delivery_date":"20211126", // only in future
+        //                 "delivery_time":"1637913600000", // empty in swap
         //                 "create_date":"20211112",
         //                 "contract_status":1,
-        //                 "settlement_time":"1637481600000"
+        //                 "settlement_time":"1637481600000" // only in future
+        //                 "settlement_date":"16xxxxxxxxxxx" // only in swap
         //             },
+        //           ...
         //         ],
         //         "ts":1637474595140
         //     }
         //
-        // linear futures
+        // linear (swap & future)
         //
         //     {
         //         "status":"ok",
         //         "data":[
         //             {
         //                 "symbol":"BTC",
-        //                 "contract_code":"BTC-USDT-211231",
-        //                 "contract_size":0.001000000000000000,
-        //                 "price_tick":0.100000000000000000,
-        //                 "delivery_date":"20211231",
-        //                 "delivery_time":"1640937600000",
+        //                 "contract_code":"BTC-USDT-211231", // or "BTC-USDT" in swap
+        //                 "contract_size":0.001,
+        //                 "price_tick":0.1,
+        //                 "delivery_date":"20211231", // empty in swap
+        //                 "delivery_time":"1640937600000", // empty in swap
         //                 "create_date":"20211228",
         //                 "contract_status":1,
         //                 "settlement_date":"1640764800000",
-        //                 "support_margin_mode":"cross",
-        //                 "business_type":"futures",
+        //                 "support_margin_mode":"cross", // "all" or "cross"
+        //                 "business_type":"futures", // "swap" or "futures"
         //                 "pair":"BTC-USDT",
-        //                 "contract_type":"this_week" // next_week, quarter
-        //             },
+        //                 "contract_type":"this_week", // "swap", "this_week", "next_week", "quarter"
+        //                 "trade_partition":"USDT",
+        //             }
         //         ],
         //         "ts":1640736207263
         //     }
         //
-        // swaps
-        //
-        //     {
-        //         "status":"ok",
-        //         "data":[
-        //             {
-        //                 "symbol":"BTC",
-        //                 "contract_code":"BTC-USDT",
-        //                 "contract_size":0.001000000000000000,
-        //                 "price_tick":0.100000000000000000,
-        //                 "delivery_time":"",
-        //                 "create_date":"20201021",
-        //                 "contract_status":1,
-        //                 "settlement_date":"1637481600000",
-        //                 "support_margin_mode":"all", // isolated
-        //             },
-        //         ],
-        //         "ts":1637474774467
-        //     }
-        //
-        const markets = this.safeValue(response, 'data', []);
+        const markets = this.safeList(response, 'data', []);
         const numMarkets = markets.length;
         if (numMarkets < 1) {
-            throw new NetworkError(this.id + ' fetchMarkets() returned an empty response: ' + this.json(markets));
+            throw new OperationFailed(this.id + ' fetchMarkets() returned an empty response: ' + this.json(response));
         }
         const result = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
+            let marketType = undefined;
             let baseId = undefined;
             let quoteId = undefined;
             let settleId = undefined;
             let id = undefined;
             let lowercaseId = undefined;
+            const contract = ('contract_code' in market);
+            const spot = !contract;
+            let swap = false;
+            let future = false;
+            let linear = undefined;
+            let inverse = undefined;
+            // check if parsed market is contract
             if (contract) {
+                const contractId = this.safeString(market, 'contract_code');
+                if (contractId === undefined) {
+                    throw new ExchangeError(this.id + ' method() missing id');
+                }
                 id = this.safeString(market, 'contract_code');
-                lowercaseId = id.toLowerCase();
+                lowercaseId = contractId.toLowerCase();
+                const delivery_date = this.safeString(market, 'delivery_date');
+                const business_type = this.safeString(market, 'business_type');
+                future = delivery_date !== undefined;
+                swap = !future;
+                linear = business_type !== undefined;
+                inverse = !linear;
                 if (swap) {
-                    const parts = id.split('-');
+                    marketType = 'swap';
+                    const parts = contractId.split('-');
                     baseId = this.safeStringLower(market, 'symbol');
                     quoteId = this.safeStringLower(parts, 1);
-                    settleId = inverse ? baseId : quoteId;
+                    if (inverse) {
+                        settleId = baseId;
+                    }
+                    else {
+                        settleId = quoteId;
+                    }
                 }
                 else if (future) {
+                    marketType = 'future';
                     baseId = this.safeStringLower(market, 'symbol');
                     if (inverse) {
                         quoteId = 'USD';
@@ -1802,6 +1755,9 @@ export default class htx extends Exchange {
                     }
                     else {
                         const pair = this.safeString(market, 'pair');
+                        if (pair === undefined) {
+                            throw new ExchangeError(this.id + ' method() missing pair');
+                        }
                         const parts = pair.split('-');
                         quoteId = this.safeStringLower(parts, 1);
                         settleId = quoteId;
@@ -1809,21 +1765,34 @@ export default class htx extends Exchange {
                 }
             }
             else {
-                baseId = this.safeString(market, 'base-currency');
-                quoteId = this.safeString(market, 'quote-currency');
-                id = baseId + quoteId;
-                lowercaseId = id.toLowerCase();
+                marketType = 'spot';
+                const spotBaseId = this.safeString(market, 'base-currency');
+                const spotQuoteId = this.safeString(market, 'quote-currency');
+                if (spotQuoteId === undefined) {
+                    throw new ExchangeError(this.id + ' method() missing quoteId');
+                }
+                if (spotBaseId === undefined) {
+                    throw new ExchangeError(this.id + ' method() missing baseId');
+                }
+                baseId = spotBaseId;
+                quoteId = spotQuoteId;
+                const spotId = spotBaseId + spotQuoteId;
+                id = spotId;
+                lowercaseId = spotId.toLowerCase();
             }
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const settle = this.safeCurrencyCode(settleId);
             let symbol = base + '/' + quote;
             let expiry = undefined;
             if (contract) {
-                if (inverse) {
+                if (inverse === true) {
                     symbol += ':' + base;
                 }
-                else if (linear) {
+                else if (linear === true) {
                     symbol += ':' + quote;
                 }
                 if (future) {
@@ -1836,10 +1805,10 @@ export default class htx extends Exchange {
             const maxAmount = this.safeNumber(market, 'max-order-amt');
             let minAmount = this.safeNumber(market, 'min-order-amt');
             if (contract) {
-                if (linear) {
+                if (linear === true) {
                     minAmount = contractSize;
                 }
-                else if (inverse) {
+                else if (inverse === true) {
                     minCost = contractSize;
                 }
             }
@@ -1883,8 +1852,14 @@ export default class htx extends Exchange {
             let createdDate = this.safeString(market, 'create_date'); // i.e 20230101
             if (createdDate !== undefined) {
                 const createdArray = this.stringToCharsArray(createdDate);
-                createdDate = createdArray[0] + createdArray[1] + createdArray[2] + createdArray[3] + '-' + createdArray[4] + createdArray[5] + '-' + createdArray[6] + createdArray[7] + ' 00:00:00';
-                created = this.parse8601(createdDate);
+                const createdLength = createdArray.length;
+                if (createdLength >= 8) {
+                    const yearPart = this.safeString(createdArray, 0, '') + this.safeString(createdArray, 1, '') + this.safeString(createdArray, 2, '') + this.safeString(createdArray, 3, '');
+                    const monthPart = this.safeString(createdArray, 4, '') + this.safeString(createdArray, 5, '');
+                    const dayPart = this.safeString(createdArray, 6, '') + this.safeString(createdArray, 7, '');
+                    createdDate = yearPart + '-' + monthPart + '-' + dayPart + ' 00:00:00';
+                    created = this.parse8601(createdDate);
+                }
             }
             result.push({
                 'id': id,
@@ -1896,7 +1871,7 @@ export default class htx extends Exchange {
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': settleId,
-                'type': type,
+                'type': marketType,
                 'spot': spot,
                 'margin': (spot && hasLeverage),
                 'swap': swap,
@@ -1942,6 +1917,57 @@ export default class htx extends Exchange {
             });
         }
         return result;
+    }
+    tryGetSymbolFromFutureMarkets(symbolOrMarketId) {
+        if ((this.markets !== undefined) && (symbolOrMarketId in this.markets)) {
+            return symbolOrMarketId;
+        }
+        // only on "future" market type (inverse & linear), market-id differs between "fetchMarkets" and "fetchTicker"
+        // so we have to create a mapping
+        // - market-id from fetchMarkts:    `BTC-USDT-240419` (linear future) or `BTC240412` (inverse future)
+        // - market-id from fetchTciker[s]: `BTC-USDT-CW`     (linear future) or `BTC_CW`    (inverse future)
+        if (!('futureMarketIdsForSymbols' in this.options)) {
+            this.options['futureMarketIdsForSymbols'] = {};
+        }
+        const futureMarketIdsForSymbols = this.safeDict(this.options, 'futureMarketIdsForSymbols', {});
+        if (symbolOrMarketId in futureMarketIdsForSymbols) {
+            return futureMarketIdsForSymbols[symbolOrMarketId];
+        }
+        const futureMarkets = this.filterBy(this.markets, 'future', true);
+        const futuresCharsMaps = {
+            'this_week': 'CW',
+            'next_week': 'NW',
+            'quarter': 'CQ',
+            'next_quarter': 'NQ',
+        };
+        for (let i = 0; i < futureMarkets.length; i++) {
+            const market = this.safeDict(futureMarkets, i, {});
+            const info = this.safeDict(market, 'info', {});
+            const contractType = this.safeString(info, 'contract_type');
+            const contractSuffix = this.safeString(futuresCharsMaps, contractType, '');
+            if (contractSuffix === '') {
+                continue; // unknown contract_type: no id to construct
+            }
+            const marketBase = this.safeString(market, 'base', '');
+            const marketQuote = this.safeString(market, 'quote', '');
+            const marketLinear = this.safeBool(market, 'linear', false);
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            // see comment on formats a bit above
+            let constructedId = undefined;
+            if (marketLinear) {
+                constructedId = marketBase + '-' + marketQuote + '-' + contractSuffix;
+            }
+            else {
+                constructedId = marketBase + '_' + contractSuffix;
+            }
+            if (constructedId === symbolOrMarketId) {
+                this.options['futureMarketIdsForSymbols'][symbolOrMarketId] = marketSymbol;
+                return marketSymbol;
+            }
+        }
+        // if not found, just save it to avoid unnecessary future iterations
+        this.options['futureMarketIdsForSymbols'][symbolOrMarketId] = symbolOrMarketId;
+        return symbolOrMarketId;
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1990,7 +2016,8 @@ export default class htx extends Exchange {
         //     }
         //
         const marketId = this.safeString2(ticker, 'symbol', 'contract_code');
-        const symbol = this.safeSymbol(marketId, market);
+        let symbol = this.safeSymbol(marketId, market);
+        symbol = this.tryGetSymbolFromFutureMarkets(symbol);
         const timestamp = this.safeInteger2(ticker, 'ts', 'quoteTime');
         let bid = undefined;
         let bidVolume = undefined;
@@ -2019,7 +2046,17 @@ export default class htx extends Exchange {
         const open = this.safeString(ticker, 'open');
         const close = this.safeString(ticker, 'close');
         const baseVolume = this.safeString(ticker, 'amount');
-        const quoteVolume = this.safeString(ticker, 'vol');
+        let quoteVolume = this.safeString(ticker, 'vol');
+        const marketResolved = this.safeDict(this.markets, symbol, market);
+        if (this.safeBool(marketResolved, 'contract', false)) {
+            // contract tickers count 'vol' in contracts
+            if (this.safeBool(marketResolved, 'linear', false)) {
+                quoteVolume = this.safeString(ticker, 'trade_turnover');
+            }
+            else {
+                quoteVolume = Precise.stringMul(quoteVolume, this.safeString(marketResolved, 'contractSize'));
+            }
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -2043,29 +2080,35 @@ export default class htx extends Exchange {
             'info': ticker,
         }, market);
     }
+    /**
+     * @method
+     * @name htx#fetchTicker
+     * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-latest-aggregated-ticker
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-market-data-overview
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-market-data-overview
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-market-data-overview
+     * @param {string} symbol unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
     async fetchTicker(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchTicker
-         * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} symbol unified symbol of the market to fetch the ticker for
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {};
         let response = undefined;
-        if (market['linear']) {
+        if (this.safeBool(market, 'linear', false)) {
             request['contract_code'] = market['id'];
             response = await this.contractPublicGetLinearSwapExMarketDetailMerged(this.extend(request, params));
         }
-        else if (market['inverse']) {
-            if (market['future']) {
+        else if (this.safeBool(market, 'inverse', false)) {
+            if (this.safeBool(market, 'future', false)) {
                 request['symbol'] = market['id'];
                 response = await this.contractPublicGetMarketDetailMerged(this.extend(request, params));
             }
-            else if (market['swap']) {
+            else if (this.safeBool(market, 'swap', false)) {
                 request['contract_code'] = market['id'];
                 response = await this.contractPublicGetSwapExMarketDetailMerged(this.extend(request, params));
             }
@@ -2117,62 +2160,76 @@ export default class htx extends Exchange {
         //         "ts":1637502670059
         //     }
         //
-        const tick = this.safeValue(response, 'tick', {});
+        const tick = this.safeDict(response, 'tick', {});
         const ticker = this.parseTicker(tick, market);
         const timestamp = this.safeInteger(response, 'ts');
         ticker['timestamp'] = timestamp;
         ticker['datetime'] = this.iso8601(timestamp);
         return ticker;
     }
+    /**
+     * @method
+     * @name htx#fetchTickers
+     * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-latest-tickers-for-all-pairs
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-a-batch-of-market-data-overview
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-a-batch-of-market-data-overview
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-a-batch-of-market-data-overview-v2
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
     async fetchTickers(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchTickers
-         * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-latest-tickers-for-all-pairs
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-a-batch-of-market-data-overview
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#get-a-batch-of-market-data-overview
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-a-batch-of-market-data-overview-v2
-         * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
-         */
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        const first = this.safeString(symbols, 0);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const first = this.safeString(symbolsNormalized, 0);
         let market = undefined;
         if (first !== undefined) {
             market = this.market(first);
         }
-        let type = undefined;
-        let subType = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchTickers', market, params);
-        [subType, params] = this.handleSubTypeAndParams('fetchTickers', market, params);
+        const isSubTypeRequested = ('subType' in params) || ('business_type' in params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchTickers', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchTickers', market, paramsMarketType);
         const request = {};
+        const isSpot = (type === 'spot');
         const future = (type === 'future');
         const swap = (type === 'swap');
         const linear = (subType === 'linear');
         const inverse = (subType === 'inverse');
-        params = this.omit(params, ['type', 'subType']);
         let response = undefined;
-        if (future || swap) {
+        if (!isSpot || isSubTypeRequested) {
             if (linear) {
+                // independently of type, supports calling all linear symbols i.e. fetchTickers(undefined, {subType:'linear'})
                 if (future) {
                     request['business_type'] = 'futures';
                 }
-                response = await this.contractPublicGetLinearSwapExMarketDetailBatchMerged(this.extend(request, params));
+                else if (swap) {
+                    request['business_type'] = 'swap';
+                }
+                else {
+                    request['business_type'] = 'all';
+                }
+                response = await this.contractPublicGetLinearSwapExMarketDetailBatchMerged(this.extend(request, paramsSubType));
             }
             else if (inverse) {
                 if (future) {
-                    response = await this.contractPublicGetMarketDetailBatchMerged(this.extend(request, params));
+                    response = await this.contractPublicGetMarketDetailBatchMerged(this.extend(request, paramsSubType));
                 }
                 else if (swap) {
-                    response = await this.contractPublicGetSwapExMarketDetailBatchMerged(this.extend(request, params));
+                    response = await this.contractPublicGetSwapExMarketDetailBatchMerged(this.extend(request, paramsSubType));
                 }
+                else {
+                    throw new NotSupported(this.id + ' fetchTickers() you have to set params["type"] to either "swap" or "future" for inverse contracts');
+                }
+            }
+            else {
+                throw new NotSupported(this.id + ' fetchTickers() you have to set params["subType"] to either "linear" or "inverse" for contracts');
             }
         }
         else {
-            response = await this.spotPublicGetMarketTickers(this.extend(request, params));
+            response = await this.spotPublicGetMarketTickers(this.extend(request, paramsSubType));
         }
         //
         // spot
@@ -2198,7 +2255,7 @@ export default class htx extends Exchange {
         //         "ts":1639547261293
         //     }
         //
-        // inverse swaps, linear swaps, inverse futures
+        // linear swap, linear future, inverse swap, inverse future
         //
         //     {
         //         "status":"ok",
@@ -2215,96 +2272,41 @@ export default class htx extends Exchange {
         //                 "high":"0.10725",
         //                 "amount":"2340267.415144052378486261756692535687481566",
         //                 "count":882,
-        //                 "vol":"24706"
+        //                 "vol":"24706",
+        //                 "trade_turnover":"840726.5048", // only in linear futures
+        //                 "business_type":"futures", // only in linear futures
+        //                 "contract_code":"BTC-USDT-CW", // only in linear futures, instead of 'symbol'
         //             }
         //         ],
         //         "ts":1637504679376
         //     }
         //
-        // linear futures
-        //
-        //     {
-        //         "status":"ok",
-        //         "ticks":[
-        //             {
-        //                 "id":1640745627,
-        //                 "ts":1640745627957,
-        //                 "ask":[48079.1,20],
-        //                 "bid":[47713.8,125],
-        //                 "business_type":"futures",
-        //                 "contract_code":"BTC-USDT-CW",
-        //                 "open":"49011.8",
-        //                 "close":"47934",
-        //                 "low":"47292.3",
-        //                 "high":"49011.8",
-        //                 "amount":"17.398",
-        //                 "count":1515,
-        //                 "vol":"17398",
-        //                 "trade_turnover":"840726.5048"
-        //             }
-        //         ],
-        //         "ts":1640745627988
-        //     }
-        //
-        const tickers = this.safeValue2(response, 'data', 'ticks', []);
-        const timestamp = this.safeInteger(response, 'ts');
-        const result = {};
-        for (let i = 0; i < tickers.length; i++) {
-            const ticker = this.parseTicker(tickers[i]);
-            // the market ids for linear futures are non-standard and differ from all the other endpoints
-            // we are doing a linear-matching here
-            if (future && linear) {
-                for (let j = 0; j < this.symbols.length; j++) {
-                    const symbolInner = this.symbols[j];
-                    const marketInner = this.market(symbolInner);
-                    const contractType = this.safeString(marketInner['info'], 'contract_type');
-                    if ((contractType === 'this_week') && (ticker['symbol'] === (marketInner['baseId'] + '-' + marketInner['quoteId'] + '-CW'))) {
-                        ticker['symbol'] = marketInner['symbol'];
-                        break;
-                    }
-                    else if ((contractType === 'next_week') && (ticker['symbol'] === (marketInner['baseId'] + '-' + marketInner['quoteId'] + '-NW'))) {
-                        ticker['symbol'] = marketInner['symbol'];
-                        break;
-                    }
-                    else if ((contractType === 'this_quarter') && (ticker['symbol'] === (marketInner['baseId'] + '-' + marketInner['quoteId'] + '-CQ'))) {
-                        ticker['symbol'] = marketInner['symbol'];
-                        break;
-                    }
-                    else if ((contractType === 'next_quarter') && (ticker['symbol'] === (marketInner['baseId'] + '-' + marketInner['quoteId'] + '-NQ'))) {
-                        ticker['symbol'] = marketInner['symbol'];
-                        break;
-                    }
-                }
-            }
-            const symbol = ticker['symbol'];
-            ticker['timestamp'] = timestamp;
-            ticker['datetime'] = this.iso8601(timestamp);
-            result[symbol] = ticker;
-        }
-        return this.filterByArrayTickers(result, 'symbol', symbols);
+        const rawTickers = this.safeList2(response, 'data', 'ticks', []);
+        const tickers = this.parseTickers(rawTickers, symbolsNormalized, paramsSubType);
+        return this.filterByArrayTickers(tickers, 'symbol', symbolsNormalized);
     }
+    /**
+     * @method
+     * @name htx#fetchLastPrices
+     * @description fetches the last price for multiple markets
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb81024-77b5-11ed-9966-0242ac110003 linear swap & linear future
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=28c2e8fc-77ae-11ed-9966-0242ac110003 inverse future
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=5d517ef5-77b6-11ed-9966-0242ac110003 inverse swap
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the last prices
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of lastprices structures
+     */
     async fetchLastPrices(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name binance#fetchLastPrices
-         * @description fetches the last price for multiple markets
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb81024-77b5-11ed-9966-0242ac110003 linear swap & linear future
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=28c2e8fc-77ae-11ed-9966-0242ac110003 inverse future
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=5d517ef5-77b6-11ed-9966-0242ac110003 inverse swap
-         * @param {string[]|undefined} symbols unified symbols of the markets to fetch the last prices
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of lastprices structures
-         */
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        const market = this.getMarketFromSymbols(symbols);
-        let type = undefined;
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchLastPrices', market, params);
-        [type, params] = this.handleMarketTypeAndParams('fetchLastPrices', market, params);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const market = this.getMarketFromSymbols(symbolsNormalized);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchLastPrices', market, params);
+        const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchLastPrices', market, paramsSubType);
         let response = undefined;
         if (((type === 'swap') || (type === 'future')) && (subType === 'linear')) {
-            response = await this.contractPublicGetLinearSwapExMarketTrade(params);
+            response = await this.contractPublicGetLinearSwapExMarketTrade(paramsMarketType);
             //
             //     {
             //         "ch": "market.*.trade.detail",
@@ -2332,7 +2334,7 @@ export default class htx extends Exchange {
             //
         }
         else if ((type === 'swap') && (subType === 'inverse')) {
-            response = await this.contractPublicGetSwapExMarketTrade(params);
+            response = await this.contractPublicGetSwapExMarketTrade(paramsMarketType);
             //
             //     {
             //         "ch": "market.*.trade.detail",
@@ -2357,7 +2359,7 @@ export default class htx extends Exchange {
             //
         }
         else if ((type === 'future') && (subType === 'inverse')) {
-            response = await this.contractPublicGetMarketTrade(params);
+            response = await this.contractPublicGetMarketTrade(paramsMarketType);
             //
             //     {
             //         "ch": "market.*.trade.detail",
@@ -2384,19 +2386,19 @@ export default class htx extends Exchange {
         else {
             throw new NotSupported(this.id + ' fetchLastPrices() does not support ' + type + ' markets yet');
         }
-        const tick = this.safeValue(response, 'tick', {});
-        const data = this.safeValue(tick, 'data', []);
-        return this.parseLastPrices(data, symbols);
+        const tick = this.safeDict(response, 'tick', {});
+        const data = this.safeList(tick, 'data', []);
+        return this.parseLastPrices(data, symbolsNormalized);
     }
     parseLastPrice(entry, market = undefined) {
         // example responses are documented in fetchLastPrices
         const marketId = this.safeString2(entry, 'symbol', 'contract_code');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const price = this.safeNumber(entry, 'price');
         const direction = this.safeString(entry, 'direction'); // "buy" or "sell"
         // group timestamp should not be assigned to the individual trades' times
         return {
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': undefined,
             'datetime': undefined,
             'price': price,
@@ -2404,17 +2406,23 @@ export default class htx extends Exchange {
             'info': entry,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchOrderBook
+     * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-market-depth
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-market-depth
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-market-depth
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-market-depth
+     * @param {string} symbol unified symbol of the market to fetch the order book for
+     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOrderBook
-         * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-         * @param {string} symbol unified symbol of the market to fetch the order book for
-         * @param {int} [limit] the maximum amount of order book entries to return
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure} indexed by market symbols
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             //
@@ -2428,16 +2436,16 @@ export default class htx extends Exchange {
             // 'contract_code': market['id'], // swap
         };
         let response = undefined;
-        if (market['linear']) {
+        if (this.safeBool(market, 'linear', false)) {
             request['contract_code'] = market['id'];
             response = await this.contractPublicGetLinearSwapExMarketDepth(this.extend(request, params));
         }
-        else if (market['inverse']) {
-            if (market['future']) {
+        else if (this.safeBool(market, 'inverse', false)) {
+            if (this.safeBool(market, 'future', false)) {
                 request['symbol'] = market['id'];
                 response = await this.contractPublicGetMarketDepth(this.extend(request, params));
             }
-            else if (market['swap']) {
+            else if (this.safeBool(market, 'swap', false)) {
                 request['contract_code'] = market['id'];
                 response = await this.contractPublicGetSwapExMarketDepth(this.extend(request, params));
             }
@@ -2484,11 +2492,14 @@ export default class htx extends Exchange {
         //         }
         //     }
         //
+        if (response === undefined) {
+            throw new NullResponse(this.id + ' fetchOrderBook() returned empty response');
+        }
         if ('tick' in response) {
-            if (!response['tick']) {
+            if (this.safeValue(response, 'tick') === undefined) {
                 throw new BadSymbol(this.id + ' fetchOrderBook() returned empty response: ' + this.json(response));
             }
-            const tick = this.safeValue(response, 'tick');
+            const tick = this.safeDict(response, 'tick');
             const timestamp = this.safeInteger(tick, 'ts', this.safeInteger(response, 'ts'));
             const result = this.parseOrderBook(tick, symbol, timestamp);
             result['nonce'] = this.safeInteger(tick, 'version');
@@ -2575,16 +2586,42 @@ export default class htx extends Exchange {
         //         "trade_partition":"USDT"
         //     }
         //
+        // linear swap fetchMyTrades
+        //
+        //     {
+        //         "id": "1513834754679549965",
+        //         "contract_code": "BTC-USDT",
+        //         "order_id": "1513834754585190400",
+        //         "trade_id": "152022944",
+        //         "side": "sell",
+        //         "position_side": "long",
+        //         "order_type": "1",
+        //         "margin_mode": "cross",
+        //         "type": "market",
+        //         "role": "TAKER",
+        //         "trade_price": "62688.2",
+        //         "trade_volume": "2",
+        //         "trade_turnover": "125.3764",
+        //         "created_time": "1780967931197",
+        //         "updated_time": "1780967931197",
+        //         "order_source": "api",
+        //         "fee_currency": "USDT",
+        //         "trade_fee": "0.07522584",
+        //         "deduction_price": "",
+        //         "profit": "-0.3656",
+        //         "contract_type": "swap"
+        //     }
+        //
         const marketId = this.safeString2(trade, 'contract_code', 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
-        let timestamp = this.safeInteger2(trade, 'ts', 'created-at');
-        timestamp = this.safeInteger2(trade, 'created_at', 'create_date', timestamp);
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = marketResolved['symbol'];
+        const timestamp = this.safeIntegerN(trade, ['ts', 'created-at', 'created_at', 'create_date', 'created_time']);
         const order = this.safeString2(trade, 'order-id', 'order_id');
-        let side = this.safeString(trade, 'direction');
+        let side = this.safeString2(trade, 'direction', 'side');
+        const rawType = this.safeString(trade, 'type');
         let type = this.safeString(trade, 'type');
-        if (type !== undefined) {
-            const typeParts = type.split('-');
+        if ((rawType !== undefined) && (rawType.indexOf('-') >= 0)) {
+            const typeParts = rawType.split('-');
             side = typeParts[0];
             type = typeParts[1];
         }
@@ -2598,7 +2635,7 @@ export default class htx extends Exchange {
         if (feeCost === undefined) {
             feeCost = Precise.stringNeg(this.safeString(trade, 'trade_fee'));
         }
-        const feeCurrencyId = this.safeString2(trade, 'fee-currency', 'fee_asset');
+        const feeCurrencyId = this.safeStringN(trade, ['fee-currency', 'fee_asset', 'fee_currency']);
         let feeCurrency = this.safeCurrencyCode(feeCurrencyId);
         const filledPoints = this.safeString(trade, 'filled-points');
         if (filledPoints !== undefined) {
@@ -2616,7 +2653,17 @@ export default class htx extends Exchange {
                 'currency': feeCurrency,
             };
         }
-        const id = this.safeStringN(trade, ['trade_id', 'trade-id', 'id']);
+        // htx's multi-market trade-id is a bit complex to parse accordingly.
+        // - for `id` which contains hyphen, it would be the unique id, eg. xxxxxx-1, xxxxxx-2 (this happens mostly for contract markets)
+        // - otherwise the least priority is given to the `id` key
+        let id = undefined;
+        const safeId = this.safeString(trade, 'id');
+        if (safeId !== undefined && safeId.indexOf('-') >= 0) {
+            id = safeId;
+        }
+        else {
+            id = this.safeStringN(trade, ['trade_id', 'trade-id', 'id']);
+        }
         return this.safeTrade({
             'id': id,
             'info': trade,
@@ -2631,67 +2678,83 @@ export default class htx extends Exchange {
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
+    /**
+     * @method
+     * @name htx#fetchOrderTrades
+     * @description fetch all the trades made from a single order
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-match-result-of-an-order
+     * @param {string} id order id
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [limit] the maximum number of trades to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+     */
     async fetchOrderTrades(id, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOrderTrades
-         * @description fetch all the trades made from a single order
-         * @param {string} id order id
-         * @param {string} symbol unified market symbol
-         * @param {int} [since] the earliest time in ms to fetch trades for
-         * @param {int} [limit] the maximum number of trades to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
-         */
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchOrderTrades', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrderTrades', market, params);
         if (marketType !== 'spot') {
             throw new NotSupported(this.id + ' fetchOrderTrades() is only supported for spot markets');
         }
-        return await this.fetchSpotOrderTrades(id, symbol, since, limit, params);
+        return await this.fetchSpotOrderTrades(id, symbol, since, limit, paramsMarketType);
     }
+    /**
+     * @ignore
+     * @method
+     * @name htx#fetchOrderTrades
+     * @description fetch all the trades made from a single order
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-match-result-of-an-order
+     * @param {string} id order id
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [limit] the maximum number of trades to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+     */
     async fetchSpotOrderTrades(id, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {
             'order-id': id,
         };
         const response = await this.spotPrivateGetV1OrderOrdersOrderIdMatchresults(this.extend(request, params));
-        return this.parseTrades(response['data'], undefined, since, limit);
+        const data = this.safeList(response, 'data', []);
+        return this.parseTrades(data, undefined, since, limit);
     }
+    /**
+     * @method
+     * @name htx#fetchMyTrades
+     * @description fetch all trades made by the user
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-195898804f0
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-match-results
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch trades for
+     * @param {int} [limit] the maximum number of trades structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
+     */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchMyTrades
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-get-history-match-results-via-multiple-fields-new
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-get-history-match-results-via-multiple-fields-new
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#search-match-results
-         * @description fetch all trades made by the user
-         * @param {string} symbol unified market symbol
-         * @param {int} [since] the earliest time in ms to fetch trades for
-         * @param {int} [limit] the maximum number of trades structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {int} [params.until] the latest time in ms to fetch trades for
-         * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-         * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
-         */
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchMyTrades', 'paginate');
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic('fetchMyTrades', symbol, since, limit, params);
+            return await this.fetchPaginatedCallDynamic('fetchMyTrades', symbol, since, limit, paramsPaginate);
         }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchMyTrades', market, paramsPaginate);
+        let paramsUntil = undefined;
         let request = {
         // spot -----------------------------------------------------------
         // 'symbol': market['id'],
@@ -2724,41 +2787,36 @@ export default class htx extends Exchange {
                 request['start-time'] = since; // a date within 120 days from today
                 // request['end-time'] = this.sum (since, 172800000); // 48 hours window
             }
-            [request, params] = this.handleUntilOption('end-time', request, params);
-            response = await this.spotPrivateGetV1OrderMatchresults(this.extend(request, params));
+            [request, paramsUntil] = this.handleUntilOption('end-time', request, paramsMarketType);
+            response = await this.spotPrivateGetV1OrderMatchresults(this.extend(request, paramsUntil));
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' fetchMyTrades() requires a symbol argument');
             }
-            request['contract'] = market['id'];
-            request['trade_type'] = 0; // 0 all, 1 open long, 2 open short, 3 close short, 4 close long, 5 liquidate long positions, 6 liquidate short positions
             if (since !== undefined) {
-                request['start_time'] = since; // a date within 120 days from today
-                // request['end_time'] = this.sum (request['start_time'], 172800000); // 48 hours window
+                request['start_time'] = since;
             }
-            [request, params] = this.handleUntilOption('end_time', request, params);
-            if (limit !== undefined) {
-                request['page_size'] = limit; // default 100, max 500
-            }
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('fetchMyTrades', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    response = await this.contractPrivatePostLinearSwapApiV3SwapMatchresultsExact(this.extend(request, params));
+            [request, paramsUntil] = this.handleUntilOption('end_time', request, paramsMarketType);
+            if (this.safeBool(market, 'linear', false)) {
+                request['contract_code'] = this.safeString(market, 'id');
+                if (limit !== undefined) {
+                    request['limit'] = limit; // default 100, max 500
                 }
-                else if (marginMode === 'cross') {
-                    response = await this.contractPrivatePostLinearSwapApiV3SwapCrossMatchresultsExact(this.extend(request, params));
-                }
+                response = await this.contractPrivateGetV5TradeOrderDetails(this.extend(request, paramsUntil));
             }
-            else if (market['inverse']) {
+            else if (this.safeBool(market, 'inverse', false)) {
+                if (limit !== undefined) {
+                    request['page_size'] = limit; // default 100, max 500
+                }
+                request['contract'] = this.safeString(market, 'id');
+                request['trade_type'] = 0; // 0 all, 1 open long, 2 open short, 3 close short, 4 close long, 5 liquidate long positions, 6 liquidate short positions
                 if (marketType === 'future') {
-                    request['symbol'] = market['settleId'];
-                    response = await this.contractPrivatePostApiV3ContractMatchresultsExact(this.extend(request, params));
+                    request['symbol'] = this.safeString(market, 'settleId');
+                    response = await this.contractPrivatePostApiV3ContractMatchresultsExact(this.extend(request, paramsUntil));
                 }
                 else if (marketType === 'swap') {
-                    response = await this.contractPrivatePostSwapApiV3SwapMatchresultsExact(this.extend(request, params));
+                    response = await this.contractPrivatePostSwapApiV3SwapMatchresultsExact(this.extend(request, paramsUntil));
                 }
                 else {
                     throw new NotSupported(this.id + ' fetchMyTrades() does not support ' + marketType + ' markets');
@@ -2831,28 +2889,63 @@ export default class htx extends Exchange {
         //         "ts": 1604372202243
         //     }
         //
-        let trades = this.safeValue(response, 'data');
-        if (!Array.isArray(trades)) {
-            trades = this.safeValue(trades, 'trades');
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "id": "1513834754679549965",
+        //                 "contract_code": "BTC-USDT",
+        //                 "order_id": "1513834754585190400",
+        //                 "trade_id": "152022944",
+        //                 "side": "sell",
+        //                 "position_side": "long",
+        //                 "order_type": "1",
+        //                 "margin_mode": "cross",
+        //                 "type": "market",
+        //                 "role": "TAKER",
+        //                 "trade_price": "62688.2",
+        //                 "trade_volume": "2",
+        //                 "trade_turnover": "125.3764",
+        //                 "created_time": "1780967931197",
+        //                 "updated_time": "1780967931197",
+        //                 "order_source": "api",
+        //                 "fee_currency": "USDT",
+        //                 "trade_fee": "0.07522584",
+        //                 "deduction_price": "",
+        //                 "profit": "-0.3656",
+        //                 "contract_type": "swap"
+        //             }
+        //         ],
+        //         "ts": 1781066959396
+        //     }
+        //
+        let trades = this.safeList(response, 'data');
+        if (trades === undefined) {
+            trades = this.safeList(this.safeDict(response, 'data'), 'trades', []);
         }
         return this.parseTrades(trades, market, since, limit);
     }
+    /**
+     * @method
+     * @name htx#fetchTrades
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-most-recent-trades
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-a-batch-of-trade-records-of-a-contract
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-a-batch-of-trade-records-of-a-contract
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-a-batch-of-trade-records-of-a-contract
+     * @description get the list of most recent trades for a particular symbol
+     * @param {string} symbol unified symbol of the market to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+     */
     async fetchTrades(symbol, since = undefined, limit = 1000, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchTrades
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-most-recent-trades
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#query-a-batch-of-trade-records-of-a-contract
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-a-batch-of-trade-records-of-a-contract
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-a-batch-of-trade-records-of-a-contract
-         * @description get the list of most recent trades for a particular symbol
-         * @param {string} symbol unified symbol of the market to fetch trades for
-         * @param {int} [since] timestamp in ms of the earliest trade to fetch
-         * @param {int} [limit] the maximum amount of trades to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
         // 'symbol': market['id'], // spot, future
@@ -2862,22 +2955,22 @@ export default class htx extends Exchange {
             request['size'] = Math.min(limit, 2000); // max 2000
         }
         let response = undefined;
-        if (market['future']) {
-            if (market['inverse']) {
+        if (this.safeBool(market, 'future', false)) {
+            if (this.safeBool(market, 'inverse', false)) {
                 request['symbol'] = market['id'];
                 response = await this.contractPublicGetMarketHistoryTrade(this.extend(request, params));
             }
-            else if (market['linear']) {
+            else if (this.safeBool(market, 'linear', false)) {
                 request['contract_code'] = market['id'];
                 response = await this.contractPublicGetLinearSwapExMarketHistoryTrade(this.extend(request, params));
             }
         }
-        else if (market['swap']) {
+        else if (this.safeBool(market, 'swap', false)) {
             request['contract_code'] = market['id'];
-            if (market['inverse']) {
+            if (this.safeBool(market, 'inverse', false)) {
                 response = await this.contractPublicGetSwapExMarketHistoryTrade(this.extend(request, params));
             }
-            else if (market['linear']) {
+            else if (this.safeBool(market, 'linear', false)) {
                 response = await this.contractPublicGetLinearSwapExMarketHistoryTrade(this.extend(request, params));
             }
         }
@@ -2909,17 +3002,17 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         let result = [];
         for (let i = 0; i < data.length; i++) {
-            const trades = this.safeValue(data[i], 'data', []);
+            const trades = this.safeList(data[i], 'data', []);
             for (let j = 0; j < trades.length; j++) {
                 const trade = this.parseTrade(trades[j], market);
                 result.push(trade);
             }
         }
         result = this.sortBy(result, 'timestamp');
-        return this.filterBySymbolSinceLimit(result, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(result, this.safeString(market, 'symbol'), since, limit);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -2943,28 +3036,30 @@ export default class htx extends Exchange {
             this.safeNumber(ohlcv, 'amount'),
         ];
     }
+    /**
+     * @method
+     * @name htx#fetchOHLCV
+     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-klines-candles
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-kline-data
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-kline-data
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
+     * @param {string} symbol unified symbol of the market to fetch OHLCV data for
+     * @param {string} timeframe the length of time each candle represents
+     * @param {int} [since] timestamp in ms of the earliest candle to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {string} [params.useHistoricalEndpointForSpot] true/false - whether use the historical candles endpoint for spot markets or default klines endpoint
+     * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+     */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOHLCV
-         * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-klines-candles
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#get-kline-data
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-kline-data
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
-         * @param {string} symbol unified symbol of the market to fetch OHLCV data for
-         * @param {string} timeframe the length of time each candle represents
-         * @param {int} [since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [limit] the maximum amount of candles to fetch
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-         * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
-         */
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchOHLCV', 'paginate');
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 1000);
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000);
         }
         const market = this.market(symbol);
         const request = {
@@ -2975,109 +3070,127 @@ export default class htx extends Exchange {
             // 'from': parseInt ((since / 1000).toString ()), spot only
             // 'to': this.seconds (), spot only
         };
-        const price = this.safeString(params, 'price');
-        params = this.omit(params, 'price');
-        if (market['contract']) {
+        const priceType = this.safeString2(paramsPaginate, 'priceType', 'price');
+        const paramsOmitted = this.omit(paramsPaginate, ['priceType', 'price']);
+        const [untilParam, paramsUntil] = this.handleParamInteger(paramsOmitted, 'until');
+        const until = this.safeInteger(paramsOmitted, 'until', untilParam);
+        let untilSeconds = undefined;
+        if (until !== undefined) {
+            untilSeconds = this.parseToInt(until / 1000);
+        }
+        const isContract = (market['contract'] === true);
+        const marketType = market['type'];
+        const contractLimit = (limit !== undefined) ? limit : 2000; // only used for from/to calculation
+        let rangeLimit = limit;
+        if (isContract) {
+            rangeLimit = contractLimit;
+        }
+        if (isContract) {
             if (limit !== undefined) {
-                request['size'] = limit; // when using limit from and to are ignored
+                request['size'] = Math.min(limit, 2000); // when using limit: from & to are ignored
                 // https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-kline-data
             }
-            else {
-                limit = 2000; // only used for from/to calculation
-            }
-            if (price === undefined) {
+            if (priceType === undefined) {
                 const duration = this.parseTimeframe(timeframe);
+                let calcualtedEnd = undefined;
                 if (since === undefined) {
                     const now = this.seconds();
-                    request['from'] = now - duration * (limit - 1);
-                    request['to'] = now;
+                    request['from'] = now - duration * (contractLimit - 1);
+                    calcualtedEnd = now;
                 }
                 else {
                     const start = this.parseToInt(since / 1000);
                     request['from'] = start;
-                    request['to'] = this.sum(start, duration * (limit - 1));
+                    calcualtedEnd = this.sum(start, duration * (contractLimit - 1));
                 }
+                request['to'] = (untilSeconds !== undefined) ? untilSeconds : calcualtedEnd;
             }
         }
         let response = undefined;
-        if (market['future']) {
-            if (market['inverse']) {
+        if (this.safeBool(market, 'future', false)) {
+            if (this.safeBool(market, 'inverse', false)) {
                 request['symbol'] = market['id'];
-                if (price === 'mark') {
-                    response = await this.contractPublicGetIndexMarketHistoryMarkPriceKline(this.extend(request, params));
+                if (priceType === 'mark') {
+                    response = await this.contractPublicGetIndexMarketHistoryMarkPriceKline(this.extend(request, paramsUntil));
                 }
-                else if (price === 'index') {
-                    response = await this.contractPublicGetIndexMarketHistoryIndex(this.extend(request, params));
+                else if (priceType === 'index') {
+                    response = await this.contractPublicGetIndexMarketHistoryIndex(this.extend(request, paramsUntil));
                 }
-                else if (price === 'premiumIndex') {
-                    throw new BadRequest(this.id + ' ' + market['type'] + ' has no api endpoint for ' + price + ' kline data');
+                else if (priceType === 'premiumIndex') {
+                    throw new BadRequest(this.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data');
                 }
                 else {
-                    response = await this.contractPublicGetMarketHistoryKline(this.extend(request, params));
+                    response = await this.contractPublicGetMarketHistoryKline(this.extend(request, paramsUntil));
                 }
             }
-            else if (market['linear']) {
+            else if (this.safeBool(market, 'linear', false)) {
                 request['contract_code'] = market['id'];
-                if (price === 'mark') {
-                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(this.extend(request, params));
+                if (priceType === 'mark') {
+                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(this.extend(request, paramsUntil));
                 }
-                else if (price === 'index') {
-                    throw new BadRequest(this.id + ' ' + market['type'] + ' has no api endpoint for ' + price + ' kline data');
+                else if (priceType === 'index') {
+                    throw new BadRequest(this.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data');
                 }
-                else if (price === 'premiumIndex') {
-                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(this.extend(request, params));
+                else if (priceType === 'premiumIndex') {
+                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(this.extend(request, paramsUntil));
                 }
                 else {
-                    response = await this.contractPublicGetLinearSwapExMarketHistoryKline(this.extend(request, params));
+                    response = await this.contractPublicGetLinearSwapExMarketHistoryKline(this.extend(request, paramsUntil));
                 }
             }
         }
-        else if (market['swap']) {
+        else if (this.safeBool(market, 'swap', false)) {
             request['contract_code'] = market['id'];
-            if (market['inverse']) {
-                if (price === 'mark') {
-                    response = await this.contractPublicGetIndexMarketHistorySwapMarkPriceKline(this.extend(request, params));
+            if (this.safeBool(market, 'inverse', false)) {
+                if (priceType === 'mark') {
+                    response = await this.contractPublicGetIndexMarketHistorySwapMarkPriceKline(this.extend(request, paramsUntil));
                 }
-                else if (price === 'index') {
-                    throw new BadRequest(this.id + ' ' + market['type'] + ' has no api endpoint for ' + price + ' kline data');
+                else if (priceType === 'index') {
+                    throw new BadRequest(this.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data');
                 }
-                else if (price === 'premiumIndex') {
-                    response = await this.contractPublicGetIndexMarketHistorySwapPremiumIndexKline(this.extend(request, params));
+                else if (priceType === 'premiumIndex') {
+                    response = await this.contractPublicGetIndexMarketHistorySwapPremiumIndexKline(this.extend(request, paramsUntil));
                 }
                 else {
-                    response = await this.contractPublicGetSwapExMarketHistoryKline(this.extend(request, params));
+                    response = await this.contractPublicGetSwapExMarketHistoryKline(this.extend(request, paramsUntil));
                 }
             }
-            else if (market['linear']) {
-                if (price === 'mark') {
-                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(this.extend(request, params));
+            else if (this.safeBool(market, 'linear', false)) {
+                if (priceType === 'mark') {
+                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline(this.extend(request, paramsUntil));
                 }
-                else if (price === 'index') {
-                    throw new BadRequest(this.id + ' ' + market['type'] + ' has no api endpoint for ' + price + ' kline data');
+                else if (priceType === 'index') {
+                    throw new BadRequest(this.id + ' ' + marketType + ' has no api endpoint for ' + priceType + ' kline data');
                 }
-                else if (price === 'premiumIndex') {
-                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(this.extend(request, params));
+                else if (priceType === 'premiumIndex') {
+                    response = await this.contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline(this.extend(request, paramsUntil));
                 }
                 else {
-                    response = await this.contractPublicGetLinearSwapExMarketHistoryKline(this.extend(request, params));
+                    response = await this.contractPublicGetLinearSwapExMarketHistoryKline(this.extend(request, paramsUntil));
                 }
             }
         }
         else {
-            if (since !== undefined) {
-                request['from'] = this.parseToInt(since / 1000);
-            }
-            if (limit !== undefined) {
-                request['size'] = limit; // max 2000
-            }
             request['symbol'] = market['id'];
-            if (timeframe === '1M' || timeframe === '1y') {
-                // for some reason 1M and 1Y does not work with the regular endpoint
-                // https://github.com/ccxt/ccxt/issues/18006
-                response = await this.spotPublicGetMarketHistoryKline(this.extend(request, params));
+            const [useHistorical, paramsHistorical] = this.handleOptionBoolAndParams(paramsUntil, 'fetchOHLCV', 'useHistoricalEndpointForSpot', true);
+            if (!useHistorical) {
+                if (limit !== undefined) {
+                    request['size'] = Math.min(limit, 2000); // max 2000
+                }
+                response = await this.spotPublicGetMarketHistoryKline(this.extend(request, paramsHistorical));
             }
             else {
-                response = await this.spotPublicGetMarketHistoryCandles(this.extend(request, params));
+                // "from & to" only available for the this endpoint
+                if (since !== undefined) {
+                    request['from'] = this.parseToInt(since / 1000);
+                }
+                if (untilSeconds !== undefined) {
+                    request['to'] = untilSeconds;
+                }
+                if (limit !== undefined) {
+                    request['size'] = Math.min(1000, limit); // max 1000, otherwise default returns 150
+                }
+                response = await this.spotPublicGetMarketHistoryCandles(this.extend(request, paramsHistorical));
             }
         }
         //
@@ -3092,18 +3205,21 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
-        return this.parseOHLCVs(data, market, timeframe, since, limit);
+        const data = this.safeList(response, 'data', []);
+        return this.parseOHLCVs(data, market, timeframe, since, rangeLimit);
     }
+    /**
+     * @method
+     * @name htx#fetchAccounts
+     * @description fetch all the accounts associated with a profile
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-accounts-of-the-current-user
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
+     */
     async fetchAccounts(params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchAccounts
-         * @description fetch all the accounts associated with a profile
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/#/?id=account-structure} indexed by the account type
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const response = await this.spotPrivateGetV1AccountAccounts(params);
         //
         //     {
@@ -3114,7 +3230,7 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeList(response, 'data');
         return this.parseAccounts(data);
     }
     parseAccount(account) {
@@ -3127,8 +3243,8 @@ export default class htx extends Exchange {
         //     }
         //
         const typeId = this.safeString(account, 'type');
-        const accountsById = this.safeValue(this.options, 'accountsById', {});
-        const type = this.safeValue(accountsById, typeId, typeId);
+        const accountsById = this.safeDict(this.options, 'accountsById', {});
+        const type = this.safeString(accountsById, typeId, typeId);
         return {
             'info': account,
             'id': this.safeString(account, 'id'),
@@ -3136,46 +3252,62 @@ export default class htx extends Exchange {
             'code': undefined,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchAccountIdByType
+     * @description fetch all the accounts by a type and marginModeassociated with a profile
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-accounts-of-the-current-user
+     * @param {string} type 'spot', 'swap' or 'future
+     * @param {string} [marginMode] 'cross' or 'isolated'
+     * @param {string} [symbol] unified ccxt market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
+     */
     async fetchAccountIdByType(type, marginMode = undefined, symbol = undefined, params = {}) {
         const accounts = await this.loadAccounts();
-        const accountId = this.safeValue2(params, 'accountId', 'account-id');
+        const accountId = this.safeString2(params, 'accountId', 'account-id');
         if (accountId !== undefined) {
             return accountId;
         }
+        let accountType = type;
         if (type === 'spot') {
             if (marginMode === 'cross') {
-                type = 'super-margin';
+                accountType = 'super-margin';
             }
             else if (marginMode === 'isolated') {
-                type = 'margin';
+                accountType = 'margin';
             }
         }
-        const marketId = (symbol === undefined) ? undefined : this.marketId(symbol);
+        let marketId = undefined;
+        if (symbol !== undefined) {
+            marketId = this.marketId(symbol);
+        }
         for (let i = 0; i < accounts.length; i++) {
-            const account = accounts[i];
-            const info = this.safeValue(account, 'info');
-            const subtype = this.safeString(info, 'subtype', undefined);
+            const account = this.safeDict(accounts, i);
+            const info = this.safeDict(account, 'info');
+            const subtype = this.safeString(info, 'subtype');
             const typeFromAccount = this.safeString(account, 'type');
-            if (type === 'margin') {
+            if (accountType === 'margin') {
                 if (subtype === marketId) {
                     return this.safeString(account, 'id');
                 }
             }
-            else if (type === typeFromAccount) {
+            else if (accountType === typeFromAccount) {
                 return this.safeString(account, 'id');
             }
         }
-        const defaultAccount = this.safeValue(accounts, 0, {});
+        const defaultAccount = this.safeDict(accounts, 0, {});
         return this.safeString(defaultAccount, 'id');
     }
+    /**
+     * @method
+     * @name htx#fetchCurrencies
+     * @description fetches all available currencies on an exchange
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#apiv2-currency-amp-chains
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an associative dictionary of currencies
+     */
     async fetchCurrencies(params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchCurrencies
-         * @description fetches all available currencies on an exchange
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an associative dictionary of currencies
-         */
         const response = await this.spotPublicGetV2ReferenceCurrencies(params);
         //
         //    {
@@ -3203,7 +3335,7 @@ export default class htx extends Exchange {
         //                        "withdrawQuotaPerYear": null,
         //                        "withdrawQuotaTotal": null,
         //                        "withdrawFeeType": "fixed",
-        //                        "transactFeeWithdraw": "11.1653",
+        //                        "transactFeeWithdraw": "11.1654",
         //                        "addrWithTag": false,
         //                        "addrDepositTag": false
         //                    }
@@ -3212,195 +3344,189 @@ export default class htx extends Exchange {
         //            }
         //        ]
         //    }
-        //    }
         //
-        const data = this.safeValue(response, 'data', []);
-        const result = {};
-        this.options['networkChainIdsByNames'] = {};
+        const data = this.safeList(response, 'data', []);
         this.options['networkNamesByChainIds'] = {};
-        for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
-            const currencyId = this.safeString(entry, 'currency');
-            const code = this.safeCurrencyCode(currencyId);
+        this.options['networkChainIdsByNames'] = {};
+        return this.parseCurrencies(data);
+    }
+    parseCurrency(rawCurrency) {
+        if (!('networkNamesByChainIds' in this.options)) {
+            this.options['networkNamesByChainIds'] = {};
+        }
+        if (!('networkChainIdsByNames' in this.options)) {
+            this.options['networkChainIdsByNames'] = {};
+        }
+        const currencyId = this.safeString(rawCurrency, 'currency');
+        const code = this.safeCurrencyCode(currencyId);
+        const assetType = this.safeString(rawCurrency, 'assetType');
+        let type = 'fiat';
+        if (assetType === '1') {
+            type = 'crypto';
+        }
+        if (code !== undefined) {
             this.options['networkChainIdsByNames'][code] = {};
-            const chains = this.safeValue(entry, 'chains', []);
-            const networks = {};
-            const instStatus = this.safeString(entry, 'instStatus');
-            const currencyActive = instStatus === 'normal';
-            let minPrecision = undefined;
-            let minWithdraw = undefined;
-            let maxWithdraw = undefined;
-            let deposit = false;
-            let withdraw = false;
-            for (let j = 0; j < chains.length; j++) {
-                const chainEntry = chains[j];
-                const uniqueChainId = this.safeString(chainEntry, 'chain'); // i.e. usdterc20, trc20usdt ...
-                const title = this.safeString2(chainEntry, 'baseChain', 'displayName'); // baseChain and baseChainProtocol are together existent or inexistent in entries, but baseChain is preferred. when they are both inexistent, then we use generic displayName
+        }
+        const chains = this.safeList(rawCurrency, 'chains', []);
+        const networks = {};
+        for (let j = 0; j < chains.length; j++) {
+            const chainEntry = chains[j];
+            const uniqueChainId = this.safeString(chainEntry, 'chain'); // i.e. usdterc20, trc20usdt ...
+            const title = this.safeString2(chainEntry, 'baseChain', 'displayName'); // baseChain and baseChainProtocol are together existent or inexistent in entries, but baseChain is preferred. when they are both inexistent, then we use generic displayName
+            if (code !== undefined && title !== undefined) {
                 this.options['networkChainIdsByNames'][code][title] = uniqueChainId;
+            }
+            if (uniqueChainId !== undefined) {
                 this.options['networkNamesByChainIds'][uniqueChainId] = title;
-                const networkCode = this.networkIdToCode(uniqueChainId);
-                minWithdraw = this.safeNumber(chainEntry, 'minWithdrawAmt');
-                maxWithdraw = this.safeNumber(chainEntry, 'maxWithdrawAmt');
-                const withdrawStatus = this.safeString(chainEntry, 'withdrawStatus');
-                const depositStatus = this.safeString(chainEntry, 'depositStatus');
-                const withdrawEnabled = (withdrawStatus === 'allowed');
-                const depositEnabled = (depositStatus === 'allowed');
-                withdraw = (withdrawEnabled) ? withdrawEnabled : withdraw;
-                deposit = (depositEnabled) ? depositEnabled : deposit;
-                const active = withdrawEnabled && depositEnabled;
-                const precision = this.parsePrecision(this.safeString(chainEntry, 'withdrawPrecision'));
-                if (precision !== undefined) {
-                    minPrecision = (minPrecision === undefined) ? precision : Precise.stringMin(precision, minPrecision);
-                }
-                const fee = this.safeNumber(chainEntry, 'transactFeeWithdraw');
+            }
+            const networkCode = this.networkIdToCode(uniqueChainId, code);
+            if (networkCode !== undefined) {
                 networks[networkCode] = {
                     'info': chainEntry,
                     'id': uniqueChainId,
                     'network': networkCode,
                     'limits': {
                         'deposit': {
-                            'min': undefined,
+                            'min': this.safeNumber(chainEntry, 'minDepositAmt'),
                             'max': undefined,
                         },
                         'withdraw': {
-                            'min': minWithdraw,
-                            'max': maxWithdraw,
+                            'min': this.safeNumber(chainEntry, 'minWithdrawAmt'),
+                            'max': this.safeNumber(chainEntry, 'maxWithdrawAmt'),
                         },
                     },
-                    'active': active,
-                    'deposit': depositEnabled,
-                    'withdraw': withdrawEnabled,
-                    'fee': fee,
-                    'precision': this.parseNumber(precision),
+                    'active': undefined,
+                    'deposit': this.safeString(chainEntry, 'depositStatus') === 'allowed',
+                    'withdraw': this.safeString(chainEntry, 'withdrawStatus') === 'allowed',
+                    'fee': this.safeNumber(chainEntry, 'transactFeeWithdraw'),
+                    'precision': this.parseNumber(this.parsePrecision(this.safeString(chainEntry, 'withdrawPrecision'))),
                 };
             }
-            result[code] = {
-                'info': entry,
-                'code': code,
-                'id': currencyId,
-                'active': currencyActive,
-                'deposit': deposit,
-                'withdraw': withdraw,
-                'fee': undefined,
-                'name': undefined,
-                'limits': {
-                    'amount': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'withdraw': {
-                        'min': minWithdraw,
-                        'max': maxWithdraw,
-                    },
-                    'deposit': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                },
-                'precision': this.parseNumber(minPrecision),
-                'networks': networks,
-            };
         }
-        return result;
+        return this.safeCurrencyStructure({
+            'info': rawCurrency,
+            'code': code,
+            'id': currencyId,
+            'active': this.safeString(rawCurrency, 'instStatus') === 'normal',
+            'deposit': undefined,
+            'withdraw': undefined,
+            'fee': undefined,
+            'name': undefined,
+            'type': type,
+            'limits': {
+                'amount': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'withdraw': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'deposit': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            },
+            'precision': undefined,
+            'networks': networks,
+        });
     }
-    networkIdToCode(networkId, currencyCode = undefined) {
+    networkIdToCode(networkId = undefined, currencyCode = undefined) {
         // here network-id is provided as a pair of currency & chain (i.e. trc20usdt)
+        if (networkId === undefined) {
+            return undefined;
+        }
         const keys = Object.keys(this.options['networkNamesByChainIds']);
         const keysLength = keys.length;
         if (keysLength === 0) {
             throw new ExchangeError(this.id + ' networkIdToCode() - markets need to be loaded at first');
         }
-        const networkTitle = this.safeValue(this.options['networkNamesByChainIds'], networkId, networkId);
-        return super.networkIdToCode(networkTitle);
+        const networkTitle = this.safeString(this.options['networkNamesByChainIds'], networkId, networkId);
+        return super.networkIdToCode(networkTitle, currencyCode);
     }
     networkCodeToId(networkCode, currencyCode = undefined) {
+        if (networkCode === undefined) {
+            return undefined;
+        }
         if (currencyCode === undefined) {
-            throw new ArgumentsRequired(this.id + ' networkCodeToId() requires a currencyCode argument');
+            return super.networkCodeToId(networkCode);
         }
         const keys = Object.keys(this.options['networkChainIdsByNames']);
         const keysLength = keys.length;
         if (keysLength === 0) {
             throw new ExchangeError(this.id + ' networkCodeToId() - markets need to be loaded at first');
         }
-        const uniqueNetworkIds = this.safeValue(this.options['networkChainIdsByNames'], currencyCode, {});
+        const uniqueNetworkIds = this.safeDict(this.options['networkChainIdsByNames'], currencyCode, {});
         if (networkCode in uniqueNetworkIds) {
             return uniqueNetworkIds[networkCode];
         }
         else {
-            const networkTitle = super.networkCodeToId(networkCode);
-            return this.safeValue(uniqueNetworkIds, networkTitle, networkTitle);
+            const networkTitle = super.networkCodeToId(networkCode, currencyCode);
+            return this.safeString(uniqueNetworkIds, networkTitle, networkTitle);
         }
     }
+    /**
+     * @method
+     * @name htx#fetchBalance
+     * @description query for balance and get the amount of funds available for trading or funds locked in orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-account-balance-of-a-specific-account
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4b429-7773-11ed-9966-0242ac110003
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-asset-valuation
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-user-s-account-information
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19588469969
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] spot, margin, future or swap
+     * @param {string} [params.subType] linear or inverse
+     * @param {bool} [params.multiAssetMode] set to true if you are using multi-asset mode for USDT-margined contracts
+     * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
+     */
     async fetchBalance(params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchBalance
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-account-balance-of-a-specific-account
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4b429-7773-11ed-9966-0242ac110003
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=10000074-77b7-11ed-9966-0242ac110003
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#query-asset-valuation
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-user-s-account-information
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-query-user-s-account-information
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-query-user-39-s-account-information
-         * @description query for balance and get the amount of funds available for trading or funds locked in orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [params.unified] provide this parameter if you have a recent account with unified cross+isolated margin account
-         * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
-         */
-        await this.loadMarkets();
-        let type = undefined;
-        [type, params] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
-        const options = this.safeValue(this.options, 'fetchBalance', {});
-        const isUnifiedAccount = this.safeValue2(params, 'isUnifiedAccount', 'unified', false);
-        params = this.omit(params, ['isUnifiedAccount', 'unified']);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [isUnifiedAccount, paramsUnified] = this.handleOptionBoolAndParams2(params, 'fetchBalance', 'unified', 'uta', false);
+        if (isUnifiedAccount) {
+            throw new NotSupported(this.id + ' fetchBalance() unified account has been deprecated on htx');
+        }
+        const [type, paramsType] = this.handleMarketTypeAndParams('fetchBalance', undefined, paramsUnified);
+        const [subTypeOption, paramsSubType] = this.handleOptionStringAndParams2(paramsType, 'fetchBalance', 'defaultSubType', 'subType');
+        const [isMultiAssetMode, paramsMultiAsset] = this.handleOptionBoolAndParams(paramsSubType, 'fetchBalance', 'multiAssetMode', false);
         const request = {};
         const spot = (type === 'spot');
         const future = (type === 'future');
-        const defaultSubType = this.safeString2(this.options, 'defaultSubType', 'subType', 'linear');
-        let subType = this.safeString2(options, 'defaultSubType', 'subType', defaultSubType);
-        subType = this.safeString2(params, 'defaultSubType', 'subType', subType);
-        const inverse = (subType === 'inverse');
-        const linear = (subType === 'linear');
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('fetchBalance', params);
-        params = this.omit(params, ['defaultSubType', 'subType']);
+        const swap = (type === 'swap');
+        const linear = (subTypeOption === undefined) || (subTypeOption === 'linear');
+        const inverse = subTypeOption !== undefined && subTypeOption === 'inverse';
+        const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchBalance', paramsMultiAsset);
         const isolated = (marginMode === 'isolated');
         const cross = (marginMode === 'cross');
         const margin = (type === 'margin') || (spot && (cross || isolated));
         let response = undefined;
-        if (spot || margin) {
+        if (isMultiAssetMode || (linear && (swap || future))) {
+            response = await this.contractPrivateGetV5AccountBalance(this.extend(request, paramsMarginMode));
+        }
+        else if (spot || margin) {
             if (margin) {
                 if (isolated) {
-                    response = await this.spotPrivateGetV1MarginAccountsBalance(this.extend(request, params));
+                    response = await this.spotPrivateGetV1MarginAccountsBalance(this.extend(request, paramsMarginMode));
                 }
                 else {
-                    response = await this.spotPrivateGetV1CrossMarginAccountsBalance(this.extend(request, params));
+                    response = await this.spotPrivateGetV1CrossMarginAccountsBalance(this.extend(request, paramsMarginMode));
                 }
             }
             else {
                 await this.loadAccounts();
-                const accountId = await this.fetchAccountIdByType(type, undefined, undefined, params);
+                const accountId = await this.fetchAccountIdByType(type, undefined, undefined, paramsMarginMode);
                 request['account-id'] = accountId;
-                response = await this.spotPrivateGetV1AccountAccountsAccountIdBalance(this.extend(request, params));
-            }
-        }
-        else if (isUnifiedAccount) {
-            response = await this.contractPrivateGetLinearSwapApiV3UnifiedAccountInfo(this.extend(request, params));
-        }
-        else if (linear) {
-            if (isolated) {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapAccountInfo(this.extend(request, params));
-            }
-            else {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapCrossAccountInfo(this.extend(request, params));
+                response = await this.spotPrivateGetV1AccountAccountsAccountIdBalance(this.extend(request, paramsMarginMode));
             }
         }
         else if (inverse) {
             if (future) {
-                response = await this.contractPrivatePostApiV1ContractAccountInfo(this.extend(request, params));
+                response = await this.contractPrivatePostApiV1ContractAccountInfo(this.extend(request, paramsMarginMode));
             }
             else {
-                response = await this.contractPrivatePostSwapApiV1SwapAccountInfo(this.extend(request, params));
+                response = await this.contractPrivatePostSwapApiV1SwapAccountInfo(this.extend(request, paramsMarginMode));
             }
         }
         //
@@ -3504,185 +3630,143 @@ export default class htx extends Exchange {
         //         "ts": 1637644827566
         //     }
         //
-        // linear cross futures and linear cross swap
+        // linear swap and multi asset mode
         //
         //     {
-        //         "status": "ok",
-        //         "data": [
-        //             {
-        //                 "futures_contract_detail": [
-        //                     {
-        //                         "symbol": "ETH",
-        //                         "contract_code": "ETH-USDT-220325",
-        //                         "margin_position": 0,
-        //                         "margin_frozen": 0,
-        //                         "margin_available": 200.000000000000000000,
-        //                         "profit_unreal": 0E-18,
-        //                         "liquidation_price": null,
-        //                         "lever_rate": 5,
-        //                         "adjust_factor": 0.060000000000000000,
-        //                         "contract_type": "quarter",
-        //                         "pair": "ETH-USDT",
-        //                         "business_type": "futures"
-        //                     },
-        //                 ],
-        //                 "margin_mode": "cross",
-        //                 "margin_account": "USDT",
-        //                 "margin_asset": "USDT",
-        //                 "margin_balance": 49.874186030200000000,
-        //                 "money_in": 50,
-        //                 "money_out": 0,
-        //                 "margin_static": 49.872786030200000000,
-        //                 "margin_position": 6.180000000000000000,
-        //                 "margin_frozen": 6.000000000000000000,
-        //                 "profit_unreal": 0.001400000000000000,
-        //                 "withdraw_available": 37.6927860302,
-        //                 "risk_rate": 271.984050521072796934,
-        //                 "new_risk_rate": 0.001858676950514399,
-        //                 "contract_detail": [
-        //                     {
-        //                         "symbol": "MANA",
-        //                         "contract_code": "MANA-USDT",
-        //                         "margin_position": 0,
-        //                         "margin_frozen": 0,
-        //                         "margin_available": 200.000000000000000000,
-        //                         "profit_unreal": 0E-18,
-        //                         "liquidation_price": null,
-        //                         "lever_rate": 5,
-        //                         "adjust_factor": 0.100000000000000000,
-        //                         "contract_type": "swap",
-        //                         "pair": "MANA-USDT",
-        //                         "business_type": "swap"
-        //                     },
-        //                 ]
-        //             }
-        //         ],
-        //         "ts": 1640915104870
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "state": "normal",
+        //             "equity": "174.216697577770536136",
+        //             "details": [
+        //                 {
+        //                     "currency": "USDT",
+        //                     "equity": "174.216697577770536136",
+        //                     "available": "174.216697577770536136",
+        //                     "profit_unreal": "0",
+        //                     "initial_margin": "0",
+        //                     "maintenance_margin": "0",
+        //                     "maintenance_margin_rate": "0",
+        //                     "initial_margin_rate": "0",
+        //                     "available_margin": "174.216697577770536136",
+        //                     "voucher": "0",
+        //                     "voucher_value": "0",
+        //                     "withdraw_available": "174.216697577770536136",
+        //                     "created_time": 1770293270932,
+        //                     "updated_time": 1770293270932,
+        //                     "isolated_equity": "0",
+        //                     "isolated_profit_unreal": "0"
+        //                 }
+        //             ],
+        //             "initial_margin": "0",
+        //             "maintenance_margin": "0",
+        //             "maintenance_margin_rate": "0",
+        //             "profit_unreal": "0",
+        //             "available_margin": "174.216697577770536136",
+        //             "voucher_value": "0",
+        //             "created_time": 1770293268881,
+        //             "updated_time": 1770293270932
+        //         },
+        //         "ts": 1770293281344
         //     }
         //
-        // TODO add balance parsing for linear swap
-        //
-        let result = { 'info': response };
+        const finalResponse = response;
+        let result = { 'info': finalResponse };
         const data = this.safeValue(response, 'data');
-        if (spot || margin) {
+        if (isMultiAssetMode || (linear && (swap || future))) {
+            const details = this.safeList(data, 'details', []);
+            for (let i = 0; i < details.length; i++) {
+                const balance = this.safeDict(details, i);
+                const currencyId = this.safeString(balance, 'currency');
+                const code = this.safeCurrencyCode(currencyId);
+                const account = this.account();
+                account['free'] = this.safeString(balance, 'available_margin');
+                account['total'] = this.safeString(balance, 'equity');
+                if (code !== undefined) {
+                    result[code] = account;
+                }
+            }
+            result = this.safeBalance(result);
+        }
+        else if (spot || margin) {
             if (isolated) {
                 for (let i = 0; i < data.length; i++) {
-                    const entry = data[i];
-                    const symbol = this.safeSymbol(this.safeString(entry, 'symbol'));
-                    const balances = this.safeValue(entry, 'list');
+                    const entry = this.safeDict(data, i);
+                    const balances = this.safeList(entry, 'list', []);
                     const subResult = {};
                     for (let j = 0; j < balances.length; j++) {
                         const balance = balances[j];
                         const currencyId = this.safeString(balance, 'currency');
                         const code = this.safeCurrencyCode(currencyId);
-                        subResult[code] = this.parseMarginBalanceHelper(balance, code, subResult);
+                        if (code !== undefined) {
+                            subResult[code] = this.parseMarginBalanceHelper(balance, code, subResult);
+                        }
                     }
-                    result[symbol] = this.safeBalance(subResult);
+                    const subCodes = Object.keys(subResult);
+                    for (let j = 0; j < subCodes.length; j++) {
+                        const subCode = subCodes[j];
+                        result = this.mergeBalanceAccount(result, subCode, subResult[subCode]);
+                    }
                 }
+                result = this.safeBalance(result);
             }
             else {
-                const balances = this.safeValue(data, 'list', []);
+                const balances = this.safeList(data, 'list', []);
                 for (let i = 0; i < balances.length; i++) {
                     const balance = balances[i];
                     const currencyId = this.safeString(balance, 'currency');
                     const code = this.safeCurrencyCode(currencyId);
-                    result[code] = this.parseMarginBalanceHelper(balance, code, result);
-                }
-                result = this.safeBalance(result);
-            }
-        }
-        else if (isUnifiedAccount) {
-            for (let i = 0; i < data.length; i++) {
-                const entry = data[i];
-                const marginAsset = this.safeString(entry, 'margin_asset');
-                const currencyCode = this.safeCurrencyCode(marginAsset);
-                if (isolated) {
-                    const isolated_swap = this.safeValue(entry, 'isolated_swap', {});
-                    for (let j = 0; j < isolated_swap.length; j++) {
-                        const balance = isolated_swap[j];
-                        const marketId = this.safeString(balance, 'contract_code');
-                        const subBalance = {
-                            'code': currencyCode,
-                            'free': this.safeNumber(balance, 'margin_available'),
-                        };
-                        const symbol = this.safeSymbol(marketId);
-                        result[symbol] = subBalance;
-                        result = this.safeBalance(result);
-                    }
-                }
-                else {
-                    const account = this.account();
-                    account['free'] = this.safeString(entry, 'margin_static');
-                    account['used'] = this.safeString(entry, 'margin_frozen');
-                    result[currencyCode] = account;
-                    result = this.safeBalance(result);
-                }
-            }
-        }
-        else if (linear) {
-            const first = this.safeValue(data, 0, {});
-            if (isolated) {
-                for (let i = 0; i < data.length; i++) {
-                    const balance = data[i];
-                    const marketId = this.safeString2(balance, 'contract_code', 'margin_account');
-                    const market = this.safeMarket(marketId);
-                    const currencyId = this.safeString(balance, 'margin_asset');
-                    const currency = this.safeCurrency(currencyId);
-                    const code = this.safeString(market, 'settle', currency['code']);
-                    // the exchange outputs positions for delisted markets
-                    // https://www.huobi.com/support/en-us/detail/74882968522337
-                    // we skip it if the market was delisted
                     if (code !== undefined) {
-                        const account = this.account();
-                        account['free'] = this.safeString(balance, 'margin_balance');
-                        account['used'] = this.safeString(balance, 'margin_frozen');
-                        const accountsByCode = {};
-                        accountsByCode[code] = account;
-                        const symbol = market['symbol'];
-                        result[symbol] = this.safeBalance(accountsByCode);
+                        result[code] = this.parseMarginBalanceHelper(balance, code, result);
                     }
                 }
-            }
-            else {
-                const account = this.account();
-                account['free'] = this.safeString(first, 'withdraw_available');
-                account['total'] = this.safeString(first, 'margin_balance');
-                const currencyId = this.safeString2(first, 'margin_asset', 'symbol');
-                const code = this.safeCurrencyCode(currencyId);
-                result[code] = account;
                 result = this.safeBalance(result);
             }
         }
         else if (inverse) {
             for (let i = 0; i < data.length; i++) {
-                const balance = data[i];
+                const balance = this.safeDict(data, i);
                 const currencyId = this.safeString(balance, 'symbol');
                 const code = this.safeCurrencyCode(currencyId);
                 const account = this.account();
                 account['free'] = this.safeString(balance, 'margin_available');
                 account['used'] = this.safeString(balance, 'margin_frozen');
-                result[code] = account;
+                if (code !== undefined) {
+                    result[code] = account;
+                }
             }
             result = this.safeBalance(result);
         }
         return result;
     }
+    /**
+     * @method
+     * @name htx#fetchOrder
+     * @description fetches information on an order made by the user
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-order-detail-of-an-order-based-on-client-order-id
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-the-order-detail-of-an-order
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-196a8401f83
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-information-of-an-order
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-information-of-an-order
+     * @param {string} id order id
+     * @param {string} [symbol] unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] *linear only* set to true if you want to fetch a trigger order
+     * @param {bool} [params.stopLossTakeProfit] *linear only* set to true if you want to fetch a stop-loss take-profit order
+     * @param {bool} [params.stopLoss] *linear only* set to true if you want to fetch a stop-loss order
+     * @param {bool} [params.takeProfit] *linear only* set to true if you want to fetch a take-profit order
+     * @param {bool} [params.trailing] *linear only* set to true if you want to fetch a trailing order
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async fetchOrder(id, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOrder
-         * @description fetches information on an order made by the user
-         * @param {string} symbol unified symbol of the market the order was made in
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchOrder', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrder', market, params);
         const request = {
         // spot -----------------------------------------------------------
         // 'order-id': 'id',
@@ -3698,49 +3782,81 @@ export default class htx extends Exchange {
         };
         let response = undefined;
         if (marketType === 'spot') {
-            const clientOrderId = this.safeString(params, 'clientOrderId');
+            const clientOrderId = this.safeString(paramsMarketType, 'clientOrderId');
             if (clientOrderId !== undefined) {
                 // will be filled below in extend ()
                 // they expect clientOrderId instead of client-order-id
                 // request['clientOrderId'] = clientOrderId;
-                response = await this.spotPrivateGetV1OrderOrdersGetClientOrder(this.extend(request, params));
+                response = await this.spotPrivateGetV1OrderOrdersGetClientOrder(this.extend(request, paramsMarketType));
             }
             else {
                 request['order-id'] = id;
-                response = await this.spotPrivateGetV1OrderOrdersOrderId(this.extend(request, params));
+                response = await this.spotPrivateGetV1OrderOrdersOrderId(this.extend(request, paramsMarketType));
             }
         }
         else {
-            if (symbol === undefined) {
-                throw new ArgumentsRequired(this.id + ' fetchOrder() requires a symbol argument');
-            }
-            const clientOrderId = this.safeString2(params, 'client_order_id', 'clientOrderId');
+            const trigger = this.safeBool2(paramsMarketType, 'stop', 'trigger');
+            const stopLossTakeProfit = this.safeBool(paramsMarketType, 'stopLossTakeProfit', false);
+            const stopLoss = this.safeBool(paramsMarketType, 'stopLoss', false);
+            const takeProfit = this.safeBool(paramsMarketType, 'takeProfit', false);
+            const trailing = this.safeBool(paramsMarketType, 'trailing', false);
+            const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || trailing);
+            const paramsOmitted = this.omit(paramsMarketType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit']);
+            const clientOrderId = this.safeStringN(paramsOmitted, ['client_order_id', 'clientOrderId', 'algo_client_order_id']);
+            const paramsClientOrderId = (clientOrderId !== undefined) ? this.omit(paramsOmitted, ['client_order_id', 'clientOrderId', 'algo_client_order_id']) : paramsOmitted;
             if (clientOrderId === undefined) {
-                request['order_id'] = id;
+                if (isAlgo) {
+                    request['algo_id'] = id;
+                }
+                else {
+                    request['order_id'] = id;
+                }
             }
             else {
-                request['client_order_id'] = clientOrderId;
-                params = this.omit(params, ['client_order_id', 'clientOrderId']);
-            }
-            request['contract_code'] = market['id'];
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('fetchOrder', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapOrderInfo(this.extend(request, params));
+                if (isAlgo) {
+                    request['algo_client_order_id'] = clientOrderId;
                 }
-                else if (marginMode === 'cross') {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapCrossOrderInfo(this.extend(request, params));
+                else {
+                    request['client_order_id'] = clientOrderId;
                 }
             }
-            else if (market['inverse']) {
+            if (this.safeBool(market, 'linear', false)) {
+                if (isAlgo) {
+                    if (trigger === true) {
+                        request['type'] = 'trigger';
+                    }
+                    else if (trailing) {
+                        request['type'] = 'trailing_stop';
+                    }
+                    else if (stopLossTakeProfit) {
+                        request['type'] = 'tpsl';
+                    }
+                    else if (stopLoss) {
+                        request['type'] = 'sl';
+                    }
+                    else if (takeProfit) {
+                        request['type'] = 'tp';
+                    }
+                    response = await this.contractPrivateGetV5AlgoOrder(this.extend(request, paramsClientOrderId));
+                }
+                else {
+                    if (symbol === undefined) {
+                        throw new ArgumentsRequired(this.id + ' fetchOrder() requires a symbol argument');
+                    }
+                    request['contract_code'] = this.safeString(market, 'id');
+                    const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchOrder', paramsClientOrderId, 'cross');
+                    request['margin_mode'] = marginMode;
+                    response = await this.contractPrivateGetV5TradeOrder(this.extend(request, paramsMarginMode));
+                }
+            }
+            else if (this.safeBool(market, 'inverse', false)) {
                 if (marketType === 'future') {
-                    request['symbol'] = market['settleId'];
-                    response = await this.contractPrivatePostApiV1ContractOrderInfo(this.extend(request, params));
+                    request['symbol'] = this.safeString(market, 'settleId');
+                    response = await this.contractPrivatePostApiV1ContractOrderInfo(this.extend(request, paramsClientOrderId));
                 }
                 else if (marketType === 'swap') {
-                    response = await this.contractPrivatePostSwapApiV1SwapOrderInfo(this.extend(request, params));
+                    request['contract_code'] = this.safeString(market, 'id');
+                    response = await this.contractPrivatePostSwapApiV1SwapOrderInfo(this.extend(request, paramsClientOrderId));
                 }
                 else {
                     throw new NotSupported(this.id + ' fetchOrder() does not support ' + marketType + ' markets');
@@ -3771,125 +3887,102 @@ export default class htx extends Exchange {
         //         }
         //     }
         //
-        // linear swap cross margin
+        // linear swap
         //
         //     {
-        //         "status":"ok",
-        //         "data":[
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "id": "1513828877079584768",
+        //             "side": "buy",
+        //             "type": "limit",
+        //             "price": "50000",
+        //             "volume": "1",
+        //             "state": "new",
+        //             "profit": null,
+        //             "contract_code": "BTC-USDT",
+        //             "position_side": "long",
+        //             "price_match": null,
+        //             "order_id": "1513828877079584768",
+        //             "client_order_id": "1513828877079584768",
+        //             "margin_mode": "cross",
+        //             "lever_rate": 20,
+        //             "order_source": "api",
+        //             "reduce_only": false,
+        //             "time_in_force": "gtc",
+        //             "tp_trigger_price": "",
+        //             "tp_order_price": "",
+        //             "tp_type": "0",
+        //             "tp_trigger_price_type": "",
+        //             "sl_trigger_price": "",
+        //             "sl_order_price": "",
+        //             "sl_type": "0",
+        //             "sl_trigger_price_type": "",
+        //             "trade_avg_price": "0",
+        //             "trade_volume": "0",
+        //             "trade_turnover": "0",
+        //             "fee_currency": "",
+        //             "fee": "0",
+        //             "price_protect": false,
+        //             "real_profit": null,
+        //             "contract_type": "swap",
+        //             "created_time": "1780966529876",
+        //             "updated_time": "1780966572409",
+        //             "cancel_reason": null,
+        //             "self_match_prevent": "cancel_taker"
+        //         },
+        //         "ts": 1780966573200
+        //     }
+        //
+        // linear swap algo
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
         //             {
-        //                 "business_type":"swap",
-        //                 "contract_type":"swap",
-        //                 "pair":"BTC-USDT",
-        //                 "symbol":"BTC",
-        //                 "contract_code":"BTC-USDT",
-        //                 "volume":1,
-        //                 "price":3000,
-        //                 "order_price_type":"limit",
-        //                 "order_type":1,
-        //                 "direction":"buy",
-        //                 "offset":"open",
-        //                 "lever_rate":1,
-        //                 "order_id":924912513206878210,
-        //                 "client_order_id":null,
-        //                 "created_at":1640557927189,
-        //                 "trade_volume":0,
-        //                 "trade_turnover":0,
-        //                 "fee":0,
-        //                 "trade_avg_price":null,
-        //                 "margin_frozen":3.000000000000000000,
-        //                 "profit":0,
-        //                 "status":3,
-        //                 "order_source":"api",
-        //                 "order_id_str":"924912513206878210",
-        //                 "fee_asset":"USDT",
-        //                 "liquidation_type":"0",
-        //                 "canceled_at":0,
-        //                 "margin_asset":"USDT",
-        //                 "margin_account":"USDT",
-        //                 "margin_mode":"cross",
-        //                 "is_tpsl":0,
-        //                 "real_profit":0
+        //                 "id": "162320614",
+        //                 "volume": "2",
+        //                 "type": "tp",
+        //                 "state": "active",
+        //                 "side": "sell",
+        //                 "algo_id": "1513832307038027776",
+        //                 "contract_code": "BTC-USDT",
+        //                 "position_side": "long",
+        //                 "margin_mode": "cross",
+        //                 "created_time": "1780967347642",
+        //                 "updated_time": "1780967347848",
+        //                 "order_source": "api",
+        //                 "tp_trigger_price": "101000",
+        //                 "tp_order_price": "0",
+        //                 "tp_type": "market",
+        //                 "tp_trigger_price_type": "last"
         //             }
         //         ],
-        //         "ts":1640557982556
+        //         "ts": 1780967407144
         //     }
         //
-        // linear swap isolated margin detail
-        //
-        //     {
-        //         "status": "ok",
-        //         "data": {
-        //             "symbol": "BTC",
-        //             "contract_code": "BTC-USDT",
-        //             "instrument_price": 0,
-        //             "final_interest": 0,
-        //             "adjust_value": 0,
-        //             "lever_rate": 10,
-        //             "direction": "sell",
-        //             "offset": "open",
-        //             "volume": 1.000000000000000000,
-        //             "price": 13059.800000000000000000,
-        //             "created_at": 1603703614712,
-        //             "canceled_at": 0,
-        //             "order_source": "api",
-        //             "order_price_type": "opponent",
-        //             "margin_frozen": 0,
-        //             "profit": 0,
-        //             "trades": [
-        //                 {
-        //                     "trade_id": 131560927,
-        //                     "trade_price": 13059.800000000000000000,
-        //                     "trade_volume": 1.000000000000000000,
-        //                     "trade_turnover": 13.059800000000000000,
-        //                     "trade_fee": -0.005223920000000000,
-        //                     "created_at": 1603703614715,
-        //                     "role": "taker",
-        //                     "fee_asset": "USDT",
-        //                     "profit": 0,
-        //                     "real_profit": 0,
-        //                     "id": "131560927-770334322963152896-1"
-        //                 }
-        //             ],
-        //             "total_page": 1,
-        //             "current_page": 1,
-        //             "total_size": 1,
-        //             "liquidation_type": "0",
-        //             "fee_asset": "USDT",
-        //             "fee": -0.005223920000000000,
-        //             "order_id": 770334322963152896,
-        //             "order_id_str": "770334322963152896",
-        //             "client_order_id": 57012021045,
-        //             "order_type": "1",
-        //             "status": 6,
-        //             "trade_avg_price": 13059.800000000000000000,
-        //             "trade_turnover": 13.059800000000000000,
-        //             "trade_volume": 1.000000000000000000,
-        //             "margin_asset": "USDT",
-        //             "margin_mode": "isolated",
-        //             "margin_account": "BTC-USDT",
-        //             "real_profit": 0,
-        //             "is_tpsl": 0
-        //         },
-        //         "ts": 1603703678477
-        //     }
-        let order = this.safeValue(response, 'data');
-        if (Array.isArray(order)) {
-            order = this.safeValue(order, 0);
+        let order = this.safeDict(response, 'data');
+        if (order === undefined) {
+            order = this.safeDict(this.safeList(response, 'data', []), 0, {});
         }
-        return this.parseOrder(order);
+        return this.parseOrder(order, market);
     }
     parseMarginBalanceHelper(balance, code, result) {
         let account = undefined;
         if (code in result) {
-            account = result[code];
+            account = this.safeDict(result, code);
         }
         else {
             account = this.account();
         }
-        if (balance['type'] === 'trade') {
+        if (account === undefined) {
+            throw new ExchangeError(this.id + ' parseMarginBalanceHelper() could not resolve account');
+        }
+        if (this.safeString(balance, 'type') === 'trade') {
             account['free'] = this.safeString(balance, 'balance');
         }
-        if (balance['type'] === 'frozen') {
+        if (this.safeString(balance, 'type') === 'frozen') {
             account['used'] = this.safeString(balance, 'balance');
         }
         return account;
@@ -3901,9 +3994,11 @@ export default class htx extends Exchange {
                 throw new ArgumentsRequired(this.id + ' fetchOrders() requires a symbol argument');
             }
         }
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
-        let request = {
+        const request = {
             // spot_private_get_v1_order_orders GET /v1/order/orders ----------
             // 'symbol': market['id'], // required
             // 'types': 'buy-market,sell-market,buy-limit,sell-limit,buy-ioc,sell-ioc,buy-stop-limit,sell-stop-limit,buy-limit-fok,sell-limit-fok,buy-stop-limit-fok,sell-stop-limit-fok',
@@ -3928,16 +4023,16 @@ export default class htx extends Exchange {
             request['start-time'] = since; // a window of 48 hours within 180 days
             request['end-time'] = this.sum(since, 48 * 60 * 60 * 1000);
         }
-        [request, params] = this.handleUntilOption('end-time', request, params);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end-time', request, params);
         if (limit !== undefined) {
-            request['size'] = limit;
+            requestUntil['size'] = limit;
         }
         let response = undefined;
         if (method === 'spot_private_get_v1_order_orders') {
-            response = await this.spotPrivateGetV1OrderOrders(this.extend(request, params));
+            response = await this.spotPrivateGetV1OrderOrders(this.extend(requestUntil, paramsUntil));
         }
         else {
-            response = await this.spotPrivateGetV1OrderHistory(this.extend(request, params));
+            response = await this.spotPrivateGetV1OrderHistory(this.extend(requestUntil, paramsUntil));
         }
         //
         // spot_private_get_v1_order_orders GET /v1/order/orders
@@ -3965,385 +4060,391 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         return this.parseOrders(data, market, since, limit);
     }
     async fetchSpotOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         return await this.fetchSpotOrdersByStates('pre-submitted,submitted,partial-filled,filled,partial-canceled,canceled', symbol, since, limit, params);
     }
     async fetchClosedSpotOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchSpotOrdersByStates('filled,partial-canceled,canceled', symbol, since, limit, params);
+        return await this.fetchSpotOrdersByStates('filled', symbol, since, limit, params);
     }
     async fetchContractOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (symbol === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchContractOrders() requires a symbol argument');
         }
-        await this.loadMarkets();
-        const market = this.market(symbol);
-        let request = {
-            // POST /api/v1/contract_hisorders inverse futures ----------------
-            // 'symbol': market['settleId'], // BTC, ETH, ...
-            // 'order_type': '1', // 1 limit，3 opponent，4 lightning, 5 trigger order, 6 pst_only, 7 optimal_5, 8 optimal_10, 9 optimal_20, 10 fok, 11 ioc
-            // POST /swap-api/v3/swap_hisorders inverse swap ------------------
-            // POST /linear-swap-api/v3/swap_hisorders linear isolated --------
-            // POST /linear-swap-api/v3/swap_cross_hisorders linear cross -----
-            'trade_type': 0,
-            'status': '0', // support multiple query seperated by ',',such as '3,4,5', 0: all. 3. Have sumbmitted the orders; 4. Orders partially matched; 5. Orders cancelled with partially matched; 6. Orders fully matched; 7. Orders cancelled;
-        };
-        let response = undefined;
-        const stop = this.safeValue(params, 'stop');
-        const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-        const trailing = this.safeBool(params, 'trailing', false);
-        params = this.omit(params, ['stop', 'stopLossTakeProfit', 'trailing']);
-        if (stop || stopLossTakeProfit || trailing) {
-            if (limit !== undefined) {
-                request['page_size'] = limit;
-            }
-            request['contract_code'] = market['id'];
-            request['create_date'] = 90;
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        else {
-            if (since !== undefined) {
-                request['start_time'] = since; // max 90 days back
-                // request['end_time'] = since + 172800000; // 48 hours window
+        const market = this.market(symbol);
+        let request = {};
+        let paramsUntil = undefined;
+        let response = undefined;
+        const trigger = this.safeBool2(params, 'stop', 'trigger');
+        const stopLossTakeProfit = this.safeBool(params, 'stopLossTakeProfit', false);
+        const stopLoss = this.safeBool(params, 'stopLoss', false);
+        const takeProfit = this.safeBool(params, 'takeProfit', false);
+        const trailing = this.safeBool(params, 'trailing', false);
+        const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
+        const paramsOmitted = this.omit(params, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit']);
+        if (since !== undefined) {
+            request['start_time'] = since;
+        }
+        [request, paramsUntil] = this.handleUntilOption('end_time', request, paramsOmitted);
+        if (this.safeBool(market, 'linear', false)) {
+            if (limit !== undefined) {
+                request['limit'] = limit;
             }
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchContractOrders', paramsUntil, 'cross');
+            request['margin_mode'] = marginMode;
+            request['contract_code'] = market['id'];
+            if (isAlgo) {
+                if (trigger === true) {
+                    request['type'] = 'trigger';
+                }
+                else if (trailing) {
+                    request['type'] = 'trailing_stop';
+                }
+                else if (stopLossTakeProfit) {
+                    request['type'] = 'tpsl';
+                }
+                else if (stopLoss) {
+                    request['type'] = 'sl';
+                }
+                else if (takeProfit) {
+                    request['type'] = 'tp';
+                }
+                response = await this.contractPrivateGetV5AlgoOrderHistory(this.extend(request, paramsMarginMode));
+                //
+                //     {
+                //         "code": 200,
+                //         "message": "Success",
+                //         "data": [
+                //             {
+                //                 "id": "162320614",
+                //                 "volume": "2",
+                //                 "type": "tp",
+                //                 "state": "canceled",
+                //                 "side": "sell",
+                //                 "algo_id": "1513832307038027776",
+                //                 "contract_code": "BTC-USDT",
+                //                 "position_side": "long",
+                //                 "margin_mode": "cross",
+                //                 "created_time": "1780967347642",
+                //                 "updated_time": "1780967772476",
+                //                 "order_source": "api",
+                //                 "tp_trigger_price": "101000",
+                //                 "tp_order_price": "0",
+                //                 "tp_type": "market",
+                //                 "tp_trigger_price_type": "last"
+                //             }
+                //         ],
+                //         "ts": 1780997351797
+                //     }
+                //
+            }
+            else {
+                response = await this.contractPrivateGetV5TradeOrderHistory(this.extend(request, paramsMarginMode));
+                //
+                //     {
+                //         "code": 200,
+                //         "message": "Success",
+                //         "data": [
+                //             {
+                //                 "id": "1513834754654384129",
+                //                 "side": "sell",
+                //                 "type": "market",
+                //                 "price": "0",
+                //                 "volume": "2",
+                //                 "state": "filled",
+                //                 "profit": "-0.3656",
+                //                 "contract_code": "BTC-USDT",
+                //                 "position_side": "long",
+                //                 "price_match": null,
+                //                 "order_id": "1513834754585190400",
+                //                 "client_order_id": "1513834754585190400",
+                //                 "margin_mode": "cross",
+                //                 "lever_rate": 20,
+                //                 "order_source": "api",
+                //                 "reduce_only": true,
+                //                 "time_in_force": "gtc",
+                //                 "tp_trigger_price": "",
+                //                 "tp_order_price": "",
+                //                 "tp_type": null,
+                //                 "tp_trigger_price_type": null,
+                //                 "sl_trigger_price": "",
+                //                 "sl_order_price": "",
+                //                 "sl_type": null,
+                //                 "sl_trigger_price_type": null,
+                //                 "trade_avg_price": "62688.2",
+                //                 "trade_volume": "2",
+                //                 "trade_turnover": "125.3764",
+                //                 "fee_currency": "USDT",
+                //                 "fee": "-0.07522584",
+                //                 "price_protect": false,
+                //                 "contract_type": "swap",
+                //                 "created_time": "1780967931182",
+                //                 "updated_time": "1780967931194",
+                //                 "cancel_reason": null,
+                //                 "self_match_prevent": "cancel_taker"
+                //             }
+                //         ],
+                //         "ts": 1780998077332
+                //     }
+                //
+            }
+        }
+        else if (this.safeBool(market, 'inverse', false)) {
             request['contract'] = market['id'];
             request['type'] = 1; // 1:All Orders,2:Order in Finished Status
-        }
-        [request, params] = this.handleUntilOption('end_time', request, params);
-        if (market['linear']) {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('fetchContractOrders', params);
-            marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-            if (marginMode === 'isolated') {
-                if (stop) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerHisorders(this.extend(request, params));
+            request['trade_type'] = 0; // 0:All; 1: Open long; 2: Open short; 3: Close short; 4: Close long; 5: Liquidate long positions; 6: Liquidate short positions, 17:buy(one-way mode), 18:sell(one-way mode)
+            request['status'] = '0'; // support multiple query separated by ',',such as '3,4,5', 0: all. 3. Have submitted the orders; 4. Orders partially matched; 5. Orders cancelled with partially matched; 6. Orders fully matched; 7. Orders cancelled;
+            if (this.safeBool(market, 'swap', false)) {
+                if (trigger === true) {
+                    response = await this.contractPrivatePostSwapApiV1SwapTriggerHisorders(this.extend(request, paramsUntil));
                 }
                 else if (stopLossTakeProfit) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapTpslHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostSwapApiV1SwapTpslHisorders(this.extend(request, paramsUntil));
                 }
                 else if (trailing) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapTrackHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostSwapApiV1SwapTrackHisorders(this.extend(request, paramsUntil));
                 }
                 else {
-                    response = await this.contractPrivatePostLinearSwapApiV3SwapHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostSwapApiV3SwapHisorders(this.extend(request, paramsUntil));
                 }
             }
-            else if (marginMode === 'cross') {
-                if (stop) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerHisorders(this.extend(request, params));
-                }
-                else if (stopLossTakeProfit) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslHisorders(this.extend(request, params));
-                }
-                else if (trailing) {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTrackHisorders(this.extend(request, params));
-                }
-                else {
-                    response = await this.contractPrivatePostLinearSwapApiV3SwapCrossHisorders(this.extend(request, params));
-                }
-            }
-        }
-        else if (market['inverse']) {
-            if (market['swap']) {
-                if (stop) {
-                    response = await this.contractPrivatePostSwapApiV1SwapTriggerHisorders(this.extend(request, params));
-                }
-                else if (stopLossTakeProfit) {
-                    response = await this.contractPrivatePostSwapApiV1SwapTpslHisorders(this.extend(request, params));
-                }
-                else if (trailing) {
-                    response = await this.contractPrivatePostSwapApiV1SwapTrackHisorders(this.extend(request, params));
-                }
-                else {
-                    response = await this.contractPrivatePostSwapApiV3SwapHisorders(this.extend(request, params));
-                }
-            }
-            else if (market['future']) {
+            else if (this.safeBool(market, 'future', false)) {
                 request['symbol'] = market['settleId'];
-                if (stop) {
-                    response = await this.contractPrivatePostApiV1ContractTriggerHisorders(this.extend(request, params));
+                if (trigger === true) {
+                    response = await this.contractPrivatePostApiV1ContractTriggerHisorders(this.extend(request, paramsUntil));
                 }
                 else if (stopLossTakeProfit) {
-                    response = await this.contractPrivatePostApiV1ContractTpslHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostApiV1ContractTpslHisorders(this.extend(request, paramsUntil));
                 }
                 else if (trailing) {
-                    response = await this.contractPrivatePostApiV1ContractTrackHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostApiV1ContractTrackHisorders(this.extend(request, paramsUntil));
                 }
                 else {
-                    response = await this.contractPrivatePostApiV3ContractHisorders(this.extend(request, params));
+                    response = await this.contractPrivatePostApiV3ContractHisorders(this.extend(request, paramsUntil));
                 }
             }
         }
-        //
-        // future and swap
-        //
-        //     {
-        //         "code": 200,
-        //         "msg": "ok",
-        //         "data": [
-        //             {
-        //                 "direction": "buy",
-        //                 "offset": "open",
-        //                 "volume": 1.000000000000000000,
-        //                 "price": 25000.000000000000000000,
-        //                 "profit": 0E-18,
-        //                 "pair": "BTC-USDT",
-        //                 "query_id": 47403349100,
-        //                 "order_id": 1103683465337593856,
-        //                 "contract_code": "BTC-USDT-230505",
-        //                 "symbol": "BTC",
-        //                 "lever_rate": 5,
-        //                 "create_date": 1683180243577,
-        //                 "order_source": "web",
-        //                 "canceled_source": "web",
-        //                 "order_price_type": 1,
-        //                 "order_type": 1,
-        //                 "margin_frozen": 0E-18,
-        //                 "trade_volume": 0E-18,
-        //                 "trade_turnover": 0E-18,
-        //                 "fee": 0E-18,
-        //                 "trade_avg_price": 0,
-        //                 "status": 7,
-        //                 "order_id_str": "1103683465337593856",
-        //                 "fee_asset": "USDT",
-        //                 "fee_amount": 0,
-        //                 "fee_quote_amount": 0,
-        //                 "liquidation_type": "0",
-        //                 "margin_asset": "USDT",
-        //                 "margin_mode": "cross",
-        //                 "margin_account": "USDT",
-        //                 "update_time": 1683180352034,
-        //                 "is_tpsl": 0,
-        //                 "real_profit": 0,
-        //                 "trade_partition": "USDT",
-        //                 "reduce_only": 0,
-        //                 "contract_type": "this_week",
-        //                 "business_type": "futures"
-        //             }
-        //         ],
-        //         "ts": 1683239909141
-        //     }
-        //
-        // trigger
-        //
-        //     {
-        //         "status": "ok",
-        //         "data": {
-        //             "orders": [
-        //                 {
-        //                     "contract_type": "swap",
-        //                     "business_type": "swap",
-        //                     "pair": "BTC-USDT",
-        //                     "symbol": "BTC",
-        //                     "contract_code": "BTC-USDT",
-        //                     "trigger_type": "le",
-        //                     "volume": 1.000000000000000000,
-        //                     "order_type": 1,
-        //                     "direction": "buy",
-        //                     "offset": "open",
-        //                     "lever_rate": 1,
-        //                     "order_id": 1103670703588327424,
-        //                     "order_id_str": "1103670703588327424",
-        //                     "relation_order_id": "-1",
-        //                     "order_price_type": "limit",
-        //                     "status": 6,
-        //                     "order_source": "web",
-        //                     "trigger_price": 25000.000000000000000000,
-        //                     "triggered_price": null,
-        //                     "order_price": 24000.000000000000000000,
-        //                     "created_at": 1683177200945,
-        //                     "triggered_at": null,
-        //                     "order_insert_at": 0,
-        //                     "canceled_at": 1683179075234,
-        //                     "fail_code": null,
-        //                     "fail_reason": null,
-        //                     "margin_mode": "cross",
-        //                     "margin_account": "USDT",
-        //                     "update_time": 1683179075958,
-        //                     "trade_partition": "USDT",
-        //                     "reduce_only": 0
-        //                 },
-        //             ],
-        //             "total_page": 1,
-        //             "current_page": 1,
-        //             "total_size": 2
-        //         },
-        //         "ts": 1683239702792
-        //     }
-        //
-        // stop-loss and take-profit
-        //
-        //     {
-        //         "status": "ok",
-        //         "data": {
-        //             "orders": [
-        //                 {
-        //                     "contract_type": "swap",
-        //                     "business_type": "swap",
-        //                     "pair": "BTC-USDT",
-        //                     "symbol": "BTC",
-        //                     "contract_code": "BTC-USDT",
-        //                     "margin_mode": "cross",
-        //                     "margin_account": "USDT",
-        //                     "volume": 1.000000000000000000,
-        //                     "order_type": 1,
-        //                     "tpsl_order_type": "sl",
-        //                     "direction": "sell",
-        //                     "order_id": 1103680386844839936,
-        //                     "order_id_str": "1103680386844839936",
-        //                     "order_source": "web",
-        //                     "trigger_type": "le",
-        //                     "trigger_price": 25000.000000000000000000,
-        //                     "created_at": 1683179509613,
-        //                     "order_price_type": "market",
-        //                     "status": 11,
-        //                     "source_order_id": null,
-        //                     "relation_tpsl_order_id": "-1",
-        //                     "canceled_at": 0,
-        //                     "fail_code": null,
-        //                     "fail_reason": null,
-        //                     "triggered_price": null,
-        //                     "relation_order_id": "-1",
-        //                     "update_time": 1683179968231,
-        //                     "order_price": 0E-18,
-        //                     "trade_partition": "USDT"
-        //                 },
-        //             ],
-        //             "total_page": 1,
-        //             "current_page": 1,
-        //             "total_size": 2
-        //         },
-        //         "ts": 1683229230233
-        //     }
-        //
-        let orders = this.safeValue(response, 'data');
-        if (!Array.isArray(orders)) {
-            orders = this.safeValue(orders, 'orders', []);
+        let orders = this.safeList(response, 'data');
+        if (orders === undefined) {
+            orders = this.safeList(this.safeDict(response, 'data'), 'orders', []);
         }
         return this.parseOrders(orders, market, since, limit);
     }
     async fetchClosedContractOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        const request = {
-            'status': '5,6,7', // comma separated, 0 all, 3 submitted orders, 4 partially matched, 5 partially cancelled, 6 fully matched and closed, 7 canceled
-        };
+        if (symbol === undefined) {
+            throw new ArgumentsRequired(this.id + ' fetchClosedContractOrders() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const request = {};
+        const market = this.market(symbol);
+        if (this.safeBool(market, 'linear', false)) {
+            const trigger = this.safeBool2(params, 'stop', 'trigger');
+            const stopLossTakeProfit = this.safeBool(params, 'stopLossTakeProfit', false);
+            const stopLoss = this.safeBool(params, 'stopLoss', false);
+            const takeProfit = this.safeBool(params, 'takeProfit', false);
+            const trailing = this.safeBool(params, 'trailing', false);
+            const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
+            if (isAlgo) {
+                request['states'] = 'effective';
+            }
+            else {
+                request['states'] = 'filled';
+            }
+        }
+        else {
+            request['status'] = '6';
+        }
         return await this.fetchContractOrders(symbol, since, limit, this.extend(request, params));
     }
+    /**
+     * @method
+     * @name htx#fetchOrders
+     * @description fetches information on multiple orders made by the user
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-historical-orders-within-48-hours
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19589bc57bc
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b979b0aa2
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-history-orders-new
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-history-orders-via-multiple-fields-new
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {bool} [params.trigger] *contract only* if the orders are trigger trigger orders or not
+     * @param {bool} [params.trailing] *contract only* set to true if you want to fetch trailing stop orders
+     * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss and take-profit orders
+     * @param {bool} [params.stopLoss] *contract only* set to true if you want to fetch stop loss orders
+     * @param {bool} [params.takeProfit] *contract only* set to true if you want to fetch take profit orders
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async fetchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOrders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-orders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#search-historical-orders-within-48-hours
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-get-history-orders-new
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-get-history-orders-new
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-history-orders-new
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-history-orders-via-multiple-fields-new
-         * @description fetches information on multiple orders made by the user
-         * @param {string} symbol unified market symbol of the market orders were made in
-         * @param {int} [since] the earliest time in ms to fetch orders for
-         * @param {int} [limit] the maximum number of order structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [params.stop] *contract only* if the orders are stop trigger orders or not
-         * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
-         * @param {int} [params.until] the latest time in ms to fetch entries for
-         * @param {boolean} [params.trailing] *contract only* set to true if you want to fetch trailing stop orders
-         * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOrders', market, params);
         const contract = (marketType === 'swap') || (marketType === 'future');
         if (contract && (symbol === undefined)) {
             throw new ArgumentsRequired(this.id + ' fetchOrders() requires a symbol argument for ' + marketType + ' orders');
         }
         if (contract) {
-            return await this.fetchContractOrders(symbol, since, limit, params);
+            return await this.fetchContractOrders(symbol, since, limit, paramsMarketType);
         }
         else {
-            return await this.fetchSpotOrders(symbol, since, limit, params);
+            return await this.fetchSpotOrders(symbol, since, limit, paramsMarketType);
         }
     }
-    async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchClosedOrders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-orders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#search-historical-orders-within-48-hours
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-get-history-orders-new
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-get-history-orders-new
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-history-orders-new
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-history-orders-via-multiple-fields-new
-         * @description fetches information on multiple closed orders made by the user
-         * @param {string} symbol unified market symbol of the market orders were made in
-         * @param {int} [since] the earliest time in ms to fetch orders for
-         * @param {int} [limit] the maximum number of order structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {int} [params.until] the latest time in ms to fetch entries for
-         * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-         * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchClosedOrders', 'paginate');
+    /**
+     * @method
+     * @name htx#fetchCanceledOrders
+     * @description fetches information on multiple canceled orders made by the user
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-historical-orders-within-48-hours
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19589bc57bc
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b979b0aa2
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-history-orders-new
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-history-orders-via-multiple-fields-new
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchCanceledOrders', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic('fetchClosedOrders', symbol, since, limit, params, 100);
+            return await this.fetchPaginatedCallDynamic('fetchCanceledOrders', symbol, since, limit, paramsPaginate, 100);
         }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchClosedOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchCanceledOrders', market, paramsPaginate);
         if (marketType === 'spot') {
-            return await this.fetchClosedSpotOrders(symbol, since, limit, params);
+            return await this.fetchSpotOrdersByStates('partial-canceled,canceled', symbol, since, limit, paramsMarketType);
         }
         else {
-            return await this.fetchClosedContractOrders(symbol, since, limit, params);
+            if (symbol === undefined) {
+                throw new ArgumentsRequired(this.id + ' fetchCanceledOrders() requires a symbol argument for ' + marketType + ' orders');
+            }
+            const request = {};
+            if (this.safeBool(market, 'linear', false)) {
+                const trigger = this.safeBool2(paramsMarketType, 'stop', 'trigger');
+                const stopLossTakeProfit = this.safeBool(paramsMarketType, 'stopLossTakeProfit', false);
+                const stopLoss = this.safeBool(paramsMarketType, 'stopLoss', false);
+                const takeProfit = this.safeBool(paramsMarketType, 'takeProfit', false);
+                const trailing = this.safeBool(paramsMarketType, 'trailing', false);
+                const isAlgo = ((trigger === true) || stopLoss || takeProfit || stopLossTakeProfit || (trailing));
+                if (isAlgo) {
+                    request['states'] = 'canceled';
+                }
+                else {
+                    request['states'] = 'partially_canceled,canceled';
+                }
+            }
+            else {
+                request['status'] = '5,7'; // comma separated, 0 all, 3 submitted orders, 4 partially matched, 5 partially cancelled, 6 fully matched and closed, 7 canceled
+            }
+            return await this.fetchContractOrders(symbol, since, limit, this.extend(request, paramsMarketType));
         }
     }
+    /**
+     * @method
+     * @name htx#fetchClosedOrders
+     * @description fetches information on multiple closed orders made by the user
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-historical-orders-within-48-hours
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19589bc57bc
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b979b0aa2
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-history-orders-new
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-history-orders-via-multiple-fields-new
+     * @param {string} symbol unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchClosedOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallDynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate, 100);
+        }
+        let market = undefined;
+        if (symbol !== undefined) {
+            market = this.market(symbol);
+        }
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchClosedOrders', market, paramsPaginate);
+        if (marketType === 'spot') {
+            return await this.fetchClosedSpotOrders(symbol, since, limit, paramsMarketType);
+        }
+        else {
+            return await this.fetchClosedContractOrders(symbol, since, limit, paramsMarketType);
+        }
+    }
+    /**
+     * @method
+     * @name htx#fetchOpenOrders
+     * @description fetch all unfilled currently open orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-open-orders
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19589587da5
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b9754d736
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch open orders for
+     * @param {int} [limit] the maximum number of open order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] *contract only* if the orders are trigger trigger orders or not
+     * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
+     * @param {bool} [params.stopLoss] *linear swap contract only* if the orders are stop-loss orders
+     * @param {bool} [params.takeProfit] *linear swap contract only* if the orders are take-profit orders
+     * @param {bool} [params.trailing] *contract only* set to true if you want to fetch trailing stop orders
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOpenOrders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-open-orders
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-current-unfilled-order-acquisition
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-current-unfilled-order-acquisition
-         * @description fetch all unfilled currently open orders
-         * @param {string} symbol unified market symbol
-         * @param {int} [since] the earliest time in ms to fetch open orders for
-         * @param {int} [limit] the maximum number of open order structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [params.stop] *contract only* if the orders are stop trigger orders or not
-         * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
-         * @param {boolean} [params.trailing] *contract only* set to true if you want to fetch trailing stop orders
-         * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
         const request = {};
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOpenOrders', market, paramsMarketType, 'linear');
+        const isLinear = (subType === 'linear');
         let response = undefined;
         if (marketType === 'spot') {
             if (symbol !== undefined) {
-                request['symbol'] = market['id'];
+                request['symbol'] = this.safeString(market, 'id');
             }
             // todo replace with fetchAccountIdByType
-            let accountId = this.safeString(params, 'account-id');
+            let accountId = this.safeString(paramsSubType, 'account-id');
             if (accountId === undefined) {
                 // pick the first account
                 await this.loadAccounts();
                 for (let i = 0; i < this.accounts.length; i++) {
                     const account = this.accounts[i];
-                    if (account['type'] === 'spot') {
+                    if (this.safeString(account, 'type') === 'spot') {
                         accountId = this.safeString(account, 'id');
                         if (accountId !== undefined) {
                             break;
@@ -4355,82 +4456,79 @@ export default class htx extends Exchange {
             if (limit !== undefined) {
                 request['size'] = limit;
             }
-            params = this.omit(params, 'account-id');
-            response = await this.spotPrivateGetV1OrderOpenOrders(this.extend(request, params));
+            const paramsOmitted = this.omit(paramsSubType, 'account-id');
+            response = await this.spotPrivateGetV1OrderOpenOrders(this.extend(request, paramsOmitted));
         }
         else {
-            if (symbol === undefined) {
-                throw new ArgumentsRequired(this.id + ' fetchOpenOrders() requires a symbol argument');
+            if (symbol !== undefined) {
+                // throw new ArgumentsRequired (this.id + ' fetchOpenOrders() requires a symbol argument');
+                request['contract_code'] = this.safeString(market, 'id');
             }
             if (limit !== undefined) {
-                request['page_size'] = limit;
-            }
-            request['contract_code'] = market['id'];
-            const stop = this.safeValue(params, 'stop');
-            const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-            const trailing = this.safeBool(params, 'trailing', false);
-            params = this.omit(params, ['stop', 'stopLossTakeProfit', 'trailing']);
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('fetchOpenOrders', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerOpenorders(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTpslOpenorders(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTrackOpenorders(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapOpenorders(this.extend(request, params));
-                    }
+                if (isLinear) {
+                    request['limit'] = limit;
                 }
-                else if (marginMode === 'cross') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerOpenorders(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslOpenorders(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTrackOpenorders(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossOpenorders(this.extend(request, params));
-                    }
+                else {
+                    request['page_size'] = limit;
                 }
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTriggerOpenorders(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTpslOpenorders(this.extend(request, params));
+            const trigger = this.safeBool2(paramsSubType, 'stop', 'trigger');
+            const stopLossTakeProfit = this.safeBool(paramsSubType, 'stopLossTakeProfit', false);
+            const stopLoss = this.safeBool(paramsSubType, 'stopLoss', false);
+            const takeProfit = this.safeBool(paramsSubType, 'takeProfit', false);
+            const trailing = this.safeBool(paramsSubType, 'trailing', false);
+            const paramsOmitted = this.omit(paramsSubType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit']);
+            if (isLinear) {
+                if ((trigger === true) || (trailing) || stopLossTakeProfit || stopLoss || takeProfit) {
+                    if (trigger === true) {
+                        request['type'] = 'trigger';
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTrackOpenorders(this.extend(request, params));
+                        request['type'] = 'trailing_stop';
+                    }
+                    else if (stopLossTakeProfit) {
+                        request['type'] = 'tpsl';
+                    }
+                    else if (stopLoss) {
+                        request['type'] = 'sl';
+                    }
+                    else if (takeProfit) {
+                        request['type'] = 'tp';
+                    }
+                    response = await this.contractPrivateGetV5AlgoOrderOpens(this.extend(request, paramsOmitted));
+                }
+                else {
+                    response = await this.contractPrivateGetV5TradeOrderOpens(this.extend(request, paramsOmitted));
+                }
+            }
+            else if (subType === 'inverse') {
+                if (marketType === 'swap') {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTriggerOpenorders(this.extend(request, paramsOmitted));
+                    }
+                    else if (stopLossTakeProfit) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTpslOpenorders(this.extend(request, paramsOmitted));
+                    }
+                    else if (trailing) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTrackOpenorders(this.extend(request, paramsOmitted));
                     }
                     else {
-                        response = await this.contractPrivatePostSwapApiV1SwapOpenorders(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapOpenorders(this.extend(request, paramsOmitted));
                     }
                 }
-                else if (market['future']) {
-                    request['symbol'] = market['settleId'];
-                    if (stop) {
-                        response = await this.contractPrivatePostApiV1ContractTriggerOpenorders(this.extend(request, params));
+                else if (marketType === 'future') {
+                    request['symbol'] = this.safeString(market, 'settleId', 'usdt');
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostApiV1ContractTriggerOpenorders(this.extend(request, paramsOmitted));
                     }
                     else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostApiV1ContractTpslOpenorders(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTpslOpenorders(this.extend(request, paramsOmitted));
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostApiV1ContractTrackOpenorders(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTrackOpenorders(this.extend(request, paramsOmitted));
                     }
                     else {
-                        response = await this.contractPrivatePostApiV1ContractOpenorders(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractOpenorders(this.extend(request, paramsOmitted));
                     }
                 }
             }
@@ -4619,9 +4717,85 @@ export default class htx extends Exchange {
         //         "ts": 1704242440106
         //     }
         //
-        let orders = this.safeValue(response, 'data');
-        if (!Array.isArray(orders)) {
-            orders = this.safeValue(orders, 'orders', []);
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "id": "1512509978516443136",
+        //                 "side": "buy",
+        //                 "type": "limit",
+        //                 "price": "30",
+        //                 "volume": "1",
+        //                 "state": "new",
+        //                 "profit": null,
+        //                 "contract_code": "LTC-USDT",
+        //                 "position_side": "long",
+        //                 "price_match": null,
+        //                 "order_id": "1512509978516443136",
+        //                 "client_order_id": "1512509978516443136",
+        //                 "margin_mode": "isolated",
+        //                 "lever_rate": 10,
+        //                 "order_source": "api",
+        //                 "reduce_only": false,
+        //                 "time_in_force": "gtc",
+        //                 "tp_trigger_price": "",
+        //                 "tp_order_price": "",
+        //                 "tp_type": "0",
+        //                 "tp_trigger_price_type": "",
+        //                 "sl_trigger_price": "",
+        //                 "sl_order_price": "",
+        //                 "sl_type": "0",
+        //                 "sl_trigger_price_type": "",
+        //                 "trade_avg_price": "0",
+        //                 "trade_volume": "0",
+        //                 "trade_turnover": "0",
+        //                 "fee_currency": "",
+        //                 "fee": "0",
+        //                 "price_protect": false,
+        //                 "contract_type": "swap",
+        //                 "created_time": "1780652079954",
+        //                 "updated_time": "1780652079954",
+        //                 "cancel_reason": null,
+        //                 "self_match_prevent": "cancel_taker"
+        //             }
+        //         ],
+        //         "ts": 1780652167077
+        //     }
+        //
+        // linear swap algo
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "id": "162173672",
+        //                 "volume": "1",
+        //                 "type": "tp",
+        //                 "state": "active",
+        //                 "side": "sell",
+        //                 "algo_id": "1512871666507657216",
+        //                 "contract_code": "BTC-USDT",
+        //                 "position_side": "long",
+        //                 "margin_mode": "cross",
+        //                 "created_time": "1780738313091",
+        //                 "updated_time": "1780738313187",
+        //                 "order_source": "api",
+        //                 "tp_trigger_price": "101000",
+        //                 "tp_order_price": "0",
+        //                 "tp_type": "market",
+        //                 "tp_trigger_price_type": "last"
+        //             }
+        //         ],
+        //         "ts": 1780739390596
+        //     }
+        //
+        let orders = this.safeList(response, 'data');
+        if (orders === undefined) {
+            orders = this.safeList(this.safeDict(response, 'data'), 'orders', []);
         }
         return this.parseOrders(orders, market, since, limit);
     }
@@ -4633,16 +4807,21 @@ export default class htx extends Exchange {
             'filled': 'closed',
             'canceled': 'canceled',
             'submitted': 'open',
-            'created': 'open',
+            'created': 'open', // For stop orders
             // contract
             '1': 'open',
             '2': 'open',
             '3': 'open',
             '4': 'open',
-            '5': 'canceled',
+            '5': 'canceled', // partially matched
             '6': 'closed',
             '7': 'canceled',
             '11': 'canceling',
+            // linear swap
+            'active': 'open',
+            'new': 'open',
+            'partially_filled': 'open',
+            'partially_canceled': 'canceled',
         };
         return this.safeString(statuses, status, status);
     }
@@ -4684,103 +4863,18 @@ export default class htx extends Exchange {
         //         "canceled-at":  0
         //     }
         //
-        // linear swap cross margin createOrder
+        // linear swap createOrder, closePosition
         //
         //     {
-        //         "order_id":924660854912552960,
-        //         "order_id_str":"924660854912552960"
+        //         "order_id": "1512501029504577536",
+        //         "client_order_id": "1512501029504577536"
         //     }
         //
-        // contracts fetchOrder
+        // linear swap algo createOrder
         //
         //     {
-        //         "business_type":"swap",
-        //         "contract_type":"swap",
-        //         "pair":"BTC-USDT",
-        //         "symbol":"BTC",
-        //         "contract_code":"BTC-USDT",
-        //         "volume":1,
-        //         "price":3000,
-        //         "order_price_type":"limit",
-        //         "order_type":1,
-        //         "direction":"buy",
-        //         "offset":"open",
-        //         "lever_rate":1,
-        //         "order_id":924912513206878210,
-        //         "client_order_id":null,
-        //         "created_at":1640557927189,
-        //         "trade_volume":0,
-        //         "trade_turnover":0,
-        //         "fee":0,
-        //         "trade_avg_price":null,
-        //         "margin_frozen":3.000000000000000000,
-        //         "profit":0,
-        //         "status":3,
-        //         "order_source":"api",
-        //         "order_id_str":"924912513206878210",
-        //         "fee_asset":"USDT",
-        //         "liquidation_type":"0",
-        //         "canceled_at":0,
-        //         "margin_asset":"USDT",
-        //         "margin_account":"USDT",
-        //         "margin_mode":"cross",
-        //         "is_tpsl":0,
-        //         "real_profit":0
-        //     }
-        //
-        // contracts fetchOrder detailed
-        //
-        //     {
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "instrument_price": 0,
-        //         "final_interest": 0,
-        //         "adjust_value": 0,
-        //         "lever_rate": 10,
-        //         "direction": "sell",
-        //         "offset": "open",
-        //         "volume": 1.000000000000000000,
-        //         "price": 13059.800000000000000000,
-        //         "created_at": 1603703614712,
-        //         "canceled_at": 0,
-        //         "order_source": "api",
-        //         "order_price_type": "opponent",
-        //         "margin_frozen": 0,
-        //         "profit": 0,
-        //         "trades": [
-        //             {
-        //                 "trade_id": 131560927,
-        //                 "trade_price": 13059.800000000000000000,
-        //                 "trade_volume": 1.000000000000000000,
-        //                 "trade_turnover": 13.059800000000000000,
-        //                 "trade_fee": -0.005223920000000000,
-        //                 "created_at": 1603703614715,
-        //                 "role": "taker",
-        //                 "fee_asset": "USDT",
-        //                 "profit": 0,
-        //                 "real_profit": 0,
-        //                 "id": "131560927-770334322963152896-1"
-        //             }
-        //         ],
-        //         "total_page": 1,
-        //         "current_page": 1,
-        //         "total_size": 1,
-        //         "liquidation_type": "0",
-        //         "fee_asset": "USDT",
-        //         "fee": -0.005223920000000000,
-        //         "order_id": 770334322963152896,
-        //         "order_id_str": "770334322963152896",
-        //         "client_order_id": 57012021045,
-        //         "order_type": "1",
-        //         "status": 6,
-        //         "trade_avg_price": 13059.800000000000000000,
-        //         "trade_turnover": 13.059800000000000000,
-        //         "trade_volume": 1.000000000000000000,
-        //         "margin_asset": "USDT",
-        //         "margin_mode": "isolated",
-        //         "margin_account": "BTC-USDT",
-        //         "real_profit": 0,
-        //         "is_tpsl": 0
+        //         "algo_id": "1512871666507657216",
+        //         "algo_client_order_id": null
         //     }
         //
         // future and swap: fetchOrders
@@ -4822,160 +4916,6 @@ export default class htx extends Exchange {
         //         "business_type": "futures" // only in cross-margin (inverse & linear)
         //     }
         //
-        // trigger: fetchOpenOrders
-        //
-        //     {
-        //         "contract_type": "swap",
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "trigger_type": "le",
-        //         "volume": 1.000000000000000000,
-        //         "order_type": 1,
-        //         "direction": "buy",
-        //         "offset": "open",
-        //         "lever_rate": 1,
-        //         "order_id": 1103670703588327424,
-        //         "order_id_str": "1103670703588327424",
-        //         "order_source": "web",
-        //         "trigger_price": 25000.000000000000000000,
-        //         "order_price": 24000.000000000000000000,
-        //         "created_at": 1683177200945,
-        //         "order_price_type": "limit",
-        //         "status": 2,
-        //         "margin_mode": "cross",
-        //         "margin_account": "USDT",
-        //         "trade_partition": "USDT",
-        //         "reduce_only": 0
-        //     }
-        //
-        // stop-loss and take-profit: fetchOpenOrders
-        //
-        //     {
-        //         "contract_type": "swap",
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "margin_mode": "cross",
-        //         "margin_account": "USDT",
-        //         "volume": 1.000000000000000000,
-        //         "order_type": 1,
-        //         "direction": "sell",
-        //         "order_id": 1103680386844839936,
-        //         "order_id_str": "1103680386844839936",
-        //         "order_source": "web",
-        //         "trigger_type": "le",
-        //         "trigger_price": 25000.000000000000000000,
-        //         "order_price": 0E-18,
-        //         "created_at": 1683179509613,
-        //         "order_price_type": "market",
-        //         "status": 2,
-        //         "tpsl_order_type": "sl",
-        //         "source_order_id": null,
-        //         "relation_tpsl_order_id": "-1",
-        //         "trade_partition": "USDT"
-        //     }
-        //
-        // trailing: fetchOpenOrders
-        //
-        //     {
-        //         "contract_type": "swap",
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "volume": 1.000000000000000000,
-        //         "order_type": 1,
-        //         "direction": "sell",
-        //         "offset": "close",
-        //         "lever_rate": 1,
-        //         "order_id": 1192021437253877761,
-        //         "order_id_str": "1192021437253877761",
-        //         "order_source": "api",
-        //         "created_at": 1704241657328,
-        //         "order_price_type": "formula_price",
-        //         "status": 2,
-        //         "callback_rate": 0.050000000000000000,
-        //         "active_price": 50000.000000000000000000,
-        //         "is_active": 0,
-        //         "margin_mode": "cross",
-        //         "margin_account": "USDT",
-        //         "trade_partition": "USDT",
-        //         "reduce_only": 1
-        //     }
-        //
-        // trigger: fetchOrders
-        //
-        //     {
-        //         "contract_type": "swap",
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "trigger_type": "le",
-        //         "volume": 1.000000000000000000,
-        //         "order_type": 1,
-        //         "direction": "buy",
-        //         "offset": "open",
-        //         "lever_rate": 1,
-        //         "order_id": 1103670703588327424,
-        //         "order_id_str": "1103670703588327424",
-        //         "relation_order_id": "-1",
-        //         "order_price_type": "limit",
-        //         "status": 6,
-        //         "order_source": "web",
-        //         "trigger_price": 25000.000000000000000000,
-        //         "triggered_price": null,
-        //         "order_price": 24000.000000000000000000,
-        //         "created_at": 1683177200945,
-        //         "triggered_at": null,
-        //         "order_insert_at": 0,
-        //         "canceled_at": 1683179075234,
-        //         "fail_code": null,
-        //         "fail_reason": null,
-        //         "margin_mode": "cross",
-        //         "margin_account": "USDT",
-        //         "update_time": 1683179075958,
-        //         "trade_partition": "USDT",
-        //         "reduce_only": 0
-        //     }
-        //
-        // stop-loss and take-profit: fetchOrders
-        //
-        //     {
-        //         "contract_type": "swap",
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "contract_code": "BTC-USDT",
-        //         "margin_mode": "cross",
-        //         "margin_account": "USDT",
-        //         "volume": 1.000000000000000000,
-        //         "order_type": 1,
-        //         "tpsl_order_type": "sl",
-        //         "direction": "sell",
-        //         "order_id": 1103680386844839936,
-        //         "order_id_str": "1103680386844839936",
-        //         "order_source": "web",
-        //         "trigger_type": "le",
-        //         "trigger_price": 25000.000000000000000000,
-        //         "created_at": 1683179509613,
-        //         "order_price_type": "market",
-        //         "status": 11,
-        //         "source_order_id": null,
-        //         "relation_tpsl_order_id": "-1",
-        //         "canceled_at": 0,
-        //         "fail_code": null,
-        //         "fail_reason": null,
-        //         "triggered_price": null,
-        //         "relation_order_id": "-1",
-        //         "update_time": 1683179968231,
-        //         "order_price": 0E-18,
-        //         "trade_partition": "USDT"
-        //     }
-        //
         // spot: createOrders
         //
         //     [
@@ -5005,64 +4945,171 @@ export default class htx extends Exchange {
         //         }
         //     ]
         //
+        // linear swap fetchOpenOrders, fetchOrder, fetchOrders
+        //
+        //     {
+        //         "id": "1512509978516443136",
+        //         "side": "buy",
+        //         "type": "limit",
+        //         "price": "30",
+        //         "volume": "1",
+        //         "state": "new",
+        //         "profit": null,
+        //         "contract_code": "LTC-USDT",
+        //         "position_side": "long",
+        //         "price_match": null,
+        //         "order_id": "1512509978516443136",
+        //         "client_order_id": "1512509978516443136",
+        //         "margin_mode": "isolated",
+        //         "lever_rate": 10,
+        //         "order_source": "api",
+        //         "reduce_only": false,
+        //         "time_in_force": "gtc",
+        //         "tp_trigger_price": "",
+        //         "tp_order_price": "",
+        //         "tp_type": "0",
+        //         "tp_trigger_price_type": "",
+        //         "sl_trigger_price": "",
+        //         "sl_order_price": "",
+        //         "sl_type": "0",
+        //         "sl_trigger_price_type": "",
+        //         "trade_avg_price": "0",
+        //         "trade_volume": "0",
+        //         "trade_turnover": "0",
+        //         "fee_currency": "",
+        //         "fee": "0",
+        //         "price_protect": false,
+        //         "real_profit": null,
+        //         "contract_type": "swap",
+        //         "created_time": "1780652079954",
+        //         "updated_time": "1780652079954",
+        //         "cancel_reason": null,
+        //         "self_match_prevent": "cancel_taker"
+        //     }
+        //
+        // linear swap algo fetchOpenOrders, fetchOrder, fetchOrders
+        //
+        //     {
+        //         "id": "162173672",
+        //         "volume": "1",
+        //         "type": "tp",
+        //         "state": "active",
+        //         "side": "sell",
+        //         "algo_id": "1512871666507657216",
+        //         "contract_code": "BTC-USDT",
+        //         "position_side": "long",
+        //         "margin_mode": "cross",
+        //         "created_time": "1780738313091",
+        //         "updated_time": "1780738313187",
+        //         "order_source": "api",
+        //         "tp_trigger_price": "101000",
+        //         "tp_order_price": "0",
+        //         "tp_type": "market",
+        //         "tp_trigger_price_type": "last"
+        //     }
+        //
+        // linear swap trailing fetchOpenOrders, fetchOrder, fetchOrders
+        //
+        //     {
+        //         "id": "1163773",
+        //         "volume": "1",
+        //         "type": "trailing_stop",
+        //         "state": "active",
+        //         "side": "sell",
+        //         "algo_id": "1512889773167009792",
+        //         "contract_code": "BTC-USDT",
+        //         "position_side": "long",
+        //         "margin_mode": "cross",
+        //         "created_time": "1780742630055",
+        //         "updated_time": "1780742630223",
+        //         "order_source": "api",
+        //         "active_price": "90000",
+        //         "callback_rate": "0.05",
+        //         "reduce_only": true,
+        //         "order_price_type": "formula_price"
+        //     }
+        //
+        const marketId = this.safeString2(order, 'contract_code', 'symbol');
+        const marketResolved = this.safeMarket(marketId, market);
         const rejectedCreateOrders = this.safeString2(order, 'err_code', 'err-code');
         let status = this.parseOrderStatus(this.safeString2(order, 'state', 'status'));
         if (rejectedCreateOrders !== undefined) {
             status = 'rejected';
         }
-        const id = this.safeStringN(order, ['id', 'order_id_str', 'order-id']);
-        let side = this.safeString(order, 'direction');
+        const id = this.safeStringN(order, ['algo_id', 'id', 'order_id_str', 'order-id', 'order_id']);
+        let side = this.safeString2(order, 'direction', 'side');
+        const contractCode = this.safeString(order, 'contract_code');
+        const isLinearOrder = (contractCode !== undefined) && (marketResolved !== undefined) && (marketResolved['linear'] === true) && (marketResolved['spot'] !== true);
         let type = this.safeString(order, 'order_price_type');
-        if ('type' in order) {
-            const orderType = order['type'].split('-');
-            side = orderType[0];
-            type = orderType[1];
-        }
-        const marketId = this.safeString2(order, 'contract_code', 'symbol');
-        market = this.safeMarket(marketId, market);
-        const timestamp = this.safeIntegerN(order, ['created_at', 'created-at', 'create_date']);
-        const clientOrderId = this.safeString2(order, 'client_order_id', 'client-or' + 'der-id'); // transpiler regex trick for php issue
-        let cost = undefined;
-        let amount = undefined;
-        if ((type !== undefined) && (type.indexOf('market') >= 0)) {
-            // for market orders amount is in quote currency, meaning it is the cost
-            if (side === 'sell') {
-                cost = this.safeString(order, 'field-cash-amount');
+        if (isLinearOrder) {
+            type = this.safeString(order, 'type');
+            if ((type === undefined) || (type === 'tp') || (type === 'sl') || (type === 'tpsl')) {
+                type = this.safeString2(order, 'tp_type', 'sl_type');
             }
-            else {
-                cost = this.safeString(order, 'amount');
+            if (type === '0') {
+                type = undefined;
             }
         }
         else {
+            const rawType = this.safeString(order, 'type');
+            if (rawType !== undefined) {
+                if (rawType.indexOf('-') >= 0) {
+                    const orderType = rawType.split('-');
+                    side = this.safeString(orderType, 0);
+                    type = this.safeString(orderType, 1);
+                }
+                else if (type === undefined) {
+                    type = rawType;
+                }
+            }
+        }
+        const timestamp = this.safeIntegerN(order, ['created_at', 'created-at', 'create_date', 'created_time']);
+        const clientOrderId = this.safeStringN(order, ['client_order_id', 'client-or' + 'der-id', 'algo_client_order_id']); // transpiler regex trick for php issue
+        let cost = undefined;
+        let amount = undefined;
+        const typeResolved = type;
+        if ((typeResolved !== undefined) && (typeResolved.indexOf('market') >= 0) && (!isLinearOrder)) {
+            cost = this.safeString(order, 'field-cash-amount');
+        }
+        else {
             amount = this.safeString2(order, 'volume', 'amount');
-            cost = this.safeStringN(order, ['filled-cash-amount', 'field-cash-amount', 'trade_turnover']); // same typo
+            cost = this.safeStringN(order, ['filled-cash-amount', 'field-cash-amount', 'trade_turnover']); // same typo here
         }
         const filled = this.safeStringN(order, ['filled-amount', 'field-amount', 'trade_volume']); // typo in their API, filled amount
         const price = this.safeString2(order, 'price', 'order_price');
         let feeCost = this.safeString2(order, 'filled-fees', 'field-fees'); // typo in their API, filled feeSide
         feeCost = this.safeString(order, 'fee', feeCost);
         let fee = undefined;
-        if (feeCost !== undefined) {
+        if ((feeCost !== undefined) && (feeCost !== '0') && (feeCost !== '0.0')) {
             let feeCurrency = undefined;
-            const feeCurrencyId = this.safeString(order, 'fee_asset');
+            const feeCurrencyId = this.safeString2(order, 'fee_asset', 'fee_currency');
             if (feeCurrencyId !== undefined) {
                 feeCurrency = this.safeCurrencyCode(feeCurrencyId);
             }
             else {
-                feeCurrency = (side === 'sell') ? market['quote'] : market['base'];
+                feeCurrency = (side === 'sell') ? marketResolved['quote'] : marketResolved['base'];
             }
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrency,
             };
         }
-        const stopPrice = this.safeString2(order, 'stop-price', 'trigger_price');
         const average = this.safeString(order, 'trade_avg_price');
-        const trades = this.safeValue(order, 'trades');
-        const reduceOnlyInteger = this.safeInteger(order, 'reduce_only');
+        const trades = this.safeList(order, 'trades');
         let reduceOnly = undefined;
-        if (reduceOnlyInteger !== undefined) {
-            reduceOnly = (reduceOnlyInteger === 0) ? false : true;
+        if (isLinearOrder) {
+            reduceOnly = this.safeBool(order, 'reduce_only');
+        }
+        else {
+            const reduceOnlyInteger = this.safeInteger(order, 'reduce_only');
+            if (reduceOnlyInteger !== undefined) {
+                if (reduceOnlyInteger === 0) {
+                    reduceOnly = false;
+                }
+                else {
+                    reduceOnly = true;
+                }
+            }
         }
         return this.safeOrder({
             'info': order,
@@ -5071,14 +5118,15 @@ export default class htx extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': undefined,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
-            'timeInForce': undefined,
+            'timeInForce': this.safeStringUpper(order, 'time_in_force'),
             'postOnly': undefined,
             'side': side,
             'price': price,
-            'stopPrice': stopPrice,
-            'triggerPrice': stopPrice,
+            'triggerPrice': this.safeString2(order, 'stop-price', 'trigger_price'),
+            'stopLossPrice': this.safeString2(order, 'sl_trigger_price', 'sl_order_price'),
+            'takeProfitPrice': this.safeString2(order, 'tp_trigger_price', 'tp_order_price'),
             'average': average,
             'cost': cost,
             'amount': amount,
@@ -5088,42 +5136,44 @@ export default class htx extends Exchange {
             'reduceOnly': reduceOnly,
             'fee': fee,
             'trades': trades,
-        }, market);
+        }, marketResolved);
     }
+    /**
+     * @method
+     * @name htx#createMarketBuyOrderWithCost
+     * @description create a market buy order by providing the symbol and cost
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4ee16-7773-11ed-9966-0242ac110003
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {float} cost how much you want to trade in units of the quote currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async createMarketBuyOrderWithCost(symbol, cost, params = {}) {
-        /**
-         * @method
-         * @name htx#createMarketBuyOrderWithCost
-         * @description create a market buy order by providing the symbol and cost
-         * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4ee16-7773-11ed-9966-0242ac110003
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {float} cost how much you want to trade in units of the quote currency
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        if (!market['spot']) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
         return await this.createOrder(symbol, 'market', 'buy', cost, undefined, params);
     }
+    /**
+     * @method
+     * @name htx#createTrailingPercentOrder
+     * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
+     * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
+     * @param {float} trailingPercent the percent to trail away from the current market price
+     * @param {float} trailingTriggerPrice the price to activate a trailing order, default uses the price argument
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async createTrailingPercentOrder(symbol, type, side, amount, price = undefined, trailingPercent = undefined, trailingTriggerPrice = undefined, params = {}) {
-        /**
-         * @method
-         * @name htx#createTrailingPercentOrder
-         * @description create a trailing order by providing the symbol, type, side, amount, price and trailingPercent
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency, or number of contracts
-         * @param {float} [price] the price for the order to be filled at, in units of the quote currency, ignored in market orders
-         * @param {float} trailingPercent the percent to trail away from the current market price
-         * @param {float} trailingTriggerPrice the price to activate a trailing order, default uses the price argument
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
         if (trailingPercent === undefined) {
             throw new ArgumentsRequired(this.id + ' createTrailingPercentOrder() requires a trailingPercent argument');
         }
@@ -5134,27 +5184,36 @@ export default class htx extends Exchange {
         params['trailingTriggerPrice'] = trailingTriggerPrice;
         return await this.createOrder(symbol, type, side, amount, price, params);
     }
+    /**
+     * @method
+     * @ignore
+     * @name htx#createSpotOrderRequest
+     * @description helper function to build request
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
+     * @param {float} [params.cost] the quote quantity that can be used as an alternative for the amount for market buy orders
+     * @returns {object} request to be sent to the exchange
+     */
     async createSpotOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
-        /**
-         * @method
-         * @ignore
-         * @name htx#createSpotOrderRequest
-         * @description helper function to build request
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
-         * @param {float} [params.cost] the quote quantity that can be used as an alternative for the amount for market buy orders
-         * @returns {object} request to be sent to the exchange
-         */
-        await this.loadMarkets();
+        if (type === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a type argument');
+        }
+        if (side === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a side argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         await this.loadAccounts();
+        const typeStr = type;
+        const sideStr = side;
         const market = this.market(symbol);
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('createOrder', params);
+        const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', params);
         const accountId = await this.fetchAccountIdByType(market['type'], marginMode, symbol);
         const request = {
             // spot -----------------------------------------------------------
@@ -5168,45 +5227,47 @@ export default class htx extends Exchange {
             // 'stop-price': this.priceToPrecision (symbol, stopPrice), // trigger price for stop limit orders
             // 'operator': 'gte', // gte, lte, trigger price condition
         };
-        let orderType = type.replace('buy-', '');
+        let orderType = typeStr.replace('buy-', '');
         orderType = orderType.replace('sell-', '');
-        const options = this.safeValue(this.options, market['type'], {});
-        const stopPrice = this.safeString2(params, 'stopPrice', 'stop-price');
-        if (stopPrice === undefined) {
-            const stopOrderTypes = this.safeValue(options, 'stopOrderTypes', {});
+        const options = this.safeDict(this.options, market['type'], {});
+        const triggerPrice = this.safeStringN(paramsMarginMode, ['triggerPrice', 'stopPrice', 'stop-price']);
+        if (triggerPrice === undefined) {
+            const stopOrderTypes = this.safeDict(options, 'stopOrderTypes', {});
             if (orderType in stopOrderTypes) {
-                throw new ArgumentsRequired(this.id + ' createOrder() requires a stopPrice or a stop-price parameter for a stop order');
+                throw new ArgumentsRequired(this.id + ' createOrder() requires a triggerPrice for a trigger order');
             }
         }
         else {
-            const defaultOperator = (side === 'sell') ? 'lte' : 'gte';
-            const stopOperator = this.safeString(params, 'operator', defaultOperator);
-            request['stop-price'] = this.priceToPrecision(symbol, stopPrice);
+            let defaultOperator = 'gte';
+            if (sideStr === 'sell') {
+                defaultOperator = 'lte';
+            }
+            const stopOperator = this.safeString(paramsMarginMode, 'operator', defaultOperator);
+            request['stop-price'] = this.priceToPrecision(symbol, triggerPrice);
             request['operator'] = stopOperator;
             if ((orderType === 'limit') || (orderType === 'limit-fok')) {
                 orderType = 'stop-' + orderType;
             }
             else if ((orderType !== 'stop-limit') && (orderType !== 'stop-limit-fok')) {
-                throw new NotSupported(this.id + ' createOrder() does not support ' + type + ' orders');
+                throw new NotSupported(this.id + ' createOrder() does not support ' + typeStr + ' orders');
             }
         }
-        let postOnly = undefined;
-        [postOnly, params] = this.handlePostOnly(orderType === 'market', orderType === 'limit-maker', params);
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(orderType === 'market', orderType === 'limit-maker', paramsMarginMode);
         if (postOnly) {
             orderType = 'limit-maker';
         }
-        const timeInForce = this.safeString(params, 'timeInForce', 'GTC');
+        const timeInForce = this.safeString(paramsPostOnly, 'timeInForce', 'GTC');
         if (timeInForce === 'FOK') {
             orderType = orderType + '-fok';
         }
         else if (timeInForce === 'IOC') {
             orderType = 'ioc';
         }
-        request['type'] = side + '-' + orderType;
-        const clientOrderId = this.safeString2(params, 'clientOrderId', 'client-order-id'); // must be 64 chars max and unique within 24 hours
+        request['type'] = sideStr + '-' + orderType;
+        const clientOrderId = this.safeString2(paramsPostOnly, 'clientOrderId', 'client-order-id'); // must be 64 chars max and unique within 24 hours
         if (clientOrderId === undefined) {
-            const broker = this.safeValue(this.options, 'broker', {});
-            const brokerId = this.safeString(broker, 'id');
+            const broker = this.safeDict(this.options, 'broker', {});
+            const brokerId = this.safeString(broker, 'id', '');
             request['client-order-id'] = brokerId + this.uuid();
         }
         else {
@@ -5221,12 +5282,16 @@ export default class htx extends Exchange {
         else if (marginMode === 'c2c') {
             request['source'] = 'c2c-margin-api';
         }
-        if ((orderType === 'market') && (side === 'buy')) {
+        const isMarketBuy = (orderType === 'market') && (sideStr === 'buy');
+        const requiresPriceAndParams = this.handleOptionBoolAndParams(paramsPostOnly, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+        const cost = this.safeNumber(requiresPriceAndParams[1], 'cost');
+        let paramsCost = paramsPostOnly;
+        if (isMarketBuy) {
+            paramsCost = this.omit(requiresPriceAndParams[1], 'cost');
+        }
+        if (isMarketBuy) {
             let quoteAmount = undefined;
-            let createMarketBuyOrderRequiresPrice = true;
-            [createMarketBuyOrderRequiresPrice, params] = this.handleOptionAndParams(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-            const cost = this.safeNumber(params, 'cost');
-            params = this.omit(params, 'cost');
+            const createMarketBuyOrderRequiresPrice = requiresPriceAndParams[0];
             if (cost !== undefined) {
                 quoteAmount = this.amountToPrecision(symbol, cost);
             }
@@ -5254,14 +5319,20 @@ export default class htx extends Exchange {
         else {
             request['amount'] = this.amountToPrecision(symbol, amount);
         }
-        const limitOrderTypes = this.safeValue(options, 'limitOrderTypes', {});
+        const limitOrderTypes = this.safeDict(options, 'limitOrderTypes', {});
         if (orderType in limitOrderTypes) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
-        params = this.omit(params, ['stopPrice', 'stop-price', 'clientOrderId', 'client-order-id', 'operator', 'timeInForce']);
-        return this.extend(request, params);
+        const paramsOmitted = this.omit(paramsCost, ['triggerPrice', 'stopPrice', 'stop-price', 'clientOrderId', 'client-order-id', 'operator', 'timeInForce']);
+        return this.extend(request, paramsOmitted);
     }
     createContractOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
+        if (type === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a type argument');
+        }
+        if (side === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a side argument');
+        }
         /**
          * @method
          * @ignore
@@ -5271,58 +5342,145 @@ export default class htx extends Exchange {
          * @param {string} type 'market' or 'limit'
          * @param {string} side 'buy' or 'sell'
          * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+         * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
          * @param {object} [params] extra parameters specific to the exchange API endpoint
          * @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
          * @param {float} [params.trailingPercent] *contract only* the percent to trail away from the current market price
          * @param {float} [params.trailingTriggerPrice] *contract only* the price to trigger a trailing order, default uses the price argument
+         * @param {object} [params.takeProfit] *takeProfit object in params, linear swap only* containing the triggerPrice at which the attached take profit order will be triggered
+         * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
+         * @param {float} [params.takeProfit.price] take profit order price take profit orders
+         * @param {string} [params.takeProfit.type] market is the default, limit, optimal_5, optimal_10, optimal_20
+         * @param {object} [params.stopLoss] *stopLoss object in params, linear swap only* containing the triggerPrice at which the attached stop loss order will be triggered
+         * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
+         * @param {float} [params.stopLoss.price] stop loss order price for stop loss orders
+         * @param {string} [params.stopLoss.type] market is the default, limit, optimal_5, optimal_10, optimal_20
          * @returns {object} request to be sent to the exchange
          */
         const market = this.market(symbol);
         const request = {
             'contract_code': market['id'],
             'volume': this.amountToPrecision(symbol, amount),
-            'direction': side,
         };
-        let postOnly = undefined;
-        [postOnly, params] = this.handlePostOnly(type === 'market', type === 'post_only', params);
-        if (postOnly) {
-            type = 'post_only';
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(type === 'market', type === 'post_only', params);
+        let orderType = (postOnly) ? 'post_only' : type;
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('createOrder', market, paramsPostOnly);
+        let query = paramsSubType;
+        const isLinear = (subType === 'linear');
+        const reduceOnly = this.safeBool2(query, 'reduceOnly', 'reduce_only', false);
+        const hedged = this.safeBool(query, 'hedged', false);
+        const timeInForce = this.safeStringLower2(query, 'timeInForce', 'time_in_force', 'gtc');
+        if (isLinear) {
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', query, 'cross');
+            query = paramsMarginMode;
+            request['margin_mode'] = marginMode;
+            request['side'] = side;
+            if (timeInForce !== undefined) {
+                request['time_in_force'] = timeInForce.toLowerCase();
+            }
+            const stopLoss = this.safeDict(query, 'stopLoss');
+            const takeProfit = this.safeDict(query, 'takeProfit');
+            const stopLossTriggerPriceAttached = this.safeNumber(stopLoss, 'triggerPrice');
+            const stopLossOrderPrice = this.safeNumber(stopLoss, 'price');
+            const stopLossType = this.safeString(stopLoss, 'type');
+            const takeProfitTriggerPriceAttached = this.safeNumber(takeProfit, 'triggerPrice');
+            const takeProfitOrderPrice = this.safeNumber(takeProfit, 'price');
+            const takeProfitType = this.safeString(takeProfit, 'type');
+            // on htx for attached tpsl orders sl_order_price or tp_order_price need to be filled and the sl_trigger_price or tp_trigger_price are optional
+            if (stopLoss !== undefined) {
+                if (stopLossTriggerPriceAttached !== undefined) {
+                    request['sl_trigger_price'] = this.priceToPrecision(symbol, stopLossTriggerPriceAttached);
+                }
+                if (stopLossOrderPrice !== undefined) {
+                    request['sl_order_price'] = this.priceToPrecision(symbol, stopLossOrderPrice);
+                }
+                if (stopLossType !== undefined) {
+                    request['sl_type'] = stopLossType;
+                }
+                query = this.omit(query, 'stopLoss');
+            }
+            if (takeProfit !== undefined) {
+                if (takeProfitTriggerPriceAttached !== undefined) {
+                    request['tp_trigger_price'] = this.priceToPrecision(symbol, takeProfitTriggerPriceAttached);
+                }
+                if (takeProfitOrderPrice !== undefined) {
+                    request['tp_order_price'] = this.priceToPrecision(symbol, takeProfitOrderPrice);
+                }
+                if (takeProfitType !== undefined) {
+                    request['tp_type'] = takeProfitType;
+                }
+                query = this.omit(query, 'takeProfit');
+            }
         }
-        const timeInForce = this.safeString(params, 'timeInForce', 'GTC');
-        if (timeInForce === 'FOK') {
-            type = 'fok';
+        else {
+            if (hedged) {
+                if (reduceOnly) {
+                    request['offset'] = 'close';
+                }
+                else {
+                    request['offset'] = 'open';
+                }
+            }
+            if (timeInForce === 'fok') {
+                orderType = 'fok';
+            }
+            else if (timeInForce === 'ioc') {
+                orderType = 'ioc';
+            }
+            request['direction'] = side;
         }
-        else if (timeInForce === 'IOC') {
-            type = 'ioc';
-        }
-        const triggerPrice = this.safeNumber2(params, 'stopPrice', 'trigger_price');
-        const stopLossTriggerPrice = this.safeNumber2(params, 'stopLossPrice', 'sl_trigger_price');
-        const takeProfitTriggerPrice = this.safeNumber2(params, 'takeProfitPrice', 'tp_trigger_price');
-        const trailingPercent = this.safeString2(params, 'trailingPercent', 'callback_rate');
-        const trailingTriggerPrice = this.safeNumber(params, 'trailingTriggerPrice', price);
+        const triggerPrice = this.safeNumberN(query, ['triggerPrice', 'stopPrice', 'trigger_price']);
+        const stopLossTriggerPrice = this.safeNumber2(query, 'stopLossPrice', 'sl_trigger_price');
+        const takeProfitTriggerPrice = this.safeNumber2(query, 'takeProfitPrice', 'tp_trigger_price');
+        const trailingPercent = this.safeString2(query, 'trailingPercent', 'callback_rate');
+        const trailingTriggerPrice = this.safeNumber(query, 'trailingTriggerPrice', price);
         const isTrailingPercentOrder = trailingPercent !== undefined;
-        const isStop = triggerPrice !== undefined;
+        const isTrigger = triggerPrice !== undefined;
         const isStopLossTriggerOrder = stopLossTriggerPrice !== undefined;
         const isTakeProfitTriggerOrder = takeProfitTriggerPrice !== undefined;
-        if (isStop) {
-            const triggerType = this.safeString2(params, 'triggerType', 'trigger_type', 'le');
-            request['trigger_type'] = triggerType;
+        const clientOrderId = this.safeIntegerN(query, ['client_order_id', 'clientOrderId', 'algo_client_order_id']);
+        if (isLinear && (isTrailingPercentOrder || isTrigger || isStopLossTriggerOrder || isTakeProfitTriggerOrder)) {
+            if (clientOrderId !== undefined) {
+                request['algo_client_order_id'] = clientOrderId;
+                query = this.omit(query, ['clientOrderId', 'client_order_id']);
+            }
+        }
+        if (isTrigger) {
             request['trigger_price'] = this.priceToPrecision(symbol, triggerPrice);
-            if (price !== undefined) {
-                request['order_price'] = this.priceToPrecision(symbol, price);
+            if (isLinear) {
+                request['type'] = 'trigger';
+                if (price !== undefined) {
+                    request['price'] = this.priceToPrecision(symbol, price);
+                }
+            }
+            else {
+                const triggerType = this.safeString2(query, 'triggerType', 'trigger_type', 'le');
+                request['trigger_type'] = triggerType;
+                if (price !== undefined) {
+                    request['order_price'] = this.priceToPrecision(symbol, price);
+                }
             }
         }
         else if (isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
             if (isStopLossTriggerOrder) {
-                request['sl_order_price_type'] = type;
+                if (!isLinear) {
+                    request['sl_order_price_type'] = orderType;
+                }
+                else {
+                    request['type'] = 'sl';
+                }
                 request['sl_trigger_price'] = this.priceToPrecision(symbol, stopLossTriggerPrice);
                 if (price !== undefined) {
                     request['sl_order_price'] = this.priceToPrecision(symbol, price);
                 }
             }
             else {
-                request['tp_order_price_type'] = type;
+                if (!isLinear) {
+                    request['tp_order_price_type'] = orderType;
+                }
+                else {
+                    request['type'] = 'tp';
+                }
                 request['tp_trigger_price'] = this.priceToPrecision(symbol, takeProfitTriggerPrice);
                 if (price !== undefined) {
                     request['tp_order_price'] = this.priceToPrecision(symbol, price);
@@ -5332,81 +5490,104 @@ export default class htx extends Exchange {
         else if (isTrailingPercentOrder) {
             const trailingPercentString = Precise.stringDiv(trailingPercent, '100');
             request['callback_rate'] = this.parseToNumeric(trailingPercentString);
+            request['order_price_type'] = this.safeString(query, 'order_price_type', 'formula_price');
             request['active_price'] = trailingTriggerPrice;
-            request['order_price_type'] = this.safeString(params, 'order_price_type', 'formula_price');
+            if (isLinear) {
+                request['type'] = 'trailing_stop';
+            }
         }
         else {
-            const clientOrderId = this.safeInteger2(params, 'client_order_id', 'clientOrderId');
             if (clientOrderId !== undefined) {
                 request['client_order_id'] = clientOrderId;
-                params = this.omit(params, ['clientOrderId']);
+                query = this.omit(query, ['clientOrderId']);
             }
-            if (type === 'limit' || type === 'ioc' || type === 'fok' || type === 'post_only') {
-                request['price'] = this.priceToPrecision(symbol, price);
+            if (orderType === 'limit' || orderType === 'ioc' || orderType === 'fok' || orderType === 'post_only') {
+                if (price !== undefined) {
+                    request['price'] = this.priceToPrecision(symbol, price);
+                }
             }
         }
         if (!isStopLossTriggerOrder && !isTakeProfitTriggerOrder) {
-            const reduceOnly = this.safeValue2(params, 'reduceOnly', 'reduce_only', false);
             if (reduceOnly) {
                 request['reduce_only'] = 1;
             }
-            request['lever_rate'] = this.safeIntegerN(params, ['leverRate', 'lever_rate', 'leverage'], 1);
-            if (!isTrailingPercentOrder) {
-                request['order_price_type'] = type;
+            if (isLinear) {
+                if (!isTrailingPercentOrder) {
+                    request['type'] = orderType;
+                }
+            }
+            else {
+                if (!isTrailingPercentOrder) {
+                    request['order_price_type'] = orderType;
+                }
+                request['lever_rate'] = this.safeIntegerN(query, ['leverRate', 'lever_rate', 'leverage'], 1);
             }
         }
-        const broker = this.safeValue(this.options, 'broker', {});
+        const broker = this.safeDict(this.options, 'broker', {});
         const brokerId = this.safeString(broker, 'id');
         request['channel_code'] = brokerId;
-        params = this.omit(params, ['reduceOnly', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'triggerType', 'leverRate', 'timeInForce', 'leverage', 'trailingPercent', 'trailingTriggerPrice']);
-        return this.extend(request, params);
+        const paramsOmitted = this.omit(query, ['reduceOnly', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'triggerType', 'leverRate', 'timeInForce', 'leverage', 'trailingPercent', 'trailingTriggerPrice', 'hedged']);
+        return this.extend(request, paramsOmitted);
     }
+    /**
+     * @method
+     * @name htx#createOrder
+     * @description create a trade order
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#place-a-new-order                       // spot, margin
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-an-order            // coin-m swap
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-trigger-order       // coin-m swap trigger
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19588768fe7 // usdt-m swap cross and isolated
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b933812c9 // usdt-m swap cross and isolated trigger and trailing orders
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-set-a-take-profit-and-stop-loss-order-for-an-existing-position
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-set-a-take-profit-and-stop-loss-order-for-an-existing-position
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#place-an-order                            // coin-m futures
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#place-trigger-order                       // coin-m futures contract trigger
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.triggerPrice] the price a trigger order is triggered at
+     * @param {string} [params.triggerType] *contract trigger orders only* ge: greater than or equal to, le: less than or equal to
+     * @param {float} [params.stopLossPrice] *contract only* the price a stop-loss order is triggered at
+     * @param {float} [params.takeProfitPrice] *contract only* the price a take-profit order is triggered at
+     * @param {string} [params.operator] *spot and margin only* gte or lte, trigger price condition
+     * @param {string} [params.offset] *contract only* 'both' (linear only), 'open', or 'close', required in hedge mode and for inverse markets
+     * @param {bool} [params.postOnly] *contract only* true or false
+     * @param {int} [params.leverRate] *contract only* required for all contract orders except tpsl, leverage greater than 20x requires prior approval of high-leverage agreement
+     * @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
+     * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
+     * @param {float} [params.trailingPercent] *contract only* the percent to trail away from the current market price
+     * @param {float} [params.trailingTriggerPrice] *contract only* the price to trigger a trailing order, default uses the price argument
+     * @param {bool} [params.hedged] *contract only* true for hedged mode, false for one way mode, default is false
+     * @param {string} [params.marginMode] linear swap supports 'cross' and 'isolated', 'cross' is the default
+     * @param {string} [params.position_side] linear swap supports 'long', 'short' and 'both', 'both' is the default
+     * @param {object} [params.takeProfit] *takeProfit object in params, linear swap only* containing the triggerPrice at which the attached take profit order will be triggered
+     * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
+     * @param {float} [params.takeProfit.price] take profit price for take profit orders
+     * @param {string} [params.takeProfit.type] market is the default, limit, optimal_5, optimal_10, optimal_20
+     * @param {object} [params.stopLoss] *stopLoss object in params, linear swap only* containing the triggerPrice at which the attached stop loss order will be triggered
+     * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
+     * @param {float} [params.stopLoss.price] stop loss price for stop loss orders
+     * @param {string} [params.stopLoss.type] market is the default, limit, optimal_5, optimal_10, optimal_20
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#createOrder
-         * @description create a trade order
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#place-a-new-order                   // spot, margin
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-an-order        // coin-m swap
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-trigger-order   // coin-m swap trigger
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-place-an-order           // usdt-m swap cross
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-place-trigger-order      // usdt-m swap cross trigger
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-place-an-order        // usdt-m swap isolated
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-place-trigger-order   // usdt-m swap isolated trigger
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#place-an-order                        // coin-m futures
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#place-trigger-order                   // coin-m futures contract trigger
-         * @param {string} symbol unified symbol of the market to create an order in
-         * @param {string} type 'market' or 'limit'
-         * @param {string} side 'buy' or 'sell'
-         * @param {float} amount how much you want to trade in units of the base currency
-         * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {float} [params.stopPrice] the price a trigger order is triggered at
-         * @param {string} [params.triggerType] *contract trigger orders only* ge: greater than or equal to, le: less than or equal to
-         * @param {float} [params.stopLossPrice] *contract only* the price a stop-loss order is triggered at
-         * @param {float} [params.takeProfitPrice] *contract only* the price a take-profit order is triggered at
-         * @param {string} [params.operator] *spot and margin only* gte or lte, trigger price condition
-         * @param {string} [params.offset] *contract only* 'open', 'close', or 'both', required in hedge mode
-         * @param {bool} [params.postOnly] *contract only* true or false
-         * @param {int} [params.leverRate] *contract only* required for all contract orders except tpsl, leverage greater than 20x requires prior approval of high-leverage agreement
-         * @param {string} [params.timeInForce] supports 'IOC' and 'FOK'
-         * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
-         * @param {float} [params.trailingPercent] *contract only* the percent to trail away from the current market price
-         * @param {float} [params.trailingTriggerPrice] *contract only* the price to trigger a trailing order, default uses the price argument
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        const triggerPrice = this.safeNumber2(params, 'stopPrice', 'trigger_price');
+        const triggerPrice = this.safeNumberN(params, ['triggerPrice', 'stopPrice', 'trigger_price']);
         const stopLossTriggerPrice = this.safeNumber2(params, 'stopLossPrice', 'sl_trigger_price');
         const takeProfitTriggerPrice = this.safeNumber2(params, 'takeProfitPrice', 'tp_trigger_price');
         const trailingPercent = this.safeNumber(params, 'trailingPercent');
         const isTrailingPercentOrder = trailingPercent !== undefined;
-        const isStop = triggerPrice !== undefined;
+        const isTrigger = triggerPrice !== undefined;
         const isStopLossTriggerOrder = stopLossTriggerPrice !== undefined;
         const isTakeProfitTriggerOrder = takeProfitTriggerPrice !== undefined;
         let response = undefined;
-        if (market['spot']) {
+        if (this.safeBool(market, 'spot', false)) {
             if (isTrailingPercentOrder) {
                 throw new NotSupported(this.id + ' createOrder() does not support trailing orders for spot markets');
             }
@@ -5414,43 +5595,22 @@ export default class htx extends Exchange {
             response = await this.spotPrivatePostV1OrderOrdersPlace(spotRequest);
         }
         else {
-            let contractRequest = this.createContractOrderRequest(symbol, type, side, amount, price, params);
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, contractRequest] = this.handleMarginModeAndParams('createOrder', contractRequest);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    if (isStop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerOrder(contractRequest);
-                    }
-                    else if (isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTpslOrder(contractRequest);
-                    }
-                    else if (isTrailingPercentOrder) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTrackOrder(contractRequest);
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapOrder(contractRequest);
-                    }
+            const contractRequest = this.createContractOrderRequest(symbol, type, side, amount, price, params);
+            if (this.safeBool(market, 'linear', false)) {
+                if (isTrigger || isStopLossTriggerOrder || isTakeProfitTriggerOrder || isTrailingPercentOrder) {
+                    response = await this.contractPrivatePostV5AlgoOrder(contractRequest);
                 }
-                else if (marginMode === 'cross') {
-                    if (isStop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerOrder(contractRequest);
-                    }
-                    else if (isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslOrder(contractRequest);
-                    }
-                    else if (isTrailingPercentOrder) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTrackOrder(contractRequest);
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossOrder(contractRequest);
-                    }
+                else {
+                    response = await this.contractPrivatePostV5TradeOrder(contractRequest);
                 }
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
-                    if (isStop) {
+            else if (this.safeBool(market, 'inverse', false)) {
+                const offset = this.safeString(params, 'offset');
+                if (offset === undefined) {
+                    throw new ArgumentsRequired(this.id + ' createOrder () requires an extra parameter params["offset"] to be set to "open" or "close" when placing orders in inverse markets');
+                }
+                if (this.safeBool(market, 'swap', false)) {
+                    if (isTrigger) {
                         response = await this.contractPrivatePostSwapApiV1SwapTriggerOrder(contractRequest);
                     }
                     else if (isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
@@ -5463,8 +5623,8 @@ export default class htx extends Exchange {
                         response = await this.contractPrivatePostSwapApiV1SwapOrder(contractRequest);
                     }
                 }
-                else if (market['future']) {
-                    if (isStop) {
+                else if (this.safeBool(market, 'future', false)) {
+                    if (isTrigger) {
                         response = await this.contractPrivatePostApiV1ContractTriggerOrder(contractRequest);
                     }
                     else if (isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
@@ -5495,6 +5655,32 @@ export default class htx extends Exchange {
         //         "ts": 1640497927185
         //     }
         //
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "order_id": "1512501029504577536",
+        //             "client_order_id": "1512501029504577536"
+        //         },
+        //         "ts": 1780649946353
+        //     }
+        //
+        // linear swap algo
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "algo_id": "1512871666507657216",
+        //                 "algo_client_order_id": null
+        //             }
+        //         ],
+        //         "ts": 1780738313102
+        //     }
+        //
         // stop-loss and take-profit
         //
         //     {
@@ -5511,7 +5697,7 @@ export default class htx extends Exchange {
         //
         let data = undefined;
         let result = undefined;
-        if (market['spot']) {
+        if (this.safeBool(market, 'spot', false)) {
             return this.safeOrder({
                 'info': response,
                 'id': this.safeString(response, 'data'),
@@ -5533,40 +5719,62 @@ export default class htx extends Exchange {
                 'average': undefined,
             }, market);
         }
+        else if (this.safeBool(market, 'linear', false)) {
+            if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
+                data = this.safeList(response, 'data', []);
+                result = this.safeDict(data, 0, {});
+            }
+            else {
+                result = this.safeDict(response, 'data', {});
+            }
+            if (result === undefined) {
+                throw new NullResponse(this.id + ' parseOrder() returned empty response');
+            }
+            return this.extend(this.parseOrder(result, market), {
+                'type': type,
+                'side': side,
+                'price': price,
+                'amount': amount,
+            });
+        }
         else if (isStopLossTriggerOrder) {
-            data = this.safeValue(response, 'data', {});
-            result = this.safeValue(data, 'sl_order', {});
+            data = this.safeDict(response, 'data', {});
+            result = this.safeDict(data, 'sl_order', {});
         }
         else if (isTakeProfitTriggerOrder) {
-            data = this.safeValue(response, 'data', {});
-            result = this.safeValue(data, 'tp_order', {});
+            data = this.safeDict(response, 'data', {});
+            result = this.safeDict(data, 'tp_order', {});
         }
         else {
-            result = this.safeValue(response, 'data', {});
+            result = this.safeDict(response, 'data', {});
+        }
+        if (result === undefined) {
+            throw new NullResponse(this.id + ' parseOrder() returned empty response');
         }
         return this.parseOrder(result, market);
     }
+    /**
+     * @method
+     * @name htx#createOrders
+     * @description create a list of trade orders
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#place-a-batch-of-orders
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#place-a-batch-of-orders
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-a-batch-of-orders
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1958935dae1
+     * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async createOrders(orders, params = {}) {
-        /**
-         * @method
-         * @name htx#createOrders
-         * @description create a list of trade orders
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#place-a-batch-of-orders
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#place-a-batch-of-orders
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-a-batch-of-orders
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-place-a-batch-of-orders
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-place-a-batch-of-orders
-         * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const ordersRequests = [];
         let symbol = undefined;
         let market = undefined;
         let marginMode = undefined;
         for (let i = 0; i < orders.length; i++) {
-            const rawOrder = orders[i];
+            const rawOrder = this.safeDict(orders, i);
             const marketId = this.safeString(rawOrder, 'symbol');
             if (symbol === undefined) {
                 symbol = marketId;
@@ -5580,7 +5788,7 @@ export default class htx extends Exchange {
             const side = this.safeString(rawOrder, 'side');
             const amount = this.safeValue(rawOrder, 'amount');
             const price = this.safeValue(rawOrder, 'price');
-            const orderParams = this.safeValue(rawOrder, 'params', {});
+            const orderParams = this.safeDict(rawOrder, 'params', {});
             const marginResult = this.handleMarginModeAndParams('createOrders', orderParams);
             const currentMarginMode = marginResult[0];
             if (currentMarginMode !== undefined) {
@@ -5595,7 +5803,7 @@ export default class htx extends Exchange {
             }
             market = this.market(symbol);
             let orderRequest = undefined;
-            if (market['spot']) {
+            if (this.safeBool(market, 'spot', false)) {
                 orderRequest = await this.createSpotOrderRequest(marketId, type, side, amount, price, orderParams);
             }
             else {
@@ -5606,25 +5814,19 @@ export default class htx extends Exchange {
         }
         const request = {};
         let response = undefined;
-        if (market['spot']) {
+        if (this.safeBool(market, 'spot', false)) {
             response = await this.privatePostOrderBatchOrders(ordersRequests);
         }
         else {
-            request['orders_data'] = ordersRequests;
-            if (market['linear']) {
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapBatchorder(request);
-                }
-                else if (marginMode === 'cross') {
-                    response = await this.contractPrivatePostLinearSwapApiV1SwapCrossBatchorder(request);
-                }
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.contractPrivatePostV5TradeBatchOrders(ordersRequests);
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
+            else if (this.safeBool(market, 'inverse', false)) {
+                request['orders_data'] = ordersRequests;
+                if (this.safeBool(market, 'swap', false)) {
                     response = await this.contractPrivatePostSwapApiV1SwapBatchorder(request);
                 }
-                else if (market['future']) {
+                else if (this.safeBool(market, 'future', false)) {
                     response = await this.contractPrivatePostApiV1ContractBatchorder(request);
                 }
             }
@@ -5670,38 +5872,74 @@ export default class htx extends Exchange {
         //         "ts": 1699688256671
         //     }
         //
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275072",
+        //                 "client_order_id": "1513217421638275072"
+        //             },
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275073",
+        //                 "client_order_id": "1513217421638275073"
+        //             }
+        //         ],
+        //         "ts": 1780820747555
+        //     }
+        //
+        //
         let result = undefined;
-        if (market['spot']) {
-            result = this.safeValue(response, 'data', []);
+        if (this.safeBool(market, 'spot', false)) {
+            result = this.safeList(response, 'data', []);
         }
         else {
-            const data = this.safeValue(response, 'data', {});
-            const success = this.safeValue(data, 'success', []);
-            const errors = this.safeValue(data, 'errors', []);
-            result = this.arrayConcat(success, errors);
+            const data = this.safeList(response, 'data');
+            if (data !== undefined) {
+                result = data;
+            }
+            else {
+                const batchData = this.safeDict(response, 'data', {});
+                const success = this.safeList(batchData, 'success', []);
+                const errors = this.safeList(batchData, 'errors', []);
+                result = this.arrayConcat(success, errors);
+            }
         }
         return this.parseOrders(result, market);
     }
+    /**
+     * @method
+     * @name htx#cancelOrder
+     * @description cancels an open order
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1958947efe6
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b935d4997
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market the order was made in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] *contract only* if the order is a trigger trigger order or not
+     * @param {bool} [params.stopLossTakeProfit] *contract only* if the order is a stop-loss or take-profit order
+     * @param {bool} [params.stopLoss] *contract only* if the order is a stop-loss order
+     * @param {bool} [params.takeProfit] *contract only* if the order is a take-profit order
+     * @param {bool} [params.trailing] *contract only* set to true if you want to cancel a trailing order
+     * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async cancelOrder(id, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#cancelOrder
-         * @description cancels an open order
-         * @param {string} id order id
-         * @param {string} symbol unified symbol of the market the order was made in
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [params.stop] *contract only* if the order is a stop trigger order or not
-         * @param {boolean} [params.stopLossTakeProfit] *contract only* if the order is a stop-loss or take-profit order
-         * @param {boolean} [params.trailing] *contract only* set to true if you want to cancel a trailing order
-         * @returns {object} An [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('cancelOrder', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrder', market, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('cancelOrder', market, paramsMarketType);
+        const isLinear = (subType === 'linear');
         const request = {
         // spot -----------------------------------------------------------
         // 'order-id': 'id',
@@ -5714,101 +5952,90 @@ export default class htx extends Exchange {
         // 'pair': 'BTC-USDT',
         // 'contract_type': 'this_week', // swap, this_week, next_week, quarter, next_ quarter
         };
+        const trigger = this.safeBool2(paramsSubType, 'stop', 'trigger');
+        const stopLossTakeProfit = this.safeBoolN(paramsSubType, ['stopLossTakeProfit', 'stopLoss', 'takeProfit']);
+        const trailing = this.safeBool(paramsSubType, 'trailing', false);
+        let query = this.omit(paramsSubType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit']);
         let response = undefined;
         if (marketType === 'spot') {
-            const clientOrderId = this.safeString2(params, 'client-order-id', 'clientOrderId');
+            const clientOrderId = this.safeString2(query, 'client-order-id', 'clientOrderId');
             if (clientOrderId === undefined) {
                 request['order-id'] = id;
-                response = await this.spotPrivatePostV1OrderOrdersOrderIdSubmitcancel(this.extend(request, params));
+                response = await this.spotPrivatePostV1OrderOrdersOrderIdSubmitcancel(this.extend(request, query));
             }
             else {
                 request['client-order-id'] = clientOrderId;
-                params = this.omit(params, ['client-order-id', 'clientOrderId']);
-                response = await this.spotPrivatePostV1OrderOrdersSubmitCancelClientOrder(this.extend(request, params));
+                query = this.omit(query, ['client-order-id', 'clientOrderId']);
+                response = await this.spotPrivatePostV1OrderOrdersSubmitCancelClientOrder(this.extend(request, query));
             }
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument');
             }
-            const clientOrderId = this.safeString2(params, 'client_order_id', 'clientOrderId');
-            if (clientOrderId === undefined) {
-                request['order_id'] = id;
+            const clientOrderId = this.safeStringN(query, ['client_order_id', 'clientOrderId', 'algo_client_order_id']);
+            if (!(isLinear && ((trigger === true) || (stopLossTakeProfit === true) || (trailing)))) {
+                if (clientOrderId === undefined) {
+                    request['order_id'] = id;
+                }
+                else {
+                    request['client_order_id'] = clientOrderId;
+                    query = this.omit(query, ['client_order_id', 'clientOrderId']);
+                }
+            }
+            if (this.safeBool(market, 'future', false)) {
+                request['symbol'] = this.safeString(market, 'settleId');
             }
             else {
-                request['client_order_id'] = clientOrderId;
-                params = this.omit(params, ['client_order_id', 'clientOrderId']);
+                request['contract_code'] = this.safeString(market, 'id');
             }
-            if (market['future']) {
-                request['symbol'] = market['settleId'];
-            }
-            else {
-                request['contract_code'] = market['id'];
-            }
-            const stop = this.safeValue(params, 'stop');
-            const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-            const trailing = this.safeBool(params, 'trailing', false);
-            params = this.omit(params, ['stop', 'stopLossTakeProfit', 'trailing']);
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('cancelOrder', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerCancel(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTpslCancel(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTrackCancel(this.extend(request, params));
+            if (isLinear) {
+                if ((trigger === true) || (stopLossTakeProfit === true) || (trailing)) {
+                    const requestItem = {
+                        'contract_code': this.safeString(market, 'id'),
+                    };
+                    if (clientOrderId === undefined) {
+                        requestItem['algo_id'] = id;
+                        query = this.omit(query, 'algo_id');
                     }
                     else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCancel(this.extend(request, params));
+                        requestItem['algo_client_order_id'] = clientOrderId;
+                        query = this.omit(query, ['client_order_id', 'clientOrderId', 'algo_client_order_id']);
                     }
+                    const requestBody = [this.extend(requestItem, query)];
+                    response = await this.contractPrivatePostV5AlgoCancelOrders(requestBody);
                 }
-                else if (marginMode === 'cross') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerCancel(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslCancel(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTrackCancel(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossCancel(this.extend(request, params));
-                    }
+                else {
+                    response = await this.contractPrivatePostV5TradeCancelOrder(this.extend(request, query));
                 }
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancel(this.extend(request, params));
+            else if (this.safeBool(market, 'inverse', false)) {
+                if (this.safeBool(market, 'swap', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancel(this.extend(request, query));
                     }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancel(this.extend(request, params));
+                    else if (stopLossTakeProfit === true) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancel(this.extend(request, query));
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTrackCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapTrackCancel(this.extend(request, query));
                     }
                     else {
-                        response = await this.contractPrivatePostSwapApiV1SwapCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapCancel(this.extend(request, query));
                     }
                 }
-                else if (market['future']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostApiV1ContractTriggerCancel(this.extend(request, params));
+                else if (this.safeBool(market, 'future', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostApiV1ContractTriggerCancel(this.extend(request, query));
                     }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostApiV1ContractTpslCancel(this.extend(request, params));
+                    else if (stopLossTakeProfit === true) {
+                        response = await this.contractPrivatePostApiV1ContractTpslCancel(this.extend(request, query));
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostApiV1ContractTrackCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTrackCancel(this.extend(request, query));
                     }
                     else {
-                        response = await this.contractPrivatePostApiV1ContractCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractCancel(this.extend(request, query));
                     }
                 }
             }
@@ -5835,30 +6062,76 @@ export default class htx extends Exchange {
         //         "ts": 1640504486089
         //     }
         //
-        return this.extend(this.parseOrder(response, market), {
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "data": {
+        //             "client_order_id": "1512509978516443136",
+        //             "order_id": "1512509978516443136"
+        //         },
+        //         "message": "Success",
+        //         "ts": 1780653244729
+        //     }
+        //
+        // linear swap algo
+        //
+        //     {
+        //         "code": 200,
+        //         "data": [
+        //             {
+        //                 "algo_client_order_id": "1329854623927160832",
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "algo_id": "1329854623927160832"
+        //             },
+        //         ],
+        //         "message": "Success",
+        //         "ts": 1737103890390
+        //     }
+        //
+        let result = undefined;
+        if (isLinear) {
+            if ((trigger === true) || (stopLossTakeProfit === true) || (trailing)) {
+                const data = this.safeList(response, 'data', []);
+                result = this.safeDict(data, 0, {});
+            }
+            else {
+                result = this.safeDict(response, 'data', {});
+            }
+        }
+        else {
+            result = response;
+        }
+        if (result === undefined) {
+            throw new NullResponse(this.id + ' parseOrder() returned empty response');
+        }
+        return this.extend(this.parseOrder(result, market), {
             'id': id,
             'status': 'canceled',
         });
     }
+    /**
+     * @method
+     * @name htx#cancelOrders
+     * @description cancel multiple orders
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-195894d0de8
+     * @param {string[]} ids order ids
+     * @param {string} symbol unified market symbol, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {bool} [params.trigger] *contract only* if the orders are trigger trigger orders or not
+     * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
+     * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async cancelOrders(ids, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#cancelOrders
-         * @description cancel multiple orders
-         * @param {string[]} ids order ids
-         * @param {string} symbol unified market symbol, default is undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {bool} [params.stop] *contract only* if the orders are stop trigger orders or not
-         * @param {bool} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
-         * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('cancelOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrders', market, params);
         const request = {
         // spot -----------------------------------------------------------
         // 'order-ids': ids.join (','), // max 50
@@ -5869,10 +6142,13 @@ export default class htx extends Exchange {
         // 'contract_code': market['id'],
         // 'symbol': market['settleId'],
         };
+        const trigger = this.safeBool2(paramsMarketType, 'stop', 'trigger');
+        const stopLossTakeProfit = this.safeBool(paramsMarketType, 'stopLossTakeProfit', false);
+        let query = this.omit(paramsMarketType, ['stop', 'stopLossTakeProfit', 'trigger']);
         let response = undefined;
         if (marketType === 'spot') {
-            let clientOrderIds = this.safeValue2(params, 'client-order-id', 'clientOrderId');
-            clientOrderIds = this.safeValue2(params, 'client-order-ids', 'clientOrderIds', clientOrderIds);
+            let clientOrderIds = this.safeValue2(query, 'client-order-id', 'clientOrderId');
+            clientOrderIds = this.safeValue2(query, 'client-order-ids', 'clientOrderIds', clientOrderIds);
             if (clientOrderIds === undefined) {
                 if (typeof clientOrderIds === 'string') {
                     request['order-ids'] = [ids];
@@ -5888,80 +6164,66 @@ export default class htx extends Exchange {
                 else {
                     request['client-order-ids'] = clientOrderIds;
                 }
-                params = this.omit(params, ['client-order-id', 'client-order-ids', 'clientOrderId', 'clientOrderIds']);
+                query = this.omit(query, ['client-order-id', 'client-order-ids', 'clientOrderId', 'clientOrderIds']);
             }
-            response = await this.spotPrivatePostV1OrderOrdersBatchcancel(this.extend(request, params));
+            response = await this.spotPrivatePostV1OrderOrdersBatchcancel(this.extend(request, query));
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' cancelOrders() requires a symbol argument');
             }
-            let clientOrderIds = this.safeString2(params, 'client_order_id', 'clientOrderId');
-            clientOrderIds = this.safeString2(params, 'client_order_ids', 'clientOrderIds', clientOrderIds);
-            if (clientOrderIds === undefined) {
-                request['order_id'] = ids.join(',');
+            let clientOrderIds = this.safeValue2(query, 'client_order_id', 'clientOrderId');
+            clientOrderIds = this.safeValue2(query, 'client_order_ids', 'clientOrderIds', clientOrderIds);
+            query = this.omit(query, ['client_order_id', 'client_order_ids', 'clientOrderId', 'clientOrderIds']);
+            if (!this.safeBool(market, 'linear', false)) {
+                if (clientOrderIds === undefined) {
+                    request['order_id'] = ids.join(',');
+                }
+                else {
+                    request['client_order_id'] = clientOrderIds;
+                }
+            }
+            if (this.safeBool(market, 'future', false)) {
+                request['symbol'] = this.safeString(market, 'settleId');
             }
             else {
-                request['client_order_id'] = clientOrderIds;
-                params = this.omit(params, ['client_order_id', 'client_order_ids', 'clientOrderId', 'clientOrderIds']);
+                request['contract_code'] = this.safeString(market, 'id');
             }
-            if (market['future']) {
-                request['symbol'] = market['settleId'];
-            }
-            else {
-                request['contract_code'] = market['id'];
-            }
-            const stop = this.safeValue(params, 'stop');
-            const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-            params = this.omit(params, ['stop', 'stopLossTakeProfit']);
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('cancelOrders', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerCancel(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTpslCancel(this.extend(request, params));
+            if (this.safeBool(market, 'linear', false)) {
+                if (clientOrderIds === undefined) {
+                    request['order_id'] = ids;
+                }
+                else {
+                    if (typeof clientOrderIds === 'string') {
+                        request['client_order_id'] = clientOrderIds.split(',');
                     }
                     else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCancel(this.extend(request, params));
+                        request['client_order_id'] = clientOrderIds;
                     }
                 }
-                else if (marginMode === 'cross') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerCancel(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslCancel(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossCancel(this.extend(request, params));
-                    }
-                }
+                response = await this.contractPrivatePostV5TradeCancelBatchOrders(this.extend(request, query));
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancel(this.extend(request, params));
+            else if (this.safeBool(market, 'inverse', false)) {
+                if (this.safeBool(market, 'swap', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancel(this.extend(request, query));
                     }
                     else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancel(this.extend(request, query));
                     }
                     else {
-                        response = await this.contractPrivatePostSwapApiV1SwapCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapCancel(this.extend(request, query));
                     }
                 }
-                else if (market['future']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostApiV1ContractTriggerCancel(this.extend(request, params));
+                else if (this.safeBool(market, 'future', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostApiV1ContractTriggerCancel(this.extend(request, query));
                     }
                     else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostApiV1ContractTpslCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTpslCancel(this.extend(request, query));
                     }
                     else {
-                        response = await this.contractPrivatePostApiV1ContractCancel(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractCancel(this.extend(request, query));
                     }
                 }
             }
@@ -6020,27 +6282,145 @@ export default class htx extends Exchange {
         //         "ts": 1604367997451
         //     }
         //
-        return response;
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275072",
+        //                 "client_order_id": "1513217421638275072"
+        //             },
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275073",
+        //                 "client_order_id": "1513217421638275073"
+        //             }
+        //         ],
+        //         "ts": 1780822053167
+        //     }
+        //
+        if ((this.safeBool(market, 'linear', false)) && (trigger !== true) && !stopLossTakeProfit) {
+            return this.parseCancelOrders(response);
+        }
+        const data = this.safeDict(response, 'data');
+        return this.parseCancelOrders(data);
     }
+    parseCancelOrders(orders) {
+        //
+        //    {
+        //        "success": [
+        //            "5983466"
+        //        ],
+        //        "failed": [
+        //            {
+        //                "err-msg": "Incorrect order state",
+        //                "order-state": 7,
+        //                "order-id": "",
+        //                "err-code": "order-orderstate-error",
+        //                "client-order-id": "first"
+        //            },
+        //            ...
+        //        ]
+        //    }
+        //
+        //    {
+        //        "errors": [
+        //            {
+        //                "order_id": "769206471845261312",
+        //                "err_code": 1061,
+        //                "err_msg": "This order doesnt exist."
+        //            }
+        //        ],
+        //        "successes": "1258075374411399168,1258075393254871040"
+        //    }
+        //
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275072",
+        //                 "client_order_id": "1513217421638275072"
+        //             },
+        //             {
+        //                 "code": 200,
+        //                 "message": "Success",
+        //                 "order_id": "1513217421638275073",
+        //                 "client_order_id": "1513217421638275073"
+        //             }
+        //         ],
+        //         "ts": 1780822053167
+        //     }
+        //
+        const successes = this.safeString(orders, 'successes');
+        let success = undefined;
+        if (successes !== undefined) {
+            success = successes.split(',');
+        }
+        else {
+            success = this.safeList(orders, 'success', []);
+        }
+        const failed = this.safeList2(orders, 'errors', 'failed', []);
+        const data = this.safeList(orders, 'data', []);
+        const result = [];
+        for (let i = 0; i < data.length; i++) {
+            const order = data[i];
+            result.push(this.safeOrder({
+                'info': order,
+                'id': this.safeString(order, 'order_id'),
+                'status': 'canceled',
+                'clientOrderId': this.safeString(order, 'client_order_id'),
+            }));
+        }
+        for (let i = 0; i < success.length; i++) {
+            const order = success[i];
+            result.push(this.safeOrder({
+                'info': order,
+                'id': order,
+                'status': 'canceled',
+            }));
+        }
+        for (let i = 0; i < failed.length; i++) {
+            const order = failed[i];
+            result.push(this.safeOrder({
+                'info': order,
+                'id': this.safeString2(order, 'order-id', 'order_id'),
+                'status': 'failed',
+                'clientOrderId': this.safeString(order, 'client-order-id'),
+            }));
+        }
+        return result;
+    }
+    /**
+     * @method
+     * @name htx#cancelAllOrders
+     * @description cancel all open orders
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-195894f0cf6
+     * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.trigger] *contract only* if the orders are trigger trigger orders or not
+     * @param {boolean} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
+     * @param {boolean} [params.trailing] *contract only* set to true if you want to cancel all trailing orders
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async cancelAllOrders(symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#cancelAllOrders
-         * @description cancel all open orders
-         * @param {string} symbol unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [params.stop] *contract only* if the orders are stop trigger orders or not
-         * @param {boolean} [params.stopLossTakeProfit] *contract only* if the orders are stop-loss or take-profit orders
-         * @param {boolean} [params.trailing] *contract only* set to true if you want to cancel all trailing orders
-         * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
         const request = {
         // spot -----------------------------------------------------------
         // 'account-id': account['id'],
@@ -6058,110 +6438,134 @@ export default class htx extends Exchange {
         let response = undefined;
         if (marketType === 'spot') {
             if (symbol !== undefined) {
-                request['symbol'] = market['id'];
+                request['symbol'] = this.safeString(market, 'id');
             }
-            response = await this.spotPrivatePostV1OrderOrdersBatchCancelOpenOrders(this.extend(request, params));
+            response = await this.spotPrivatePostV1OrderOrdersBatchCancelOpenOrders(this.extend(request, paramsMarketType));
+            //
+            //     {
+            //         "code": 200,
+            //         "data": {
+            //             "success-count": 2,
+            //             "failed-count": 0,
+            //             "next-id": 5454600
+            //         }
+            //     }
+            //
+            const data = this.safeDict(response, 'data');
+            return [
+                this.safeOrder({
+                    'info': data,
+                }),
+            ];
         }
         else {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' cancelAllOrders() requires a symbol argument');
             }
-            if (market['future']) {
-                request['symbol'] = market['settleId'];
+            if (this.safeBool(market, 'future', false)) {
+                request['symbol'] = this.safeString(market, 'settleId');
             }
-            request['contract_code'] = market['id'];
-            const stop = this.safeValue(params, 'stop');
-            const stopLossTakeProfit = this.safeValue(params, 'stopLossTakeProfit');
-            const trailing = this.safeBool(params, 'trailing', false);
-            params = this.omit(params, ['stop', 'stopLossTakeProfit', 'trailing']);
-            if (market['linear']) {
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('cancelAllOrders', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTriggerCancelall(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTpslCancelall(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapTrackCancelall(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCancelall(this.extend(request, params));
-                    }
-                }
-                else if (marginMode === 'cross') {
-                    if (stop) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTriggerCancelall(this.extend(request, params));
-                    }
-                    else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTpslCancelall(this.extend(request, params));
-                    }
-                    else if (trailing) {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossTrackCancelall(this.extend(request, params));
-                    }
-                    else {
-                        response = await this.contractPrivatePostLinearSwapApiV1SwapCrossCancelall(this.extend(request, params));
-                    }
-                }
+            request['contract_code'] = this.safeString(market, 'id');
+            const trigger = this.safeBool2(paramsMarketType, 'stop', 'trigger');
+            const stopLossTakeProfit = this.safeBool(paramsMarketType, 'stopLossTakeProfit', false);
+            const trailing = this.safeBool(paramsMarketType, 'trailing', false);
+            const paramsOmitted = this.omit(paramsMarketType, ['stop', 'stopLossTakeProfit', 'trailing', 'trigger']);
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.contractPrivatePostV5TradeCancelAllOrders(this.extend(request, paramsOmitted));
+                //
+                //     {
+                //         "code": 200,
+                //         "message": "Success",
+                //         "data": [
+                //             {
+                //                 "code": 200,
+                //                 "message": "Success",
+                //                 "order_id": "1513547991763062784",
+                //                 "client_order_id": "1513547991763062784"
+                //             },
+                //         ],
+                //         "ts": 1780899655629
+                //     }
+                //
             }
-            else if (market['inverse']) {
-                if (market['swap']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancelall(this.extend(request, params));
+            else if (this.safeBool(market, 'inverse', false)) {
+                if (this.safeBool(market, 'swap', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostSwapApiV1SwapTriggerCancelall(this.extend(request, paramsOmitted));
                     }
                     else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapTpslCancelall(this.extend(request, paramsOmitted));
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostSwapApiV1SwapTrackCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapTrackCancelall(this.extend(request, paramsOmitted));
                     }
                     else {
-                        response = await this.contractPrivatePostSwapApiV1SwapCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostSwapApiV1SwapCancelall(this.extend(request, paramsOmitted));
                     }
                 }
-                else if (market['future']) {
-                    if (stop) {
-                        response = await this.contractPrivatePostApiV1ContractTriggerCancelall(this.extend(request, params));
+                else if (this.safeBool(market, 'future', false)) {
+                    if (trigger === true) {
+                        response = await this.contractPrivatePostApiV1ContractTriggerCancelall(this.extend(request, paramsOmitted));
                     }
                     else if (stopLossTakeProfit) {
-                        response = await this.contractPrivatePostApiV1ContractTpslCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTpslCancelall(this.extend(request, paramsOmitted));
                     }
                     else if (trailing) {
-                        response = await this.contractPrivatePostApiV1ContractTrackCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractTrackCancelall(this.extend(request, paramsOmitted));
                     }
                     else {
-                        response = await this.contractPrivatePostApiV1ContractCancelall(this.extend(request, params));
+                        response = await this.contractPrivatePostApiV1ContractCancelall(this.extend(request, paramsOmitted));
                     }
                 }
             }
             else {
                 throw new NotSupported(this.id + ' cancelAllOrders() does not support ' + marketType + ' markets');
             }
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": {
+            //             "errors": [],
+            //             "successes": "1104754904426696704"
+            //         },
+            //         "ts": "1683435723755"
+            //     }
+            //
+            if ((this.safeBool(market, 'linear', false)) && ((trigger !== true) && (!trailing) && !stopLossTakeProfit)) {
+                return this.parseCancelOrders(response);
+            }
+            const data = this.safeDict(response, 'data');
+            return this.parseCancelOrders(data);
         }
-        //
-        // spot
+    }
+    /**
+     * @method
+     * @name htx#cancelAllOrdersAfter
+     * @description dead man's switch, cancel all orders after the given timeout
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#dead-man-s-switch
+     * @param {number} timeout time in milliseconds, 0 represents cancel the timer
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the api result
+     */
+    async cancelAllOrdersAfter(timeout, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        if (timeout === undefined) {
+            throw new ExchangeError(this.id + ' cancelAllOrdersAfter() missing timeout');
+        }
+        const request = {
+            'timeout': (timeout > 0) ? this.parseToInt(timeout / 1000) : 0,
+        };
+        const response = await this.v2PrivatePostAlgoOrdersCancelAllAfter(this.extend(request, params));
         //
         //     {
         //         "code": 200,
+        //         "message": "success",
         //         "data": {
-        //             "success-count": 2,
-        //             "failed-count": 0,
-        //             "next-id": 5454600
+        //             "currentTime": 1630491627230,
+        //             "triggerTime": 1630491637230
         //         }
-        //     }
-        //
-        // future and swap
-        //
-        //     {
-        //         "status": "ok",
-        //         "data": {
-        //             "errors": [],
-        //             "successes": "1104754904426696704"
-        //         },
-        //         "ts": "1683435723755"
         //     }
         //
         return response;
@@ -6178,8 +6582,8 @@ export default class htx extends Exchange {
         const address = this.safeString(depositAddress, 'address');
         const tag = this.safeString(depositAddress, 'addressTag');
         const currencyId = this.safeString(depositAddress, 'currency');
-        currency = this.safeCurrency(currencyId, currency);
-        const code = this.safeCurrencyCode(currencyId, currency);
+        const currencyResolved = this.safeCurrency(currencyId, currency);
+        const code = this.safeCurrencyCode(currencyId, currencyResolved);
         const note = this.safeString(depositAddress, 'note');
         const networkId = this.safeString(depositAddress, 'chain');
         this.checkAddress(address);
@@ -6187,21 +6591,24 @@ export default class htx extends Exchange {
             'currency': code,
             'address': address,
             'tag': tag,
-            'network': this.networkIdToCode(networkId),
+            'network': this.networkIdToCode(networkId, code),
             'note': note,
             'info': depositAddress,
         };
     }
+    /**
+     * @method
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec50029-7773-11ed-9966-0242ac110003
+     * @name htx#fetchDepositAddressesByNetwork
+     * @description fetch a dictionary of addresses for a currency, indexed by network
+     * @param {string} code unified currency code of the currency for the deposit address
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/?id=address-structure} indexed by the network
+     */
     async fetchDepositAddressesByNetwork(code, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchDepositAddressesByNetwork
-         * @description fetch a dictionary of addresses for a currency, indexed by network
-         * @param {string} code unified currency code of the currency for the deposit address
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of [address structures]{@link https://docs.ccxt.com/#/?id=address-structure} indexed by the network
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const request = {
             'currency': currency['id'],
@@ -6220,28 +6627,33 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         const parsed = this.parseDepositAddresses(data, [currency['code']], false);
         return this.indexBy(parsed, 'network');
     }
+    /**
+     * @method
+     * @name htx#fetchDepositAddress
+     * @description fetch the deposit address for a currency associated with this account
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec50029-7773-11ed-9966-0242ac110003
+     * @param {string} code unified currency code
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
+     */
     async fetchDepositAddress(code, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchDepositAddress
-         * @description fetch the deposit address for a currency associated with this account
-         * @param {string} code unified currency code
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} an [address structure]{@link https://docs.ccxt.com/#/?id=address-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const [networkCode, paramsOmited] = this.handleNetworkCodeAndParams(params);
         const indexedAddresses = await this.fetchDepositAddressesByNetwork(code, paramsOmited);
-        const selectedNetworkCode = this.selectNetworkCodeFromUnifiedNetworks(currency['code'], networkCode, indexedAddresses);
-        return indexedAddresses[selectedNetworkCode];
+        const selectedNetworkCode = this.selectNetworkKeyFromNetworks(currency['code'], networkCode, indexedAddresses, true);
+        return this.safeDict(indexedAddresses, selectedNetworkCode);
     }
     async fetchWithdrawAddresses(code, note = undefined, networkCode = undefined, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const request = {
             'currency': currency['id'],
@@ -6261,34 +6673,35 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
-        const allAddresses = this.parseDepositAddresses(data, [currency['code']], false); // cjg: to do remove this weird object or array ambiguity
+        const data = this.safeList(response, 'data', []);
+        const allAddresses = this.parseDepositAddresses(data, [currency['code']], false);
         const addresses = [];
         for (let i = 0; i < allAddresses.length; i++) {
             const address = allAddresses[i];
-            const noteMatch = (note === undefined) || (address['note'] === note);
-            const networkMatch = (networkCode === undefined) || (address['network'] === networkCode);
+            const noteMatch = (note === undefined) || (this.safeString(address, 'note') === note);
+            const networkMatch = (networkCode === undefined) || (this.safeString(address, 'network') === networkCode);
             if (noteMatch && networkMatch) {
                 addresses.push(address);
             }
         }
         return addresses;
     }
+    /**
+     * @method
+     * @name htx#fetchDeposits
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4f050-7773-11ed-9966-0242ac110003
+     * @description fetch all deposits made to an account
+     * @param {string} code unified currency code
+     * @param {int} [since] the earliest time in ms to fetch deposits for
+     * @param {int} [limit] the maximum number of deposits structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
     async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchDeposits
-         * @description fetch all deposits made to an account
-         * @param {string} code unified currency code
-         * @param {int} [since] the earliest time in ms to fetch deposits for
-         * @param {int} [limit] the maximum number of deposits structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-         */
-        if (limit === undefined || limit > 100) {
-            limit = 100;
+        const limitValue = (limit === undefined || limit > 100) ? 100 : limit;
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        await this.loadMarkets();
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
@@ -6301,9 +6714,7 @@ export default class htx extends Exchange {
         if (currency !== undefined) {
             request['currency'] = currency['id'];
         }
-        if (limit !== undefined) {
-            request['size'] = limit; // max 100
-        }
+        request['size'] = limitValue; // max 100
         const response = await this.spotPrivateGetV1QueryDepositWithdraw(this.extend(request, params));
         //
         //    {
@@ -6331,23 +6742,25 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        return this.parseTransactions(response['data'], currency, since, limit);
+        const data = this.safeList(response, 'data', []);
+        return this.parseTransactions(data, currency, since, limitValue);
     }
+    /**
+     * @method
+     * @name htx#fetchWithdrawals
+     * @description fetch all withdrawals made from an account
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-for-existed-withdraws-and-deposits
+     * @param {string} code unified currency code
+     * @param {int} [since] the earliest time in ms to fetch withdrawals for
+     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
     async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchWithdrawals
-         * @description fetch all withdrawals made from an account
-         * @param {string} code unified currency code
-         * @param {int} [since] the earliest time in ms to fetch withdrawals for
-         * @param {int} [limit] the maximum number of withdrawals structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-         */
-        if (limit === undefined || limit > 100) {
-            limit = 100;
+        const limitValue = (limit === undefined || limit > 100) ? 100 : limit;
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        await this.loadMarkets();
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
@@ -6360,9 +6773,7 @@ export default class htx extends Exchange {
         if (currency !== undefined) {
             request['currency'] = currency['id'];
         }
-        if (limit !== undefined) {
-            request['size'] = limit; // max 100
-        }
+        request['size'] = limitValue; // max 100
         const response = await this.spotPrivateGetV1QueryDepositWithdraw(this.extend(request, params));
         //
         //    {
@@ -6388,7 +6799,8 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        return this.parseTransactions(response['data'], currency, since, limit);
+        const data = this.safeList(response, 'data', []);
+        return this.parseTransactions(data, currency, since, limitValue);
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -6442,7 +6854,7 @@ export default class htx extends Exchange {
         //     }
         //
         const timestamp = this.safeInteger(transaction, 'created-at');
-        const code = this.safeCurrencyCode(this.safeString(transaction, 'currency'));
+        const code = this.safeCurrencyCode(this.safeString(transaction, 'currency'), currency);
         let type = this.safeString(transaction, 'type');
         if (type === 'withdraw') {
             type = 'withdrawal';
@@ -6453,7 +6865,9 @@ export default class htx extends Exchange {
         }
         const networkId = this.safeString(transaction, 'chain');
         let txHash = this.safeString(transaction, 'tx-hash');
-        if (networkId === 'ETH' && txHash.indexOf('0x') < 0) {
+        // a freshly created withdrawal has no tx-hash yet, the create
+        // endpoint returns only { "status": "ok", "data": "<id>" }
+        if ((txHash !== undefined) && (networkId === 'ETH') && (txHash.indexOf('0x') < 0)) {
             txHash = '0x' + txHash;
         }
         const subType = this.safeString(transaction, 'sub-type');
@@ -6464,7 +6878,7 @@ export default class htx extends Exchange {
             'txid': txHash,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'network': this.networkIdToCode(networkId),
+            'network': this.networkIdToCode(networkId, code),
             'address': this.safeString(transaction, 'address'),
             'addressTo': undefined,
             'addressFrom': undefined,
@@ -6505,45 +6919,57 @@ export default class htx extends Exchange {
             'repealed': 'failed',
             'wallet-transfer': 'pending',
             'pre-transfer': 'pending',
+            'verifying': 'pending',
         };
         return this.safeString(statuses, status, status);
     }
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#withdraw
-         * @description make a withdrawal
-         * @param {string} code unified currency code
-         * @param {float} amount the amount to withdraw
-         * @param {string} address the address to withdraw to
-         * @param {string} tag
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/#/?id=transaction-structure}
-         */
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        await this.loadMarkets();
-        this.checkAddress(address);
+    /**
+     * @method
+     * @name htx#withdraw
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=7ec4cc41-7773-11ed-9966-0242ac110003
+     * @description make a withdrawal
+     * @param {string} code unified currency code
+     * @param {float} amount the amount to withdraw
+     * @param {string} address the address to withdraw to
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+     * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
+     */
+    async withdraw(code, amount, address, params = {}) {
+        const [tagValue, paramsTag] = this.handleParamString(params, 'tag');
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        this.checkAddress(address, code, tagValue);
         const currency = this.currency(code);
         const request = {
-            'address': address,
+            'address': address, // only supports existing addresses in your withdraw address list
             'currency': currency['id'].toLowerCase(),
         };
-        if (tag !== undefined) {
-            request['addr-tag'] = tag; // only for XRP?
+        if (tagValue !== undefined) {
+            request['addr-tag'] = tagValue; // only for XRP?
         }
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        const [networkCode, paramsNetwork] = this.handleNetworkCodeAndParams(paramsTag);
         if (networkCode !== undefined) {
             request['chain'] = this.networkCodeToId(networkCode, code);
         }
-        amount = parseFloat(this.currencyToPrecision(code, amount, networkCode));
-        const withdrawOptions = this.safeValue(this.options, 'withdraw', {});
-        if (this.safeBool(withdrawOptions, 'includeFee', false)) {
-            let fee = this.safeNumber(params, 'fee');
+        let amountPrecision = this.currencyToPrecision(code, amount, networkCode);
+        if (amountPrecision === undefined) {
+            amountPrecision = '0';
+        }
+        let amountValue = this.parseNumber(amountPrecision);
+        const withdrawOptions = this.safeDict(this.options, 'withdraw', {});
+        const includeFee = this.safeBool(withdrawOptions, 'includeFee', false);
+        let paramsFee = paramsNetwork;
+        if (includeFee) {
+            paramsFee = this.omit(paramsNetwork, 'fee');
+        }
+        if (includeFee) {
+            let fee = this.safeNumber(paramsNetwork, 'fee');
             if (fee === undefined) {
                 const currencies = await this.fetchCurrencies();
-                this.currencies = this.deepExtend(this.currencies, currencies);
-                const targetNetwork = this.safeValue(currency['networks'], networkCode, {});
+                this.currencies = this.mapToSafeMap(this.deepExtend(this.currencies, currencies));
+                const targetNetwork = this.safeDict(currency['networks'], networkCode, {});
                 fee = this.safeNumber(targetNetwork, 'fee');
                 if (fee === undefined) {
                     throw new ArgumentsRequired(this.id + ' withdraw() function can not find withdraw fee for chosen network. You need to re-load markets with "exchange.loadMarkets(true)", or provide the "fee" parameter');
@@ -6551,15 +6977,25 @@ export default class htx extends Exchange {
             }
             // fee needs to be deducted from whole amount
             const feeString = this.currencyToPrecision(code, fee, networkCode);
-            params = this.omit(params, 'fee');
-            const amountString = this.numberToString(amount);
+            const amountString = this.numberToString(amountValue);
             const amountSubtractedString = Precise.stringSub(amountString, feeString);
-            const amountSubtracted = parseFloat(amountSubtractedString);
-            request['fee'] = parseFloat(feeString);
-            amount = parseFloat(this.currencyToPrecision(code, amountSubtracted, networkCode));
+            let amountSubtractedParsed = amountSubtractedString;
+            if (amountSubtractedParsed === undefined) {
+                amountSubtractedParsed = '0';
+            }
+            let feeParsed = feeString;
+            if (feeParsed === undefined) {
+                feeParsed = '0';
+            }
+            request['fee'] = this.parseNumber(feeParsed);
+            let amountAfterFee = this.currencyToPrecision(code, this.parseNumber(amountSubtractedParsed), networkCode);
+            if (amountAfterFee === undefined) {
+                amountAfterFee = '0';
+            }
+            amountValue = this.parseNumber(amountAfterFee);
         }
-        request['amount'] = amount;
-        const response = await this.spotPrivatePostV1DwWithdrawApiCreate(this.extend(request, params));
+        request['amount'] = amountValue;
+        const response = await this.spotPrivatePostV1DwWithdrawApiCreate(this.extend(request, paramsFee));
         //
         //     {
         //         "status": "ok",
@@ -6577,93 +7013,135 @@ export default class htx extends Exchange {
         //         "status": "ok"
         //     }
         //
-        const id = this.safeString(transfer, 'data');
-        const code = this.safeCurrencyCode(undefined, currency);
+        // fetchTransfers
+        //
+        //     {
+        //         "id": 12345,
+        //         "transfer_id": "12345",
+        //         "amount": "10",
+        //         "currency": "USDT",
+        //         "status": "success",
+        //         "from_account_type": "spot",
+        //         "to_account_type": "margin",
+        //         "from_asset_type": "",
+        //         "to_asset_type": "ETHUSDT",
+        //         "transfer_time": 1770357494000
+        //     }
+        //
+        const accountsById = this.safeDict(this.options, 'accountsById', {});
+        const id = this.safeString2(transfer, 'transfer_id', 'data');
+        const currencyId = this.safeString(transfer, 'currency');
+        const code = this.safeCurrencyCode(currencyId, currency);
+        const amount = this.safeNumber(transfer, 'amount');
+        const timestamp = this.safeInteger(transfer, 'transfer_time');
+        const fromAccountRaw = this.safeString(transfer, 'from_account_type');
+        const toAccountRaw = this.safeString(transfer, 'to_account_type');
+        const fromAccount = this.safeString(accountsById, fromAccountRaw, fromAccountRaw);
+        const toAccount = this.safeString(accountsById, toAccountRaw, toAccountRaw);
+        const statusRaw = this.safeString(transfer, 'status');
+        let status = undefined;
+        if (statusRaw === 'success') {
+            status = 'ok';
+        }
+        else if (statusRaw === 'pending') {
+            status = 'pending';
+        }
+        else if (statusRaw === 'failed') {
+            status = 'failed';
+        }
         return {
             'info': transfer,
             'id': id,
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'currency': code,
-            'amount': undefined,
-            'fromAccount': undefined,
-            'toAccount': undefined,
-            'status': undefined,
+            'amount': amount,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
+            'status': status,
         };
     }
+    /**
+     * @method
+     * @name htx#transfer
+     * @description transfer currency internally between wallets on the same account
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#transfer-margin-between-spot-account-and-future-account
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-fund-between-spot-account-and-future-contract-account
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-transfer-margin-between-spot-account-and-usdt-margined-contracts-account
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-spot-trading-account-to-cross-margin-account-cross
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-spot-trading-account-to-isolated-margin-account-isolated
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-cross-margin-account-to-spot-trading-account-cross
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-isolated-margin-account-to-spot-trading-account-isolated
+     * @param {string} code unified currency code
+     * @param {float} amount amount to transfer
+     * @param {string} fromAccount account to transfer from 'spot', 'future', 'swap'
+     * @param {string} toAccount account to transfer to 'spot', 'future', 'swap'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.symbol] used for isolated margin transfer
+     * @param {string} [params.subType] 'linear' or 'inverse', only used when transfering to/from swap accounts
+     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        /**
-         * @method
-         * @name huobi#transfer
-         * @description transfer currency internally between wallets on the same account
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#transfer-margin-between-spot-account-and-future-account
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-fund-between-spot-account-and-future-contract-account
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-transfer-margin-between-spot-account-and-usdt-margined-contracts-account
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-spot-trading-account-to-cross-margin-account-cross
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-spot-trading-account-to-isolated-margin-account-isolated
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-cross-margin-account-to-spot-trading-account-cross
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#transfer-asset-from-isolated-margin-account-to-spot-trading-account-isolated
-         * @param {string} code unified currency code
-         * @param {float} amount amount to transfer
-         * @param {string} fromAccount account to transfer from 'spot', 'future', 'swap'
-         * @param {string} toAccount account to transfer to 'spot', 'future', 'swap'
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {string} [params.symbol] used for isolated margin transfer
-         * @param {string} [params.subType] 'linear' or 'inverse', only used when transfering to/from swap accounts
-         * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/#/?id=transfer-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
+        let transferAmount = this.currencyToPrecision(code, amount);
+        if (transferAmount === undefined) {
+            transferAmount = '0';
+        }
         const request = {
             'currency': currency['id'],
-            'amount': parseFloat(this.currencyToPrecision(code, amount)),
+            'amount': this.parseNumber(transferAmount),
         };
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('transfer', undefined, params);
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('transfer', undefined, params);
         let fromAccountId = this.convertTypeToAccount(fromAccount);
         let toAccountId = this.convertTypeToAccount(toAccount);
-        const toCross = toAccountId === 'cross';
-        const fromCross = fromAccountId === 'cross';
-        const toIsolated = this.inArray(toAccountId, this.ids);
-        const fromIsolated = this.inArray(fromAccountId, this.ids);
-        const fromSpot = fromAccountId === 'pro';
-        const toSpot = toAccountId === 'pro';
+        const fromAccountIdStr = fromAccountId;
+        const toAccountIdStr = toAccountId;
+        const toCross = toAccountIdStr === 'cross';
+        const fromCross = fromAccountIdStr === 'cross';
+        const toIsolated = ((this.ids !== undefined) && this.inArray(toAccountIdStr, this.ids));
+        const fromIsolated = ((this.ids !== undefined) && this.inArray(fromAccountIdStr, this.ids));
+        const fromSpot = fromAccountIdStr === 'pro';
+        const toSpot = toAccountIdStr === 'pro';
         if (fromSpot && toSpot) {
             throw new BadRequest(this.id + ' transfer () cannot make a transfer between ' + fromAccount + ' and ' + toAccount);
         }
-        const fromOrToFuturesAccount = (fromAccountId === 'futures') || (toAccountId === 'futures');
+        const fromOrToFuturesAccount = (fromAccountIdStr === 'futures') || (toAccountIdStr === 'futures');
         let response = undefined;
         if (fromOrToFuturesAccount) {
-            let type = fromAccountId + '-to-' + toAccountId;
-            type = this.safeString(params, 'type', type);
+            let type = fromAccountIdStr + '-to-' + toAccountIdStr;
+            type = this.safeString(paramsSubType, 'type', type);
             request['type'] = type;
-            response = await this.spotPrivatePostV1FuturesTransfer(this.extend(request, params));
+            response = await this.spotPrivatePostV1FuturesTransfer(this.extend(request, paramsSubType));
         }
         else if (fromSpot && toCross) {
-            response = await this.privatePostCrossMarginTransferIn(this.extend(request, params));
+            response = await this.privatePostCrossMarginTransferIn(this.extend(request, paramsSubType));
         }
         else if (fromCross && toSpot) {
-            response = await this.privatePostCrossMarginTransferOut(this.extend(request, params));
+            response = await this.privatePostCrossMarginTransferOut(this.extend(request, paramsSubType));
         }
         else if (fromSpot && toIsolated) {
             request['symbol'] = toAccountId;
-            response = await this.privatePostDwTransferInMargin(this.extend(request, params));
+            response = await this.privatePostDwTransferInMargin(this.extend(request, paramsSubType));
         }
         else if (fromIsolated && toSpot) {
             request['symbol'] = fromAccountId;
-            response = await this.privatePostDwTransferOutMargin(this.extend(request, params));
+            response = await this.privatePostDwTransferOutMargin(this.extend(request, paramsSubType));
         }
         else {
+            let query = paramsSubType;
             if (subType === 'linear') {
-                if ((fromAccountId === 'swap') || (fromAccount === 'linear-swap')) {
+                if ((fromAccountIdStr === 'swap') || (fromAccount === 'linear-swap')) {
                     fromAccountId = 'linear-swap';
                 }
                 else {
                     toAccountId = 'linear-swap';
                 }
                 // check if cross-margin or isolated
-                let symbol = this.safeString(params, 'symbol');
-                params = this.omit(params, 'symbol');
+                let symbol = this.safeString(paramsSubType, 'symbol');
+                query = this.omit(paramsSubType, 'symbol');
                 if (symbol !== undefined) {
                     symbol = this.marketId(symbol);
                     request['margin-account'] = symbol;
@@ -6674,7 +7152,7 @@ export default class htx extends Exchange {
             }
             request['from'] = fromSpot ? 'spot' : fromAccountId;
             request['to'] = toSpot ? 'spot' : toAccountId;
-            response = await this.v2PrivatePostAccountTransfer(this.extend(request, params));
+            response = await this.v2PrivatePostAccountTransfer(this.extend(request, query));
         }
         //
         //    {
@@ -6685,17 +7163,83 @@ export default class htx extends Exchange {
         //        "print-log": true
         //    }
         //
+        if (response === undefined) {
+            throw new NullResponse(this.id + ' parseTransfer() returned empty response');
+        }
         return this.parseTransfer(response, currency);
     }
+    /**
+     * @method
+     * @name htx#fetchTransfers
+     * @description fetch a history of internal transfers made on an account
+     * @see https://www.huobi.com/en-us/opend/newApiPages/
+     * @param {string} [code] unified currency code of the currency transferred
+     * @param {int} [since] the earliest time in ms to fetch transfers for
+     * @param {int} [limit] the maximum number of transfer structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.status] transfer status: 'success', 'pending', 'failed'
+     * @param {int} [params.from] the starting ID for pagination
+     * @param {string} [params.direct] pagination direction: 'prev' or 'next', default 'next'
+     * @param {int} [params.until] the latest time in ms to fetch transfers for
+     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
+    async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        let currency = undefined;
+        const request = {};
+        if (code !== undefined) {
+            currency = this.currency(code);
+            request['currency'] = currency['id'];
+        }
+        if (since !== undefined) {
+            request['start_time'] = since;
+        }
+        const until = this.safeInteger(params, 'until');
+        const paramsOmitted = (until !== undefined) ? this.omit(params, 'until') : params;
+        if (until !== undefined) {
+            request['end_time'] = until;
+        }
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        const response = await this.spotPrivateGetV5AccountUniversalTransferRecords(this.extend(request, paramsOmitted));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "id": 12345,
+        //                 "transfer_id": "12345",
+        //                 "amount": "10",
+        //                 "currency": "USDT",
+        //                 "status": "success",
+        //                 "from_account_type": "spot",
+        //                 "to_account_type": "margin",
+        //                 "from_asset_type": "",
+        //                 "to_asset_type": "ETHUSDT",
+        //                 "transfer_time": 1770357494000
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'data', []);
+        return this.parseTransfers(data, currency, since, limit);
+    }
+    /**
+     * @method
+     * @name htx#fetchIsolatedBorrowRates
+     * @description fetch the borrow interest rates of all currencies
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-loan-interest-rate-and-quota-isolated
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a list of [isolated borrow rate structures]{@link https://docs.ccxt.com/?id=isolated-borrow-rate-structure}
+     */
     async fetchIsolatedBorrowRates(params = {}) {
-        /**
-         * @method
-         * @name htx#fetchIsolatedBorrowRates
-         * @description fetch the borrow interest rates of all currencies
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a list of [isolated borrow rate structures]{@link https://docs.ccxt.com/#/?id=isolated-borrow-rate-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const response = await this.spotPrivateGetV1MarginLoanInfo(params);
         //
         // {
@@ -6726,12 +7270,8 @@ export default class htx extends Exchange {
         //     ]
         // }
         //
-        const data = this.safeValue(response, 'data', []);
-        const rates = [];
-        for (let i = 0; i < data.length; i++) {
-            rates.push(this.parseIsolatedBorrowRate(data[i]));
-        }
-        return rates;
+        const data = this.safeList(response, 'data', []);
+        return this.parseIsolatedBorrowRates(data);
     }
     parseIsolatedBorrowRate(info, market = undefined) {
         //
@@ -6759,9 +7299,9 @@ export default class htx extends Exchange {
         //
         const marketId = this.safeString(info, 'symbol');
         const symbol = this.safeSymbol(marketId, market);
-        const currencies = this.safeValue(info, 'currencies', []);
-        const baseData = this.safeValue(currencies, 0);
-        const quoteData = this.safeValue(currencies, 1);
+        const currencies = this.safeList(info, 'currencies', []);
+        const baseData = this.safeDict(currencies, 0);
+        const quoteData = this.safeDict(currencies, 1);
         const baseId = this.safeString(baseData, 'currency');
         const quoteId = this.safeString(quoteData, 'currency');
         return {
@@ -6776,104 +7316,172 @@ export default class htx extends Exchange {
             'info': info,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchFundingRateHistory
+     * @description fetches historical funding rate prices
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b97ea5941
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-historical-funding-rate
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-historical-funding-rate
+     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+     * @param {int} [since] the earliest time in ms to fetch funding rate history for
+     * @param {int} [limit] the maximum number of structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest funding rate, linear swaps only
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+     */
     async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchFundingRateHistory
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-historical-funding-rate
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-historical-funding-rate
-         * @description fetches historical funding rate prices
-         * @param {string} symbol unified symbol of the market to fetch the funding rate history for
-         * @param {int} [since] not used by huobi, but filtered internally by ccxt
-         * @param {int} [limit] not used by huobi, but filtered internally by ccxt
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/#/?id=funding-rate-history-structure}
-         */
         if (symbol === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchFundingRateHistory', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchFundingRateHistory', symbol, since, limit, params, 'page_index', 'current_page', 1, 50);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        await this.loadMarkets();
         const market = this.market(symbol);
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
+        if (paginate) {
+            if (market['linear']) {
+                return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 100);
+            }
+            return await this.fetchPaginatedCallCursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'current_page', 'page_index', 1, 50);
+        }
         const request = {
             'contract_code': market['id'],
         };
-        let response = undefined;
-        if (market['inverse']) {
-            response = await this.contractPublicGetSwapApiV1SwapHistoricalFundingRate(this.extend(request, params));
+        if (this.safeBool(market, 'linear', false)) {
+            if (limit !== undefined) {
+                request['limit'] = Math.min(limit, 100); // max 100
+            }
+            if (since !== undefined) {
+                request['start_time'] = since;
+            }
         }
-        else if (market['linear']) {
-            response = await this.contractPublicGetLinearSwapApiV1SwapHistoricalFundingRate(this.extend(request, params));
+        else {
+            if (limit !== undefined) {
+                request['page_size'] = limit;
+            }
+            else {
+                request['page_size'] = 50; // max
+            }
+        }
+        let response = undefined;
+        if (this.safeBool(market, 'inverse', false)) {
+            response = await this.contractPublicGetSwapApiV1SwapHistoricalFundingRate(this.extend(request, paramsPaginate));
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": {
+            //             "total_page": 6810,
+            //             "current_page": 1,
+            //             "total_size": 6810,
+            //             "data": [
+            //                 {
+            //                     "avg_premium_index": "0.000149696771643437",
+            //                     "funding_rate": "0.000100000000000000",
+            //                     "realized_rate": null,
+            //                     "funding_time": "1781251200000",
+            //                     "contract_code": "BTC-USD",
+            //                     "symbol": "BTC",
+            //                     "fee_asset": "BTC"
+            //                 }
+            //             ]
+            //         },
+            //         "ts": 1781254828066
+            //     }
+            //
+        }
+        else if (this.safeBool(market, 'linear', false)) {
+            const [requestUntil, paramsUntil] = this.handleUntilOption('end_time', request, paramsPaginate);
+            response = await this.contractPublicGetV5MarketFundingRateHistory(this.extend(requestUntil, paramsUntil));
+            //
+            //     {
+            //         "code": 200,
+            //         "message": "Success",
+            //         "data": [
+            //             {
+            //                 "id": "1",
+            //                 "contract_code": "BTC-USDT",
+            //                 "funding_rate": "0.0001",
+            //                 "funding_time": "1603296000000"
+            //             }
+            //         ],
+            //         "ts": 1781254621720
+            //     }
+            //
         }
         else {
             throw new NotSupported(this.id + ' fetchFundingRateHistory() supports inverse and linear swaps only');
         }
-        //
-        // {
-        //     "status": "ok",
-        //     "data": {
-        //         "total_page": 62,
-        //         "current_page": 1,
-        //         "total_size": 1237,
-        //         "data": [
-        //             {
-        //                 "avg_premium_index": "-0.000208064395065541",
-        //                 "funding_rate": "0.000100000000000000",
-        //                 "realized_rate": "0.000100000000000000",
-        //                 "funding_time": "1638921600000",
-        //                 "contract_code": "BTC-USDT",
-        //                 "symbol": "BTC",
-        //                 "fee_asset": "USDT"
-        //             },
-        //         ]
-        //     },
-        //     "ts": 1638939294277
-        // }
-        //
         const data = this.safeValue(response, 'data');
-        const cursor = this.safeValue(data, 'current_page');
-        const result = this.safeValue(data, 'data', []);
         const rates = [];
-        for (let i = 0; i < result.length; i++) {
-            const entry = result[i];
-            entry['current_page'] = cursor;
-            const marketId = this.safeString(entry, 'contract_code');
-            const symbolInner = this.safeSymbol(marketId);
-            const timestamp = this.safeInteger(entry, 'funding_time');
-            rates.push({
-                'info': entry,
-                'symbol': symbolInner,
-                'fundingRate': this.safeNumber(entry, 'funding_rate'),
-                'timestamp': timestamp,
-                'datetime': this.iso8601(timestamp),
-            });
+        if (this.safeBool(market, 'linear', false)) {
+            for (let i = 0; i < data.length; i++) {
+                const entry = data[i];
+                const marketId = this.safeString(entry, 'contract_code');
+                const symbolInner = this.safeSymbol(marketId, market);
+                const timestamp = this.safeInteger(entry, 'funding_time');
+                rates.push({
+                    'info': entry,
+                    'symbol': symbolInner,
+                    'fundingRate': this.safeNumber(entry, 'funding_rate'),
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601(timestamp),
+                });
+            }
+        }
+        else {
+            const cursor = this.safeValue(data, 'current_page');
+            const result = this.safeList(data, 'data', []);
+            for (let i = 0; i < result.length; i++) {
+                const entry = result[i];
+                entry['current_page'] = cursor;
+                const marketId = this.safeString(entry, 'contract_code');
+                const symbolInner = this.safeSymbol(marketId);
+                const timestamp = this.safeInteger(entry, 'funding_time');
+                rates.push({
+                    'info': entry,
+                    'symbol': symbolInner,
+                    'fundingRate': this.safeNumber(entry, 'funding_rate'),
+                    'timestamp': timestamp,
+                    'datetime': this.iso8601(timestamp),
+                });
+            }
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
     }
     parseFundingRate(contract, market = undefined) {
         //
-        // {
-        //      "status": "ok",
-        //      "data": {
-        //         "estimated_rate": "0.000100000000000000",
+        // inverse swap
+        //
+        //     {
+        //         "estimated_rate": null,
         //         "funding_rate": "0.000100000000000000",
-        //         "contract_code": "BCH-USD",
-        //         "symbol": "BCH",
-        //         "fee_asset": "BCH",
-        //         "funding_time": "1639094400000",
-        //         "next_funding_time": "1639123200000"
-        //     },
-        //     "ts": 1639085854775
-        // }
+        //         "contract_code": "BTC-USD",
+        //         "symbol": "BTC",
+        //         "fee_asset": "BTC",
+        //         "funding_time": "1781280000000",
+        //         "next_funding_time": null
+        //     }
+        //
+        // linear swap
+        //
+        //     {
+        //         "contract_code": "BTC-USDT",
+        //         "funding_rate": "0.000083024939363172",
+        //         "funding_time": "1781251200000",
+        //         "next_funding_time": "1781280000000",
+        //         "min_funding_rate": "-0.003750000000000000",
+        //         "max_funding_rate": "0.003750000000000000"
+        //     }
         //
         const nextFundingRate = this.safeNumber(contract, 'estimated_rate');
         const fundingTimestamp = this.safeInteger(contract, 'funding_time');
         const nextFundingTimestamp = this.safeInteger(contract, 'next_funding_time');
+        const fundingTimeString = this.safeString(contract, 'funding_time');
+        const nextFundingTimeString = this.safeString(contract, 'next_funding_time');
+        const millisecondsInterval = Precise.stringSub(nextFundingTimeString, fundingTimeString);
         const marketId = this.safeString(contract, 'contract_code');
         const symbol = this.safeSymbol(marketId, market);
         return {
@@ -6894,75 +7502,121 @@ export default class htx extends Exchange {
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
+            'interval': this.parseFundingInterval(millisecondsInterval),
         };
     }
+    parseFundingInterval(interval) {
+        const intervals = {
+            '3600000': '1h',
+            '14400000': '4h',
+            '28800000': '8h',
+            '57600000': '16h',
+            '86400000': '24h',
+        };
+        return this.safeString(intervals, interval, interval);
+    }
+    /**
+     * @method
+     * @name htx#fetchFundingRate
+     * @description fetch the current funding rate
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-funding-rate
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b97d0c0bf
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
     async fetchFundingRate(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchFundingRate
-         * @description fetch the current funding rate
-         * @param {string} symbol unified market symbol
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/#/?id=funding-rate-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'contract_code': market['id'],
         };
         let response = undefined;
-        if (market['inverse']) {
+        if (this.safeBool(market, 'inverse', false)) {
             response = await this.contractPublicGetSwapApiV1SwapFundingRate(this.extend(request, params));
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": {
+            //             "estimated_rate": null,
+            //             "funding_rate": "0.000100000000000000",
+            //             "contract_code": "BTC-USD",
+            //             "symbol": "BTC",
+            //             "fee_asset": "BTC",
+            //             "funding_time": "1781280000000",
+            //             "next_funding_time": null
+            //         },
+            //         "ts": 1781254404101
+            //     }
+            //
         }
-        else if (market['linear']) {
-            response = await this.contractPublicGetLinearSwapApiV1SwapFundingRate(this.extend(request, params));
+        else if (this.safeBool(market, 'linear', false)) {
+            response = await this.contractPublicGetV5MarketFundingRate(this.extend(request, params));
+            //
+            //     {
+            //         "code": 200,
+            //         "message": "Success",
+            //         "data": [
+            //             {
+            //                 "contract_code": "BTC-USDT",
+            //                 "funding_rate": "0.000083024939363172",
+            //                 "funding_time": "1781251200000",
+            //                 "next_funding_time": "1781280000000",
+            //                 "min_funding_rate": "-0.003750000000000000",
+            //                 "max_funding_rate": "0.003750000000000000"
+            //             }
+            //         ],
+            //         "ts": 1781235318758
+            //     }
+            //
         }
         else {
             throw new NotSupported(this.id + ' fetchFundingRate() supports inverse and linear swaps only');
         }
-        //
-        // {
-        //     "status": "ok",
-        //     "data": {
-        //         "estimated_rate": "0.000100000000000000",
-        //         "funding_rate": "0.000100000000000000",
-        //         "contract_code": "BTC-USDT",
-        //         "symbol": "BTC",
-        //         "fee_asset": "USDT",
-        //         "funding_time": "1603699200000",
-        //         "next_funding_time": "1603728000000"
-        //     },
-        //     "ts": 1603696494714
-        // }
-        //
-        const result = this.safeValue(response, 'data', {});
+        let result = undefined;
+        if (this.safeBool(market, 'linear', false)) {
+            const data = this.safeList(response, 'data', []);
+            result = this.safeDict(data, 0, {});
+        }
+        else {
+            result = this.safeDict(response, 'data', {});
+        }
         return this.parseFundingRate(result, market);
     }
+    /**
+     * @method
+     * @name htx#fetchFundingRates
+     * @description fetch the funding rate for multiple markets
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-a-batch-of-funding-rate
+     * @param {string[]|undefined} symbols list of unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     */
     async fetchFundingRates(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchFundingRates
-         * @description fetch the funding rate for multiple markets
-         * @param {string[]|undefined} symbols list of unified market symbols
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of [funding rates structures]{@link https://docs.ccxt.com/#/?id=funding-rates-structure}, indexe by market symbols
-         */
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        const options = this.safeValue(this.options, 'fetchFundingRates', {});
-        const defaultSubType = this.safeString(this.options, 'defaultSubType', 'inverse');
-        let subType = this.safeString(options, 'subType', defaultSubType);
-        subType = this.safeString(params, 'subType', subType);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const defaultSubType = 'linear';
+        const [subTypeOption, paramsSubType] = this.handleOptionStringAndParams(params, 'fetchFundingRates', 'subType', defaultSubType);
+        let subType = subTypeOption;
+        if (symbolsNormalized !== undefined) {
+            const firstSymbol = this.safeString(symbolsNormalized, 0);
+            const market = this.market(firstSymbol);
+            const isLinear = market['linear'];
+            subType = (isLinear === true) ? 'linear' : 'inverse';
+        }
         const request = {
         // 'contract_code': market['id'],
         };
-        params = this.omit(params, 'subType');
         let response = undefined;
         if (subType === 'linear') {
-            response = await this.contractPublicGetLinearSwapApiV1SwapBatchFundingRate(this.extend(request, params));
+            throw new NotSupported(this.id + ' fetchFundingRates() not support this market type');
         }
         else if (subType === 'inverse') {
-            response = await this.contractPublicGetSwapApiV1SwapBatchFundingRate(this.extend(request, params));
+            response = await this.contractPublicGetSwapApiV1SwapBatchFundingRate(this.extend(request, paramsSubType));
         }
         else {
             throw new NotSupported(this.id + ' fetchFundingRates() not support this market type');
@@ -6985,26 +7639,27 @@ export default class htx extends Exchange {
         //         "ts": 1643346173103
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
-        const result = this.parseFundingRates(data);
-        return this.filterByArray(result, 'symbol', symbols);
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRates(data, symbolsNormalized);
     }
+    /**
+     * @method
+     * @name htx#fetchBorrowInterest
+     * @description fetch the interest owed by the user for borrowing currency for margin trading
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-margin-orders-cross
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#search-past-margin-orders-isolated
+     * @param {string} code unified currency code
+     * @param {string} symbol unified market symbol when fetch interest in isolated markets
+     * @param {int} [since] the earliest time in ms to fetch borrrow interest for
+     * @param {int} [limit] the maximum number of structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/?id=borrow-interest-structure}
+     */
     async fetchBorrowInterest(code = undefined, symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchBorrowInterest
-         * @description fetch the interest owed by the user for borrowing currency for margin trading
-         * @param {string} code unified currency code
-         * @param {string} symbol unified market symbol when fetch interest in isolated markets
-         * @param {int} [since] the earliest time in ms to fetch borrrow interest for
-         * @param {int} [limit] the maximum number of structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [borrow interest structures]{@link https://docs.ccxt.com/#/?id=borrow-interest-structure}
-         */
-        await this.loadMarkets();
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('fetchBorrowInterest', params);
-        marginMode = (marginMode === undefined) ? 'cross' : marginMode;
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [marginModeOption, paramsMarginMode] = this.handleMarginModeAndParams('fetchBorrowInterest', params);
         const request = {};
         if (since !== undefined) {
             request['start-date'] = this.yyyymmdd(since);
@@ -7014,19 +7669,19 @@ export default class htx extends Exchange {
         }
         let market = undefined;
         let response = undefined;
-        if (marginMode === 'isolated') {
+        if (marginModeOption === 'isolated') {
             if (symbol !== undefined) {
                 market = this.market(symbol);
                 request['symbol'] = market['id'];
             }
-            response = await this.privateGetMarginLoanOrders(this.extend(request, params));
+            response = await this.privateGetMarginLoanOrders(this.extend(request, paramsMarginMode));
         }
         else { // Cross
             if (code !== undefined) {
                 const currency = this.currency(code);
                 request['currency'] = currency['id'];
             }
-            response = await this.privateGetCrossMarginLoanOrders(this.extend(request, params));
+            response = await this.privateGetCrossMarginLoanOrders(this.extend(request, paramsMarginMode));
         }
         //
         //    {
@@ -7050,7 +7705,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeList(response, 'data', []);
         const interest = this.parseBorrowInterests(data, market);
         return this.filterByCurrencySinceLimit(interest, code, since, limit);
     }
@@ -7097,38 +7752,52 @@ export default class htx extends Exchange {
         //   }
         //
         const marketId = this.safeString(info, 'symbol');
-        const marginMode = (marketId === undefined) ? 'cross' : 'isolated';
-        market = this.safeMarket(marketId);
-        const symbol = this.safeString(market, 'symbol');
+        let marginMode = 'isolated';
+        if (marketId === undefined) {
+            marginMode = 'cross';
+        }
+        const marketResolved = this.safeMarket(marketId);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(info, 'accrued-at');
         return {
-            'account': (marginMode === 'isolated') ? symbol : 'cross',
+            'info': info,
             'symbol': symbol,
-            'marginMode': marginMode,
             'currency': this.safeCurrencyCode(this.safeString(info, 'currency')),
             'interest': this.safeNumber(info, 'interest-amount'),
             'interestRate': this.safeNumber(info, 'interest-rate'),
             'amountBorrowed': this.safeNumber(info, 'loan-amount'),
-            'timestamp': timestamp,
+            'marginMode': marginMode,
+            'timestamp': timestamp, // Interest accrued time
             'datetime': this.iso8601(timestamp),
-            'info': info,
         };
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    nonce() {
+        return this.milliseconds() - this.safeInteger(this.options, 'timeDifference', 0);
+    }
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        let signedHeaders = undefined;
+        let signedBody = undefined;
+        const pathString = path;
         let url = '/';
-        const query = this.omit(params, this.extractParams(path));
-        if (typeof api === 'string') {
+        const isArrayParams = Array.isArray(params);
+        let query = {};
+        if (!isArrayParams) {
+            query = this.omit(params, this.extractParams(path));
+        }
+        const apiLength = api.length;
+        if (apiLength === 1) {
             // signing implementation for the old endpoints
-            if ((api === 'public') || (api === 'private')) {
+            const apiName = api[0];
+            if ((apiName === 'public') || (apiName === 'private')) {
                 url += this.version;
             }
-            else if ((api === 'v2Public') || (api === 'v2Private')) {
+            else if ((apiName === 'v2Public') || (apiName === 'v2Private')) {
                 url += 'v2';
             }
             url += '/' + this.implodeParams(path, params);
-            if (api === 'private' || api === 'v2Private') {
+            if (apiName === 'private' || apiName === 'v2Private') {
                 this.checkRequiredCredentials();
-                const timestamp = this.ymdhms(this.milliseconds(), 'T');
+                const timestamp = this.ymdhms(this.nonce(), 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
@@ -7139,37 +7808,49 @@ export default class htx extends Exchange {
                     request = this.extend(request, query);
                 }
                 const sortedRequest = this.keysort(request);
-                let auth = this.urlencode(sortedRequest);
+                let auth = this.urlencode(sortedRequest, true); // true is a go only requirement
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                const payload = [method, this.hostname, url, auth].join("\n"); // eslint-disable-line quotes
+                const content = [method, this.hostname, url, auth];
+                const payload = content.join("\n"); // eslint-disable-line quotes
                 const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256, 'base64');
                 auth += '&' + this.urlencode({ 'Signature': signature });
                 url += '?' + auth;
                 if (method === 'POST') {
-                    body = this.json(query);
-                    headers = {
+                    let bodyRequest = undefined;
+                    if (isArrayParams) {
+                        bodyRequest = params;
+                    }
+                    else {
+                        bodyRequest = query;
+                    }
+                    signedBody = this.json(bodyRequest);
+                    signedHeaders = {
                         'Content-Type': 'application/json',
                     };
                 }
                 else {
-                    headers = {
+                    signedHeaders = {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     };
                 }
             }
             else {
-                if (Object.keys(query).length) {
+                if (Object.keys(query).length > 0) {
                     url += '?' + this.urlencode(query);
                 }
             }
-            url = this.implodeParams(this.urls['api'][api], {
+            const baseApiUrl = this.safeString(this.urls['api'], apiName);
+            if (baseApiUrl === undefined) {
+                throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            url = this.implodeParams(baseApiUrl, {
                 'hostname': this.hostname,
             }) + url;
         }
         else {
             // signing implementation for the new endpoints
             // const [ type, access ] = api;
-            const type = this.safeString(api, 0);
+            const type = api[0];
             const access = this.safeString(api, 1);
             const levelOneNestedPath = this.safeString(api, 2);
             const levelTwoNestedPath = this.safeString(api, 3);
@@ -7184,82 +7865,102 @@ export default class htx extends Exchange {
             hostname = hostnames;
             url += this.implodeParams(path, params);
             if (access === 'public') {
-                if (Object.keys(query).length) {
+                if (Object.keys(query).length > 0) {
                     url += '?' + this.urlencode(query);
                 }
             }
             else if (access === 'private') {
                 this.checkRequiredCredentials();
                 if (method === 'POST') {
-                    const options = this.safeValue(this.options, 'broker', {});
+                    const options = this.safeDict(this.options, 'broker', {});
                     const id = this.safeString(options, 'id', 'AA03022abc');
-                    if (path.indexOf('cancel') === -1 && path.endsWith('order')) {
-                        // swap order placement
-                        const channelCode = this.safeString(params, 'channel_code');
-                        if (channelCode === undefined) {
-                            params['channel_code'] = id;
+                    if (!isArrayParams) {
+                        if ((pathString.indexOf('cancel') < 0) && pathString.endsWith('order')) {
+                            // swap order placement
+                            const channelCode = this.safeString(params, 'channel_code');
+                            if (channelCode === undefined) {
+                                params['channel_code'] = id;
+                            }
                         }
-                    }
-                    else if (path.endsWith('orders/place')) {
-                        // spot order placement
-                        const clientOrderId = this.safeString(params, 'client-order-id');
-                        if (clientOrderId === undefined) {
-                            params['client-order-id'] = id + this.uuid();
+                        else if (pathString.endsWith('orders/place')) {
+                            // spot order placement
+                            const clientOrderId = this.safeString(params, 'client-order-id');
+                            if (clientOrderId === undefined) {
+                                params['client-order-id'] = id + this.uuid();
+                            }
                         }
                     }
                 }
-                const timestamp = this.ymdhms(this.milliseconds(), 'T');
+                const timestamp = this.ymdhms(this.nonce(), 'T');
                 let request = {
                     'SignatureMethod': 'HmacSHA256',
                     'SignatureVersion': '2',
                     'AccessKeyId': this.apiKey,
                     'Timestamp': timestamp,
                 };
-                if (method !== 'POST') {
-                    request = this.extend(request, query);
-                }
+                // sorting needs such flow exactly, before urlencoding (more at: https://github.com/ccxt/ccxt/issues/24930 )
                 request = this.keysort(request);
-                let auth = this.urlencode(request);
+                if (method !== 'POST') {
+                    const sortedQuery = this.keysort(query);
+                    request = this.extend(request, sortedQuery);
+                }
+                let auth = this.urlencode(request, true).replace('%2c', '%2C'); // in c# it manually needs to be uppercased
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                const payload = [method, hostname, url, auth].join("\n"); // eslint-disable-line quotes
+                const content2 = [method, hostname, url, auth];
+                const payload = content2.join("\n"); // eslint-disable-line quotes
                 const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256, 'base64');
                 auth += '&' + this.urlencode({ 'Signature': signature });
                 url += '?' + auth;
                 if (method === 'POST') {
-                    body = this.json(query);
-                    if (body.length === 2) {
-                        body = '{}';
+                    let bodyRequest = undefined;
+                    if (isArrayParams) {
+                        bodyRequest = params;
                     }
-                    headers = {
+                    else {
+                        bodyRequest = query;
+                    }
+                    signedBody = this.json(bodyRequest);
+                    if (!isArrayParams && (signedBody.length === 2)) {
+                        signedBody = '{}';
+                    }
+                    signedHeaders = {
                         'Content-Type': 'application/json',
                     };
                 }
                 else {
-                    headers = {
+                    signedHeaders = {
                         'Content-Type': 'application/x-www-form-urlencoded',
                     };
                 }
             }
-            url = this.implodeParams(this.urls['api'][type], {
-                'hostname': hostname,
+            const finalHostname = hostname; // java req
+            const baseApiUrl2 = this.safeString(this.urls['api'], type);
+            if (baseApiUrl2 === undefined) {
+                throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            url = this.implodeParams(baseApiUrl2, {
+                'hostname': finalHostname,
             }) + url;
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const headersResolved = signedHeaders;
+        const bodyResolved = signedBody;
+        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
         if ('status' in response) {
             //
-            //     {"status":"error","err-code":"order-limitorder-amount-min-error","err-msg":"limit order amount error, min: `0.001`","data":null}
+            //     {"status":"error","err-code":"o-amount-min-error","err-msg":"limit order amount error, min: `0.001`","data":null}
+            //     {"status":"ok","data":{"errors":[{"order_id":"1349442392365359104","err_code":1061,"err_msg":"The order does not exist."}],"successes":""},"ts":1741773744526}
             //
             const status = this.safeString(response, 'status');
             if (status === 'error') {
-                const code = this.safeString2(response, 'err-code', 'err_code');
+                const codeError = this.safeString2(response, 'err-code', 'err_code');
                 const feedback = this.id + ' ' + body;
                 this.throwBroadlyMatchedException(this.exceptions['broad'], body, feedback);
-                this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException(this.exceptions['exact'], codeError, feedback);
                 const message = this.safeString2(response, 'err-msg', 'err_msg');
                 this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
                 throw new ExchangeError(feedback);
@@ -7268,72 +7969,84 @@ export default class htx extends Exchange {
         if ('code' in response) {
             // {code: '1003', message: 'invalid signature'}
             const feedback = this.id + ' ' + body;
-            const code = this.safeString(response, 'code');
-            this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
+            const codeError = this.safeString(response, 'code');
+            this.throwExactlyMatchedException(this.exceptions['exact'], codeError, feedback);
+        }
+        const data = this.safeDict(response, 'data');
+        const errorsList = this.safeList(data, 'errors');
+        if (errorsList !== undefined) {
+            const first = this.safeDict(errorsList, 0);
+            const errcode = this.safeString(first, 'err_code');
+            const errmessage = this.safeString(first, 'err_msg');
+            const feedBack = this.id + ' ' + body;
+            this.throwExactlyMatchedException(this.exceptions['exact'], errcode, feedBack);
+            this.throwExactlyMatchedException(this.exceptions['exact'], errmessage, feedBack);
         }
         return undefined;
     }
+    /**
+     * @method
+     * @name htx#fetchFundingHistory
+     * @description fetch the history of funding payments paid and received on this account
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b930b8bee                         // linear swaps
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-financial-records-via-multiple-fields-new                   // coin-m futures
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-financial-records-via-multiple-fields-new   // coin-m swaps
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch funding history for
+     * @param {int} [limit] the maximum number of funding history structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
+     */
     async fetchFundingHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchFundingHistory
-         * @description fetch the history of funding payments paid and received on this account
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-account-financial-records-via-multiple-fields-new   // linear swaps
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#query-financial-records-via-multiple-fields-new                          // coin-m futures
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-financial-records-via-multiple-fields-new          // coin-m swaps
-         * @param {string} symbol unified market symbol
-         * @param {int} [since] the earliest time in ms to fetch funding history for
-         * @param {int} [limit] the maximum number of funding history structures to retrieve
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/#/?id=funding-history-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        const [marketType, query] = this.handleMarketTypeAndParams('fetchFundingHistory', market, params);
-        const request = {
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchFundingHistory', market, params);
+        const initialRequest = {
             'type': '30,31',
         };
+        const [request, paramsUntil] = this.handleUntilOption('end_time', initialRequest, paramsMarketType);
         if (since !== undefined) {
-            request['start_date'] = since;
+            if (this.safeBool(market, 'linear', false)) {
+                request['start_time'] = since;
+            }
+            else {
+                request['start_date'] = since;
+            }
         }
         let response = undefined;
         if (marketType === 'swap') {
-            request['contract'] = market['id'];
-            if (market['linear']) {
-                //
-                //    {
-                //        "status": "ok",
-                //        "data": {
-                //           "financial_record": [
-                //               {
-                //                   "id": "1320088022",
-                //                   "type": "30",
-                //                   "amount": "0.004732510000000000",
-                //                   "ts": "1641168019321",
-                //                   "contract_code": "BTC-USDT",
-                //                   "asset": "USDT",
-                //                   "margin_account": "BTC-USDT",
-                //                   "face_margin_account": ''
-                //               },
-                //           ],
-                //           "remain_size": "0",
-                //           "next_id": null
-                //        },
-                //        "ts": "1641189898425"
-                //    }
-                //
-                let marginMode = undefined;
-                [marginMode, params] = this.handleMarginModeAndParams('fetchFundingHistory', params);
-                marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-                if (marginMode === 'isolated') {
-                    request['mar_acct'] = market['id'];
+            if (this.safeBool(market, 'linear', false)) {
+                const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchFundingHistory', paramsUntil, 'cross');
+                request['margin_mode'] = marginMode;
+                request['contract_code'] = market['id'];
+                if (limit !== undefined) {
+                    request['limit'] = limit;
                 }
-                else {
-                    request['mar_acct'] = market['quoteId'];
-                }
-                response = await this.contractPrivatePostLinearSwapApiV3SwapFinancialRecordExact(this.extend(request, query));
+                response = await this.contractPrivateGetV5AccountBills(this.extend(request, paramsMarginMode));
+                //
+                //     {
+                //         "code": 200,
+                //         "message": "Success",
+                //         "data": [
+                //             {
+                //                 "id": "2194774775",
+                //                 "type": "30",
+                //                 "currency": "USDT",
+                //                 "amount": "0.000433432461821856",
+                //                 "contract_code": "BTC-USDT",
+                //                 "margin_mode": "cross",
+                //                 "created_time": "1780963213165"
+                //             },
+                //         ],
+                //         "ts": 1781772448836
+                //     }
+                //
             }
             else {
+                request['contract'] = market['id'];
                 //
                 //     {
                 //         "code": 200,
@@ -7354,64 +8067,63 @@ export default class htx extends Exchange {
                 //         "ts": 1604312615051
                 //     }
                 //
-                response = await this.contractPrivatePostSwapApiV3SwapFinancialRecordExact(this.extend(request, query));
+                response = await this.contractPrivatePostSwapApiV3SwapFinancialRecordExact(this.extend(request, paramsUntil));
             }
         }
         else {
             request['symbol'] = market['id'];
-            response = await this.contractPrivatePostApiV3ContractFinancialRecordExact(this.extend(request, query));
+            response = await this.contractPrivatePostApiV3ContractFinancialRecordExact(this.extend(request, paramsUntil));
         }
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         return this.parseIncomes(data, market, since, limit);
     }
+    /**
+     * @method
+     * @name htx#setLeverage
+     * @description set the level of leverage for a market
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1959439f997
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#switch-leverage
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#switch-leverage  // Coin-m futures
+     * @param {float} leverage the rate of leverage
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.position_side] linear swap supports 'long', 'short' and 'both', 'both' is the default
+     * @returns {object} response from the exchange
+     */
     async setLeverage(leverage, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#setLeverage
-         * @description set the level of leverage for a market
-         * @param {float} leverage the rate of leverage
-         * @param {string} symbol unified market symbol
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} response from the exchange
-         */
         if (symbol === undefined) {
             throw new ArgumentsRequired(this.id + ' setLeverage() requires a symbol argument');
         }
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const [marketType, query] = this.handleMarketTypeAndParams('setLeverage', market, params);
         const request = {
             'lever_rate': leverage,
         };
-        if (marketType === 'future' && market['inverse']) {
+        if (marketType === 'future' && (this.safeBool(market, 'inverse', false))) {
             request['symbol'] = market['settleId'];
         }
         else {
             request['contract_code'] = market['id'];
         }
         let response = undefined;
-        if (market['linear']) {
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('setLeverage', params);
-            marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-            if (marginMode === 'isolated') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapSwitchLeverRate(this.extend(request, query));
-            }
-            else if (marginMode === 'cross') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapCrossSwitchLeverRate(this.extend(request, query));
-            }
-            else {
-                throw new NotSupported(this.id + ' setLeverage() not support this market type');
-            }
+        if (this.safeBool(market, 'linear', false)) {
+            const marginModeAndParams = this.handleMarginModeAndParams('setLeverage', params, 'cross');
+            const marginMode = marginModeAndParams[0];
+            request['margin_mode'] = marginMode;
+            response = await this.contractPrivatePostV5PositionLever(this.extend(request, query));
             //
             //     {
-            //       "status": "ok",
-            //       "data": {
-            //         "contract_code": "BTC-USDT",
-            //         "lever_rate": "100",
-            //         "margin_mode": "isolated"
-            //       },
-            //       "ts": "1641184710649"
+            //          "code": 200,
+            //          "message": "Success",
+            //          "data": {
+            //             "contract_code": "BTC-USDT",
+            //             "margin_mode": "cross",
+            //             "lever_rate": 10
+            //         },
+            //         "ts": 1781233510379
             //     }
             //
         }
@@ -7442,6 +8154,9 @@ export default class htx extends Exchange {
             //     }
             //
         }
+        if (response === undefined) {
+            throw new NullResponse(this.id + ' setLeverage() returned empty response');
+        }
         return response;
     }
     parseIncome(income, market = undefined) {
@@ -7455,12 +8170,24 @@ export default class htx extends Exchange {
         //       "contract_code": "BTC-USD"
         //     }
         //
+        // linear swap
+        //
+        //     {
+        //         "id": "2194774775",
+        //         "type": "30",
+        //         "currency": "USDT",
+        //         "amount": "0.000433432461821856",
+        //         "contract_code": "BTC-USDT",
+        //         "margin_mode": "cross",
+        //         "created_time": "1780963213165"
+        //     }
+        //
         const marketId = this.safeString(income, 'contract_code');
         const symbol = this.safeSymbol(marketId, market);
         const amount = this.safeNumber(income, 'amount');
-        const timestamp = this.safeInteger(income, 'ts');
+        const timestamp = this.safeInteger2(income, 'ts', 'created_time');
         const id = this.safeString(income, 'id');
-        const currencyId = this.safeString2(income, 'symbol', 'asset');
+        const currencyId = this.safeStringN(income, ['symbol', 'asset', 'currency']);
         const code = this.safeCurrencyCode(currencyId);
         return {
             'info': income,
@@ -7504,15 +8231,52 @@ export default class htx extends Exchange {
         //        "margin_static": "24.965720070000000000"
         //    }
         //
-        market = this.safeMarket(this.safeString(position, 'contract_code'));
-        const symbol = market['symbol'];
+        // linear swap
+        //
+        //     {
+        //         "contract_code": "BTC-USDT",
+        //         "position_side": "long",
+        //         "direction": "buy",
+        //         "margin_mode": "cross",
+        //         "open_avg_price": "63204.5",
+        //         "volume": "1",
+        //         "available": "1",
+        //         "lever_rate": 20,
+        //         "adl_risk_percent": 3,
+        //         "liquidation_price": "-110163.844268282697306843",
+        //         "margin": "3.158275",
+        //         "initial_margin": "3.158275",
+        //         "maintenance_margin": "0.2147627",
+        //         "profit_unreal": "-0.039",
+        //         "profit_rate": "-0.0123",
+        //         "margin_rate": "0.0012",
+        //         "mark_price": "63165.5",
+        //         "last_price": "63163.3",
+        //         "margin_currency": "USDT",
+        //         "contract_type": "swap",
+        //         "created_time": "1780903703234",
+        //         "updated_time": "1780903703234"
+        //     }
+        //
+        const marketResolved = this.safeMarket(this.safeString(position, 'contract_code'));
+        const symbol = marketResolved['symbol'];
         const contracts = this.safeString(position, 'volume');
-        const contractSize = this.safeValue(market, 'contractSize');
+        const contractSize = this.safeNumber(marketResolved, 'contractSize');
         const contractSizeString = this.numberToString(contractSize);
-        const entryPrice = this.safeNumber(position, 'cost_open');
-        const initialMargin = this.safeString(position, 'position_margin');
+        const entryPrice = this.safeNumber2(position, 'cost_open', 'open_avg_price');
+        const initialMargin = this.safeString2(position, 'position_margin', 'initial_margin');
         const rawSide = this.safeString(position, 'direction');
-        const side = (rawSide === 'buy') ? 'long' : 'short';
+        let directionSide = 'short';
+        if (rawSide === 'buy') {
+            directionSide = 'long';
+        }
+        const rawPositionSide = this.safeString(position, 'position_side');
+        // in one-way mode, "position_side" is "both" and the actual long/short signal is only present in "direction"
+        let side = directionSide;
+        const isHedgedPositionSide = (rawPositionSide === 'long') || (rawPositionSide === 'short');
+        if (isHedgedPositionSide) {
+            side = rawPositionSide;
+        }
         const unrealizedProfit = this.safeNumber(position, 'profit_unreal');
         let marginMode = this.safeString(position, 'margin_mode');
         const leverage = this.safeString(position, 'lever_rate');
@@ -7520,7 +8284,7 @@ export default class htx extends Exchange {
         const lastPrice = this.safeString(position, 'last_price');
         const faceValue = Precise.stringMul(contracts, contractSizeString);
         let notional = undefined;
-        if (market['linear']) {
+        if (this.safeBool(marketResolved, 'linear', false)) {
             notional = Precise.stringMul(faceValue, lastPrice);
         }
         else {
@@ -7528,12 +8292,29 @@ export default class htx extends Exchange {
             marginMode = 'cross';
         }
         const intialMarginPercentage = Precise.stringDiv(initialMargin, notional);
-        const collateral = this.safeString(position, 'margin_balance');
-        const liquidationPrice = this.safeNumber(position, 'liquidation_price');
+        const collateral = this.safeString2(position, 'margin_balance', 'margin');
         const adjustmentFactor = this.safeString(position, 'adjust_factor');
-        const maintenanceMarginPercentage = Precise.stringDiv(adjustmentFactor, leverage);
-        const maintenanceMargin = Precise.stringMul(maintenanceMarginPercentage, notional);
-        const marginRatio = Precise.stringDiv(maintenanceMargin, collateral);
+        const maintenanceMarginLinear = this.safeString(position, 'maintenance_margin');
+        const marginRatioLinear = this.safeString(position, 'margin_rate');
+        let maintenanceMarginPercentage = undefined;
+        let maintenanceMargin = undefined;
+        let marginRatio = undefined;
+        let maintenanceMarginPercentageResult = undefined;
+        if (maintenanceMarginLinear === undefined) {
+            maintenanceMarginPercentage = Precise.stringDiv(adjustmentFactor, leverage);
+            maintenanceMargin = Precise.stringMul(maintenanceMarginPercentage, notional);
+            maintenanceMarginPercentageResult = this.parseNumber(maintenanceMarginPercentage);
+        }
+        else {
+            maintenanceMargin = maintenanceMarginLinear;
+        }
+        if (marginRatioLinear === undefined) {
+            marginRatio = Precise.stringDiv(maintenanceMargin, collateral);
+        }
+        else {
+            marginRatio = marginRatioLinear;
+        }
+        const timestamp = this.safeInteger(position, 'created_time');
         return this.safePosition({
             'info': position,
             'id': undefined,
@@ -7543,97 +8324,103 @@ export default class htx extends Exchange {
             'entryPrice': entryPrice,
             'collateral': this.parseNumber(collateral),
             'side': side,
-            'unrealizedProfit': unrealizedProfit,
+            'unrealizedPnl': unrealizedProfit,
             'leverage': this.parseNumber(leverage),
             'percentage': this.parseNumber(percentage),
             'marginMode': marginMode,
             'notional': this.parseNumber(notional),
-            'markPrice': undefined,
-            'lastPrice': undefined,
-            'liquidationPrice': liquidationPrice,
+            'markPrice': this.safeNumber(position, 'mark_price'),
+            'lastPrice': this.parseNumber(lastPrice),
+            'liquidationPrice': this.safeNumber(position, 'liquidation_price'),
             'initialMargin': this.parseNumber(initialMargin),
             'initialMarginPercentage': this.parseNumber(intialMarginPercentage),
             'maintenanceMargin': this.parseNumber(maintenanceMargin),
-            'maintenanceMarginPercentage': this.parseNumber(maintenanceMarginPercentage),
+            'maintenanceMarginPercentage': maintenanceMarginPercentageResult,
             'marginRatio': this.parseNumber(marginRatio),
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'hedged': undefined,
-            'lastUpdateTimestamp': undefined,
+            'lastUpdateTimestamp': this.safeInteger(position, 'updated_time'),
             'stopLossPrice': undefined,
             'takeProfitPrice': undefined,
         });
     }
+    /**
+     * @method
+     * @name htx#fetchPositions
+     * @description fetch all open positions
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19594266bd8
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-user-s-position-information
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-user-s-position-information
+     * @param {string[]} [symbols] list of unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.subType] 'linear' or 'inverse'
+     * @param {string} [params.type] *inverse only* 'future', or 'swap'
+     * @param {string} [params.marginMode] *linear only* 'cross' or 'isolated'
+     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
     async fetchPositions(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchPositions
-         * @description fetch all open positions
-         * @param {string[]|undefined} symbols list of unified market symbols
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/#/?id=position-structure}
-         */
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        let market = undefined;
-        if (symbols !== undefined) {
-            const first = this.safeString(symbols, 0);
-            market = this.market(first);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('fetchPositions', params, 'cross');
-        let subType = undefined;
-        [subType, params] = this.handleSubTypeAndParams('fetchPositions', market, params, 'linear');
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchPositions', market, params);
-        if (marketType === 'spot') {
+        const symbolsNormalized = this.marketSymbols(symbols);
+        let market = undefined;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
+            if (symbolsLength > 0) {
+                const first = this.safeString(symbolsNormalized, 0);
+                market = this.market(first);
+            }
+        }
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchPositions', market, params, 'linear');
+        const [marketTypeOption, paramsMarketType] = this.handleMarketTypeAndParams('fetchPositions', market, paramsSubType);
+        let marketType = marketTypeOption;
+        if (marketTypeOption === 'spot') {
             marketType = 'future';
         }
         let response = undefined;
         if (subType === 'linear') {
-            if (marginMode === 'isolated') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapPositionInfo(params);
-            }
-            else if (marginMode === 'cross') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapCrossPositionInfo(params);
-            }
-            else {
-                throw new NotSupported(this.id + ' fetchPositions() not support this market type');
-            }
+            response = await this.contractPrivateGetV5TradePositionOpens(paramsMarketType);
             //
             //     {
-            //       "status": "ok",
-            //       "data": [
-            //         {
-            //           "symbol": "BTC",
-            //           "contract_code": "BTC-USDT",
-            //           "volume": "1.000000000000000000",
-            //           "available": "1.000000000000000000",
-            //           "frozen": "0E-18",
-            //           "cost_open": "47162.000000000000000000",
-            //           "cost_hold": "47162.000000000000000000",
-            //           "profit_unreal": "0.047300000000000000",
-            //           "profit_rate": "0.002005852169119206",
-            //           "lever_rate": "2",
-            //           "position_margin": "23.604650000000000000",
-            //           "direction": "buy",
-            //           "profit": "0.047300000000000000",
-            //           "last_price": "47209.3",
-            //           "margin_asset": "USDT",
-            //           "margin_mode": "isolated",
-            //           "margin_account": "BTC-USDT"
-            //         }
-            //       ],
-            //       "ts": "1641108676768"
+            //         "code": 200,
+            //         "message": "Success",
+            //         "data": [
+            //             {
+            //                 "contract_code": "BTC-USDT",
+            //                 "position_side": "long",
+            //                 "direction": "buy",
+            //                 "margin_mode": "cross",
+            //                 "open_avg_price": "63204.5",
+            //                 "volume": "1",
+            //                 "available": "1",
+            //                 "lever_rate": 20,
+            //                 "adl_risk_percent": 3,
+            //                 "liquidation_price": "-110163.844268282697306843",
+            //                 "margin": "3.158275",
+            //                 "initial_margin": "3.158275",
+            //                 "maintenance_margin": "0.2147627",
+            //                 "profit_unreal": "-0.039",
+            //                 "profit_rate": "-0.0123",
+            //                 "margin_rate": "0.0012",
+            //                 "mark_price": "63165.5",
+            //                 "last_price": "63163.3",
+            //                 "margin_currency": "USDT",
+            //                 "contract_type": "swap",
+            //                 "created_time": "1780903703234",
+            //                 "updated_time": "1780903703234"
+            //             }
+            //         ],
+            //         "ts": 1780903761300
             //     }
             //
         }
         else {
             if (marketType === 'future') {
-                response = await this.contractPrivatePostApiV1ContractPositionInfo(params);
+                response = await this.contractPrivatePostApiV1ContractPositionInfo(paramsMarketType);
             }
             else if (marketType === 'swap') {
-                response = await this.contractPrivatePostSwapApiV1SwapPositionInfo(params);
+                response = await this.contractPrivatePostSwapApiV1SwapPositionInfo(paramsMarketType);
             }
             else {
                 throw new NotSupported(this.id + ' fetchPositions() not support this market type');
@@ -7689,7 +8476,7 @@ export default class htx extends Exchange {
             //     }
             //
         }
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         const timestamp = this.safeInteger(response, 'ts');
         const result = [];
         for (let i = 0; i < data.length; i++) {
@@ -7700,159 +8487,70 @@ export default class htx extends Exchange {
                 'datetime': this.iso8601(timestamp),
             }));
         }
-        return this.filterByArrayPositions(result, 'symbol', symbols, false);
+        return this.filterByArrayPositions(result, 'symbol', symbolsNormalized);
     }
+    /**
+     * @method
+     * @name htx#fetchPosition
+     * @description fetch data on a single open contract trade position
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19594266bd8
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-assets-and-positions
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-assets-and-positions
+     * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
     async fetchPosition(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchPosition
-         * @description fetch data on a single open contract trade position
-         * @param {string} symbol unified market symbol of the market the position is held in, default is undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [position structure]{@link https://docs.ccxt.com/#/?id=position-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('fetchPosition', params);
-        marginMode = (marginMode === undefined) ? 'cross' : marginMode;
-        const [marketType, query] = this.handleMarketTypeAndParams('fetchPosition', market, params);
+        const [marginModeOption, paramsMarginMode] = this.handleMarginModeAndParams('fetchPosition', params);
+        const [marketType, query] = this.handleMarketTypeAndParams('fetchPosition', market, paramsMarginMode);
         const request = {};
-        if (market['future'] && market['inverse']) {
+        if ((this.safeBool(market, 'future', false)) && (this.safeBool(market, 'inverse', false))) {
             request['symbol'] = market['settleId'];
         }
         else {
-            if (marginMode === 'cross') {
+            if ((!this.safeBool(market, 'linear', false)) && ((marginModeOption === undefined) || (marginModeOption === 'cross'))) {
                 request['margin_account'] = 'USDT'; // only allowed value
             }
             request['contract_code'] = market['id'];
         }
         let response = undefined;
-        if (market['linear']) {
-            if (marginMode === 'isolated') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapAccountPositionInfo(this.extend(request, query));
-            }
-            else if (marginMode === 'cross') {
-                response = await this.contractPrivatePostLinearSwapApiV1SwapCrossAccountPositionInfo(this.extend(request, query));
-            }
-            else {
-                throw new NotSupported(this.id + ' fetchPosition() not support this market type');
-            }
-            //
-            // isolated
+        if (this.safeBool(market, 'linear', false)) {
+            response = await this.contractPrivateGetV5TradePositionOpens(this.extend(request, query));
             //
             //     {
-            //         "status": "ok",
+            //         "code": 200,
+            //         "message": "Success",
             //         "data": [
             //             {
-            //                 "positions": [],
-            //                 "symbol": "BTC",
-            //                 "margin_balance": 1.949728350000000000,
-            //                 "margin_position": 0,
-            //                 "margin_frozen": 0E-18,
-            //                 "margin_available": 1.949728350000000000,
-            //                 "profit_real": -0.050271650000000000,
-            //                 "profit_unreal": 0,
-            //                 "risk_rate": null,
-            //                 "withdraw_available": 1.949728350000000000,
-            //                 "liquidation_price": null,
-            //                 "lever_rate": 20,
-            //                 "adjust_factor": 0.150000000000000000,
-            //                 "margin_static": 1.949728350000000000,
             //                 "contract_code": "BTC-USDT",
-            //                 "margin_asset": "USDT",
-            //                 "margin_mode": "isolated",
-            //                 "margin_account": "BTC-USDT",
-            //                 "trade_partition": "USDT",
-            //                 "position_mode": "dual_side"
-            //             },
-            //             ... opposite side position can be present here too (if hedge)
+            //                 "position_side": "long",
+            //                 "direction": "buy",
+            //                 "margin_mode": "cross",
+            //                 "open_avg_price": "63204.5",
+            //                 "volume": "1",
+            //                 "available": "1",
+            //                 "lever_rate": 20,
+            //                 "adl_risk_percent": 3,
+            //                 "liquidation_price": "-110163.844268282697306843",
+            //                 "margin": "3.158275",
+            //                 "initial_margin": "3.158275",
+            //                 "maintenance_margin": "0.2147627",
+            //                 "profit_unreal": "-0.039",
+            //                 "profit_rate": "-0.0123",
+            //                 "margin_rate": "0.0012",
+            //                 "mark_price": "63165.5",
+            //                 "last_price": "63163.3",
+            //                 "margin_currency": "USDT",
+            //                 "contract_type": "swap",
+            //                 "created_time": "1780903703234",
+            //                 "updated_time": "1780903703234"
+            //             }
             //         ],
-            //         "ts": 1653605008286
-            //     }
-            //
-            // cross
-            //
-            //     {
-            //         "status": "ok",
-            //         "data": {
-            //             "positions": [
-            //                 {
-            //                     "symbol": "BTC",
-            //                     "contract_code": "BTC-USDT",
-            //                     "volume": "1.000000000000000000",
-            //                     "available": "1.000000000000000000",
-            //                     "frozen": "0E-18",
-            //                     "cost_open": "29530.000000000000000000",
-            //                     "cost_hold": "29530.000000000000000000",
-            //                     "profit_unreal": "-0.010000000000000000",
-            //                     "profit_rate": "-0.016931933626820200",
-            //                     "lever_rate": "50",
-            //                     "position_margin": "0.590400000000000000",
-            //                     "direction": "buy",
-            //                     "profit": "-0.010000000000000000",
-            //                     "last_price": "29520",
-            //                     "margin_asset": "USDT",
-            //                     "margin_mode": "cross",
-            //                     "margin_account": "USDT",
-            //                     "contract_type": "swap",
-            //                     "pair": "BTC-USDT",
-            //                     "business_type": "swap",
-            //                     "trade_partition": "USDT",
-            //                     "position_mode": "dual_side"
-            //                 },
-            //                 ... opposite side position can be present here too (if hedge)
-            //             ],
-            //             "futures_contract_detail": [
-            //                 {
-            //                     "symbol": "BTC",
-            //                     "contract_code": "BTC-USDT-220624",
-            //                     "margin_position": "0",
-            //                     "margin_frozen": "0E-18",
-            //                     "margin_available": "1.497799766913531118",
-            //                     "profit_unreal": "0",
-            //                     "liquidation_price": null,
-            //                     "lever_rate": "30",
-            //                     "adjust_factor": "0.250000000000000000",
-            //                     "contract_type": "quarter",
-            //                     "pair": "BTC-USDT",
-            //                     "business_type": "futures",
-            //                     "trade_partition": "USDT"
-            //                 },
-            //                 ... other items listed with different expiration (contract_code)
-            //             ],
-            //             "margin_mode": "cross",
-            //             "margin_account": "USDT",
-            //             "margin_asset": "USDT",
-            //             "margin_balance": "2.088199766913531118",
-            //             "margin_static": "2.098199766913531118",
-            //             "margin_position": "0.590400000000000000",
-            //             "margin_frozen": "0E-18",
-            //             "profit_real": "-0.016972710000000000",
-            //             "profit_unreal": "-0.010000000000000000",
-            //             "withdraw_available": "1.497799766913531118",
-            //             "risk_rate": "9.105496355562965147",
-            //             "contract_detail": [
-            //                {
-            //                     "symbol": "BTC",
-            //                     "contract_code": "BTC-USDT",
-            //                     "margin_position": "0.590400000000000000",
-            //                     "margin_frozen": "0E-18",
-            //                     "margin_available": "1.497799766913531118",
-            //                     "profit_unreal": "-0.010000000000000000",
-            //                     "liquidation_price": "27625.176468365024050352",
-            //                     "lever_rate": "50",
-            //                     "adjust_factor": "0.350000000000000000",
-            //                     "contract_type": "swap",
-            //                     "pair": "BTC-USDT",
-            //                     "business_type": "swap",
-            //                     "trade_partition": "USDT"
-            //                 },
-            //                 ... all symbols listed
-            //             ],
-            //             "position_mode": "dual_side"
-            //         },
-            //         "ts": "1653604697466"
+            //         "ts": 1780903761300
             //     }
             //
         }
@@ -7864,7 +8562,7 @@ export default class htx extends Exchange {
                 response = await this.contractPrivatePostSwapApiV1SwapAccountPositionInfo(this.extend(request, query));
             }
             else {
-                throw new NotSupported(this.id + ' setLeverage() not support this market type');
+                throw new NotSupported(this.id + ' fetchPosition() not support this market type');
             }
             //
             // future, swap
@@ -7937,30 +8635,35 @@ export default class htx extends Exchange {
             //
         }
         const data = this.safeValue(response, 'data');
+        if (this.safeBool(market, 'linear', false)) {
+            const linearPosition = this.safeDict(data, 0, {});
+            return this.parsePosition(linearPosition, market);
+        }
         let account = undefined;
-        if (marginMode === 'cross') {
+        if ((marginModeOption === undefined) || (marginModeOption === 'cross')) {
             account = data;
         }
         else {
-            account = this.safeValue(data, 0);
+            account = this.safeDict(data, 0);
         }
         const omitted = this.omit(account, ['positions']);
-        const positions = this.safeValue(account, 'positions');
+        const positions = this.safeList(account, 'positions', []);
         let position = undefined;
-        if (market['future'] && market['inverse']) {
+        if ((this.safeBool(market, 'future', false)) && (this.safeBool(market, 'inverse', false))) {
+            const marketId = this.safeString(market, 'id');
             for (let i = 0; i < positions.length; i++) {
                 const entry = positions[i];
-                if (entry['contract_code'] === market['id']) {
+                if (this.safeString(entry, 'contract_code') === marketId) {
                     position = entry;
                     break;
                 }
             }
         }
         else {
-            position = this.safeValue(positions, 0);
+            position = this.safeDict(positions, 0);
         }
         const timestamp = this.safeInteger(response, 'ts');
-        const parsed = this.parsePosition(this.extend(position, omitted));
+        const parsed = this.parsePosition(this.extend(position, omitted), market);
         parsed['timestamp'] = timestamp;
         parsed['datetime'] = this.iso8601(timestamp);
         return parsed;
@@ -7998,56 +8701,54 @@ export default class htx extends Exchange {
         //         "transferee": 13496526
         //     }
         //
-        const id = this.safeString(item, 'transactId');
         const currencyId = this.safeString(item, 'currency');
         const code = this.safeCurrencyCode(currencyId, currency);
-        const amount = this.safeNumber(item, 'transactAmt');
+        const currencyResolved = this.safeCurrency(currencyId, currency);
+        const id = this.safeString(item, 'transactId');
         const transferType = this.safeString(item, 'transferType');
-        const type = this.parseLedgerEntryType(transferType);
-        const direction = this.safeString(item, 'direction');
         const timestamp = this.safeInteger(item, 'transactTime');
-        const datetime = this.iso8601(timestamp);
         const account = this.safeString(item, 'accountId');
-        return {
+        return this.safeLedgerEntry({
+            'info': item,
             'id': id,
-            'direction': direction,
+            'direction': this.safeString(item, 'direction'),
             'account': account,
             'referenceId': id,
             'referenceAccount': account,
-            'type': type,
+            'type': this.parseLedgerEntryType(transferType),
             'currency': code,
-            'amount': amount,
+            'amount': this.safeNumber(item, 'transactAmt'),
             'timestamp': timestamp,
-            'datetime': datetime,
+            'datetime': this.iso8601(timestamp),
             'before': undefined,
             'after': undefined,
             'status': undefined,
             'fee': undefined,
-            'info': item,
-        };
+        }, currencyResolved);
     }
+    /**
+     * @method
+     * @name htx#fetchLedger
+     * @description fetch the history of changes, actions done by the user or operations that altered the balance of the user
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-account-history
+     * @param {string} [code] unified currency code, default is undefined
+     * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
+     * @param {int} [limit] max number of ledger entries to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
+     */
     async fetchLedger(code = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchLedger
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-account-history
-         * @description fetch the history of changes, actions done by the user or operations that altered balance of the user
-         * @param {string} code unified currency code, default is undefined
-         * @param {int} [since] timestamp in ms of the earliest ledger entry, default is undefined
-         * @param {int} [limit] max number of ledger entrys to return, default is undefined
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {int} [params.until] the latest time in ms to fetch entries for
-         * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-         * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/#/?id=ledger-structure}
-         */
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchLedger', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallDynamic('fetchLedger', code, since, limit, params, 500);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        const accountId = await this.fetchAccountIdByType('spot', undefined, undefined, params);
-        let request = {
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchLedger', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallDynamic('fetchLedger', code, since, limit, paramsPaginate, 500);
+        }
+        const accountId = await this.fetchAccountIdByType('spot', undefined, undefined, paramsPaginate);
+        const request = {
             'accountId': accountId,
             // 'currency': code,
             // 'transactTypes': 'all', // default all
@@ -8068,8 +8769,8 @@ export default class htx extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // max 500
         }
-        [request, params] = this.handleUntilOption('endTime', request, params);
-        const response = await this.spotPrivateGetV2AccountLedger(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, paramsPaginate);
+        const response = await this.spotPrivateGetV2AccountLedger(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "code": 200,
@@ -8102,19 +8803,21 @@ export default class htx extends Exchange {
         //         "ok": true
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         return this.parseLedger(data, currency, since, limit);
     }
+    /**
+     * @method
+     * @name htx#fetchLeverageTiers
+     * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
+     * @param {string[]|undefined} symbols list of unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
+     */
     async fetchLeverageTiers(symbols = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchLeverageTiers
-         * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
-         * @param {string[]|undefined} symbols list of unified market symbols
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/#/?id=leverage-tiers-structure}, indexed by market symbols
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const response = await this.contractPublicGetLinearSwapApiV1SwapAdjustfactor(params);
         //
         //    {
@@ -8145,115 +8848,58 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeList(response, 'data', []);
         return this.parseLeverageTiers(data, symbols, 'contract_code');
     }
-    async fetchMarketLeverageTiers(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchMarketLeverageTiers
-         * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
-         * @param {string} symbol unified market symbol
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/#/?id=leverage-tiers-structure}
-         */
-        await this.loadMarkets();
-        const request = {};
-        if (symbol !== undefined) {
-            const market = this.market(symbol);
-            if (!market['contract']) {
-                throw new BadRequest(this.id + ' fetchMarketLeverageTiers() symbol supports contract markets only');
-            }
-            request['contract_code'] = market['id'];
-        }
-        const response = await this.contractPublicGetLinearSwapApiV1SwapAdjustfactor(this.extend(request, params));
-        //
-        //    {
-        //        "status": "ok",
-        //        "data": [
-        //            {
-        //                "symbol": "MANA",
-        //                "contract_code": "MANA-USDT",
-        //                "margin_mode": "isolated",
-        //                "trade_partition": "USDT",
-        //                "list": [
-        //                    {
-        //                        "lever_rate": 75,
-        //                        "ladders": [
-        //                            {
-        //                                "ladder": 0,
-        //                                "min_size": 0,
-        //                                "max_size": 999,
-        //                                "adjust_factor": 0.7
-        //                            },
-        //                            ...
-        //                        ]
-        //                    }
-        //                    ...
-        //                ]
-        //            },
-        //            ...
-        //        ]
-        //    }
-        //
-        const data = this.safeValue(response, 'data');
-        const tiers = this.parseLeverageTiers(data, [symbol], 'contract_code');
-        return this.safeValue(tiers, symbol);
-    }
-    parseLeverageTiers(response, symbols = undefined, marketIdKey = undefined) {
-        const result = {};
-        for (let i = 0; i < response.length; i++) {
-            const item = response[i];
-            const list = this.safeValue(item, 'list', []);
-            const tiers = [];
-            const currency = this.safeString(item, 'trade_partition');
-            const id = this.safeString(item, marketIdKey);
-            const symbol = this.safeSymbol(id);
-            if (this.inArray(symbol, symbols)) {
-                for (let j = 0; j < list.length; j++) {
-                    const obj = list[j];
-                    const leverage = this.safeString(obj, 'lever_rate');
-                    const ladders = this.safeValue(obj, 'ladders', []);
-                    for (let k = 0; k < ladders.length; k++) {
-                        const bracket = ladders[k];
-                        const adjustFactor = this.safeString(bracket, 'adjust_factor');
-                        tiers.push({
-                            'tier': this.safeInteger(bracket, 'ladder'),
-                            'currency': this.safeCurrencyCode(currency),
-                            'minNotional': this.safeNumber(bracket, 'min_size'),
-                            'maxNotional': this.safeNumber(bracket, 'max_size'),
-                            'maintenanceMarginRate': this.parseNumber(Precise.stringDiv(adjustFactor, leverage)),
-                            'maxLeverage': this.parseNumber(leverage),
-                            'info': bracket,
-                        });
-                    }
-                }
-                result[symbol] = tiers;
+    parseMarketLeverageTiers(info, market = undefined) {
+        const currencyId = this.safeString(info, 'trade_partition');
+        const marketId = this.safeString(info, 'contract_code');
+        const tiers = [];
+        const brackets = this.safeList(info, 'list', []);
+        for (let i = 0; i < brackets.length; i++) {
+            const item = this.safeDict(brackets, i);
+            const leverage = this.safeString(item, 'lever_rate');
+            const ladders = this.safeList(item, 'ladders', []);
+            for (let k = 0; k < ladders.length; k++) {
+                const bracket = ladders[k];
+                const adjustFactor = this.safeString(bracket, 'adjust_factor');
+                tiers.push({
+                    'tier': this.safeInteger(bracket, 'ladder'),
+                    'symbol': this.safeSymbol(marketId, market, undefined, 'swap'),
+                    'currency': this.safeCurrencyCode(currencyId),
+                    'minNotional': this.safeNumber(bracket, 'min_size'),
+                    'maxNotional': this.safeNumber(bracket, 'max_size'),
+                    'maintenanceMarginRate': this.parseNumber(Precise.stringDiv(adjustFactor, leverage)),
+                    'maxLeverage': this.parseNumber(leverage),
+                    'info': bracket,
+                });
             }
         }
-        return result;
+        return tiers;
     }
+    /**
+     * @method
+     * @name htx#fetchOpenInterestHistory
+     * @description Retrieves the open interest history of a currency
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-information-on-open-interest
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-information-on-open-interest
+     * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-information-on-open-interest
+     * @param {string} symbol Unified CCXT market symbol
+     * @param {string} timeframe '1h', '4h', '12h', or '1d'
+     * @param {int} [since] Not used by huobi api, but response parsed by CCXT
+     * @param {int} [limit] Default：48，Data Range [1,200]
+     * @param {object} [params] Exchange specific parameters
+     * @param {int} [params.amount_type] *required* Open interest unit. 1-cont，2-cryptocurrency
+     * @param {int} [params.pair] eg BTC-USDT *Only for USDT-M*
+     * @returns {object} an array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
     async fetchOpenInterestHistory(symbol, timeframe = '1h', since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOpenInterestHistory
-         * @description Retrieves the open interest history of a currency
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#query-information-on-open-interest
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-information-on-open-interest
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-information-on-open-interest
-         * @param {string} symbol Unified CCXT market symbol
-         * @param {string} timeframe '1h', '4h', '12h', or '1d'
-         * @param {int} [since] Not used by huobi api, but response parsed by CCXT
-         * @param {int} [limit] Default：48，Data Range [1,200]
-         * @param {object} [params] Exchange specific parameters
-         * @param {int} [params.amount_type] *required* Open interest unit. 1-cont，2-cryptocurrency
-         * @param {int} [params.pair] eg BTC-USDT *Only for USDT-M*
-         * @returns {object} an array of [open interest structures]{@link https://docs.ccxt.com/#/?id=open-interest-structure}
-         */
         if (timeframe !== '1h' && timeframe !== '4h' && timeframe !== '12h' && timeframe !== '1d') {
             throw new BadRequest(this.id + ' fetchOpenInterestHistory cannot only use the 1h, 4h, 12h and 1d timeframe');
         }
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const timeframes = {
             '1h': '60min',
             '4h': '4hour',
@@ -8270,13 +8916,13 @@ export default class htx extends Exchange {
             request['size'] = limit;
         }
         let response = undefined;
-        if (market['future']) {
+        if (this.safeBool(market, 'future', false)) {
             request['contract_type'] = this.safeString(market['info'], 'contract_type');
             request['symbol'] = market['baseId']; // currency code on coin-m futures
             // coin-m futures
             response = await this.contractPublicGetApiV1ContractHisOpenInterest(this.extend(request, params));
         }
-        else if (market['linear']) {
+        else if (this.safeBool(market, 'linear', false)) {
             request['contract_type'] = 'swap';
             request['contract_code'] = market['id'];
             request['contract_code'] = market['id'];
@@ -8348,71 +8994,140 @@ export default class htx extends Exchange {
         //        "ts": 1648227062944
         //    }
         //
-        const data = this.safeValue(response, 'data');
-        const tick = this.safeValue(data, 'tick');
-        return this.parseOpenInterests(tick, market, since, limit);
+        const data = this.safeDict(response, 'data');
+        const tick = this.safeList(data, 'tick');
+        return this.parseOpenInterestsHistory(tick, market, since, limit);
     }
+    /**
+     * @method
+     * @name htx#fetchOpenInterests
+     * @description Retrieves the open interest for a list of symbols
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-contract-open-interest-information
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-swap-open-interest-information
+     * @param {string[]} [symbols] a list of unified CCXT market symbols
+     * @param {object} [params] exchange specific parameters
+     * @returns {object[]} a list of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    async fetchOpenInterests(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        let market = undefined;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
+            if (symbolsLength > 0) {
+                const first = this.safeString(symbolsNormalized, 0);
+                market = this.market(first);
+            }
+        }
+        const request = {};
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchOpenInterests', market, params, 'linear');
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenInterests', market, paramsSubType);
+        let response = undefined;
+        if (marketType === 'future') {
+            response = await this.contractPublicGetApiV1ContractOpenInterest(this.extend(request, paramsMarketType));
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": [
+            //             {
+            //                 "volume": 118850.000000000000000000,
+            //                 "amount": 635.502025211544374189,
+            //                 "symbol": "BTC",
+            //                 "contract_type": "this_week",
+            //                 "contract_code": "BTC220930",
+            //                 "trade_amount": 1470.9400749347598691119206024033947897351,
+            //                 "trade_volume": 286286,
+            //                 "trade_turnover": 28628600.000000000000000000
+            //             }
+            //         ],
+            //         "ts": 1664337928805
+            //     }
+            //
+        }
+        else if (subType === 'inverse') {
+            response = await this.contractPublicGetSwapApiV1SwapOpenInterest(this.extend(request, paramsMarketType));
+            //
+            //     {
+            //         "status": "ok",
+            //         "data": [
+            //             {
+            //                 "volume": 518018.000000000000000000,
+            //                 "amount": 2769.675777407074725180,
+            //                 "symbol": "BTC",
+            //                 "contract_code": "BTC-USD",
+            //                 "trade_amount": 9544.4032080046491323463688602729806842458,
+            //                 "trade_volume": 1848448,
+            //                 "trade_turnover": 184844800.000000000000000000
+            //             }
+            //         ],
+            //         "ts": 1664337226028
+            //     }
+            //
+        }
+        else {
+            throw new NotSupported(this.id + ' fetchOpenInterests() does not currently support linear markets');
+        }
+        const data = this.safeList(response, 'data', []);
+        return this.parseOpenInterests(data, symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name htx#fetchOpenInterest
+     * @description Retrieves the open interest of a currency
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#get-contract-open-interest-information
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-swap-open-interest-information
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b97fb53f2
+     * @param {string} symbol Unified CCXT market symbol
+     * @param {object} [params] exchange specific parameters
+     * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
     async fetchOpenInterest(symbol, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchOpenInterest
-         * @description Retrieves the open interest of a currency
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#get-contract-open-interest-information
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#get-swap-open-interest-information
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-get-swap-open-interest-information
-         * @param {string} symbol Unified CCXT market symbol
-         * @param {object} [params] exchange specific parameters
-         * @returns {object} an open interest structure{@link https://docs.ccxt.com/#/?id=open-interest-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        if (!market['contract']) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
-        if (market['option']) {
+        if (this.safeBool(market, 'option', false)) {
             throw new NotSupported(this.id + ' fetchOpenInterest() does not currently support option markets');
         }
         const request = {
             'contract_code': market['id'],
         };
         let response = undefined;
-        if (market['future']) {
+        if (this.safeBool(market, 'future', false)) {
             request['contract_type'] = this.safeString(market['info'], 'contract_type');
             request['symbol'] = market['baseId'];
             // COIN-M futures
             response = await this.contractPublicGetApiV1ContractOpenInterest(this.extend(request, params));
         }
-        else if (market['linear']) {
-            request['contract_type'] = 'swap';
-            // USDT-M
-            response = await this.contractPublicGetLinearSwapApiV1SwapOpenInterest(this.extend(request, params));
+        else if (this.safeBool(market, 'linear', false)) {
+            // USDT-M swaps
+            response = await this.contractPublicGetV5MarketOpenInterest(this.extend(request, params));
         }
         else {
             // COIN-M swaps
             response = await this.contractPublicGetSwapApiV1SwapOpenInterest(this.extend(request, params));
         }
         //
-        // USDT-M contractPublicGetLinearSwapApiV1SwapOpenInterest
+        // USDT-M linear swap
         //
         //     {
-        //         "status": "ok",
-        //         "data": [
-        //             {
-        //                 "volume": 7192610.000000000000000000,
-        //                 "amount": 7192.610000000000000000,
-        //                 "symbol": "BTC",
-        //                 "value": 134654290.332000000000000000,
-        //                 "contract_code": "BTC-USDT",
-        //                 "trade_amount": 70692.804,
-        //                 "trade_volume": 70692804,
-        //                 "trade_turnover": 1379302592.9518,
-        //                 "business_type": "swap",
-        //                 "pair": "BTC-USDT",
-        //                 "contract_type": "swap",
-        //                 "trade_partition": "USDT"
-        //             }
-        //         ],
-        //         "ts": 1664336503144
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "amount": "32476.092",
+        //             "volume": "32476092",
+        //             "value": "2063137924.9668",
+        //             "contract_code": "BTC-USDT",
+        //             "trade_amount": "11371.362",
+        //             "trade_volume": "11371362",
+        //             "trade_turnover": "723600792.7222"
+        //         },
+        //         "ts": 1781327941440
         //     }
         //
         // COIN-M Swap contractPublicGetSwapApiV1SwapOpenInterest
@@ -8452,9 +9167,16 @@ export default class htx extends Exchange {
         //         "ts": 1664337928805
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
-        const openInterest = this.parseOpenInterest(data[0], market);
         const timestamp = this.safeInteger(response, 'ts');
+        if (this.safeBool(market, 'linear', false)) {
+            const result = this.safeDict(response, 'data', {});
+            return this.extend(this.parseOpenInterest(result, market), {
+                'timestamp': timestamp,
+                'datetime': this.iso8601(timestamp),
+            });
+        }
+        const data = this.safeList(response, 'data', []);
+        const openInterest = this.parseOpenInterest(data[0], market);
         openInterest['timestamp'] = timestamp;
         openInterest['datetime'] = this.iso8601(timestamp);
         return openInterest;
@@ -8473,18 +9195,13 @@ export default class htx extends Exchange {
         // fetchOpenInterest: USDT-M
         //
         //     {
-        //         "volume": 7192610.000000000000000000,
-        //         "amount": 7192.610000000000000000,
-        //         "symbol": "BTC",
-        //         "value": 134654290.332000000000000000,
+        //         "amount": "32476.092",
+        //         "volume": "32476092",
+        //         "value": "2063137924.9668",
         //         "contract_code": "BTC-USDT",
-        //         "trade_amount": 70692.804,
-        //         "trade_volume": 70692804,
-        //         "trade_turnover": 1379302592.9518,
-        //         "business_type": "swap",
-        //         "pair": "BTC-USDT",
-        //         "contract_type": "swap",
-        //         "trade_partition": "USDT"
+        //         "trade_amount": "11371.362",
+        //         "trade_volume": "11371362",
+        //         "trade_turnover": "723600792.7222"
         //     }
         //
         // fetchOpenInterest: COIN-M Swap
@@ -8515,10 +9232,11 @@ export default class htx extends Exchange {
         const timestamp = this.safeInteger(interest, 'ts');
         const amount = this.safeNumber(interest, 'volume');
         const value = this.safeNumber(interest, 'value');
+        const marketId = this.safeString(interest, 'contract_code');
         return this.safeOpenInterest({
-            'symbol': this.safeString(market, 'symbol'),
-            'baseVolume': amount,
-            'quoteVolume': value,
+            'symbol': this.safeSymbol(marketId, market),
+            'baseVolume': amount, // deprecated
+            'quoteVolume': value, // deprecated
             'openInterestAmount': amount,
             'openInterestValue': value,
             'timestamp': timestamp,
@@ -8526,20 +9244,22 @@ export default class htx extends Exchange {
             'info': interest,
         }, market);
     }
+    /**
+     * @method
+     * @name htx#borrowIsolatedMargin
+     * @description create a loan to borrow margin
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-isolated
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-cross
+     * @param {string} symbol unified market symbol, required for isolated margin
+     * @param {string} code unified currency code of the currency to borrow
+     * @param {float} amount the amount to borrow
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
+     */
     async borrowIsolatedMargin(symbol, code, amount, params = {}) {
-        /**
-         * @method
-         * @name huobi#borrowIsolatedMargin
-         * @description create a loan to borrow margin
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-isolated
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-cross
-         * @param {string} symbol unified market symbol, required for isolated margin
-         * @param {string} code unified currency code of the currency to borrow
-         * @param {float} amount the amount to borrow
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/#/?id=margin-loan-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const market = this.market(symbol);
         const request = {
@@ -8561,19 +9281,21 @@ export default class htx extends Exchange {
             'symbol': symbol,
         });
     }
+    /**
+     * @method
+     * @name htx#borrowCrossMargin
+     * @description create a loan to borrow margin
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-isolated
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-cross
+     * @param {string} code unified currency code of the currency to borrow
+     * @param {float} amount the amount to borrow
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
+     */
     async borrowCrossMargin(code, amount, params = {}) {
-        /**
-         * @method
-         * @name huobi#borrowCrossMargin
-         * @description create a loan to borrow margin
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-isolated
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#request-a-margin-loan-cross
-         * @param {string} code unified currency code of the currency to borrow
-         * @param {float} amount the amount to borrow
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/#/?id=margin-loan-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const request = {
             'currency': currency['id'],
@@ -8593,19 +9315,21 @@ export default class htx extends Exchange {
             'amount': amount,
         });
     }
+    /**
+     * @method
+     * @name htx#repayIsolatedMargin
+     * @description repay borrowed margin and interest
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#repay-margin-loan-cross-isolated
+     * @param {string} symbol unified market symbol
+     * @param {string} code unified currency code of the currency to repay
+     * @param {float} amount the amount to repay
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
+     */
     async repayIsolatedMargin(symbol, code, amount, params = {}) {
-        /**
-         * @method
-         * @name huobi#repayIsolatedMargin
-         * @description repay borrowed margin and interest
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#repay-margin-loan-cross-isolated
-         * @param {string} code unified currency code of the currency to repay
-         * @param {float} amount the amount to repay
-         * @param {string} symbol unified market symbol
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/#/?id=margin-loan-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const accountId = await this.fetchAccountIdByType('spot', 'isolated', symbol, params);
         const request = {
@@ -8625,26 +9349,28 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'Data', []);
-        const loan = this.safeValue(data, 0);
+        const data = this.safeList(response, 'Data', []);
+        const loan = this.safeDict(data, 0);
         const transaction = this.parseMarginLoan(loan, currency);
         return this.extend(transaction, {
             'amount': amount,
             'symbol': symbol,
         });
     }
+    /**
+     * @method
+     * @name htx#repayCrossMargin
+     * @description repay borrowed margin and interest
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#repay-margin-loan-cross-isolated
+     * @param {string} code unified currency code of the currency to repay
+     * @param {float} amount the amount to repay
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/?id=margin-loan-structure}
+     */
     async repayCrossMargin(code, amount, params = {}) {
-        /**
-         * @method
-         * @name huobi#repayCrossMargin
-         * @description repay borrowed margin and interest
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#repay-margin-loan-cross-isolated
-         * @param {string} code unified currency code of the currency to repay
-         * @param {float} amount the amount to repay
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object} a [margin loan structure]{@link https://docs.ccxt.com/#/?id=margin-loan-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const currency = this.currency(code);
         const accountId = await this.fetchAccountIdByType('spot', 'cross', undefined, params);
         const request = {
@@ -8664,8 +9390,8 @@ export default class htx extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeValue(response, 'Data', []);
-        const loan = this.safeValue(data, 0);
+        const data = this.safeList(response, 'Data', []);
+        const loan = this.safeDict(data, 0);
         const transaction = this.parseMarginLoan(loan, currency);
         return this.extend(transaction, {
             'amount': amount,
@@ -8704,56 +9430,60 @@ export default class htx extends Exchange {
             'info': info,
         };
     }
+    /**
+     * @method
+     * @name htx#fetchSettlementHistory
+     * @description Fetches historical settlement records
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-historical-settlement-records-of-the-platform-interface
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-historical-settlement-records-of-the-platform-interface
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b931869f0
+     * @param {string} symbol unified symbol of the market to fetch the settlement history for
+     * @param {int} [since] timestamp in ms, value range = current time - 90 days，default = current time - 90 days
+     * @param {int} [limit] page items, default 20, shall not exceed 50
+     * @param {object} [params] exchange specific params
+     * @param {int} [params.until] timestamp in ms, value range = start_time -> current time，default = current time
+     * @param {int} [params.page_index] page index, default page 1 if not filled
+     * @param {int} [params.code] unified currency code, can be used when symbol is undefined
+     * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/?id=settlement-history-structure}
+     */
     async fetchSettlementHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchSettlementHistory
-         * @description Fetches historical settlement records
-         * @param {string} symbol unified symbol of the market to fetch the settlement history for
-         * @param {int} [since] timestamp in ms, value range = current time - 90 days，default = current time - 90 days
-         * @param {int} [limit] page items, default 20, shall not exceed 50
-         * @param {object} [params] exchange specific params
-         * @param {int} [params.until] timestamp in ms, value range = start_time -> current time，default = current time
-         * @param {int} [params.page_index] page index, default page 1 if not filled
-         * @param {int} [params.code] unified currency code, can be used when symbol is undefined
-         * @returns {object[]} a list of [settlement history objects]{@link https://docs.ccxt.com/#/?id=settlement-history-structure}
-         */
         if (symbol === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchSettlementHistory() requires a symbol argument');
         }
-        const until = this.safeInteger2(params, 'until', 'till');
-        params = this.omit(params, ['until', 'till']);
         const market = this.market(symbol);
         const request = {};
-        if (market['future']) {
+        if (this.safeBool(market, 'future', false)) {
             request['symbol'] = market['baseId'];
         }
         else {
             request['contract_code'] = market['id'];
         }
-        if (since !== undefined) {
-            request['start_at'] = since;
-        }
         if (limit !== undefined) {
-            request['page_size'] = limit;
-        }
-        if (until !== undefined) {
-            request['end_at'] = until;
-        }
-        let response = undefined;
-        if (market['swap']) {
-            if (market['linear']) {
-                response = await this.contractPublicGetLinearSwapApiV1SwapSettlementRecords(this.extend(request, params));
+            if ((this.safeBool(market, 'linear', false)) && (this.safeBool(market, 'swap', false))) {
+                request['limit'] = limit;
             }
             else {
-                response = await this.contractPublicGetSwapApiV1SwapSettlementRecords(this.extend(request, params));
+                request['page_size'] = limit;
+            }
+        }
+        if (since !== undefined) {
+            request['start_time'] = since;
+        }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_time', request, params);
+        let response = undefined;
+        if (this.safeBool(market, 'swap', false)) {
+            if (this.safeBool(market, 'linear', false)) {
+                response = await this.contractPublicGetV5MarketSettlementHistory(this.extend(requestUntil, paramsUntil));
+            }
+            else {
+                response = await this.contractPublicGetSwapApiV1SwapSettlementRecords(this.extend(requestUntil, paramsUntil));
             }
         }
         else {
-            response = await this.contractPublicGetApiV1ContractSettlementRecords(this.extend(request, params));
+            response = await this.contractPublicGetApiV1ContractSettlementRecords(this.extend(requestUntil, paramsUntil));
         }
         //
-        // linear swap, coin-m swap
+        // coin-m swap
         //
         //    {
         //        "status": "ok",
@@ -8804,22 +9534,46 @@ export default class htx extends Exchange {
         //        }
         //    }
         //
-        const data = this.safeValue(response, 'data');
-        const settlementRecord = this.safeValue(data, 'settlement_record');
+        // linear swap
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": [
+        //             {
+        //                 "id": "14900",
+        //                 "contract_code": "BTC-USDT",
+        //                 "settlement_time": "1781827200000",
+        //                 "clawback_ratio": "0",
+        //                 "settlement_price": "62933.747161774209291325"
+        //             },
+        //         ],
+        //         "ts": 1781853150623
+        //     }
+        //
+        if (this.safeBool(market, 'linear', false)) {
+            const dataLinear = this.safeList(response, 'data', []);
+            const settlementsLinear = this.parseSettlements(dataLinear, market);
+            return this.sortBy(settlementsLinear, 'timestamp');
+        }
+        const data = this.safeDict(response, 'data');
+        const settlementRecord = this.safeList(data, 'settlement_record');
         const settlements = this.parseSettlements(settlementRecord, market);
         return this.sortBy(settlements, 'timestamp');
     }
+    /**
+     * @method
+     * @name htx#fetchDepositWithdrawFees
+     * @description fetch deposit and withdraw fees
+     * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-supported-currencies-v2
+     * @param {string[]|undefined} codes list of unified currency codes
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/?id=fee-structure}
+     */
     async fetchDepositWithdrawFees(codes = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchDepositWithdrawFees
-         * @description fetch deposit and withdraw fees
-         * @see https://huobiapi.github.io/docs/spot/v1/en/#get-all-supported-currencies-v2
-         * @param {string[]|undefined} codes list of unified currency codes
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @returns {object[]} a list of [fees structures]{@link https://docs.ccxt.com/#/?id=fee-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const response = await this.spotPublicGetV2ReferenceCurrencies(params);
         //
         //    {
@@ -8857,7 +9611,7 @@ export default class htx extends Exchange {
         //        ]
         //    }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeList(response, 'data');
         return this.parseDepositWithdrawFees(data, codes, 'currency');
     }
     parseDepositWithdrawFee(fee, currency = undefined) {
@@ -8892,13 +9646,14 @@ export default class htx extends Exchange {
         //              "instStatus": "normal"
         //          }
         //
-        const chains = this.safeValue(fee, 'chains', []);
-        let result = this.depositWithdrawFee(fee);
+        const chains = this.safeList(fee, 'chains', []);
+        const code = this.safeString(currency, 'code');
+        const result = this.depositWithdrawFee(fee);
         for (let j = 0; j < chains.length; j++) {
-            const chainEntry = chains[j];
+            const chainEntry = this.safeDict(chains, j);
             const networkId = this.safeString(chainEntry, 'chain');
             const withdrawFeeType = this.safeString(chainEntry, 'withdrawFeeType');
-            const networkCode = this.networkIdToCode(networkId);
+            const networkCode = this.networkIdToCode(networkId, code);
             let withdrawFee = undefined;
             let withdrawResult = undefined;
             if (withdrawFeeType === 'fixed') {
@@ -8915,20 +9670,22 @@ export default class htx extends Exchange {
                     'percentage': true,
                 };
             }
-            result['networks'][networkCode] = {
-                'withdraw': withdrawResult,
-                'deposit': {
-                    'fee': undefined,
-                    'percentage': undefined,
-                },
-            };
-            result = this.assignDefaultDepositWithdrawFees(result, currency);
+            if (networkCode !== undefined) {
+                result['networks'][networkCode] = {
+                    'withdraw': withdrawResult,
+                    'deposit': {
+                        'fee': undefined,
+                        'percentage': undefined,
+                    },
+                };
+            }
+            this.assignDefaultDepositWithdrawFees(result, currency);
         }
         return result;
     }
     parseSettlements(settlements, market) {
         //
-        // linear swap, coin-m swap, fetchSettlementHistory
+        // coin-m swap, fetchSettlementHistory
         //
         //    [
         //        {
@@ -8963,18 +9720,34 @@ export default class htx extends Exchange {
         //        },
         //    ]
         //
+        // linear swap fetchSettlementHistory
+        //
+        //     [
+        //         {
+        //             "id": "14900",
+        //             "contract_code": "BTC-USDT",
+        //             "settlement_time": "1781827200000",
+        //             "clawback_ratio": "0",
+        //             "settlement_price": "62933.747161774209291325"
+        //         }
+        //     ]
+        //
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            const settlement = settlements[i];
-            const list = this.safeValue(settlement, 'list');
-            if (list !== undefined) {
+            const settlement = this.safeDict(settlements, i);
+            const list = this.safeList(settlement, 'list');
+            if (this.safeBool(market, 'linear', false)) {
+                const parsedSettlement = this.parseSettlement(settlement, market);
+                result.push(parsedSettlement);
+            }
+            else if (list !== undefined) {
                 const timestamp = this.safeInteger(settlement, 'settlement_time');
                 const timestampDetails = {
                     'timestamp': timestamp,
                     'datetime': this.iso8601(timestamp),
                 };
                 for (let j = 0; j < list.length; j++) {
-                    const item = list[j];
+                    const item = this.safeDict(list, j);
                     const parsedSettlement = this.parseSettlement(item, market);
                     result.push(this.extend(parsedSettlement, timestampDetails));
                 }
@@ -8987,7 +9760,7 @@ export default class htx extends Exchange {
     }
     parseSettlement(settlement, market) {
         //
-        // linear swap, coin-m swap, fetchSettlementHistory
+        // coin-m swap, fetchSettlementHistory
         //
         //    {
         //        "symbol": "ADA",
@@ -9009,6 +9782,16 @@ export default class htx extends Exchange {
         //        "settlement_type": "settlement"
         //    }
         //
+        // linear swap fetchSettlementHistory
+        //
+        //     {
+        //         "id": "14900",
+        //         "contract_code": "BTC-USDT",
+        //         "settlement_time": "1781827200000",
+        //         "clawback_ratio": "0",
+        //         "settlement_price": "62933.747161774209291325"
+        //     }
+        //
         const timestamp = this.safeInteger(settlement, 'settlement_time');
         const marketId = this.safeString(settlement, 'contract_code');
         return {
@@ -9019,48 +9802,76 @@ export default class htx extends Exchange {
             'datetime': this.iso8601(timestamp),
         };
     }
+    /**
+     * @method
+     * @name htx#fetchLiquidations
+     * @description retrieves the public liquidations of a trading pair
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19b975edf5a
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-liquidation-orders-new
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#query-liquidation-order-information-new
+     * @param {string} symbol unified CCXT market symbol
+     * @param {int} [since] the earliest time in ms to fetch liquidations for
+     * @param {int} [limit] the maximum number of liquidation structures to retrieve
+     * @param {object} [params] exchange specific parameters for the huobi api endpoint
+     * @param {int} [params.until] timestamp in ms of the latest liquidation
+     * @param {int} [params.tradeType] *not supported for linear swap* default 0: filled liquidated orders, 5: liquidated close orders, 6: liquidated open orders
+     * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
+     */
     async fetchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
-        /**
-         * @method
-         * @name huobi#fetchLiquidations
-         * @description retrieves the public liquidations of a trading pair
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#general-query-liquidation-orders-new
-         * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#query-liquidation-orders-new
-         * @see https://huobiapi.github.io/docs/dm/v1/en/#query-liquidation-order-information-new
-         * @param {string} symbol unified CCXT market symbol
-         * @param {int} [since] the earliest time in ms to fetch liquidations for
-         * @param {int} [limit] the maximum number of liquidation structures to retrieve
-         * @param {object} [params] exchange specific parameters for the huobi api endpoint
-         * @param {int} [params.until] timestamp in ms of the latest liquidation
-         * @param {int} [params.tradeType] default 0, linear swap 0: all liquidated orders, 5: liquidated longs; 6: liquidated shorts, inverse swap and future 0: filled liquidated orders, 5: liquidated close orders, 6: liquidated open orders
-         * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/#/?id=liquidation-structure}
-         */
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        const tradeType = this.safeInteger(params, 'trade_type', 0);
-        let request = {
-            'trade_type': tradeType,
-        };
+        const tradeType = this.safeInteger2(params, 'trade_type', 'tradeType', 0);
+        const request = {};
+        if (!this.safeBool(market, 'linear', false)) {
+            request['trade_type'] = tradeType;
+        }
+        const paramsOmitted = this.omit(params, ['trade_type', 'tradeType']);
         if (since !== undefined) {
             request['start_time'] = since;
         }
-        [request, params] = this.handleUntilOption('end_time', request, params);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_time', request, paramsOmitted);
         let response = undefined;
-        if (market['swap']) {
-            request['contract'] = market['id'];
-            if (market['linear']) {
-                response = await this.contractPublicGetLinearSwapApiV3SwapLiquidationOrders(this.extend(request, params));
+        if (this.safeBool(market, 'swap', false)) {
+            if (this.safeBool(market, 'linear', false)) {
+                requestUntil['contract_code'] = market['id'];
+                if (limit !== undefined) {
+                    requestUntil['limit'] = limit;
+                }
+                response = await this.contractPublicGetV5MarketLiquidationOrders(this.extend(requestUntil, paramsUntil));
+                //
+                //     {
+                //         "code": 200,
+                //         "message": "Success",
+                //         "data": [
+                //             {
+                //                 "id": "150153038758",
+                //                 "contract_code": "BTC-USDT",
+                //                 "liquidation_time": "1781849094165",
+                //                 "side": "buy",
+                //                 "position_side": "short",
+                //                 "volume": "2",
+                //                 "amount": "2",
+                //                 "bankrupt_price": "62978.5",
+                //                 "trade_turnover": "125.957"
+                //             }
+                //         ],
+                //         "ts": 1781854869221
+                //     }
+                //
             }
             else {
-                response = await this.contractPublicGetSwapApiV3SwapLiquidationOrders(this.extend(request, params));
+                requestUntil['contract'] = market['id'];
+                response = await this.contractPublicGetSwapApiV3SwapLiquidationOrders(this.extend(requestUntil, paramsUntil));
             }
         }
-        else if (market['future']) {
-            request['symbol'] = market['id'];
-            response = await this.contractPublicGetApiV3ContractLiquidationOrders(this.extend(request, params));
+        else if (this.safeBool(market, 'future', false)) {
+            requestUntil['symbol'] = market['id'];
+            response = await this.contractPublicGetApiV3ContractLiquidationOrders(this.extend(requestUntil, paramsUntil));
         }
         else {
-            throw new NotSupported(this.id + ' fetchLiquidations() does not support ' + market['type'] + ' orders');
+            throw new NotSupported(this.id + ' fetchLiquidations() does not support ' + this.safeString(market, 'type', '') + ' orders');
         }
         //
         //     {
@@ -9085,7 +9896,7 @@ export default class htx extends Exchange {
         //         "ts": 1604312615051
         //     }
         //
-        const data = this.safeValue(response, 'data', []);
+        const data = this.safeList(response, 'data', []);
         return this.parseLiquidations(data, market, since, limit);
     }
     parseLiquidation(liquidation, market = undefined) {
@@ -9105,83 +9916,373 @@ export default class htx extends Exchange {
         //         "pair": "BTC-USDT"
         //     }
         //
+        // linear swap
+        //
+        //     {
+        //         "id": "150153038758",
+        //         "contract_code": "BTC-USDT",
+        //         "liquidation_time": "1781849094165",
+        //         "side": "buy",
+        //         "position_side": "short",
+        //         "volume": "2",
+        //         "amount": "2",
+        //         "bankrupt_price": "62978.5",
+        //         "trade_turnover": "125.957"
+        //     }
+        //
         const marketId = this.safeString(liquidation, 'contract_code');
-        const timestamp = this.safeInteger(liquidation, 'created_at');
+        const timestamp = this.safeInteger2(liquidation, 'created_at', 'liquidation_time');
         return this.safeLiquidation({
             'info': liquidation,
             'symbol': this.safeSymbol(marketId, market),
             'contracts': this.safeNumber(liquidation, 'volume'),
             'contractSize': this.safeNumber(market, 'contractSize'),
-            'price': this.safeNumber(liquidation, 'price'),
+            'price': this.safeNumber2(liquidation, 'price', 'bankrupt_price'),
+            'side': this.safeStringLower2(liquidation, 'direction', 'side'),
             'baseValue': this.safeNumber(liquidation, 'amount'),
             'quoteValue': this.safeNumber(liquidation, 'trade_turnover'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
         });
     }
+    /**
+     * @method
+     * @name htx#closePosition
+     * @description closes open positions for a contract market
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1958953a715    // USDT-M
+     * @see https://huobiapi.github.io/docs/coin_margined_swap/v1/en/#place-lightning-close-order  // Coin-M swap
+     * @see https://huobiapi.github.io/docs/dm/v1/en/#place-flash-close-order                      // Coin-M futures
+     * @param {string} symbol unified CCXT market symbol
+     * @param {string} side 'buy' or 'sell', the side of the closing order, opposite side as position side
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] client needs to provide unique API and have to maintain the API themselves afterwards. [1, 9223372036854775807]
+     * @param {object} [params.marginMode] 'cross' or 'isolated', required for linear markets
+     *
+     * EXCHANGE SPECIFIC PARAMETERS
+     * @param {number} [params.amount] order quantity
+     * @param {string} [params.order_price_type] 'lightning' by default, 'lightning_fok': lightning fok type, 'lightning_ioc': lightning ioc type 'market' by default, 'market': market order type, 'lightning_fok': lightning
+     * @param {string} [params.position_side] linear swap supports 'long', 'short' and 'both', 'both' is the default
+     * @returns {object} [an order structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
+    async closePosition(symbol, side = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const clientOrderId = this.safeString(params, 'clientOrderId');
+        if (!this.safeBool(market, 'contract', false)) {
+            throw new BadRequest(this.id + ' closePosition() symbol supports contract markets only');
+        }
+        const request = {
+            'contract_code': market['id'],
+        };
+        const paramsOmitted = (clientOrderId !== undefined) ? this.omit(params, 'clientOrderId') : params;
+        if (clientOrderId !== undefined) {
+            request['client_order_id'] = clientOrderId;
+        }
+        let response = undefined;
+        if (this.safeBool(market, 'linear', false)) {
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('closePosition', paramsOmitted, 'cross');
+            request['margin_mode'] = marginMode;
+            response = await this.contractPrivatePostV5TradePosition(this.extend(request, paramsMarginMode));
+            //
+            //     {
+            //         "code": 200,
+            //         "message": "Success",
+            //         "data": {
+            //             "order_id": 1513557136321597440,
+            //             "client_order_id": "1513557136321597440"
+            //         },
+            //         "ts": 1780901741840
+            //     }
+            //
+        }
+        else {
+            this.checkRequiredArgument('closePosition', side, 'side');
+            const amount = this.safeString2(paramsOmitted, 'volume', 'amount');
+            if (amount === undefined) {
+                throw new ArgumentsRequired(this.id + ' closePosition () requires an extra argument params["amount"] for inverse markets');
+            }
+            request['volume'] = this.amountToPrecision(symbol, amount);
+            request['direction'] = side;
+            const paramsVolume = this.omit(paramsOmitted, ['volume', 'amount']);
+            if (this.safeBool(market, 'swap', false)) {
+                response = await this.contractPrivatePostSwapApiV1SwapLightningClosePosition(this.extend(request, paramsVolume));
+            }
+            else { // future
+                response = await this.contractPrivatePostApiV1LightningClosePosition(this.extend(request, paramsVolume));
+            }
+        }
+        if (this.safeBool(market, 'linear', false)) {
+            const data = this.safeDict(response, 'data', {});
+            return this.parseOrder(data, market);
+        }
+        if (response === undefined) {
+            throw new NullResponse(this.id + ' parseOrder() returned empty response');
+        }
+        return this.parseOrder(response, market);
+    }
+    /**
+     * @method
+     * @name htx#setPositionMode
+     * @description set hedged to true or false
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-1959443cae3
+     * @param {bool} hedged set to true to for hedged mode, must be set separately for each market in isolated margin mode, only valid for linear markets
+     * @param {string} [symbol] unified market symbol, required for isolated margin mode
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.marginMode] "cross" (default) or "isolated"
+     * @returns {object} response from the exchange
+     */
     async setPositionMode(hedged, symbol = undefined, params = {}) {
-        /**
-         * @method
-         * @name htx#setPositionMode
-         * @description set hedged to true or false
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#isolated-switch-position-mode
-         * @see https://huobiapi.github.io/docs/usdt_swap/v1/en/#cross-switch-position-mode
-         * @param {bool} hedged set to true to for hedged mode, must be set separately for each market in isolated margin mode, only valid for linear markets
-         * @param {string} [symbol] unified market symbol, required for isolated margin mode
-         * @param {object} [params] extra parameters specific to the exchange API endpoint
-         * @param {string} [params.marginMode] "cross" (default) or "isolated"
-         * @returns {object} response from the exchange
-         */
-        await this.loadMarkets();
-        const posMode = hedged ? 'dual_side' : 'single_side';
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        let posMode = 'single_side';
+        if (hedged) {
+            posMode = 'dual_side';
+        }
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('setPositionMode', params, 'cross');
         const request = {
             'position_mode': posMode,
         };
-        let response = undefined;
-        if ((market !== undefined) && (market['inverse'])) {
+        if ((market !== undefined) && (this.safeBool(market, 'inverse', false))) {
             throw new BadRequest(this.id + ' setPositionMode can only be used for linear markets');
         }
-        if (marginMode === 'isolated') {
-            if (symbol === undefined) {
-                throw new ArgumentsRequired(this.id + ' setPositionMode requires a symbol argument for isolated margin mode');
+        const response = await this.contractPrivatePostV5PositionMode(this.extend(request, params));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "position_mode": "single_side"
+        //         },
+        //         "ts": 1781233894454
+        //     }
+        //
+        return response;
+    }
+    /**
+     * @method
+     * @name htx#fetchPositionsADLRank
+     * @description fetches the auto deleveraging rank and risk percentage for a list of symbols
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=8cb89359-77b5-11ed-9966-19594266bd8
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=28c2f164-77ae-11ed-9966-0242ac110003
+     * @see https://www.htx.com/en-us/opend/newApiPages/?id=5d518648-77b6-11ed-9966-0242ac110003
+     * @param {string[]} [symbols] a list of unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} an array of [auto de leverage structures]{@link https://docs.ccxt.com/?id=auto-de-leverage-structure}
+     */
+    async fetchPositionsADLRank(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
+        let market = undefined;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
+            if (symbolsLength > 0) {
+                const first = this.safeString(symbolsNormalized, 0);
+                market = this.market(first);
             }
-            request['margin_account'] = market['id'];
-            response = await this.contractPrivatePostLinearSwapApiV1SwapSwitchPositionMode(this.extend(request, params));
+        }
+        const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchPositionsADLRank', market, params, 'linear');
+        const [marketTypeOption, paramsMarketType] = this.handleMarketTypeAndParams('fetchPositionsADLRank', market, paramsSubType);
+        let marketType = marketTypeOption;
+        if (marketTypeOption === 'spot') {
+            marketType = 'future';
+        }
+        let response = undefined;
+        if (subType === 'linear') {
+            response = await this.contractPrivateGetV5TradePositionOpens(paramsMarketType);
             //
-            //    {
-            //        "status": "ok",
-            //        "data": [
-            //            {
-            //                "margin_account": "BTC-USDT",
-            //                "position_mode": "single_side"
-            //            }
-            //        ],
-            //        "ts": 1566899973811
-            //    }
+            //     {
+            //         "code": 200,
+            //         "message": "Success",
+            //         "data": [
+            //             {
+            //                 "contract_code": "BTC-USDT",
+            //                 "position_side": "long",
+            //                 "direction": "buy",
+            //                 "margin_mode": "cross",
+            //                 "open_avg_price": "63204.5",
+            //                 "volume": "1",
+            //                 "available": "1",
+            //                 "lever_rate": 20,
+            //                 "adl_risk_percent": 3,
+            //                 "liquidation_price": "-110163.844268282697306843",
+            //                 "margin": "3.158275",
+            //                 "initial_margin": "3.158275",
+            //                 "maintenance_margin": "0.2147627",
+            //                 "profit_unreal": "-0.039",
+            //                 "profit_rate": "-0.0123",
+            //                 "margin_rate": "0.0012",
+            //                 "mark_price": "63165.5",
+            //                 "last_price": "63163.3",
+            //                 "margin_currency": "USDT",
+            //                 "contract_type": "swap",
+            //                 "created_time": "1780903703234",
+            //                 "updated_time": "1780903703234"
+            //             }
+            //         ],
+            //         "ts": 1780903761300
+            //     }
             //
         }
         else {
-            request['margin_account'] = 'USDT';
-            response = await this.contractPrivatePostLinearSwapApiV1SwapCrossSwitchPositionMode(this.extend(request, params));
-            //
-            //    {
-            //        "status": "ok",
-            //        "data": [
-            //            {
-            //                "margin_account": "USDT",
-            //                "position_mode": "single_side"
-            //            }
-            //        ],
-            //        "ts": 1566899973811
-            //    }
-            //
+            if (marketType === 'future') {
+                response = await this.contractPrivatePostApiV1ContractPositionInfo(paramsMarketType);
+                //
+                //     {
+                //         "status": "ok",
+                //         "data": [
+                //             {
+                //                 "symbol": "BTC",
+                //                 "contract_code": "BTC-USDT-260123",
+                //                 "volume": 1.000000000000000000,
+                //                 "available": 1.000000000000000000,
+                //                 "frozen": 0E-18,
+                //                 "cost_open": 96203.100000000000000000,
+                //                 "cost_hold": 96203.100000000000000000,
+                //                 "profit_unreal": -0.199400000000000000,
+                //                 "profit_rate": -0.002072698281032524,
+                //                 "lever_rate": 1,
+                //                 "position_margin": 96.003700000000000000,
+                //                 "direction": "buy",
+                //                 "profit": -0.199400000000000000,
+                //                 "last_price": 96003.7,
+                //                 "margin_asset": "USDT",
+                //                 "margin_mode": "cross",
+                //                 "margin_account": "USDT",
+                //                 "contract_type": "next_week",
+                //                 "pair": "BTC-USDT",
+                //                 "business_type": "futures",
+                //                 "trade_partition": "USDT",
+                //                 "position_mode": "single_side",
+                //                 "store_time": "2026-01-15 23:45:21",
+                //                 "liquidation_price": null,
+                //                 "market_closing_slippage": null,
+                //                 "risk_rate": 249.265098252125343196,
+                //                 "new_risk_rate": 0.003995762920935011,
+                //                 "risk_rate_percent": 0.003995762920935011,
+                //                 "withdraw_available": null,
+                //                 "open_adl": 1,
+                //                 "adl_risk_percent": 2,
+                //                 "tp_trigger_price": null,
+                //                 "sl_trigger_price": null,
+                //                 "tp_order_id": null,
+                //                 "sl_order_id": null,
+                //                 "tp_trigger_type": null,
+                //                 "sl_trigger_type": null,
+                //                 "adjust_value": null
+                //             }
+                //         ],
+                //         "ts": 1768491964551
+                //     }
+                //
+            }
+            else if (marketType === 'swap') {
+                response = await this.contractPrivatePostSwapApiV1SwapPositionInfo(paramsMarketType);
+                //
+                //     {
+                //         "status": "ok"
+                //         "data": [
+                //             {
+                //                 "symbol": "THETA"
+                //                 "contract_code": "THETA-USD"
+                //                 "volume": 20
+                //                 "available": 20
+                //                 "frozen": 0
+                //                 "cost_open": 0.6048347107438017
+                //                 "cost_hold": 0.65931
+                //                 "profit_unreal": -10.5257562398811
+                //                 "profit_rate": 1.0158596753357925
+                //                 "lever_rate": 20
+                //                 "position_margin": 15.693659761456372
+                //                 "direction": "buy"
+                //                 "profit": 16.795657677889032
+                //                 "last_price": 0.6372
+                //                 "adl_risk_percent": "3"
+                //                 "liq_px": "112"
+                //                 "new_risk_rate": ""
+                //                 "trade_partition": ""
+                //             }
+                //         ]
+                //         "ts": 1603868312729
+                //     }
+                //
+            }
+            else {
+                throw new NotSupported(this.id + ' fetchPositionsADLRank() not support this market type');
+            }
         }
-        return response;
+        const data = this.safeList(response, 'data', []);
+        return this.parseADLRanks(data, symbolsNormalized);
+    }
+    parseADLRank(info, market = undefined) {
+        //
+        // fetchPositionADLRank linear
+        //
+        //     {
+        //         "contract_code": "BTC-USDT",
+        //         "position_side": "long",
+        //         "direction": "buy",
+        //         "margin_mode": "cross",
+        //         "open_avg_price": "63204.5",
+        //         "volume": "1",
+        //         "available": "1",
+        //         "lever_rate": 20,
+        //         "adl_risk_percent": 3,
+        //         "liquidation_price": "-110163.844268282697306843",
+        //         "margin": "3.158275",
+        //         "initial_margin": "3.158275",
+        //         "maintenance_margin": "0.2147627",
+        //         "profit_unreal": "-0.039",
+        //         "profit_rate": "-0.0123",
+        //         "margin_rate": "0.0012",
+        //         "mark_price": "63165.5",
+        //         "last_price": "63163.3",
+        //         "margin_currency": "USDT",
+        //         "contract_type": "swap",
+        //         "created_time": "1780903703234",
+        //         "updated_time": "1780903703234"
+        //     }
+        //
+        // fetchPositionADLRank inverse
+        //
+        //     {
+        //         "symbol": "THETA"
+        //         "contract_code": "THETA-USD"
+        //         "volume": 20
+        //         "available": 20
+        //         "frozen": 0
+        //         "cost_open": 0.6048347107438017
+        //         "cost_hold": 0.65931
+        //         "profit_unreal": -10.5257562398811
+        //         "profit_rate": 1.0158596753357925
+        //         "lever_rate": 20
+        //         "position_margin": 15.693659761456372
+        //         "direction": "buy"
+        //         "profit": 16.795657677889032
+        //         "last_price": 0.6372
+        //         "adl_risk_percent": "3"
+        //         "liq_px": "112"
+        //         "new_risk_rate": ""
+        //         "trade_partition": ""
+        //     }
+        //
+        const marketId = this.safeString(info, 'contract_code');
+        const timestamp = this.safeInteger(info, 'created_time');
+        return {
+            'info': info,
+            'symbol': this.safeSymbol(marketId, market, undefined, 'contract'),
+            'rank': this.safeInteger(info, 'adl_risk_percent'),
+            'rating': undefined,
+            'percentage': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+        };
     }
 }

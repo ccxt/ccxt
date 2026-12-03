@@ -7,29 +7,28 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchLeverageTiers(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchLeverageTiers(BaseExchange exchange, object skippedProperties, object symbol)
     {
-        object method = "fetchLeverageTiers";
-        object tiers = await exchange.fetchLeverageTiers(symbol);
+        string method = "fetchLeverageTiers";
+        object tiers = await invokeExchangeDynamically(exchange, "fetchLeverageTiers", new List<object>() {symbol});
         // const format = {
         //     'RAY/USDT': [
         //       {},
         //     ],
         // };
-        assert((tiers is IDictionary<string, object>), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an object. "), exchange.json(tiers)));
-        object tierKeys = new List<object>(((IDictionary<string,object>)tiers).Keys);
-        object arrayLength = getArrayLength(tierKeys);
-        assert(isGreaterThanOrEqual(arrayLength, 1), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must have at least one entry. "), exchange.json(tiers)));
-        for (object i = 0; isLessThan(i, arrayLength); postFixIncrement(ref i))
+        testSharedMethods.assertDictionaryResponse(exchange, method, tiers, symbol);
+        List<object> tierKeys = new List<object>(((IDictionary<string,object>)tiers).Keys);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol);
+        for (int i = 0; i < tierKeys.Count; i++)
         {
-            object tiersForSymbol = getValue(tiers, getValue(tierKeys, i));
-            object arrayLengthSymbol = getArrayLength(tiersForSymbol);
-            assert(isGreaterThanOrEqual(arrayLengthSymbol, 1), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must have at least one entry. "), exchange.json(tiers)));
-            for (object j = 0; isLessThan(j, getArrayLength(tiersForSymbol)); postFixIncrement(ref j))
+            object tiersForSymbol = getValue(tiers, tierKeys[i]);
+            testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol);
+            for (int j = 0; j < getArrayLength(tiersForSymbol); j++)
             {
                 testLeverageTier(exchange, skippedProperties, method, getValue(tiersForSymbol, j));
             }
         }
+        return true;
     }
 
 }

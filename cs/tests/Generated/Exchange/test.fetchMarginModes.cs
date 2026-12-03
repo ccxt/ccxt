@@ -7,24 +7,20 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testFetchMarginModes(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMarginModes(BaseExchange exchange, object skippedProperties, object symbol)
     {
-        object method = "fetchMarginModes";
-        object marginModes = await exchange.fetchMarginModes(symbol);
-        assert((marginModes is IDictionary<string, object>), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return an object. "), exchange.json(marginModes)));
-        object marginModeKeys = new List<object>(((IDictionary<string,object>)marginModes).Keys);
-        object arrayLength = getArrayLength(marginModeKeys);
-        assert(isGreaterThanOrEqual(arrayLength, 1), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must have at least one entry. "), exchange.json(marginModes)));
-        for (object i = 0; isLessThan(i, arrayLength); postFixIncrement(ref i))
+        string method = "fetchMarginModes";
+        object marginModes = await invokeExchangeDynamically(exchange, "fetchMarginModes", new List<object>() {symbol});
+        testSharedMethods.assertDictionaryResponse(exchange, method, marginModes, symbol);
+        List<object> marginModeKeys = new List<object>(((IDictionary<string,object>)marginModes).Keys);
+        testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol);
+        for (int i = 0; i < marginModeKeys.Count; i++)
         {
-            object marginModesForSymbol = getValue(marginModes, getValue(marginModeKeys, i));
-            object arrayLengthSymbol = getArrayLength(marginModesForSymbol);
-            assert(isGreaterThanOrEqual(arrayLengthSymbol, 1), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must have at least one entry. "), exchange.json(marginModes)));
-            for (object j = 0; isLessThan(j, getArrayLength(marginModesForSymbol)); postFixIncrement(ref j))
-            {
-                testMarginMode(exchange, skippedProperties, method, getValue(marginModesForSymbol, j));
-            }
+            object marginMode = getValue(marginModes, marginModeKeys[i]);
+            testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol);
+            testMarginMode(exchange, skippedProperties, method, marginMode);
         }
+        return true;
     }
 
 }

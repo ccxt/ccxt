@@ -9,8 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\coinspot as Exchange;
 
 class coinspot extends Exchange {
-
-    public function describe() {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinspot',
             'name' => 'CoinSpot',
@@ -25,46 +24,83 @@ class coinspot extends Exchange {
                 'future' => false,
                 'option' => false,
                 'addMargin' => false,
+                'borrowCrossMargin' => false,
+                'borrowIsolatedMargin' => false,
+                'borrowMargin' => false,
                 'cancelOrder' => true,
                 'closeAllPositions' => false,
                 'closePosition' => false,
                 'createMarketOrder' => false,
                 'createOrder' => true,
+                'createOrderWithTakeProfitAndStopLoss' => false,
+                'createOrderWithTakeProfitAndStopLossWs' => false,
+                'createPostOnlyOrder' => false,
                 'createReduceOnlyOrder' => false,
                 'createStopLimitOrder' => false,
                 'createStopMarketOrder' => false,
                 'createStopOrder' => false,
                 'fetchBalance' => true,
+                'fetchBorrowInterest' => false,
+                'fetchBorrowRate' => false,
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
+                'fetchBorrowRates' => false,
+                'fetchBorrowRatesPerSymbol' => false,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchFundingHistory' => false,
+                'fetchFundingInterval' => false,
+                'fetchFundingIntervals' => false,
                 'fetchFundingRate' => false,
                 'fetchFundingRateHistory' => false,
                 'fetchFundingRates' => false,
+                'fetchGreeks' => false,
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
+                'fetchIsolatedPositions' => false,
                 'fetchLeverage' => false,
+                'fetchLeverages' => false,
                 'fetchLeverageTiers' => false,
+                'fetchLiquidations' => false,
+                'fetchLongShortRatio' => false,
+                'fetchLongShortRatioHistory' => false,
+                'fetchMarginAdjustmentHistory' => false,
                 'fetchMarginMode' => false,
+                'fetchMarginModes' => false,
+                'fetchMarketLeverageTiers' => false,
                 'fetchMarkOHLCV' => false,
+                'fetchMarkPrices' => false,
+                'fetchMyLiquidations' => false,
+                'fetchMySettlementHistory' => false,
                 'fetchMyTrades' => true,
+                'fetchOpenInterest' => false,
                 'fetchOpenInterestHistory' => false,
+                'fetchOpenInterests' => false,
+                'fetchOption' => false,
+                'fetchOptionChain' => false,
                 'fetchOrderBook' => true,
                 'fetchPosition' => false,
+                'fetchPositionHistory' => false,
                 'fetchPositionMode' => false,
                 'fetchPositions' => false,
+                'fetchPositionsForSymbol' => false,
+                'fetchPositionsHistory' => false,
                 'fetchPositionsRisk' => false,
                 'fetchPremiumIndexOHLCV' => false,
+                'fetchSettlementHistory' => false,
                 'fetchTicker' => true,
                 'fetchTickers' => true,
                 'fetchTrades' => true,
                 'fetchTradingFee' => false,
                 'fetchTradingFees' => false,
+                'fetchVolatilityHistory' => false,
                 'reduceMargin' => false,
+                'repayCrossMargin' => false,
+                'repayIsolatedMargin' => false,
+                'repayMargin' => false,
                 'setLeverage' => false,
+                'setMargin' => false,
                 'setMarginMode' => false,
                 'setPositionMode' => false,
                 'ws' => false,
@@ -82,102 +118,227 @@ class coinspot extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'latest',
+                        'latest' => array( 'cost' => 1 ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'orders',
-                        'orders/history',
-                        'my/coin/deposit',
-                        'my/coin/send',
-                        'quote/buy',
-                        'quote/sell',
-                        'my/balances',
-                        'my/orders',
-                        'my/buy',
-                        'my/sell',
-                        'my/buy/cancel',
-                        'my/sell/cancel',
-                        'ro/my/balances',
-                        'ro/my/balances/{cointype}',
-                        'ro/my/deposits',
-                        'ro/my/withdrawals',
-                        'ro/my/transactions',
-                        'ro/my/transactions/{cointype}',
-                        'ro/my/transactions/open',
-                        'ro/my/transactions/{cointype}/open',
-                        'ro/my/sendreceive',
-                        'ro/my/affiliatepayments',
-                        'ro/my/referralpayments',
+                        'orders' => array( 'cost' => 1 ),
+                        'orders/history' => array( 'cost' => 1 ),
+                        'my/coin/deposit' => array( 'cost' => 1 ),
+                        'my/coin/send' => array( 'cost' => 1 ),
+                        'quote/buy' => array( 'cost' => 1 ),
+                        'quote/sell' => array( 'cost' => 1 ),
+                        'my/balances' => array( 'cost' => 1 ),
+                        'my/orders' => array( 'cost' => 1 ),
+                        'my/buy' => array( 'cost' => 1 ),
+                        'my/sell' => array( 'cost' => 1 ),
+                        'my/buy/cancel' => array( 'cost' => 1 ),
+                        'my/sell/cancel' => array( 'cost' => 1 ),
+                        'ro/my/balances' => array( 'cost' => 1 ),
+                        'ro/my/balances/{cointype}' => array( 'cost' => 1 ),
+                        'ro/my/deposits' => array( 'cost' => 1 ),
+                        'ro/my/withdrawals' => array( 'cost' => 1 ),
+                        'ro/my/transactions' => array( 'cost' => 1 ),
+                        'ro/my/transactions/{cointype}' => array( 'cost' => 1 ),
+                        'ro/my/transactions/open' => array( 'cost' => 1 ),
+                        'ro/my/transactions/{cointype}/open' => array( 'cost' => 1 ),
+                        'ro/my/sendreceive' => array( 'cost' => 1 ),
+                        'ro/my/affiliatepayments' => array( 'cost' => 1 ),
+                        'ro/my/referralpayments' => array( 'cost' => 1 ),
+                    ),
+                ),
+                'v2' => array(
+                    'public' => array(
+                        'get' => array(
+                            'latest' => array( 'cost' => 1 ),
+                            'latest/{cointype}' => array( 'cost' => 1 ),
+                            'latest/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                            'buyprice/{cointype}' => array( 'cost' => 1 ),
+                            'buyprice/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                            'sellprice/{cointype}' => array( 'cost' => 1 ),
+                            'sellprice/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                            'orders/open/{cointype}' => array( 'cost' => 1 ),
+                            'orders/open/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                            'orders/completed/{cointype}' => array( 'cost' => 1 ),
+                            'orders/completed/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                            'orders/summary/completed/{cointype}' => array( 'cost' => 1 ),
+                            'orders/summary/completed/{cointype}/{markettype}' => array( 'cost' => 1 ),
+                        ),
+                    ),
+                    'private' => array(
+                        'post' => array(
+                            'status' => array( 'cost' => 1 ),
+                            'my/coin/deposit' => array( 'cost' => 1 ),
+                            'quote/buy/now' => array( 'cost' => 1 ),
+                            'quote/sell/now' => array( 'cost' => 1 ),
+                            'quote/swap/now' => array( 'cost' => 1 ),
+                            'my/buy' => array( 'cost' => 1 ),
+                            'my/buy/edit' => array( 'cost' => 1 ),
+                            'my/sell' => array( 'cost' => 1 ),
+                            'my/sell/edit' => array( 'cost' => 1 ),
+                            'my/buy/now' => array( 'cost' => 1 ),
+                            'my/buy/now/coinlist' => array( 'cost' => 1 ),
+                            'my/sell/now' => array( 'cost' => 1 ),
+                            'my/sell/now/coinlist' => array( 'cost' => 1 ),
+                            'my/swap/now' => array( 'cost' => 1 ),
+                            'my/buy/cancel' => array( 'cost' => 1 ),
+                            'my/buy/cancel/all' => array( 'cost' => 1 ),
+                            'my/sell/cancel' => array( 'cost' => 1 ),
+                            'my/sell/cancel/all' => array( 'cost' => 1 ),
+                            'my/coin/withdraw/senddetails' => array( 'cost' => 1 ),
+                            'my/coin/withdraw/send' => array( 'cost' => 1 ),
+                            'my/coin/withdraw/send/async' => array( 'cost' => 1 ),
+                            'my/coin/withdraw/send/status' => array( 'cost' => 1 ),
+                            'ro/status' => array( 'cost' => 1 ),
+                            'ro/orders/market/open' => array( 'cost' => 1 ),
+                            'ro/orders/market/completed' => array( 'cost' => 1 ),
+                            'ro/my/balances' => array( 'cost' => 1 ),
+                            'ro/my/balance/{cointype}' => array( 'cost' => 1 ),
+                            'ro/my/orders/market/open' => array( 'cost' => 1 ),
+                            'ro/my/orders/limit/open' => array( 'cost' => 1 ),
+                            'ro/my/orders/completed' => array( 'cost' => 1 ),
+                            'ro/my/orders/market/completed' => array( 'cost' => 1 ),
+                            'ro/my/sendreceive' => array( 'cost' => 1 ),
+                            'ro/my/deposits' => array( 'cost' => 1 ),
+                            'ro/my/withdrawals' => array( 'cost' => 1 ),
+                            'ro/my/affiliatepayments' => array( 'cost' => 1 ),
+                            'ro/my/referralpayments' => array( 'cost' => 1 ),
+                        ),
                     ),
                 ),
             ),
             'markets' => array(
-                'ADA/AUD' => $this->safe_market_structure(array( 'id' => 'ada', 'symbol' => 'ADA/AUD', 'base' => 'ADA', 'quote' => 'AUD', 'baseId' => 'ada', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'BTC/AUD' => $this->safe_market_structure(array( 'id' => 'btc', 'symbol' => 'BTC/AUD', 'base' => 'BTC', 'quote' => 'AUD', 'baseId' => 'btc', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'BTC/USDT' => $this->safe_market_structure(array( 'id' => 'btc', 'symbol' => 'BTC/USDT', 'base' => 'BTC', 'quote' => 'USDT', 'baseId' => 'btc', 'quoteId' => 'usdt', 'type' => 'spot', 'spot' => true )),
+                'USDT/AUD' => $this->safe_market_structure(array( 'id' => 'usdt', 'symbol' => 'USDT/AUD', 'base' => 'USDT', 'quote' => 'AUD', 'baseId' => 'usdt', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'ETH/AUD' => $this->safe_market_structure(array( 'id' => 'eth', 'symbol' => 'ETH/AUD', 'base' => 'ETH', 'quote' => 'AUD', 'baseId' => 'eth', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'ADA/AUD' => $this->safe_market_structure(array( 'id' => 'ada', 'symbol' => 'ADA/AUD', 'base' => 'ADA', 'quote' => 'AUD', 'baseId' => 'ada', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'SOL/AUD' => $this->safe_market_structure(array( 'id' => 'sol', 'symbol' => 'SOL/AUD', 'base' => 'SOL', 'quote' => 'AUD', 'baseId' => 'sol', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'XRP/AUD' => $this->safe_market_structure(array( 'id' => 'xrp', 'symbol' => 'XRP/AUD', 'base' => 'XRP', 'quote' => 'AUD', 'baseId' => 'xrp', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'LTC/AUD' => $this->safe_market_structure(array( 'id' => 'ltc', 'symbol' => 'LTC/AUD', 'base' => 'LTC', 'quote' => 'AUD', 'baseId' => 'ltc', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'DOGE/AUD' => $this->safe_market_structure(array( 'id' => 'doge', 'symbol' => 'DOGE/AUD', 'base' => 'DOGE', 'quote' => 'AUD', 'baseId' => 'doge', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'RFOX/AUD' => $this->safe_market_structure(array( 'id' => 'rfox', 'symbol' => 'RFOX/AUD', 'base' => 'RFOX', 'quote' => 'AUD', 'baseId' => 'rfox', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'POWR/AUD' => $this->safe_market_structure(array( 'id' => 'powr', 'symbol' => 'POWR/AUD', 'base' => 'POWR', 'quote' => 'AUD', 'baseId' => 'powr', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'NEO/AUD' => $this->safe_market_structure(array( 'id' => 'neo', 'symbol' => 'NEO/AUD', 'base' => 'NEO', 'quote' => 'AUD', 'baseId' => 'neo', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'LTC/AUD' => $this->safe_market_structure(array( 'id' => 'ltc', 'symbol' => 'LTC/AUD', 'base' => 'LTC', 'quote' => 'AUD', 'baseId' => 'ltc', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'XLM/AUD' => $this->safe_market_structure(array( 'id' => 'xlm', 'symbol' => 'XLM/AUD', 'base' => 'XLM', 'quote' => 'AUD', 'baseId' => 'xlm', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'TRX/AUD' => $this->safe_market_structure(array( 'id' => 'trx', 'symbol' => 'TRX/AUD', 'base' => 'TRX', 'quote' => 'AUD', 'baseId' => 'trx', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'EOS/AUD' => $this->safe_market_structure(array( 'id' => 'eos', 'symbol' => 'EOS/AUD', 'base' => 'EOS', 'quote' => 'AUD', 'baseId' => 'eos', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'XLM/AUD' => $this->safe_market_structure(array( 'id' => 'xlm', 'symbol' => 'XLM/AUD', 'base' => 'XLM', 'quote' => 'AUD', 'baseId' => 'xlm', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
-                'RHOC/AUD' => $this->safe_market_structure(array( 'id' => 'rhoc', 'symbol' => 'RHOC/AUD', 'base' => 'RHOC', 'quote' => 'AUD', 'baseId' => 'rhoc', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'A/AUD' => $this->safe_market_structure(array( 'id' => 'eos', 'symbol' => 'A/AUD', 'base' => 'A', 'quote' => 'AUD', 'baseId' => 'eos', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'NEO/AUD' => $this->safe_market_structure(array( 'id' => 'neo', 'symbol' => 'NEO/AUD', 'base' => 'NEO', 'quote' => 'AUD', 'baseId' => 'ans', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'POWR/AUD' => $this->safe_market_structure(array( 'id' => 'powr', 'symbol' => 'POWR/AUD', 'base' => 'POWR', 'quote' => 'AUD', 'baseId' => 'powr', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
                 'GAS/AUD' => $this->safe_market_structure(array( 'id' => 'gas', 'symbol' => 'GAS/AUD', 'base' => 'GAS', 'quote' => 'AUD', 'baseId' => 'gas', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
+                'RHOC/AUD' => $this->safe_market_structure(array( 'id' => 'rhoc', 'symbol' => 'RHOC/AUD', 'base' => 'RHOC', 'quote' => 'AUD', 'baseId' => 'rhoc', 'quoteId' => 'aud', 'type' => 'spot', 'spot' => true )),
             ),
             'commonCurrencies' => array(
                 'DRK' => 'DASH',
             ),
             'options' => array(
-                'fetchBalance' => 'private_post_my_balances',
+                'fetchBalance' => 'privatePostMyBalances',
+            ),
+            'features' => array(
+                'spot' => array(
+                    'sandbox' => false,
+                    'createOrder' => array(
+                        'marginMode' => false,
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                        'attachedStopLossTakeProfit' => null,
+                        'timeInForce' => array(
+                            'IOC' => false,
+                            'FOK' => false,
+                            'PO' => false,
+                            'GTD' => false,
+                        ),
+                        'hedged' => false,
+                        'trailing' => false,
+                        'leverage' => false,
+                        'marketBuyByCost' => false,
+                        'marketBuyRequiresPrice' => false,
+                        'selfTradePrevention' => false,
+                        'iceberg' => false,
+                    ),
+                    'createOrders' => null,
+                    'fetchMyTrades' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'daysBack' => 100000,
+                        'untilDays' => 100000, // todo implement
+                        'symbolRequired' => false,
+                    ),
+                    'fetchOrder' => null,
+                    'fetchOpenOrders' => null, // todo implement
+                    'fetchOrders' => null,
+                    'fetchClosedOrders' => null, // todo implement
+                    'fetchOHLCV' => null,
+                ),
+                'swap' => array(
+                    'linear' => null,
+                    'inverse' => null,
+                ),
+                'future' => array(
+                    'linear' => null,
+                    'inverse' => null,
+                ),
             ),
             'precisionMode' => TICK_SIZE,
         ));
     }
 
-    public function parse_balance($response): array {
+    public function parse_balance(array $response): array {
         $result = array( 'info' => $response );
         $balances = $this->safe_value_2($response, 'balance', 'balances');
-        if (gettype($balances) === 'array' && array_keys($balances) === array_keys(array_keys($balances))) {
-            for ($i = 0; $i < count($balances); $i++) {
-                $currencies = $balances[$i];
-                $currencyIds = is_array($currencies) ? array_keys($currencies) : array();
-                for ($j = 0; $j < count($currencyIds); $j++) {
-                    $currencyId = $currencyIds[$j];
-                    $balance = $currencies[$currencyId];
+        if ((gettype($balances) === 'array' && array_keys($balances) === array_keys(array_keys($balances)))) {
+            $rows = $this->to_array($balances);
+            $numRows = count($rows);
+            for ($i = 0; $i < $numRows; $i++) {
+                $currencies = $this->safe_dict($rows, $i, array());
+                $currencyIdsList = is_array($currencies) ? array_keys($currencies) : array();
+                for ($j = 0; $j < count($currencyIdsList); $j++) {
+                    $currencyId = $currencyIdsList[$j];
+                    $balance = $this->safe_dict($currencies, $currencyId);
                     $code = $this->safe_currency_code($currencyId);
                     $account = $this->account();
                     $account['total'] = $this->safe_string($balance, 'balance');
-                    $result[$code] = $account;
+                    if ($code !== null) {
+                        $result[$code] = $account;
+                    }
                 }
             }
         } else {
-            $currencyIds = is_array($balances) ? array_keys($balances) : array();
-            for ($i = 0; $i < count($currencyIds); $i++) {
-                $currencyId = $currencyIds[$i];
+            $currencyIdsMap = is_array($balances) ? array_keys($balances) : array();
+            for ($i = 0; $i < count($currencyIdsMap); $i++) {
+                $currencyId = $currencyIdsMap[$i];
                 $code = $this->safe_currency_code($currencyId);
                 $account = $this->account();
                 $account['total'] = $this->safe_string($balances, $currencyId);
-                $result[$code] = $account;
+                if ($code !== null) {
+                    $result[$code] = $account;
+                }
             }
         }
         return $this->safe_balance($result);
     }
 
-    public function fetch_balance($params = array ()): array {
+    public function fetch_balance($params = array()): array {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
+         *
          * @see https://www.coinspot.com.au/api#listmybalance
+         *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=balance-structure balance structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
-        $this->load_markets();
-        $method = $this->safe_string($this->options, 'fetchBalance', 'private_post_my_balances');
-        $response = $this->$method ($params);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $method = $this->safe_string($this->options, 'fetchBalance', 'privatePostMyBalances');
+        $response = null;
+        if (($method === 'private_post_ro_my_balances') || ($method === 'privatePostRoMyBalances')) {
+            $response = $this->privatePostRoMyBalances($params);
+        } else {
+            $response = $this->privatePostMyBalances($params);
+        }
         //
         // read-write api keys
         //
@@ -187,35 +348,39 @@ class coinspot extends Exchange {
         //
         //     {
         //         "status":"ok",
-        //         "balances":array(
+        //         "balances":[
         //             {
-        //                 "LTC":array("balance":0.1,"audbalance":16.59,"rate":165.95)
+        //                 "LTC":{"balance":0.1,"audbalance":16.59,"rate":165.95}
         //             }
-        //         )
+        //         ]
         //     }
         //
         return $this->parse_balance($response);
     }
 
-    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array ()): array {
+    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
          * @see https://www.coinspot.com.au/api#listopenorders
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/#/?id=order-book-structure order book structures~ indexed by $market symbols
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'cointype' => $market['id'],
         );
-        $orderbook = $this->privatePostOrders (array_merge($request, $params));
+        $orderbook = $this->privatePostOrders($this->extend($request, $params));
         return $this->parse_order_book($orderbook, $market['symbol'], null, 'buyorders', 'sellorders', 'rate', 'amount');
     }
 
-    public function parse_ticker($ticker, ?array $market = null): array {
+    public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
         //         "btc":{
@@ -251,20 +416,24 @@ class coinspot extends Exchange {
         ), $market);
     }
 
-    public function fetch_ticker(string $symbol, $params = array ()): array {
+    public function fetch_ticker(string $symbol, $params = array()): array {
         /**
          * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         *
          * @see https://www.coinspot.com.au/api#latestprices
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?$id=$ticker-structure $ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structure~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
-        $response = $this->publicGetLatest ($params);
-        $id = $market['id'];
+        $response = $this->publicGetLatest($params);
+        $id = $this->safe_string($market, 'id', '');
         $id = strtolower($id);
-        $prices = $this->safe_value($response, 'prices');
+        $prices = $this->safe_dict($response, 'prices', array());
         //
         //     {
         //         "status":"ok",
@@ -277,44 +446,48 @@ class coinspot extends Exchange {
         //         }
         //     }
         //
-        $ticker = $this->safe_value($prices, $id);
+        $ticker = $this->safe_dict($prices, $id, array());
         return $this->parse_ticker($ticker, $market);
     }
 
-    public function fetch_tickers(?array $symbols = null, $params = array ()): array {
+    public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         *
          * @see https://www.coinspot.com.au/api#latestprices
+         *
          * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?$id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structures~
          */
-        $this->load_markets();
-        $response = $this->publicGetLatest ($params);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $response = $this->publicGetLatest($params);
         //
         //    {
-        //        "status" => "ok",
-        //        "prices" => {
-        //        "btc" => array(
-        //        "bid" => "25050",
-        //        "ask" => "25370",
-        //        "last" => "25234"
-        //        ),
-        //        "ltc" => {
-        //        "bid" => "79.39192993",
-        //        "ask" => "87.98",
-        //        "last" => "87.95"
+        //        "status": "ok",
+        //        "prices":   {
+        //            "btc":   {
+        //                "bid": "25050",
+        //                "ask": "25370",
+        //                "last": "25234"
+        //            },
+        //            "ltc":   {
+        //                "bid": "79.39192993",
+        //                "ask": "87.98",
+        //                "last": "87.95"
+        //            }
         //        }
-        //      }
         //    }
         //
         $result = array();
-        $prices = $this->safe_value($response, 'prices');
+        $prices = $this->safe_dict($response, 'prices', array());
         $ids = is_array($prices) ? array_keys($prices) : array();
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $market = $this->safe_market($id);
-            if ($market['spot']) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 $symbol = $market['symbol'];
                 $ticker = $prices[$id];
                 $result[$symbol] = $this->parse_ticker($ticker, $market);
@@ -323,45 +496,53 @@ class coinspot extends Exchange {
         return $this->filter_by_array_tickers($result, 'symbol', $symbols);
     }
 
-    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array ()): array {
+    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * get the list of most recent $trades for a particular $symbol
+         *
          * @see https://www.coinspot.com.au/api#orderhistory
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch $trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of $trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=public-$trades trade structures~
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'cointype' => $market['id'],
         );
-        $response = $this->privatePostOrdersHistory (array_merge($request, $params));
+        $response = $this->privatePostOrdersHistory($this->extend($request, $params));
         //
         //     {
         //         "status":"ok",
-        //         "orders":array(
-        //             array("amount":0.00102091,"rate":21549.09999991,"total":21.99969168,"coin":"BTC","solddate":1604890646143,"market":"BTC/AUD"),
-        //         ),
+        //         "orders":[
+        //             {"amount":0.00102091,"rate":21549.09999991,"total":21.99969168,"coin":"BTC","solddate":1604890646143,"market":"BTC/AUD"},
+        //         ],
         //     }
         //
-        $trades = $this->safe_value($response, 'orders', array());
+        $trades = $this->safe_list($response, 'orders', array());
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
-    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()) {
+    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all $trades made by the user
+         *
          * @see https://www.coinspot.com.au/api#rotransaction
+         *
          * @param {string} $symbol unified $market $symbol
          * @param {int} [$since] the earliest time in ms to fetch $trades for
          * @param {int} [$limit] the maximum number of $trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $request = array();
         $market = null;
         if ($symbol !== null) {
@@ -370,38 +551,38 @@ class coinspot extends Exchange {
         if ($since !== null) {
             $request['startdate'] = $this->yyyymmdd($since);
         }
-        $response = $this->privatePostRoMyTransactions (array_merge($request, $params));
+        $response = $this->privatePostRoMyTransactions($this->extend($request, $params));
         //  {
-        //   "status" => "ok",
-        //   "buyorders" => array(
-        //     array(
-        //       "otc" => false,
-        //       "market" => "ALGO/AUD",
-        //       "amount" => 386.95197925,
-        //       "created" => "2022-10-20T09:56:44.502Z",
-        //       "audfeeExGst" => 1.80018002,
-        //       "audGst" => 0.180018,
-        //       "audtotal" => 200
-        //     ),
-        //   ),
-        //   "sellorders" => array(
-        //     array(
-        //       "otc" => false,
-        //       "market" => "SOLO/ALGO",
-        //       "amount" => 154.52345614,
-        //       "total" => 115.78858204658796,
-        //       "created" => "2022-04-16T09:36:43.698Z",
-        //       "audfeeExGst" => 1.08995731,
-        //       "audGst" => 0.10899573,
-        //       "audtotal" => 118.7
-        //     ),
-        //   )
+        //      "status": "ok",
+        //      "buyorders": [
+        //          {
+        //              "otc": false,
+        //              "market": "ALGO/AUD",
+        //              "amount": 386.95197925,
+        //              "created": "2022-10-20T09:56:44.502Z",
+        //              "audfeeExGst": 1.80018002,
+        //              "audGst": 0.180018,
+        //              "audtotal": 200
+        //          },
+        //      ],
+        //      "sellorders": [
+        //          {
+        //              "otc": false,
+        //              "market": "SOLO/ALGO",
+        //              "amount": 154.52345614,
+        //              "total": 115.78858204658796,
+        //              "created": "2022-04-16T09:36:43.698Z",
+        //              "audfeeExGst": 1.08995731,
+        //              "audGst": 0.10899573,
+        //              "audtotal": 118.7
+        //          },
+        //      ]
         // }
-        $buyTrades = $this->safe_value($response, 'buyorders', array());
+        $buyTrades = $this->safe_list($response, 'buyorders', array());
         for ($i = 0; $i < count($buyTrades); $i++) {
             $buyTrades[$i]['side'] = 'buy';
         }
-        $sellTrades = $this->safe_value($response, 'sellorders', array());
+        $sellTrades = $this->safe_list($response, 'sellorders', array());
         for ($i = 0; $i < count($sellTrades); $i++) {
             $sellTrades[$i]['side'] = 'sell';
         }
@@ -409,7 +590,7 @@ class coinspot extends Exchange {
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
-    public function parse_trade($trade, ?array $market = null): array {
+    public function parse_trade(array $trade, ?array $market = null): array {
         //
         // public fetchTrades
         //
@@ -424,16 +605,16 @@ class coinspot extends Exchange {
         //
         // private fetchMyTrades
         //     {
-        //       "otc" => false,
-        //       "market" => "ALGO/AUD",
-        //       "amount" => 386.95197925,
-        //       "created" => "2022-10-20T09:56:44.502Z",
-        //       "audfeeExGst" => 1.80018002,
-        //       "audGst" => 0.180018,
-        //       "audtotal" => 200,
-        //       "total" => 200,
-        //       "side" => "buy",
-        //       "price" => 0.5168600000125209
+        //       "otc": false,
+        //       "market": "ALGO/AUD",
+        //       "amount": 386.95197925,
+        //       "created": "2022-10-20T09:56:44.502Z",
+        //       "audfeeExGst": 1.80018002,
+        //       "audGst": 0.180018,
+        //       "audtotal": 200,
+        //       "total": 200,
+        //       "side": "buy",
+        //       "price": 0.5168600000125209
         //     }
         $timestamp = null;
         $priceString = null;
@@ -454,7 +635,7 @@ class coinspot extends Exchange {
             $timestamp = $this->parse8601($createdString);
             $audfeeExGst = $this->safe_string($trade, 'audfeeExGst');
             $audGst = $this->safe_string($trade, 'audGst');
-            // The transaction $fee which consumers pay is inclusive of GST by default
+            // The transaction fee which consumers pay is inclusive of GST by default
             $feeCost = Precise::string_add($audfeeExGst, $audGst);
             $feeCurrencyId = 'AUD';
             $fee = array(
@@ -479,20 +660,25 @@ class coinspot extends Exchange {
         ), $market);
     }
 
-    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array ()) {
+    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * create a trade order
+         *
          * @see https://www.coinspot.com.au/api#placebuyorder
+         *
          * @param {string} $symbol unified $symbol of the $market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, ignored in $market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=order-structure order structure~
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
-        $this->load_markets();
-        $method = 'privatePostMy' . $this->capitalize($side);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $this->check_required_argument('createOrder', $side, 'side');
+        $sideUpper = strtoupper($side);
         if ($type === 'market') {
             throw new ExchangeError($this->id . ' createOrder() allows limit orders only');
         }
@@ -502,43 +688,101 @@ class coinspot extends Exchange {
             'amount' => $amount,
             'rate' => $price,
         );
-        return $this->$method (array_merge($request, $params));
+        if ($sideUpper === 'BUY') {
+            $response = $this->privatePostMyBuy($this->extend($request, $params));
+        } elseif ($sideUpper === 'SELL') {
+            $response = $this->privatePostMySell($this->extend($request, $params));
+        } else {
+            throw new NotSupported($this->id . ' createOrder only support buy/sell side');
+        }
+        //
+        // status - ok, error
+        //
+        return $this->safe_order(array(
+            'info' => $response,
+        ));
     }
 
-    public function cancel_order(string $id, ?string $symbol = null, $params = array ()) {
+    public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
          * cancels an open order
+         *
          * @see https://www.coinspot.com.au/api#cancelbuyorder
          * @see https://www.coinspot.com.au/api#cancelsellorder
+         *
          * @param {string} $id order $id
-         * @param {string} $symbol not used by coinspot cancelOrder ()
+         * @param {string} $symbol not used by cancelOrder ()
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         $side = $this->safe_string($params, 'side');
         if ($side !== 'buy' && $side !== 'sell') {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $side parameter, "buy" or "sell"');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a side parameter, "buy" or "sell"');
         }
-        $params = $this->omit($params, 'side');
-        $method = 'privatePostMy' . $this->capitalize($side) . 'Cancel';
+        $paramsOmitted = $this->omit($params, 'side');
         $request = array(
             'id' => $id,
         );
-        return $this->$method (array_merge($request, $params));
+        if ($side === 'buy') {
+            $response = $this->privatePostMyBuyCancel($this->extend($request, $paramsOmitted));
+        } else {
+            $response = $this->privatePostMySellCancel($this->extend($request, $paramsOmitted));
+        }
+        //
+        // status - ok, error
+        //
+        return $this->safe_order(array(
+            'info' => $response,
+        ));
     }
 
-    public function sign($path, $api = 'public', $method = 'GET', $params = array (), $headers = null, $body = null) {
-        $url = $this->urls['api'][$api] . '/' . $path;
-        if ($api === 'private') {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+        if ($response === null) {
+            return null; // fallback to default error handler
+        }
+        $status = $this->safe_string($response, 'status');
+        if ($status === 'error') {
+            $feedback = $this->id . ' ' . $this->json($response);
+            throw new ExchangeError($feedback);
+        }
+        return null;
+    }
+
+    public function nonce(): int {
+        // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return $this->milliseconds();
+    }
+
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $requestHeaders = null;
+        $requestBody = null;
+        $apiLength = count($api);
+        $isVersionedApi = $apiLength > 1;
+        $accessType = $api[0];
+        if ($isVersionedApi) {
+            $accessType = $api[1];
+        }
+        $endpoint = '/' . $this->implode_params($path, $params);
+        $fullPath = $endpoint;
+        if ($isVersionedApi) {
+            $fullPath = '/' . $api[0] . $endpoint;
+        }
+        $apiUrl = $this->safe_string($this->urls['api'], $accessType);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $fullPath;
+        if ($accessType === 'private') {
             $this->check_required_credentials();
-            $nonce = $this->nonce();
-            $body = $this->json(array_merge(array( 'nonce' => $nonce ), $params));
-            $headers = array(
+            // coinspot requires an increasing nonce
+            $nonce = $this->incrementing_nonce();
+            $requestBody = $this->json($this->extend(array( 'nonce' => $nonce ), $params));
+            $requestHeaders = array(
                 'Content-Type' => 'application/json',
                 'key' => $this->apiKey,
-                'sign' => $this->hmac($this->encode($body), $this->encode($this->secret), 'sha512'),
+                'sign' => $this->hmac($this->encode($requestBody), $this->encode($this->secret), 'sha512'),
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 }

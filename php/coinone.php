@@ -9,14 +9,12 @@ use Exception; // a common import
 use ccxt\abstract\coinone as Exchange;
 
 class coinone extends Exchange {
-
-    public function describe() {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinone',
             'name' => 'CoinOne',
             'countries' => array( 'KR' ), // Korea
-            // 'enableRateLimit' => false,
-            'rateLimit' => 667,
+            'rateLimit' => 50,
             'version' => 'v2',
             'pro' => false,
             'has' => array(
@@ -27,50 +25,89 @@ class coinone extends Exchange {
                 'future' => false,
                 'option' => false,
                 'addMargin' => false,
+                'borrowCrossMargin' => false,
+                'borrowIsolatedMargin' => false,
+                'borrowMargin' => false,
                 'cancelOrder' => true,
                 'closeAllPositions' => false,
                 'closePosition' => false,
                 'createMarketOrder' => false,
                 'createOrder' => true,
+                'createOrderWithTakeProfitAndStopLoss' => false,
+                'createOrderWithTakeProfitAndStopLossWs' => false,
+                'createPostOnlyOrder' => false,
                 'createReduceOnlyOrder' => false,
                 'createStopLimitOrder' => false,
                 'createStopMarketOrder' => false,
                 'createStopOrder' => false,
                 'fetchBalance' => true,
+                'fetchBorrowInterest' => false,
+                'fetchBorrowRate' => false,
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
+                'fetchBorrowRates' => false,
+                'fetchBorrowRatesPerSymbol' => false,
                 'fetchClosedOrders' => false, // the endpoint that should return closed orders actually returns trades, https://github.com/ccxt/ccxt/pull/7067
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => true,
+                'fetchDepositAddress' => false,
                 'fetchDepositAddresses' => true,
+                'fetchDepositAddressesByNetwork' => false,
                 'fetchFundingHistory' => false,
+                'fetchFundingInterval' => false,
+                'fetchFundingIntervals' => false,
                 'fetchFundingRate' => false,
                 'fetchFundingRateHistory' => false,
                 'fetchFundingRates' => false,
+                'fetchGreeks' => false,
                 'fetchIndexOHLCV' => false,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
+                'fetchIsolatedPositions' => false,
                 'fetchLeverage' => false,
+                'fetchLeverages' => false,
                 'fetchLeverageTiers' => false,
+                'fetchLiquidations' => false,
+                'fetchLongShortRatio' => false,
+                'fetchLongShortRatioHistory' => false,
+                'fetchMarginAdjustmentHistory' => false,
                 'fetchMarginMode' => false,
+                'fetchMarginModes' => false,
+                'fetchMarketLeverageTiers' => false,
                 'fetchMarkets' => true,
                 'fetchMarkOHLCV' => false,
+                'fetchMarkPrices' => false,
+                'fetchMyLiquidations' => false,
+                'fetchMySettlementHistory' => false,
                 'fetchMyTrades' => true,
+                'fetchOpenInterest' => false,
                 'fetchOpenInterestHistory' => false,
+                'fetchOpenInterests' => false,
                 'fetchOpenOrders' => true,
+                'fetchOption' => false,
+                'fetchOptionChain' => false,
                 'fetchOrder' => true,
                 'fetchOrderBook' => true,
                 'fetchPosition' => false,
+                'fetchPositionHistory' => false,
                 'fetchPositionMode' => false,
                 'fetchPositions' => false,
+                'fetchPositionsForSymbol' => false,
+                'fetchPositionsHistory' => false,
                 'fetchPositionsRisk' => false,
                 'fetchPremiumIndexOHLCV' => false,
+                'fetchSettlementHistory' => false,
                 'fetchTicker' => true,
                 'fetchTickers' => true,
                 'fetchTrades' => true,
+                'fetchVolatilityHistory' => false,
                 'reduceMargin' => false,
+                'repayCrossMargin' => false,
+                'repayIsolatedMargin' => false,
+                'repayMargin' => false,
                 'setLeverage' => false,
+                'setMargin' => false,
                 'setMarginMode' => false,
                 'setPositionMode' => false,
                 'ws' => true,
@@ -93,85 +130,87 @@ class coinone extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'orderbook',
-                        'ticker',
-                        'ticker_utc',
-                        'trades',
+                        'orderbook' => array( 'cost' => 1 ),
+                        'ticker' => array( 'cost' => 1 ),
+                        'ticker_utc' => array( 'cost' => 1 ),
+                        'trades' => array( 'cost' => 1 ),
                     ),
                 ),
                 'v2Public' => array(
                     'get' => array(
-                        'range_units',
-                        'markets/{quote_currency}',
-                        'markets/{quote_currency}/{target_currency}',
-                        'orderbook/{quote_currency}/{target_currency}',
-                        'trades/{quote_currency}/{target_currency}',
-                        'ticker_new/{quote_currency}',
-                        'ticker_new/{quote_currency}/{target_currency}',
-                        'ticker_utc_new/{quote_currency}',
-                        'ticker_utc_new/{quote_currency}/{target_currency}',
-                        'currencies',
-                        'currencies/{currency}',
-                        'chart/{quote_currency}/{target_currency}',
+                        'range_units' => array( 'cost' => 1 ),
+                        'markets/{quote_currency}' => array( 'cost' => 1 ),
+                        'markets/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'orderbook/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'trades/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'ticker_new/{quote_currency}' => array( 'cost' => 1 ),
+                        'ticker_new/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'ticker_utc_new/{quote_currency}' => array( 'cost' => 1 ),
+                        'ticker_utc_new/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'currencies' => array( 'cost' => 1 ),
+                        'currencies/{currency}' => array( 'cost' => 1 ),
+                        'chart/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
                     ),
                 ),
                 'private' => array(
                     'post' => array(
-                        'account/deposit_address',
-                        'account/btc_deposit_address',
-                        'account/balance',
-                        'account/daily_balance',
-                        'account/user_info',
-                        'account/virtual_account',
-                        'order/cancel_all',
-                        'order/cancel',
-                        'order/limit_buy',
-                        'order/limit_sell',
-                        'order/complete_orders',
-                        'order/limit_orders',
-                        'order/order_info',
-                        'transaction/auth_number',
-                        'transaction/history',
-                        'transaction/krw/history',
-                        'transaction/btc',
-                        'transaction/coin',
+                        'account/deposit_address' => array( 'cost' => 1 ),
+                        'account/btc_deposit_address' => array( 'cost' => 1 ),
+                        'account/balance' => array( 'cost' => 1 ),
+                        'account/daily_balance' => array( 'cost' => 1 ),
+                        'account/user_info' => array( 'cost' => 1 ),
+                        'account/virtual_account' => array( 'cost' => 1 ),
+                        'order/cancel_all' => array( 'cost' => 1 ),
+                        'order/cancel' => array( 'cost' => 1 ),
+                        'order/limit_buy' => array( 'cost' => 1 ),
+                        'order/limit_sell' => array( 'cost' => 1 ),
+                        'order/complete_orders' => array( 'cost' => 1 ),
+                        'order/limit_orders' => array( 'cost' => 1 ),
+                        'order/order_info' => array( 'cost' => 1 ),
+                        'transaction/auth_number' => array( 'cost' => 1 ),
+                        'transaction/history' => array( 'cost' => 1 ),
+                        'transaction/krw/history' => array( 'cost' => 1 ),
+                        'transaction/btc' => array( 'cost' => 1 ),
+                        'transaction/coin' => array( 'cost' => 1 ),
                     ),
                 ),
                 'v2Private' => array(
                     'post' => array(
-                        'account/balance',
-                        'account/deposit_address',
-                        'account/user_info',
-                        'account/virtual_account',
-                        'order/cancel',
-                        'order/limit_buy',
-                        'order/limit_sell',
-                        'order/limit_orders',
-                        'order/complete_orders',
-                        'order/query_order',
-                        'transaction/auth_number',
-                        'transaction/btc',
-                        'transaction/history',
-                        'transaction/krw/history',
+                        'account/balance' => array( 'cost' => 1 ),
+                        'account/deposit_address' => array( 'cost' => 1 ),
+                        'account/user_info' => array( 'cost' => 1 ),
+                        'account/virtual_account' => array( 'cost' => 1 ),
+                        'order/cancel' => array( 'cost' => 1 ),
+                        'order/limit_buy' => array( 'cost' => 1 ),
+                        'order/limit_sell' => array( 'cost' => 1 ),
+                        'order/limit_orders' => array( 'cost' => 1 ),
+                        'order/complete_orders' => array( 'cost' => 1 ),
+                        'order/query_order' => array( 'cost' => 1 ),
+                        'transaction/auth_number' => array( 'cost' => 1 ),
+                        'transaction/btc' => array( 'cost' => 1 ),
+                        'transaction/history' => array( 'cost' => 1 ),
+                        'transaction/krw/history' => array( 'cost' => 1 ),
                     ),
                 ),
                 'v2_1Private' => array(
                     'post' => array(
-                        'account/balance/all',
-                        'account/balance',
-                        'account/trade_fee',
-                        'account/trade_fee/{quote_currency}/{target_currency}',
-                        'order/limit',
-                        'order/cancel',
-                        'order/cancel/all',
-                        'order/open_orders',
-                        'order/open_orders/all',
-                        'order/complete_orders',
-                        'order/complete_orders/all',
-                        'order/info',
-                        'transaction/krw/history',
-                        'transaction/coin/history',
-                        'transaction/coin/withdrawal/limit',
+                        'account/balance/all' => array( 'cost' => 1 ),
+                        'account/balance' => array( 'cost' => 1 ),
+                        'account/trade_fee' => array( 'cost' => 1 ),
+                        'account/trade_fee/{quote_currency}/{target_currency}' => array( 'cost' => 1 ),
+                        'order/limit' => array( 'cost' => 1 ),
+                        'order/cancel' => array( 'cost' => 1 ),
+                        'order/cancel/all' => array( 'cost' => 1 ),
+                        'order/open_orders' => array( 'cost' => 1 ),
+                        'order/open_orders/all' => array( 'cost' => 1 ),
+                        'order/complete_orders' => array( 'cost' => 1 ),
+                        'order/complete_orders/all' => array( 'cost' => 1 ),
+                        'order/info' => array( 'cost' => 1 ),
+                        'transaction/krw/history' => array( 'cost' => 1 ),
+                        'transaction/coin/history' => array( 'cost' => 1 ),
+                        'transaction/coin/withdrawal/limit' => array( 'cost' => 1 ),
+                        'event/order-reward/programs' => array( 'cost' => 1 ),
+                        'event/order-reward/history' => array( 'cost' => 1 ),
                     ),
                 ),
             ),
@@ -183,12 +222,71 @@ class coinone extends Exchange {
                     'maker' => 0.002,
                 ),
             ),
+            'features' => array(
+                'spot' => array(
+                    'sandbox' => false,
+                    'createOrder' => array(
+                        'marginMode' => false,
+                        'triggerPrice' => false,
+                        'triggerPriceType' => null,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                        'attachedStopLossTakeProfit' => null,
+                        'timeInForce' => array(
+                            'IOC' => false,
+                            'FOK' => false,
+                            'PO' => false,
+                            'GTD' => false,
+                        ),
+                        'hedged' => false,
+                        'trailing' => false,
+                        'leverage' => false,
+                        'marketBuyByCost' => false,
+                        'marketBuyRequiresPrice' => false,
+                        'selfTradePrevention' => false,
+                        'iceberg' => false,
+                    ),
+                    'createOrders' => null,
+                    'fetchMyTrades' => array(
+                        'marginMode' => false,
+                        'limit' => 100, // todo implement
+                        'daysBack' => 100000, // todo implement
+                        'untilDays' => 100000, // todo implement
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOrder' => array(
+                        'marginMode' => false,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOpenOrders' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOrders' => null,
+                    'fetchClosedOrders' => null, // todo implement
+                    'fetchOHLCV' => null, // todo implement
+                ),
+                'swap' => array(
+                    'linear' => null,
+                    'inverse' => null,
+                ),
+                'future' => array(
+                    'linear' => null,
+                    'inverse' => null,
+                ),
+            ),
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
-                '405' => '\\ccxt\\OnMaintenance', // array("errorCode":"405","status":"maintenance","result":"error")
-                '104' => '\\ccxt\\OrderNotFound', // array("errorCode":"104","errorMsg":"Order id is not exist","result":"error")
-                '108' => '\\ccxt\\BadSymbol', // array("errorCode":"108","errorMsg":"Unknown CryptoCurrency","result":"error")
-                '107' => '\\ccxt\\BadRequest', // array("errorCode":"107","errorMsg":"Parameter error","result":"error")
+                '104' => '\\ccxt\\OrderNotFound',
+                '107' => '\\ccxt\\BadRequest',
+                '108' => '\\ccxt\\BadSymbol',
+                '405' => '\\ccxt\\OnMaintenance',
             ),
             'commonCurrencies' => array(
                 'SOC' => 'Soda Coin',
@@ -196,124 +294,132 @@ class coinone extends Exchange {
         ));
     }
 
-    public function fetch_currencies($params = array ()) {
+    public function fetch_currencies($params = array()): array {
         /**
          * fetches all available $currencies on an exchange
+         *
          * @see https://docs.coinone.co.kr/reference/currencies
+         *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an associative dictionary of $currencies
          */
-        $response = $this->v2PublicGetCurrencies ($params);
+        $response = $this->v2PublicGetCurrencies($params);
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "server_time" => 1701054555578,
-        //         "currencies" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "server_time": 1701054555578,
+        //         "currencies": [
         //           {
-        //             "name" => "Polygon",
-        //             "symbol" => "MATIC",
-        //             "deposit_status" => "normal",
-        //             "withdraw_status" => "normal",
-        //             "deposit_confirm_count" => 150,
-        //             "max_precision" => 8,
-        //             "deposit_fee" => "0.0",
-        //             "withdrawal_min_amount" => "1.0",
-        //             "withdrawal_fee" => "3.0"
+        //             "name": "Polygon",
+        //             "symbol": "MATIC",
+        //             "deposit_status": "normal",
+        //             "withdraw_status": "normal",
+        //             "deposit_confirm_count": 150,
+        //             "max_precision": 8,
+        //             "deposit_fee": "0.0",
+        //             "withdrawal_min_amount": "1.0",
+        //             "withdrawal_fee": "3.0"
         //           }
-        //         )
+        //         ]
         //     }
         //
-        $result = array();
-        $currencies = $this->safe_value($response, 'currencies', array());
-        for ($i = 0; $i < count($currencies); $i++) {
-            $entry = $currencies[$i];
-            $id = $this->safe_string($entry, 'symbol');
-            $name = $this->safe_string($entry, 'name');
-            $code = $this->safe_currency_code($id);
-            $withdrawStatus = $this->safe_string($entry, 'withdraw_status', '');
-            $depositStatus = $this->safe_string($entry, 'deposit_status', '');
-            $isWithdrawEnabled = $withdrawStatus === 'normal';
-            $isDepositEnabled = $depositStatus === 'normal';
-            $result[$code] = array(
-                'id' => $id,
-                'code' => $code,
-                'info' => $entry,
-                'name' => $name,
-                'active' => $isWithdrawEnabled && $isDepositEnabled,
-                'deposit' => $isDepositEnabled,
-                'withdraw' => $isWithdrawEnabled,
-                'fee' => $this->safe_number($entry, 'withdrawal_fee'),
-                'precision' => $this->parse_number($this->parse_precision($this->safe_string($entry, 'max_precision'))),
-                'limits' => array(
-                    'amount' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                    'withdraw' => array(
-                        'min' => $this->safe_number($entry, 'withdrawal_min_amount'),
-                        'max' => null,
-                    ),
-                ),
-                'networks' => array(),
-            );
-        }
-        return $result;
+        $currencies = $this->safe_list($response, 'currencies', array());
+        return $this->parse_currencies($currencies);
     }
 
-    public function fetch_markets($params = array ()) {
+    public function parse_currency(array $rawCurrency): array {
+        $id = $this->safe_string($rawCurrency, 'symbol');
+        $code = $this->safe_currency_code($id);
+        $isWithdrawEnabled = $this->safe_string($rawCurrency, 'withdraw_status', '') === 'normal';
+        $isDepositEnabled = $this->safe_string($rawCurrency, 'deposit_status', '') === 'normal';
+        $type = 'fiat';
+        if ($code !== 'KRW') {
+            $type = 'crypto';
+        }
+        return $this->safe_currency_structure(array(
+            'id' => $id,
+            'code' => $code,
+            'info' => $rawCurrency,
+            'name' => $this->safe_string($rawCurrency, 'name'),
+            'active' => null,
+            'deposit' => $isDepositEnabled,
+            'withdraw' => $isWithdrawEnabled,
+            'fee' => $this->safe_number($rawCurrency, 'withdrawal_fee'),
+            'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'max_precision'))),
+            'limits' => array(
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'withdraw' => array(
+                    'min' => $this->safe_number($rawCurrency, 'withdrawal_min_amount'),
+                    'max' => null,
+                ),
+            ),
+            'networks' => array(),
+            'type' => $type,
+        ));
+    }
+
+    public function fetch_markets($params = array()): array {
         /**
          * retrieves data on all markets for coinone
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/tickers
+         *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
         $request = array(
             'quote_currency' => 'KRW',
         );
-        $response = $this->v2PublicGetTickerNewQuoteCurrency ($request);
+        $response = $this->v2PublicGetTickerNewQuoteCurrency($request);
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "server_time" => 1701067923060,
-        //         "tickers" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "server_time": 1701067923060,
+        //         "tickers": [
         //             {
-        //                 "quote_currency" => "krw",
-        //                 "target_currency" => "stg",
-        //                 "timestamp" => 1701067920001,
-        //                 "high" => "667.5",
-        //                 "low" => "667.5",
-        //                 "first" => "667.5",
-        //                 "last" => "667.5",
-        //                 "quote_volume" => "0.0",
-        //                 "target_volume" => "0.0",
-        //                 "best_asks" => array(
+        //                 "quote_currency": "krw",
+        //                 "target_currency": "stg",
+        //                 "timestamp": 1701067920001,
+        //                 "high": "667.5",
+        //                 "low": "667.5",
+        //                 "first": "667.5",
+        //                 "last": "667.5",
+        //                 "quote_volume": "0.0",
+        //                 "target_volume": "0.0",
+        //                 "best_asks": [
         //                     {
-        //                         "price" => "777.0",
-        //                         "qty" => "73.9098"
+        //                         "price": "777.0",
+        //                         "qty": "73.9098"
         //                     }
-        //                 ),
-        //                 "best_bids" => array(
+        //                 ],
+        //                 "best_bids": [
         //                     {
-        //                         "price" => "690.8",
-        //                         "qty" => "40.7768"
+        //                         "price": "690.8",
+        //                         "qty": "40.7768"
         //                     }
-        //                 ),
-        //                 "id" => "1701067920001001"
+        //                 ],
+        //                 "id": "1701067920001001"
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $tickers = $this->safe_value($response, 'tickers', array());
+        $tickers = $this->safe_list($response, 'tickers', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $entry = $this->safe_value($tickers, $i);
+            $entry = $this->safe_dict($tickers, $i);
             $id = $this->safe_string($entry, 'id');
             $baseId = $this->safe_string_upper($entry, 'target_currency');
             $quoteId = $this->safe_string_upper($entry, 'quote_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $result[] = array(
                 'id' => $id,
                 'symbol' => $base . '/' . $quote,
@@ -368,7 +474,7 @@ class coinone extends Exchange {
         return $result;
     }
 
-    public function parse_balance($response): array {
+    public function parse_balance(array $response): array {
         $result = array( 'info' => $response );
         $balances = $this->omit($response, array(
             'errorCode',
@@ -378,38 +484,48 @@ class coinone extends Exchange {
         $currencyIds = is_array($balances) ? array_keys($balances) : array();
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
-            $balance = $balances[$currencyId];
+            $balance = $this->safe_dict($balances, $currencyId);
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
             $account['free'] = $this->safe_string($balance, 'avail');
             $account['total'] = $this->safe_string($balance, 'balance');
-            $result[$code] = $account;
+            if ($code !== null) {
+                $result[$code] = $account;
+            }
         }
         return $this->safe_balance($result);
     }
 
-    public function fetch_balance($params = array ()): array {
+    public function fetch_balance($params = array()): array {
         /**
          * query for balance and get the amount of funds available for trading or funds locked in orders
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/v21
+         *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=balance-structure balance structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
-        $this->load_markets();
-        $response = $this->v2PrivatePostAccountBalance ($params);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $response = $this->v2PrivatePostAccountBalance($params);
         return $this->parse_balance($response);
     }
 
-    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array ()): array {
+    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
         /**
          * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/orderbook
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch the order book for
          * @param {int} [$limit] the maximum amount of order book entries to return
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} A dictionary of ~@link https://docs.ccxt.com/#/?id=order-book-structure order book structures~ indexed by $market symbols
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'quote_currency' => $market['quote'],
@@ -418,186 +534,198 @@ class coinone extends Exchange {
         if ($limit !== null) {
             $request['size'] = $limit; // only support 5, 10, 15, 16
         }
-        $response = $this->v2PublicGetOrderbookQuoteCurrencyTargetCurrency (array_merge($request, $params));
+        $response = $this->v2PublicGetOrderbookQuoteCurrencyTargetCurrency($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "timestamp" => 1701071108673,
-        //         "id" => "1701071108673001",
-        //         "quote_currency" => "KRW",
-        //         "target_currency" => "BTC",
-        //         "order_book_unit" => "0.0",
-        //         "bids" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "timestamp": 1701071108673,
+        //         "id": "1701071108673001",
+        //         "quote_currency": "KRW",
+        //         "target_currency": "BTC",
+        //         "order_book_unit": "0.0",
+        //         "bids": [
         //             {
-        //                 "price" => "50048000",
-        //                 "qty" => "0.01080229"
+        //                 "price": "50048000",
+        //                 "qty": "0.01080229"
         //             }
-        //         ),
-        //         "asks" => array(
+        //         ],
+        //         "asks": [
         //             {
-        //                 "price" => "50058000",
-        //                 "qty" => "0.00272592"
+        //                 "price": "50058000",
+        //                 "qty": "0.00272592"
         //             }
-        //         )
+        //         ]
         //     }
         //
         $timestamp = $this->safe_integer($response, 'timestamp');
         return $this->parse_order_book($response, $market['symbol'], $timestamp, 'bids', 'asks', 'price', 'qty');
     }
 
-    public function fetch_tickers(?array $symbols = null, $params = array ()): array {
+    public function fetch_tickers(?array $symbols = null, $params = array()): array {
         /**
          * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each $market
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/tickers
          * @see https://docs.coinone.co.kr/v1.0/reference/ticker
+         *
          * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/#/?id=ticker-structure ticker structures~
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
          */
-        $this->load_markets();
-        $symbols = $this->market_symbols($symbols);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array(
             'quote_currency' => 'KRW',
         );
         $market = null;
         $response = null;
-        if ($symbols !== null) {
-            $first = $this->safe_string($symbols, 0);
+        if ($symbolsNormalized !== null) {
+            $first = $this->safe_string($symbolsNormalized, 0);
             $market = $this->market($first);
             $request['quote_currency'] = $market['quote'];
             $request['target_currency'] = $market['base'];
-            $response = $this->v2PublicGetTickerNewQuoteCurrencyTargetCurrency (array_merge($request, $params));
+            $response = $this->v2PublicGetTickerNewQuoteCurrencyTargetCurrency($this->extend($request, $params));
         } else {
-            $response = $this->v2PublicGetTickerNewQuoteCurrency (array_merge($request, $params));
+            $response = $this->v2PublicGetTickerNewQuoteCurrency($this->extend($request, $params));
         }
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "server_time" => 1701073358487,
-        //         "tickers" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "server_time": 1701073358487,
+        //         "tickers": [
         //             {
-        //                 "quote_currency" => "krw",
-        //                 "target_currency" => "btc",
-        //                 "timestamp" => 1701073357818,
-        //                 "high" => "50543000.0",
-        //                 "low" => "49945000.0",
-        //                 "first" => "50487000.0",
-        //                 "last" => "50062000.0",
-        //                 "quote_volume" => "11349804285.3859",
-        //                 "target_volume" => "226.07268994",
-        //                 "best_asks" => array(
+        //                 "quote_currency": "krw",
+        //                 "target_currency": "btc",
+        //                 "timestamp": 1701073357818,
+        //                 "high": "50543000.0",
+        //                 "low": "49945000.0",
+        //                 "first": "50487000.0",
+        //                 "last": "50062000.0",
+        //                 "quote_volume": "11349804285.3859",
+        //                 "target_volume": "226.07268994",
+        //                 "best_asks": [
         //                     {
-        //                         "price" => "50081000.0",
-        //                         "qty" => "0.18471358"
+        //                         "price": "50081000.0",
+        //                         "qty": "0.18471358"
         //                     }
-        //                 ),
-        //                 "best_bids" => array(
+        //                 ],
+        //                 "best_bids": [
         //                     {
-        //                         "price" => "50062000.0",
-        //                         "qty" => "0.04213455"
+        //                         "price": "50062000.0",
+        //                         "qty": "0.04213455"
         //                     }
-        //                 ),
-        //                 "id" => "1701073357818001"
+        //                 ],
+        //                 "id": "1701073357818001"
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $data = $this->safe_value($response, 'tickers', array());
-        return $this->parse_tickers($data, $symbols);
+        $data = $this->safe_list($response, 'tickers', array());
+        return $this->parse_tickers($data, $symbolsNormalized);
     }
 
-    public function fetch_ticker(string $symbol, $params = array ()): array {
+    public function fetch_ticker(string $symbol, $params = array()): array {
         /**
          * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/ticker
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/#/?id=$ticker-structure $ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'quote_currency' => $market['quote'],
             'target_currency' => $market['base'],
         );
-        $response = $this->v2PublicGetTickerNewQuoteCurrencyTargetCurrency (array_merge($request, $params));
+        $response = $this->v2PublicGetTickerNewQuoteCurrencyTargetCurrency($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "server_time" => 1701073358487,
-        //         "tickers" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "server_time": 1701073358487,
+        //         "tickers": [
         //             {
-        //                 "quote_currency" => "krw",
-        //                 "target_currency" => "btc",
-        //                 "timestamp" => 1701073357818,
-        //                 "high" => "50543000.0",
-        //                 "low" => "49945000.0",
-        //                 "first" => "50487000.0",
-        //                 "last" => "50062000.0",
-        //                 "quote_volume" => "11349804285.3859",
-        //                 "target_volume" => "226.07268994",
-        //                 "best_asks" => array(
+        //                 "quote_currency": "krw",
+        //                 "target_currency": "btc",
+        //                 "timestamp": 1701073357818,
+        //                 "high": "50543000.0",
+        //                 "low": "49945000.0",
+        //                 "first": "50487000.0",
+        //                 "last": "50062000.0",
+        //                 "quote_volume": "11349804285.3859",
+        //                 "target_volume": "226.07268994",
+        //                 "best_asks": [
         //                     {
-        //                         "price" => "50081000.0",
-        //                         "qty" => "0.18471358"
+        //                         "price": "50081000.0",
+        //                         "qty": "0.18471358"
         //                     }
-        //                 ),
-        //                 "best_bids" => array(
+        //                 ],
+        //                 "best_bids": [
         //                     {
-        //                         "price" => "50062000.0",
-        //                         "qty" => "0.04213455"
+        //                         "price": "50062000.0",
+        //                         "qty": "0.04213455"
         //                     }
-        //                 ),
-        //                 "id" => "1701073357818001"
+        //                 ],
+        //                 "id": "1701073357818001"
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $data = $this->safe_value($response, 'tickers', array());
-        $ticker = $this->safe_value($data, 0, array());
+        $data = $this->safe_list($response, 'tickers', array());
+        $ticker = $this->safe_dict($data, 0, array());
         return $this->parse_ticker($ticker, $market);
     }
 
-    public function parse_ticker($ticker, ?array $market = null): array {
+    public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
-        //         "quote_currency" => "krw",
-        //         "target_currency" => "btc",
-        //         "timestamp" => 1701073357818,
-        //         "high" => "50543000.0",
-        //         "low" => "49945000.0",
-        //         "first" => "50487000.0",
-        //         "last" => "50062000.0",
-        //         "quote_volume" => "11349804285.3859",
-        //         "target_volume" => "226.07268994",
-        //         "best_asks" => array(
+        //         "quote_currency": "krw",
+        //         "target_currency": "btc",
+        //         "timestamp": 1701073357818,
+        //         "high": "50543000.0",
+        //         "low": "49945000.0",
+        //         "first": "50487000.0",
+        //         "last": "50062000.0",
+        //         "quote_volume": "11349804285.3859",
+        //         "target_volume": "226.07268994",
+        //         "best_asks": [
         //             {
-        //                 "price" => "50081000.0",
-        //                 "qty" => "0.18471358"
+        //                 "price": "50081000.0",
+        //                 "qty": "0.18471358"
         //             }
-        //         ),
-        //         "best_bids" => array(
+        //         ],
+        //         "best_bids": [
         //             {
-        //                 "price" => "50062000.0",
-        //                 "qty" => "0.04213455"
+        //                 "price": "50062000.0",
+        //                 "qty": "0.04213455"
         //             }
-        //         ),
-        //         "id" => "1701073357818001"
+        //         ],
+        //         "id": "1701073357818001"
         //     }
         //
         $timestamp = $this->safe_integer($ticker, 'timestamp');
         $last = $this->safe_string($ticker, 'last');
-        $asks = $this->safe_value($ticker, 'best_asks');
-        $bids = $this->safe_value($ticker, 'best_bids');
+        $asks = $this->safe_list($ticker, 'best_asks', array());
+        $bids = $this->safe_list($ticker, 'best_bids', array());
         $baseId = $this->safe_string($ticker, 'target_currency');
         $quoteId = $this->safe_string($ticker, 'quote_currency');
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        $symbol = null;
+        if (($base !== null) && ($quote !== null)) {
+            $symbol = $base . '/' . $quote;
+        }
         return $this->safe_ticker(array(
-            'symbol' => $base . '/' . $quote,
+            'symbol' => $symbol,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'high'),
@@ -620,33 +748,33 @@ class coinone extends Exchange {
         ), $market);
     }
 
-    public function parse_trade($trade, ?array $market = null): array {
+    public function parse_trade(array $trade, ?array $market = null): array {
         //
         // fetchTrades (public)
         //
         //     {
-        //         "id" => "1701075265708001",
-        //         "timestamp" => 1701075265708,
-        //         "price" => "50020000",
-        //         "qty" => "0.00155177",
-        //         "is_seller_maker" => false
+        //         "id": "1701075265708001",
+        //         "timestamp": 1701075265708,
+        //         "price": "50020000",
+        //         "qty": "0.00155177",
+        //         "is_seller_maker": false
         //     }
         //
         // fetchMyTrades (private)
         //
         //     {
-        //         "timestamp" => "1416561032",
-        //         "price" => "419000.0",
-        //         "type" => "bid",
-        //         "qty" => "0.001",
-        //         "feeRate" => "-0.0015",
-        //         "fee" => "-0.0000015",
-        //         "orderId" => "E84A1AC2-8088-4FA0-B093-A3BCDB9B3C85"
+        //         "timestamp": "1416561032",
+        //         "price": "419000.0",
+        //         "type": "bid",
+        //         "qty": "0.001",
+        //         "feeRate": "-0.0015",
+        //         "fee": "-0.0000015",
+        //         "orderId": "E84A1AC2-8088-4FA0-B093-A3BCDB9B3C85"
         //     }
         //
         $timestamp = $this->safe_integer($trade, 'timestamp');
-        $market = $this->safe_market(null, $market);
-        $isSellerMaker = $this->safe_value($trade, 'is_seller_maker');
+        $marketResolved = $this->safe_market(null, $market);
+        $isSellerMaker = $this->safe_bool($trade, 'is_seller_maker');
         $side = null;
         if ($isSellerMaker !== null) {
             $side = $isSellerMaker ? 'sell' : 'buy';
@@ -660,7 +788,12 @@ class coinone extends Exchange {
             $feeCostString = Precise::string_abs($feeCostString);
             $feeRateString = $this->safe_string($trade, 'feeRate');
             $feeRateString = Precise::string_abs($feeRateString);
-            $feeCurrencyCode = ($side === 'sell') ? $market['quote'] : $market['base'];
+            $feeCurrencyCode = null;
+            if ($side === 'sell') {
+                $feeCurrencyCode = $marketResolved['quote'];
+            } else {
+                $feeCurrencyCode = $marketResolved['base'];
+            }
             $fee = array(
                 'cost' => $feeCostString,
                 'currency' => $feeCurrencyCode,
@@ -673,7 +806,7 @@ class coinone extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'order' => $orderId,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
@@ -681,128 +814,148 @@ class coinone extends Exchange {
             'amount' => $amountString,
             'cost' => null,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array ()): array {
+    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * get the list of most recent trades for a particular $symbol
+         *
          * @see https://docs.coinone.co.kr/v1.0/reference/recent-completed-orders
+         *
          * @param {string} $symbol unified $symbol of the $market to fetch trades for
          * @param {int} [$since] timestamp in ms of the earliest trade to fetch
          * @param {int} [$limit] the maximum amount of trades to fetch
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=public-trades trade structures~
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
          */
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'quote_currency' => $market['quote'],
             'target_currency' => $market['base'],
         );
         if ($limit !== null) {
-            $request['size'] = min ($limit, 200);
+            $request['size'] = min($limit, 200);
         }
-        $response = $this->v2PublicGetTradesQuoteCurrencyTargetCurrency (array_merge($request, $params));
+        $response = $this->v2PublicGetTradesQuoteCurrencyTargetCurrency($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "error_code" => "0",
-        //         "server_time" => 1701075315771,
-        //         "quote_currency" => "KRW",
-        //         "target_currency" => "BTC",
-        //         "transactions" => array(
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "server_time": 1701075315771,
+        //         "quote_currency": "KRW",
+        //         "target_currency": "BTC",
+        //         "transactions": [
         //             {
-        //                 "id" => "1701075265708001",
-        //                 "timestamp" => 1701075265708,
-        //                 "price" => "50020000",
-        //                 "qty" => "0.00155177",
-        //                 "is_seller_maker" => false
+        //                 "id": "1701075265708001",
+        //                 "timestamp": 1701075265708,
+        //                 "price": "50020000",
+        //                 "qty": "0.00155177",
+        //                 "is_seller_maker": false
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $data = $this->safe_value($response, 'transactions', array());
+        $data = $this->safe_list($response, 'transactions', array());
         return $this->parse_trades($data, $market, $since, $limit);
     }
 
-    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array ()) {
+    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         /**
          * create a trade order
-         * @see https://doc.coinone.co.kr/#tag/Order-V2/operation/v2_order_limit_buy
-         * @see https://doc.coinone.co.kr/#tag/Order-V2/operation/v2_order_limit_sell
+         *
+         * @see https://docs.coinone.co.kr/reference/order-v21
+         *
          * @param {string} $symbol unified $symbol of the $market to create an order in
          * @param {string} $type must be 'limit'
          * @param {string} $side 'buy' or 'sell'
          * @param {float} $amount how much of currency you want to trade in units of base currency
-         * @param {float} [$price] the $price at which the order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {float} $price the $price at which the order is to be fulfilled, in units of the quote currency, required for the limit orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/#/?id=order-structure order structure~
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
-        if ($type !== 'limit') {
+        $orderType = strtoupper($type); // unified lowercase order types, uppercase exchange-specific overrides accepted as-is
+        $orderSide = strtoupper($side); // unified lowercase order sides, same override rule
+        if ($orderType !== 'LIMIT') {
             throw new ExchangeError($this->id . ' createOrder() allows limit orders only');
         }
-        $this->load_markets();
+        if ($price === null) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for the limit orders');
+        }
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
+        // the v1 order/limit_buy and order/limit_sell endpoints were retired by
+        // the exchange and return 404, the v2.1 order endpoint replaces them,
+        // see https://github.com/ccxt/ccxt/issues/23174
         $request = array(
-            'price' => $price,
-            'currency' => $market['id'],
-            'qty' => $amount,
+            'quote_currency' => $market['quoteId'],
+            'target_currency' => $market['baseId'],
+            'type' => $orderType,
+            'side' => $orderSide,
+            'price' => $this->price_to_precision($symbol, $price),
+            'qty' => $this->amount_to_precision($symbol, $amount),
         );
-        $method = 'privatePostOrder' . $this->capitalize($type) . $this->capitalize($side);
-        $response = $this->$method (array_merge($request, $params));
+        $response = $this->v2_1PrivatePostOrderLimit($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "orderId" => "8a82c561-40b4-4cb3-9bc0-9ac9ffc1d63b"
+        //         "result": "success",
+        //         "error_code": "0",
+        //         "order_id": "8a82c561-40b4-4cb3-9bc0-9ac9ffc1d63b"
         //     }
         //
         return $this->parse_order($response, $market);
     }
 
-    public function fetch_order(string $id, ?string $symbol = null, $params = array ()) {
+    public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
          * fetches information on an order made by the user
+         * @param {string} $id order $id
          * @param {string} $symbol unified $symbol of the $market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'order_id' => $id,
             'currency' => $market['id'],
         );
-        $response = $this->v2PrivatePostOrderQueryOrder (array_merge($request, $params));
+        $response = $this->v2PrivatePostOrderQueryOrder($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "orderId" => "0e3019f2-1e4d-11e9-9ec7-00e04c3600d7",
-        //         "baseCurrency" => "KRW",
-        //         "targetCurrency" => "BTC",
-        //         "price" => "10011000.0",
-        //         "originalQty" => "3.0",
-        //         "executedQty" => "0.62",
-        //         "canceledQty" => "1.125",
-        //         "remainQty" => "1.255",
-        //         "status" => "partially_filled",
-        //         "side" => "bid",
-        //         "orderedAt" => 1499340941,
-        //         "updatedAt" => 1499341142,
-        //         "feeRate" => "0.002",
-        //         "fee" => "0.00124",
-        //         "averageExecutedPrice" => "10011000.0"
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "orderId": "0e3019f2-1e4d-11e9-9ec7-00e04c3600d7",
+        //         "baseCurrency": "KRW",
+        //         "targetCurrency": "BTC",
+        //         "price": "10011000.0",
+        //         "originalQty": "3.0",
+        //         "executedQty": "0.62",
+        //         "canceledQty": "1.125",
+        //         "remainQty": "1.255",
+        //         "status": "partially_filled",
+        //         "side": "bid",
+        //         "orderedAt": 1499340941,
+        //         "updatedAt": 1499341142,
+        //         "feeRate": "0.002",
+        //         "fee": "0.00124",
+        //         "averageExecutedPrice": "10011000.0"
         //     }
         //
         return $this->parse_order($response, $market);
     }
 
-    public function parse_order_status($status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'live' => 'open',
             'partially_filled' => 'open',
@@ -813,75 +966,75 @@ class coinone extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order($order, ?array $market = null): array {
+    public function parse_order(array $order, ?array $market = null): array {
         //
         // createOrder
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "orderId" => "8a82c561-40b4-4cb3-9bc0-9ac9ffc1d63b"
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "orderId": "8a82c561-40b4-4cb3-9bc0-9ac9ffc1d63b"
         //     }
         //
         // fetchOrder
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "orderId" => "0e3019f2-1e4d-11e9-9ec7-00e04c3600d7",
-        //         "baseCurrency" => "KRW",
-        //         "targetCurrency" => "BTC",
-        //         "price" => "10011000.0",
-        //         "originalQty" => "3.0",
-        //         "executedQty" => "0.62",
-        //         "canceledQty" => "1.125",
-        //         "remainQty" => "1.255",
-        //         "status" => "partially_filled",
-        //         "side" => "bid",
-        //         "orderedAt" => 1499340941,
-        //         "updatedAt" => 1499341142,
-        //         "feeRate" => "0.002",
-        //         "fee" => "0.00124",
-        //         "averageExecutedPrice" => "10011000.0"
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "orderId": "0e3019f2-1e4d-11e9-9ec7-00e04c3600d7",
+        //         "baseCurrency": "KRW",
+        //         "targetCurrency": "BTC",
+        //         "price": "10011000.0",
+        //         "originalQty": "3.0",
+        //         "executedQty": "0.62",
+        //         "canceledQty": "1.125",
+        //         "remainQty": "1.255",
+        //         "status": "partially_filled",
+        //         "side": "bid",
+        //         "orderedAt": 1499340941,
+        //         "updatedAt": 1499341142,
+        //         "feeRate": "0.002",
+        //         "fee": "0.00124",
+        //         "averageExecutedPrice": "10011000.0"
         //     }
         //
         // fetchOpenOrders
         //
         //     {
-        //         "index" => "0",
-        //         "orderId" => "68665943-1eb5-4e4b-9d76-845fc54f5489",
-        //         "timestamp" => "1449037367",
-        //         "price" => "444000.0",
-        //         "qty" => "0.3456",
-        //         "type" => "ask",
-        //         "feeRate" => "-0.0015"
+        //         "index": "0",
+        //         "orderId": "68665943-1eb5-4e4b-9d76-845fc54f5489",
+        //         "timestamp": "1449037367",
+        //         "price": "444000.0",
+        //         "qty": "0.3456",
+        //         "type": "ask",
+        //         "feeRate": "-0.0015"
         //     }
         //
-        $id = $this->safe_string($order, 'orderId');
-        $baseId = $this->safe_string($order, 'baseCurrency');
-        $quoteId = $this->safe_string($order, 'targetCurrency');
-        $base = null;
-        $quote = null;
-        if ($baseId !== null) {
-            $base = $this->safe_currency_code($baseId);
-        }
-        if ($quoteId !== null) {
-            $quote = $this->safe_currency_code($quoteId);
-        }
+        $id = $this->safe_string_2($order, 'orderId', 'order_id');
+        $baseId = $this->safe_string_2($order, 'baseCurrency', 'target_currency');
+        $quoteId = $this->safe_string_2($order, 'targetCurrency', 'quote_currency');
+        $base = $this->safe_currency_code($baseId);
+        $quote = $this->safe_currency_code($quoteId);
         $symbol = null;
         if (($base !== null) && ($quote !== null)) {
             $symbol = $base . '/' . $quote;
-            $market = $this->safe_market($symbol, $market, '/');
         }
+        $marketResolved = ($symbol !== null) ? $this->safe_market($symbol, $market, '/') : $market;
         $timestamp = $this->safe_timestamp_2($order, 'timestamp', 'updatedAt');
-        $side = $this->safe_string_2($order, 'type', 'side');
+        if ($timestamp === null) {
+            $timestamp = $this->safe_integer_2($order, 'ordered_at', 'updated_at'); // v2.1 sends milliseconds
+        }
+        $side = $this->safe_string_lower_2($order, 'type', 'side');
+        if (($side === 'limit') || ($side === 'market') || ($side === 'stop_limit')) {
+            $side = $this->safe_string_lower($order, 'side'); // in v2.1 rows the type field carries the order type, the side lives in side
+        }
         if ($side === 'ask') {
             $side = 'sell';
         } elseif ($side === 'bid') {
             $side = 'buy';
         }
-        $remainingString = $this->safe_string($order, 'remainQty');
-        $amountString = $this->safe_string_2($order, 'originalQty', 'qty');
+        $remainingString = $this->safe_string_2($order, 'remainQty', 'remain_qty');
+        $amountString = $this->safe_string_n($order, array( 'originalQty', 'qty', 'original_qty' ));
         $status = $this->safe_string($order, 'status');
         // https://github.com/ccxt/ccxt/pull/7067
         if ($status === 'live') {
@@ -896,10 +1049,13 @@ class coinone extends Exchange {
         $fee = null;
         $feeCostString = $this->safe_string($order, 'fee');
         if ($feeCostString !== null) {
-            $feeCurrencyCode = ($side === 'sell') ? $quote : $base;
+            $feeCurrencyCode = $base;
+            if ($side === 'sell') {
+                $feeCurrencyCode = $quote;
+            }
             $fee = array(
                 'cost' => $feeCostString,
-                'rate' => $this->safe_string($order, 'feeRate'),
+                'rate' => $this->safe_string_2($order, 'feeRate', 'fee_rate'),
                 'currency' => $feeCurrencyCode,
             );
         }
@@ -916,122 +1072,126 @@ class coinone extends Exchange {
             'postOnly' => null,
             'side' => $side,
             'price' => $this->safe_string($order, 'price'),
-            'stopPrice' => null,
             'triggerPrice' => null,
             'cost' => null,
-            'average' => $this->safe_string($order, 'averageExecutedPrice'),
+            'average' => $this->safe_string_2($order, 'averageExecutedPrice', 'average_executed_price'),
             'amount' => $amountString,
-            'filled' => $this->safe_string($order, 'executedQty'),
+            'filled' => $this->safe_string_2($order, 'executedQty', 'executed_qty'),
             'remaining' => $remainingString,
             'status' => $status,
             'fee' => $fee,
             'trades' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()): array {
+    public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all unfilled currently open orders
          * @param {string} $symbol unified $market $symbol
          * @param {int} [$since] the earliest time in ms to fetch open orders for
          * @param {int} [$limit] the maximum number of  open orders structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Order[]} a list of ~@link https://docs.ccxt.com/#/?id=order-structure order structures~
+         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        // The returned amount might not be same ordered amount. If an order is partially filled, the returned amount means the remaining amount.
+        // The returned amount might not be same as the ordered amount. If an order is partially filled, the returned amount means the remaining amount.
         // For the same reason, the returned amount and remaining are always same, and the returned filled and cost are always zero.
         if ($symbol === null) {
             throw new ExchangeError($this->id . ' fetchOpenOrders() allows fetching closed orders with a specific symbol');
         }
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
-            'currency' => $market['id'],
+            'quote_currency' => $market['quoteId'],
+            'target_currency' => $market['baseId'],
         );
-        $response = $this->privatePostOrderLimitOrders (array_merge($request, $params));
+        $response = $this->v2_1PrivatePostOrderOpenOrders($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "limitOrders" => array(
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "limitOrders": [
         //             {
-        //                 "index" => "0",
-        //                 "orderId" => "68665943-1eb5-4e4b-9d76-845fc54f5489",
-        //                 "timestamp" => "1449037367",
-        //                 "price" => "444000.0",
-        //                 "qty" => "0.3456",
-        //                 "type" => "ask",
-        //                 "feeRate" => "-0.0015"
+        //                 "index": "0",
+        //                 "orderId": "68665943-1eb5-4e4b-9d76-845fc54f5489",
+        //                 "timestamp": "1449037367",
+        //                 "price": "444000.0",
+        //                 "qty": "0.3456",
+        //                 "type": "ask",
+        //                 "feeRate": "-0.0015"
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $limitOrders = $this->safe_value($response, 'limitOrders', array());
-        return $this->parse_orders($limitOrders, $market, $since, $limit);
+        $openOrders = $this->safe_list_2($response, 'open_orders', 'limitOrders', array());
+        return $this->parse_orders($openOrders, $market, $since, $limit);
     }
 
-    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()) {
+    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all trades made by the user
          * @param {string} $symbol unified $market $symbol
          * @param {int} [$since] the earliest time in ms to fetch trades for
          * @param {int} [$limit] the maximum number of trades structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/#/?id=trade-structure trade structures~
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
         }
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $market = $this->market($symbol);
         $request = array(
             'currency' => $market['id'],
         );
-        $response = $this->v2PrivatePostOrderCompleteOrders (array_merge($request, $params));
+        $response = $this->v2PrivatePostOrderCompleteOrders($this->extend($request, $params));
         //
         // despite the name of the endpoint it returns trades which may have a duplicate orderId
         // https://github.com/ccxt/ccxt/pull/7067
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "completeOrders" => array(
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "completeOrders": [
         //             {
-        //                 "timestamp" => "1416561032",
-        //                 "price" => "419000.0",
-        //                 "type" => "bid",
-        //                 "qty" => "0.001",
-        //                 "feeRate" => "-0.0015",
-        //                 "fee" => "-0.0000015",
-        //                 "orderId" => "E84A1AC2-8088-4FA0-B093-A3BCDB9B3C85"
+        //                 "timestamp": "1416561032",
+        //                 "price": "419000.0",
+        //                 "type": "bid",
+        //                 "qty": "0.001",
+        //                 "feeRate": "-0.0015",
+        //                 "fee": "-0.0000015",
+        //                 "orderId": "E84A1AC2-8088-4FA0-B093-A3BCDB9B3C85"
         //             }
-        //         )
+        //         ]
         //     }
         //
-        $completeOrders = $this->safe_value($response, 'completeOrders', array());
+        $completeOrders = $this->safe_list($response, 'completeOrders', array());
         return $this->parse_trades($completeOrders, $market, $since, $limit);
     }
 
-    public function cancel_order(string $id, ?string $symbol = null, $params = array ()) {
+    public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
         /**
          * cancels an open order
          * @param {string} $id order $id
          * @param {string} $symbol unified $symbol of the market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} An ~@link https://docs.ccxt.com/#/?$id=order-structure order structure~
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            // eslint-disable-next-line quotes
-            throw new ArgumentsRequired($this->id . " cancelOrder() requires a $symbol argument. To cancel the order, pass a $symbol argument and array('price' => 12345, 'qty' => 1.2345, 'is_ask' => 0) in the $params argument of cancelOrder.");
+            throw new ArgumentsRequired($this->id . " cancelOrder() requires a symbol argument. To cancel the order, pass a symbol argument and array('price' => 12345, 'qty' => 1.2345, 'is_ask' => 0) in the params argument of cancelOrder.");
         }
         $price = $this->safe_number($params, 'price');
         $qty = $this->safe_number($params, 'qty');
         $isAsk = $this->safe_integer($params, 'is_ask');
         if (($price === null) || ($qty === null) || ($isAsk === null)) {
-            // eslint-disable-next-line quotes
-            throw new ArgumentsRequired($this->id . " cancelOrder() requires array('price' => 12345, 'qty' => 1.2345, 'is_ask' => 0) in the $params argument.");
+            throw new ArgumentsRequired($this->id . " cancelOrder() requires array('price' => 12345, 'qty' => 1.2345, 'is_ask' => 0) in the params argument.");
         }
-        $this->load_markets();
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
         $request = array(
             'order_id' => $id,
             'price' => $price,
@@ -1039,129 +1199,151 @@ class coinone extends Exchange {
             'is_ask' => $isAsk,
             'currency' => $this->market_id($symbol),
         );
-        $response = $this->v2PrivatePostOrderCancel (array_merge($request, $params));
+        $response = $this->v2PrivatePostOrderCancel($this->extend($request, $params));
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0"
+        //         "result": "success",
+        //         "errorCode": "0"
         //     }
         //
-        return $response;
+        return $this->safe_order($response);
     }
 
-    public function fetch_deposit_addresses(?array $codes = null, $params = array ()) {
+    public function fetch_deposit_addresses(?array $codes = null, $params = array()): array {
         /**
          * fetch deposit addresses for multiple currencies and chain types
          * @param {string[]|null} $codes list of unified currency $codes, default is null
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a list of ~@link https://docs.ccxt.com/#/?id=$address-structure $address structures~
+         * @return {array} a list of ~@link https://docs.ccxt.com/?id=$address-structure $address structures~
          */
-        $this->load_markets();
-        $response = $this->v2PrivatePostAccountDepositAddress ($params);
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $response = $this->v2PrivatePostAccountDepositAddress($params);
         //
         //     {
-        //         "result" => "success",
-        //         "errorCode" => "0",
-        //         "walletAddress" => {
-        //             "matic" => null,
-        //             "btc" => "mnobqu4i6qMCJWDpf5UimRmr8JCvZ8FLcN",
-        //             "xrp" => null,
-        //             "xrp_tag" => "-1",
-        //             "kava" => null,
-        //             "kava_memo" => null,
+        //         "result": "success",
+        //         "errorCode": "0",
+        //         "walletAddress": {
+        //             "matic": null,
+        //             "btc": "mnobqu4i6qMCJWDpf5UimRmr8JCvZ8FLcN",
+        //             "xrp": null,
+        //             "xrp_tag": "-1",
+        //             "kava": null,
+        //             "kava_memo": null,
         //         }
         //     }
         //
-        $walletAddress = $this->safe_value($response, 'walletAddress', array());
+        $walletAddress = $this->safe_dict($response, 'walletAddress', array());
         $keys = is_array($walletAddress) ? array_keys($walletAddress) : array();
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $value = $walletAddress[$key];
-            if ((!$value) || ($value === '-1')) {
+            $value = $this->safe_string($walletAddress, $key);
+            if (($value === null) || ($value === null) || ($value === '') || ($value === '-1')) {
                 continue;
             }
             $parts = explode('_', $key);
-            $currencyId = $this->safe_value($parts, 0);
-            $secondPart = $this->safe_value($parts, 1);
+            $currencyId = $this->safe_string($parts, 0);
+            $secondPart = $this->safe_string($parts, 1);
             $code = $this->safe_currency_code($currencyId);
-            $depositAddress = $this->safe_value($result, $code);
-            if ($depositAddress === null) {
-                $depositAddress = array(
-                    'currency' => $code,
-                    'address' => null,
-                    'tag' => null,
-                    'info' => $value,
-                );
-            }
-            $address = $this->safe_string($depositAddress, 'address', $value);
+            $address = $this->safe_string($this->safe_value($result, $code), 'address', $value);
             $this->check_address($address);
-            $depositAddress['address'] = $address;
-            $depositAddress['info'] = $address;
+            $depositAddress = array(
+                'info' => $address,
+                'currency' => $code,
+                'network' => null,
+                'address' => $address,
+                'tag' => $this->safe_string($this->safe_value($result, $code), 'tag'),
+            );
             if (($secondPart === 'tag' || $secondPart === 'memo')) {
                 $depositAddress['tag'] = $value;
                 $depositAddress['info'] = array( $address, $value );
             }
-            $result[$code] = $depositAddress;
+            if ($code !== null) {
+                $result[$code] = $depositAddress;
+            }
         }
-        return $result;
+        return $this->to_array($result);
     }
 
-    public function sign($path, $api = 'public', $method = 'GET', $params = array (), $headers = null, $body = null) {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         $request = $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
-        $url = $this->urls['api']['rest'] . '/';
-        if ($api === 'v2Public') {
-            $url = $this->urls['api']['v2Public'] . '/';
-            $api = 'public';
-        } elseif ($api === 'v2Private') {
-            $url = $this->urls['api']['v2Private'] . '/';
-        } elseif ($api === 'v2_1Private') {
-            $url = $this->urls['api']['v2_1Private'] . '/';
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        if ($api === 'public') {
+        $url = $apiUrl . '/';
+        $isPublic = ($apiName === 'public') || ($apiName === 'v2Public');
+        if ($apiName === 'v2Public') {
+            $apiUrl2 = $this->safe_string($this->urls['api'], 'v2Public');
+            if ($apiUrl2 === null) {
+                throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+            }
+            $url = $apiUrl2 . '/';
+        } elseif ($apiName === 'v2Private') {
+            $apiUrl3 = $this->safe_string($this->urls['api'], 'v2Private');
+            if ($apiUrl3 === null) {
+                throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+            }
+            $url = $apiUrl3 . '/';
+        } elseif ($apiName === 'v2_1Private') {
+            $apiUrl4 = $this->safe_string($this->urls['api'], 'v2_1Private');
+            if ($apiUrl4 === null) {
+                throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+            }
+            $url = $apiUrl4 . '/';
+        }
+        $requestBody = null;
+        $requestHeaders = null;
+        if ($isPublic) {
             $url .= $request;
-            if ($query) {
+            if (count($query) > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
         } else {
             $this->check_required_credentials();
             $url .= $request;
-            $nonce = (string) $this->nonce();
-            $json = $this->json(array_merge(array(
+            // the v2.1 api requires a uuid nonce, the older apis use a numeric one
+            $nonce = null;
+            if ($apiName === 'v2_1Private') {
+                $nonce = $this->uuid();
+            } else {
+                $nonce = $this->number_to_string($this->nonce());
+            }
+            $json = $this->json($this->extend(array(
                 'access_token' => $this->apiKey,
                 'nonce' => $nonce,
             ), $params));
             $payload = base64_encode($json);
-            $body = $payload;
-            $secret = strtoupper($this->secret);
-            $signature = $this->hmac($this->encode($payload), $this->encode($secret), 'sha512');
-            $headers = array(
+            $requestBody = $payload;
+            $signature = $this->hmac($this->encode($payload), $this->encode(strtoupper($this->secret)), 'sha512');
+            $requestHeaders = array(
                 'Content-Type' => 'application/json',
                 'X-COINONE-PAYLOAD' => $payload,
                 'X-COINONE-SIGNATURE' => $signature,
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $bodyResolved = $requestBody;
+        $headersResolved = $requestHeaders;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors($code, $reason, $url, $method, $headers, $body, $response, $requestHeaders, $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
         if ($response === null) {
-            return null;
+            return null; // fallback to default error handler
         }
-        if (is_array($response) && array_key_exists('result', $response)) {
-            $result = $response['result'];
-            if ($result !== 'success') {
-                //
-                //    array(  "errorCode" => "405",  "status" => "maintenance",  "result" => "error")
-                //
-                $errorCode = $this->safe_string($response, 'errorCode');
-                $feedback = $this->id . ' ' . $body;
-                $this->throw_exactly_matched_exception($this->exceptions, $errorCode, $feedback);
-                throw new ExchangeError($feedback);
-            }
-        } else {
-            throw new ExchangeError($this->id . ' ' . $body);
+        //
+        //     {"result":"error","error_code":"107","error_msg":"Parameter value is wrong"}
+        //     {"result":"error","error_code":"108","error_msg":"Unknown CryptoCurrency"}
+        //
+        $errorCode = $this->safe_string($response, 'error_code');
+        if ($errorCode !== null && $errorCode !== '0') {
+            $feedback = $this->id . ' ' . $body;
+            $this->throw_exactly_matched_exception($this->exceptions, $errorCode, $feedback);
+            throw new ExchangeError($feedback); // unknown message
         }
         return null;
     }

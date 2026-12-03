@@ -5,18 +5,20 @@ using System.Globalization;
 using dict = IDictionary<string, object>;
 using list = List<object>;
 
-public partial class Exchange
+public partial class BaseExchange
 {
     public List<object> sortBy(object array, object value1, object desc2 = null, object defaultValue2 = null)
     {
         desc2 ??= false;
-        var defaultValue = defaultValue2 ?? "";
+        var defaultValue = defaultValue2 ?? 0; // ts parity: generic.ts defaults the sort fallback to 0, not the empty string
         var desc = (bool)desc2;
-        var list = (List<object>)array;
+        var list = (IList<object>)array;
 
         if (value1.GetType() == typeof(string))
         {
-            var sortedList2 = list.OrderBy(x => ((dict)x)[(string)value1]).ToList();
+            var sortedList2 = list.OrderBy(x => ((dict)x)[(string)value1], sortKeyComparer).ToList();
+            if (desc)
+                sortedList2.Reverse();
             return sortedList2;
         }
         else
@@ -29,7 +31,7 @@ public partial class Exchange
                     return ((list)x)[value];
                 }
                 return defaultValue;
-            }).ToList();
+            }, sortKeyComparer).ToList();
 
             if (desc)
                 sortedList.Reverse();
@@ -38,18 +40,48 @@ public partial class Exchange
         }
     }
 
+    // a TOTAL comparator for sort keys, matching go's compareSortValues and
+    // java's compareJsLike: numeric pairs compare as double regardless of how
+    // they were boxed (Double from parsers next to Int32/Int64 from literals
+    // and integer math used to throw ArgumentException out of
+    // Double.CompareTo), and anything else falls back to ordinal string
+    // comparison, so no key mix can throw. caveat shared with the double
+    // route in go and java: integral keys above 2^53 can collide in double
+    // space and settle on input order - ccxt's real keys (ms timestamps,
+    // prices) sit well inside the exact range
+    private class SortKeyComparer : IComparer<object>
+    {
+        private static bool isNumeric(object key)
+        {
+            return key is sbyte || key is byte || key is short || key is ushort || key is int || key is uint || key is long || key is ulong || key is float || key is double || key is decimal;
+        }
+
+        public int Compare(object a, object b)
+        {
+            if (isNumeric(a) && isNumeric(b))
+            {
+                return Convert.ToDouble(a).CompareTo(Convert.ToDouble(b));
+            }
+            var sa = (a == null) ? "" : a.ToString();
+            var sb = (b == null) ? "" : b.ToString();
+            return string.CompareOrdinal(sa, sb);
+        }
+    }
+
+    private static readonly SortKeyComparer sortKeyComparer = new SortKeyComparer();
+
     public List<object> sortBy2(object array, object key1, object key2, object desc2 = null)
     {
         // todo :: check this later
         desc2 ??= false;
         var desc = (bool)desc2;
-        var list = (List<object>)array;
+        var list = (IList<object>)array;
 
         if (key1.GetType() == typeof(string))
         {
-            var orderByResult = (from s in list
-                                 orderby ((dict)s)[(string)key1], ((dict)s)[(string)key2]
-                                 select s).ToList();
+            var orderByResult = list.OrderBy(s => ((dict)s)[(string)key1], sortKeyComparer)
+                                    .ThenBy(s => ((dict)s)[(string)key2], sortKeyComparer)
+                                    .ToList();
             if (desc)
                 orderByResult.Reverse();
             return orderByResult;
@@ -61,18 +93,30 @@ public partial class Exchange
     {
         // var targetA = (List<object>)aa;
         var targetA = new List<object>() { };
-        if (aa.GetType() == typeof(List<object>))
+        if (aa is List<object> plain)
         {
-            targetA = (List<object>)aa;
+            targetA = plain;
         }
-        else
+        else if (aa is dict asDict)
         {
-            targetA = ((dict)aa).Values.ToList();
+            targetA = asDict.Values.ToList();
+        }
+        else if (aa is System.Collections.IEnumerable rows)
+        {
+            // a typed core's List<Dictionary<string, object>> (dydx FetchTransactionsHelper)
+            foreach (var row in rows)
+            {
+                targetA.Add(row);
+            }
         }
         var outList = new List<object>();
         foreach (object elem in targetA)
         {
-            if (((dict)elem)[(string)key].ToString() == value.ToString())
+            // JS reads a missing key as undefined and simply does not match; indexing the
+            // dictionary directly threw KeyNotFoundException on entries lacking the key.
+            var row = (dict)elem;
+            object cell = row.TryGetValue((string)key, out var found) ? found : null;
+            if (cell?.ToString() == value?.ToString())
             {
                 outList.Add(elem);
             }
@@ -104,48 +148,6 @@ public partial class Exchange
         return outDict;
     }
 
-    public object deepExtend2(params object[] objs)
-    {
-        // old implementation
-        object outDict = new Dictionary<string, object>();
-        foreach (object obj in objs)
-        {
-            var obj2 = obj;
-            if (obj2 == null)
-            {
-                obj2 = new Dictionary<string, object>();
-            }
-            if (obj2 is dict)
-            {
-                var keys = new List<string>(((dict)obj2).Keys);
-                foreach (string key in keys)
-                {
-
-                    var value = ((dict)obj2)[key];
-                    if (value != null && value is dict)
-                    {
-                        if (((dict)outDict).ContainsKey(key))
-                        {
-                            ((dict)outDict)[key] = deepExtend2(((dict)outDict)[key], value);
-                        }
-                        else
-                        {
-                            ((dict)outDict)[key] = deepExtend2(value);
-                        }
-                    }
-                    else
-                    {
-                        ((dict)outDict)[key] = value;
-                    }
-                }
-            }
-            else
-            {
-                outDict = obj;
-            }
-        }
-        return outDict;
-    }
     public Dictionary<string, object> deepExtend(params object[] objs)
     {
         object outObj = null;
@@ -172,14 +174,7 @@ public partial class Exchange
                     }
                     else
                     {
-                        if (arg2 != null)
-                        {
-                            ((dict)outObj)[k] = arg2;
-                        }
-                        else
-                        {
-                            ((dict)outObj)[k] = arg1;
-                        }
+                        ((dict)outObj)[k] = arg2;
                     }
                 }
             }
@@ -192,14 +187,27 @@ public partial class Exchange
     }
     public bool inArray(object elem, object list2)
     {
+        if (list2 == null)
+            return false;
+        if (list2 is List<string>)
+        {
+            return ((List<string>)list2).Contains((string)elem);
+        }
+        if (list2 is List<Int64>)
+        {
+            return ((List<Int64>)list2).Contains(Convert.ToInt64(elem));
+        }
         var list = (List<object>)list2;
+        if (elem is Int32 || elem is Int64)
+        {
+            return list.Contains(Convert.ToInt64(elem)) || list.Contains(Convert.ToInt32(elem));
+        }
         return list.Contains(elem);
     }
 
-
-    public bool isArray(object a)
+    public Dictionary<string, object> indexBySafe(object a, object key2)
     {
-        return a is IList<object>;
+        return indexBy(a, key2); // this is needed for go
     }
 
     public Dictionary<string, object> indexBy(object a, object key2)
@@ -253,7 +261,10 @@ public partial class Exchange
                 var elem2 = (dict)elem;
                 if (elem2.ContainsKey((string)key2))
                 {
-                    outDict[elem2[(string)key2].ToString()] = elem2;
+                    var elem2Value = elem2[(string)key2];
+                    if (elem2Value == null)
+                        continue;
+                    outDict[elem2Value.ToString()] = elem2;
                 }
             }
             else if (elem.GetType() == typeof(List<string>) || elem.GetType() == typeof(List<object>))
@@ -264,7 +275,10 @@ public partial class Exchange
                     var elem2 = (List<string>)elem;
                     if (elem2.Count > 0)
                     {
-                        outDict[elem2[index].ToString()] = elem2;
+                        var elem2IndexValue = elem2[index];
+                        if (elem2IndexValue == null)
+                            continue;
+                        outDict[elem2IndexValue.ToString()] = elem2;
                     }
                 }
                 if (elem.GetType() == typeof(List<object>))
@@ -272,7 +286,10 @@ public partial class Exchange
                     var elem2 = (List<object>)elem;
                     if (elem2.Count > 0)
                     {
-                        outDict[elem2[index].ToString()] = elem2;
+                        var elem2IndexValue = elem2[index];
+                        if (elem2IndexValue == null)
+                            continue;
+                        outDict[elem2IndexValue.ToString()] = elem2;
                     }
                 }
 
@@ -293,6 +310,8 @@ public partial class Exchange
             if (elemDict.ContainsKey(key))
             {
                 var elem2 = (string)elemDict[key];
+                if (elem2 == null)
+                    continue;
                 if (outDict.ContainsKey(elem2))
                 {
                     var list2 = (List<object>)outDict[elem2];
@@ -315,33 +334,51 @@ public partial class Exchange
 
     public object omitZero(object value)
     {
-        if (value is double)
+        try
         {
-            if ((double)value == 0.0)
+            if (value is double)
             {
-                return null;
+                if ((double)value == 0.0)
+                {
+                    return null;
+                }
             }
+            if (value is Int64)
+            {
+                if ((Int64)value == 0)
+                {
+                    return null;
+                }
+            }
+            if (value is string)
+            {
+                // if ((string)value == "0")
+                // {
+                //     return null;
+                // }
+                var parsed = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                if (parsed == 0)
+                {
+                    return null;
+                }
+            }
+            return value;
         }
-        if (value is Int64)
+        catch (Exception e)
         {
-            if ((Int64)value == 0)
-            {
-                return null;
-            }
+            return value;
         }
-        if (value is string)
-        {
-            // if ((string)value == "0")
-            // {
-            //     return null;
-            // }
-            var parsed = Convert.ToDouble(value, CultureInfo.InvariantCulture);
-            if (parsed == 0)
-            {
-                return null;
-            }
-        }
-        return value;
+
+    }
+
+    // The string-typed twin the generated declarations bind when the argument is already a
+    // string (the safeString family, classifier-typed locals): the object body hands a string
+    // back unchanged, or null for a numeric zero, so the box is exactly a string or null.
+    public string? omitZero(string? value) => (string?)omitZero((object)value);
+
+    public virtual bool isDictionary(object value)
+    {
+        return isTrue(isTrue((!isEqual(value, null))) && isTrue(((value is IDictionary<string, object>)))) && !isTrue(((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))));
     }
 
     public virtual object sum(params object[] args)
@@ -366,6 +403,20 @@ public partial class Exchange
             return Convert.ToInt64(sum);
         }
         return sum;
+    }
+
+    // typed twins for the integer-box operands the C# classifier proves (int / uint / long /
+    // Int64 / Int64?): the (object, object) overload above maps a null operand to 0 and boxes
+    // an Int64 for every such pair, so these hand back that exact box and a generated
+    // `Int64 x = this.sum (a, b)` binds here without a cast (cs-strict S18).
+    public virtual Int64 sum(Int64 a, Int64 b)
+    {
+        return Convert.ToInt64(sum((object)a, (object)b));
+    }
+
+    public virtual Int64 sum(Int64? a, Int64? b)
+    {
+        return Convert.ToInt64(sum((object)a, (object)b));
     }
 
 }

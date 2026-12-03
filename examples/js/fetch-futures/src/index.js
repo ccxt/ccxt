@@ -1,9 +1,9 @@
 // Example code in typescript
-// Based on /examples/js/fetch-okex-futures.js
+// Based on /examples/js/fetch-okx-futures.js
 import * as ccxt from 'ccxt';
 const log = require('ololog');
 const fetchFutures = async () => {
-    const exchange = new ccxt.bitmex();
+    const exchange = new ccxt.okx();
     exchange.markets = await exchange.loadMarkets(true);
     for (let symbol in exchange.markets) {
         log('----------------------------------------------------');

@@ -43,7 +43,7 @@ The structure of the library can be outlined as follows:
     +=============================================================+
 ```
 
-Full public and private HTTP REST APIs for all exchanges are implemented. WebSocket implementations in JavaScript, PHP, Python are available in [CCXT Pro](https://ccxt.pro), which is a professional addon to CCXT with support for WebSocket streams.
+Full public and private HTTP REST APIs for all exchanges are implemented in JavaScript, Python, PHP, C#, Go, Java and Rust. WebSocket implementations are available in [CCXT Pro](https://ccxt.pro), with support for WebSocket streams.
 
 - [**Exchanges**](#exchanges)
 - [**Markets**](#markets)
@@ -60,8 +60,11 @@ Full public and private HTTP REST APIs for all exchanges are implemented. WebSoc
 - <sub>[![Twitter](https://img.shields.io/twitter/follow/ccxt_official?style=social)](https://twitter.com/ccxt_official)</sub> Follow us on Twitter
 - <sub>[![Medium](https://img.shields.io/badge/read-our%20blog-black?logo=medium)](https://medium.com/@ccxt)</sub> Read our blog on Medium
 - <sub>[![Discord](https://img.shields.io/discord/690203284119617602?logo=discord&logoColor=white)](https://discord.gg/dhzSKYU)</sub> Join our Discord
-- <sub>[![Telegram Announcements](https://img.shields.io/badge/CCXT-Channel-blue?logo=telegram)](https://t.me/ccxt_announcements)</sub> CCXT Channel on Telegram (important announcements)
 - <sub>[![Telegram Chat](https://img.shields.io/badge/CCXT-Chat-blue?logo=telegram)](https://t.me/ccxt_chat)</sub> CCXT Chat on Telegram (technical support)
+<a name="announcements" id="announcements"></a>
+- Announcement channels:
+- - <sub>[![Telegram](https://img.shields.io/badge/CCXT-Channel-blue?logo=telegram)](https://t.me/ccxt_announcements)</sub>
+- - <sub>[![Discord](https://img.shields.io/badge/CCXT-Channel-blue?logo=discord)](https://discord.com/channels/690203284119617602/1057748769690619984)</sub>
 
 
 # Exchanges
@@ -69,106 +72,117 @@ Full public and private HTTP REST APIs for all exchanges are implemented. WebSoc
 - [Instantiation](#instantiation)
 - [Exchange Structure](#exchange-structure)
 - [Rate Limit](#rate-limit)
+<!--- init list -->The CCXT library currently supports the following 105 cryptocurrency exchange markets and trading APIs:
 
-The CCXT library currently supports the following 95 cryptocurrency exchange markets and trading APIs:
+|logo                                                                                                                                                                                                 |id                     |name                                                                                         |ver                                                                                                                                                       |type                                                                                                    |certified                                                                                                                    |pro                                                                                                |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|---------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------:|--------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| [![alpaca](https://github.com/user-attachments/assets/e9476df8-a450-4c3e-ab9a-1a7794219e1b)](https://alpaca.markets)                                                                                | alpaca                | [Alpaca](https://alpaca.markets)                                                            | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://alpaca.markets/docs/)                                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![apex](https://github.com/user-attachments/assets/8ba7fbfa-0dd0-4ab9-8b72-ff60abe08ac6)](https://omni.apex.exchange/trade)                                                                        | apex                  | [Apex](https://omni.apex.exchange/trade)                                                    | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api-docs.omni.apex.exchange)                                                        | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![aster](https://github.com/user-attachments/assets/5e5909d6-c4de-4435-992f-4339c80edbd7)](https://www.asterdex.com/en/referral/aA1c2B)                                                            | aster                 | [Aster](https://www.asterdex.com/en/referral/aA1c2B)                                        | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/asterdex/api-docs)                                                       | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![backpack](https://github.com/user-attachments/assets/7f682234-3eb1-48ab-a5ec-250a3227c985)](https://backpack.exchange/join/ccxt)                                                                 | backpack              | [Backpack](https://backpack.exchange/join/ccxt)                                             | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.backpack.exchange/)                                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bequant](https://github.com/user-attachments/assets/01e199a6-5c65-4b03-83ab-7f9827c140f9)](https://bequant.io/referral/dd104e3bee7634ec)                                                         | bequant               | [Bequant](https://bequant.io/referral/dd104e3bee7634ec)                                     | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.bequant.io/)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bigone](https://github.com/user-attachments/assets/4e5cfd53-98cc-4b90-92cd-0d7b512653d1)](https://b1.run/users/new?code=D3LLBVFT)                                                                | bigone                | [BigONE](https://b1.run/users/new?code=D3LLBVFT)                                            | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://open.big.one/docs/api.html)                                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![binance](https://github.com/user-attachments/assets/e9419b93-ccb0-46aa-9bff-c883f096274b)](https://accounts.binance.com/register?ref=CCXTCOM)                                                    | binance               | [Binance](https://accounts.binance.com/register?ref=CCXTCOM)                                | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://developers.binance.com/en)                                                          | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![binancecoinm](https://github.com/user-attachments/assets/387cfc4e-5f33-48cd-8f5c-cd4854dabf0c)](https://accounts.binance.com/register?ref=CCXTCOM)                                               | binancecoinm          | [Binance COIN-M](https://accounts.binance.com/register?ref=CCXTCOM)                         | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://binance-docs.github.io/apidocs/delivery/en/)                                        | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![binanceus](https://github.com/user-attachments/assets/a9667919-b632-4d52-a832-df89f8a35e8c)](https://www.binance.us/?ref=35005074)                                                               | binanceus             | [Binance US](https://www.binance.us/?ref=35005074)                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://github.com/binance-us/binance-official-api-docs)                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![binanceusdm](https://github.com/user-attachments/assets/871cbea7-eebb-4b28-b260-c1c91df0487a)](https://accounts.binance.com/register?ref=CCXTCOM)                                                | binanceusdm           | [Binance USDⓈ-M](https://accounts.binance.com/register?ref=CCXTCOM)                         | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://binance-docs.github.io/apidocs/futures/en/)                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bingx](https://github-production-user-asset-6210df.s3.amazonaws.com/1294454/253675376-6983b72e-4999-4549-b177-33b374c195e3.jpg)](https://bingx.com/invite/OHETOM)                                | bingx                 | [BingX](https://bingx.com/invite/OHETOM)                                                    | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://bingx-api.github.io/docs/)                                                          | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bit2c](https://github.com/user-attachments/assets/db0bce50-6842-4c09-a1d5-0c87d22118aa)](https://bit2c.co.il/Aff/63bfed10-e359-420c-ab5a-ad368dab0baf)                                           | bit2c                 | [Bit2C](https://bit2c.co.il/Aff/63bfed10-e359-420c-ab5a-ad368dab0baf)                       | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.bit2c.co.il/home/api)                                                           | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bit2me](https://github.com/user-attachments/assets/d7c1790a-7e3d-453f-8c31-a7e800f56aaf)](https://bit2me.com/)                                                                                   | bit2me                | [Bit2Me](https://bit2me.com/)                                                               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api.bit2me.com/docs/pro/overview)                                                   | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitbank](https://github.com/user-attachments/assets/9d616de0-8a88-4468-8e38-d269acab0348)](https://bitbank.cc/)                                                                                  | bitbank               | [bitbank](https://bitbank.cc/)                                                              | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.bitbank.cc/)                                                                   | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bitbns](https://github.com/user-attachments/assets/a5b9a562-cdd8-4bea-9fa7-fd24c1dad3d9)](https://ref.bitbns.com/1090961)                                                                        | bitbns                | [Bitbns](https://ref.bitbns.com/1090961)                                                    | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://bitbns.com/trade/#/api-trading/)                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bitfinex](https://github.com/user-attachments/assets/4a8e947f-ab46-481a-a8ae-8b20e9b03178)](https://www.bitfinex.com)                                                                            | bitfinex              | [Bitfinex](https://www.bitfinex.com)                                                        | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.bitfinex.com/v2/docs/)                                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitflyer](https://github.com/user-attachments/assets/d0217747-e54d-4533-8416-0d553dca74bb)](https://bitflyer.com)                                                                                | bitflyer              | [bitFlyer](https://bitflyer.com)                                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://lightning.bitflyer.com/docs?lang=en)                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bitget](https://github.com/user-attachments/assets/b54bb4c2-416d-4231-8968-85a77748ba45)](https://www.bitget.com/expressly?languageType=0&channelCode=ccxt&vipCode=tg9j)                         | bitget                | [Bitget](https://www.bitget.com/expressly?languageType=0&channelCode=ccxt&vipCode=tg9j)     | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.bitget.com/docs/uta/Introduction)                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bithumb](https://github.com/user-attachments/assets/c9e0eefb-4777-46b9-8f09-9d7f7c4af82d)](https://www.bithumb.com)                                                                              | bithumb               | [Bithumb](https://www.bithumb.com)                                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://apidocs.bithumb.com)                                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitopro](https://github.com/user-attachments/assets/affc6337-b95a-44bf-aacd-04f9722364f6)](https://www.bitopro.com)                                                                              | bitopro               | [BitoPro](https://www.bitopro.com)                                                          | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md)         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitrue](https://github.com/user-attachments/assets/67abe346-1273-461a-bd7c-42fa32907c8e)](https://www.bitrue.com/affiliate/landing?cn=600000&inviteCode=EZWETQE)                                 | bitrue                | [Bitrue](https://www.bitrue.com/affiliate/landing?cn=600000&inviteCode=EZWETQE)             | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/Bitrue-exchange/bitrue-official-api-docs)                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitso](https://github.com/user-attachments/assets/3d0c1e5e-8aaa-419f-968a-2b7409381ce4)](https://bitso.com/?ref=itej)                                                                            | bitso                 | [Bitso](https://bitso.com/?ref=itej)                                                        | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://bitso.com/api_info)                                                                 | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bitstamp](https://github.com/user-attachments/assets/d5480572-1fee-43cb-b900-d38c522d0024)](https://www.bitstamp.net)                                                                            | bitstamp              | [Bitstamp](https://www.bitstamp.net)                                                        | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.bitstamp.net/api)                                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitteam](https://github.com/user-attachments/assets/b41b5e0d-98e5-4bd3-8a6e-aeb230a4a135)](https://bit.team/auth/sign-up?ref=bitboy2023)                                                         | bitteam               | [BIT.TEAM](https://bit.team/auth/sign-up?ref=bitboy2023)                                    | [![API Version 2.0.6](https://img.shields.io/badge/2.0.6-lightgray)](https://bit.team/trade/api/documentation)                                           | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bittrade](https://github.com/user-attachments/assets/c5996ed2-0d56-42d8-ac40-7eaf8116dbae)](https://www.bittrade.co.jp/register/?invite_code=znnq3)                                              | bittrade              | [BitTrade](https://www.bittrade.co.jp/register/?invite_code=znnq3)                          | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api-doc.bittrade.co.jp)                                                             | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bitvavo](https://github.com/user-attachments/assets/35d690b1-5710-47f6-86e9-d638ce38685a)](https://bitvavo.com/?a=24F34952F7)                                                                    | bitvavo               | [Bitvavo](https://bitvavo.com/?a=24F34952F7)                                                | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.bitvavo.com/)                                                                  | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![blockchaincom](https://github.com/user-attachments/assets/975e3054-3399-4363-bcee-ec3c6d63d4e8)](https://blockchain.com)                                                                         | blockchaincom         | [Blockchain.com](https://blockchain.com)                                                    | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.blockchain.com/v3)                                                              | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![blofin](https://github.com/user-attachments/assets/67edf117-6217-4cb8-95e7-9b03f314b1b1)](https://blofin.com/register?referral_code=f79EsS)                                                      | blofin                | [BloFin](https://blofin.com/register?referral_code=f79EsS)                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://blofin.com/docs)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![btcbox](https://github.com/user-attachments/assets/1e2cb499-8d0f-4f8f-9464-3c015cfbc76b)](https://www.btcbox.co.jp/)                                                                             | btcbox                | [BtcBox](https://www.btcbox.co.jp/)                                                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://blog.btcbox.jp/en/archives/8762)                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![btcmarkets](https://github.com/user-attachments/assets/8c8d6907-3873-4cc4-ad20-e22fba28247e)](https://btcmarkets.net)                                                                            | btcmarkets            | [BTC Markets](https://btcmarkets.net)                                                       | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.btcmarkets.net/doc/v3)                                                          | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![btcturk](https://github.com/user-attachments/assets/710711ff-1278-4e7a-9b03-b5503dd85b59)](https://www.btcturk.com)                                                                              | btcturk               | [BTCTurk](https://www.btcturk.com)                                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://github.com/BTCTrader/broker-api-docs)                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![btse](https://github.com/user-attachments/assets/879ce771-6db1-4d8f-868a-77c9621635dc)](https://www.btse.com/referral/o2tjIXx5)                                                                  | btse                  | [BTSE](https://www.btse.com/referral/o2tjIXx5)                                              | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://support.btse.com/en/support/solutions/articles/43000044751-btse-api)                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![bullish](https://github.com/user-attachments/assets/68f0686b-84f0-4da9-a751-f7089af3a9ed)](https://bullish.com/)                                                                                 | bullish               | [Bullish](https://bullish.com/)                                                             | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.exchange.bullish.com/docs/api/rest/)                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bybit](https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed)](https://www.bybit.com/invite?ref=XDK12WP)                                                               | bybit                 | [Bybit](https://www.bybit.com/invite?ref=XDK12WP)                                           | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://bybit-exchange.github.io/docs/inverse/)                                             | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bybiteu](https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed)](https://www.bybit.com/invite?ref=XDK12WP)                                                             | bybiteu               | [Bybit EU](https://www.bybit.com/invite?ref=XDK12WP)                                        | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://bybit-exchange.github.io/docs/inverse/)                                             | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![bybitid](https://github.com/user-attachments/assets/97a5d0b3-de10-423d-90e1-6620960025ed)](https://www.bybit.id)                                                                                 | bybitid               | [Bybit Indonesia](https://www.bybit.id)                                                     | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://bybit-exchange.github.io/docs/v5/intro)                                             | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![cex](https://github.com/user-attachments/assets/6105a195-3bae-4a08-a1bd-b2a86e3e8f99)](https://cex.io/r/0/up105393824/0/)                                                                        | cex                   | [CEX.IO](https://cex.io/r/0/up105393824/0/)                                                 | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://trade.cex.io/docs/)                                                                 | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![coinbase](https://user-images.githubusercontent.com/1294454/40811661-b6eceae2-653a-11e8-829e-10bfadb078cf.jpg)](https://www.coinbase.com/join/58cbe25a355148797479dbd2)                          | coinbase              | [Coinbase Advanced](https://www.coinbase.com/join/58cbe25a355148797479dbd2)                 | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.cdp.coinbase.com/coinbase-app/introduction/welcome)                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![coinbaseexchange](https://github.com/user-attachments/assets/a99ef849-a4b2-4dd4-87fe-458ef17db7fd)](https://coinbase.com/)                                                                       | coinbaseexchange      | [Coinbase Exchange](https://coinbase.com/)                                                  | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://docs.cloud.coinbase.com/exchange/docs/)                                             | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![coinbaseinternational](https://github.com/ccxt/ccxt/assets/43336371/866ae638-6ab5-4ebf-ab2c-cdcce9545625)](https://international.coinbase.com)                                                   | coinbaseinternational | [Coinbase International](https://international.coinbase.com)                                | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.cdp.coinbase.com/coinbase-app/advanced-trade-apis/guides/derivatives/overview) | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![coincheck](https://user-images.githubusercontent.com/51840849/87182088-1d6d6380-c2ec-11ea-9c64-8ab9f9b289f5.jpg)](https://coincheck.com)                                                         | coincheck             | [Coincheck](https://coincheck.com)                                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://coincheck.com/documents/exchange/api)                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![coinmate](https://user-images.githubusercontent.com/51840849/87460806-1c9f3f00-c616-11ea-8c46-a77018a8f3f4.jpg)](https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0)       | coinmate              | [CoinMate](https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0)        | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://coinmate.docs.apiary.io)                                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![coinone](https://user-images.githubusercontent.com/1294454/38003300-adc12fba-323f-11e8-8525-725f53c4a659.jpg)](https://coinone.co.kr)                                                            | coinone               | [CoinOne](https://coinone.co.kr)                                                            | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://doc.coinone.co.kr)                                                                  | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![coinsph](https://user-images.githubusercontent.com/1294454/225719995-48ab2026-4ddb-496c-9da7-0d7566617c9b.jpg)](https://www.coins.ph/en-ph/register?invite_code=1371062463303277512&broker=9001) | coinsph               | [Coins.ph](https://www.coins.ph/en-ph/register?invite_code=1371062463303277512&broker=9001) | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://coins-docs.github.io/rest-api)                                                      | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![coinspot](https://user-images.githubusercontent.com/1294454/28208429-3cacdf9a-6896-11e7-854e-4c79a772a30f.jpg)](https://www.coinspot.com.au/register?code=PJURCU)                                | coinspot              | [CoinSpot](https://www.coinspot.com.au/register?code=PJURCU)                                | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.coinspot.com.au/api)                                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![cryptocom](https://user-images.githubusercontent.com/1294454/147792121-38ed5e36-c229-48d6-b49a-48d05fc19ed4.jpeg)](https://crypto.com/exch/kdacthrnxt)                                           | cryptocom             | [Crypto.com](https://crypto.com/exch/kdacthrnxt)                                            | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html)                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![cryptomus](https://github.com/user-attachments/assets/cce42038-d22e-49bc-8a9a-b9c92a2859a0)](https://app.cryptomus.com/signup/?ref=JRP4yj)                                                       | cryptomus             | [Cryptomus](https://app.cryptomus.com/signup/?ref=JRP4yj)                                   | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://doc.cryptomus.com/personal)                                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![deepcoin](https://github.com/user-attachments/assets/ddf3e178-c3b6-409d-8f9f-af8b7cf80454)](https://s.deepcoin.com/UzkyODgy)                                                                     | deepcoin              | [DeepCoin](https://s.deepcoin.com/UzkyODgy)                                                 | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.deepcoin.com/docs)                                                              | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![delta](https://user-images.githubusercontent.com/1294454/99450025-3be60a00-2931-11eb-9302-f4fd8d8589aa.jpg)](https://www.delta.exchange/app/signup/?code=IULYNB)                                 | delta                 | [Delta Exchange](https://www.delta.exchange/app/signup/?code=IULYNB)                        | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.delta.exchange)                                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![deribit](https://user-images.githubusercontent.com/1294454/41933112-9e2dd65a-798b-11e8-8440-5bab2959fcb8.jpg)](https://www.deribit.com/reg-1189.4038)                                            | deribit               | [Deribit](https://www.deribit.com/reg-1189.4038)                                            | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.deribit.com)                                                                   | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![derive](https://github.com/user-attachments/assets/9e640700-c870-41f9-8907-fba58e120fed)](https://www.derive.xyz/invite/3VB0B)                                                                   | derive                | [Derive](https://www.derive.xyz/invite/3VB0B)                                               | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://docs.derive.xyz/)                                                                   | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![digifinex](https://user-images.githubusercontent.com/51840849/87443315-01283a00-c5fe-11ea-8628-c2a0feaf07ac.jpg)](https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp)                | digifinex             | [DigiFinex](https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp)                 | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://docs.digifinex.com)                                                                 | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![dydx](https://github.com/user-attachments/assets/def0a54a-020a-4286-ba95-0f84e50a944d)](https://dydx.trade?ref=ccxt)                                                                             | dydx                  | [dYdX](https://dydx.trade?ref=ccxt)                                                         | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://docs.dydx.xyz)                                                                      | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![extended](https://github.com/user-attachments/assets/e2fe2bdf-6b28-4af8-b30f-38db496dc079)](https://app.extended.exchange)                                                                       | extended              | [Extended](https://app.extended.exchange)                                                   | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://api.docs.extended.exchange)                                                         | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![fmfwio](https://user-images.githubusercontent.com/1294454/159177712-b685b40c-5269-4cea-ac83-f7894c49525d.jpg)](https://fmfw.io/referral/da948b21d6c92d69)                                        | fmfwio                | [FMFW.io](https://fmfw.io/referral/da948b21d6c92d69)                                        | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.fmfw.io/)                                                                       | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![foxbit](https://github.com/user-attachments/assets/1f8faca2-ae2f-4222-b33e-5671e7d873dd)](https://app.foxbit.com.br)                                                                             | foxbit                | [Foxbit](https://app.foxbit.com.br)                                                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.foxbit.com.br)                                                                 | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![gate](https://github.com/user-attachments/assets/b4fd9d41-eaed-46fe-8a7b-b2677edface0)](https://www.gate.com/share/CCXTGATE)                                                                     | gate                  | [Gate](https://www.gate.com/share/CCXTGATE)                                                 | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://www.gate.com/docs/developers/apiv4/en)                                              | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![gateeu](https://github.com/user-attachments/assets/b4fd9d41-eaed-46fe-8a7b-b2677edface0)](https://www.gate.com/share/CCXTGATE)                                                                   | gateeu                | [Gate EU](https://www.gate.com/share/CCXTGATE)                                              | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://www.gate.com/docs/developers/apiv4/en)                                              | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![gemini](https://user-images.githubusercontent.com/1294454/27816857-ce7be644-6096-11e7-82d6-3c257263229c.jpg)](https://gemini.com/)                                                               | gemini                | [Gemini](https://gemini.com/)                                                               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.gemini.com/rest-api)                                                           | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![grvt](https://github.com/user-attachments/assets/cff0d37c-e594-40cb-88b3-90650ddadc18)](https://grvt.io/?ref=WBLS9D1)                                                                            | grvt                  | [GRVT](https://grvt.io/?ref=WBLS9D1)                                                        | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api-docs.grvt.io/)                                                                  | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![hashkey](https://github.com/user-attachments/assets/3dd65db2-5da9-4ecc-93ac-6d420f36261c)](https://global.hashkey.com/en-US/register/invite?invite_code=82FQUN)                                  | hashkey               | [HashKey Global](https://global.hashkey.com/en-US/register/invite?invite_code=82FQUN)       | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://hashkeyglobal-apidoc.readme.io/)                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![hibachi](https://github.com/user-attachments/assets/f267bf5b-5c6c-45e2-9ce4-fb0af8a9d9ab)](https://hibachi.xyz/r/ZBL2YFWIHU)                                                                     | hibachi               | [Hibachi](https://hibachi.xyz/r/ZBL2YFWIHU)                                                 | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://api-doc.hibachi.xyz/)                                                               | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             |                                                                                                   |
+| [![hitbtc](https://user-images.githubusercontent.com/1294454/27766555-8eaec20e-5edc-11e7-9c5b-6dc69fc42f5e.jpg)](https://hitbtc.com/?ref_id=5a5d39a65d466)                                          | hitbtc                | [HitBTC](https://hitbtc.com/?ref_id=5a5d39a65d466)                                          | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.hitbtc.com)                                                                     | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![hollaex](https://user-images.githubusercontent.com/1294454/75841031-ca375180-5ddd-11ea-8417-b975674c23cb.jpg)](https://pro.hollaex.com/signup?affiliation_code=QSWA6G)                           | hollaex               | [HollaEx](https://pro.hollaex.com/signup?affiliation_code=QSWA6G)                           | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://apidocs.hollaex.com)                                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![htx](https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg)](https://www.htx.com/invite/en-us/1h?invite_code=6rmm2223)                             | htx                   | [HTX](https://www.htx.com/invite/en-us/1h?invite_code=6rmm2223)                             | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://huobiapi.github.io/docs/spot/v1/en/)                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![hyperliquid](https://github.com/user-attachments/assets/550769b3-d270-461e-9e02-8e8b8c0210b8)](https://app.hyperliquid.xyz/)                                                                     | hyperliquid           | [Hyperliquid](https://app.hyperliquid.xyz/)                                                 | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api)                         | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![independentreserve](https://user-images.githubusercontent.com/51840849/87182090-1e9e9080-c2ec-11ea-8e49-563db9a38f37.jpg)](https://www.independentreserve.com)                                   | independentreserve    | [Independent Reserve](https://www.independentreserve.com)                                   | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.independentreserve.com/API)                                                     | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![indodax](https://user-images.githubusercontent.com/51840849/87070508-9358c880-c221-11ea-8dc5-5391afbbb422.jpg)](https://indodax.com/ref/testbitcoincoid/1)                                       | indodax               | [INDODAX](https://indodax.com/ref/testbitcoincoid/1)                                        | [![API Version 2.0](https://img.shields.io/badge/2.0-lightgray)](https://github.com/btcid/indodax-official-api-docs)                                     | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![interactivebrokers](https://github.com/user-attachments/assets/47a035dd-6321-4321-adf5-19a6072e5540)](https://www.interactivebrokers.com/)                                                       | interactivebrokers    | [Interactive Brokers](https://www.interactivebrokers.com/)                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.interactivebrokers.com/docs/web-api/introduction)                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![kraken](https://user-images.githubusercontent.com/51840849/76173629-fc67fb00-61b1-11ea-84fe-f2de582f58a3.jpg)](https://www.kraken.com)                                                           | kraken                | [Kraken](https://www.kraken.com)                                                            | [![API Version 0](https://img.shields.io/badge/0-lightgray)](https://docs.kraken.com/api-reference/)                                                     | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![krakenfutures](https://user-images.githubusercontent.com/24300605/81436764-b22fd580-9172-11ea-9703-742783e6376d.jpg)](https://futures.kraken.com/)                                               | krakenfutures         | [Kraken Futures](https://futures.kraken.com/)                                               | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://docs.kraken.com/exchange/guides/futures/rest)                                       | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![kucoin](https://user-images.githubusercontent.com/51840849/87295558-132aaf80-c50e-11ea-9801-a2fb0c57c799.jpg)](https://www.kucoin.com/ucenter/signup?rcode=E5wkqe)                               | kucoin                | [KuCoin](https://www.kucoin.com/ucenter/signup?rcode=E5wkqe)                                | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.kucoin.com)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![kucoinfutures](https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg)](https://futures.kucoin.com/?rcode=E5wkqe)                                  | kucoinfutures         | [KuCoin Futures](https://futures.kucoin.com/?rcode=E5wkqe)                                  | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.kucoin.com)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![latoken](https://user-images.githubusercontent.com/1294454/61511972-24c39f00-aa01-11e9-9f7c-471f1d6e5214.jpg)](https://latoken.com/invite?r=mvgp2djk)                                            | latoken               | [Latoken](https://latoken.com/invite?r=mvgp2djk)                                            | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://api.latoken.com)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![lbank](https://user-images.githubusercontent.com/1294454/38063602-9605e28a-3302-11e8-81be-64b1e53c4cfb.jpg)](https://www.lbank.com/login/?icode=7QCY)                                            | lbank                 | [LBank](https://www.lbank.com/login/?icode=7QCY)                                            | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.lbank.com/en-US/docs/index.html)                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![lighter](https://github.com/user-attachments/assets/5aa1158d-0734-49fc-9155-501d94b76a0b)](https://app.lighter.xyz/?referral=715955W9)                                                           | lighter               | [Lighter](https://app.lighter.xyz/?referral=715955W9)                                       | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://apidocs.lighter.xyz/)                                                               | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![luno](https://user-images.githubusercontent.com/1294454/27766607-8c1a69d8-5ede-11e7-930c-540b5eb9be24.jpg)](https://www.luno.com/invite/44893A)                                                  | luno                  | [Luno](https://www.luno.com/invite/44893A)                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.luno.com/en/developers/api)                                                     | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![mercado](https://user-images.githubusercontent.com/1294454/27837060-e7c58714-60ea-11e7-9192-f05e86adb83f.jpg)](https://www.mercadobitcoin.com.br)                                                | mercado               | [Mercado Bitcoin](https://www.mercadobitcoin.com.br)                                        | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://www.mercadobitcoin.com.br/api-doc)                                                  | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![mexc](https://user-images.githubusercontent.com/1294454/137283979-8b2a818d-8633-461b-bfca-de89e8c446b2.jpg)](https://www.mexc.com/register?inviteCode=mexc-1FQ1GNu1)                             | mexc                  | [MEXC Global](https://www.mexc.com/register?inviteCode=mexc-1FQ1GNu1)                       | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://www.mexc.com/api-docs/spot-v3/introduction)                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![modetrade](https://github.com/user-attachments/assets/bbde7d00-6e40-404f-8f34-8fb15893eb24)](https://trade.mode.network?ref=MODETRADE)                                                           | modetrade             | [Mode Trade](https://trade.mode.network?ref=MODETRADE)                                      | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://orderly.network/docs/build-on-omnichain/building-on-omnichain)                      | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![mudrex](https://github.com/user-attachments/assets/72368864-84ed-43eb-8c75-d4fb77023b42)](https://mudrex.com)                                                                                    | mudrex                | [Mudrex](https://mudrex.com)                                                                | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.trade.mudrex.com/docs)                                                         | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![myokx](https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg)](https://www.my.okx.com/join/CCXT2023)                                              | myokx                 | [MyOKX (EEA)](https://www.my.okx.com/join/CCXT2023)                                         | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://my.okx.com/docs-v5/en/#overview)                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![nado](https://github.com/user-attachments/assets/811f4e1a-a8b5-4b9e-84c2-0f88997bd274)](https://nado.xyz)                                                                                        | nado                  | [Nado](https://nado.xyz)                                                                    | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.nado.xyz/)                                                                     | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![ndax](https://user-images.githubusercontent.com/1294454/108623144-67a3ef00-744e-11eb-8140-75c6b851e945.jpg)](https://one.ndax.io/bfQiSL)                                                         | ndax                  | [NDAX](https://one.ndax.io/bfQiSL)                                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://apidoc.ndax.io/)                                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![okx](https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg)](https://www.okx.com/join/CCXTCOM)                                                    | okx                   | [OKX](https://www.okx.com/join/CCXTCOM)                                                     | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://www.okx.com/docs-v5/en/)                                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![okxus](https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg)](https://www.app.okx.com/join/CCXT2023)                                             | okxus                 | [OKX (US)](https://www.app.okx.com/join/CCXT2023)                                           | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://app.okx.com/docs-v5/en/#overview)                                                   | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![onetrading](https://github.com/user-attachments/assets/341a1b01-7660-402a-9a2b-876391e52f15)](https://onetrading.com/)                                                                           | onetrading            | [One Trading](https://onetrading.com/)                                                      | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.onetrading.com)                                                                | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![p2b](https://github.com/user-attachments/assets/122f0c86-f3a6-4334-910f-4d8edc865696)](https://p2pb2b.com?referral=ee784c53)                                                                     | p2b                   | [p2b](https://p2pb2b.com?referral=ee784c53)                                                 | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md)                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![pacifica](https://github.com/user-attachments/assets/03ed021f-cdec-43c8-acb4-941f1282f610)](https://app.pacifica.fi?referral=ccxt)                                                               | pacifica              | [Pacifica](https://app.pacifica.fi?referral=ccxt)                                           | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.pacifica.fi/api-documentation/api/rest-api)                                    | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![paradex](https://github.com/user-attachments/assets/84628770-784e-4ec4-a759-ec2fbb2244ea)](https://app.paradex.trade/r/ccxt24)                                                                   | paradex               | [Paradex](https://app.paradex.trade/r/ccxt24)                                               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.api.testnet.paradex.trade/)                                                    | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![paymium](https://user-images.githubusercontent.com/51840849/87153930-f0f02200-c2c0-11ea-9c0a-40337375ae89.jpg)](https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj)              | paymium               | [Paymium](https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj)               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/Paymium/api-documentation)                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![phemex](https://user-images.githubusercontent.com/1294454/85225056-221eb600-b3d7-11ea-930d-564d2690e3f6.jpg)](https://phemex.com/register?referralCode=EDNVJ)                                    | phemex                | [Phemex](https://phemex.com/register?referralCode=EDNVJ)                                    | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://phemex-docs.github.io/#overview)                                                    | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![poloniex](https://user-images.githubusercontent.com/1294454/27766817-e9456312-5ee6-11e7-9b3c-b628ca5626a5.jpg)](https://poloniex.com/signup?c=UBFZJRPJ)                                          | poloniex              | [Poloniex](https://poloniex.com/signup?c=UBFZJRPJ)                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://api-docs.poloniex.com/spot/)                                                        | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![polymarket](https://github.com/user-attachments/assets/89e1a2c4-a682-44e7-ad50-9fb15b534437)](https://polymarket.com/perps)                                                                      | polymarket            | [Polymarket](https://polymarket.com/perps)                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.polymarket.com/perps/overview)                                                 | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![revolutx](https://github.com/user-attachments/assets/594ab1a5-3985-4f79-89f4-c40ef7c33867)](https://exchange.revolut.com)                                                                        | revolutx              | [Revolut X](https://exchange.revolut.com)                                                   | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://developer.revolut.com/docs/api/revolut-x-crypto-exchange)                           | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![tokocrypto](https://user-images.githubusercontent.com/1294454/183870484-d3398d0c-f6a1-4cce-91b8-d58792308716.jpg)](https://tokocrypto.com)                                                       | tokocrypto            | [Tokocrypto](https://tokocrypto.com)                                                        | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.tokocrypto.com/apidocs/)                                                        | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![toobit](https://github.com/user-attachments/assets/58e1b718-c6fd-49e2-8a49-797da6b9c008)](https://www.toobit.com/en-US/r?i=dvCpJj)                                                               | toobit                | [Toobit](https://www.toobit.com/en-US/r?i=dvCpJj)                                           | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api-docs.toobit.com/)                                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![upbit](https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg)](https://upbit.com)                                                                  | upbit                 | [Upbit](https://upbit.com)                                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.upbit.com/kr)                                                                  | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![weex](https://github.com/user-attachments/assets/bc67b9f2-75d2-4b8d-963a-18f2fcd9d13c)](https://www.weex.com/register?vipCode=qfyh)                                                              | weex                  | [Weex](https://www.weex.com/register?vipCode=qfyh)                                          | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://www.weex.com/api-doc)                                                               | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![whitebit](https://user-images.githubusercontent.com/1294454/66732963-8eb7dd00-ee66-11e9-849b-10d9282bb9e0.jpg)](https://whitebit.com/referral/d9bdf40e-28f2-4b52-b2f9-cd1415d82963)              | whitebit              | [WhiteBit](https://whitebit.com/referral/d9bdf40e-28f2-4b52-b2f9-cd1415d82963)              | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://github.com/whitebit-exchange/api-docs)                                              | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![woo](https://user-images.githubusercontent.com/1294454/150730761-1a00e5e0-d28c-480f-9e65-089ce3e6ef3b.jpg)](https://woox.io/register?ref=DIJT0CNL)                                               | woo                   | [WOO X](https://woox.io/register?ref=DIJT0CNL)                                              | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://developer.woox.io/)                                                                 | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![woofipro](https://github.com/user-attachments/assets/9ba21b8a-a9c7-4770-b7f1-ce3bcbde68c1)](https://dex.woo.org/en/trade?ref=CCXT)                                                               | woofipro              | [WOOFI PRO](https://dex.woo.org/en/trade?ref=CCXT)                                          | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://orderly.network/docs/build-on-omnichain/building-on-omnichain)                      | ![DEX - Distributed EXchange](https://img.shields.io/badge/DEX-blue.svg "DEX - Distributed EXchange")  | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![xt](https://github.com/user-attachments/assets/1f916564-6507-4549-af96-22837bb0a0c7)](https://www.xt.com/en/accounts/register?ref=9PTM9VW)                                                       | xt                    | [XT](https://www.xt.com/en/accounts/register?ref=9PTM9VW)                                   | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://doc.xt.com/)                                                                        | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://docs.ccxt.com/docs/pro-manual) |
+| [![zaif](https://github.com/user-attachments/assets/c6c97d18-5bde-46ed-8eb1-85404d36150e)](https://zaif.jp)                                                                                         | zaif                  | [Zaif](https://zaif.jp)                                                                     | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://techbureau-api-document.readthedocs.io/ja/latest/index.html)                        | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+| [![zebpay](https://github.com/user-attachments/assets/0e88d86a-a1cd-49df-a826-054cd8caafa6)](https://www.zebpay.com)                                                                                | zebpay                | [Zebpay](https://www.zebpay.com)                                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/zebpay/zebpay-api-references)                                            | ![CEX – Centralized EXchange](https://img.shields.io/badge/CEX-green.svg "CEX – Centralized EXchange") |                                                                                                                             |                                                                                                   |
+<!--- end list -->
 
-| logo                                                                                                                                                                                                          | id                 | name                                                                                                  | ver                                                                                                                                              | certified                                                                                                                   | pro                                                                          |
-|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------:|-----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [![ace](https://user-images.githubusercontent.com/1294454/216908003-fb314cf6-e66e-471c-b91d-1d86e4baaa90.jpg)](https://ace.io/)                                                                               | ace                | [ACE](https://ace.io/)                                                                                | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://github.com/ace-exchange/ace-offical-api-docs)                               |                                                                                                                             |                                                                              |
-| [![alpaca](https://user-images.githubusercontent.com/1294454/187234005-b864db3d-f1e3-447a-aaf9-a9fc7b955d07.jpg)](https://alpaca.markets)                                                                     | alpaca             | [Alpaca](https://alpaca.markets)                                                                      | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://alpaca.markets/docs/)                                                       |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![ascendex](https://user-images.githubusercontent.com/1294454/112027508-47984600-8b48-11eb-9e17-d26459cc36c6.jpg)](https://ascendex.com/en-us/register?inviteCode=EL6BXBQM)                                  | ascendex           | [AscendEX](https://ascendex.com/en-us/register?inviteCode=EL6BXBQM)                                   | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://ascendex.github.io/ascendex-pro-api/#ascendex-pro-api-documentation)        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bequant](https://user-images.githubusercontent.com/1294454/55248342-a75dfe00-525a-11e9-8aa2-05e9dca943c6.jpg)](https://bequant.io/referral/dd104e3bee7634ec)                                               | bequant            | [Bequant](https://bequant.io/referral/dd104e3bee7634ec)                                               | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.bequant.io/)                                                            |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bigone](https://user-images.githubusercontent.com/1294454/69354403-1d532180-0c91-11ea-88ed-44c06cefdf87.jpg)](https://b1.run/users/new?code=D3LLBVFT)                                                      | bigone             | [BigONE](https://b1.run/users/new?code=D3LLBVFT)                                                      | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://open.big.one/docs/api.html)                                                 |                                                                                                                             |                                                                              |
-| [![binance](https://user-images.githubusercontent.com/1294454/29604020-d5483cdc-87ee-11e7-94c7-d1a8d9169293.jpg)](https://accounts.binance.com/en/register?ref=D7YA7CLY)                                      | binance            | [Binance](https://accounts.binance.com/en/register?ref=D7YA7CLY)                                      | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://binance-docs.github.io/apidocs/spot/en)                                     | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![binancecoinm](https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg)](https://accounts.binance.com/en/register?ref=D7YA7CLY)                                | binancecoinm       | [Binance COIN-M](https://accounts.binance.com/en/register?ref=D7YA7CLY)                               | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://binance-docs.github.io/apidocs/delivery/en/)                                | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![binanceus](https://user-images.githubusercontent.com/1294454/65177307-217b7c80-da5f-11e9-876e-0b748ba0a358.jpg)](https://www.binance.us/?ref=35005074)                                                     | binanceus          | [Binance US](https://www.binance.us/?ref=35005074)                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://github.com/binance-us/binance-official-api-docs)                            |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![binanceusdm](https://user-images.githubusercontent.com/1294454/117738721-668c8d80-b205-11eb-8c49-3fad84c4a07f.jpg)](https://accounts.binance.com/en/register?ref=D7YA7CLY)                                 | binanceusdm        | [Binance USDⓈ-M](https://accounts.binance.com/en/register?ref=D7YA7CLY)                               | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://binance-docs.github.io/apidocs/futures/en/)                                 | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bingx](https://github-production-user-asset-6210df.s3.amazonaws.com/1294454/253675376-6983b72e-4999-4549-b177-33b374c195e3.jpg)](https://bingx.com/invite/OHETOM)                                          | bingx              | [BingX](https://bingx.com/invite/OHETOM)                                                              | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://bingx-api.github.io/docs/)                                                  | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bit2c](https://user-images.githubusercontent.com/1294454/27766119-3593220e-5ece-11e7-8b3a-5a041f6bcc3f.jpg)](https://bit2c.co.il/Aff/63bfed10-e359-420c-ab5a-ad368dab0baf)                                 | bit2c              | [Bit2C](https://bit2c.co.il/Aff/63bfed10-e359-420c-ab5a-ad368dab0baf)                                 | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.bit2c.co.il/home/api)                                                   |                                                                                                                             |                                                                              |
-| [![bitbank](https://user-images.githubusercontent.com/1294454/37808081-b87f2d9c-2e59-11e8-894d-c1900b7584fe.jpg)](https://bitbank.cc/)                                                                        | bitbank            | [bitbank](https://bitbank.cc/)                                                                        | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.bitbank.cc/)                                                           |                                                                                                                             |                                                                              |
-| [![bitbns](https://user-images.githubusercontent.com/1294454/117201933-e7a6e780-adf5-11eb-9d80-98fc2a21c3d6.jpg)](https://ref.bitbns.com/1090961)                                                             | bitbns             | [Bitbns](https://ref.bitbns.com/1090961)                                                              | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://bitbns.com/trade/#/api-trading/)                                            |                                                                                                                             |                                                                              |
-| [![bitfinex](https://user-images.githubusercontent.com/1294454/27766244-e328a50c-5ed2-11e7-947b-041416579bb3.jpg)](https://www.bitfinex.com/?refcode=P61eYxFL)                                                | bitfinex           | [Bitfinex](https://www.bitfinex.com/?refcode=P61eYxFL)                                                | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.bitfinex.com/v1/docs)                                                  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitfinex2](https://user-images.githubusercontent.com/1294454/27766244-e328a50c-5ed2-11e7-947b-041416579bb3.jpg)](https://www.bitfinex.com)                                                                 | bitfinex2          | [Bitfinex](https://www.bitfinex.com)                                                                  | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.bitfinex.com/v2/docs/)                                                 |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitflyer](https://user-images.githubusercontent.com/1294454/28051642-56154182-660e-11e7-9b0d-6042d1e6edd8.jpg)](https://bitflyer.com)                                                                      | bitflyer           | [bitFlyer](https://bitflyer.com)                                                                      | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://lightning.bitflyer.com/docs?lang=en)                                        |                                                                                                                             |                                                                              |
-| [![bitget](https://user-images.githubusercontent.com/1294454/195989417-4253ddb0-afbe-4a1c-9dea-9dbcd121fa5d.jpg)](https://www.bitget.com/expressly?languageType=0&channelCode=ccxt&vipCode=tg9j)              | bitget             | [Bitget](https://www.bitget.com/expressly?languageType=0&channelCode=ccxt&vipCode=tg9j)               | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.bitget.com/api-doc/common/intro)                                        | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bithumb](https://user-images.githubusercontent.com/1294454/30597177-ea800172-9d5e-11e7-804c-b9d4fa9b56b0.jpg)](https://www.bithumb.com)                                                                    | bithumb            | [Bithumb](https://www.bithumb.com)                                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://apidocs.bithumb.com)                                                        |                                                                                                                             |                                                                              |
-| [![bitmart](https://user-images.githubusercontent.com/1294454/129991357-8f47464b-d0f4-41d6-8a82-34122f0d1398.jpg)](http://www.bitmart.com/?r=rQCFLh)                                                          | bitmart            | [BitMart](http://www.bitmart.com/?r=rQCFLh)                                                           | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://developer-pro.bitmart.com/)                                                 | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitmex](https://github.com/ccxt/ccxt/assets/43336371/cea9cfe5-c57e-4b84-b2ac-77b960b04445)](https://www.bitmex.com/app/register/NZTR1q)                                                                    | bitmex             | [BitMEX](https://www.bitmex.com/app/register/NZTR1q)                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.bitmex.com/app/apiOverview)                                             | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitopro](https://user-images.githubusercontent.com/1294454/158227251-3a92a220-9222-453c-9277-977c6677fe71.jpg)](https://www.bitopro.com)                                                                   | bitopro            | [BitoPro](https://www.bitopro.com)                                                                    | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://github.com/bitoex/bitopro-offical-api-docs/blob/master/v3-1/rest-1/rest.md) |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitrue](https://user-images.githubusercontent.com/1294454/139516488-243a830d-05dd-446b-91c6-c1f18fe30c63.jpg)](https://www.bitrue.com/affiliate/landing?cn=600000&inviteCode=EZWETQE)                      | bitrue             | [Bitrue](https://www.bitrue.com/affiliate/landing?cn=600000&inviteCode=EZWETQE)                       | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/Bitrue-exchange/bitrue-official-api-docs)                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitso](https://user-images.githubusercontent.com/51840849/87295554-11f98280-c50e-11ea-80d6-15b3bafa8cbf.jpg)](https://bitso.com/?ref=itej)                                                                 | bitso              | [Bitso](https://bitso.com/?ref=itej)                                                                  | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://bitso.com/api_info)                                                         |                                                                                                                             |                                                                              |
-| [![bitstamp](https://user-images.githubusercontent.com/1294454/27786377-8c8ab57e-5fe9-11e7-8ea4-2b05b6bcceec.jpg)](https://www.bitstamp.net)                                                                  | bitstamp           | [Bitstamp](https://www.bitstamp.net)                                                                  | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.bitstamp.net/api)                                                       |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bitteam](https://github.com/ccxt/ccxt/assets/43336371/cf71fe3d-b8b4-40f2-a906-907661b28793)](https://bit.team/auth/sign-up?ref=bitboy2023)                                                                 | bitteam            | [BIT.TEAM](https://bit.team/auth/sign-up?ref=bitboy2023)                                              | [![API Version 2.0.6](https://img.shields.io/badge/2.0.6-lightgray)](https://bit.team/trade/api/documentation)                                   |                                                                                                                             |                                                                              |
-| [![bitvavo](https://user-images.githubusercontent.com/1294454/169202626-bd130fc5-fcf9-41bb-8d97-6093225c73cd.jpg)](https://bitvavo.com/?a=24F34952F7)                                                         | bitvavo            | [Bitvavo](https://bitvavo.com/?a=24F34952F7)                                                          | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.bitvavo.com/)                                                          |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![bl3p](https://user-images.githubusercontent.com/1294454/28501752-60c21b82-6feb-11e7-818b-055ee6d0e754.jpg)](https://bl3p.eu)                                                                               | bl3p               | [BL3P](https://bl3p.eu)                                                                               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/BitonicNL/bl3p-api/tree/master/docs)                             |                                                                                                                             |                                                                              |
-| [![blockchaincom](https://user-images.githubusercontent.com/1294454/147515585-1296e91b-7398-45e5-9d32-f6121538533f.jpeg)](https://blockchain.com)                                                             | blockchaincom      | [Blockchain.com](https://blockchain.com)                                                              | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.blockchain.com/v3)                                                      |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![blofin](https://github.com/ccxt/ccxt/assets/43336371/255a7b29-341f-4d20-8342-fbfae4932807)](https://blofin.com/register?referral_code=jBd8U1)                                                              | blofin             | [BloFin](https://blofin.com/register?referral_code=jBd8U1)                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://blofin.com/docs)                                                            |                                                                                                                             |                                                                              |
-| [![btcalpha](https://user-images.githubusercontent.com/1294454/42625213-dabaa5da-85cf-11e8-8f99-aa8f8f7699f0.jpg)](https://btc-alpha.com/?r=123788)                                                           | btcalpha           | [BTC-Alpha](https://btc-alpha.com/?r=123788)                                                          | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://btc-alpha.github.io/api-docs)                                               |                                                                                                                             |                                                                              |
-| [![btcbox](https://user-images.githubusercontent.com/51840849/87327317-98c55400-c53c-11ea-9a11-81f7d951cc74.jpg)](https://www.btcbox.co.jp/)                                                                  | btcbox             | [BtcBox](https://www.btcbox.co.jp/)                                                                   | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://blog.btcbox.jp/en/archives/8762)                                            |                                                                                                                             |                                                                              |
-| [![btcmarkets](https://user-images.githubusercontent.com/51840849/89731817-b3fb8480-da52-11ea-817f-783b08aaf32b.jpg)](https://btcmarkets.net)                                                                 | btcmarkets         | [BTC Markets](https://btcmarkets.net)                                                                 | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.btcmarkets.net/doc/v3)                                                  |                                                                                                                             |                                                                              |
-| [![btcturk](https://user-images.githubusercontent.com/51840849/87153926-efbef500-c2c0-11ea-9842-05b63612c4b9.jpg)](https://www.btcturk.com)                                                                   | btcturk            | [BTCTurk](https://www.btcturk.com)                                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://github.com/BTCTrader/broker-api-docs)                                       |                                                                                                                             |                                                                              |
-| [![bybit](https://user-images.githubusercontent.com/51840849/76547799-daff5b80-649e-11ea-87fb-3be9bac08954.jpg)](https://www.bybit.com/register?affiliate_id=35953)                                           | bybit              | [Bybit](https://www.bybit.com/register?affiliate_id=35953)                                            | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://bybit-exchange.github.io/docs/inverse/)                                     | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![cex](https://user-images.githubusercontent.com/1294454/27766442-8ddc33b0-5ed8-11e7-8b98-f786aef0f3c9.jpg)](https://cex.io/r/0/up105393824/0/)                                                              | cex                | [CEX.IO](https://cex.io/r/0/up105393824/0/)                                                           | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://cex.io/cex-api)                                                             |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![coinbase](https://user-images.githubusercontent.com/1294454/40811661-b6eceae2-653a-11e8-829e-10bfadb078cf.jpg)](https://www.coinbase.com/join/58cbe25a355148797479dbd2)                                    | coinbase           | [Coinbase](https://www.coinbase.com/join/58cbe25a355148797479dbd2)                                    | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://developers.coinbase.com/api/v2)                                             |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![coinbasepro](https://user-images.githubusercontent.com/1294454/41764625-63b7ffde-760a-11e8-996d-a6328fa9347a.jpg)](https://pro.coinbase.com/)                                                              | coinbasepro        | [Coinbase Pro](https://pro.coinbase.com/)                                                             | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://docs.pro.coinbase.com)                                                      |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![coincheck](https://user-images.githubusercontent.com/51840849/87182088-1d6d6380-c2ec-11ea-9c64-8ab9f9b289f5.jpg)](https://coincheck.com)                                                                   | coincheck          | [coincheck](https://coincheck.com)                                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://coincheck.com/documents/exchange/api)                                       |                                                                                                                             |                                                                              |
-| [![coinex](https://user-images.githubusercontent.com/51840849/87182089-1e05fa00-c2ec-11ea-8da9-cc73b45abbbc.jpg)](https://www.coinex.com/register?refer_code=yw5fz)                                           | coinex             | [CoinEx](https://www.coinex.com/register?refer_code=yw5fz)                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/coinexcom/coinex_exchange_api/wiki)                              | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![coinlist](https://github-production-user-asset-6210df.s3.amazonaws.com/1294454/281108917-eff2ae1d-ce8a-4b2a-950d-8678b12da965.jpg)](https://coinlist.co)                                                   | coinlist           | [Coinlist](https://coinlist.co)                                                                       | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://trade-docs.coinlist.co)                                                     |                                                                                                                             |                                                                              |
-| [![coinmate](https://user-images.githubusercontent.com/51840849/87460806-1c9f3f00-c616-11ea-8c46-a77018a8f3f4.jpg)](https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0)                 | coinmate           | [CoinMate](https://coinmate.io?referral=YTFkM1RsOWFObVpmY1ZjMGREQmpTRnBsWjJJNVp3PT0)                  | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://coinmate.docs.apiary.io)                                                    |                                                                                                                             |                                                                              |
-| [![coinmetro](https://github.com/ccxt/ccxt/assets/43336371/e86f87ec-6ba3-4410-962b-f7988c5db539)](https://go.coinmetro.com/?ref=crypto24)                                                                     | coinmetro          | [Coinmetro](https://go.coinmetro.com/?ref=crypto24)                                                   | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://documenter.getpostman.com/view/3653795/SVfWN6KS)                            |                                                                                                                             |                                                                              |
-| [![coinone](https://user-images.githubusercontent.com/1294454/38003300-adc12fba-323f-11e8-8525-725f53c4a659.jpg)](https://coinone.co.kr)                                                                      | coinone            | [CoinOne](https://coinone.co.kr)                                                                      | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://doc.coinone.co.kr)                                                          |                                                                                                                             |                                                                              |
-| [![coinsph](https://user-images.githubusercontent.com/1294454/225719995-48ab2026-4ddb-496c-9da7-0d7566617c9b.jpg)](https://coins.ph/)                                                                         | coinsph            | [Coins.ph](https://coins.ph/)                                                                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://coins-docs.github.io/rest-api)                                              |                                                                                                                             |                                                                              |
-| [![coinspot](https://user-images.githubusercontent.com/1294454/28208429-3cacdf9a-6896-11e7-854e-4c79a772a30f.jpg)](https://www.coinspot.com.au/register?code=PJURCU)                                          | coinspot           | [CoinSpot](https://www.coinspot.com.au/register?code=PJURCU)                                          | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.coinspot.com.au/api)                                                    |                                                                                                                             |                                                                              |
-| [![cryptocom](https://user-images.githubusercontent.com/1294454/147792121-38ed5e36-c229-48d6-b49a-48d05fc19ed4.jpeg)](https://crypto.com/exch/kdacthrnxt)                                                     | cryptocom          | [Crypto.com](https://crypto.com/exch/kdacthrnxt)                                                      | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html)                    | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![currencycom](https://user-images.githubusercontent.com/1294454/83718672-36745c00-a63e-11ea-81a9-677b1f789a4d.jpg)](https://currency.com/trading/signup?c=362jaimv&pid=referral)                            | currencycom        | [Currency.com](https://currency.com/trading/signup?c=362jaimv&pid=referral)                           | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://currency.com/api)                                                           |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![delta](https://user-images.githubusercontent.com/1294454/99450025-3be60a00-2931-11eb-9302-f4fd8d8589aa.jpg)](https://www.delta.exchange/app/signup/?code=IULYNB)                                           | delta              | [Delta Exchange](https://www.delta.exchange/app/signup/?code=IULYNB)                                  | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.delta.exchange)                                                        |                                                                                                                             |                                                                              |
-| [![deribit](https://user-images.githubusercontent.com/1294454/41933112-9e2dd65a-798b-11e8-8440-5bab2959fcb8.jpg)](https://www.deribit.com/reg-1189.4038)                                                      | deribit            | [Deribit](https://www.deribit.com/reg-1189.4038)                                                      | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.deribit.com/v2)                                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![digifinex](https://user-images.githubusercontent.com/51840849/87443315-01283a00-c5fe-11ea-8628-c2a0feaf07ac.jpg)](https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp)                          | digifinex          | [DigiFinex](https://www.digifinex.com/en-ww/from/DhOzBg?channelCode=ljaUPp)                           | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://docs.digifinex.com)                                                         |                                                                                                                             |                                                                              |
-| [![exmo](https://user-images.githubusercontent.com/1294454/27766491-1b0ea956-5eda-11e7-9225-40d67b481b8d.jpg)](https://exmo.me/?ref=131685)                                                                   | exmo               | [EXMO](https://exmo.me/?ref=131685)                                                                   | [![API Version 1.1](https://img.shields.io/badge/1.1-lightgray)](https://exmo.me/en/api_doc?ref=131685)                                          |                                                                                                                             |                                                                              |
-| [![fmfwio](https://user-images.githubusercontent.com/1294454/159177712-b685b40c-5269-4cea-ac83-f7894c49525d.jpg)](https://fmfw.io/referral/da948b21d6c92d69)                                                  | fmfwio             | [FMFW.io](https://fmfw.io/referral/da948b21d6c92d69)                                                  | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.fmfw.io/)                                                               |                                                                                                                             |                                                                              |
-| [![gate](https://user-images.githubusercontent.com/1294454/31784029-0313c702-b509-11e7-9ccc-bc0da6a0e435.jpg)](https://www.gate.io/signup/2436035)                                                            | gate               | [Gate.io](https://www.gate.io/signup/2436035)                                                         | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://www.gate.io/docs/developers/apiv4/en/)                                      | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![gemini](https://user-images.githubusercontent.com/1294454/27816857-ce7be644-6096-11e7-82d6-3c257263229c.jpg)](https://gemini.com/)                                                                         | gemini             | [Gemini](https://gemini.com/)                                                                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.gemini.com/rest-api)                                                   |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![hitbtc](https://user-images.githubusercontent.com/1294454/27766555-8eaec20e-5edc-11e7-9c5b-6dc69fc42f5e.jpg)](https://hitbtc.com/?ref_id=5a5d39a65d466)                                                    | hitbtc             | [HitBTC](https://hitbtc.com/?ref_id=5a5d39a65d466)                                                    | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api.hitbtc.com)                                                             |                                                                                                                             |                                                                              |
-| [![hollaex](https://user-images.githubusercontent.com/1294454/75841031-ca375180-5ddd-11ea-8417-b975674c23cb.jpg)](https://pro.hollaex.com/signup?affiliation_code=QSWA6G)                                     | hollaex            | [HollaEx](https://pro.hollaex.com/signup?affiliation_code=QSWA6G)                                     | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://apidocs.hollaex.com)                                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![htx](https://user-images.githubusercontent.com/1294454/76137448-22748a80-604e-11ea-8069-6e389271911d.jpg)](https://www.huobi.com/en-us/v/register/double-invite/?inviter_id=11343840&invite_code=6rmm2223) | htx                | [HTX](https://www.huobi.com/en-us/v/register/double-invite/?inviter_id=11343840&invite_code=6rmm2223) | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://huobiapi.github.io/docs/spot/v1/en/)                                        | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![huobijp](https://user-images.githubusercontent.com/1294454/85734211-85755480-b705-11ea-8b35-0b7f1db33a2f.jpg)](https://www.huobi.co.jp/register/?invite_code=znnq3)                                        | huobijp            | [Huobi Japan](https://www.huobi.co.jp/register/?invite_code=znnq3)                                    | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api-doc.huobi.co.jp)                                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![hyperliquid](https://github.com/ccxt/ccxt/assets/43336371/b371bc6c-4a8c-489f-87f4-20a913dd8d4b)](https://app.hyperliquid.xyz/)                                                                             | hyperliquid        | [Hyperliquid](https://app.hyperliquid.xyz/)                                                           | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api)                 |                                                                                                                             |                                                                              |
-| [![idex](https://user-images.githubusercontent.com/51840849/94481303-2f222100-01e0-11eb-97dd-bc14c5943a86.jpg)](https://idex.io)                                                                              | idex               | [IDEX](https://idex.io)                                                                               | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://api-docs-v3.idex.io/)                                                       |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![independentreserve](https://user-images.githubusercontent.com/51840849/87182090-1e9e9080-c2ec-11ea-8e49-563db9a38f37.jpg)](https://www.independentreserve.com)                                             | independentreserve | [Independent Reserve](https://www.independentreserve.com)                                             | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://www.independentreserve.com/API)                                             |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![indodax](https://user-images.githubusercontent.com/51840849/87070508-9358c880-c221-11ea-8dc5-5391afbbb422.jpg)](https://indodax.com/ref/testbitcoincoid/1)                                                 | indodax            | [INDODAX](https://indodax.com/ref/testbitcoincoid/1)                                                  | [![API Version 2.0](https://img.shields.io/badge/2.0-lightgray)](https://github.com/btcid/indodax-official-api-docs)                             |                                                                                                                             |                                                                              |
-| [![kraken](https://user-images.githubusercontent.com/51840849/76173629-fc67fb00-61b1-11ea-84fe-f2de582f58a3.jpg)](https://www.kraken.com)                                                                     | kraken             | [Kraken](https://www.kraken.com)                                                                      | [![API Version 0](https://img.shields.io/badge/0-lightgray)](https://docs.kraken.com/rest/)                                                      |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![krakenfutures](https://user-images.githubusercontent.com/24300605/81436764-b22fd580-9172-11ea-9703-742783e6376d.jpg)](https://futures.kraken.com/)                                                         | krakenfutures      | [Kraken Futures](https://futures.kraken.com/)                                                         | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://docs.futures.kraken.com/#introduction)                                      |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![kucoin](https://user-images.githubusercontent.com/51840849/87295558-132aaf80-c50e-11ea-9801-a2fb0c57c799.jpg)](https://www.kucoin.com/ucenter/signup?rcode=E5wkqe)                                         | kucoin             | [KuCoin](https://www.kucoin.com/ucenter/signup?rcode=E5wkqe)                                          | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.kucoin.com)                                                            | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![kucoinfutures](https://user-images.githubusercontent.com/1294454/147508995-9e35030a-d046-43a1-a006-6fabd981b554.jpg)](https://futures.kucoin.com/?rcode=E5wkqe)                                            | kucoinfutures      | [KuCoin Futures](https://futures.kucoin.com/?rcode=E5wkqe)                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.kucoin.com/futures)                                                    | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![kuna](https://user-images.githubusercontent.com/51840849/87153927-f0578b80-c2c0-11ea-84b6-74612568e9e1.jpg)](https://kuna.io?r=kunaid-gvfihe8az7o4)                                                        | kuna               | [Kuna](https://kuna.io?r=kunaid-gvfihe8az7o4)                                                         | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://kuna.io/documents/api)                                                      |                                                                                                                             |                                                                              |
-| [![latoken](https://user-images.githubusercontent.com/1294454/61511972-24c39f00-aa01-11e9-9f7c-471f1d6e5214.jpg)](https://latoken.com/invite?r=mvgp2djk)                                                      | latoken            | [Latoken](https://latoken.com/invite?r=mvgp2djk)                                                      | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://api.latoken.com)                                                            |                                                                                                                             |                                                                              |
-| [![lbank](https://user-images.githubusercontent.com/1294454/38063602-9605e28a-3302-11e8-81be-64b1e53c4cfb.jpg)](https://www.lbank.com/login/?icode=7QCY)                                                      | lbank              | [LBank](https://www.lbank.com/login/?icode=7QCY)                                                      | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://www.lbank.com/en-US/docs/index.html)                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![luno](https://user-images.githubusercontent.com/1294454/27766607-8c1a69d8-5ede-11e7-930c-540b5eb9be24.jpg)](https://www.luno.com/invite/44893A)                                                            | luno               | [luno](https://www.luno.com/invite/44893A)                                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.luno.com/en/api)                                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![lykke](https://user-images.githubusercontent.com/1294454/155840500-1ea4fdf0-47c0-4daa-9597-c6c1cd51b9ec.jpg)](https://www.lykke.com)                                                                       | lykke              | [Lykke](https://www.lykke.com)                                                                        | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://hft-apiv2.lykke.com/swagger/ui/index.html)                                  |                                                                                                                             |                                                                              |
-| [![mercado](https://user-images.githubusercontent.com/1294454/27837060-e7c58714-60ea-11e7-9192-f05e86adb83f.jpg)](https://www.mercadobitcoin.com.br)                                                          | mercado            | [Mercado Bitcoin](https://www.mercadobitcoin.com.br)                                                  | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://www.mercadobitcoin.com.br/api-doc)                                          |                                                                                                                             |                                                                              |
-| [![mexc](https://user-images.githubusercontent.com/1294454/137283979-8b2a818d-8633-461b-bfca-de89e8c446b2.jpg)](https://m.mexc.com/auth/signup?inviteCode=1FQ1G)                                              | mexc               | [MEXC Global](https://m.mexc.com/auth/signup?inviteCode=1FQ1G)                                        | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://mexcdevelop.github.io/apidocs/)                                             | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![ndax](https://user-images.githubusercontent.com/1294454/108623144-67a3ef00-744e-11eb-8140-75c6b851e945.jpg)](https://one.ndax.io/bfQiSL)                                                                   | ndax               | [NDAX](https://one.ndax.io/bfQiSL)                                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://apidoc.ndax.io/)                                                            |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![novadax](https://user-images.githubusercontent.com/1294454/92337550-2b085500-f0b3-11ea-98e7-5794fb07dd3b.jpg)](https://www.novadax.com.br/?s=ccxt)                                                         | novadax            | [NovaDAX](https://www.novadax.com.br/?s=ccxt)                                                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://doc.novadax.com/pt-BR/)                                                     |                                                                                                                             |                                                                              |
-| [![oceanex](https://user-images.githubusercontent.com/1294454/58385970-794e2d80-8001-11e9-889c-0567cd79b78e.jpg)](https://oceanex.pro/signup?referral=VE24QX)                                                 | oceanex            | [OceanEx](https://oceanex.pro/signup?referral=VE24QX)                                                 | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://api.oceanex.pro/doc/v1)                                                     |                                                                                                                             |                                                                              |
-| [![okcoin](https://user-images.githubusercontent.com/51840849/87295551-102fbf00-c50e-11ea-90a9-462eebba5829.jpg)](https://www.okcoin.com/account/register?flag=activity&channelId=600001513)                  | okcoin             | [OKCoin](https://www.okcoin.com/account/register?flag=activity&channelId=600001513)                   | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://www.okcoin.com/docs/en/)                                                    |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![okx](https://user-images.githubusercontent.com/1294454/152485636-38b19e4a-bece-4dec-979a-5982859ffc04.jpg)](https://www.okx.com/join/CCXT2023)                                                             | okx                | [OKX](https://www.okx.com/join/CCXT2023)                                                              | [![API Version 5](https://img.shields.io/badge/5-lightgray)](https://www.okx.com/docs-v5/en/)                                                    | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![onetrading](https://github.com/ccxt/ccxt/assets/43336371/bdbc26fd-02f2-4ca7-9f1e-17333690bb1c)](https://onetrading.com/)                                                                                   | onetrading         | [One Trading](https://onetrading.com/)                                                                | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.onetrading.com)                                                        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![p2b](https://github.com/ccxt/ccxt/assets/43336371/8da13a80-1f0a-49be-bb90-ff8b25164755)](https://p2pb2b.com?referral=ee784c53)                                                                             | p2b                | [p2b](https://p2pb2b.com?referral=ee784c53)                                                           | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://github.com/P2B-team/p2b-api-docs/blob/master/api-doc.md)                    |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![paymium](https://user-images.githubusercontent.com/51840849/87153930-f0f02200-c2c0-11ea-9c0a-40337375ae89.jpg)](https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj)                        | paymium            | [Paymium](https://www.paymium.com/page/sign-up?referral=eDAzPoRQFMvaAB8sf-qj)                         | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/Paymium/api-documentation)                                       |                                                                                                                             |                                                                              |
-| [![phemex](https://user-images.githubusercontent.com/1294454/85225056-221eb600-b3d7-11ea-930d-564d2690e3f6.jpg)](https://phemex.com/register?referralCode=EDNVJ)                                              | phemex             | [Phemex](https://phemex.com/register?referralCode=EDNVJ)                                              | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://github.com/phemex/phemex-api-docs)                                          |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![poloniex](https://user-images.githubusercontent.com/1294454/27766817-e9456312-5ee6-11e7-9b3c-b628ca5626a5.jpg)](https://poloniex.com/signup?c=UBFZJRPJ)                                                    | poloniex           | [Poloniex](https://poloniex.com/signup?c=UBFZJRPJ)                                                    | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://docs.poloniex.com)                                                          |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![poloniexfutures](https://user-images.githubusercontent.com/1294454/27766817-e9456312-5ee6-11e7-9b3c-b628ca5626a5.jpg)](https://poloniex.com/signup?c=UBFZJRPJ)                                             | poloniexfutures    | [Poloniex Futures](https://poloniex.com/signup?c=UBFZJRPJ)                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://futures-docs.poloniex.com)                                                  |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![probit](https://user-images.githubusercontent.com/51840849/79268032-c4379480-7ea2-11ea-80b3-dd96bb29fd0d.jpg)](https://www.probit.com/r/34608773)                                                          | probit             | [ProBit](https://www.probit.com/r/34608773)                                                           | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs-en.probit.com)                                                         |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![timex](https://user-images.githubusercontent.com/1294454/70423869-6839ab00-1a7f-11ea-8f94-13ae72c31115.jpg)](https://timex.io/?refcode=1x27vNkTbP1uwkCck)                                                  | timex              | [TimeX](https://timex.io/?refcode=1x27vNkTbP1uwkCck)                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://plasma-relay-backend.timex.io/swagger-ui/index.html)                        |                                                                                                                             |                                                                              |
-| [![tokocrypto](https://user-images.githubusercontent.com/1294454/183870484-d3398d0c-f6a1-4cce-91b8-d58792308716.jpg)](https://tokocrypto.com)                                                                 | tokocrypto         | [Tokocrypto](https://tokocrypto.com)                                                                  | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://www.tokocrypto.com/apidocs/)                                                |                                                                                                                             |                                                                              |
-| [![upbit](https://user-images.githubusercontent.com/1294454/49245610-eeaabe00-f423-11e8-9cba-4b0aed794799.jpg)](https://upbit.com)                                                                            | upbit              | [Upbit](https://upbit.com)                                                                            | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.upbit.com/docs/%EC%9A%94%EC%B2%AD-%EC%88%98-%EC%A0%9C%ED%95%9C)        |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![wavesexchange](https://user-images.githubusercontent.com/1294454/84547058-5fb27d80-ad0b-11ea-8711-78ac8b3c7f31.jpg)](https://wx.network)                                                                   | wavesexchange      | [Waves.Exchange](https://wx.network)                                                                  | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://docs.wx.network)                                                            |                                                                                                                             |                                                                              |
-| [![wazirx](https://user-images.githubusercontent.com/1294454/148647666-c109c20b-f8ac-472f-91c3-5f658cb90f49.jpeg)](https://wazirx.com/invite/k7rrnks5)                                                        | wazirx             | [WazirX](https://wazirx.com/invite/k7rrnks5)                                                          | [![API Version 2](https://img.shields.io/badge/2-lightgray)](https://docs.wazirx.com/#public-rest-api-for-wazirx)                                |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![whitebit](https://user-images.githubusercontent.com/1294454/66732963-8eb7dd00-ee66-11e9-849b-10d9282bb9e0.jpg)](https://whitebit.com/referral/d9bdf40e-28f2-4b52-b2f9-cd1415d82963)                        | whitebit           | [WhiteBit](https://whitebit.com/referral/d9bdf40e-28f2-4b52-b2f9-cd1415d82963)                        | [![API Version 4](https://img.shields.io/badge/4-lightgray)](https://github.com/whitebit-exchange/api-docs)                                      |                                                                                                                             | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![woo](https://user-images.githubusercontent.com/1294454/150730761-1a00e5e0-d28c-480f-9e65-089ce3e6ef3b.jpg)](https://x.woo.org/register?ref=YWOWC96B)                                                       | woo                | [WOO X](https://x.woo.org/register?ref=YWOWC96B)                                                      | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://docs.woo.org/)                                                              | [![CCXT Certified](https://img.shields.io/badge/CCXT-Certified-green.svg)](https://github.com/ccxt/ccxt/wiki/Certification) | [![CCXT Pro](https://img.shields.io/badge/CCXT-Pro-black)](https://ccxt.pro) |
-| [![yobit](https://user-images.githubusercontent.com/1294454/27766910-cdcbfdae-5eea-11e7-9859-03fea873272d.jpg)](https://www.yobit.net)                                                                        | yobit              | [YoBit](https://www.yobit.net)                                                                        | [![API Version 3](https://img.shields.io/badge/3-lightgray)](https://www.yobit.net/en/api/)                                                      |                                                                                                                             |                                                                              |
-| [![zaif](https://user-images.githubusercontent.com/1294454/27766927-39ca2ada-5eeb-11e7-972f-1b4199518ca6.jpg)](https://zaif.jp)                                                                               | zaif               | [Zaif](https://zaif.jp)                                                                               | [![API Version 1](https://img.shields.io/badge/1-lightgray)](https://techbureau-api-document.readthedocs.io/ja/latest/index.html)                |                                                                                                                             |                                                                              |
-| [![zonda](https://user-images.githubusercontent.com/1294454/159202310-a0e38007-5e7c-4ba9-a32f-c8263a0291fe.jpg)](https://auth.zondaglobal.com/ref/jHlbB4mIkdS1)                                               | zonda              | [Zonda](https://auth.zondaglobal.com/ref/jHlbB4mIkdS1)                                                | [![API Version *](https://img.shields.io/badge/*-lightgray)](https://docs.zondacrypto.exchange/)                                                 |                                                                                                                             |                                                                              |
 
 Besides making basic market and limit orders, some exchanges offer margin trading (leverage), various derivatives (like futures contracts and options) and also have [dark pools](https://en.wikipedia.org/wiki/Dark_pool), [OTC](https://en.wikipedia.org/wiki/Over-the-counter_(finance)) (over-the-counter trading), merchant APIs and much more.
 
@@ -194,6 +208,26 @@ print (ccxt.exchanges)
 include 'ccxt.php';
 var_dump (\ccxt\Exchange::$exchanges);
 ```
+#### **Go**
+```go
+import (
+    "fmt"
+    "github.com/ccxt/ccxt/go/v4"
+)
+
+fmt.Println(ccxt.Exchanges)
+```
+#### **C#**
+```csharp
+using ccxt;
+
+Console.WriteLine(string.Join(", ", ccxt.Exchange.exchanges));
+```
+#### **Java**
+```java
+import io.github.ccxt.Exchange;
+// use Exchange.dynamicallyCreateInstance(id, config) to create exchanges
+```
 <!-- tabs:end -->
 
 An exchange can be instantiated like shown in the examples below:
@@ -205,8 +239,8 @@ const ccxt = require ('ccxt')
 let exchange = new ccxt.kraken () // default id
 let kraken1 = new ccxt.kraken ({ id: 'kraken1' })
 let kraken2 = new ccxt.kraken ({ id: 'kraken2' })
-let id = 'coinbasepro'
-let coinbasepro = new ccxt[id] ();
+let id = 'coinbaseexchange'
+let coinbaseexchange = new ccxt[id] ();
 
 // from variable id
 const exchangeId = 'binance'
@@ -224,7 +258,7 @@ okcoin1 = ccxt.okcoin ({ 'id': 'okcoin1' })
 okcoin2 = ccxt.okcoin ({ 'id': 'okcoin2' })
 id = 'btcchina'
 btcchina = eval ('ccxt.%s ()' % id)
-coinbasepro = getattr (ccxt, 'coinbasepro') ()
+coinbaseexchange = getattr (ccxt, 'coinbaseexchange') ()
 
 # from variable id
 exchange_id = 'binance'
@@ -242,9 +276,7 @@ The ccxt library in PHP uses builtin UTC/GMT time functions, therefore you are r
 // PHP
 date_default_timezone_set('UTC');
 include 'ccxt.php';
-$bitfinex = new \ccxt\bitfinex(); // default id
-$bitfinex1 = new \ccxt\bitfinex(array('id' => 'bitfinex1'));
-$bitfinex2 = new \ccxt\bitfinex(array('id' => 'bitfinex2'));
+$bitfinex = new \ccxt\bitfinex();
 $id = 'kraken';
 $exchange = '\\ccxt\\' . $id;
 $kraken = new $exchange();
@@ -257,7 +289,147 @@ $exchange = new $exchange_class(array(
     'secret' => 'YOUR_SECRET',
 ));
 ```
+#### **Go**
+```go
+import (
+    "github.com/ccxt/ccxt/go/v4"
+)
+
+bitfinex := ccxt.NewBitfinex(nil) // default id
+
+// from variable id
+exchange := ccxt.CreateExchange("binance", map[string]interface{}{
+    "apiKey": "YOUR_API_KEY",
+    "secret": "YOUR_SECRET",
+})
+```
+#### **C#**
+```csharp
+using ccxt;
+
+var kraken = new Kraken(); // default id
+
+// with config
+var binance = new Binance(new Dictionary<string, object>() {
+    { "apiKey", "YOUR_API_KEY" },
+    { "secret", "YOUR_SECRET" },
+});
+```
+#### **Java**
+```java
+import io.github.ccxt.exchanges.Kraken;
+import io.github.ccxt.exchanges.Binance;
+import java.util.HashMap;
+import java.util.Map;
+
+Kraken kraken = new Kraken();
+
+// with config
+Map<String, Object> config = new HashMap<>();
+config.put("apiKey", "YOUR_API_KEY");
+config.put("secret", "YOUR_SECRET");
+Binance binance = new Binance(config);
+```
 <!-- tabs:end -->
+
+### Features
+
+Major exchanges have the `.features` property available, where you can see what methods and functionalities are supported for each market-type (if any method is set to `null/undefined` it means method is "not supported" by the exchange)
+
+*this feature is currently a work in progress and might be incomplete, feel free to report any issues you find in it*
+
+```Javascript
+const exchange = new ccxt.binance()
+console.log(exchange.features);
+
+// outputs like:
+{
+  spot: {
+    sandbox: true, // whether testnet is supported
+    createOrder: {
+      triggerPrice: true,          // if trigger order is supported
+      triggerPriceType: undefined, // if trigger price type is supported (last, mark, index)
+      triggerDirection: false,     // if trigger direction is supported (ascending, descending)
+      stopLossPrice: true,         // if you can use createOrder to place a standalone stop-loss order (read "Stop Loss Orders" paragraph) 
+      takeProfitPrice: true,       // ... similar as above
+      stopLoss: {                  // if attached stopLoss can be sent together with an primary entry order
+        triggerPriceType: {
+            last: true,
+            mark: true,
+            index: true,
+        },
+        price: true,               // if 'limit' price is supported to be set (otherwise only market order would be supported)
+      },
+      takeProfit : ...,            // ... similar as above
+      marginMode: true,            // if `marginMode` param is supported (cross, isolated)
+      timeInForce: {               // supported TIF types
+        GTC: true,
+        IOC: true,
+        FOK: true,
+        PO: true,
+        GTD: false
+      },
+      hedged: false,              // if `hedged` param is supported (true, false)
+      leverage: false,            // if `leverage` param is supported (true, false)
+      selfTradePrevention: true,  // if `selfTradePrevention` param is supported (true, false)
+      trailing: true,             // if trailing order is supported
+      iceberg: true,              // if iceberg order is supported
+      marketBuyByCost: true,      // if creating market buy order is possible with `cost` param
+      marketBuyRequiresPrice: true,// if creating market buy order (if 'cost' not used) requires `price` param to be set
+    },
+    createOrders: {
+        'max': 50,              // if batch order creation is supported
+    },
+    fetchMyTrades: {
+      limit: 1000,              // max limit per call
+      daysBack: undefined,      // max historical period that can be accessed
+      untilDays: 1              // if `until` param is supported, then this is permitted distance from `since`
+    },
+    fetchOrder: {
+      marginMode: true,         // when supported, margin order should be fetched with this flag
+      trigger: false,           // similar as above
+      trailing: false           // similar as above
+    },
+    // other methods have similar properties
+    fetchOpenOrders: {
+      limit: undefined,
+      marginMode: true,
+      trigger: false,
+      trailing: false
+    },
+    fetchOrders: {
+      limit: 1000,
+      daysBack: undefined,
+      untilDays: 10000,
+      marginMode: true,
+      trigger: false,
+      trailing: false
+    },
+    fetchClosedOrders: {
+      limit: 1000,
+      daysBackClosed: undefined, // max days-back for closed orders
+      daysBackCanceled: undefined, // max days-back for canceled orders
+      untilDays: 10000,
+      marginMode: true,
+      trigger: false,
+      trailing: false
+    },
+    fetchOHLCV: {
+      paginate: true,
+      limit: 1000
+    }
+  },
+  swap: {
+    linear: { ... }, // similar to above dict
+    inverse: { ... }, // similar to above dict
+  }
+  future: {
+    linear: { ... }, // similar to above dict
+    inverse: { ... }, // similar to above dict
+  }
+}
+```
+
 
 ### Overriding Exchange Properties Upon Instantiation
 
@@ -309,6 +481,40 @@ $exchange = new $exchange_class(array(
     ),
 ));
 $exchange->options['adjustForTimeDifference'] = false;
+```
+#### **Go**
+```go
+exchange := ccxt.NewBinance(map[string]interface{}{
+    "rateLimit": 10000, // unified exchange property
+    "headers": map[string]interface{}{
+        "YOUR_CUSTOM_HTTP_HEADER": "YOUR_CUSTOM_VALUE",
+    },
+    "options": map[string]interface{}{
+        "adjustForTimeDifference": true, // exchange-specific option
+    },
+})
+exchange.Options.Store("adjustForTimeDifference", false)
+```
+#### **C#**
+```csharp
+var exchange = new Binance(new Dictionary<string, object>() {
+    { "rateLimit", 10000 }, // unified exchange property
+    { "headers", new Dictionary<string, object>() {
+        { "YOUR_CUSTOM_HTTP_HEADER", "YOUR_CUSTOM_VALUE" },
+    } },
+    { "options", new Dictionary<string, object>() {
+        { "adjustForTimeDifference", true }, // exchange-specific option
+    } },
+});
+exchange.options["adjustForTimeDifference"] = false;
+```
+#### **Java**
+```java
+Map<String, Object> config = new HashMap<>();
+config.put("rateLimit", 10000);
+config.put("options", Map.of("adjustForTimeDifference", true));
+Exchange exchange = Exchange.dynamicallyCreateInstance("binance", config);
+((Map<String, Object>) exchange.options).put("adjustForTimeDifference", false);
 ```
 <!-- tabs:end -->
 
@@ -375,6 +581,21 @@ exchange.set_sandbox_mode(True)  # enable sandbox mode
 $exchange = new \ccxt\binance($config);
 $exchange->set_sandbox_mode(true); // enable sandbox mode
 ```
+#### **Go**
+```go
+exchange := ccxt.NewBinance(config)
+exchange.SetSandboxMode(true) // enable sandbox mode
+```
+#### **C#**
+```csharp
+var exchange = new Binance(config);
+exchange.setSandboxMode(true); // enable sandbox mode
+```
+#### **Java**
+```java
+Exchange exchange = Exchange.dynamicallyCreateInstance("binance", config);
+exchange.setSandboxMode(true); // enable sandbox mode
+```
 
 <!-- tabs:end -->
 
@@ -386,16 +607,18 @@ $exchange->set_sandbox_mode(true); // enable sandbox mode
 
 Every exchange has a set of properties and methods, most of which you can override by passing an associative array of params to an exchange constructor. You can also make a subclass and override everything.
 
+**A note on PHP arrays:** PHP has a single array type, so an empty container is both an empty dictionary and an empty list at once — the distinction is undecidable there. CCXT's base helpers therefore treat an empty PHP array as a valid dictionary (`is_dictionary(array()) === true`, and `safe_dict` will return an empty array rather than the default), while in every other supported language empty dictionaries and empty lists are distinct types and an empty list is not a dictionary. Code that must distinguish an empty dict from an empty list should not rely on the container alone in PHP, see https://github.com/ccxt/ccxt/pull/29704 for details.
+
 Here's an overview of generic exchange properties with values added for example:
 
 ```javascript
 {
-    'id':   'exchange'                   // lowercase string exchange id
-    'name': 'Exchange'                   // human-readable string
+    'id':   'exchange',                  // lowercase string exchange id
+    'name': 'Exchange',                  // human-readable string
     'countries': [ 'US', 'CN', 'EU' ],   // array of ISO country codes
     'urls': {
         'api': 'https://api.example.com/data',  // string or dictionary of base API URLs
-        'www': 'https://www.example.com'        // string website URL
+        'www': 'https://www.example.com',       // string website URL
         'doc': 'https://docs.example.com/api',  // string URL or array of URLs
     },
     'version':         'v1',             // string ending with digits
@@ -435,15 +658,15 @@ Here's an overview of generic exchange properties with values added for example:
     },
     'timeout':           10000,          // number in milliseconds
     'rateLimit':         2000,           // number in milliseconds
-    'userAgent':        'ccxt/1.1.1 ...' // string, HTTP User-Agent header
+    'userAgent':       'ccxt/1.1.1 ...', // string, HTTP User-Agent header
     'verbose':           false,          // boolean, output error details
-    'markets':          { ... }          // dictionary of markets/pairs by symbol
-    'symbols':          [ ... ]          // sorted list of string symbols (traded pairs)
-    'currencies':       { ... }          // dictionary of currencies by currency code
+    'markets':          { ... },         // dictionary of markets/pairs by symbol
+    'symbols':          [ ... ],         // sorted list of string symbols (traded pairs)
+    'currencies':       { ... },         // dictionary of currencies by currency code
     'markets_by_id':    { ... },         // dictionary of array of dictionaries (markets) by id
     'currencies_by_id': { ... },         // dictionary of dictionaries (markets) by id
     'apiKey':   '92560ffae9b8a0421...',  // string public apiKey (ASCII, hex, Base64, ...)
-    'secret':   '9aHjPmW+EtRRKN/Oi...'   // string private secret key
+    'secret':   '9aHjPmW+EtRRKN/Oi...',  // string private secret key
     'password': '6kszf4aci8r',           // string password
     'uid':      '123456',                // string user id
     'options':          { ... },         // exchange-specific options
@@ -477,7 +700,7 @@ Below is a detailed description of each of the base exchange properties:
 
 - `timeout`: A timeout in milliseconds for a request-response roundtrip (default timeout is 10000 ms = 10 seconds). If the response is not received in that time, the library will throw an `RequestTimeout` exception. You can leave the default timeout value or set it to a reasonable value. Hanging forever with no timeout is not your option, for sure. You don't have to override this option in general case.
 
-- `rateLimit`: A request rate limit in milliseconds. Specifies the required minimal delay between two consequent HTTP requests to the same exchange. The built-in rate-limiter is enabled by default and can be turned off by setting the `enableRateLimit` property to false.
+- `rateLimit`: The rate limit in milliseconds. This value represents the number of milliseconds to wait between consecutive requests to stay within the exchange's rate limits. For example, if `rateLimit` is 1000, it means 1 request per second is allowed. The built-in rate-limiter is enabled by default and can be turned off by setting the `enableRateLimit` property to false.
 
 - `enableRateLimit`: A boolean (true/false) value that enables the built-in rate limiter and throttles consecutive requests. This setting is `true` (enabled) by default. **The user is required to implement own [rate limiting](#rate-limit) or leave the built-in rate limiter enabled to avoid being banned from the exchange**.
 
@@ -490,6 +713,7 @@ Below is a detailed description of each of the base exchange properties:
   import logging
   logging.basicConfig(level=logging.DEBUG)
   ```
+- `returnResponseHeaders`: If set to `true`, the HTTP response headers from the exchange will be included in the `responseHeaders` property inside the `info` field of the returned result for REST API calls. This can be useful for accessing metadata such as rate limit information or exchange-specific headers. By default, this is `false` and headers are not included in the response. Note: it's only supported when response is an object and not a list or string
 
 - `markets`: An associative array of markets indexed by common trading pairs or symbols. Markets should be loaded prior to accessing this property. Markets are unavailable until you call the `loadMarkets() / load_markets()` method on exchange instance.
 
@@ -513,7 +737,7 @@ Below is a detailed description of each of the base exchange properties:
 
 - `precisionMode`: The exchange decimal precision counting mode, read more about [Precision And Limits](#precision-and-limits)
 
-- For proxies - `proxyUrl`, `httpUrl`, `httpsUrl`, `socksProxy`, `wsProxy`, `wssProxy`, `wsSocksProxy` : An url of specific proxy. Read details in [Proxy](#proxy) section.
+- For proxies - `proxyUrl`, `httpUrl`, `httpsUrl`, `socksProxy`, `wsProxy`, `wssProxy`, `wsSocksProxy` : An url of specific proxy. See the [Proxy](#proxy) section for more details.
 
 See this section on [Overriding exchange properties](#overriding-exchange-properties-upon-instantiation).
 
@@ -562,7 +786,7 @@ See this section on [Overriding exchange properties](#overriding-exchange-proper
     - boolean `true` means the endpoint is natively available from the exchange API and unified in the ccxt library
     - `'emulated'` string means the endpoint isn't natively available from the exchange API but reconstructed (as much as possible) by the ccxt library from other available true-methods
 
-    For a complete list of all exchages and their supported methods, please, refer to this example: https://github.com/ccxt/ccxt/blob/master/examples/js/exchange-capabilities.js
+    For a complete list of all exchanges and their supported methods, please, refer to this example: https://github.com/ccxt/ccxt/blob/master/examples/js/exchange-capabilities.js
 
 ## Rate Limit
 
@@ -574,7 +798,28 @@ Most exchanges allow **up to 1 or 2 requests per second**. Exchanges may tempora
 
 **The `exchange.rateLimit` property is set to a safe default which is sub-optimal. Some exchanges may have varying rate limits for different endpoints. It is up to the user to tweak `rateLimit` according to application-specific purposes.**
 
-The CCXT library has a built-in experimental rate-limiter that will do the necessary throttling in background transparently to the user. **WARNING: users are responsible for at least some type of rate-limiting: either by implementing a custom algorithm or by doing it with the built-in rate-limiter.**.
+### What the rateLimit number means
+
+`exchange.rateLimit` is **a number of milliseconds**. It is the pause the built-in throttler keeps between requests.
+
+Requests are not all equal — each endpoint has a *cost* (also called *weight*). A cheap endpoint has a cost of 1, a heavy one might cost 20. The rule is simple:
+
+```
+pause before a request = rateLimit × cost of that request
+```
+
+So with `rateLimit = 50`, a cost-1 request waits 50 ms, and a cost-20 request waits 1000 ms.
+
+To pick the right value, start from the exchange's published limit. Say an exchange allows 12000 units of weight per minute — that is one unit every `60000 / 12000 = 5` ms, so `rateLimit = 5`. Going the other way, your effective request rate is `1000 / (rateLimit × cost)` requests per second.
+
+Keep in mind this number only controls the pacing on your side. Exchanges also apply their own per-endpoint, per-account and burst rules that one number cannot express — that is why the shipped default is conservative and why tuning `rateLimit` for your workload is up to you.
+
+The CCXT library has built-in experimental rate-limiter algorithms that will do the necessary throttling in background transparently to the user. **WARNING: users are responsible for at least some type of rate-limiting: either by implementing a custom algorithm or by doing it with the built-in rate-limiter.**
+
+CCXT has the following built-in rate-limiting algorithms:
+
+- **Leaky Bucket (default)**: Works by queueing requests and releasing them at a steady, fixed rate. Bursts of requests are smoothed out over time rather than executed immediately, which helps prevent hitting exchange rate limits while still allowing short spikes in activity to be handled gracefully.
+- **Window-Based (optional)**:  If the user provides the `{ 'rateLimiterAlgorithm': 'rollingWindow' }` option, ccxt switches from the leaky bucket model to a window-based rate limiter (the size of the window can be customized by providing `rollingWindowSize: X0000`, CCXT uses 60s as the default windowSize). A window-based limiter enforces a maximum number of requests within a fixed time window (for example, N requests per X milliseconds). Once the limit is reached, further requests are delayed until the current window expires.
 
 You can turn on/off the built-in rate-limiter with `.enableRateLimit` property, like so:
 
@@ -615,6 +860,31 @@ $exchange = new \ccxt\bitfinex (array (
 // or switch the built-in rate-limiter on or off later after instantiation
 $exchange->enableRateLimit = true; // enable
 $exchange->enableRateLimit = false; // disable
+```
+#### **Go**
+```go
+// enable built-in rate limiting upon instantiation of the exchange
+exchange := ccxt.NewBitfinex(nil) // enabled by default
+
+// or switch the built-in rate-limiter on or off later after instantiation
+exchange.EnableRateLimit = true  // enable
+exchange.EnableRateLimit = false // disable
+```
+#### **C#**
+```csharp
+// enable built-in rate limiting upon instantiation of the exchange
+var exchange = new Bitfinex(); // enabled by default
+
+// or switch the built-in rate-limiter on or off later after instantiation
+exchange.enableRateLimit = true;  // enable
+exchange.enableRateLimit = false; // disable
+```
+#### **Java**
+```java
+// enabled by default
+Exchange exchange = Exchange.dynamicallyCreateInstance("bitfinex", null);
+exchange.enableRateLimit = true;  // enable
+exchange.enableRateLimit = false; // disable
 ```
 
 <!-- tabs:end -->
@@ -722,6 +992,18 @@ If you encounter DDoS protection errors and cannot reach a particular exchange t
 - run your software in close proximity to the exchange (same country, same city, same datacenter, same server rack, same server)
 - ...
 
+## Maximum Requests capacity
+
+In asynchronous programming, CCXT allows you to schedule an unlimited number of requests. However, there's a limit on the queue length which is by default set to 1000 concurrent requests max. If you attempt to enqueue more than that, you will encounter the error: "throttle queue is over maxCapacity".
+
+In most cases, having so many pending tasks indicates suboptimal design, as new requests will be delayed until the existing tasks complete.
+
+That said, users who wish to bypass this restriction can increase the default maxCapacity during instantiation as shown below:
+
+```
+ex = ccxt.binance({'options': {'maxRequestsQueue': 9999}})
+```
+
 # Markets
 
 - [Currency Structure](#currency-structure)
@@ -740,7 +1022,7 @@ In terms of the ccxt library, every exchange offers multiple **markets** within 
 ```javascript
 {
     'id':       'btc',       // string literal for referencing within an exchange
-    'code':     'BTC',       // uppercase unified string literal code the currency
+    'code':     'BTC',       // uppercase unified string literal code of the currency
     'name':     'Bitcoin',   // string, human-readable name, if specified
     'active':    true,       // boolean, currency status (tradeable and withdrawable)
     'fee':       0.123,      // withdrawal fee, flat
@@ -765,7 +1047,7 @@ Each currency is an associative array (aka dictionary) with the following keys:
 - `id`. The string or numeric ID of the currency within the exchange. Currency ids are used inside exchanges internally to identify coins during the request/response process.
 - `code`. An uppercase string code representation of a particular currency. Currency codes are used to reference currencies within the ccxt library (explained below).
 - `name`. A human-readable name of the currency (can be a mix of uppercase & lowercase characters).
-- `fee`. The withdrawal fee value as specified by the exchange. In most cases it means a flat fixed amount paid in the same currency. If the exchnange does not specify it via public endpoints, the `fee` can be `undefined/None/null` or missing.
+- `fee`. The withdrawal fee value as specified by the exchange. In most cases it means a flat fixed amount paid in the same currency. If the exchange does not specify it via public endpoints, the `fee` can be `undefined/None/null` or missing.
 - `active`. A boolean indicating whether trading or funding (depositing or withdrawing) for this currency is currently possible, more about it here: [`active` status](#active-status).
 - `info`. An associative array of non-common market properties, including fees, rates, limits and other general market information. The internal info array is different for each particular market, its contents depend on the exchange.
 - `precision`. Precision accepted in values by exchanges upon referencing this currency. The value of this property depends on [`exchange.precisionMode`](#precision-mode).
@@ -800,7 +1082,7 @@ Each network is an associative array (aka dictionary) with the following keys:
 - `id`. The string or numeric ID of the network within the exchange. Network ids are used inside exchanges internally to identify networks during the request/response process.
 - `network`. An uppercase string representation of a particular network. Networks are used to reference networks within the ccxt library.
 - `name`. A human-readable name of the network (can be a mix of uppercase & lowercase characters).
-- `fee`. The withdrawal fee value as specified by the exchange. In most cases it means a flat fixed amount paid in the same currency. If the exchnange does not specify it via public endpoints, the `fee` can be `undefined/None/null` or missing.
+- `fee`. The withdrawal fee value as specified by the exchange. In most cases it means a flat fixed amount paid in the same currency. If the exchange does not specify it via public endpoints, the `fee` can be `undefined/None/null` or missing.
 - `active`. A boolean indicating whether trading or funding (depositing or withdrawing) for this currency is currently possible, more about it here: [`active` status](#active-status).
 - `info`. An associative array of non-common market properties, including fees, rates, limits and other general market information. The internal info array is different for each particular market, its contents depend on the exchange.
 - `precision`. Precision accepted in values by exchanges upon referencing this currency. The value of this property depends on [`exchange.precisionMode`](#precision-mode).
@@ -823,6 +1105,7 @@ Each network is an associative array (aka dictionary) with the following keys:
     'future':   false,        // whether the market is a expiring future
     'swap':     false,        // whether the market is a perpetual swap
     'option':   false,        // whether the market is an option contract
+    'stock':    false,        // whether the market is for a stock
     'contract': false,        // whether the market is a future, a perpetual swap, or an option
     'settle':   'USDT',       // the unified currency code that the contract will settle in, only set if `contract` is true
     'settleId': 'usdt',       // the currencyId of that the contract will settle in, only set if `contract` is true
@@ -833,6 +1116,7 @@ Each network is an associative array (aka dictionary) with the following keys:
     'expiryDatetime': '2022-03-26T00:00:00.000Z', // The datetime contract will in iso8601 format
     'strike': 4000,           // price at which a put or call option can be exercised
     'optionType': 'call',     // call or put string, call option represents an option with the right to buy and put an option with the right to sell
+    // note, 'taker' and 'maker' compose extended data for markets, however it might be better to use `fetchTradingFees` for more accuracy
     'taker':    0.002,        // taker fee rate, 0.002 = 0.2%
     'maker':    0.0016,       // maker fee rate, 0.0016 = 0.16%
     'percentage': true,       // whether the taker and maker fee rate is a multiplier or a fixed flat amount
@@ -852,6 +1136,10 @@ Each network is an associative array (aka dictionary) with the following keys:
         'cost':  { ... },     // same limits for order cost = price * amount
         'leverage': { ... },  // same min/max limits for the leverage of the order
     },
+    'marginModes': {
+        'cross': false,       // whether pair supports cross-margin trading
+        'isolated': false,    // whether pair supports isolated-margin trading
+    },
     'info':      { ... },     // the original unparsed market info from the exchange
 }
 ```
@@ -865,7 +1153,7 @@ Each market is an associative array (aka dictionary) with the following keys:
 - `baseId`. An exchange-specific id of the base currency for this market, not unified. Can be any string, literally. This is communicated to the exchange using the language the exchange understands.
 - `quoteId`. An exchange-specific id of the quote currency, not unified.
 - `active`. A boolean indicating whether or not trading this market is currently possible, more about it here: [`active` status](#active-status).
-- `maker`. Float, 0.0015 = 0.15%. Maker fees are paid when you provide liquidity to the exchange i.e. you *market-make* an order and someone else fills it. Maker fees are usually lower than taker fees. Fees can be negative, this is very common amongst derivative exchanges. A negative fee means the exchange will pay a rebate (reward) to the user for trading this market.
+- `maker`. Float, 0.0015 = 0.15%. Maker fees are paid when you provide liquidity to the exchange i.e. you *market-make* an order and someone else fills it. Maker fees are usually lower than taker fees. Fees can be negative, this is very common amongst derivative exchanges. A negative fee means the exchange will pay a rebate (reward) to the user for trading this market (note, 'taker' and 'maker' publicly available fees, not taking into consideration your vip-level/volume/etc. Use [`fetchTradingFees`](#fee-schedule) to get the fees specific to your account).
 - `taker`. Float, 0.002 = 0.2%. Taker fees are paid when you *take* liquidity from the exchange and fill someone else's order.
 - `percentage`. A boolean true/false value indicating whether `taker` and `maker` are multipliers or fixed flat amounts.
 - `tierBased`. A boolean true/false value indicating whether the fee depends on your trading tier (usually, your traded volume over a period of time).
@@ -874,6 +1162,39 @@ Each market is an associative array (aka dictionary) with the following keys:
 - `limits`. The minimums and maximums for prices, amounts (volumes) and costs (where cost = price * amount).
 - `optionType`. The type of the option, `call` option represents an option with the right to buy and `put` an option with the right to sell.
 - `strike`. Price at which an option can be bought or sold when it is exercised.
+- `stock`. A boolean indicating whether the market represents a stock instrument.
+
+### Bitget Stock Market Routing
+
+Bitget classifies instruments with `symbolType: 'stock'` as `stock: true`, including instruments with `isReality: 'no'`. For older instrument responses without `symbolType`, `isReality: 'yes'` is used as a fallback. An explicit `symbolType: 'crypto'` is not classified as stock. Stock-underlying derivatives retain their swap or future market type and use derivative REST endpoints, not Reality spot endpoints.
+
+Default market discovery cross-references classic spot symbols against public UTA spot instruments to populate `stock`, preserving classic market information, precision and limits. Loading with `uta: true` is not required to identify stock spot symbols.
+
+Methods requiring a symbol, including `fetchOrderBook`, `fetchTicker`, `fetchTrades`, `fetchOHLCV`, `createOrder`, `cancelOrder`, and the corresponding supported WebSocket subscriptions, derive stock routing from the loaded market. They do not accept `params.stock` or method-level stock options as routing overrides; legacy `params.stock` values are discarded. Stock spot subscriptions automatically use UTA public WebSockets; stock-underlying derivatives retain classic derivative WebSockets unless `uta: true` is selected explicitly. The `stock` selector remains available on `fetchMarkets`, `fetchTickers`, `fetchBalance` and `watchBalance`, which can operate without a symbol.
+
+This classification does not establish ownership of underlying shares or add support for the separate Stock+ securities account.
+
+### Backpack Tokenized Stocks and Equity Data
+
+`fetchMarkets({ marketType: ... })` accepts a string or array with aliases `spot` → `SPOT`, `swap` → `PERP`, and `stock` → `RFQ`. Mixed aliases and exchange-native values are normalized and deduplicated. The `stock` market-type alias selects RFQ execution; use `params.stock: true` to filter stock underlyings across spot, swap and RFQ markets.
+
+`fetchMarkets()` keeps spot, perpetual and RFQ instruments separate and deduplicates by exchange market ID. Use `marketType: ['SPOT']` or `marketType: ['PERP']` to restrict discovery without fetching securities; security-derived RFQs are included only when RFQ discovery is requested (including the default). Stock-underlying perpetuals remain swaps with `contract: true`, including `.US`/`.HK` symbols without securities metadata.
+
+`fetchCurrencies()` uses only the assets endpoint and returns both crypto and tokenized stock currencies. Symbols ending in `.US` or `.HK` are classified as `type: 'stock'`; `fetchCurrencies({ stock: true })` filters the same response to stocks only. Currency loading does not fetch securities metadata; stock market discovery still uses securities for RFQ sessions and quantity limits.
+
+Backpack documents **tokenized stocks**, not a separate native stock/ETF ownership account. Symbol-scoped market methods infer stock status from the resolved market; `params.stock` remains an explicit selector for methods without a symbol, such as `fetchBalance`, or to override the inferred behavior. RFQ statistics infer `source: 'External'`; `source: 'Venue'` and `'External'` can still be selected explicitly. This does not imply legal ownership of underlying shares.
+
+Default `loadMarkets()` discovers stock RFQs from `/api/v1/securities` alongside existing spot and perpetual markets. RFQ symbols such as `AAPL.US.RFQ/USDC` map to `AAPL.US_USDC_RFQ`; available order-book symbols such as `MU.US/USDC` remain separate. Both are spot-like tokenized assets (`stock: true`, `contract: false`), with RFQs identified by `executionModel: 'rfq'`. RFQ execution alone does not imply a stock: crypto RFQs are classified separately. RFQ amount precision and limits span the available security sessions; current-session constraints may be stricter and remain available in `market.info.security.sessions` and indicative quotes. An RFQ's `active` flag is unknown because security discovery does not establish current-session availability.
+
+For stock statistics, `fetchTicker`, `fetchTickers` and `fetchOHLCV` accept `source: 'Venue'` or `'External'`; stock and RFQ symbols infer stock routing without requiring `stock: true`. RFQ ticker/candle lookups default to External provider statistics; regular stock spot symbols default to Venue statistics. Explicit `source` and `stock` params override the inferred defaults. External tickers require `interval: '1d'`; external candles require `priceType: 'Last'`. The same market-based stock inference applies to symbol-scoped account/order methods such as `fetchMyTrades`, `fetchOrders`, `createOrder`, `cancelOrder` and `createOrders`; symbol-less stock filtering remains opt-in. RFQ-symbol statistics use the underlying stock market ID and are **not executable RFQ quotes**. Venue statistics are raw venue trading, not fair-market-value estimates. `fetchStockIndicativeQuote(symbol, side, amount)` retrieves a size-specific quote without placing an order; its `price` is an execution bound and `estimatedPrice` is not a guaranteed fill. `fetchSecurities`, `fetchStockSessions` and `fetchStockHolidays` expose exchange-specific metadata. RFQ/external order-book depth and public RFQ trade history are not fabricated; `fetchOrderBook` and `fetchTrades` require venue order-book symbols.
+
+`createOrder` on an RFQ symbol requires **base quantity**, not `cost` or `quoteQuantity`. Limit orders submit the supplied price with `executionMode: 'Immediate'`. An explicit market order uses a supplied price bound or obtains the stock indicative bound before submitting an Immediate RFQ; it is not an unbounded market order and a fill is not guaranteed. Stock RFQs validate availability and current-session size constraints using a public indicative quote, without silently rounding the requested shares. `AwaitAccept` is rejected by unified `createOrder`: the API does not allow a price in that mode, so it cannot enforce the caller's limit. Advanced callers can submit an unpriced RFQ through the implicit API and explicitly select a quote with `acceptRfqQuote(rfqId, quoteId, symbol)`. Binding/deferred acceptance is not reported as filled until the exchange reports settlement. RFQ batches, bulk cancellation, post-only, trigger/bracket, reduce-only and ordinary time-in-force parameters are unsupported. Cancel RFQs individually with `cancelOrder`. `orderExpiryTime` is an exchange-specific resting Immediate RFQ expiry, not ordinary GTC semantics.
+
+Backpack's `fetchConvertQuote(fromCode, toCode, amount)` is emulated only for a tokenized-stock RFQ pair and returns the public indicative stock quote; it is not a reserved or executable quote ID. For quote-currency-to-stock estimates, `amount` is the quote-currency budget and `params.price` may override the indicative price used to estimate a base share quantity. `createConvertTrade` submits a bounded Immediate RFQ (`amount` is shares when selling stock); when buying stock, provide `params.price` or `params.baseAmount` to define the share quantity. To accept a specific existing maker quote instead, pass its RFQ ID as `id` and `params.quoteId`. Conversion amounts reflect executed quantities and can remain unset while the RFQ is still open; an RFQ submission is not a guaranteed fill.
+
+Public-data examples: `await exchange.fetchTicker('AAPL.US.RFQ/USDC', { stock: true, source: 'External' })` retrieves provider statistics; `await exchange.fetchStockIndicativeQuote('AAPL.US.RFQ/USDC', 'buy', 1, { stock: true })` retrieves tokenized-stock execution terms, not native equity ownership. Explicit `stock: false` overrides configured defaults. In CCXT Pro, `watchTicker(symbol, { stock: true, source: 'External' })` uses external statistics, `watchBidsAsks([symbol], { stock: true })` uses indicative RFQ quotes, and RFQ `watchOrders` uses `account.rfqUpdate`. Quote stream timestamps are milliseconds; RFQ event and engine timestamps are microseconds and are converted to unified milliseconds.
+
+RFQ symbols route open orders, order history, `fetchOrder`, cancellation and `fetchMyTrades` to the dedicated RFQ endpoints. Without a symbol, `stock: true` combines stock venue orders/fills and requester RFQ records; `rfq: true` selects RFQ records only. History pagination remains exchange-specific (`limit`, `offset`, `sortDirection`); `since`/`until` on RFQ fills are local filters on the retrieved page, not automatic pagination. `fetchBalance({ stock: true })` filters stock asset balances from the ordinary capital account; derivatives `fetchPositions` is not a stock-holdings API. RFQ cancellation preserves the returned status: a cancellation request on a binding resting RFQ can remain open pending settlement or cancellation confirmation, and other binding RFQs cannot be cancelled.
 
 ## Active Status
 
@@ -885,56 +1206,51 @@ Note: the `false` value for the `active` property doesn't always guarantee that 
 
 ## Precision And Limits
 
-**Do not confuse `limits` with `precision`!** Precision has nothing to do with min limits. A precision of 8 digits does not necessarily mean a min limit of 0.00000001. The opposite is also true: a min limit of 0.0001 does not necessarily mean a precision of 4.
+**Do not confuse `limits` with `precision`!** Precision has nothing to do with min limits. A precision of `0.01` does not necessarily mean that a minimum limit for market is `0.01`. The opposite is also true: a min limit of `0.01` does not necessarily mean a precision is `0.01`.
 
 Examples:
 
-1. `(market['limits']['amount']['min'] == 0.05) && (market['precision']['amount'] == 4)`
-
-  In this example the **amount** of any order placed on the market **must satisfy both conditions**:
+1.
+```
+market['limits']['amount']['min'] == 0.05 &&
+market['precision']['amount'] == 0.0001 &&
+market['precision']['price'] == 0.01
+```
 
   - The *amount value* should be >= 0.05:
     ```diff
     + good: 0.05, 0.051, 0.0501, 0.0502, ..., 0.0599, 0.06, 0.0601, ...
     - bad: 0.04, 0.049, 0.0499
     ```
-  - *Precision of the amount* should be up to 4 decimal digits:
+  - *Precision of the amount* should be up to 4 digits after dot (0.0001):
     ```diff
-    + good: 0.05, 0.051, 0.052, ..., 0.0531, ..., 0.06, ... 0.0719, ...
+    + good: 0.05, 0.0501, ..., 0.06, ..., 0.0719, ...
     - bad: 0.05001, 0.05000, 0.06001
     ```
-
-2. `(market['limits']['price']['min'] == 0.019) && (market['precision']['price'] == 5)`
-
-  In this example the **price** of any order placed on the market **must satisfy both conditions**:
-
-  - The *price value* should be >= 0.019:
+  - *Precision of the price* should be up to 2 digits after dot (0.01):
     ```diff
-    + good: 0.019, ... 0.0191, ... 0.01911, 0.01912, ...
-    - bad: 0.016, ..., 0.01699
+    + good: 1.6, 1.61, 123.01, ..., 1234.56, ...
+    - bad: 1.601, ..., 123.012, ..., 1234.567
     ```
-  - *Precision of price* should be 5 decimal digits or less:
-    ```diff
-    + good: 0.02, 0.021, 0.0212, 0.02123, 0.02124, 0.02125, ...
-    - bad: 0.017000, 0.017001, ...
-    ```
+  - 
 
-3. `(market['limits']['amount']['min'] == 50) && (market['precision']['amount'] == -1)`
+2. `(market['precision']['amount'] == -1)`
 
-  In this example **both conditions must be satisfied**:
-
-  - The *amount value* should be greater than or equal to 50:
+    A negative *precision* might only theoretically happen if exchange's `precisionMode` is `SIGNIFICANT_DIGIT` or `DECIMAL_PRECISION`. It means that the amount should be an integer multiple of 10 (to the absolute power specified):
     ```diff
-    + good: 50, 60, 70, 80, 90, 100, ... 2000, ...
-    - bad: 1, 2, 3, ..., 9
-    ```
-  - A negative *amount precision* means that the amount should be an integer multiple of 10 (to the absolute power specified):
-    ```diff
-    + good: 50, ..., 110, ... 1230, ..., 1000000, ..., 1234560, ...
+    + good: 10, 50, ..., 110, ... 1230, ..., 1000000, ..., 1234560, ...
     - bad: 9.5, ... 10.1, ..., 11, ... 200.71, ...
     ```
+    In case of `-2` the acceptable values would be multiple of `100` (e.g. 100, 200, ... ), and so on.
 
-*The `precision` and `limits` params are currently under heavy development, some of these fields may be missing here and there until the unification process is complete. This does not influence most of the orders but can be significant in extreme cases of very large or very small orders.*
+
+#### Precision Mode
+
+Supported precision modes in `exchange['precisionMode']` are:
+
+- `TICK_SIZE` – almost all exchanges use this precision mode. In this mode, the numbers in `market_or_currency['precision']` designate the minimal precision fractions (floats) for rounding or truncating.
+- `SIGNIFICANT_DIGITS` – counts non-zero digits only, some exchanges (`bitfinex` and maybe a few other) implement this mode of counting decimals. With this mode of precision, the numbers in `market_or_currency['precision']` designate the Nth place of the last significant (non-zero) decimal digit after the dot.
+- `DECIMAL_PLACES` (**DEPRECATED, CCXT no longer uses this mode anywhere**) – counts all digits. With this mode of precision, the numbers in `market_or_currency['precision']` designate the number of decimal digits after the dot for further rounding or truncation.
 
 ### Notes On Precision And Limits
 
@@ -961,14 +1277,6 @@ Supported rounding modes are:
 - `TRUNCATE`– will cut off the digits after certain precision
 
 The decimal precision counting mode is available in the `exchange.precisionMode` property.
-
-#### Precision Mode
-
-Supported precision modes in `exchange['precisionMode']` are:
-
-- `DECIMAL_PLACES` – counts all digits, 99% of exchanges use this counting mode. With this mode of precision, the numbers in `market_or_currency['precision']` designate the number of decimal digits after the dot for further rounding or truncation.
-- `SIGNIFICANT_DIGITS` – counts non-zero digits only, some exchanges (`bitfinex` and maybe a few other) implement this mode of counting decimals. With this mode of precision, the numbers in `market_or_currency['precision']` designate the Nth place of the last significant (non-zero) decimal digit after the dot.
-- `TICK_SIZE` – some exchanges only allow a multiple of a specific value (`bitmex` uses this mode, for example). In this mode, the numbers in `market_or_currency['precision']` designate the minimal precision fractions (floats) for rounding or truncating.
 
 #### Padding Mode
 
@@ -1000,6 +1308,22 @@ def decimal_to_precision(n, rounding_mode=ROUND, precision=None, counting_mode=D
 #### **PHP**
 ```php
 function decimalToPrecision ($x, $roundingMode = ROUND, $numPrecisionDigits = null, $countingMode = DECIMAL_PLACES, $paddingMode = NO_PADDING)
+```
+
+#### **Go**
+```go
+func (this *Exchange) DecimalToPrecision(value any, roundingMode any, numPrecisionDigits any, args ...any) any
+```
+
+#### **C#**
+```csharp
+public static string DecimalToPrecision(object x, object roundingMode, object numPrecisionDigits, object countingMode = null, object paddingMode = null)
+```
+
+#### **Java**
+```java
+String formattedAmount = exchange.getExchange().amountToPrecision(symbol, amount);
+String formattedPrice = exchange.getExchange().priceToPrecision(symbol, price);
 ```
 
 <!-- tabs:end -->
@@ -1036,6 +1360,25 @@ function amount_to_precision($symbol, $amount)
 function price_to_precision($symbol, $price)
 function cost_to_precision($symbol, $cost)
 function currency_to_precision($code, $amount)
+```
+#### **Go**
+```go
+func (this *Exchange) AmountToPrecision(symbol any, amount any) any
+func (this *Exchange) PriceToPrecision(symbol any, price any) any
+func (this *Exchange) CostToPrecision(symbol any, cost any) any
+func (this *Exchange) CurrencyToPrecision(code any, fee any, optionalArgs ...any) any
+```
+#### **C#**
+```csharp
+public virtual object amountToPrecision(object symbol, object amount)
+public virtual object priceToPrecision(object symbol, object price)
+public virtual object costToPrecision(object symbol, object cost)
+public virtual object currencyToPrecision(object code, object fee, object networkCode = null)
+```
+#### **Java**
+```java
+String formattedAmount = exchange.getExchange().amountToPrecision(symbol, amount);
+String formattedPrice = exchange.getExchange().priceToPrecision(symbol, price);
 ```
 <!-- tabs:end -->
 
@@ -1080,6 +1423,36 @@ $formatted_amount = $exchange->amount_to_precision($symbol, $amount);
 $formatted_price = $exchange->price_to_precision($symbol, $price);
 echo $formatted_amount, " ", $formatted_price, "\n";
 ```
+#### **Go**
+```go
+exchange.LoadMarkets()
+symbol := "BTC/USDT"
+amount := 1.2345678 // amount in base currency BTC
+price := 87654.321  // price in quote currency USDT
+formattedAmount := exchange.AmountToPrecision(symbol, amount)
+formattedPrice := exchange.PriceToPrecision(symbol, price)
+fmt.Println(formattedAmount, formattedPrice)
+```
+#### **C#**
+```csharp
+await exchange.LoadMarkets();
+var symbol = "BTC/USDT";
+var amount = 1.2345678; // amount in base currency BTC
+var price = 87654.321;  // price in quote currency USDT
+var formattedAmount = exchange.amountToPrecision(symbol, amount);
+var formattedPrice = exchange.priceToPrecision(symbol, price);
+Console.WriteLine(formattedAmount + " " + formattedPrice);
+```
+#### **Java**
+```java
+exchange.loadMarkets(false);
+String symbol = "BTC/USDT";
+double amount = 1.2345678;
+double price = 87654.321;
+String formattedAmount = exchange.getExchange().amountToPrecision(symbol, amount);
+String formattedPrice = exchange.getExchange().priceToPrecision(symbol, price);
+System.out.println(formattedAmount + " " + formattedPrice);
+```
 <!-- tabs:end -->
 
 More practical examples that describe the behavior of `exchange.precisionMode`:
@@ -1115,7 +1488,9 @@ exchange.amountToPrecision (symbol, 123.4567890123456789) === 123.45678
 
 In most cases you are required to load the list of markets and trading symbols for a particular exchange prior to accessing other API methods. If you forget to load markets the ccxt library will do that automatically upon your first call to the unified API. It will send two HTTP requests, first for markets and then the second one for other data, sequentially. For that reason, your first call to a unified CCXT API method like fetchTicker, fetchBalance, etc will take more time, than the consequent calls, since it has to do more work loading the market information from the exchange API. See [Notes On Rate Limiter](#notes-on-rate-limiter) for more details.
 
-In order to load markets manually beforehand call the `loadMarkets ()` / `load_markets ()` method on an exchange instance. It returns an associative array of markets indexed by trading symbol. If you want more control over the execution of your logic, preloading markets by hand is recommended.
+In order to load markets beforehand call the `loadMarkets ()` / `load_markets ()` method on an exchange instance. It returns an associative array of markets indexed by trading symbol. If you want more control over the execution of your logic, it is recommended to call and wait for the `loadMarkets()` method first.
+
+Apart from the market info stored in the `.markets` property, the `loadMarkets()` call also fetches the currencies data from exchanges that have a corresponding endpoint and stores it in the `.currencies` property. Manually calling `fetchMarkets()` and `fetchCurrencies()` is not recommended to end-users. The recommended way of loading markets is by calling the `loadMarkets()` method.
 
 <!-- tabs:start -->
 
@@ -1137,18 +1512,182 @@ print(okcoin.id, markets)
 
 #### **PHP**
 ```php
-$id = 'huobipro';
+$id = 'htx';
 $exchange = '\\ccxt\\' . $id;
-$huobipro = new $exchange();
-$markets = $huobipro->load_markets();
-var_dump($huobipro->id, $markets);
+$htx = new $exchange();
+$markets = $htx->load_markets();
+var_dump($htx->id, $markets);
+```
+
+#### **Go**
+```go
+kraken := ccxt.NewKraken(nil)
+markets, err := kraken.LoadMarkets()
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println(kraken.GetId(), len(markets))
+```
+
+#### **C#**
+```csharp
+var kraken = new Kraken();
+var markets = await kraken.LoadMarkets();
+Console.WriteLine(kraken.id + " " + markets.Count + " markets");
+```
+
+#### **Java**
+```java
+Kraken kraken = new Kraken();
+Map<String, MarketInterface> markets = kraken.loadMarkets(false);
+System.out.println(kraken.id + " " + markets.size() + " markets");
 ```
 
 <!-- tabs:end -->
 
-Apart from the market info, the `loadMarkets()` call will also load the currencies from the exchange and will cache the info in the `.markets` and the `.currencies` properties respectively.
+### Reloading Markets
 
-The user can also bypass the cache and call unified methods for fetching that information from the exchange endpoints directly, `fetchMarkets()` and `fetchCurrencies()`, though using these methods is not recommended for end-users. The recommended way to preload markets is by calling the `loadMarkets()` unified method. However, new exchange integrations are required to implement these methods if the underlying exchange has the corresponding API endpoints.
+To refresh the cached data and force re-fetching or reloading of the latest markets and currencies info, call `loadMarkets(true)` / `load_markets(True)` to pass a true value in the `reload` argument. See [Market Cache Force Reload](#market-cache-force-reload) for per-language examples.
+
+### Sharing Markets Between Exchange Instances
+
+To optimize memory usage and reduce redundant API calls, you can share market data between multiple instances of the same exchange. This is especially useful when creating multiple exchange instances or when you want to reuse market data that has already been loaded.
+
+<!-- tabs:start -->
+
+#### **Javascript**
+```javascript
+(async () => {
+    // Create first exchange instance and load markets
+    let exchange1 = new ccxt.binance()
+    await exchange1.loadMarkets()
+    
+    // Create second exchange instance
+    let exchange2 = new ccxt.binance()
+    
+    // Share markets from first instance to second using the setMarketsFromExchange method
+    exchange2.setMarketsFromExchange(exchange1)
+    
+    // Now exchange2 can use the shared markets without loading them
+    console.log(exchange2.symbols) // Available immediately
+    
+    // When calling loadMarkets on exchange2, it will use cached markets
+    await exchange2.loadMarkets() // No API call, uses shared markets
+})()
+```
+
+#### **Python**
+```python
+# Create first exchange instance and load markets
+exchange1 = ccxt.binance()
+exchange1.load_markets()
+
+# Create second exchange instance
+exchange2 = ccxt.binance()
+
+# Share markets from first instance to second using the setMarketsFromExchange method
+exchange2.set_markets_from_exchange(exchange1)
+
+# Now exchange2 can use the shared markets without loading them
+print(exchange2.symbols)  # Available immediately
+
+# When calling load_markets on exchange2, it will use cached markets
+exchange2.load_markets()  # No API call, uses shared markets
+```
+
+#### **PHP**
+```php
+// Create first exchange instance and load markets
+$exchange1 = new \ccxt\binance();
+$exchange1->load_markets();
+
+// Create second exchange instance
+$exchange2 = new \ccxt\binance();
+
+// Share markets from first instance to second using the setMarketsFromExchange method
+$exchange2->set_markets_from_exchange($exchange1);
+
+// Now exchange2 can use the shared markets without loading them
+var_dump($exchange2->symbols); // Available immediately
+
+// When calling load_markets on exchange2, it will use cached markets
+$exchange2->load_markets(); // No API call, uses shared markets
+```
+
+#### **Go**
+```go
+// Create first exchange instance and load markets
+binance1 := ccxt.NewBinance(nil)
+markets, err := binance1.LoadMarkets()
+if err != nil {
+    // Handle error
+}
+
+// Create second exchange instance
+binance2 := ccxt.NewBinance(nil)
+
+// Share markets from first instance to second using the SetMarketsFromExchange method
+binance2.SetMarketsFromExchange(binance1)
+
+// Now binance2 can use the shared markets without loading them
+fmt.Printf("Symbols loaded: %d\n", len(binance2.GetSymbols()))
+```
+
+#### **C#**
+```csharp
+// Create first exchange instance and load markets
+var binance1 = new Binance();
+await binance1.LoadMarkets();
+
+// Create second exchange instance
+var binance2 = new Binance();
+
+// Share markets from first instance to second using the setMarketsFromExchange method
+binance2.setMarketsFromExchange(binance1);
+
+// Now binance2 can use the shared markets without loading them
+Console.WriteLine($"Symbols loaded: {binance2.symbols?.Count ?? 0}");
+```
+
+#### **Java**
+```java
+Exchange exchange1 = Exchange.dynamicallyCreateInstance("binance", null);
+exchange1.loadMarkets(false);
+
+Exchange exchange2 = Exchange.dynamicallyCreateInstance("binance", null);
+// share markets from exchange1 to exchange2
+exchange2.setMarketsFromExchange(exchange1);
+```
+
+<!-- tabs:end -->
+
+**Benefits of Market Sharing:**
+- **Memory Efficiency**: Multiple exchange instances share the same market objects in memory
+- **Performance**: Eliminates redundant API calls for market data
+- **Resource Conservation**: Reduces network requests and API rate limit usage
+- **Persistence**: Market data remains available even if individual exchange instances are destroyed
+
+**Alternative Simple Assignment:**
+
+If you prefer direct property assignment, you can also share markets by directly assigning the `markets` property:
+
+```javascript
+// Simple direct assignment (ensure both exchanges are of same type)
+exchange2.markets = exchange1.markets;
+exchange2.symbols = exchange1.symbols;  // Also copy symbols for full functionality
+```
+
+However, using the `setMarketsFromExchange()` method is recommended as it:
+- Validates that both exchanges are of the same type
+- Ensures all related market data is properly copied
+- Provides better error handling
+
+**Important Notes:**
+- Only share markets between instances of the same exchange type
+- Market sharing is most effective when both instances use the same API credentials and configuration
+- The shared market objects will persist in memory as long as at least one reference exists
+- Both the `setMarketsFromExchange()` method and direct assignment create shared references, not copies
 
 ## Symbols And Market Ids
 
@@ -1252,6 +1791,37 @@ $okcoin->markets_by_id['btc_usd'][0];              // id → market (get market 
 $okcoin->markets['BTC/USD']['id'];              // symbol → id (get id by symbol)
 $okcoin->markets_by_id['btc_usd'][0]['symbol']; // id → symbol (get symbol by id)
 ```
+#### **Go**
+```go
+exchange := ccxt.NewKraken(nil)
+exchange.LoadMarkets()
+
+btcUsd := exchange.Market("BTC/USD")          // get market structure by symbol
+marketId := exchange.MarketId("BTC/USD")      // get market id by symbol
+
+symbols := exchange.GetSymbols()              // get a list of symbols
+fmt.Println(exchange.GetId(), symbols)        // print all symbols
+fmt.Println(btcUsd, marketId)
+```
+#### **C#**
+```csharp
+var exchange = new Kraken();
+await exchange.LoadMarkets();
+
+var btcUsd = exchange.market("BTC/USD");       // symbol → market (get market by symbol)
+var marketId = exchange.marketId("BTC/USD");   // symbol → id (get market id by symbol)
+
+var symbols = exchange.symbols;                // get a list of symbols
+Console.WriteLine(exchange.id + " " + string.Join(", ", symbols)); // print all symbols
+```
+#### **Java**
+```java
+Kraken exchange = new Kraken();
+Map<String, MarketInterface> markets = exchange.loadMarkets(false);
+
+MarketInterface btcUsd = markets.get("BTC/USD");  // symbol → market
+String marketId = btcUsd.id;                       // symbol → id
+```
 
 <!-- tabs:end -->
 
@@ -1269,18 +1839,28 @@ Historically various symbolic names have been used to designate same trading pai
 - `BCHABC → BCH`: On November 15 2018 Bitcoin Cash forked the second time, so, now there is `BCH` (for BCH ABC) and `BSV` (for BCH SV).
 - `BCHSV → BSV`: This is a common substitution mapping for the Bitcoin Cash SV fork (some exchanges call it `BSV`, others call it `BCHSV`, we use the former).
 - `DSH → DASH`: Try not to confuse symbols and currencies. The `DSH` (Dashcoin) is not the same as `DASH` (Dash). Some exchanges have `DASH` labelled inconsistently as `DSH`, the ccxt library does a correction for that as well (`DSH → DASH`), but only on certain exchanges that have these two currencies confused, whereas most exchanges have them both correct. Just remember that `DASH/BTC` is not the same as `DSH/BTC`.
-- `XRB` → `NANO`: `NANO` is the newer code for RaiBlocks, thus, CCXT unified API uses will replace the older `XRB` with `NANO` where needed. https://hackernoon.com/nano-rebrand-announcement-9101528a7b76
+- `XRB` → `NANO`: `NANO` is the newer code for RaiBlocks, thus, CCXT unified API will replace the older `XRB` with `NANO` where needed. https://hackernoon.com/nano-rebrand-announcement-9101528a7b76
 - `USD` → `USDT`: Some exchanges, like Bitfinex, HitBTC and a few other name the currency as `USD` in their listings, but those markets are actually trading `USDT`. The confusion can come from a 3-letter limitation on symbol names or may be due to other reasons. In cases where the traded currency is actually `USDT` and is not `USD` – the CCXT library will perform `USD` → `USDT` conversion. Note, however, that some exchanges  have both `USD` and `USDT` symbols, for example, Kraken has a `USDT/USD` trading pair.
 
 #### Notes On Naming Consistency
 
-Each exchange has an associative array of substitutions for cryptocurrency symbolic codes in the `exchange.commonCurrencies` property. Sometimes the user may notice exotic symbol names with mixed-case words and spaces in the code. The logic behind having these names is explained by the rules for resolving conflicts in naming and currency-coding when one or more currencies have the same symbolic code with different exchanges:
+Each exchange has an associative array of substitutions for cryptocurrency symbolic codes in the `exchange.commonCurrencies` property, like:
+```
+'commonCurrencies' : {
+    'XBT': 'BTC',
+    'OPTIMISM': 'OP',
+    // ... etc
+}
+```
+where key represents actual name how exchange engine refers to that coin, and the value represents what you want to refer to it with through ccxt.
+
+Sometimes the user may notice exotic symbol names with mixed-case words and spaces in the code. The logic behind having these names is explained by the rules for resolving conflicts in naming and currency-coding when one or more currencies have the same symbolic code with different exchanges:
 
 - First, we gather all info available from the exchanges themselves about the currency codes in question. They usually have a description of their coin listings somewhere in their API or their docs, knowledgebases or elsewhere on their websites.
 - When we identify each particular cryptocurrency standing behind the currency code, we look them up on [CoinMarketCap](https://coinmarketcap.com).
 - The currency that has the greatest market capitalization of all wins the currency code and keeps it. For example, HOT often stand for either `Holo` or `Hydro Protocol`. In this case `Holo` retains the code `HOT`, and `Hydro Protocol` will have its name as its code, literally, `Hydro Protocol`. So, there may be trading pairs with symbols like `HOT/USD` (for `Holo`) and `Hydro Protocol/USD` – those are two different markets.
 - If market cap of a particular coin is unknown or is not enough to determine the winner, we also take trading volumes and other factors into consideration.
-- When the winner is determined all other competing currencies get their code names properly remapped and substituted within conflicting exchanges via `.commonCurrencies`.
+- When the winner is determined all other competing currencies get their code names properly remapped and substituted within conflicting exchanges via `.commonCurrencies`. **Note, it should be defined before '.loadMarkets()' happens!**
 - Unfortunately this is a work in progress, because new currencies get listed daily and new exchanges are added from time to time, so, in general this is a never-ending process of self-correction in a quickly changing environment, practically, in *"live mode"*. We are thankful for all reported conflicts and mismatches you may find.
 
 #### Questions On Naming Consistency
@@ -1390,14 +1970,16 @@ A future market symbol consists of the underlying currency, the quoting currency
 | Litecoin                              | LTC          |
 | Dogecoin                              | DOGE         |
 | Stellar                               | XLM          |
-| Tron                                  | TRX          |
+| Tron                                  | TRX (For TRX) / TRC20 (For Tokens)         |
 | Ethereum Classic                      | ETC          |
 | Zcash                                 | ZEC          |
+| BSC (Binance Smart Chain)             | BEP20        |
 | Monero                                | XMR          |
 | Cardano                               | ADA          |
 | Tezos                                 | XTZ          |
 | Cosmos                                | ATOM         |
 | Solana                                | SOL          |
+| BNB Beacon Chain                      | BEP2         |
 | Polkadot                              | DOT          |
 | Algorand                              | ALGO         |
 | Avalanche                             | AVAX         |
@@ -1466,6 +2048,30 @@ $reloadedMarkets = $bitfinex->load_markets(true); // force HTTP reload = true
 var_dump($bitfinex->markets['XRP/BTC']);
 ```
 
+#### **Go**
+```go
+kraken := ccxt.NewKraken(map[string]interface{}{"verbose": true}) // log HTTP requests
+kraken.LoadMarkets()       // request markets
+kraken.LoadMarkets()       // return a locally cached version, no reload
+kraken.LoadMarkets(true)   // force HTTP reload = true
+```
+
+#### **C#**
+```csharp
+var kraken = new Kraken(new Dictionary<string, object>() { { "verbose", true } }); // log HTTP requests
+await kraken.LoadMarkets();       // request markets
+await kraken.LoadMarkets();       // return a locally cached version, no reload
+await kraken.loadMarkets(true);   // force HTTP reload = true
+```
+
+#### **Java**
+```java
+Kraken kraken = new Kraken();
+kraken.loadMarkets(false);            // loads from exchange
+kraken.loadMarkets(false);            // returns cached version
+kraken.loadMarkets(true);             // force reload
+```
+
 <!-- tabs:end -->
 
 # Implicit API
@@ -1478,37 +2084,29 @@ var_dump($bitfinex->markets['XRP/BTC']);
 
 ## API Methods / Endpoints
 
-Each exchange offers a set of API methods. Each method of the API is called an *endpoint*. Endpoints are HTTP URLs for querying various types of information. All endpoints return JSON in response to client requests.
-
-Usually, there is an endpoint for getting a list of markets from an exchange, an endpoint for retrieving an order book for a particular market, an endpoint for retrieving trade history, endpoints for placing and canceling orders, for money deposit and withdrawal, etc... Basically every kind of action you could perform within a particular exchange has a separate endpoint URL offered by the API.
-
-Because the set of methods differs from exchange to exchange, the ccxt library implements the following:
-- a public and private API for all possible URLs and methods
-- a unified API supporting a subset of common methods
-
-The endpoint URLs are predefined in the `api` property for each exchange. You don't have to override it, unless you are implementing a new exchange API (at least you should know what you're doing).
-
-Most of exchange-specific API methods are implicit, meaning that they aren't defined explicitly anywhere in code. The library implements a declarative approach for defining implicit (non-unified) exchanges' API methods.
+Each exchange API has multiple endpoints (HTTP urls) where users can make a query for various types of information. Usually, there are endpoints for getting a **list of markets**, **orderbook**, **trade history**, endpoints for **placing and canceling orders**, for money **deposit and withdrawal**, etc...
 
 ## Implicit API Methods
 
-Each method of the API usually has its own endpoint. The library defines all endpoints for each particular exchange in the `.api` property. Upon exchange construction an implicit *magic* method (aka *partial function* or *closure*) will be created inside `defineRestApi()/define_rest_api()` on the exchange instance for each endpoint from the list of `.api` endpoints. This is performed for all exchanges universally. Each generated method will be accessible in both `camelCase` and `under_score` notations.
+Each method of the API usually has its own endpoint. Unified CCXT methods (`fetchOrderBook, fetchOrders, etc...`) also use implicit API methods to query the related endpoint. Implicit API methods are different across exchanges, but CCXT defines all endpoints for each particular exchange in the `.api` property (You don't have to override it, unless you are implementing a new API). An implicit method is pre-generated for each endpoint from the list of `.api` endpoints into the `abstract/` artifacts (e.g. `ts/src/abstract/kraken.ts`, `python/ccxt/abstract/kraken.py`, `php/abstract/kraken.php`, `go/v4/kraken_api.go`). This is performed for all exchanges universally. In JavaScript/TypeScript use the `camelCase` name; Python and PHP also accept the `under_score` notation, and Go exposes the `PascalCase` form only.
 
 The endpoints definition is a **full list of ALL API URLs** exposed by an exchange. This list gets converted to callable methods upon exchange instantiation. Each URL in the API endpoint list gets a corresponding callable method. This is done automatically for all exchanges, therefore the ccxt library supports **all possible URLs** offered by crypto exchanges.
 
-Each implicit method gets a unique name which is constructed from the `.api` definition. For example, a private HTTPS PUT `https://api.exchange.com/order/{id}/cancel` endpoint will have a corresponding exchange method named `.privatePutOrderIdCancel()`/`.private_put_order_id_cancel()`. A public HTTPS GET `https://api.exchange.com/market/ticker/{pair}` endpoint would result in the corresponding method named `.publicGetTickerPair()`/`.public_get_ticker_pair()`, and so on.
+Each implicit method gets a unique name which is constructed from the `.api` definition. For example, a private HTTPS PUT `https://api.exchange.com/order/{id}/cancel` endpoint will have a corresponding exchange method named `.privatePutOrderIdCancel()` (`.private_put_order_id_cancel()` in Python and PHP). A public HTTPS GET `https://api.exchange.com/market/ticker/{pair}` endpoint would result in the corresponding method named `.publicGetTickerPair()` (`.public_get_ticker_pair()` in Python and PHP), and so on.
 
 An implicit method takes a dictionary of parameters, sends the request to the exchange and returns an exchange-specific JSON result from the API **as is, unparsed**. To pass a parameter, add it to the dictionary explicitly under a key equal to the parameter's name. For the examples above, this would look like `.privatePutOrderIdCancel ({ id: '41987a2b-...' })` and `.publicGetTickerPair ({ pair: 'BTC/USD' })`.
 
-The recommended way of working with exchanges is not using exchange-specific implicit methods but using the unified ccxt methods instead. The exchange-specific methods should be used as a fallback in cases when a corresponding unified method isn't available (yet).
+The recommended way of working with exchanges is using the unified ccxt methods (instead of exchange-specific implicit methods, because they should be used as a fallback in cases when a corresponding unified method isn't implemented yet).
 
+### View implicit methods list
 To get a list of all available methods with an exchange instance, including implicit methods and unified methods you can simply do the following:
 
 ```text
 console.log (new ccxt.kraken ())   // JavaScript
 print(dir(ccxt.kraken()))           # Python
-var_dump (new \ccxt\kraken ()); // PHP
+print_r (get_class_methods (new \ccxt\kraken ())); // PHP
 ```
+or view an abstract file, eg. view [coinbase](https://github.com/ccxt/ccxt/blob/master/python/ccxt/abstract/coinbase.py).
 
 ## Public/Private API
 
@@ -1549,7 +2147,7 @@ To get a list of all available methods with an exchange instance, you can simply
 ```text
 console.log (new ccxt.kraken ())   // JavaScript
 print(dir(ccxt.kraken()))           # Python
-var_dump (new \ccxt\kraken ()); // PHP
+print_r (get_class_methods (new \ccxt\kraken ())); // PHP
 ```
 
 **contract only and margin only**
@@ -1590,7 +2188,7 @@ import ccxt.async_support as ccxt
 async def print_poloniex_ethbtc_ticker():
     poloniex = ccxt.poloniex()
     print(await poloniex.fetch_ticker('ETH/BTC'))
-    await polonix.close()  # close the exchange instance when you don't need it anymore
+    await poloniex.close(True)  # close the instance connection when you don't need it anymore, and an extra "True" argument also cleans-up the cached instance data
 
 asyncio.run(print_poloniex_ethbtc_ticker())
 ```
@@ -1612,7 +2210,86 @@ while (true) {
 }
 ```
 
-See further examples in the `examples/php` directory; look for filenames that include the `async` word. Also, make sure you have installed the required dependencies using `composer require recoil/recoil clue/buzz-react react/event-loop recoil/react react/http`. Lastly, [this article](https://sergeyzhuk.me/2018/10/26/from-promise-to-coroutines/) provides a good introduction to the methods used here. While syntactically the change is simple (i.e., just using a `yield` keyword before relevant methods), concurrency has significant implications for the overall design of your code.
+See further examples in the `examples/php` directory; look for filenames that include the `async` word. When installing through Composer, all required dependencies, including the ReactPHP components used by the async classes, are installed automatically with `composer require ccxt/ccxt`. When installing manually, the ReactPHP components are only needed if you use the async classes, the synchronous version works without them, so install them by hand only in that case. While syntactically the change is simple (i.e., just using `await` around relevant methods), concurrency has significant implications for the overall design of your code.
+
+#### **Go**
+
+In Go every networking method is synchronous and returns a `(value, error)` pair — there is no async variant. Always check the returned `error` before using the value:
+
+```go
+// Go
+
+exchange := ccxt.NewKraken(nil)
+ticker, err := exchange.FetchTicker("ETH/BTC")
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println(exchange.GetId(), ticker.Last)
+```
+
+#### **C#**
+
+In C# every networking method is asynchronous and returns a `Task<T>` that you `await`. The unified methods use native `async`/`await`:
+
+```csharp
+// C#
+
+var exchange = new Kraken();
+var ticker = await exchange.FetchTicker("ETH/BTC");
+Console.WriteLine(exchange.id + " " + ticker.last);
+```
+
+#### **Java**
+
+In Java, each exchange has its own typed subclass. Every typed method ships
+**both** a blocking sync overload and a non-blocking `CompletableFuture`-returning
+async overload — symmetric for REST `fetch*` / `fetch*Async` and WS `watch*` /
+`watch*Async`:
+
+```java
+// Java
+
+import io.github.ccxt.exchanges.Kraken;
+import io.github.ccxt.types.Ticker;
+import java.util.concurrent.CompletableFuture;
+
+Kraken kraken = new Kraken();
+kraken.loadMarkets(false);
+
+// REST — synchronous
+Ticker ticker = kraken.fetchTicker("BTC/USDT");
+System.out.println(ticker.last);
+
+// REST — asynchronous
+CompletableFuture<Ticker> future = kraken.fetchTickerAsync("BTC/USDT", null);
+future.thenAccept(t -> System.out.println(t.last));
+```
+
+The same sync/async pair applies to the pro (WebSocket) classes — `watchTicker`
+blocks for one update; `watchTickerAsync` returns a `CompletableFuture<Ticker>`
+that completes on the next update:
+
+```java
+import io.github.ccxt.exchanges.pro.Binance;
+
+var ws = new Binance();
+ws.loadMarkets(false);
+
+// WS — synchronous (blocks for one update)
+Ticker tick = ws.watchTicker("BTC/USDT");
+
+// WS — asynchronous (composable with allOf, anyOf, thenApply, ...)
+CompletableFuture<Ticker> stream = ws.watchTickerAsync("BTC/USDT", null);
+```
+
+Every unified Java type (`Ticker`, `Order`, `Trade`, ..., `OHLCV`) is a *view* over the
+unified payload map the exchange produced, not a copy: `Ticker extends TypedMap` implements
+`Map<String, Object>` (and `OHLCV extends TypedList` implements `List<Object>`), so a typed
+value can be passed anywhere a plain map is accepted, serialised with `exchange.json(ticker)`,
+or read by key with `ticker.get("info")`. The public fields (`ticker.last`, `order.status`)
+are projections captured when the object was constructed; `ticker.raw()` returns the
+underlying map with the same identity the library holds internally.
 
 <!-- tabs:end -->
 
@@ -1685,8 +2362,8 @@ var_dump (new \ccxt\okcoin ()); // PHP
 
 The unified ccxt API is a subset of methods common among the exchanges. It currently contains the following methods:
 
-- `fetchMarkets ()`: Fetches a list of all available markets from an exchange and returns an array of markets (objects with properties such as `symbol`, `base`, `quote` etc.). Some exchanges do not have means for obtaining a list of markets via their online API. For those, the list of markets is hardcoded.
-- `fetchCurrencies ()`: Fetches  all available currencies an exchange and returns an associative dictionary of currencies (objects with properties such as `code`, `name`, etc.). Some exchanges do not have means for obtaining currencies via their online API. For those, the currencies will be extracted from market pairs or hardcoded.
+- `fetchMarkets ()`: Fetches a list of all available markets from an exchange and returns an array of Market objects as defined by the [Market structure](#market-structure) (with properties such as `symbol`, `base`, `quote` etc.). Some exchanges do not have means for obtaining a list of markets via their online API. For those, the list of markets is hardcoded.
+- `fetchCurrencies ()`: Fetches all available currencies from an exchange and returns an associative dictionary of currencies (objects with properties such as `code`, `name`, etc.). Some exchanges do not have means for obtaining currencies via their online API. For those, the currencies will be extracted from market pairs or hardcoded.
 - `loadMarkets ([reload])`: Returns the list of markets as an object indexed by symbol and caches it with the exchange instance. Returns cached markets if loaded already, unless the `reload = true` flag is forced.
 - `fetchOrderBook (symbol, limit = undefined, params = {})`: Fetch L2/L3 order book for a particular market trading symbol.
 - `fetchStatus (params = {})`: Returns information regarding the exchange status from either the info hardcoded in the exchange instance or the API, if available.
@@ -1714,10 +2391,24 @@ The unified ccxt API is a subset of methods common among the exchanges. It curre
 - `fetchLiquidations (symbol, since, limit, params)`
 - `fetchMyLiquidations (symbol, since, limit, params)`
 - `fetchGreeks (symbol, params)`
+- `fetchAllGreeks (symbols, params)`
 - `fetchCrossBorrowRate (code, params)`
 - `fetchCrossBorrowRates (params)`
 - `fetchIsolatedBorrowRate (symbol, params)`
 - `fetchIsolatedBorrowRates (params)`
+- `fetchOption (symbol, params)`
+- `fetchOptionChain (code, params)`
+- `fetchConvertQuote (fromCode, toCode, amount, params)`
+- `createConvertTrade (id, fromCode, toCode, amount, params)`
+- `fetchFundingRate (symbol, params)`
+- `fetchFundingRates (symbols, params)`
+- `fetchFundingRateHistory (symbol, since, limit, params)`
+- `fetchFundingRateInterval (symbol, params)`
+- `fetchFundingRateIntervals (symbols, params)`
+- `fetchLongShortRatio (symbol, params)`
+- `fetchAutoDeLeverageRank (symbol, params)`
+- `fetchPositionAutoDeLeverageRank (symbol, params)`
+- `fetchPositionsAutoDeLeverageRank (symbols, params)`
 - ...
 
 ```text
@@ -1766,6 +2457,34 @@ $params = array (
 $result = $exchange->fetch_order_book ($symbol, $length, $params);
 ```
 
+#### **Go**
+```go
+params := map[string]interface{}{
+    "foo":   "bar",     // exchange-specific overrides in unified queries
+    "Hello": "World!",  // see their docs for more details on parameter names
+}
+
+// overrides go into the options of the unified call ↓ HERE
+result, err := exchange.FetchOrderBook(symbol, ccxt.WithFetchOrderBookParams(params))
+```
+
+#### **C#**
+```csharp
+var parameters = new Dictionary<string, object>() {
+    { "foo", "bar" },       // exchange-specific overrides in unified queries
+    { "Hello", "World!" },  // see their docs for more details on parameter names
+};
+
+// overrides go into the last argument to the unified call ↓ HERE
+var result = await exchange.FetchOrderBook(symbol, length, parameters);
+```
+
+#### **Java**
+```java
+Map<String, Object> params = Map.of("foo", "bar");
+OrderBook ob = exchange.fetchOrderBook(symbol, limit, params).join();
+```
+
 <!-- tabs:end -->
 
 ## Pagination
@@ -1802,7 +2521,7 @@ Recently, CCXT introduced a way to paginate through several results automaticall
 
 Right now, we have three different ways of paginating:
 - **dynamic/time-based**: uses the `until` and `since` parameters to paginate through dynamic results like (trades, orders, transactions, etc). Since we don't know a priori how many entries are available to be fetched, it will perform one request at a time until we reach the end of the data or the maximum amount of pagination calls (configurable through an option)
-- **deterministic**: when we can pre-compute the boundaries of each page, it will perform the requests concurrently for maximum performance. This applies to OHLCV, Funding Rates, and Open Interest and also respects the `maxPaginationCalls` option.
+- **deterministic**: when we can pre-compute the boundaries of each page, it will perform the requests concurrently for maximum performance. This applies to OHLCV, Funding Rates, and Open Interest and also respects the `paginationCalls` option.
 - **cursor-based**: when the exchange provides a cursor inside the response, we extract the cursor and perform the subsequent request until the end of the data or reach the maximum number of pagination calls.
 
 The user cannot select the pagination method used, it will depend from implementation to implementation, considering the exchange API's features.
@@ -1838,11 +2557,13 @@ funding_rates = await binance.fetch_funding_rate_history("BTC/USDT:USDT", params
 
 ### Working With Datetimes And Timestamps
 
-The set of methods for working with UTC dates and timestamps and for converting between them:
+All unified timestamps throughout the CCXT library are integers **in milliseconds** unless explicitly stated otherwise.
 
-```javascript
-exchange.parse8601 ('2018-01-01T00:00:00Z') == 1514764800000 // integer, Z = UTC
-exchange.iso8601 (1514764800000) == '2018-01-01T00:00:00Z'   // iso8601 string
+Below is the set of methods for working with UTC dates and timestamps and for converting between them:
+
+```JavaScript
+exchange.parse8601 ('2018-01-01T00:00:00Z') == 1514764800000 // integer in milliseconds, Z = UTC
+exchange.iso8601 (1514764800000) == '2018-01-01T00:00:00Z'   // from milliseconds to iso8601 string
 exchange.seconds ()      // integer UTC timestamp in seconds
 exchange.milliseconds () // integer UTC timestamp in milliseconds
 ```
@@ -1908,6 +2629,61 @@ if ($exchange->has['fetchMyTrades']) {
         } else {
             break;
         }
+    }
+}
+```
+
+#### **Go**
+```go
+since := exchange.Milliseconds() - 86400000 // -1 day from now
+allTrades := []ccxt.Trade{}
+for since < exchange.Milliseconds() {
+    symbol := "BTC/USDT" // change for your symbol
+    trades, err := exchange.FetchTrades(symbol, ccxt.WithFetchTradesSince(since), ccxt.WithFetchTradesLimit(20))
+    if err != nil {
+        fmt.Println(err)
+        break
+    }
+    if len(trades) > 0 {
+        since = *trades[len(trades)-1].Timestamp + 1
+        allTrades = append(allTrades, trades...)
+    } else {
+        break
+    }
+}
+```
+
+#### **C#**
+```csharp
+var since = exchange.milliseconds() - 86400000; // -1 day from now
+var allTrades = new List<Trade>();
+while (since < exchange.milliseconds())
+{
+    var symbol = "BTC/USDT"; // change for your symbol
+    var trades = await exchange.FetchTrades(symbol, since, 20);
+    if (trades.Count > 0)
+    {
+        since = (Int64)trades[trades.Count - 1].Timestamp + 1;
+        allTrades.AddRange(trades);
+    }
+    else
+    {
+        break;
+    }
+}
+```
+
+#### **Java**
+```java
+long since = System.currentTimeMillis() - 86400000; // -1 day
+List<Trade> allTrades = new ArrayList<>();
+while (since < System.currentTimeMillis()) {
+    List<Trade> trades = exchange.fetchTrades("BTC/USDT", since, 20L);
+    if (!trades.isEmpty()) {
+        since = trades.get(trades.size() - 1).timestamp + 1;
+        allTrades.addAll(trades);
+    } else {
+        break;
     }
 }
 ```
@@ -1986,6 +2762,68 @@ if ($exchange->has['fetchMyTrades']) {
 }
 ```
 
+#### **Go**
+```go
+fromId := "abc123" // all ids are strings
+allTrades := []ccxt.Trade{}
+for {
+    symbol := "BTC/USDT" // change for your symbol
+    params := map[string]interface{}{
+        "from_id": fromId, // exchange-specific non-unified parameter name
+    }
+    trades, err := exchange.FetchTrades(symbol, ccxt.WithFetchTradesLimit(20), ccxt.WithFetchTradesParams(params))
+    if err != nil {
+        fmt.Println(err)
+        break
+    }
+    if len(trades) > 0 {
+        fromId = *trades[len(trades)-1].Id
+        allTrades = append(allTrades, trades...)
+    } else {
+        break
+    }
+}
+```
+
+#### **C#**
+```csharp
+var fromId = "abc123"; // all ids are strings
+var allTrades = new List<Trade>();
+while (true)
+{
+    var symbol = "BTC/USDT"; // change for your symbol
+    var parameters = new Dictionary<string, object>() {
+        { "from_id", fromId }, // exchange-specific non-unified parameter name
+    };
+    var trades = await exchange.FetchTrades(symbol, null, 20, parameters);
+    if (trades.Count > 0)
+    {
+        fromId = trades[trades.Count - 1].Id;
+        allTrades.AddRange(trades);
+    }
+    else
+    {
+        break;
+    }
+}
+```
+
+#### **Java**
+```java
+String fromId = "abc123";
+List<Trade> allTrades = new ArrayList<>();
+while (true) {
+    Map<String, Object> params = Map.of("from_id", fromId);
+    List<Trade> trades = exchange.fetchTrades("BTC/USDT", null, 20L, params).join();
+    if (!trades.isEmpty()) {
+        fromId = trades.get(trades.size() - 1).id;
+        allTrades.addAll(trades);
+    } else {
+        break;
+    }
+}
+```
+
 <!-- tabs:end -->
 
 
@@ -1995,7 +2833,7 @@ if ($exchange->has['fetchMyTrades']) {
 
 The user supplies a page number or an *initial "cursor"* value. The exchange returns a page of results and the *next "cursor"* value, to proceed from. Most of exchanges that implement this type of pagination will either return the next cursor within the response itself or will return the next cursor values within HTTP response headers.
 
-See an example implementation here: https://github.com/ccxt/ccxt/blob/master/examples/py/coinbasepro-fetch-my-trades-pagination.py
+See an example implementation here: https://github.com/ccxt/ccxt/blob/master/examples/py/coinbaseexchange-fetch-my-trades-pagination.py
 
 Upon each iteration of the loop the user has to take the next cursor and put it into the overrided params for the next query (on the following iteration):
 <!-- tabs:start -->
@@ -2014,8 +2852,9 @@ if (exchange.has['fetchTrades']) {
         }
         const trades = await exchange.fetchTrades (symbol, since, limit, params)
         if (trades.length) {
-            // not thread-safu and exchange-specific !
-            page = exchange.last_json_response['cursor']
+            // not thread-safe and exchange-specific!
+            last_json_response = exchange.parseJson (exchange.last_http_response)
+            page = last_json_response['cursor']
             allTrades.push (trades)
         } else {
             break
@@ -2038,7 +2877,7 @@ if exchange.has['fetchOrders']:
         }
         orders = await exchange.fetch_orders(symbol, since, limit, params)
         if len(orders):
-            # not thread-safu and exchange-specific !
+            # not thread-safe and exchange-specific!
             cursor = exchange.last_response_headers['CB-AFTER']
             all_orders += orders
         else:
@@ -2059,12 +2898,75 @@ if ($exchange->has['fetchMyTrades']) {
         );
         $trades = $exchange->fetchMyTrades ($symbol, $since, $limit, $params);
         if (count($trades)) {
-            // not thread-safu and exchange-specific !
-            $start = $exchange->last_json_response['next'];
+            // not thread-safe and exchange-specific!
+            $last_json_response = $exchange->parse_json ($exchange->last_http_response);
+            $start = $last_json_response['next'];
             $all_trades = array_merge ($all_trades, $trades);
         } else {
             break;
         }
+    }
+}
+```
+
+#### **Go**
+```go
+page := 0 // exchange-specific type and value
+allTrades := []ccxt.Trade{}
+for {
+    symbol := "BTC/USDT" // change for your symbol
+    params := map[string]interface{}{
+        "page": page, // exchange-specific non-unified parameter name
+    }
+    trades, err := exchange.FetchTrades(symbol, ccxt.WithFetchTradesLimit(20), ccxt.WithFetchTradesParams(params))
+    if err != nil {
+        fmt.Println(err)
+        break
+    }
+    if len(trades) > 0 {
+        page++ // or extract cursor from response
+        allTrades = append(allTrades, trades...)
+    } else {
+        break
+    }
+}
+```
+
+#### **C#**
+```csharp
+var page = 0; // exchange-specific type and value
+var allTrades = new List<Trade>();
+while (true)
+{
+    var symbol = "BTC/USDT"; // change for your symbol
+    var parameters = new Dictionary<string, object>() {
+        { "page", page }, // exchange-specific non-unified parameter name
+    };
+    var trades = await exchange.FetchTrades(symbol, null, 20, parameters);
+    if (trades.Count > 0)
+    {
+        page++; // or extract cursor from response
+        allTrades.AddRange(trades);
+    }
+    else
+    {
+        break;
+    }
+}
+```
+
+#### **Java**
+```java
+int page = 0;
+List<Trade> allTrades = new ArrayList<>();
+while (true) {
+    Map<String, Object> params = Map.of("page", page);
+    List<Trade> trades = exchange.fetchTrades("BTC/USDT", null, 20L, params).join();
+    if (!trades.isEmpty()) {
+        page++; // or extract cursor from response
+        allTrades.addAll(trades);
+    } else {
+        break;
     }
 }
 ```
@@ -2089,6 +2991,8 @@ if ($exchange->has['fetchMyTrades']) {
 - [Underlying Assets](#underlying-assets)
 - [Liquidations](#liquidations)
 - [Greeks](#greeks)
+- [OptionChain](#option-chain)
+- [Auto De Leverage](#auto-de-leverage)
 
 ## Order Book
 
@@ -2158,6 +3062,39 @@ foreach ($exchange->markets as $symbol => $market) {
     var_dump ($exchange->fetch_order_book ($symbol));
     usleep ($delay); // rate limit
 }
+```
+
+#### **Go**
+```go
+exchange := ccxt.NewBinance(nil)
+exchange.LoadMarkets()
+for _, symbol := range exchange.GetSymbols() {
+    ob, err := exchange.FetchOrderBook(symbol)
+    if err != nil {
+        fmt.Println(err)
+        continue
+    }
+    fmt.Println(symbol, "bids:", len(ob.Bids), "asks:", len(ob.Asks))
+}
+```
+
+#### **C#**
+```csharp
+var exchange = new Binance();
+await exchange.LoadMarkets();
+foreach (string symbol in exchange.symbols)
+{
+    var ob = await exchange.FetchOrderBook(symbol);
+    Console.WriteLine(symbol + " bids: " + ob.bids.Count + " asks: " + ob.asks.Count);
+}
+```
+
+#### **Java**
+```java
+Binance exchange = new Binance();
+exchange.loadMarkets(false);
+OrderBook ob = exchange.fetchOrderBook("BTC/USDT", 10L);
+System.out.println("bids: " + ob.bids.size() + " asks: " + ob.asks.size());
 ```
 
 <!-- tabs:end -->
@@ -2237,6 +3174,38 @@ $limit = 20;
 var_dump ($exchange->fetch_order_book ('BTC/USD', $limit));
 ```
 
+#### **Go**
+```go
+exchange := ccxt.NewBitfinex(nil)
+limit := 5
+orders, err := exchange.FetchOrderBook("BTC/USD", ccxt.WithFetchOrderBookLimit(int64(limit)), ccxt.WithFetchOrderBookParams(map[string]interface{}{
+    // this parameter is exchange-specific, all extra params have unique names per exchange
+    "group": 1, // 1 = orders are grouped by price, 0 = orders are separate
+}))
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println(orders.Bids, orders.Asks)
+```
+
+#### **C#**
+```csharp
+var exchange = new Bitfinex();
+var limit = 5;
+var orders = await exchange.FetchOrderBook("BTC/USD", limit, new Dictionary<string, object>() {
+    // this parameter is exchange-specific, all extra params have unique names per exchange
+    { "group", 1 }, // 1 = orders are grouped by price, 0 = orders are separate
+});
+Console.WriteLine("bids: " + orders.bids.Count + " asks: " + orders.asks.Count);
+```
+
+#### **Java**
+```java
+OrderBook ob = exchange.fetchOrderBook("BTC/USDT", 5L);
+System.out.println("bids: " + ob.bids.size() + " asks: " + ob.asks.size());
+```
+
 <!-- tabs:end -->
 
 The levels of detail or levels of order book aggregation are often number-labelled like L1, L2, L3...
@@ -2282,6 +3251,43 @@ $ask = count ($orderbook['asks']) ? $orderbook['asks'][0][0] : null;
 $spread = ($bid && $ask) ? $ask - $bid : null;
 $result = array ('bid' => $bid, 'ask' => $ask, 'spread' => $spread);
 var_dump ($exchange->id, 'market price', $result);
+```
+#### **Go**
+```go
+orderbook, err := exchange.FetchOrderBook(exchange.GetSymbols()[0])
+if err != nil {
+    fmt.Println(err)
+    return
+}
+var bid, ask, spread float64
+if len(orderbook.Bids) > 0 {
+    bid = orderbook.Bids[0][0]
+}
+if len(orderbook.Asks) > 0 {
+    ask = orderbook.Asks[0][0]
+}
+if bid > 0 && ask > 0 {
+    spread = ask - bid
+}
+fmt.Println(exchange.GetId(), "market price", "bid:", bid, "ask:", ask, "spread:", spread)
+```
+
+#### **C#**
+```csharp
+var orderbook = await exchange.FetchOrderBook(exchange.symbols[0].ToString());
+double? bid = orderbook.bids.Count > 0 ? orderbook.bids[0][0] : null;
+double? ask = orderbook.asks.Count > 0 ? orderbook.asks[0][0] : null;
+double? spread = (bid != null && ask != null) ? ask - bid : null;
+Console.WriteLine(exchange.id + " market price bid=" + bid + " ask=" + ask + " spread=" + spread);
+```
+
+#### **Java**
+```java
+OrderBook ob = exchange.fetchOrderBook("BTC/USDT");
+Double bid = !ob.bids.isEmpty() ? ob.bids.get(0).get(0) : null;
+Double ask = !ob.asks.isEmpty() ? ob.asks.get(0).get(0) : null;
+Double spread = (bid != null && ask != null) ? ask - bid : null;
+System.out.println("bid=" + bid + " ask=" + ask + " spread=" + spread);
 ```
 <!-- tabs:end -->
 
@@ -2413,6 +3419,25 @@ if ($exchange->has['fetchTicker']) {
     var_dump ($exchange->fetch_ticker ($symbols[$random])); // ticker for a random symbol
 }
 ```
+#### **Go**
+```go
+ticker, err := exchange.FetchTicker("BTC/USDT")
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println(ticker.Symbol, "last=", ticker.Last, "bid=", ticker.Bid, "ask=", ticker.Ask)
+```
+#### **C#**
+```csharp
+var ticker = await exchange.FetchTicker("BTC/USDT");
+Console.WriteLine(ticker.symbol + " last=" + ticker.last + " bid=" + ticker.bid + " ask=" + ticker.ask);
+```
+#### **Java**
+```java
+Ticker ticker = exchange.fetchTicker("BTC/USDT");
+System.out.println(ticker.symbol + " last=" + ticker.last + " bid=" + ticker.bid + " ask=" + ticker.ask);
+```
 <!-- tabs:end -->
 
 ### All At Once
@@ -2435,6 +3460,32 @@ if (exchange.has['fetchTickers']):
 ```php
 if ($exchange->has['fetchTickers']) {
     var_dump ($exchange->fetch_tickers ()); // all tickers indexed by their symbols
+}
+```
+#### **Go**
+```go
+tickers, err := exchange.FetchTickers()
+if err != nil {
+    fmt.Println(err)
+    return
+}
+for symbol, ticker := range tickers.Tickers {
+    fmt.Println(symbol, "last=", ticker.Last)
+}
+```
+#### **C#**
+```csharp
+var tickers = await exchange.FetchTickers();
+foreach (var entry in tickers.tickers)
+{
+    Console.WriteLine(entry.Key + " last=" + entry.Value.last);
+}
+```
+#### **Java**
+```java
+Tickers tickers = exchange.fetchTickers();
+for (var entry : tickers.tickers.entrySet()) {
+    System.out.println(entry.getKey() + " last=" + entry.getValue().last);
 }
 ```
 <!-- tabs:end -->
@@ -2462,6 +3513,24 @@ if ($exchange->has['fetchTickers']) {
     var_dump ($exchange->fetch_tickers (array ('ETH/BTC', 'LTC/BTC'))); // listed tickers indexed by their symbols
 }
 ```
+#### **Go**
+```go
+tickers, err := exchange.FetchTickers(ccxt.WithFetchTickersSymbols([]string{"ETH/BTC", "LTC/BTC"}))
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println(len(tickers.Tickers)) // listed tickers indexed by their symbols
+```
+#### **C#**
+```csharp
+var tickers = await exchange.FetchTickers(new List<string>() { "ETH/BTC", "LTC/BTC" }); // listed tickers indexed by their symbols
+Console.WriteLine(tickers.tickers.Count);
+```
+#### **Java**
+```java
+Tickers tickers = exchange.fetchTickers(List.of("ETH/BTC", "LTC/BTC"));
+```
 <!-- tabs:end -->
 
 Note that the list of symbols is not required in most cases, but you must add additional logic if you want to handle all possible limitations that might be imposed on the exchanges' side.
@@ -2487,13 +3556,9 @@ UNDER CONSTRUCTION
 
 ## OHLCV Candlestick Charts
 
-```diff
-- this is under heavy development right now, contributions appreciated
-```
-
 Most exchanges have endpoints for fetching OHLCV data, but some of them don't. The exchange boolean (true/false) property named `has['fetchOHLCV']` indicates whether the exchange supports candlestick data series or not.
 
-The `fetchOHLCV` method is declared in the following way:
+To fetch OHLCV candles/bars from an exchange, ccxt has the `fetchOHLCV` method, which is declared in the following way:
 
 ```javascript
 fetchOHLCV (symbol, timeframe = '1m', since = undefined, limit = undefined, params = {})
@@ -2529,6 +3594,32 @@ if ($exchange->has['fetchOHLCV']) {
     }
 }
 ```
+#### **Go**
+```go
+candles, err := exchange.FetchOHLCV("BTC/USDT", ccxt.WithFetchOHLCVTimeframe("1h"), ccxt.WithFetchOHLCVLimit(10))
+if err != nil {
+    fmt.Println(err)
+    return
+}
+for _, c := range candles {
+    fmt.Println(c.Timestamp, "O=", c.Open, "H=", c.High, "L=", c.Low, "C=", c.Close)
+}
+```
+#### **C#**
+```csharp
+var candles = await exchange.FetchOHLCV("BTC/USDT", "1h", null, 10);
+foreach (var c in candles)
+{
+    Console.WriteLine(c.timestamp + " O=" + c.open + " H=" + c.high + " L=" + c.low + " C=" + c.close);
+}
+```
+#### **Java**
+```java
+List<OHLCV> candles = exchange.fetchOHLCV("BTC/USDT", "1h", null, 10L);
+for (OHLCV c : candles) {
+    System.out.println(c.timestamp + " O=" + c.open + " H=" + c.high + " L=" + c.low + " C=" + c.close);
+}
+```
 <!-- tabs:end -->
 
 To get the list of available timeframes for your exchange see the `timeframes` property. Note that it is only populated when `has['fetchOHLCV']` is true as well.
@@ -2544,6 +3635,43 @@ Like with most other unified and implicit methods, the `fetchOHLCV` method accep
 The `since` argument is an integer UTC timestamp **in milliseconds** (everywhere throughout the library with all unified methods).
 
 If `since` is not specified the `fetchOHLCV` method will return the time range as is the default from the exchange itself.  This is not a bug. Some exchanges will return candles from the beginning of time, others will return most recent candles only, the exchanges' default behaviour is expected. Thus, without specifying `since` the range of returned candles will be exchange-specific. One should pass  the `since` argument to ensure getting precisely the history range needed.
+
+### Get raw OHLCV response
+
+Currently, the structure CCXT uses does not include the raw response from the exchange. However, users might be able to override the return value by doing:
+
+<!-- tabs:start -->
+#### **Javascript**
+```javascript
+const ex = new ccxt.coinbase();
+const originalParser = ex.parseOHLCV.bind(ex);
+ex.parseOHLCV = ((ohlcv, market = undefined) => {
+    return {
+        'result': originalParser(ohlcv, market),
+        'raw': ohlcv,
+    };
+});
+const result = await ex.fetchOHLCV('BTC/USDT', '1m');
+console.log (result[0]);
+```
+#### **Python**
+```python
+# add raw member at last position in list
+async def test():
+    ex = ccxt.async_support.coinbase()
+    prase_ohlcv_original = ex.parse_ohlcv
+    def prase_ohlcv_custom(ohlcv, market):
+        res = prase_ohlcv_original(ohlcv, market)
+        res.append(ohlcv)
+        return res
+    ex.parse_ohlcv = prase_ohlcv_custom
+    result = await ex.fetch_ohlcv('BTC/USDT', '1m')
+    print (result[0])
+
+asyncio.run(test())
+```
+<!-- tabs:end -->
+
 
 ### Notes On Latency
 
@@ -2564,15 +3692,25 @@ The latency (or how much time is needed by the exchange API for calculating the 
 
 If your strategy depends on the fresh last-minute most recent data you don't want to build it based on tickers or OHLCVs received from the exchange. Tickers and exchanges' OHLCVs are only suitable for display purposes, or for simple trading strategies for hour-timeframes or day-timeframes that are less susceptible to latency.
 
-Thankfully, the developers of time-critical trading strategies don't have to rely on secondary data from the exchanges and can calculate the OHLCVs and tickers in the userland. That may be faster and more efficient than waiting for the exchanges to update the info on their end. One can aggregate the public trade history by polling it frequently and calculate candles by walking over the list of trades. CCXT offers a `buildOHLCVC/build_ohlcvc` base method for that:
+Thankfully, the developers of time-critical trading strategies don't have to rely on secondary data from the exchanges and can calculate the OHLCVs and tickers in the userland. That may be faster and more efficient than waiting for the exchanges to update the info on their end. One can aggregate the public trade history by polling it frequently and calculate candles by walking over the list of trades - please take a look into "build-ohlcv-bars" file inside [examples folder](https://github.com/ccxt/ccxt/tree/master/examples)
 
-- JavaScript: https://github.com/ccxt/ccxt/blob/master/js/base/functions/misc.js#L43
-- Python: https://github.com/ccxt/ccxt/blob/master/python/ccxt/base/exchange.py#L1933
-- PHP: https://github.com/ccxt/ccxt/blob/master/php/Exchange.php#L631
-
-Due to the differences in their internal implementations the exchanges may be faster to update their primary and secondary market data over WebSockets (see https://ccxt.pro). The latency remains exchange-specific, cause the exchange engine still needs time to calculate the secondary data, regardless of whether you're polling it over the RESTful API with CCXT or getting updates via WebSockets with CCXT Pro. WebSockets can improve the networking latency, so a fast exchange will work even better, but adding the support for WS subscriptions will not make a slow exchange engine work much faster.
+Due to the differences in their internal implementations the exchanges may be faster to update their primary and secondary market data over WebSockets. The latency remains exchange-specific, cause the exchange engine still needs time to calculate the secondary data, regardless of whether you're polling it over the RESTful API with CCXT or getting updates via WebSockets with CCXT Pro. WebSockets can improve the networking latency, so a fast exchange will work even better, but adding the support for WS subscriptions will not make a slow exchange engine work much faster.
 
 If you want to stay on top of the second-order data latency, then you will have to calculate it on your side and beat the exchange engine in speed of doing so. Depending on the needs of your application, it may be tricky, since you will need to handle redundancy, "data holes" in the history, exchange downtimes, and other aspects of data aggregation which is a whole universe in itself that is impossible to fully cover in this Manual.
+
+
+### Build OHLCV bars from trades
+
+As noted in above paragraph, users can build candles manually using `buildOHLCV / build_ohlcv` method. You can see an example file named "build-ohlcv-bars" inside [examples folder](https://github.com/ccxt/ccxt/tree/master/examples). 
+Notes:
+- This method expects the provided trades to be chronologically sorted (newest trade to be the last in array)
+- Due to some possible mistakes inside trade entries (coming from `watch_ohlcv` or other sources) inside `build_ohlcv` method we skip trades that have `0` price, to avoid distorted values for a candle. However, if you don't want to skip such trade items, set an option: 
+
+```
+exchange.options['buildOHLCV'] = {
+    'skipZeroPrices': false
+};
+```
 
 ### OHLCV Structure
 
@@ -2596,7 +3734,7 @@ The list of candles is returned sorted in ascending (historical/chronological) o
 
 ### Mark, Index and PremiumIndex Candlestick Charts
 
-To obtain historical Mark, Index Price and Premium Index candlesticks pass the `'price'` [params-override](overriding-unified-api-params) to `fetchOHLCV`. The `'price'` parameter accepts one of the following values:
+To obtain historical Mark, Index Price and Premium Index candlesticks pass the `'price'` [params-override](#overriding-unified-api-params) to `fetchOHLCV`. The `'price'` parameter accepts one of the following values:
 
 - `'mark'`
 - `'index'`
@@ -2641,17 +3779,41 @@ index_klines = exchange.fetch_index_ohlcv('ADA/USDT', '1h')
 pprint(mark_klines)
 pprint(index_klines)
 ```
+#### **PHP**
+```php
+$exchange = new \ccxt\binanceusdm();
+// Convenience methods
+$mark_klines = $exchange->fetch_mark_ohlcv('ADA/USDT', '1h');
+$index_klines = $exchange->fetch_index_ohlcv('ADA/USDT', '1h');
+var_dump($mark_klines);
+var_dump($index_klines);
+```
+#### **Go**
+```go
+exchange := ccxt.NewBinanceusdm(nil)
+// Convenience methods
+markKlines, err := exchange.FetchMarkOHLCV("ADA/USDT", ccxt.WithFetchMarkOHLCVTimeframe("1h"))
+if err != nil {
+    fmt.Println(err)
+    return
+}
+indexKlines, _ := exchange.FetchIndexOHLCV("ADA/USDT", ccxt.WithFetchIndexOHLCVTimeframe("1h"))
+fmt.Println(markKlines, indexKlines)
+```
+#### **C#**
+```csharp
+var exchange = new Binanceusdm();
+// Convenience methods
+var markKlines = await exchange.FetchMarkOHLCV("ADA/USDT", "1h");
+var indexKlines = await exchange.FetchIndexOHLCV("ADA/USDT", "1h");
+Console.WriteLine(markKlines.Count + " " + indexKlines.Count);
+```
+#### **Java**
+```java
+List<OHLCV> markKlines = exchange.fetchOHLCV("ADA/USDT", "1h", null, null, Map.of("price", "mark")).join();
+```
 <!-- tabs:end -->
 
-### OHLCV Emulation
-
-Some exchanges don't offer any OHLCV method, and for those, the ccxt library will emulate OHLCV candles from [Public Trades](#public-trades). In that case you will see `exchange.has['fetchOHLCV'] = 'emulated'`. However, because the trade history is usually very limited, the emulated fetchOHLCV methods cover most recent info only and should only be used as a fallback, when no other option is available.
-
-**WARNING: the fetchOHLCV emulation is experimental!**
-
-```text
-UNDER CONSTRUCTION
-```
 
 ## Public Trades
 
@@ -2690,6 +3852,32 @@ if ($exchange->has['fetchTrades']) {
     foreach ($exchange->markets as $symbol => $market) {
         var_dump ($exchange->fetch_trades ($symbol));
     }
+}
+```
+#### **Go**
+```go
+trades, err := exchange.FetchTrades("BTC/USDT", ccxt.WithFetchTradesLimit(20))
+if err != nil {
+    fmt.Println(err)
+    return
+}
+for _, t := range trades {
+    fmt.Println(t.Datetime, t.Side, t.Amount, "@", t.Price)
+}
+```
+#### **C#**
+```csharp
+var trades = await exchange.FetchTrades("BTC/USDT", null, 20);
+foreach (var t in trades)
+{
+    Console.WriteLine(t.datetime + " " + t.side + " " + t.amount + " @ " + t.price);
+}
+```
+#### **Java**
+```java
+List<Trade> trades = exchange.fetchTrades("BTC/USDT", null, 20L);
+for (Trade t : trades) {
+    System.out.println(t.datetime + " " + t.side + " " + t.amount + " @ " + t.price);
 }
 ```
 <!-- tabs:end -->
@@ -2796,7 +3984,6 @@ Data on the borrow rate for a currency can be retrieved using
 - `fetchCrossBorrowRates ()` for all currencies borrow rates
 - `fetchIsolatedBorrowRate ()` for a trading pairs borrow rate
 - `fetchIsolatedBorrowRates ()` for all trading pairs borrow rates
-- `fetchBorrowRatesPerSymbol ()` for the borrow rates of currencies in individual markets
 
 ```javascript
 fetchCrossBorrowRate (code, params = {})
@@ -2946,7 +4133,8 @@ Returns
 [
     {
         "tier": 1,                       // tier index
-        "notionalCurrency": "USDT",      // the currency that minNotional and maxNotional are in
+        "symbol": "BTC/USDT",            // the market symbol that the leverage tier applies to
+        "currency": "USDT",              // the currency that minNotional and maxNotional are in
         "minNotional": 0,                // the lowest amount of this tier // stake = 0.0
         "maxNotional": 10000,            // the highest amount of this tier // max stake amount at 75x leverage = 133.33333333333334
         "maintenanceMarginRate": 0.0065, // maintenance margin rate
@@ -2955,7 +4143,8 @@ Returns
     },
     {
         "tier": 2,
-        "notionalCurrency": "USDT",
+        "symbol": "BTC/USDT",
+        "currency": "USDT",
         "minNotional": 10000,            // min stake amount at 50x leverage = 200.0
         "maxNotional": 50000,            // max stake amount at 50x leverage = 1000.0
         "maintenanceMarginRate": 0.01,
@@ -2965,7 +4154,8 @@ Returns
     ...
     {
         "tier": 9,
-        "notionalCurrency": "USDT",
+        "symbol": "BTC/USDT",
+        "currency": "USDT",
         "minNotional": 20000000,
         "maxNotional": 50000000,
         "maintenanceMarginRate": 0.5,
@@ -2982,7 +4172,7 @@ In the example above:
 - a stake amount of 150     = a max leverage of (10000 / 150)   = 66.66
 - stakes between 133.33-200 = a max leverage of (10000 / stake) = 50.01 -> 74.99
 
-**Note for Huobi users:** Huobi uses both leverage and amount to determine maintenance margin rates: https://www.huobi.com/support/en-us/detail/900000089903
+**Note for htx users:** htx uses both leverage and amount to determine maintenance margin rates: https://www.htx.com/support/en-us/detail/900000089903
 
 ## Funding Rate
 
@@ -3018,7 +4208,43 @@ Parameters
 
 Returns
 
-- a dictionary of [funding rate structures](#funding-rate-structure) indexed by market symbols
+- An array of [funding rate structures](#funding-rate-structure) indexed by market symbols
+
+## Funding Interval
+
+*contract only*
+
+Retrieve the current funding interval using the following methods:
+
+- `fetchFundingInterval (symbol)` for a single market symbol
+- `fetchFundingIntervals ()` for all market symbols
+- `fetchFundingIntervals ([ symbol1, symbol2, ... ])` for multiple market symbols
+
+```javascript
+fetchFundingInterval (symbol, params = {})
+```
+
+Parameters
+
+- **symbol** (String) *required* Unified CCXT symbol (e.g. `"BTC/USDT:USDT"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- A [funding rate structure](#funding-rate-structure)
+
+```javascript
+fetchFundingIntervals (symbols = undefined, params = {})
+```
+
+Parameters
+
+- **symbols** (\[String\]) An optional array/list of unified CCXT symbols (e.g. `["BTC/USDT:USDT", "ETH/USDT:USDT"]`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- An array of [funding rate structures](#funding-rate-structure)
 
 ### Funding Rate Structure
 
@@ -3035,12 +4261,13 @@ Returns
     fundingRate: 0.000072,
     fundingTimestamp: 1645833600000,
     fundingDatetime: '2022-02-26T00:00:00.000Z',
-    nextFundingRate: -0.000018,
+    nextFundingRate: -0.000018, // nextFundingRate is actually two funding rates from now
     nextFundingTimestamp: undefined,
     nextFundingDatetime: undefined,
     previousFundingRate: undefined,
     previousFundingTimestamp: undefined,
-    previousFundingDatetime: undefined
+    previousFundingDatetime: undefined,
+    interval: '8h',
 }
 ```
 
@@ -3079,7 +4306,7 @@ Returns
 
 *contract only*
 
-Use the `fetchOpenInterest` method to get the current open interest for a symbol from the exchange.
+Use the `fetchOpenInterest` method to get the current open interest for a symbol from the exchange. Use `fetchOpenInterests` to get the current open interest for multiple symbols
 
 ```javascript
 fetchOpenInterest (symbol, params = {})
@@ -3089,6 +4316,17 @@ Parameters
 
 - **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
 - **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- An [open interest structure](#open-interest-structure)
+
+```js
+fetchOpenInterests (symbols = undefined, params = {})
+```
+
+- **symbols** ([String]) An optional array/list of unified CCXT symbols (e.g. `["BTC/USDT:USDT", "ETH/USDT:USDT"]`). Leave as `undefined` for all symbols.
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
 
 Returns
 
@@ -3201,9 +4439,10 @@ Returns
 
 *contract only*
 
-Use the `fetchSettlementHistory` method to get the public settlement history for a contract market from the exchange.
+Use the `fetchSettlementHistory` method to get the public settlement history for a contract market from the exchange. Use `fetchMySettlementHistory` to get only your settlement history
 
 ```javascript
+fetchMySettlementHistory (symbol = undefined, since = undefined, limit = undefined, params = {})
 fetchSettlementHistory (symbol = undefined, since = undefined, limit = undefined, params = {})
 ```
 
@@ -3232,9 +4471,12 @@ Returns
 
 ## Liquidations
 
-Use the `fetchLiquidations` method to get the public liquidations of a trading pair from the exchange.
+*margin and contract only*
+
+Use the `fetchLiquidations` method to get the public liquidations of a trading pair from the exchange. Use `fetchMyLiquidations` to get only your liquidation history
 
 ```javascript
+fetchMyLiquidations (symbol = undefined, since = undefined, limit = undefined, params = {})
 fetchLiquidations (symbol, since = undefined, limit = undefined, params = {})
 ```
 
@@ -3272,7 +4514,7 @@ Returns
 
 *option only*
 
-Use the `fetchGreeks` method to get the public greeks and implied volatility of an options trading pair from the exchange.
+Use the `fetchGreeks` method to get the public greeks and implied volatility of an options trading pair from the exchange. Use `fetchAllGreeks` to get the greeks for all symbols or multiple symbols.
 The greeks measure how factors like the underlying assets price, time to expiration, volatility, and interest rates, affect the price of an options contract.
 
 ```javascript
@@ -3288,6 +4530,23 @@ Returns
 
 - A [greeks structure](#greeks-structure)
 
+```javascript
+fetchAllGreeks (symbols = undefined, params = {})
+```
+
+Parameters
+
+- **symbols** (String) Unified CCXT symbol (e.g. `"BTC/USD:BTC-240927-40000-C"`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "options"}`)
+
+// for example
+fetchAllGreeks () // all symbols
+fetchAllGreeks ([ 'BTC/USD:BTC-240927-40000-C', 'ETH/USD:ETH-240927-4000-C' ]) // an array of specific symbols
+
+Returns
+
+- a dictionary of [greeks structures](#greeks-structure) indexed by unified market symbol
+
 ### Greeks Structure
 
 ```javascript
@@ -3300,6 +4559,9 @@ Returns
     'theta': -13.4441,                          // measures the dollar amount that an options price will decline per day
     'vega': 142.30124,                          // measures the dollar amount that an options price changes with a 1% change in the implied volatility
     'rho': 131.82621,                           // measures the dollar amount that an options price changes with a 1% change in interest rates
+    'vanna': 0.06671,                           // measures the amount that an options delta changes with a 1% change in implied volatility
+    'volga': 925.95015,                         // measures the amount that an options vega changes with a 1% change in implied volatility
+    'charm': 0.18433,                           // measures the amount that an options delta changes each day until expiration
     'bidSize': 2.2,                             // the options bid amount
     'askSize': 9,                               // the options ask amount
     'bidImpliedVolatility': 60.06,              // the expected percentage price change of the underlying asset, over the remaining life of the option, calculated using the bid price
@@ -3311,6 +4573,149 @@ Returns
     'lastPrice': 0.215,                         // the last price of the option
     'underlyingPrice': 39165.86,                // the current market price of the underlying asset
     'info': { ... },                            // the original decoded JSON as is
+}
+```
+
+## Option Chain
+
+*option only*
+
+Use the `fetchOption` method to get the public details of a single option contract from the exchange.
+
+```javascript
+fetchOption (symbol, params = {})
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USD:BTC-240927-40000-C"`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "options"}`)
+
+Returns
+
+- An [option chain structure](#option-chain-structure)
+
+Use the `fetchOptionChain` method to get the public option chain data of an underlying currency from the exchange.
+
+```javascript
+fetchOptionChain (code, params = {})
+```
+
+Parameters
+
+- **code** (String) Unified CCXT currency code (e.g. `"BTC"`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "options"}`)
+
+Returns
+
+- A list of [option chain structures](#option-chain-structure)
+
+### Option Chain Structure
+
+```javascript
+{
+    'info': { ... },                            // the original decoded JSON as is
+    'currency': 'BTC',                          // unified CCXT currency code
+    'symbol': 'BTC/USD:BTC-240927-40000-C',     // unified CCXT market symbol
+    'timestamp': 1699593511632,                 // unix timestamp in milliseconds
+    'datetime': '2023-11-10T05:18:31.632Z',     // ISO8601 datetime with milliseconds
+    'impliedVolatility': 60.06,                 // the expected percentage price change of the underlying asset, over the remaining life of the option
+    'openInterest': 10,                         // the number of open options contracts that have not been settled
+    'bidPrice': 0.214,                          // the bid price of the option
+    'askPrice': 0.2205,                         // the ask price of the option
+    'midPrice': 0.2205,                         // the price in between the bid and the ask
+    'markPrice': 0.2169,                        // the mark price of the option
+    'lastPrice': 0.215,                         // the last price of the option
+    'underlyingPrice': 39165.86,                // the current market price of the underlying asset
+    'change': 15.43,                            // the 24 hour price change in a dollar amount
+    'percentage': 11.86,                        // the 24 hour price change as a percentage
+    'baseVolume': 100.86,                       // the volume in units of the base currency
+    'quoteVolume': 23772.86,                    // the volume in units of the quote currency
+}
+```
+
+## Long Short Ratio
+
+*contract only*
+
+Use the `fetchLongShortRatio` method to fetch the current long short ratio of a symbol and use the `fetchLongShortRatioHistory` to fetch the history of long short ratios for a symbol.
+
+- `fetchLongShortRatio (symbol, period)` for the current ratio of a single market symbol
+- `fetchLongShortRatioHistory (symbol, period, since, limit)` for the history of ratios of a single market symbol
+
+```javascript
+fetchLongShortRatio (symbol, period = undefined, params = {})
+```
+
+Parameters
+
+- **symbol** (String) *required* Unified CCXT symbol (e.g. `"BTC/USDT:USDT"`)
+- **period** (String) The period to calculate the ratio from (e.g. `"24h"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- a [long short ratio structure](#long-short-ratio-structure)
+
+```javascript
+fetchLongShortRatioHistory (symbol = undefined, period = undefined, since = undefined, limit = undefined, params = {})
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT symbol (e.g. `"BTC/USDT:USDT"`)
+- **period** (String) The period to calculate the ratio from (e.g. `"24h"`)
+- **since** (Integer) Timestamp for the earliest ratio (e.g. `1645807945000`)
+- **limit** (Integer) The maximum number of ratios to retrieve (e.g. `10`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- an array of [long short ratio structures](#long-short-ratio-structure)
+
+### Long Short Ratio Structure
+
+```javascript
+{
+    info: { ... },
+    symbol: 'BTC/USDT:USDT',
+    timestamp: 1645833600000,
+    datetime: '2022-02-26T00:00:00.000Z',
+    timeframe: '24h',
+    longShortRatio: 0.000072,
+}
+```
+
+## Auto De Leverage
+
+*contract only*
+
+Use the `fetchADLRank` method to get the public details of a symbols auto de leverage rank from the exchange.
+
+```javascript
+fetchADLRank (symbol, params = {})
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "futures"}`)
+
+Returns
+
+- An [auto de leverage structure](#auto-de-leverage)
+
+### Auto De Leverage Stucture
+
+```javascript
+{
+    'info': { ... },                            // the original decoded JSON as is
+    'symbol': 'BTC/USDT:USDT',                  // unified CCXT market symbol
+    'rank': 5,                                  // a quantile rank from 1 to 5 with 5 being the highest risk
+    'rating': 'high',                           // a string risk rating as either low, medium or high
+    'percent': 72.86,                           // the risk percentage with a higher percentage being a higher risk of auto de leverage
+    'timestamp': 1699593511632,                 // unix timestamp in milliseconds
+    'datetime': '2023-11-10T05:18:31.632Z',     // ISO8601 datetime with milliseconds
 }
 ```
 
@@ -3336,6 +4741,9 @@ Returns
 - [Leverage](#leverage)
 - [Positions](#positions)
 - [Funding History](#funding-history)
+- [Conversion](#conversion)
+- [Auto De Leverage](#auto-de-leverage)
+- [Prediction Markets](#prediction-markets)
 
 In order to be able to access your user account, perform algorithmic trading by placing market and limit orders, query balances, deposit and withdraw funds and so on, you need to obtain your API keys for authentication from each exchange you want to trade with. They usually have it available on a separate tab or page within your user account settings. API keys are exchange-specific and cannnot be interchanged under any circumstances.
 
@@ -3347,6 +4755,12 @@ The exchanges' private APIs will usually allow the following types of interactio
 - the user can query their positions with `fetchPositions()` and `fetchPosition()` as described in the [Positions](#positions) section
 - the user can fetch the history of their transactions (on-chain _transactions_ which are either _deposits_ to the exchange account or _withdrawals_ from the exchange account) with `fetchTransactions()`, or with `fetchDeposit()`, `fetchDeposits()` `fetchWithdrawal()`, and `fetchWithdrawals()` separately, depending on what is available from the exchange API
 - if the exchange API provides a ledger endpoint, the user can fetch a history of all money movements that somehow affected the balance, with `fetchLedger` that will return all accounting ledger entries such as trades, deposits, withdrawals, internal transfers between accounts, rebates, bonuses, fees, staking profits and so on, as described in the [Ledger](#ledger) section.
+
+## Prediction Markets
+
+CCXT also supports prediction-market exchanges (Polymarket, Kalshi, Limitless, Myriad, and Hyperliquid prediction markets) through a dedicated `prediction` namespace. They implement the same unified API as regular crypto exchanges, with prices quoted between 0 and 1 USDC per outcome share, and trade **outcomes** (a market's YES/NO tokens) instead of regular symbols.
+
+See the dedicated **[Prediction Markets guide](Prediction-Markets.md)** for the namespace, the events → markets → outcomes data model, and `fetchEvents` / `fetchEvent` usage.
 
 ## Authentication
 
@@ -3394,16 +4808,33 @@ exchange.checkRequiredCredentials() // throw AuthenticationError
 #### **Python**
 ```python
 import ccxt
-exchange = ccxt.coinbasepro()
+exchange = ccxt.coinbaseexchange()
 print(exchange.requiredCredentials)  # prints required credentials
 exchange.check_required_credentials()  # raises AuthenticationError
 ```
 #### **PHP**
 ```php
 include 'ccxt.php';
-$exchange = new \ccxt\bittrex ();
+$exchange = new \ccxt\coinbase ();
 var_dump($exchange->requiredCredentials); // prints required credentials
 $exchange->check_required_credentials(); // throws AuthenticationError
+```
+#### **Go**
+```go
+exchange := ccxt.NewBinance(nil)
+fmt.Println(exchange.RequiredCredentials)  // prints required credentials
+exchange.CheckRequiredCredentials()        // throws AuthenticationError
+```
+#### **C#**
+```csharp
+var exchange = new Binance();
+Console.WriteLine(exchange.requiredCredentials); // prints required credentials
+exchange.checkRequiredCredentials();             // throws AuthenticationError
+```
+#### **Java**
+```java
+Exchange exchange = Exchange.dynamicallyCreateInstance("binance", null);
+exchange.checkRequiredCredentials(); // throws AuthenticationError
 ```
 <!-- tabs:end -->
 
@@ -3481,17 +4912,53 @@ $exchange = new $exchange_class (array (
     'secret' => 'YOUR_SECRET',
 ));
 ```
+#### **Go**
+```go
+// upon instantiation
+exchange := ccxt.NewBinance(map[string]interface{}{
+    "apiKey": "YOUR_API_KEY",
+    "secret": "YOUR_SECRET",
+})
+
+// or set later
+exchange.ApiKey = "YOUR_API_KEY"
+exchange.Secret = "YOUR_SECRET"
+```
+#### **C#**
+```csharp
+// upon instantiation
+var exchange = new Binance(new Dictionary<string, object>() {
+    { "apiKey", "YOUR_API_KEY" },
+    { "secret", "YOUR_SECRET" },
+});
+
+// or set later
+exchange.apiKey = "YOUR_API_KEY";
+exchange.secret = "YOUR_SECRET";
+```
+#### **Java**
+```java
+// upon instantiation
+Map<String, Object> config = new HashMap<>();
+config.put("apiKey", "YOUR_API_KEY");
+config.put("secret", "YOUR_SECRET");
+Exchange exchange = Exchange.dynamicallyCreateInstance("binance", config);
+
+// or set later
+exchange.apiKey = "YOUR_API_KEY";
+exchange.secret = "YOUR_SECRET";
+```
 <!-- tabs:end -->
 
 Note that your private requests will fail with an exception or error if you don't set up your API credentials before you start trading. To avoid character escaping **always write your credentials in single quotes**, not double quotes (`'VERY_GOOD'`, `"VERY_BAD"`).
 
 #### API Key Permissions
-When you get errors like `"Invalid API-key, IP, or permissions for action."`, then, most likely, the problem is not within ccxt, please avoid opening issues unless you ensure that:
+When you get errors like `"Invalid API-key, IP, or permissions for action."` or `"API-key format invalid"`, then, most likely, the problem is not within ccxt, please avoid opening a new issue unless you ensure that:
 1) You don't have typos, empty spaces, or quotes in your keys
-2) Your current IP address (check [IPv4](https://api.ipify.org/) or [IPv6](https://api64.ipify.org/)) is added into API-KEY's whitelisted IP addresses
-3) You have selected the correct options in permissions list for that api-key.
+2) Your current IP address (check [IPv4](https://api.ipify.org/) or [IPv6](https://api64.ipify.org/)) is added into API-KEY's whitelist (if you use proxy, consider that too). On a host with both IPv4 and IPv6, ccxt may connect over IPv6 even if you only whitelisted your IPv4 address, see [Forcing IPv4](#forcing-ipv4)
+3) You have selected the correct options in permissions list for that api-key
 4) You are not accidentally mixing "testnet" api-keys or "testnet" mode in your script
-5) You have checked already [reported issues](https://github.com/ccxt/ccxt/issues?q=is%3Aissue+%22Invalid+Api-Key+ID%22) about this error.
+5) You have checked already [reported issues](https://github.com/ccxt/ccxt/issues?q=is%3Aissue+%22Invalid+Api-Key+ID%22) about this error
 
 
 #### Sign In
@@ -3554,7 +5021,7 @@ In Python and PHP you can do the same by subclassing and overriding nonce functi
 # Python
 
 # 1: the shortest
-coinbasepro = ccxt.coinbasepro({'nonce': ccxt.Exchange.milliseconds})
+coinbaseexchange = ccxt.coinbaseexchange({'nonce': ccxt.Exchange.milliseconds})
 
 # 2: custom nonce
 class MyKraken(ccxt.kraken):
@@ -3678,6 +5145,8 @@ Returns
 
     'total': { ... },    // total (free + used), by currency
 
+    'debt': { ... },     // debt, by currency
+
     //-------------------------------------------------------------------------
     // indexed by currency first, then by availability of funds
 
@@ -3699,7 +5168,8 @@ Returns
 
 The `timestamp` and `datetime` values may be undefined or missing if the underlying exchange does not provide them.
 
-Some exchanges may not return full balance info. Many exchanges do not return balances for your empty or unused accounts. In that case some currencies may be missing in returned balance structure.
+Some exchanges may not return full balance info. Many exchanges do not return balances for your empty or unused accounts. In that case some currencies may be missing in returned balance structure. Top-level keys can be absent or `undefined` as well when the exchange does not provide them: `timestamp` and `datetime` are frequently `undefined` (many balance endpoints are not timestamped), and `debt` only appears on margin-capable exchanges that report outstanding loans. Always guard access to these fields.
+
 <!-- tabs:start -->
 #### **Javascript**
 ```javascript
@@ -3714,6 +5184,28 @@ print (exchange.fetch_balance ())
 #### **PHP**
 ```php
 var_dump ($exchange->fetch_balance ());
+```
+#### **Go**
+```go
+balance, err := exchange.FetchBalance()
+if err != nil {
+    fmt.Println(err)
+    return
+}
+fmt.Println("BTC free:", balance.Free["BTC"])
+fmt.Println("USDT total:", balance.Total["USDT"])
+```
+#### **C#**
+```csharp
+var balance = await exchange.FetchBalance();
+Console.WriteLine("BTC free: " + balance.free["BTC"]);
+Console.WriteLine("USDT total: " + balance.total["USDT"]);
+```
+#### **Java**
+```java
+Balances balance = exchange.fetchBalance();
+System.out.println("BTC free: " + balance.free.get("BTC"));
+System.out.println("USDT total: " + balance.total.get("USDT"));
 ```
 <!-- tabs:end -->
 
@@ -3767,6 +5259,21 @@ print(exchange.has)
 $exchange = new \ccxt\bitfinex();
 print_r ($exchange->has); // or var_dump
 ```
+#### **Go**
+```go
+exchange := ccxt.NewBitfinex(nil)
+fmt.Println(exchange.Has)
+```
+#### **C#**
+```csharp
+var exchange = new Bitfinex();
+Console.WriteLine(exchange.has);
+```
+#### **Java**
+```java
+Map<String, Object> has = (Map<String, Object>) exchange.getExchange().has;
+System.out.println(has);
+```
 <!-- tabs:end -->
 
 A typical structure of the `.has` property usually contains the following flags corresponding to order API methods for querying orders:
@@ -3805,6 +5312,7 @@ The exchanges' order management APIs differ by design. The user has to understan
 - `cancelOrder()` – used for canceling a single order
 - `cancelOrders()` - used for canceling multiple orders
 - `cancelAllOrders()` - used for canceling all orders
+- `cancelAllOrdersAfter()` - used for canceling all orders after the given timeout
 
 The majority of the exchanges will have a way of fetching currently-open orders. Thus, the `exchange.has['fetchOpenOrders']`. If that method is not available, then most likely the `exchange.has['fetchOrders']` that will provide a list of all orders. The exchange will return a list of open orders either from `fetchOpenOrders()` or from `fetchOrders()`. One of the two methods is usually available from any exchange.
 
@@ -3889,6 +5397,30 @@ if ($exchange->has['fetchOrder']) {
     var_dump($order);
 }
 ```
+#### **Go**
+```go
+if exchange.Has["fetchOrder"] == true {
+    order, err := exchange.FetchOrder(id)
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println("Order", order.Id, "status=", order.Status, "filled=", order.Filled)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["fetchOrder"])
+{
+    var order = await exchange.FetchOrder(id);
+    Console.WriteLine("Order " + order.id + " status=" + order.status + " filled=" + order.filled);
+}
+```
+#### **Java**
+```java
+Order order = exchange.fetchOrder(orderId, "BTC/USDT");
+System.out.println("Order " + order.id + " status=" + order.status + " filled=" + order.filled);
+```
 <!-- tabs:end -->
 
 #### All Orders
@@ -3946,6 +5478,11 @@ Most of methods returning orders within ccxt unified API will yield an order str
         'cost': 0.0009,           // the fee amount in that currency
         'rate': 0.002,            // the fee rate (if available)
     },
+    'triggerPrice': 10000,         // price that will be the order trigger
+    'stopLossPrice': 50000,
+    'takeProfitPrice': 150000,
+    'reduceOnly': false,
+    'postOnly': false,
     'info': { ... },              // the original unparsed order structure as is
 }
 ```
@@ -3980,7 +5517,7 @@ There are different types of orders that a user can send to the exchange, regula
 - [Limit Orders](#limit-orders) – regular orders having an `amount` in base currency (how much you want to buy or sell) and a `price` in quote currency (for which price you want to buy or sell).
 - [Market Orders](#market-orders) – regular orders having an `amount` in base currency (how much you want to buy or sell)
   - [Market Buys](#market-buys) – some exchanges require market buy orders with an `amount` in quote currency (how much you want to spend for buying)
-- [Trigger Orders](#trigger-orders) – an advanced type of order used to wait for a certain condition on a market and then react automatically: when a `triggerPrice` is reached, the trigger order gets triggered and then a regular limit `price` or market price order is placed, that eventually results in entering a position or exiting a position
+- [Trigger Orders](#conditional-orders) aka *conditional orders* – an advanced type of order used to wait for a certain condition on a market and then react automatically: when a `triggerPrice` is reached, the trigger order gets triggered and then a regular limit `price` or market price order is placed, that eventually results in entering a position or exiting a position
 - [Stop Loss Orders](#stop-loss-orders) – almost the same as trigger orders, but used to close a position to stop further losses on that position: when the price reaches `triggerPrice` then the stop loss order is triggered that results in placing another regular limit or market order to close a position at a specific limit `price` or at market price (a position with a stop loss order attached to it).
 - [Take Profit Orders](#take-profit-orders) – a counterpart to stop loss orders, this type of order is used to close a position to take existing profits on that position: when the price reaches `triggerPrice` then the take profit order is triggered that results in placing another regular limit or market order to close a position at a specific limit `price` or at market price (a position with a take profit order attached to it).
 - [StopLoss And TakeProfit Orders Attached To A Position](#stoploss-and-takeprofit-orders-attached-to-a-position) – advanced orders, consisting of three orders of types listed above: a regular limit or market order placed to enter a position with stop loss and/or take profit orders that will be placed upon opening that position and will be used to close that position later (when a stop loss is reached, it will close the position and will cancel its take profit counterpart, and vice versa, when a take profit is reached, it will close the position and will cancel its stop loss counterpart, these two counterparts are also known as "OCO orders – one cancels the other), apart from the `amount` (and `price` for the limit order) to open a position it will also require a `triggerPrice` for a stop loss order (with a limit `price` if it's a stop loss limit order) and/or a `triggerPrice` for a take profit order (with a limit `price` if it's a take profit limit order).
@@ -4008,8 +5545,8 @@ Parameters
   - `sell` give base currency and receive quote currency; for example, buying `BTC/USD` means that you will receive dollars for your bitcoins.
 - **type** a string literal type of order
   **Unified types:**
-  - [market](market-orders) not allowed by some exchanges, see [their docs](#exchanges) for details
-  - [limit](limit-orders)
+  - [market](#market-orders) not allowed by some exchanges, see [their docs](#exchanges) for details
+  - [limit](#limit-orders)
   - see #custom-order-params and #other-order-types for non-unified types
 - **amount**, how much of currency you want to trade usually, but not always, in units of the base currency of the trading pair symbol (the units for some exchanges are dependent on the side of the order: see their API docs for details.)
 - **price** the price at which the order is to be fullfilled at in units of the quote currency (ignored in market orders)
@@ -4055,7 +5592,7 @@ number_contracts = round((0.5 * 1) / market['contractSize'])
 
 #### Limit Orders
 
-Limit orders placed on the order book of the exchange for a price specified by the trader. They are fullfilled(closed) when there are no orders in the same market at a better price, and another trader creates a [market order](market-orders) or an opposite order for a price that matches or exceeds the price of the limit order.
+Limit orders placed on the order book of the exchange for a price specified by the trader. They are fullfilled(closed) when there are no orders in the same market at a better price, and another trader creates a [market order](#market-orders) or an opposite order for a price that matches or exceeds the price of the limit order.
 
 Limit orders may not be fully filled. This happens when the filling order is for a smaller amount than the amount specified by the limit order.
 
@@ -4133,6 +5670,30 @@ if exchange.has['createMarketOrder']:
 if ($exchange->has['createMarketOrder']) {
     ...
 }
+```
+#### **Go**
+```go
+if exchange.Has["createMarketOrder"] == true {
+    // All order types are supported through CreateOrder
+    order, err := exchange.CreateMarketBuyOrder("BTC/USDT", 0.001)
+    if err != nil {
+        fmt.Println(err)
+    }
+    fmt.Println(order)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["createMarketOrder"])
+{
+    // All order types are supported through CreateOrder
+    var order = await exchange.CreateMarketBuyOrder("BTC/USDT", 0.001);
+}
+```
+#### **Java**
+```java
+// All order types are supported through createOrder
+Order order = exchange.createMarketBuyOrder("BTC/USDT", 0.001);
 ```
 <!-- tabs:end -->
 
@@ -4243,20 +5804,23 @@ exchange.create_limit_buy_order (symbol, amount, price[, params])
 exchange.create_limit_sell_order (symbol, amount, price[, params])
 ```
 
-#### Stop Orders
+<a name="Stop Orders" id="Stop Orders"></a><a name="Trigger Orders" id="Trigger Orders"></a>
 
-Coming from traditional trading, the term "Stop" order has been a bit ambigious, so instead of it, in CCXT we use term "Trigger" order. When symbol's price reaches your "trigger"("stop") price, the order is activated - if you had chosen *market* order, then it will be executed immediately, if you have chosen limit order, it will be placed in the orderbook.
+#### Conditional Orders
+
+Coming from traditional trading, the term "Stop order" has been a bit ambigious, so instead of it, in CCXT we use term "Trigger" order. When symbol's price reaches your "trigger"("stop") price, the order is activated as `market` or `limit` order, depending which one you had chosen.
 
 We have different classification of trigger orders:
-* stand-alone [Trigger order](#trigger-orders) to buy/sell coin (open/close position)
-* stand-alone [Stop-Loss](#stop-loss-orders) or [Take-Profit](#take-profit-orders) order which are only designed to close an open position.
-* an attached Stop-Loss or Take-Profit order into a primary order ([Conditional Trigger Order](#stopLoss-and-takeProfit-orders-attached-to-a-position)).
+1) standalone [Trigger order](#trigger-order) to buy/sell coin (open/close position)
+2) standalone [Stop Loss](#stop-loss-orders) or [Take Profit](#take-profit-orders) designed to close open positions.
+3) a Stop Loss or Take Profit order attached to a primary order ([Conditional Trigger Order](#stopLoss-and-takeProfit-orders-attached-to-a-position)).
 
 
-##### Trigger Orders
+##### Trigger order
 
 Traditional "stop" order (which you might see across exchanges' websites) is now called "trigger" order across CCXT library. Implemented by adding a `triggerPrice` parameter. They are independent basic trigger orders that can open or close a position.
 
+* To ensure exchange supports this functionality, check `exchange.features` or use helper method `exchange.featureValue('BTC/USDT', 'createOrder', 'triggerPrice')`.
 * Typically, it is activated when price of the underlying asset/contract crosses the `triggerPrice` from **any direction**. However, some exchanges' API require to set `triggerDirection` too, which triggers order depending whether price is above or below `triggerPrice`. For example, if you want to trigger  limit order (buy 0.1 `ETH` at limit price `1500`) once pair price crosses `1700`:
 
 <!-- tabs:start -->
@@ -4281,19 +5845,43 @@ $params = {
 }
 $order = $exchange->create_order ('ETH/USDT', 'market', 'buy', 0.1, 1500, $params)
 ```
+#### **Go**
+```go
+params := map[string]interface{}{
+    "triggerPrice": 1700,
+}
+order, err := exchange.CreateOrder("ETH/USDT", "market", "buy", 0.1, ccxt.WithCreateOrderPrice(1500), ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+var parameters = new Dictionary<string, object>() {
+    { "triggerPrice", 1700 },
+};
+var order = await exchange.CreateOrder("ETH/USDT", "market", "buy", 0.1, 1500, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of("triggerPrice", 1700);
+Order order = exchange.createOrder("ETH/USDT", "market", "buy", 0.1, null, params).join();
+```
 <!-- tabs:end -->
-However, if some exchanges require that you provided `triggerDirection`, with either `above` or `below` values:
+<a name="trigger-direction" id="trigger-direction"></a>
+Typically, exchange automatically determines `triggerPrice`'s direction (whether it is "above" or "below" current price), however, some exchanges require that you provide `triggerDirection` with either `ascending` or `descending` values:
 
 ```
 params = {
     'triggerPrice': 1700,
-    'triggerDirection': 'above', // order will be triggered when price is above 1700
+    'triggerDirection': 'ascending', // order will be triggered when price goes upward and touches 1700
 }
 ```
+
+Note, you can also add `reduceOnly: true` param to the trigger order (with a possible `triggerDirection: 'ascending/descending'` param), so it would act as "stop-loss" or "take-profit" order. However, for some exchanges we support "stop-loss" and "take-profit" trigger order types, which automatically involve `reduceOnly` and `triggerDirection` handling (see them below).
 
 ##### Stop Loss Orders
 
 The same as Trigger Orders, but the direction matters. Implemented by specifying a `stopLossPrice` parameter (for the stop loss triggerPrice), and also automatically implemented `triggerDirection` on behalf of user, so instead of regular Trigger Order, you can use this as an alternative.
+
+* To ensure exchange supports this functionality, check `exchange.features` or use helper method `exchange.featureValue('BTC/USDT', 'createOrder', 'stopLossPrice')`.
 
 Suppose you entered a long position (you bought) at 1000 and want to protect yourself from losses from a possible price drop below 700. You would place a stop loss order with triggerPrice at 700. For that stop loss order either you would specify a limit price or it will be executed at market price.
 
@@ -4371,6 +5959,27 @@ $params = {
 }
 
 $order = $exchange->create_order ($symbol, $type, $side, $amount, $price, $params);
+```
+#### **Go**
+```go
+// for a stop loss order
+params := map[string]interface{}{
+    "stopLossPrice": 55.45, // your stop loss price
+}
+order, err := exchange.CreateOrder(symbol, typeVar, side, amount, ccxt.WithCreateOrderPrice(price), ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+// for a stop loss order
+var parameters = new Dictionary<string, object>() {
+    { "stopLossPrice", 55.45 }, // your stop loss price
+};
+var order = await exchange.CreateOrder(symbol, type, side, amount, price, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of("stopLossPrice", 55.45);
+Order order = exchange.createOrder(symbol, type, side, amount, price, params).join();
 ```
 <!-- tabs:end -->
 
@@ -4455,82 +6064,127 @@ $params = {
 
 $order = $exchange->create_order ($symbol, $type, $side, $amount, $price, $params);
 ```
+#### **Go**
+```go
+// for a take profit order
+params := map[string]interface{}{
+    "takeProfitPrice": 120.45, // your take profit price
+}
+order, err := exchange.CreateOrder(symbol, typeVar, side, amount, ccxt.WithCreateOrderPrice(price), ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+// for a take profit order
+var parameters = new Dictionary<string, object>() {
+    { "takeProfitPrice", 120.45 }, // your take profit price
+};
+var order = await exchange.CreateOrder(symbol, type, side, amount, price, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of("takeProfitPrice", 120.45);
+Order order = exchange.createOrder(symbol, type, side, amount, price, params).join();
+```
 <!-- tabs:end -->
 
 #### StopLoss And TakeProfit Orders Attached To A Position
 
 **Take Profit** / **Stop Loss** Orders which are tied to a position-opening primary order. Implemented by supplying a dictionary parameters for `stopLoss` and `takeProfit` describing each respectively.
 
-* By default stopLoss and takeProfit orders will be the same magnitude as primary order but in the opposite direction.
+* By default stopLoss and takeProfit order amounts will be the same as primary order but in the opposite direction.
 * Attached trigger orders are conditional on the primary order being executed.
-* Not supported by all exchanges.
-* Both `stopLoss` and `takeProfit` or either can be supplied, this depends on exchange.
-
-*Note: This is still under unification and is work in progress*
+* Not supported by all exchanges. To check whether stop-loss is supported, use such approach:
+```
+exchange.featureValue('BTC/USDT', 'createOrder', 'stopLoss') // if stopLoss supported
+exchange.featureValue('BTC/USDT', 'createOrder', 'stopLoss.price') // if limit price is supported for stoploss
+```
 
 <!-- tabs:start -->
 #### **Javascript**
 ```javascript
 const params = {
     'stopLoss': {
-        'type': 'limit', // or 'market', this field is not necessary if limit price is specified
-        'price': 100.33, // limit price for a limit stop loss order
-        'triggerPrice': 101.25,
+        'triggerPrice': 12.34, // at what price it will trigger
+        'price': 12.00, // if exchange supports, 'price' param would be limit price (for market orders, don't include this param)
     },
     'takeProfit': {
-        'type': 'market', // or 'limit', this field is not necessary if limit price is specified
-        // no limit price for a market take profit order
-        // 'price': 160.33, // this field is not necessary for a market take profit order
-        'triggerPrice': 150.75,
+        // similar params here
     }
 }
-const order = await exchange.createOrder (symbol, type, side, amount, price, params)
+const order = await exchange.createOrder ('SOL/USDT', 'limit', 'buy', 0.5, 13, params)
 ```
 #### **Python**
 ```python
-symbol = 'ETH/BTC'
-type = 'limit'  # or 'market'
-side = 'buy'
-amount = 123.45  # your amount
-price = 115.321  # your price
 params = {
     'stopLoss': {
-        'type': 'limit',  # or 'market', this field is not necessary if limit price is specified
-        'price': 100.33,  # limit price for a limit stop loss order
-        'triggerPrice': 101.25,
+        'triggerPrice': 12.34,  # at what price it will trigger
+        'price': 12.00,  # if exchange supports, 'price' param would be limit price (for market orders, don't include this param)
     },
     'takeProfit': {
-        'type': 'market',  # or 'limit', this field is not necessary if limit price is specified
-        # no limit price for a market take profit order
-        # 'price': 160.33,  # this field is not necessary for a market take profit order
-        'triggerPrice': 150.75,
+        # similar params here
     }
 }
-order = exchange.create_order (symbol, type, side, amount, price, params)
+order = exchange.create_order ('SOL/USDT', 'limit', 'buy', 0.5, 13, params)
 ```
 #### **PHP**
 ```php
-$symbol = 'ETH/BTC';
-$type = 'limit'; // or 'market'
-$side = 'buy';
-$amount = 123.45; // your amount
-$price = 115.321; // your price
-$params = {
-    'stopLoss': {
-        'type': 'limit', // or 'market', this field is not necessary if limit price is specified
-        'price': 100.33, // limit price for a limit stop loss order
-        'triggerPrice': 101.25,
+$params = [
+    'stopLoss': [
+        'triggerPrice'=> 12.34, // at what price it will trigger
+        'price'=> 12.00, // if exchange supports, 'price' param would be limit price (for market orders, don't include this param)
+    ],
+    'takeProfit'=> [
+        // similar params here
+    ]
+]
+$order = $exchange->create_order ('SOL/USDT', 'limit', 'buy', 0.5, 13, $params);
+```
+#### **Go**
+```go
+params := map[string]interface{}{
+    "stopLoss": map[string]interface{}{
+        "triggerPrice": 12.34, // at what price it will trigger
+        "price":        12.00, // if exchange supports, 'price' param would be limit price (for market orders, don't include this param)
     },
-    'takeProfit': {
-        'type': 'market', // or 'limit', this field is not necessary if limit price is specified
-        // no limit price for a market take profit order
-        // 'price': 160.33, // this field is not necessary for a market take profit order
-        'triggerPrice': 150.75,
-    }
+    "takeProfit": map[string]interface{}{
+        // similar params here
+    },
 }
-$order = $exchange->create_order ($symbol, $type, $side, $amount, $price, $params);
+order, err := exchange.CreateOrder("SOL/USDT", "limit", "buy", 0.5, ccxt.WithCreateOrderPrice(13), ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+var parameters = new Dictionary<string, object>() {
+    { "stopLoss", new Dictionary<string, object>() {
+        { "triggerPrice", 12.34 }, // at what price it will trigger
+        { "price", 12.00 }, // if exchange supports, 'price' param would be limit price (for market orders, don't include this param)
+    } },
+    { "takeProfit", new Dictionary<string, object>() {
+        // similar params here
+    } },
+};
+var order = await exchange.CreateOrder("SOL/USDT", "limit", "buy", 0.5, 13, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of(
+    "stopLoss", Map.of("triggerPrice", 12.34, "price", 12.00),
+    "takeProfit", Map.of("triggerPrice", 15.00, "price", 15.50)
+);
+Order order = exchange.createOrder("SOL/USDT", "limit", "buy", 0.5, 13.0, params).join();
 ```
 <!-- tabs:end -->
+
+For exchanges, where it is not possible to use attached SL &TP, after submitting an entry order, you can immediatelly submit another order (even though position might not be open yet) with `stopLossPrice/takeProfitPrice` in `parmas`, (or `triggerPrice` and `reduceOnly: true`),  so it can still act as a stoploss order for your upcoming position (note, this approach might not work for some exchanges).
+
+Example:
+
+```
+    symbol = 'ADA/USDT:USDT'
+    main_order = await binance.create_order(symbol, 'market', 'buy', 50) # open position
+    tp_order = await binance.create_order(symbol, 'limit', 'sell', 50, 1.5, {"takeProfitPrice": 1.6}) # take profit order
+    sl_order = await binance.create_order(symbol, 'limit', 'sell', 50, 0.24, {"stopLossPrice": 0.25}) # stop loss order
+```
 
 #### Trailing Orders
 
@@ -4593,6 +6247,39 @@ $params = {
 }
 $order = $exchange->create_order ($symbol, $type, $side, $amount, $price, $params);
 ```
+#### **Go**
+```go
+symbol := "BTC/USDT:USDT"
+typeVar := "market"
+side := "sell"
+amount := 1.0
+params := map[string]interface{}{
+    "trailingPercent": 1.0, // percentage away from the current market price 1.0 is equal to 1%
+    // "trailingAmount": 100.0, // quote amount away from the current market price
+    // "trailingTriggerPrice": 44500.0, // the price to trigger activating a trailing stop order
+    // "reduceOnly": true, // set to true if you want to close a position, set to false if you want to open a new position
+}
+order, err := exchange.CreateOrder(symbol, typeVar, side, amount, ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+var symbol = "BTC/USDT:USDT";
+var type = "market";
+var side = "sell";
+var amount = 1.0;
+var parameters = new Dictionary<string, object>() {
+    { "trailingPercent", 1.0 }, // percentage away from the current market price 1.0 is equal to 1%
+    // { "trailingAmount", 100.0 }, // quote amount away from the current market price
+    // { "trailingTriggerPrice", 44500.0 }, // the price to trigger activating a trailing stop order
+    // { "reduceOnly", true }, // set to true if you want to close a position, set to false if you want to open a new position
+};
+var order = await exchange.CreateOrder(symbol, type, side, amount, null, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of("trailingPercent", 1.0);
+Order order = exchange.createOrder("BTC/USDT:USDT", "market", "sell", 1.0, null, params).join();
+```
 <!-- tabs:end -->
 
 #### Custom Order Params
@@ -4614,6 +6301,24 @@ kraken.create_market_buy_order('BTC/USD', 1, {'trading_agreement': 'agree'})
 ```php
 // add custom user id to your order
 $hitbtc->create_order ('BTC/USD', 'limit', 'buy', 1, 3000, array ('clientOrderId' => '123'));
+```
+#### **Go**
+```go
+// use a custom order type
+order, err := bitfinex.CreateLimitSellOrder("BTC/USD", 1, 10, ccxt.WithCreateLimitSellOrderParams(map[string]interface{}{
+    "type": "trailing-stop",
+}))
+```
+#### **C#**
+```csharp
+// use a custom order type
+var order = await bitfinex.CreateLimitSellOrder("BTC/USD", 1, 10, new Dictionary<string, object>() {
+    { "type", "trailing-stop" },
+});
+```
+#### **Java**
+```java
+Order order = exchange.createOrder("BTC/USDT", "limit", "sell", 1.0, 10.0, Map.of("type", "trailing-stop")).join();
 ```
 <!-- tabs:end -->
 
@@ -4646,7 +6351,30 @@ $exchange->create_order($symbol, $type, $side, $amount, $price, array(
     'clientOrderId' => 'Foobar',
 ))
 ```
+#### **Go**
+```go
+exchange.CreateOrder(symbol, typeVar, side, amount, ccxt.WithCreateOrderPrice(price), ccxt.WithCreateOrderParams(map[string]interface{}{
+    "clientOrderId": "Hello",
+}))
+```
+#### **C#**
+```csharp
+await exchange.CreateOrder(symbol, type, side, amount, price, new Dictionary<string, object>() {
+    { "clientOrderId", "Foobar" },
+});
+```
+#### **Java**
+```java
+Order order = exchange.createOrder("BTC/USDT", "limit", "buy", 0.001, 50000.0,
+    Map.of("clientOrderId", "Hello")).join();
+```
 <!-- tabs:end -->
+
+##### Hedge mode for order
+
+If exchange supports [feature](#features) for `hedged` orders, user can pass `params['hedged'] = true` in `createOrder` to open a `hedged` position instead of default `one-way` mode order. However, if exchange supports `.has['setPositionMode']` then those exchanges might not support `hedged` param directly through `createOrder`, instead on such exchange you need to change the account-mode at first using [setPositionMode()](#set-position-mode) and then run `createOrder` (without `hedged` param) and it will place hedged order by default.
+
+
 
 ### Editing Orders
 
@@ -4666,8 +6394,8 @@ Parameters
   - `sell` give base currency and receive quote currency; for example, buying `BTC/USD` means that you will receive dollars for your bitcoins.
 - **type** (String) *required* type of order
   **Unified types:**
-  - [`market`](market-orders) not allowed by some exchanges, see [their docs](#exchanges) for details
-  - [`limit`](limit-orders)
+  - [`market`](#market-orders) not allowed by some exchanges, see [their docs](#exchanges) for details
+  - [`limit`](#limit-orders)
   - see #custom-order-params and #other-order-types for non-unified types
 - **amount** (Number) *required* how much of currency you want to trade usually, but not always, in units of the base currency of the trading pair symbol (the units for some exchanges are dependent on the side of the order: see their API docs for details.)
 - **price** (Float) the price at which the order is to be fullfilled at in units of the quote currency (ignored in market orders)
@@ -4684,6 +6412,11 @@ To cancel an existing order use
 - `cancelOrder ()` for a single order
 - `cancelOrders ()` for multiple orders
 - `cancelAllOrders ()` for all open orders
+- `cancelAllOrdersAfter ()` for all open orders after the given timeout
+
+Note: typically batch order-canceling methods return an array of orders. If you experience otherwise from an outdated exchange implementation, feel free to report to us.
+
+#### cancelOrder
 
 ```javascript
 cancelOrder (id, symbol = undefined, params = {})
@@ -4699,6 +6432,8 @@ Returns
 
 - An [order structure](#order-structure)
 
+#### cancelOrders
+
 ```javascript
 cancelOrders (ids, symbol = undefined, params = {})
 ```
@@ -4713,6 +6448,8 @@ Returns
 
 - An array of [order structures](#order-structure)
 
+#### cancelAllOrders
+
 ```javascript
 async cancelAllOrders (symbol = undefined, params = {})
 ```
@@ -4725,6 +6462,21 @@ Parameters
 Returns
 
 - An array of [order structures](#order-structure)
+
+#### cancelAllOrdersAfter
+
+```javascript
+async cancelAllOrdersAfter (timeout, params = {})
+```
+
+Parameters
+
+- **timeout** (number) countdown time in milliseconds **required** on some exchanges, 0 represents cancel the timer (e.g. ``10``\ )
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. ``{"type": "spot"}``\ )
+
+Returns
+
+- An object
 
 #### Exceptions Upon Canceling Orders
 
@@ -4861,11 +6613,41 @@ if ($exchange->has['fetchMyTrades']) {
     $trades = $exchange->fetch_my_trades($symbol, $since, $limit, $params);
 }
 ```
+#### **Go**
+```go
+if exchange.Has["fetchMyTrades"] == true {
+    trades, err := exchange.FetchMyTrades(ccxt.WithFetchMyTradesSymbol("BTC/USDT"), ccxt.WithFetchMyTradesLimit(20))
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    for _, t := range trades {
+        fmt.Println(t.Datetime, t.Side, t.Amount, "@", t.Price)
+    }
+}
+```
+#### **C#**
+```csharp
+var myTrades = await exchange.FetchMyTrades("BTC/USDT", null, 20);
+foreach (var t in myTrades)
+{
+    Console.WriteLine(t.datetime + " " + t.side + " " + t.amount + " @ " + t.price);
+}
+```
+#### **Java**
+```java
+List<Trade> myTrades = exchange.fetchMyTrades("BTC/USDT", null, 20L);
+for (Trade t : myTrades) {
+    System.out.println(t.datetime + " " + t.side + " " + t.amount + " @ " + t.price);
+}
+```
 <!-- tabs:end -->
 
 Returns ordered array `[]` of trades (most recent trade last).
 
 #### Trade Structure
+
+Trades denote the exchange of one currency for another, unlike [transactions](#transaction-structure), which denote a transfer of a given coin.
 
 ```javascript
 {
@@ -4925,6 +6707,29 @@ if exchange.has['fetchOrderTrades']:
 if ($exchange->has['fetchOrderTrades']) {
     $trades = $exchange->fetch_order_trades($order_id, $symbol, $since, $limit, $params);
 }
+```
+#### **Go**
+```go
+if exchange.Has["fetchOrderTrades"] == true {
+    trades, err := exchange.FetchOrderTrades(orderId, ccxt.WithFetchOrderTradesSymbol(symbol))
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println(trades)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["fetchOrderTrades"])
+{
+    var trades = await exchange.FetchOrderTrades(orderId, symbol);
+    Console.WriteLine(trades.Count);
+}
+```
+#### **Java**
+```java
+List<Trade> trades = exchange.fetchOrderTrades(orderId, symbol);
 ```
 <!-- tabs:end -->
 
@@ -4990,7 +6795,7 @@ Returns
     'before': 0,                            // amount of currency on balance before
     'after': 0,                             // amount of currency on balance after
     'status': 'ok',                         // 'ok, 'pending', 'canceled'
-    'fee': {                                // object or or undefined
+    'fee': {                                // object or undefined
         'cost': 54.321,                     // absolute number on top of the amount
         'currency': 'ETH',                  // string, unified currency code, 'ETH', 'USDT'...
     },
@@ -5000,7 +6805,7 @@ Returns
 
 #### Notes On Ledger Entry Structure
 
-The type of the ledger entry is the type of the operation associated with it. If the amount comes due to a sell order, then it is associated with a corresponding trade type ledger entry, and the referenceId will contain associated trade id (if the exchange in question provides it). If the amount comes out due to a withdrawal, then is is associated with a corresponding transaction.
+The type of the ledger entry is the type of the operation associated with it. If the amount comes due to a sell order, then it is associated with a corresponding trade type ledger entry, and the referenceId will contain associated trade id (if the exchange in question provides it). If the amount comes out due to a withdrawal, then is associated with a corresponding transaction.
 
 - `trade`
 - `transaction`
@@ -5021,7 +6826,69 @@ The ledger entry type can be associated with a regular trade or a funding transa
 
 ## Deposit
 
-In order to deposit funds to an exchange you must get an address from the exchange for the currency you want to deposit there. Most of exchanges will create and manage those addresses for the user.
+In order to deposit cryptocurrency funds to an exchange you must get an address from the exchange for the currency you want to deposit using `fetchDepositAddress`. You can then call the `withdraw` method with the specified currency and address.
+
+To deposit fiat currency on an exchange you can use the `deposit` method with data retrieved from the `fetchDepositMethodId` method.
+*this deposit feature is currently supported on coinbase only, feel free to report any issues you find*
+
+- `deposit ()`
+
+```javascript
+deposit (id, code = undefined, params = {})
+```
+
+Parameters
+
+- **id** (String) *required* Deposit id
+- **code** (String) Fiat currency code, required (e.g. `"USD"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"account": "fiat"}`)
+
+Returns
+
+- A [transaction structure](#transaction-structure)
+
+- `fetchDepositMethodId ()`
+
+```javascript
+fetchDepositMethodId (id, params = {})
+```
+
+Parameters
+
+- **id** (String) *required* Deposit id
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"account": "fiat"}`)
+
+Returns
+
+- A [deposit id structure](#deposit-id-structure)
+
+- `fetchDepositMethodIds ()`
+
+```javascript
+fetchDepositMethodIds (params = {})
+```
+
+Parameters
+
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"account": "fiat"}`)
+
+Returns
+
+- An array of [deposit id structures](#deposit-id-structure)
+
+### Deposit Id Structure
+
+The deposit id structure returned from `fetchDepositMethodId`, `fetchDepositMethodIds` look like this:
+
+```javascript
+{
+    'info': {},                 // raw unparsed data as returned from the exchange
+    'id': '75ab52ff-f25t',      // the deposit id
+    'currency': 'USD',          // fiat currency
+    'verified': true,           // whether funding through this id is verified or not
+    'tag': 'from credit card',  // tag / memo / name of funding source
+}
+```
 
 Data on deposits made to an account can be retrieved using
 
@@ -5068,15 +6935,27 @@ In some cases you can also use the withdrawal id to check withdrawal status late
 <!-- tabs:start -->
 #### **Javascript**
 ```javascript
-withdraw (code, amount, address, tag = undefined, params = {})
+withdraw (code, amount, address, params = {})
 ```
 #### **Python**
 ```python
-withdraw(code, amount, address, tag=None, params={})
+withdraw(code, amount, address, params={})
 ```
 #### **PHP**
 ```php
-withdraw ($code, $amount, $address, $tag = null, $params = array ())
+withdraw ($code, $amount, $address, $params = array ())
+```
+#### **Go**
+```go
+func (this *Binance) Withdraw(code string, amount float64, address string, options ...ccxt.WithdrawOptions) (ccxt.Transaction, error)
+```
+#### **C#**
+```csharp
+public async Task<Transaction> Withdraw(string code, double amount, string address, Dictionary<string, object> parameters = null)
+```
+#### **Java**
+```java
+Transaction tx = exchange.withdraw("BTC", 0.5, "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2", null);
 ```
 <!-- tabs:end -->
 
@@ -5085,8 +6964,7 @@ Parameters
 - **code** (String) *required* Unified CCXT currency code (e.g. `"USDT"`)
 - **amount** (Float) *required* The amount of currency to withdraw (e.g. `20`)
 - **address** (String) *required* The recipient address of the withdrawal (e.g. `"TEY6qjnKDyyq5jDc3DJizWLCdUySrpQ4yp"`)
-- **tag** (String) Required for some networks (e.g. `"52055"`)
-- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"network": "TRX"}`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"network": "TRX", "tag": "52055"}`); `tag` is required for the currencies in `options['withdrawTagRequiredCurrencies']`
 
 Returns
 
@@ -5127,7 +7005,7 @@ Returns
 
 ### Deposit And Withdrawal Networks
 
-It is also possible to pass the parameters as the fourth argument with or without a specified tag
+The tag (memo) and the network are passed in params
 <!-- tabs:start -->
 #### **Javascript**
 ```javascript
@@ -5140,6 +7018,18 @@ withdraw(code, amount, address, { 'tag': tag, 'network': 'ETH' })
 #### **PHP**
 ```php
 withdraw ($code, $amount, $address, array( 'tag' => tag, 'network' -> 'ETH' ));
+```
+#### **Go**
+```go
+exchange.Withdraw(code, amount, address, ccxt.WithWithdrawParams(map[string]interface{}{"tag": tag, "network": "ETH"}))
+```
+#### **C#**
+```csharp
+await exchange.Withdraw(code, amount, address, new Dictionary<string, object>() { { "tag", tag }, { "network", "ETH" } });
+```
+#### **Java**
+```java
+Transaction tx = exchange.withdraw("USDT", 100.0, "0x1234...", Map.of("tag", tag, "network", "ETH"));
 ```
 <!-- tabs:end -->
 
@@ -5157,6 +7047,8 @@ The following aliases of `network` allow for withdrawing crypto on multiple chai
 You may set the value of `exchange.withdraw ('USDT', 100, 'TVJ1fwyJ1a8JbtUxZ8Km95sDFN9jhLxJ2D', { 'network': 'TRX' })` in order to withdraw USDT on the TRON chain, or 'BSC' to withdraw USDT on Binance Smart Chain. In the table above BSC and BEP20 are equivalent aliases, so it doesn't matter which one you use as they both will achieve the same effect.
 
 ### Transaction Structure
+
+Transactions denote a transfer of a given coin, unlike [trades](#trade-structure), which denote the exchange of one currency for another.
 
 - *deposit structure*
 - *withdrawal structure*
@@ -5230,6 +7122,29 @@ if ($exchange->has['fetchDeposits']) {
     throw new Exception ($exchange->id . ' does not have the fetch_deposits method');
 }
 ```
+#### **Go**
+```go
+if exchange.Has["fetchDeposits"] == true {
+    deposits, err := exchange.FetchDeposits(ccxt.WithFetchDepositsCode(code))
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println(deposits)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["fetchDeposits"])
+{
+    var deposits = await exchange.FetchDeposits(code);
+    Console.WriteLine(deposits.Count);
+}
+```
+#### **Java**
+```java
+List<Transaction> deposits = exchange.fetchDeposits("BTC", null, null, null).join();
+```
 <!-- tabs:end -->
 
 ### fetchWithdrawals Examples
@@ -5264,6 +7179,29 @@ if ($exchange->has['fetchWithdrawals']) {
     throw new Exception ($exchange->id . ' does not have the fetch_withdrawals method');
 }
 ```
+#### **Go**
+```go
+if exchange.Has["fetchWithdrawals"] == true {
+    withdrawals, err := exchange.FetchWithdrawals(ccxt.WithFetchWithdrawalsCode(code))
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println(withdrawals)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["fetchWithdrawals"])
+{
+    var withdrawals = await exchange.FetchWithdrawals(code);
+    Console.WriteLine(withdrawals.Count);
+}
+```
+#### **Java**
+```java
+List<Transaction> withdrawals = exchange.fetchWithdrawals("BTC", null, null, null).join();
+```
 <!-- tabs:end -->
 
 ### fetchTransactions Examples
@@ -5297,6 +7235,29 @@ if ($exchange->has['fetchTransactions']) {
 } else {
     throw new Exception ($exchange->id . ' does not have the fetch_transactions method');
 }
+```
+#### **Go**
+```go
+if exchange.Has["fetchTransactions"] == true {
+    transactions, err := exchange.FetchTransactions(ccxt.WithFetchTransactionsCode(code))
+    if err != nil {
+        fmt.Println(err)
+        return
+    }
+    fmt.Println(transactions)
+}
+```
+#### **C#**
+```csharp
+if ((bool)exchange.has["fetchTransactions"])
+{
+    var transactions = await exchange.FetchTransactions(code);
+    Console.WriteLine(transactions.Count);
+}
+```
+#### **Java**
+```java
+List<Transaction> transactions = exchange.fetchTransactions("BTC", null, null, null).join();
 ```
 <!-- tabs:end -->
 
@@ -5346,7 +7307,7 @@ Parameters
 
 Returns
 
-- an array of [address structures](#address-structure)
+- a dictionary of [address structures](#address-structure) indexed by unified network code (e.g. `{ 'ERC20': {...}, 'TRC20': {...} }`)
 
 ### Address Structure
 
@@ -5354,11 +7315,11 @@ The address structures returned from `fetchDepositAddress`, `fetchDepositAddress
 
 ```javascript
 {
-    'currency': currency, // currency code
-    'network': network,   // a list of deposit/withdraw networks, ERC20, TRC20, BSC20 (see below)
-    'address': address,   // address in terms of requested currency
-    'tag': tag,           // tag / memo / paymentId for particular currencies (XRP, XMR, ...)
-    'info': response,     // raw unparsed data as returned from the exchange
+    'info': response,       // raw unparsed data as returned from the exchange
+    'currency': 'USDC',     // currency code
+    'network': 'ERC20',     // a deposit/withdraw networks, ERC20, TRC20, BSC20 (see below)
+    'address': '0x',        // blockchain address in terms of the requested currency and network
+    'tag': undefined,       // tag / memo / paymentId for particular currencies (XRP, XMR, ...)
 }
 ```
 
@@ -5551,15 +7512,16 @@ fetchDepositWithdrawFees (codes, params = {})
 
 Trading fees are properties of markets. Most often trading fees are loaded into the markets by the `fetchMarkets` call. Sometimes, however, the exchanges serve fees from different endpoints.
 
-The `calculateFee` method can be used to precalculate trading fees that will be paid. **WARNING! This method is experimental, unstable and may produce incorrect results in certain cases.** You should only use it with caution. Actual fees may be different from the values returned from `calculateFee`, this is just for precalculation.  Do not rely on precalculated values, because market conditions change frequently. It is difficult to know in advance whether your order will be a market taker or maker.
+The `calculateFee` method can be used to precalculate trading fees that will be paid (use `calculateFeeWithRate` if you have a custom trading fee / tier, like VIP-X, instead of the default user fee) . **WARNING! This method is experimental, unstable and may produce incorrect results in certain cases.** You should only use it with caution. Actual fees may be different from the values returned from `calculateFee`, this is just for precalculation.  Do not rely on precalculated values, because market conditions change frequently. It is difficult to know in advance whether your order will be a market taker or maker.
 
 ```javascript
     calculateFee (symbol, type, side, amount, price, takerOrMaker = 'taker', params = {})
+    calculateFeeWithRate (symbol, type, side, amount, price, takerOrMaker = 'taker', customRate, params = {})
 ```
 
 The `calculateFee` method will return a unified fee structure with precalculated fees for an order with specified params.
 
-Accessing trading fee rates should be done via the `.markets` property, like so:
+Accessing trading fee rates should be done via [`fetchTradingFees`](#fee-schedule) which is the recommended approach. If that method is not supported by exchange, then via the `.markets` property, like so:
 
 ```javascript
 exchange.markets['ETH/BTC']['taker'] // taker fee rate for ETH/BTC
@@ -5732,14 +7694,15 @@ Returns
 
 ```javascript
 {
-    account: 'BTC/USDT',                    // The market that the interest was accrued in
+    info: { ... }                           // Unparsed exchange response
+    symbol: 'BTC/USDT',                    // The market that the interest was accrued in
     currency: 'USDT',                       // The currency of the interest
     interest: 0.00004842,                   // The amount of interest that was charged
     interestRate: 0.0002,                   // The borrow interest rate
     amountBorrowed: 5.81,                   // The amount of currency that was borrowed
+    marginMode: 'cross',                    // The margin mode of the borrowed amount
     timestamp: 1648699200000,               // The timestamp that the interest was charged
     datetime: '2022-03-31T04:00:00.000Z',   // The datetime that the interest was charged
-    info: { ... }                           // Unparsed exchange response
 }
 ```
 
@@ -5747,17 +7710,31 @@ Returns
 
 *margin only*
 
-To borrow and repay currency as a margin loan use `borrowMargin` and `repayMargin`.
+To borrow and repay currency as a margin loan use `borrowCrossMargin`, `borrowIsolatedMargin`, `repayCrossMargin` and `repayIsolatedMargin`.
 
 ```javascript
-borrowMargin (code, amount, symbol = undefined, params = {})
-repayMargin (code, amount, symbol = undefined, params = {})
+borrowCrossMargin (code, amount, params = {})
+repayCrossMargin (code, amount, params = {})
 ```
 Parameters
 
 - **code** (String) *required* The unified currency code for the currency to be borrowed or repaid (e.g. `"USDT"`)
 - **amount** (Float) *required* The amount of margin to borrow or repay (e.g. `20.92`)
-- **symbol** (String) The unified CCXT market symbol of an isolated margin market (e.g. `"BTC/USDT"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"rate": 0.002}`)
+
+Returns
+
+- A [margin loan structure](#margin-loan-structure)
+
+```javascript
+borrowIsolatedMargin (symbol, code, amount, params = {})
+repayIsolatedMargin (symbol, code, amount, params = {})
+```
+Parameters
+
+- **symbol** (String) *required* The unified CCXT market symbol of an isolated margin market (e.g. `"BTC/USDT"`)
+- **code** (String) *required* The unified currency code for the currency to be borrowed or repaid (e.g. `"USDT"`)
+- **amount** (Float) *required* The amount of margin to borrow or repay (e.g. `20.92`)
 - **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"rate": 0.002}`)
 
 Returns
@@ -5799,11 +7776,30 @@ reduceMargin (symbol, amount, params = {})
 setMargin (symbol, amount, params = {})
 ```
 
+
 Parameters
 
 - **symbol** (String) *required* Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
 - **amount** (String) *required* Amount of margin to add or reduce (e.g. `20`)
 - **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"leverage": 5}`)
+
+Returns
+
+- a [margin structure](#margin-structure)
+
+You can fetch the history of margin adjustments made using the methods above or automatically by the exchange using the following method
+
+```javascript
+fetchMarginAdjustmentHistory (symbol = undefined, type = undefined, since = undefined, limit = undefined, params = {})
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
+- **type** (String) "add" or "reduce"
+- **since** (Integer) Timestamp (ms) of the earliest time to retrieve margin adjustments for for (e.g. `1646940314000`)
+- **limit** (Integer) The number of [margin structures](#margin-structure) to retrieve (e.g. `5`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"auto": true}`)
 
 Returns
 
@@ -5825,7 +7821,7 @@ Returns
 
 ## Set Margin Mode
 
-*margin and contract only*
+*contract only*
 
 Updates the type of margin used to be either
 
@@ -5902,6 +7898,25 @@ $params = {
     'marginMode': 'isolated', // or 'cross'
 }
 $order = $exchange->create_order ('ETH/USDT', 'market', 'buy', 0.1, 1500, $params);
+```
+#### **Go**
+```go
+params := map[string]interface{}{
+    "marginMode": "isolated", // or "cross"
+}
+order, err := exchange.CreateOrder("ETH/USDT", "market", "buy", 0.1, ccxt.WithCreateOrderPrice(1500), ccxt.WithCreateOrderParams(params))
+```
+#### **C#**
+```csharp
+var parameters = new Dictionary<string, object>() {
+    { "marginMode", "isolated" }, // or "cross"
+};
+var order = await exchange.CreateOrder("ETH/USDT", "market", "buy", 0.1, 1500, parameters);
+```
+#### **Java**
+```java
+Map<String, Object> params = Map.of("marginMode", "isolated");
+Order order = exchange.createOrder("ETH/USDT", "market", "buy", 0.1, null, params).join();
 ```
 <!-- tabs:end -->
 
@@ -6036,6 +8051,8 @@ To get information about positions currently held in contract markets, use
 - fetchPosition ()            // for a single market
 - fetchPositions ()           // for all positions
 - fetchAccountPositions ()    // TODO
+- fetchPositionHistory ()     // for single historical position
+- fetchPositionsHistory ()     // for historical positions
 
 ```javascript
 fetchPosition (symbol, params = {})                         // for a single market
@@ -6064,6 +8081,21 @@ Returns
 
 - An array of [position structures](#position-structure)
 
+```javascript
+fetchPositionHistory (symbol = undefined, since = undefined, limit = undefined, params = {})
+```
+
+Parameters
+
+- **symbol** (\[String\]) Unified CCXT market symbols, do not set to retrieve all positions (e.g. `["BTC/USDT:USDT"]`)
+- **since** (Integer) Timestamp (ms) of the earliest time to retrieve positions for (e.g. `1646940314000`)
+- **limit** (Integer) The number of [position structures](#position-structure) to retrieve (e.g. `5`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"endTime": 1645807945000}`)
+
+Returns
+
+- An array of [position structures](#position-structure)
+
 #### Position Structure
 
 ```javascript
@@ -6082,7 +8114,8 @@ Returns
    'markPrice': 20050,          // float, a price that is used for funding calculations
    'notional': 100000,          // float, the value of the position in the settlement currency
    'leverage': 100,             // float, the leverage of the position, related to how many contracts you can buy with a given amount of collateral
-   'collateral': 5300,          // float, the maximum amount of collateral that can be lost, affected by pnl
+   'positionMargin': 5000,      // float, the margin held in the position (what was put in, plus/minus margin added or removed), not affected by pnl
+   'collateral': 5300,          // float, positionMargin + unrealizedPnl, the current value backing the position
    'initialMargin': 5000,       // float, the amount of collateral that is locked up in this position
    'maintenanceMargin': 1000,   // float, the mininum amount of collateral needed to avoid being liquidated
    'initialMarginPercentage': 0.05,      // float, the initialMargin as a percentage of the notional
@@ -6102,6 +8135,56 @@ As the price of the underlying index changes so does the unrealisedPnl and as a 
 It is recommended to use the `maintenanceMargin` and `initialMargin` instead of the `maintenanceMarginPercentage` and `initialMarginPercentage` since these tend to be more accurate. The maintenanceMargin might be calculated from other factors outside of the maintenanceMarginPercentage including the funding rate and taker fees, for example on [kucoin](https://futures.kucoin.com/contract/detail).
 
 An inverse contract will allow you to go long or short on BTC/USD by putting up BTC as collateral. Our API for inverse contracts is the same as for linear contracts. The amounts in an inverse contracts are quoted as if they were traded USD/BTC, however the price is still quoted terms of BTC/USD.  The formula for the profit and loss of a inverse contract is `(1/markPrice - 1/price) * contracts`. The profit and loss and collateral will now be quoted in BTC, and the number of contracts are quoted in USD.
+
+##### Position Semantics
+
+How the fields of a position relate to each other. The formulas use two size helpers:
+
+- `baseCurrencySize = contracts * contractSize` for linear contracts. This is the position size in the base currency (for example BTC on `BTC/USDT:USDT`).
+- `quoteCurrencySize = contracts * contractSize` for inverse contracts. Their `contractSize` is in the quote currency, so this is the position size in the quote currency (for example USD on `BTC/USD:BTC`).
+
+Position-local relationships hold for both `cross` and `isolated` positions. When an exchange leaves one of these fields out, `safePosition` derives it from the others:
+
+- `notional = baseCurrencySize * markPrice` (linear) or `quoteCurrencySize / markPrice` (inverse). The notional is in the settlement currency.
+- `unrealizedPnl = ±(markPrice - entryPrice) * baseCurrencySize` (linear) or `±(1 / entryPrice - 1 / markPrice) * quoteCurrencySize` (inverse). Use `+` for long and `-` for short.
+- `initialMargin = notional * initialMarginPercentage`. `initialMarginPercentage ≈ 1 / leverage`.
+- `maintenanceMargin = notional * maintenanceMarginPercentage`
+- `marginRatio = maintenanceMargin / (positionMargin + unrealizedPnl)`
+- `percentage = unrealizedPnl / initialMargin * 100`
+
+`positionMargin` is the money held in the position: what you opened it with, plus or minus any margin added or removed since. It does not move with the price. For example, if you opened with 100 USDT of margin, `positionMargin` stays 100 whether the position is up 20 USDT or down 20 USDT.
+
+`collateral` is the current value backing the position: `positionMargin + unrealizedPnl` (120 or 80 in the example above). It moves with the price, while `positionMargin` does not. When an exchange reports only one of `positionMargin` and `collateral`, `safePosition` fills in the other.
+
+`positionMargin` differs from `initialMargin`: `initialMargin` is the margin the leverage requires (`notional / leverage`, often recalculated at the mark price), while `positionMargin` is what is actually in the position. They differ when margin is added or removed, or when the exchange reprices `initialMargin`.
+
+`positionMargin` is the balance taken from your free balance and marked as used when the position is opened. On most exchanges it starts at `initialMargin` (`notional / leverage` at the entry price), plus an opening or closing fee buffer on some exchanges (for example gate, bybit, kucoin). After that it changes only when you add or remove margin, or when fees or funding are taken out of it; it can end up below `initialMargin`. For cross positions it is the part of the account balance set aside for that position.
+
+`positionMargin` is the margin the exchange actually holds in the position, so funding only shows up in it where the exchange settles funding into the position margin (for example okx, gate, bitget, kucoin, hyperliquid and htx isolated positions). On exchanges that settle funding to the available balance (binance, xt, mexc) or to realized PnL (phemex), `positionMargin` changes only if the balance cannot cover a funding payment, and funding appears in `realizedPnl` or the account balance instead. ccxt never adds cumulative funding to `positionMargin` itself, because that would break the liquidation equation and double-count deductions the exchange already made.
+
+A position is liquidated when its remaining collateral falls to `maintenanceMargin`. For **isolated** positions this gives:
+
+```
+linear:  positionMargin - abs(entryPrice - liquidationPrice) * baseCurrencySize = maintenanceMargin
+inverse: positionMargin - abs(1 / entryPrice - 1 / liquidationPrice) * quoteCurrencySize = maintenanceMargin
+```
+
+- Equivalently, `abs(liquidationPrice - bustPrice) * baseCurrencySize = maintenanceMargin` (linear). The bust price is where the remaining collateral reaches zero.
+- When five of these values are known, `safePosition` derives the missing sixth one on isolated positions. It only does this when the result is positive.
+
+Common pitfalls:
+
+- `abs(entryPrice - liquidationPrice) * baseCurrencySize` is **not** the maintenance margin. It is the loss the position takes before liquidation, which equals `positionMargin - maintenanceMargin`.
+- The isolated equation does not apply to **cross** positions. Their `liquidationPrice` depends on the equity of the whole account and on other positions, while `collateral` and `initialMargin` often describe only this one position. On cross positions `liquidationPrice` can be far away, `0`, negative, or clamped to the smallest tick (for example `0.0001`).
+- Inverse contracts use `1 / price`, and their margins and PnL are in the base currency.
+- `contracts` is a number of contracts, not a base amount. Multiply by `contractSize` before doing any arithmetic with prices.
+
+Exchange peculiarities:
+
+- **Price used for maintenance margin.** Some exchanges calculate `maintenanceMargin` at `entryPrice` (for example bingx, kucoin, mexc, xt, phemex). Others use `markPrice` (okx, binance, htx, hyperliquid). The liquidation trigger itself is evaluated at `liquidationPrice`, so the reported `maintenanceMargin` can differ from the value at liquidation by roughly `markPrice / liquidationPrice`.
+- **Closing taker fees.** Some exchanges add a closing taker fee to `liquidationPrice`, to `maintenanceMargin`, or to both: gate (0.075%), bitget (0.06%), okx (0.05%), and bybit (`feeToClose` in `positionIM` and `positionMM`). Expect a gap of a few percent between the reported values and the equation above.
+- **Tiered deductions.** binance and aster subtract a tiered maintenance amount (`cum`) from the maintenance margin.
+- **Fixed maintenance rate.** hyperliquid and pacifica use `maintenanceMarginPercentage = 1 / (2 * maxLeverage)`.
 
 #### Closing Positions
 
@@ -6141,22 +8224,64 @@ Returns
 - A list of [order structures](#order-structure)
 
 
+### Position Mode
+
+*margin and contract only*
+
+Method used for setting position mode:
+
+```javascript
+setPositionMode (hedged, symbol = undefined, params = {})
+```
+
+Parameters
+
+- **hedged** (String) *required* hedged-mode value:
+    - `true` - sets to **hedged** mode
+    - `false` - sets to **one-way** mode
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint
+
+Method used for fetching position mode:
+
+```javascript
+fetchPositionMode (symbol = undefined, params = {}) {
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint
+
+Returns
+
+```javascript
+{
+    'info': { ... },
+    'hedged': true,
+}
+```
+
 
 #### Liquidation Price
 
-It is the price at which the `initialMargin + unrealized = collateral = maintenanceMargin`. The price has gone in the opposite direction of your position to the point where the is only maintenanceMargin collateral left and if it goes any further the position will have negative collateral.
+It is the price at which `positionMargin + unrealizedPnl = maintenanceMargin`, i.e. only maintenanceMargin collateral is left. This holds for isolated positions; see [Position Semantics](#position-semantics) for cross positions and exchange caveats.
 
 ```javascript
+// baseCurrencySize = contracts * contractSize (linear)
+// quoteCurrencySize = contracts * contractSize (inverse)
+// margin = the margin held in the position, excluding unrealizedPnl
 // if long
-(liquidationPrice - price) * contracts = maintenanceMargin
+positionMargin - (entryPrice - liquidationPrice) * baseCurrencySize = maintenanceMargin
 
 // if short
-(price - liquidationPrice) * contracts = maintenanceMargin
+positionMargin - (liquidationPrice - entryPrice) * baseCurrencySize = maintenanceMargin
+
 // if inverse long
-(1/liquidationPrice - 1/price) * contracts = maintenanceMargin
+positionMargin - (1/liquidationPrice - 1/entryPrice) * quoteCurrencySize = maintenanceMargin
 
 // if inverse short
-(1/price - 1/liquidationPrice) * contracts = maintenanceMargin
+positionMargin - (1/entryPrice - 1/liquidationPrice) * quoteCurrencySize = maintenanceMargin
 ```
 
 ### Funding History
@@ -6203,6 +8328,142 @@ Returns
 ```
 
 
+### Conversion
+
+The `fetchConvertQuote` method can be used to retrieve a quote that can be used for a conversion trade.
+The quote usually needs to be used within a certain timeframe specified by the exchange for the convert trade to execute successfully.
+
+```javascript
+fetchConvertQuote (fromCode, toCode, amount = undefined, params = {})
+```
+
+Parameters
+
+- **fromCode** (String) *required* The unified currency code for the currency to convert from (e.g. `"USDT"`)
+- **toCode** (String) *required* The unified currency code for the currency to be converted into (e.g. `"USDC"`)
+- **amount** (Float) Amount to convert in units of the from currency (e.g. `20.0`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"toAmount": 2.9722}`)
+
+Returns
+
+- A [conversion structure](#conversion-structure)
+
+The `createConvertTrade` method can be used to create a conversion trade order using the id retrieved from fetchConvertQuote.
+The quote usually needs to be used within a certain timeframe specified by the exchange for the convert trade to execute successfully.
+
+```javascript
+createConvertTrade (id, fromCode, toCode, amount = undefined, params = {})
+```
+
+Parameters
+
+- **id** (String) *required* Conversion quote id (e.g. `1645807945000`)
+- **fromCode** (String) *required* The unified currency code for the currency to convert from (e.g. `"USDT"`)
+- **toCode** (String) *required* The unified currency code for the currency to be converted into (e.g. `"USDC"`)
+- **amount** (Float) Amount to convert in units of the from currency (e.g. `20.0`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"toAmount": 2.9722}`)
+
+Returns
+
+- A [conversion structure](#conversion-structure)
+
+The `fetchConvertTrade` method can be used to fetch a specific conversion trade using the trades id.
+
+```javascript
+fetchConvertTrade (id, code = undefined, params = {})
+```
+
+Parameters
+
+- **id** (String) *required* Conversion trade id (e.g. `"80794187SDHJ25"`)
+- **code** (String) The unified currency code of the conversion trade (e.g. `"USDT"`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"toAmount": 2.9722}`)
+
+Returns
+
+- A [conversion structure](#conversion-structure)
+
+The `fetchConvertTradeHistory` method can be used to fetch the conversion history for a specified currency code.
+
+```javascript
+fetchConvertTradeHistory (code = undefined, since = undefined, limit = undefined, params = {})
+```
+
+Parameters
+
+- **code** (String) The unified currency code to fetch conversion trade history for (e.g. `"USDT"`)
+- **since** (Integer) Timestamp of the earliest conversion (e.g. `1645807945000`)
+- **limit** (Integer) The maximum number of conversion structures to retrieve (e.g. `10`)
+- **params** (Dictionary) Parameters specific to the exchange API endpoint (e.g. `{"toAmount": 2.9722}`)
+
+Returns
+
+- An array of [conversion structures](#conversion-structure)
+
+#### Conversion Structure
+
+```javascript
+{
+    info: { ... },
+    timestamp: 1646954920000,
+    datetime: "2022-03-08T16:00:00.000Z",
+    id: "1520286109858180",
+    fromCurrency: "USDT",
+    fromAmount: 3.0,
+    toCurrency: "USDC",
+    toAmount: 2.9722,
+    price: 0.97,
+    fee: 0.0
+}
+```
+
+## Auto De Leverage
+
+*contract only*
+
+Use the `fetchPositionADLRank` or `fetchPositionsADLRank` methods to get the private details of a positions auto de leverage rank from the exchange.
+
+```javascript
+fetchPositionADLRank (symbol, params = {})
+```
+
+Parameters
+
+- **symbol** (String) Unified CCXT market symbol (e.g. `"BTC/USDT:USDT"`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "futures"}`)
+
+Returns
+
+- An [auto de leverage structure](#auto-de-leverage)
+
+```javascript
+fetchPositionsADLRank (symbols, params = {})
+```
+
+Parameters
+
+- **symbols** (\[String\]) A list of unified CCXT symbols (e.g. `[ "BTC/USDT:USDT" ]`)
+- **params** (Dictionary) Extra parameters specific to the exchange API endpoint (e.g. `{"category": "futures"}`)
+
+Returns
+
+- A list of [auto de leverage structures](#auto-de-leverage)
+
+### Auto De Leverage Stucture
+
+```javascript
+{
+    'info': { ... },                            // the original decoded JSON as is
+    'symbol': 'BTC/USDT:USDT',                  // unified CCXT market symbol
+    'rank': 5,                                  // a quantile rank from 1 to 5 with 5 being the highest risk
+    'rating': 'high',                           // a string risk rating as either low, medium or high
+    'percent': 72.86,                           // the risk percentage with a higher percentage being a higher risk of auto de leverage
+    'timestamp': 1699593511632,                 // unix timestamp in milliseconds
+    'datetime': '2023-11-10T05:18:31.632Z',     // ISO8601 datetime with milliseconds
+}
+```
+
+
 ## Proxy
 
 In some specific cases you may want a proxy, when:
@@ -6211,6 +8472,14 @@ In some specific cases you may want a proxy, when:
 - You experience random restriction by exchange, like [DDoS protection by Cloudflare](#ddos-protection-by-cloudflare-incapsula)
 
 However, beware that each added intermediary might add some latency to requests.
+
+**Note for Go users:** After setting any proxy property, you must call `UpdateProxySettings()` to apply the changes:
+```go
+exchange := ccxt.NewBinance(nil)
+exchange.ProxyUrl = "http://your-proxy-url:8080"
+exchange.UpdateProxySettings()  // Required in Go to apply proxy settings
+```
+However be aware that each added intermediary might add some latency to requests.
 
 ### Supported proxy types
 CCXT supports the following proxy types (note, each of them also have [callback support](#using-proxy-callbacks)):
@@ -6228,7 +8497,7 @@ while 'YOUR_PROXY_URL' could be like (use the slash accordingly):
 - `http://your-website.com/sample-script.php?url=`
 - etc
 
-So requests will be made to i.e. `https://cors-anywhere.herokuapp.com/https://exchange.xyz/api/endpoint`. ( You can also have a small proxy script running on your device/webserver to use it in `.proxyUrl` -  "sample-local-proxy-server" in [examples folder](https://github.com/ccxt/ccxt/tree/master/examples)).
+So requests will be made to i.e. `https://cors-anywhere.herokuapp.com/https://exchange.xyz/api/endpoint`. ( You can also have a small proxy script running on your device/webserver to use it in `.proxyUrl` -  "sample-local-proxy-server" in [examples folder](https://github.com/ccxt/ccxt/tree/master/examples)). To customize the target url, you can also override `urlEncoderForProxyUrl` method of instance.
 
 This approach works **only for REST** requests, but not for websocket connections. ((_How to test if your proxy works_))[#test-if-your-proxy-works]
 
@@ -6272,8 +8541,9 @@ myEx.proxyUrlCallback = function (url, method, headers, body) { ... return 'http
 
 If you need for special cases, you can override `userAgent` property like:
 ```
-ex.userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)...'
+exchange.userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)...'
 ```
+
 #### custom proxy agents
 
 Depending your programming language, you can set custom proxy agents.
@@ -6285,14 +8555,542 @@ https://github.com/ccxt/ccxt/blob/master/examples/py/proxy-asyncio-aiohttp-pytho
 https://github.com/ccxt/ccxt/blob/master/examples/py/proxy-asyncio-aiohttp-socks.py), [proxy-sync-python-requests-2-and-3](
 https://github.com/ccxt/ccxt/blob/master/examples/py/proxy-sync-python-requests-2-and-3.py)
 
+#### Forcing IPv4
+
+On a host with both IPv4 and IPv6 connectivity, when the exchange's domain resolves to both (`www.okx.com` does, for example), some or all of ccxt's connections go out over IPv6: the async client races IPv6 against IPv4 and uses whichever connects first, while the sync client tries IPv6 first. Private requests then fail (only some of the time with the async client, every time with the sync client) if the API key's IP whitelist only contains your IPv4 address, or if the exchange rejects IPv6 on some routes (binanceus: `{"code":-71012,"msg":"IPv6 not supported"}`). Either add your IPv6 address to the whitelist too (check it at [api64.ipify.org](https://api64.ipify.org/)), or pin ccxt to IPv4.
+
+In Python, the async client accepts your own `aiohttp` session and uses it for both REST and ccxt.pro WebSocket connections. Create it with an IPv4-only connector, and close it yourself, because ccxt does not close a session it did not create. Pass the certifi CA bundle too, so certificate verification stays the same as with the session ccxt creates:
+
+```python
+import socket
+import ssl
+import aiohttp
+import certifi
+import ccxt.async_support as ccxt
+
+connector = aiohttp.TCPConnector(family=socket.AF_INET, ssl=ssl.create_default_context(cafile=certifi.where()))
+session = aiohttp.ClientSession(connector=connector)
+exchange = ccxt.okx({'session': session})
+# ...
+await exchange.close()
+await session.close()
+```
+
+The sync client uses `requests`, which takes the address family from `urllib3`. This setting applies to the whole process, so make it before the first request:
+
+```python
+import socket
+import urllib3.util.connection
+
+urllib3.util.connection.allowed_gai_family = lambda: socket.AF_INET
+
+import ccxt
+exchange = ccxt.okx()
+```
+
 #### CORS (Access-Control-Allow-Origin)
 
-CORS (known as [Cross-Origin Resource Sharing](https://en.wikipedia.org/wiki/Cross-origin_resource_sharing)) affects mostly browsers and is the cause of the well-know warning `No 'Access-Control-Allow-Origin' header is present on the requested resource`. It happens because a script (running in a browser) might be trying to make a request data from another domain but that domain does not allow such connection (by default that feature are disabled by domains, unless they specially enable it).
-So, in such cases you will need to communicate a "CORS" proxy, which would redirect requests (as opposed to direct browser-side request) to the target exchange. To set a CORS proxy, refer to [`proxyUrl`](#proxyUrl) paragraph to find out how to route requests through cors/proxy server.
+CORS (known as [Cross-Origin Resource Sharing](https://en.wikipedia.org/wiki/Cross-origin_resource_sharing)) affects mostly browsers and is the cause of the well-know warning `No 'Access-Control-Allow-Origin' header is present on the requested resource`. It happens when a script (running in a browser) makes a request to a 3rd party domain (by default such requests are blocked, unless the target domain explicitly allows it).
+So, in such cases you will need to communicate with a "CORS" proxy, which would redirect requests (as opposed to direct browser-side request) to the target exchange. To set a CORS proxy, you can run [sample-local-proxy-server-with-cors](https://github.com/ccxt/ccxt/blob/master/examples/) example file and in ccxt set the [`.proxyUrl`](#proxyUrl) property to route requests through cors/proxy server.
 
+## String Math
+
+Some users might want to control how CCXT handles arithmetic operations. Even though it uses numeric types by default, users can switch to fixed-point math using string types. This can be done by:
+
+<!-- tabs:start -->
+#### **Javascript**
+```javascript
+const ex = new ccxt.coinbase ();
+ex.number = String ; // String | Number
+```
+#### **Python**
+```python
+ex = ccxt.coinbase()
+ex.number = str  # str | float
+```
+#### **PHP**
+```php
+$ex = new ccxt\\coinbase();
+$ex->number = 'strval'; // 'strval' | 'floatval'
+```
+#### **C#**
+```csharp
+var ex = new ccxt.coinbase();
+ex.number = typeof(String); // typeof(String) | typeof(float)
+```
+#### **Go**
+```go
+ex := ccxt.NewCoinbase(nil)
+ex.Number = "String" // "String" | "Number"
+```
+<!-- tabs:end -->
+
+
+# Order Router
+
+`OrderRouter` is two things, and you can use either half without the other:
+
+- a **client for the CCXT order-router service**, which holds live order books across many venues
+  and answers *what is the cheapest way to turn asset A into asset B right now?* — accounting for
+  depth, fees and bridges (`SOL -> USDT -> BTC` when no `SOL/BTC` market exists);
+- a **multi-venue execution engine** for any plan, including ones you build yourself, with the
+  notional cap, halt-and-reconcile logic, resting-order cleanup and unwind plan. That path needs no
+  router service and no `apiKey`. See [Executing your own plans](#executing-your-own-plans).
+
+It is not an exchange: it does not extend `Exchange` and is constructed directly:
+
+<!-- tabs:start -->
+#### **Javascript**
+```javascript
+const router = new ccxt.OrderRouter ();
+const route = await router.fetchRoute ('USDT', 'BTC', { 'amountIn': 1000 });
+console.log (route['effectiveRate'], route['impactBps'], route['fillRatio']);
+```
+#### **Python**
+```python
+router = ccxt.OrderRouter()
+route = router.fetch_route('USDT', 'BTC', {'amountIn': 1000})
+print(route['effectiveRate'], route['impactBps'], route['fillRatio'])
+```
+#### **PHP**
+```php
+$router = new \ccxt\OrderRouter();
+$route = $router->fetchRoute('USDT', 'BTC', array('amountIn' => 1000));
+echo $route['effectiveRate'], ' ', $route['impactBps'], ' ', $route['fillRatio'];
+```
+#### **C#**
+```csharp
+var router = new ccxt.OrderRouter();
+var route = await router.FetchRoute("USDT", "BTC", new dict() { { "amountIn", 1000 } });
+```
+#### **Go**
+```go
+router, err := ccxt.NewOrderRouter(nil)
+route, err := router.FetchRoute("USDT", "BTC", map[string]any{"amountIn": 1000.0})
+```
+#### **Rust**
+```rust
+use ccxt::{OrderRouter, Value};
+use ccxt::value::HashMap;
+
+let router = OrderRouter::new(&Value::Map(HashMap::new()))?;
+
+let mut params = HashMap::new();
+params.insert("amountIn".to_string(), Value::Float(1000.0));
+let route = router.fetch_route("USDT", "BTC", &Value::Map(params)).await?;
+```
+<!-- tabs:end -->
+
+Rust differs in two places, both forced by the language. Fallible methods return
+`Result<_, ExchangeError>`; the error's `kind` carries the usual class name, so
+`err.is("NetworkError")` replaces an exception-class check. And `execute` takes
+`BTreeMap<String, Box<dyn RouterVenue>>`, because `ExchangeBase`'s `impl Future` methods are not
+object-safe; implement `RouterVenue` for whatever exchange type you hold.
+
+## The service
+
+`OrderRouter` talks to `https://router.ccxt.com`. **Every endpoint is public** — no API key, no
+signup; the service rate-limits by client IP. An `apiKey` is still accepted and sent as `x-api-key`
+for deployments that still authenticate; with no key the header is omitted rather than sent empty.
+
+The full contract is published as OpenAPI 3.1 at `https://router.ccxt.com/openapi.json`. It is the
+authority on every field this client reads — use it for codegen, Postman/Insomnia, or diffing
+between deploys; if the client and spec disagree, the spec is right. A rendered version lives at
+[docs.ccxt.com/router/docs](https://docs.ccxt.com/router/docs) (endpoint reference at
+[/router/docs/api](https://docs.ccxt.com/router/docs/api)).
+
+**The service is free for now, up to the published rate limit**; expect a paid tier at some point.
+Trust the headers on every response rather than any figure written here:
+
+| Header | Meaning |
+|---|---|
+| `x-ratelimit-limit` | requests allowed in the current window |
+| `x-ratelimit-remaining` | how many of those are left |
+| `x-ratelimit-reset` | seconds until the window resets |
+| `retry-after` | sent on a `429` and on a `503`; how long to wait |
+
+Exceeding it raises `RateLimitExceeded` with the retry interval in the message.
+
+**A `403` is never an authentication failure.** The only `403` is the IPv4-only refusal (IPv6 is
+refused; `::ffff:a.b.c.d` is normalised to `a.b.c.d`). The client raises `PermissionDenied`; reach
+the service over IPv4.
+
+### The read-only endpoints
+
+| Method | Endpoint | What it answers |
+|---|---|---|
+| `fetchHealth ()` | `/health` | is the process alive. Answers `200` from the first millisecond of boot |
+| `fetchReadiness ()` | `/ready` | can it actually route yet — book counts and how many are fresh |
+| `fetchVersion ()` | `/version` | which commit is deployed |
+| `fetchSymbols ()` | `/symbols` | the unified symbols it currently holds a book for |
+| `fetchExchangesStatus ()` | `/exchanges/status` | per-venue connection health |
+| `fetchCachedOrderBook (exchangeId, symbol)` | `/orderbook/{exchange}/{symbol}` | the exact book a route was ranked on |
+
+Gate deploys on `fetchReadiness`, not `fetchHealth` — `/health` is `200` before any websocket has
+connected. `fetchReadiness` **does not throw on "no"**: the `503` body is returned so you can see why:
+
+```javascript
+const readiness = await router.fetchReadiness ();
+if (readiness['status'] !== 'ready') {
+    console.log (readiness['freshCount'], 'of', readiness['bookCount'], 'books are fresh');
+}
+```
+
+`/metrics` (Prometheus, `text/plain`) has no client method; scrape it with your own tooling.
+
+### Watching a route — `watchRoute`
+
+`/stream/route` is the same request over a WebSocket, pushed whenever any leg of any candidate path
+moves. `watchRoute` blocks for the life of the stream; return `'stop'` from the hook to close it and
+get the last route back. Each frame is stamped like `fetchRoute`'s answer, so it can go straight into
+`buildExecutionPlan`:
+
+```javascript
+const last = await router.watchRoute ('USDT', 'BTC', { 'amountIn': 1000 }, (route) => {
+    console.log (route['effectiveRate'], route['impactBps']);
+    return (route['impactBps'] < 5) ? 'stop' : 'continue';
+});
+```
+
+Differences from `fetchRoute`:
+
+- **`balances` and `balanceMode` are refused** client-side — a long-lived stream cannot update the
+  holdings it was opened with. Use `fetchRoute` for a funded-aware route.
+- **`includeQuotes` defaults to false** (true on REST); the per-venue diagnostic dominates frame size.
+- **Refusals arrive as close codes**: `1008` (a REST `400`, or a bridged exact-out) raises
+  `BadRequest`, `1013` (cold cache) raises `ExchangeNotAvailable`. A failed upgrade maps like REST:
+  `401` `AuthenticationError`, `403` `PermissionDenied`, `429` `RateLimitExceeded`.
+- A hook that throws stops the stream and the exception reaches you (unlike `execute`'s `onStep`).
+
+`watchRoute` is implemented in TypeScript/JavaScript, C#, Go and Rust. In **Python and PHP it raises
+`NotSupported`** (those ports are synchronous with no websocket client); `streamUrl` is available in
+all ports.
+
+### When the router is still warming up
+
+A freshly restarted router refuses to route with `503 cache_cold` rather than rank across whichever
+venues connected first. The client raises **`ExchangeNotAvailable`** (retryable, unlike
+`ExchangeError`) with the counts and interval:
+
+```
+OrderRouter: cache is cold (0 of 12 books fresh, 1 needed), retry after 5s
+```
+
+### The route parameters
+
+Exactly one of `amountIn` / `amountOut` is required; everything else is optional.
+
+| Parameter | Type | What it does |
+|---|---|---|
+| `amountIn` | float | how much of `from` to spend — a *notional* walk of the book |
+| `amountOut` | float | how much of `to` to end up with — a *quantity* walk. Not supported across a bridge |
+| `strategy` | string | `best_single`, `split_optimal` or `split_capped` — changes how many venues a hop uses, nothing else about the shape |
+| `maxVenues` | int | per-hop venue cap for `split_capped` |
+| `exchanges` | string/list | venue allowlist |
+| `bridges` | string/list | intermediary assets to consider for a two-hop route |
+| `balances` | string | what you hold, as `[exchangeId.]ASSET:amount` entries. Sends the request as a POST — see below |
+| `balanceMode` | string | `cap` (default) trims the size to what you hold; `require` refuses instead |
+| `includeQuotes` | bool | return the per-venue diagnostic |
+| `includeFees` | bool | rank on fee-adjusted price, default true |
+| `certified` | bool | restrict to CCXT-certified venues |
+| `requireFullFill` | bool | refuse to quote rather than return a partial fill |
+| `hopPenaltyBps` | float | how much better a bridged route must be, per extra hop |
+| `minLegNotional` | float | suppress legs below this quote notional and reallocate the freed size |
+| `requestId` | string | a caller-chosen audit id, sent as `x-request-id`. The service mints one when absent |
+| `requireBalancesApplied` | bool | client-side only — see below. Default true |
+
+**An empty value is not the same as omitting one.** Omit `bridges` for the default set; `bridges=`
+means **no bridging**. Likewise `exchanges=` (no venues) and `balances=` (you hold nothing). The
+client forwards empty values faithfully.
+
+### Two flags the client verifies for you
+
+- **`balances`** — a server that predates balances silently ignores them, so `fetchRoute` throws
+  unless the router echoes `balancesApplied` (or `balanceEntryCount` for an empty wallet). Opt out
+  with `requireBalancesApplied: false`.
+- **`requireFullFill`** — if lost in transit it would degrade to an advisory `partial_fill`, so the
+  client stamps it onto the route and `checkExecutionPlanSafety` makes `partial_fill` **blocking**.
+
+### Holdings are POSTed, never put in a URL
+
+`fetchRoute` sends a `GET`, except when `params.balances` is set: then it sends `POST /route` with
+every parameter in the body, so holdings never land in proxy, CDN, browser or `Referer` logs.
+`fetchRouteWithBalances` uses the same path.
+
+## The pipeline
+
+Routing and executing are separate steps. Everything between the route and the orders is **pure**
+— no I/O, identical output in all six languages — so a plan can be inspected, logged and tested
+before anything is placed.
+
+| Method | I/O | What it does |
+|---|---|---|
+| `fetchRoute (from, to, params)` | HTTP | asks the router for a route. Exactly one of `params.amountIn` / `params.amountOut`. |
+| `fetchRouteWithBalances (from, to, venues, params)` | HTTP + venues | reads live balances from the supplied exchange instances first, so the route is one you can actually fund |
+| `buildExecutionPlan (route, options)` | none | flattens hops and legs into an ordered list of concrete orders |
+| `checkExecutionPlanSafety (plan, markets, options)` | none | checks each step against per-venue market rules and the per-trade USD notional cap |
+| `execute (routeOrPlan, [venues], options)` | **places orders** | the only impure method. Takes a route as well as a plan, building the plan itself when given one. Venues default to the router's, so the options may be the second argument |
+| `marketsOf (venues)` | loads markets | the dict `checkExecutionPlanSafety` wants; `execute` builds it for you |
+| `reconcileExecutionStep (plan, i, realisedOut)` | none | compares what a step produced against what the route predicted; resizes downstream hops, or halts |
+| `buildUnwindPlan (report)` | none | for a halted run, the reverse orders that sell each stranded residual back toward the from-asset |
+
+## Executing
+
+**`execute` places orders** — there is no permission flag, just as `createOrder` has none. Pass
+`dryRun: true` to rehearse without a single venue call. `strategy` says *how* orders go out,
+`dryRun` says *whether*, so the two combine freely.
+
+**Hold your venues on the router.** `new OrderRouter ({ venues })` filters routes to the venues you
+hold and is where `execute` sends orders. Add `trackBalances: true` to also read your wallets:
+
+| | `fetchRoute` | Routes are |
+|---|---|---|
+| `{ venues }` | one HTTP request, no venue touched | the best price on venues you can trade |
+| `{ venues, trackBalances: true }` | reads each wallet once, then one request | the best price **you can actually fund** |
+
+With `trackBalances`, wallets are read **once and cached** like `loadMarkets`. `loadBalances ()`
+primes the cache and `loadBalances (true)` refreshes it; a live `execute` drops it before dispatch
+(a rehearsal keeps it). For real-time holdings, run `watchBalance ()` on your own pro instances and
+call `router.invalidateBalances ()`. Call-site `exchanges`, `balances` and venues always win.
+
+`balances` accepts any of these shapes:
+
+```javascript
+{ 'balances': { 'mexc': { 'USDT': 100, 'BTC': 0.5 } } }   // per venue
+{ 'balances': { 'USDT': 100 } }                            // wherever you hold it
+{ 'balances': 'mexc.USDT:100,mexc.BTC:0.5' }               // already rendered
+```
+
+**The whole pipeline is two calls.** Given a route, `execute` builds the plan, loads markets, runs
+`checkExecutionPlanSafety` and **throws** on any blocking violation:
+
+```javascript
+const route = await router.fetchRoute ('USDT', 'BTC', { 'amountIn': 1000 });
+const report = await router.execute (route, { 'binance': binance, 'kraken': kraken }, {
+    'strategy': 'sequential',
+    'usdRates': { 'USDT': 1 },
+});
+```
+
+The intermediate stages stay public for when you want to inspect or veto the plan:
+
+```javascript
+const plan = router.buildExecutionPlan (route, { 'slippageBps': 50 });
+const violations = router.checkExecutionPlanSafety (plan, markets, { 'maxNotionalUsd': 25 });
+//  blocking: false is advisory (amount/price precision usually are)
+if (violations.length === 0) {
+    const report = await router.execute (plan, { 'binance': binance, 'kraken': kraken }, {
+        'strategy': 'sequential',
+        'usdRates': { 'USDT': 1 },
+    });
+}
+```
+
+When a route is passed, `slippageBps` and `reconcileToleranceRatio` go in the same options dict.
+
+### Strategies
+
+| Strategy | Behaviour |
+|---|---|
+| `sequential` | **the default.** One order at a time in plan order, reconciling after each and obeying the halt verdict |
+| `parallel_within_hop` | the legs of a hop concurrently, the hops strictly in order |
+| `limit_protected` | rests a limit order instead of taking, polling it every `pollIntervalMs` (default 1000, must be positive) until it fills or `orderTimeoutMs` (default 20000) elapses, then cancels. A partial fill is kept and reconciled; a cancel that fails is recorded in `openOrders` |
+| `atomic_ish` | sequential, but requires the whole route pre-funded so a hop's shortfall does not resize the next |
+| `best_effort` | places what it can and never halts; single-hop only, and demands explicit acknowledgements |
+
+`parallel_within_hop` is **concurrent across venues, serialised within a venue**: two legs on the
+same exchange instance never have two orders in flight against its throttle and nonce state.
+
+### Plan freshness
+
+Every report carries `planAgeMs`, the plan's age when `execute` was called (`-1` if the route had no
+`calculatedAt` — unknown, not fresh). Pass `options.maxPlanAgeMs` to refuse older plans before
+anything reaches a venue; under that limit, a plan of unknown age is refused too. There is no
+default limit.
+
+### The notional cap is opt-in
+
+There is **no cap by default**. Pass `maxNotionalUsd` to the constructor or per call and it is
+honoured exactly; omit it or pass `0` for no check. Negative values are refused.
+
+When a cap is set, `checkExecutionPlanSafety` and `execute` both enforce it, re-checking the
+notional before **every** `createOrder` because reconciliation may have resized the plan. Under a cap:
+
+- market orders are refused (they discard the limit price the cap was checked against) — lift
+  `maxNotionalUsd` or drop `allowMarketOrders`;
+- a step that cannot be valued in USD **blocks**, so supply `options.usdRates` for every quote asset.
+  Without a cap, `usdRates` is not required.
+
+### Executing your own plans
+
+`execute` reads only a plan's `steps`, `calculatedAt` and identity, so a hand-built plan (or one
+from JSON, a database, or a rebuilt tail of a halted route) is a first-class input. A step is one
+order on one venue; only the first six fields are required:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `exchangeId` | yes | key into the `venues` dictionary you pass to `execute` |
+| `symbol` | yes | unified market symbol, as that exchange knows it |
+| `side` | yes | `buy` or `sell` |
+| `amount` | yes | in base units |
+| `base`, `quote` | yes | the step's currencies, used to chain hops and to size the unwind |
+| `stepIndex` | no | execution order; defaults to array position |
+| `hopIndex`, `legIndex` | no | which hop this belongs to, and which leg within it. Steps sharing a `hopIndex` are one hop — this is what `parallel_within_hop` parallelises and what reconciliation chains |
+| `expectedPrice` | no | what you expect to pay; `impactBps` and reconciliation are measured against it |
+| `limitPrice` | no | used by `limit_protected` |
+| `notionalQuote` | no | quote-side value, used by the notional cap |
+
+```javascript
+const plan = {
+    'requestId': 'my-strategy-2024-06-01T12:00-0001',
+    'calculatedAt': exchange.milliseconds (),
+    'steps': [
+        { 'exchangeId': 'binance', 'symbol': 'BTC/USDT', 'side': 'buy', 'amount': 0.01,
+          'base': 'BTC', 'quote': 'USDT', 'hopIndex': 0, 'expectedPrice': 64000 },
+        { 'exchangeId': 'kraken', 'symbol': 'ETH/USDT', 'side': 'buy', 'amount': 0.2,
+          'base': 'ETH', 'quote': 'USDT', 'hopIndex': 0, 'expectedPrice': 3200 },
+    ],
+};
+const report = await router.execute (plan, { 'binance': binance, 'kraken': kraken }, {
+    'strategy': 'parallel_within_hop',
+    'usdRates': { 'USDT': 1 },
+    'maxNotionalUsd': 25,
+});
+```
+
+Run `checkExecutionPlanSafety` first: it checks each step against the venue's minimum amount,
+minimum cost and precision, which is where hand-written amounts usually go wrong.
+
+#### Identity is required for a live run
+
+A live `execute` refuses a plan with no identity. Supply `plan['requestId']` (routed plans have one)
+or `options.idempotencyKey`; the instance remembers it and refuses a second `execute` of the same
+plan. Make it stable per *intent* (strategy name + signal timestamp), not `Date.now()`. Pass
+`options.allowReexecution: true` to re-run on purpose.
+
+`execute` never sets a `clientOrderId` itself; `options.orderParams` reach every order untouched
+(so one `clientOrderId` there hits every step), and the venue's id is reported per step. Limits of
+the guard: it is in-process only (lost on restart), client-order-id support is not mapped across
+venues, and concurrent `execute` calls for the same plan can race — serialise them if that matters.
+
+### Watching a run, and stopping it — `onStep`
+
+`options.onStep` is called after each step **and its reconciliation**; return `'halt'` to stop the
+route:
+
+<!-- tabs:start -->
+#### **Javascript**
+```javascript
+const report = await router.execute (plan, venues, {
+    'strategy': 'sequential', 'usdRates': { 'USDT': 1 },
+    'onStep': (event) => (event['status'] === 'partial') ? 'halt' : '',
+});
+```
+#### **Python**
+```python
+report = router.execute(plan, venues, {
+    'strategy': 'sequential', 'usdRates': {'USDT': 1},
+    'onStep': lambda event: 'halt' if event['status'] == 'partial' else '',
+})
+```
+#### **PHP**
+```php
+$report = $router->execute($plan, $venues, array(
+    'strategy' => 'sequential', 'usdRates' => array('USDT' => 1),
+    'onStep' => function ($event) {
+        return $event['status'] === 'partial' ? 'halt' : '';
+    },
+));
+```
+#### **C#**
+```csharp
+var report = await router.Execute(plan, venues, new Dictionary<string, object> {
+    { "strategy", "sequential" },
+    { "onStep", (Func<IDictionary<string, object>, string>)(ev =>
+        (string)ev["status"] == "partial" ? "halt" : "") },
+});
+```
+#### **Go**
+```go
+report, err := router.Execute(plan, venues, map[string]any{
+    "strategy": "sequential",
+    "onStep": func(event map[string]any) string {
+        if event["status"] == "partial" { return "halt" }
+        return ""
+    },
+})
+```
+#### **Rust**
+```rust
+// The hook is installed on the router: `Value` cannot carry a closure.
+router.set_on_step(Arc::new(|event: &Value| {
+    if router_str(event, "status") == "partial" { "halt".to_string() } else { String::new() }
+}));
+let report = router.execute(&plan, &venues, &options).await?;
+router.clear_on_step();
+```
+<!-- tabs:end -->
+
+The event is a plain dictionary with `planId`, `stepIndex`, `hopIndex`, `legIndex`, `exchangeId`,
+`symbol`, `side`, `status`, `requestedAmount`, `filledAmount`, `outAsset`, `outAmount`, `orderId`,
+`clientOrderId`, `errorCode`, `attempt`, `reconciliation`, `ordersPlaced`, `halted`, `haltReason`,
+`stepsTotal` and `stepsRemaining`.
+
+- **It can only narrow**: `'halt'` sets `haltReason: halted_by_on_step`; nothing resumes a route the
+  reconciliation halted.
+- **It is called on halt paths too** (with an empty `reconciliation` if none ran).
+- **Do no network I/O in it** — it sits between orders on the money path.
+- **A throwing hook does not fail the run**: it is recorded as `on_step_hook_failed` in
+  `report['errors']` and execution continues.
+
+For decisions that need I/O, slice the plan and call `execute` per hop or step, each with its own
+`idempotencyKey`.
+
+### Retrying a rejected step
+
+`options.retryFailedSteps` (default `0`) re-places a step **the venue definitively rejected**, up to
+that many times, `options.retryDelayMs` (default `1000`) apart; the winning attempt is reported as
+`attempt`. An `outcome_unknown` step is **never** retried — it may already be a live order. Retries
+set no client order id of their own; `options.orderParams` travel untouched.
+
+## Reading the report
+
+`execute` returns a report whose `steps[]` mirrors the plan. Three fields deserve attention:
+
+- **`status: 'outcome_unknown'`** — the request may or may not have reached the venue. Execution
+  halts with `haltReason: 'outcome_unknown'` instead of reconciling; check `openOrders` and the
+  venue before retrying.
+- **`placementAttempted`** — false until an order was dispatched, so nothing can be resting.
+- **`outAmount` vs `grossOutAmount`** — when the fee was taken in the produced asset, `outAmount`
+  is net and `grossOutAmount` gross; the next hop is sized on the net figure.
+
+## What the client refuses
+
+`buildExecutionPlan` throws when the route does not run from the asset you offered to the asset you
+wanted, or when a hop does not spend exactly what the previous hop produced — so a buggy or
+compromised router response cannot steer orders into arbitrary markets.
+
+## Unwinding
+
+When a run halts partway through a bridged route, `buildUnwindPlan (report)` computes the reverse
+orders that sell each stranded residual back toward the from-asset, on the venue that holds it. It
+is **never automatic**: the result carries `requiresConfirmation`, and nothing in this class
+executes it.
+
+# Resource clean-up
+
+When your script finishes its work with any exchange, you are advised to clean-up the resources:
+```python
+poloniex = ccxtpro.poloniex()
+print(await poloniex.fetch_ticker('ETH/USDT'))
+# ... your codes
+await poloniex.close(True)  # close the instance connection when you don't need it anymore, and an extra "True" argument also cleans-up the cached instance data
+```
+Especially it is needed for all programming languages if you use Websockets.
 
 # Error Handling
 
+- [Retry Mechanism](#retry-mechanism)
 - [Exception Hierarchy](#exception-hierarchy)
 - [ExchangeError](#exchangeerror)
 - [OperationFailed](#operationfailed)
@@ -6362,7 +9160,112 @@ try {
     // retry or whatever
 }
 ```
+#### **Go**
+```go
+// in Go networking methods return a (value, error) pair instead of throwing.
+// ccxt errors are *ccxt.Error values whose Type field identifies the category
+ticker, err := exchange.FetchTicker("ETH/BTC")
+if err != nil {
+    if ccxtError, ok := err.(*ccxt.Error); ok {
+        switch ccxtError.Type {
+        case ccxt.NetworkErrorErrType:
+            fmt.Println(exchange.GetId(), "fetchTicker failed due to a network error:", ccxtError.Message)
+            // retry or whatever
+        case ccxt.ExchangeErrorErrType:
+            fmt.Println(exchange.GetId(), "fetchTicker failed due to exchange error:", ccxtError.Message)
+            // retry or whatever
+        default:
+            fmt.Println(exchange.GetId(), "fetchTicker failed with:", ccxtError.Message)
+            // retry or whatever
+        }
+    }
+} else {
+    fmt.Println(ticker)
+}
+```
+#### **C#**
+```csharp
+// try to call a unified method
+try
+{
+    var response = await exchange.FetchTicker("ETH/BTC");
+    Console.WriteLine(response);
+}
+catch (NetworkError e)
+{
+    Console.WriteLine(exchange.id + " fetchTicker failed due to a network error: " + e.Message);
+    // retry or whatever
+}
+catch (ExchangeError e)
+{
+    Console.WriteLine(exchange.id + " fetchTicker failed due to exchange error: " + e.Message);
+    // retry or whatever
+}
+catch (Exception e)
+{
+    Console.WriteLine(exchange.id + " fetchTicker failed with: " + e.Message);
+    // retry or whatever
+}
+```
+#### **Java**
+```java
+import io.github.ccxt.errors.*;
+import io.github.ccxt.exchanges.Binance;
+import io.github.ccxt.types.Ticker;
+
+// CCXT's typed sync wrappers unwrap CompletionException for you, so users
+// write idiomatic Java try/catch with multiple typed catch blocks in
+// most-specific → least-specific order — same shape as catching
+// ArrayIndexOutOfBoundsException, IOException, etc.
+Binance exchange = new Binance();
+try {
+    Ticker ticker = exchange.fetchTicker("ETH/BTC");
+    System.out.println(ticker.last());
+} catch (RateLimitExceeded e) {           // back off, retry later
+    System.out.println("Rate limited: " + e.getMessage());
+} catch (NetworkError e) {                // transient: DDoSProtection, RequestTimeout, ExchangeNotAvailable
+    System.out.println("Network error: " + e.getMessage());
+} catch (AuthenticationError e) {         // refresh creds
+    System.out.println("Auth failed: " + e.getMessage());
+} catch (ExchangeError e) {               // exchange-side issue (don't retry blindly)
+    System.out.println("Exchange error: " + e.getMessage());
+} catch (BaseError e) {                   // ccxt catch-all
+    System.out.println("CCXT error: " + e.getMessage());
+}
+```
+
+For async pipelines (`fetchTickerAsync`, etc.), `CompletableFuture` wraps
+thrown errors in `CompletionException`. Use `Helpers.unwrap()` inside
+`.exceptionally(...)` to peel the wrapper and pattern-match the underlying
+ccxt error:
+
+```java
+import io.github.ccxt.Helpers;
+
+exchange.fetchTickerAsync("ETH/BTC")
+    .thenAccept(t -> System.out.println(t.last()))
+    .exceptionally(throwable -> {
+        Throwable cause = Helpers.unwrap(throwable);
+        return switch (cause) {
+            case RateLimitExceeded e   -> { System.out.println("rate-limited"); yield null; }
+            case NetworkError e        -> { System.out.println("network"); yield null; }
+            case AuthenticationError e -> { System.out.println("auth"); yield null; }
+            case ExchangeError e       -> { System.out.println("exchange"); yield null; }
+            default -> throw new java.util.concurrent.CompletionException(cause);
+        };
+    });
+```
 <!-- tabs:end -->
+
+## Retry Mechanism
+When dealing with HTTP requests, it's important to understand that requests might fail for various reasons. Common causes of these failures include the server being unavailable, network instability, or temporary server issues. To handle such scenarios gracefully, CCXT provide an option to automatically retry failed requests. You can set the value of `maxRetriesOnFailure` and `maxRetriesOnFailureDelay` to configure the number of retries and the delay between retries, example:
+
+```Python
+exchange.options['maxRetriesOnFailure'] = 3 # if we get an error like the ones mentioned above we will retry up to three times per request
+exchange.options['maxRetriesOnFailureDelay'] = 1000 # we will wait 1000ms (1s) between retries
+```
+
+It's important to highlight that only server/network-related issues will be part of the retry mechanism; if the user gets an error due to `InsufficientFunds` or `InvalidOrder,`  the request will not be repeated.
 
 ## Exception Hierarchy
 
@@ -6388,6 +9291,20 @@ class BaseError (Exception):
 #### **PHP**
 ```php
 class BaseError extends \Exception {}
+```
+#### **Go**
+```go
+// in Go all ccxt errors are represented by a single *ccxt.Error value
+// whose Type field carries the error category (e.g. "ExchangeError")
+type Error struct {
+    Type    ErrorType
+    Message string
+    Stack   string
+}
+```
+#### **C#**
+```csharp
+public class BaseError : Exception { }
 ```
 <!-- tabs:end -->
 
@@ -6463,19 +9380,20 @@ From `BaseError` derives two different families of errors: `OperationFailed` and
 ### OperationFailed
 <a name="NetworkError" id="NetworkError"></a>
 
-An `OperationFailed` happens when user sends **correctly constructed & valid request** to exchange, but an non-deterministic problem occurred. In such cases, you might consider retrying after some time.
+An `OperationFailed` might happen when user sends **correctly constructed & valid request** to exchange, but a non-deterministic problem occurred:
 - maintenance ongoing
 - internet/network connectivitiy issues
 - DDoS protections
 - "Server busy, try again"...
 
-Such network-related exceptions are time-dependent and re-trying the request later might be enough, but if the error still happens, then it may indicate some persistent problem with the exchange or with your connection.
+Such exceptions are temporary and re-trying the request again might be enough. However, if the error still happens, then it may indicate some persistent problem with the exchange or with your connection.
 
 `OperationFailed` has the following sub-types: `RequestTimeout`,`DDoSProtection` (includes sub-type `RateLimitExceeded`),  `ExchangeNotAvailable`, `InvalidNonce`.
 
+
 #### DDoSProtection
 
-This exception is thrown in cases when cloud/hosting services (Cloudflare, Incapsula or etc..) limits reqeusts from user/region/location or when the exchange API restricts user because of making abnormal requests. This exception also contains specific sub-type exception `RateLimitExceeded`, which directly means that user makes much frequent requests than tolerated by exchange API engine.
+This exception is thrown in cases when cloud/hosting services (Cloudflare, Incapsula or etc..) limits requests from user/region/location or when the exchange API restricts user because of making abnormal requests. This exception also contains specific sub-type exception `RateLimitExceeded`, which directly means that user makes much frequent requests than tolerated by exchange API engine.
 
 #### RequestTimeout
 
@@ -6516,7 +9434,7 @@ Raised when your nonce is less than the previous nonce used with your keypair, a
 
 ### ExchangeError
 
-In contrast to `NetworkError`, the `ExchangeError` is mostly happening when the request is impossible to succeed (because of factors listed below), so even if you retry the same request hundreds of times, they will still fail, because the request is being made incorrectly.
+In contrast to `OperationFailed`, the `ExchangeError` is mostly happening when the request is impossible to succeed (because of factors listed below), so even if you retry the same request hundreds of times, they will still fail, because the request is being made incorrectly.
 
 Possible reasons for this exception:
 
@@ -6530,13 +9448,55 @@ Possible reasons for this exception:
 
   - `NotSupported`: when the endpoint/operation is not offered or supported by the exchange API.
   - `BadRequest`: user sends an **incorrectly** constructed request/parameter/action that is invalid/unallowed (i.e.: "invalid number", "forbidden symbol", "size beyond min/max limits", "incorrect precision", etc). Retrying would not help in this case, the request needs to be fixed/adjusted first.
-  - `OperationRejected` - user sends a **correctly** constructed request (that should be accepted by the exchange), but your current account status does not allow it. (i.e. "please close existing positions before changing the leverage", "too many pending orders"). Please notice how this exception differs from [**OperationFailed**](#operationfailed)
+  - `OperationRejected` - user sends a **correctly** constructed request (that should be accepted by the exchange in a typical case), but some deterministic factor prevents your request to succeed. For example, your current account status might not allow it (i.e. "please close existing positions before changing the leverage", "too many pending orders", "your account in wrong position/margin mode") or at the give moment symbol is not tradable (i.e. "MarketClosed") or some explained factors, where you need to take a specific action (i.e. change some setting at first, or wait till specific moment). So, once again: [**OperationFailed**](#operationfailed) can be blindly re-tried and should success, while `OperationRejected` is a failure that depends on specific exact factors that need to be considered, before request can be retried.
   - `AuthenticationError`: when an exchange requires one of the API credentials that you've missed to specify, or when there's a mistake in the keypair or an outdated nonce. Most of the time you need `apiKey` and `secret`, sometimes you also need `uid` and/or `password` if exchange API requires it.
   - `PermissionDenied`: when there's no access for specified action or insufficient permissions on the specified `apiKey`.
   - `InsufficientFunds`: when you don't have enough currency on your account balance to place an order.
   - `InvalidAddress`: when encountering a bad funding address or a funding address shorter than `.minFundingAddressLength` (10 characters by default) in a call to `fetchDepositAddress`, `createDepositAddress` or `withdraw`.
   - `InvalidOrder`: the base class for all exceptions related to the unified order API.
   - `OrderNotFound`: when you are trying to fetch or cancel a non-existent order.
+
+### Handling timestamp errors
+
+Users may occasionally encounter errors such as:
+
+> "Timestamp for this request is outside of the recvWindow."
+> "Invalid request, please check your server timestamp or recv_window param."
+> "Timestamp for this request was 1000ms ahead of the server's time."
+
+These issues can arise for several reasons:
+
+#### 1. System Clock Desynchronization
+Your device’s system clock may not be properly synchronized with global time standards, leading to timestamp discrepancies.
+To resolve this, ensure your system clock is accurate to the millisecond. This should not be a one-time adjustment — configure your operating system to synchronize time periodically (e.g., every hour) to maintain accuracy.
+
+#### 2. Network Latency or Delayed Requests
+If your device’s clock is correctly synchronized but network delays cause requests to take longer than the exchange’s accepted window (commonly around `5` seconds, though this varies by exchange), your request may be rejected.
+
+
+If the issue persists, you can compare your local timestamp with the exchange’s server time to diagnose discrepancies:
+
+```
+for i in range(0, 20):
+    local_time = exchange.milliseconds()
+    exchange_time = await exchange.fetch_time()
+    print(exchange_time - local_time)
+```
+
+####  Adjusting Exchange Options
+
+If you continue to experience timestamp errors after verifying synchronization, you can modify certain exchange options to help mitigate the issue.
+
+A) `exchange.options['adjustForTimeDifference'] = True`
+or increase window to eg. 10 seconds (only if an exchange supports it, search this keyword in target [exchange file](https://github.com/ccxt/ccxt/tree/master/ts/src)):
+B) `exchange.options['recvWindow'] = 10000`
+
+
+For additional troubleshooting steps, community discussions, and related timestamp/`recvWindow` issues, refer to the following GitHub threads:
+
+- [CCXT Issue #773](https://github.com/ccxt/ccxt/issues/773)
+- [CCXT Issue #850](https://github.com/ccxt/ccxt/issues/850)
+- [CCXT Issue #936](https://github.com/ccxt/ccxt/issues/936)
 
 # Troubleshooting
 
@@ -6553,7 +9513,7 @@ In case you experience any difficulty connecting to a particular exchange, do th
   ```php
   echo "CCXT v." . \ccxt\Exchange::VERSION . "\n"; // PHP
   ```
-- Check the [Issues](https://github.com/ccxt/ccxt/issues) or [Announcements](https://discord.com/channels/690203284119617602/1057748769690619984) for recent updates.
+- Check the [Issues](https://github.com/ccxt/ccxt/issues) or [Announcements](#announcements) for recent updates.
 - Make sure you have not turned off [rate-limiter with `enableRateLimit: false`](#rate-limit) (If anyone has custom rate-limit solution built, ensure it does not misbehave).
 - If you use ccxt's proxy functionality, ensure it does not misbehave.
 - Turn `verbose = true` to get more detail about it!
@@ -6589,4 +9549,3 @@ In case you experience any difficulty connecting to a particular exchange, do th
 - Some exchanges are not available in certain countries, using a [proxy](#proxy) might be the solution in such cases.
 - If you are getting authentication errors or *'invalid keys'* errors, those are most likely due to a nonce issue.
 - Some exchanges do not state it clearly if they fail to authenticate your request. In those circumstances they might respond with an exotic error code, like HTTP 502 Bad Gateway Error or something that's even less related to the actual cause of the error.
-

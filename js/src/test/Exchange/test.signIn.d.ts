@@ -1,2 +1,3 @@
-declare function testSignIn(exchange: any, skippedProperties: any): Promise<void>;
+import { Exchange } from "../../../ccxt.js";
+declare function testSignIn(exchange: Exchange, skippedProperties: object): Promise<boolean>;
 export default testSignIn;

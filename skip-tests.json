@@ -1,24 +1,105 @@
 {
-    "ace": {
-        "skip": "temp",
+    "mudrex": {
+        "skip": "load markets is private",
+        "skipWs": "load markets is private",
         "skipMethods": {
-            "loadMarkets": {
-                "currencyIdAndCode": "temporary skip, because ids are numeric and we are in wip for numeric id tests",
-                "quoteId": "numeric",
-                "quote": "numeric",
-                "baseId": "numeric",
-                "base": "numeric",
-                "settleId": "numeric",
-                "settle": "numeric",
-                "active":"is undefined"
+            "fetchOrderBook": "mudrex does not provide an orderbook endpoint",
+            "watchOrderBook": "mudrex does not provide an orderbook stream"
+        }
+    },
+    "aftermath": {
+        "skip": "exchange doesn't function for some reasons during last few days",
+        "until": "2026-06-07",
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "/currencies endpoint reports BTC with deposit=false, withdraw=false; aftermath is a Sui DEX, BTC is not natively bridgeable there"
+            }
+        }
+    },
+    "alp": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
             },
-            "fetchOrderBook": "needs reversion of amount/price",
-            "fetchL2OrderBook": "same"
+            "orderBook": {
+                "spread": "bids[0][0] is not < asks[0][0]",
+                "timestamp": ""
+            },
+            "ticker": {
+                "spread": "messed bid-ask",
+                "compareOHLC": "fix implementation"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchOHLCV": "new api doesnt work atm"
         }
     },
     "alpaca": {
-        "skip": "private endpoints",
-        "skipWs": "private endpoints"
+        "skip": "private endpoints, todo",
+        "skipWs": "private endpoints, todo",
+        "skipMethods": {
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263692798#L2165"
+            }
+        }
+    },
+    "arkham": {
+        "skip": "exchange closed",
+        "skipWs": "same",
+        "preferredSpotSymbol": "ETH/USDT",
+        "preferredSwapSymbol": "ETH/USDT:USDT",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed",
+                "taker": "tmp",
+                "maker": "tmp"
+            },
+            "fetchCurrencies": {
+                "deposit": "not provided",
+                "withdraw": "not provided",
+                "precision": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "timestamp": "todo"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            }
+        }
+    },
+    "apex": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed",
+                "currency": "messed"
+            },
+            "fetchCurrencies": {
+                "precision": "messed"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "not aligned with quoteVolume calcs"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "orderBook": {
+                "spread": "bid > ask issue https://github.com/ccxt/ccxt/actions/runs/14901691674/job/41855075107?pr=25907#step:9:389"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "watchTrades": {
+                "timestampSort": "order is messed"
+            },
+            "watchTradesForSymbols": {
+                "timestampSort": "same"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo review - exchange api might be broken"
+            }
+        }
     },
     "ascendex": {
         "skipMethods": {
@@ -26,17 +107,51 @@
                 "currencyIdAndCode": "broken currencies"
             },
             "fetchCurrencies": {
-                "withdraw": "not provided",
-                "deposit": "not provided"
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269432480#L3364",
+                "type": "todo",
+                "withdraw": "not provided for empty chains",
+                "deposit": "not provided for empty chains",
+                "maxInactiveCurrenciesPercentage": 60
+            },
+            "ticker": {
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:214"
             },
             "fetchTickers": {
-                "low":"16 Aug - happened weird negative 24hr low",
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
+                "checkActiveSymbols": "todo"
             },
             "watchOrderBook": {
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
+                "spread": " bid > ask issue, https://github.com/ccxt/ccxt/actions/runs/14316810634/job/40125014500?pr=25623#step:11:420"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "same"
+            }
+        }
+    },
+    "backpack": {
+        "skipMethods": {
+            "loadMarkets": {
+                "taker": "is undefined",
+                "maker": "is undefined"
+            },
+            "fetchCurrencies": {
+                "precision": "not provided",
+                "maxInactiveCurrenciesPercentage": 98
+            },
+            "fetchTrades": {
+                "side": "not provided"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://github.com/ccxt/ccxt/actions/runs/21000025491/job/60367774165?pr=27676#step:10:1415",
+                "skipNonActiveMarkets": "non market entries have weird values"
+            },
+            "watchTrades": {
+                "timestampSort": "confirmed that exchange's engine has an issue: https://github.com/ccxt/ccxt/actions/runs/17983223256/job/51155199567?pr=25258#step:11:1120"
+            },
+            "watchTradesForSymbols": {
+                "timestampSort": "same as above"
             }
         }
     },
@@ -45,99 +160,76 @@
             "loadMarkets": {
                 "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/264802937#L2194"
             },
+            "fetchCurrencies": {
+                "fee": "not provided",
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268371892#L2455",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266175900#L2220",
+                "compareTimestampToLimit": "todo"
+            },
+            "ticker": {
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:187"
+            },
             "fetchTickers": {
-                "bid":"broken bid-ask",
-                "ask":"broken bid-ask"
-            },
-            "fetchOrderBook": {
-                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269129438#L3841"
-            },
-            "fetchL2OrderBook": {
-                "spread": "same"
-            },
-            "watchOrderBook": {
-                "spread": "same" 
-            },
-            "watchOrderBookForSymbols": {
-                "spread": "same"
+                "checkActiveSymbols": "todo"
             }
         }
     },
     "binance": {
-        "httpsProxy": "http://5.75.153.75:8002",
-        "wsProxy": "http://5.75.153.75:8002",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
-            "fetchStatus": "temporarily failing",
             "loadMarkets": {
                 "currencyIdAndCode": "i.e. binance does not have currency code BCC",
-                "expiry": "expiry not set for future markets",
-                "expiryDatetime": "expiry not set for future markets"
+                "optionsNotLoadedByDefault": "avoids test warning"
             },
             "fetchCurrencies": {
-                "precision": "not provided in public api",
-                "networks": "not yet unified"
+                "precision": "temp issues fro fiat"
             },
-            "watchTicker": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L2466"
+            "orderBook": {
+                "timestamp": "not present https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3539 & https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4119"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "need directional parsing, eg https://api.binance.com/api/v3/aggTrades?symbol=BTCUSDT&limit=12000"
             }
         }
     },
     "binanceus": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
-            "loadMarkets": {
-                "expiry": "expiry not set for future markets",
-                "expiryDatetime": "expiry not set for future markets"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing, https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L2466"
             },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchStatus": "private endpoints",
-            "watchTicker": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L2466"
+            "orderBook": {
+                "timestamp": "not present https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3458 https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3866"
             }
         }
     },
     "binancecoinm": {
-        "httpsProxy": "http://5.75.153.75:8002",
+        "httpsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
-            "loadMarkets": {
-                "expiry": "expiry not set for future markets",
-                "expiryDatetime": "expiry not set for future markets"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing, https://app.travis-ci.com/github/ccxt/ccxt/builds/268171081#L2414"
             },
             "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+                "checkActiveSymbols": "todo"
             },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "watchTicker": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L2466"
-            },
-            "watchTickers": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268171081#L2414"
-            },
-            "watchOrderBook": "out of order update"
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
         }
     },
     "binanceusdm": {
-        "httpsProxy": "http://5.75.153.75:8002",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchPositions": "currently returns a lot of default/non open positions",
             "fetchLedger": {
                 "account": "empty",
                 "status": "not provided",
@@ -147,221 +239,242 @@
                 "code": "not provided",
                 "referenceId": "not provided"
             },
-            "fetchBalance": "tmp skip",
-            "watchTicker": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L2466"
+            "watchOrderBook": {
+                "timestamp": "not present https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3539"
+            },
+            "watchOrderBookForSymbols": {
+                "timestamp": "same"
+            },
+            "watchTickers": {
+                "compareQuoteVolumeBaseVolume": "coin-m ids (BTCUSD_PERP, ETHUSD_PERP, XRPUSD_260925, ...) leak into the usdm !miniTicker@arr stream; binanceusdm loads only linear markets, so they resolve to no loaded market and the inverse-contract exemption (safeBool(market,'inverse')) cannot fire, https://github.com/ccxt/ccxt/actions/runs/32295515130/job/96206607580?pr=29952#step:11:295"
+            },
+            "fetchTrades": {
+                "sideSequence": "venue data: aggTrades side comes from the m flag and same-millisecond aggregates can tick against it; live fapi/v1/aggTrades BTCUSDT showed 81471.8 buy -> 81471.9 sell at one T (checked from an NL host; CI region may differ)"
+            }
+        }
+    },
+    "bingx": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "not all currencies are available"
+            },
+            "ticker": {
+                "bidVolume": "weird values eg -1.1641532182693481e-10 https://github.com/ccxt/ccxt/actions/runs/13135405405/job/36649793252?pr=25190#step:9:213",
+                "askVolume": "weird value https://app.travis-ci.com/github/ccxt/ccxt/builds/272650012#L3904",
+                "compareQuoteVolumeBaseVolume": "not supported",
+                "spread": "same bid-ask https://app.travis-ci.com/github/ccxt/ccxt/builds/269550508#L3581",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:253"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "fetchTickers () returns one market type per call (defaultType), the check counts active markets of all types",
+                "comparePercentage": "priceChangePercent is rounded to two decimals by the venue"
+            },
+            "fetchCurrencies": {
+                "limits": "min/max essup temrporarily"
+            },
+            "orderBook": {
+                "compareToNextItem": "multiple bid prices are equal https://app.travis-ci.com/github/ccxt/ccxt/builds/265172859#L2745"
+            },
+            "fetchPositions": {
+                "stopLossPrice": "undefined",
+                "takeProfitPrice": "undefined",
+                "lastPrice": "undefined"
+            }
+        }
+    },
+    "bit2me": {
+        "skipMethods": {
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "thin markets report a quoteVolume below baseVolume * low",
+                "compareOHLC": "the venue reports an open outside the 24h high/low on thin markets, e.g. PRIME/EUR open 0.136 with high 0.135"
             }
         }
     },
     "bit2c": {
-        "skip": "temporary certificate issues",
-        "until": "2023-11-25",
         "skipMethods": {
             "loadMarkets": {
                 "precision": "not provided",
                 "active": "not provided",
                 "taker": "not provided",
                 "maker": "not provided",
-                "info":"null"
+                "info": "null"
             },
-            "fetchOrderBook": {
-                "bid":"sometimes equals to zero: https://app.travis-ci.com/github/ccxt/ccxt/builds/267809189#L2540",
-                "ask":"same"
+            "fetchCurrencies": "todo, returns only 1",
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4034",
+                "compareToZero": "sometimes equals to zero: https://app.travis-ci.com/github/ccxt/ccxt/builds/267809189#L2540"
+            },
+            "fetchTicker": {
+                "lastBetweenBidAsk": "very low volume exchange"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check, eg https://bit2c.co.il/Exchanges/BtcNis/trades.json"
             }
         }
     },
-    "tokocrypto": {
-        "httpsProxy": "http://5.75.153.75:8002"
-    },
     "bitbank": {
-    },
-    "bitbay": {
         "skipMethods": {
-            "loadMarkets": {
-                "expiry": "expiry not set for future markets",
-                "expiryDatetime": "expiry not set for future markets"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
             }
         }
     },
     "bitbns": {
-        "skip": "temp",
         "skipMethods": {
             "loadMarkets": {
-                "limits": "only one market has min>max limit",
-                "active": "not provided",
+                "limits": "market limits have min>max ",
                 "currencyIdAndCode": "broken"
             },
-            "fetchTickers": "unknown symbol might be returned"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "spread": "ask equals to bid",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:291"
+            },
+            "fetchTicker": {
+                "lastBetweenBidAsk": "very low volume exchange"
+            },
+            "fetchTickers": "todo fix parsing"
         }
-    },
-    "bitcoincom": {
-        "skipWs": true
     },
     "bitfinex": {
-        "skipMethods": {
-            "loadMarkets": "linear and inverse values are same",
-            "fetchTickers": {
-                "symbol": "something broken with symbol",
-                "ask": "https://app.travis-ci.com/github/ccxt/ccxt/builds/262965121#L3179",
-                "bid": "same"
-            },
-            "watchOrderBook":{
-                "symbol": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L3846"
-            }
-        }
-    },
-    "bitfinex2": {
         "skipMethods": {
             "loadMarkets": {
                 "currencyIdAndCode": "broken currencies"
             },
             "fetchCurrencies": {
                 "withdraw": "not provided",
-                "deposit": "not provided"
+                "deposit": "not provided",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
             },
-            "fetchTicker": {
-                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3651"
+            "ticker": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3651",
+                "maxIncrease": "broken on exchange side as I think, needs retest",
+                "compareOHLC": "todo recheck implementation"
             },
+            "orderBook": {
+                "compareToNextItem": "multiple bids might have same value"
+            },
+            "watchOrderBook": "complete skip (todo fix) because of frequent checksum mismatches: https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3553 and also for this https://app.travis-ci.com/github/ccxt/ccxt/builds/269129438#L3999",
             "fetchTickers": {
-                "spread": "same as above",
-                "open": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269177570#L3624",
-                "bidVolume": "same",
-                "askVolume": "same"
-            },
-            "watchTicker": {
-                "spread": "same as above"
-            },
-            "watchTickers": {
-                "spread": "same as above",
-                "open": "same",
-                "bidVolume": "same",
-                "askVolume": "same"
-            },
-            "fetchOrderBook": {
-                "bid": "multiple bids might have same value"
-            },
-            "fetchL2OrderBook": {
-                "bid": "same"
-            },
-            "watchOrderBook": "complete skip because of frequent checksum mismatches: https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3553 and also for this https://app.travis-ci.com/github/ccxt/ccxt/builds/269129438#L3999",
-            "watchOrderBookForSymbols": {
-                "bid": "same"  
+                "checkActiveSymbols": "todo"
             }
         }
     },
     "bitflyer": {
         "skip": true,
-        "until": "2024-02-14",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "preferredSpotSymbol": "BTC/JPY",
         "skipMethods": {
-            "loadMarkets": "contract is true, but contractSize is undefined",
-            "fetchTrades": {
-                "side": "side key has an null value, but is expected to have a value"
+            "loadMarkets": {
+                "contractSize": "not defined when contract",
+                "settle": "set hardcoded, not settleid provided",
+                "settleId": "not provided",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "orderBook": {
+                "timestamp": "not provided from endoint"
             }
         }
     },
     "bitget": {
+        "preferredSpotSymbol": "BTC/USDT",
         "skipMethods": {
             "loadMarkets": {
-                "precision": "broken precision",
-                "limits": "limit max value is zero, lwer than min",
-                "contractSize": "not defined when contract",
                 "currencyIdAndCode": "broken currencies"
             },
             "fetchCurrencies": {
-                "precision": "not provided",
-                "withdraw": "not provided",
-                "deposit": "not provided"
+                "currencyIdAndCode": "broken currencies",
+                "skipCurrenciesWithoutNetworks": "those currencies deosnt have data",
+                "maxInactiveCurrenciesPercentage": 90
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "comparePercentage": "change24h disagrees with open: open 72170.63 and lastPr 73369.13 is +1.66% while change24h 0.0232 becomes 2.32, and openUtc with changeUtc24h agrees with itself",
+                "compareOHLC": "broken from API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:318"
             },
             "fetchTickers": {
-                "bid":"broken bid-ask",
-                "ask":"broken bid-ask",
-                "open": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269099593#L3833",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+                "checkActiveSymbols": "todo"
             },
-            "watchTrades": {
-                "timestamp": "ts order is reverted (descending)"
+            "watchTradesForSymbols.java": "flaky on Java: tight overlap with watchTrades trips exchange flood-detection / connection-close (engine watchMultiple race window only Java's ForkJoinPool exposes deterministically)",
+            "watchOrderBookForSymbols.java": "same as watchTradesForSymbols.java",
+            "watchOHLCVForSymbols.java": "same as watchTradesForSymbols.java",
+            "fetchTrades": {
+                "sideSequence": "todo check"
             }
         }
     },
     "bithumb": {
+        "preferredSpotSymbol": "BTC/KRW",
         "skipMethods": {
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
             },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
             },
-            "fetchOrderBook": {
-                "ask": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L4074"
+            "orderBook": {
+                "compareToZero": "frequently, zero amount is set in some orderbook entry"
             },
-            "fetchL2OrderBook": {
-                "ask": "same as above"
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266175900#L2264",
+                "compareTimestampToLimit": "todo"
             },
-            "watchOrderBook": {
-                "ask": "same as above"
-            },
-            "watchOrderBookForSymbols": {
-                "ask": "same as above"
+            "fetchTrades": {
+                "sideSequence": "todo check, eg https://api.bithumb.com/v1/trades/ticks?count=12000&market=KRW-BTC"
             }
         }
     },
     "bitmart": {
         "skipMethods": {
             "loadMarkets": {
-                "expiry":"expiry is expected to be > 0",
-                "settle": "not defined when contract",
-                "settleId": "not defined when contract",
-                "currencyIdAndCode": "broken currencies"
+                "currencyIdAndCode": "broken currencies",
+                "taker": "missing",
+                "maker": "missing"
             },
             "fetchCurrencies": {
-                "precision":"not provided",
-                "networks": "missing"
+                "currencyIdAndCode": "broken currencies",
+                "precision": "not provided",
+                "maxInactiveCurrenciesPercentage": 70
             },
-            "fetchTickers": {
-                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269177564#L3615",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "spread": "same",
-                "quoteVolume": "same"
-            },
-            "watchTickers": {
-                "spread": "same",
-                "quoteVolume": "same"
-            },
-            "fetchOrderBook": {
-                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269177564#L3946"
-            },
-            "fetchL2OrderBook": {
-                "spread": "same"
-            },
-            "watchOrderBook": {
-                "nonce":"missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4256",
-                "spread": "same"
-            },
-            "watchOrderBookForSymbols": {
-                "nonce":"same",
-                "spread": "same"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "quoteVolume": "incorrect",
+                "compareOHLC": "todo"
             },
             "watchTrades":{
                 "side": "not set https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4312",
-                "timestamp": "messed order coming from exchange"
+                "timestampSort": "messed order coming from exchange"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchOrderBook": {
+                "spread": "bid>ask issue, https://github.com/ccxt/ccxt/actions/runs/14356838751/job/40248419588?pr=25638#step:9:437"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "same"
             }
         }
     },
     "bitmex": {
         "skipMethods": {
-            "loadMarkets": "some market types are out of expected market-types",
-            "fetchOHLCV": {
-                "1": "open value is greater than high: https://github.com/ccxt/ccxt/pull/21356#issuecomment-1969565862"
+            "fetchTicker": {
+                "lastBetweenBidAsk": "bitmex shuts down 2026-09-23 (announced 2026-07-23): liquidity is evaporating through the wind-down - wide stale spreads fail the last-vs-median check chronically. REMOVE THE EXCHANGE after the closure date"
             },
-            "watchOHLCV": {
-                "1": "same as above"
+            "loadMarkets": {
+                "currencyIdAndCode": "broken currencies"
             },
-            "fetchTickers": "negative values",
+            "fetchOHLCV": "https://github.com/ccxt/ccxt/pull/21356#issuecomment-1969565862",
+            "watchOHLCV": "same as above, needs key fix",
             "fetchPositions": {
                 "stopLossPrice": "undefined",
                 "takeProfitPrice": "undefined",
@@ -388,7 +501,7 @@
             "fetchLedger": {
                 "referenceId": "undefined",
                 "amount": "undefined",
-                "before":"not provided",
+                "before": "not provided",
                 "tag": "undefined",
                 "tagFrom": "undefined",
                 "tagTo": "undefined",
@@ -400,39 +513,50 @@
                 "currencyIdAndCode": "messes codes"
             },
             "fetchTransactions": "skip",
-            "watchTrades": "infrequent updates"
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4458"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "ticker": {
+                "positiveValues": "basis-spread instruments (typ FFMCSX) legitimately have negative prices",
+                "maxIncrease": "change vs price checks break on negative-price basis-spread instruments",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:437"
+            }
         }
     },
     "bitopro": {
-        "skipWs": true,
         "skipMethods": {
             "fetchCurrencies": {
                 "precision": "not provided",
-                "networks": "missing"
+                "networks": "missing",
+                "type": "todo"
             },
             "loadMarkets": {
                 "currencyIdAndCode": "broken currencies"
             },
-            "watchTicker": "datetime error: https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4373",
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4373"
-            }
-        }
-    },
-    "onetrading": {
-        "skip": true,
-        "until": "2024-03-28",
-        "skipWs": true,
-        "skipMethods": {
-            "fetchOrderBook": "some bid might be lower than next bid",
-            "fetchL2OrderBook": "same",
-            "fetchCurrencies": {
-                "withdraw": "not provided",
-                "deposit": "not provided"
+            "fetchOrderBook": {
+                "timestamp": "not provided"
+            },
+            "fetchOHLCV": "multiple bugs",
+            "watchTicker": {
+                "compareOHLC": "broken https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:1178"
+            },
+            "watchTickers": {
+                "compareOHLC": "same"
+            },
+            "ticker": {
+                "compareOHLC": "todo fix rounding"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check, eg https://api.bitopro.com/v3/trades/btc_usdt"
             }
         }
     },
     "bitrue": {
+        "skip": "temporary 2 day skip to allow BTC deposit/withdraw to return back",
+        "until": "2026-03-25",
         "skipMethods": {
             "loadMarkets": {
                 "currencyIdAndCode": "broken currencies",
@@ -440,15 +564,22 @@
             },
             "fetchCurrencies": {
                 "precision": "not provided",
-                "withdraw": "not provided",
-                "deposit": "not provided",
-                "currencyIdAndCode": "broken currencies"
+                "currencyIdAndCode": "broken currencies",
+                "maxInactiveCurrenciesPercentage": 70
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269454230#L4164"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo",
+                "spread": "broken on exchange side https://github.com/ccxt/ccxt/actions/runs/21364685831/job/61493525089?pr=27750#step:10:238"
             },
             "fetchTrades": {
-                "side": "not set"
+                "sideSequence": "need directional parsing, eg https://www.bitrue.com/api/v1/trades?symbol=BTCUSDT&limit=12000"
             },
-            "fetchTickers": "skip",
-            "fetchTicker": "skip"
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
         }
     },
     "bitso": {
@@ -457,142 +588,175 @@
             "loadMarkets": {
                 "active": "not provided"
             },
-            "fetchOrderBook": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269129438#L4148",
-            "fetchOHLCV": "randomly failing with 404 not found"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo",
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "networks": "not provided"
+            },
+            "orderBook": {
+                "compareToZero": "tmp",
+                "compareToNextItem": "tmp",
+                "spread": "tmp"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
         }
     },
     "bitstamp": {
         "skipMethods": {
-            "fetchOrderBook": "bid/ask might be 0",
-            "fetchL2OrderBook": "same",
+            "loadMarkets": {
+                "contractSize": "not provided"
+            },
             "fetchCurrencies": {
                 "withdraw": "not provided",
-                "deposit": "not provided"
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo"
             },
-            "fetchTicker": {
-                "bid": "greater than ask https://app.travis-ci.com/github/ccxt/ccxt/builds/264241638#L3027",
-                "baseVolume": "baseVolume * low = 8.43e-6 * 3692.59081464 = 0.03112854056 < 0.0311285405674152",
-                "quoteVolume": "quoteVolume >= baseVolume * low <<< bitstamp fetchTickers"
+            "orderBook": {
+                "compareToZero": "bid/ask might be 0",
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269693760#L3648"
+            },
+            "ticker": {
+                "spread": "greater than ask https://app.travis-ci.com/github/ccxt/ccxt/builds/264241638#L3027",
+                "compareQuoteVolumeBaseVolume": "baseVolume * low = 8.43e-6 * 3692.59081464 = 0.03112854056 < 0.0311285405674152"
             },
             "fetchTickers": {
-                "bid": "same",
-                "baseVolume": "same",
-                "quoteVolume": "same"
-            },
-            "watchOrderBook": "something broken https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4473 and https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4504"
-        }
-    },
-    "bl3p": {
-        "skipMethods": {
-            "loadMarkets": {
-                "precision":"not provided",
-                "active": "not provided",
-                "info": "null"
+                "checkActiveSymbols": "todo"
             },
             "fetchTrades": {
-                "side": "side is undefined"
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "bitteam": {
+        "skip": "api says technical maintenance, lets wait 2 weeks",
+        "until": "2026-03-30",
+        "skipMethods": {
+            "loadMarkets": {
+                "taker": "is undefined",
+                "maker": "is undefined"
+            },
+            "fetchTrades": {
+                "side": "side is undefined",
+                "requireBothSides": "same",
+                "sideSequence": "todo check"
+            },
+            "fetchCurrencies": {
+                "deposit": "not provided",
+                "withdraw": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "compareOHLC": "todo fix implementation"
+            },
+            "fetchTicker": {
+                "lastBetweenBidAsk": "very low volume exchange"
             }
         }
     },
     "bitvavo": {
         "skipMethods": {
-            "fetchCurrencies": {
-                "precision": "not provided",
-                "networks": "missing"
-            },
             "loadMarkets": {
                 "currencyIdAndCode": "broken currencies",
                 "taker": "is undefined",
                 "maker": "is undefined"
             },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "spread": "broken bid-ask",
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing https://app.travis-ci.com/github/ccxt/ccxt/builds/266144312#L2220"
+            },
             "fetchTickers": {
-                "bid":"broken bid-ask",
-                "ask":"broken bid-ask",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing https://app.travis-ci.com/github/ccxt/ccxt/builds/266144312#L2220"
+                "checkActiveSymbols": "todo"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4685"
             }
         }
     },
     "blockchaincom": {
         "skipMethods": {
             "loadMarkets": {
-                "taker":"not provided",
-                "maker":"not provided"
+                "taker": "not provided",
+                "maker": "not provided"
             },
-            "fetchOrderBook": "bid should be greater than next bid",
-            "fetchL2OrderBook": "same",
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4517 and https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4562"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "orderBook": {
+                "compareToNextItem": "sometimes bid equals to next bid",
+                "timestamp": "not provided"
             }
         }
     },
     "btcbox": {
+        "skip": "temporary reorg on exchange, lets wait few more weeks",
         "skipMethods": {
             "loadMarkets": {
-                "precision":"is undefined",
-                "active":"is undefined",
-                "info": "null"
+                "precision": "is undefined"
             },
-            "fetchOrderBook": "bids[0][0] (3787971.0) should be < than asks[0][0] (3787971.0) <<< btcbox ",
-            "fetchL2OrderBook": "bids[0][0] (3787971.0) should be < than asks[0][0] (3787971.0) <<< btcbox ",
-            "fetchTickers": {
-                "bid":"broken bid-ask",
-                "ask":"broken bid-ask"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
             },
-            "fetchTicker": {
-                "bid":"broken bid-ask",
-                "ask":"broken bid-ask"
-            }
-        }
-    },
-    "btcalpha": {
-	    "skip": true,
-        "skipMethods": {
-            "fetchOrderBook": "bids[0][0] is not < asks[0][0]",
-            "fetchL2OrderBook": "same",
-            "fetchTickers": {
-                "symbol": "https://app.travis-ci.com/github/ccxt/ccxt/builds/265171549#L2518",
-                "percentage": "broken",
-                "bid": "messed bid-ask",
-                "ask": "messed bid-ask"
+            "orderBook": {
+                "bid":"bids[0][0] (3787971.0) should be < than asks[0][0] (3787971.0)",
+                "spread":"bids[0][0] (3787971.0) should be < than asks[0][0] (3787971.0)",
+                "timestamp":"https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4820"
             },
-            "fetchTicker": {
-                "percentage": "",
-                "symbol": "",
-                "bid": "",
-                "ask": ""
+            "ticker": {
+                "spread": "broken bid-ask"
             }
         }
     },
     "btcmarkets": {
         "skipMethods": {
-            "loadMarkets":{
-                "active":"is undefined"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
             },
-            "fetchOrderBook": "bid should be greater than next bid",
-            "fetchL2OrderBook": "same"
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266175900#L2308"
+            },
+            "orderBook": {
+                "compareToNextItem": "sometimes bid equals to next bid"
+            },
+            "fetchTicker": {
+                "lastBetweenBidAsk": "very low volume exchange"
+            }
         }
     },
     "btcturk": {
         "skipMethods": {
-            "fetchOrderBook": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263287870#L2201"
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "orderBook": {
+                "compareToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263287870#L2201",
+                "compareToNextItem": "sometimes bid equals to next bid"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
         }
     },
     "bybit": {
-        "httpsProxy": "http://5.75.153.75:8002",
-        "wsProxy": "http://5.75.153.75:8002",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
-            "fetchTickers": {
-                "symbol" :"returned symbol is not same as requested symbol. i.e. BTC/USDT:USDT vs BTC/USDT"
+            "loadMarkets": {
+                "currencyIdAndCode": "temp skip"
             },
-            "fetchTicker": {
-                "symbol" :"same"
-            },
-            "fetchTrades": "endpoint return Internal System Error",
             "fetchCurrencies": {
                 "currencyIdAndCode": "temp skip"
             },
-            "loadMarkets": {
-                "currencyIdAndCode": "temp skip"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "incorrect calcs: https://app.travis-ci.com/github/ccxt/ccxt/builds/273708837#L4452"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
             },
             "fetchPositions": "currently returns a lot of default/non open positions",
             "fetchLedger": {
@@ -603,63 +767,206 @@
             "fetchOpenInterestHistory": {
                 "openInterestAmount": "openInterestAmount is not provided"
             },
-            "fetchBorrowRate": "does not work with unified account"
+            "fetchBorrowRate": "does not work with unified account",
+            "orderBook": {
+                "compareToNextItem": "messed https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3794"
+            },
+            "watchOrderBook": {
+                "spread": "https://github.com/ccxt/ccxt/actions/runs/17955230405/job/51065006659?pr=26884#step:9:623"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "same"
+            },
+            "watchTradesForSymbols.java": "flaky on Java: tight overlap with watchTrades trips bybit flood-detection / connection-close (engine watchMultiple race window only Java's ForkJoinPool exposes deterministically)",
+            "watchOrderBookForSymbols.java": "same as watchTradesForSymbols.java",
+            "watchOHLCVForSymbols.java": "same as watchTradesForSymbols.java",
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "bybitid": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911"
+    },
+    "bybiteu": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "temp skip"
+            },
+            "fetchCurrencies": {
+                "currencyIdAndCode": "temp skip"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "incorrect calcs: https://app.travis-ci.com/github/ccxt/ccxt/builds/273708837#L4452"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchPositions": "currently returns a lot of default/non open positions",
+            "fetchLedger": {
+                "account": "account is not provided",
+                "status": "status is not provided",
+                "fee": "undefined"
+            },
+            "fetchOpenInterestHistory": {
+                "openInterestAmount": "openInterestAmount is not provided"
+            },
+            "fetchBorrowRate": "does not work with unified account",
+            "orderBook": {
+                "compareToNextItem": "messed https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L3794"
+            },
+            "watchOrderBook": {
+                "spread": "https://github.com/ccxt/ccxt/actions/runs/17955230405/job/51065006659?pr=26884#step:9:623"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "same"
+            }
         }
     },
     "bigone": {
         "skipMethods": {
+            "loadMarkets": {
+                "taker": "not provided",
+                "maker": "not provided",
+                "currencyIdAndCode": true
+            },
             "fetchCurrencies": {
-                "withdraw": "not provided",
-                "deposit": "not provided"
+                "withdrawForNonCrypto": "not available",
+                "depositForNonCrypto": "not available"
+            },
+            "ticker": {
+                "spread": "broken bid-ask",
+                "baseVolume": "negative value",
+                "open": "negative",
+                "compareQuoteVolumeBaseVolume": "todo",
+                "compareOHLC": "open below low https://github.com/ccxt/ccxt/actions/runs/17983223201/job/51154949662?pr=25258#step:9:228"
             },
             "fetchTickers": {
-                "bid": "broken bid-ask",
-                "ask": "broken bid-ask",
-                "baseVolume": "negative value"
+                "checkActiveSymbols": "todo",
+                "maxIncrease": "frequently added symbols are annoying"
             },
-            "loadMarkets": {
-                "taker": "key is there when run locally, but not on travis",
-                "maker": "key is there when run locally, but not on travis",
-                "currencyIdAndCode": true
+            "orderBook": {
+                "timestamp": "not present"
             }
         }
     },
     "coincheck": {
         "skipWs": true,
         "skipMethods": {
-            "loadMarkets":{
-                "info":"not provided",
-                "precision":"not provided",
-                "active":"is undefined",
-                "taker":"is undefined",
-                "maker":"is undefined"
+            "loadMarkets": {
+                "info": "not provided",
+                "precision": "not provided",
+                "active": "is undefined",
+                "taker": "is undefined",
+                "maker": "is undefined"
+            },
+            "fetchCurrencies": "todo: doesnt return more than 1 coins",
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L4893"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
             }
         }
     },
     "coinbase": {
-        "skipWs": "needs auth",
-        "skip": "private endpoints",
         "skipMethods": {
-            "fetchCurrencies": {
-                "precision": "not provided"
+            "afterConstruct": {
+                "networks": "weird implementation, todo fix in future"
             },
-            "fetchTrades": "datetime is not same as timestamp"
+            "loadMarkets": {
+                "currencyIdAndCode": "some curr not available"
+            },
+            "fetchCurrencies": {
+                "precision": "not provided",
+                "networks": "not provided",
+                "deposit": "not provided",
+                "withdraw": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
+            "watchOHLCV": "the candles channel only streams 5m buckets, the test asks for 1m",
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchTicker": {
+                "compareOHLC": "24h high/low can lag the latest price, so close occasionally falls outside the 24h range"
+            },
+            "watchTickers": {
+                "compareOHLC": "24h high/low can lag the latest price, so close occasionally falls outside the 24h range"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check",
+                "requireBothSides": "todo check"
+            }
         }
     },
-    "coinbasepro": {
+    "coinbaseexchange": {
         "skipWs": "needs auth",
         "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269568596#L3551"
+            },
             "fetchStatus": "request timeout",
             "fetchCurrencies": {
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269568596#L3551",
+                "deposit": "not provided",
                 "withdraw": "not provided",
-                "deposit": "not provided"
+                "activeMajorCurrencies": "not provided"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5064"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check, eg https://api.exchange.coinbase.com/products/BTC-USDT/trades?limit=12000"
             }
+        }
+    },
+    "coinbaseinternational": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "i.e. coinbase does not have currency code TIA",
+                "max": "zero values",
+                "precisionAmountAbnormal": "some markets report integer min_trade_amount such as 2",
+                "strike": "option_combo instruments are multi-leg spreads without a single strike",
+                "optionType": "option_combo instruments are multi-leg spreads without a single optionType"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "lastBetweenBidAsk": "gateway spot BTC/USDT is illiquid, last_price can lag the book by more than 1%"
+            },
+            "fetchTickers": "requires custom param"
         }
     },
     "coinmetro": {
         "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "some currencies show in fetchMarkets but not in fetchCurrencies"
+            },
             "fetchTrades": {
-                "side":"side is undefined"
+                "side":"side is undefined",
+                "requireBothSides": "same"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5064"
+            },
+            "ticker": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269687705#L3745",
+                "compareOHLC": "todo"
+            },
+            "fetchOHLCV": "multiple test failure",
+            "fetchTickers": {
+                "checkActiveSymbols": "tmp VXV issue"
             }
         }
     },
@@ -667,68 +974,88 @@
         "skipWs": true,
         "skipMethods": {
             "loadMarkets": {
-                "active":"is undefined"
+                "active": "is undefined"
             },
-            "fetchTicker": {
-                "quoteVolume": "quote scale isn't right"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quote scale isn't right"
             },
-            "fetchTickers": {
-                "quoteVolume": "quote scale isn't right"
+            "fetchTrades": {
+                "sideSequence": "todo check"
             }
         }
     },
     "coinspot": {
-        "skip":"temp",
+        "skip": "temp",
         "skipMethods": {
-            "loadMarkets": "precision key has an null value, but is expected to have a value| taker key missing from structure (markets are created from constructor .options, so needs to fill with default values in base)",
-            "fetchTickers": {
-                "ask": "broken bid-ask",
-                "bid": "broken bid-ask",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing"
+            "loadMarkets": {
+                "precision": "not provided",
+                "taker": "is undefined",
+                "makert": "is undefined"
+            },
+            "ticker": {
+                "spread": "broken bid-ask",
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
             }
         }
     },
     "coinsph": {
-        "skip": true,
-        "until": "2024-02-20",
         "skipMethods": {
             "loadMarkets": {
-                "taker":"messed",
-                "maker":"messed"
+                "taker": "messed",
+                "maker": "messed"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
             },
             "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+                "checkActiveSymbols": "todo"
             },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5210"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
             }
         }
     },
     "cex": {
-        "skipWs": "timeouts",
+        "preferredSpotSymbol": "BTC/USD",
         "skipMethods": {
             "proxies": "probably they do not permit our proxy location",
             "loadMarkets": {
-                "active":"is undefined",
+                "taker": "unavailable",
+                "maker": "unavailable",
+                "active": "undefined",
+                "limits": "zero min/max",
                 "currencyIdAndCode": "messes codes"
             },
-            "fetchOHLCV": "unexpected issue",
-            "fetchCurrencies": {
-                "limits": "min is negative",
-                "withdraw": "not provided",
-                "deposit": "not provided",
-                "networks": "missing"
-            }
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "compareOHLC": "todo"
+            },
+            "watchTrades": {
+                "timestampSort": "https://github.com/ccxt/ccxt/actions/runs/24385112543/job/71217585200?pr=14269#step:11:625"
+            },
+            "fetchOHLCV": "cant be tested because of additional required param",
+            "watchOHLCV": "does not work for 1min",
+            "watchTicker": "private endpoint",
+            "watchOrderBook": "private endpoint"
         }
     },
     "coinex": {
         "skipWs": "timeouts",
         "skipMethods": {
             "loadMarkets": {
-                "currencyIdAndCode":"broken",
-                "active":"is undefined"
+                "currencyIdAndCode": "broken",
+                "active": "is undefined"
+            },
+            "fetchCurrencies": {
+                "precision": "not provided",
+                "networks": "something implementation glitch",
+                "type": "todo"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
             }
         }
     },
@@ -736,28 +1063,29 @@
         "skip": "clourderror error",
         "skipMethods": {
             "loadMarkets": {
-                "active":"is undefined"
+                "active": "is undefined"
             },
-            "fetchOrderBook": "ask should be less than next ask",
-            "fetchL2OrderBook": "same"
+            "orderBook": {
+                "compareToNextItem":"ask should be less than next ask"
+            },
+            "fetchTrades": {
+                "emptyResponse": "sometimes response is empty",
+                "compareToNextItem":"ask should be less than next ask",
+                "sideSequence":"ask should be less than next ask"
+            }
         }
     },
     "cryptocom": {
         "skipMethods": {
             "proxies": "probably they do not permit our proxy",
             "loadMarkets": {
-                "limits":"max is below min",
-                "active":"is undefined",
                 "currencyIdAndCode": "from travis location (USA) these webapi endpoints cant be loaded"
             },
-            "fetchTickers": {
-                "timestamp": "timestamp might be of 1970-01-01T00:00:00.000Z",
-                "quoteVolume": "can't be infered"
+            "fetchCurrencies": {
+                "precision": "not provided"
             },
-            "fetchTicker": {
-                "timestamp": "timestamp might be of 1970-01-01T00:00:00.000Z",
-                "quoteVolume": "can't be infered"
-
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://github.com/ccxt/ccxt/actions/runs/15016394551/job/42195664486?pr=25955#step:11:304"
             },
             "fetchPositions": {
                 "entryPrice": "entryPrice is not provided",
@@ -781,8 +1109,30 @@
                 "type": "type is not provided",
                 "code": "not provided"
             },
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4756"
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "cryptomus": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "precision": "not provided",
+                "type": "todo"
+            },
+            "loadMarkets": {
+                "active": "not provided",
+                "limits": "not provided",
+                "currencyIdAndCode": "messed codes"
+            },
+            "fetchOrderBook": {
+                "spread": "sometimes bid is greater than ask"
+            },
+            "fetchTrades": {
+                "price": "sometimes is not set",
+                "cost": "same",
+                "amount": "sometimes not present, only cost present sometimes",
+                "sideSequence": "second-precision timestamps served newest-first, intra-second order is not execution order"
             }
         }
     },
@@ -794,43 +1144,72 @@
                 "settle": "not defined when contract",
                 "settleId": "not defined when contract"
             },
-            "fetchTickers": {
-                "ask": "not above bid https://app.travis-ci.com/github/ccxt/ccxt/builds/263871244#L2163",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+            "ticker": {
+                "spread": "not above bid https://app.travis-ci.com/github/ccxt/ccxt/builds/263871244#L2163",
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
             },
-            "fetchTicker": {
-                "ask": "not above bid https://app.travis-ci.com/github/ccxt/ccxt/builds/263871244#L2163",
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
+            "watchTrades": {
+                "fees": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/269365378#L3601"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5510"
             }
         }
     },
-    "delta": {
-        "skip": "frequent timeouts https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L4301",
-        "until": "2024-03-15",
+    "defx": {
         "skipMethods": {
-            "loadMarkets": "expiryDatetime must be equal to expiry in iso8601 format",
-            "fetchOrderBook": "ask crossing bids test failing",
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask": "failing the test",
-                "bid": "failing the test"
+            "ohlcv": {
+                "1": "distorted open: https://github.com/ccxt/ccxt/actions/runs/14648217027/job/41107795879?pr=25786#step:9:458"
             },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask": "failing the test",
-                "bid": "failing the test"
+            "ticker": {
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16075871000/job/45371060374?pr=26334#step:9:298"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchBidsAsks": "temporary skip, because of null values being returned https://github.com/ccxt/ccxt/actions/runs/15016394551/job/42195664486?pr=25955#step:11:505"
+        }
+    },
+    "delta": {
+        "skipCSharp": "frequent timeouts https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L4301 https://app.travis-ci.com/github/ccxt/ccxt/builds/269533613#L3622",
+        "skipMethods": {
+            "loadMarkets": {
+                "contractSize": "todo",
+                "expiry": "wrng format"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5295"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "bid": "failing the test",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16059129227/job/45320923643?pr=26334#step:9:291"
+            },
+            "fetchOHLCV": {
+                "4": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269542746#L3512",
+                "compareAmountToZero": "todo - bug in exchange api"
+            },
+            "fetchCurrencies": {
+                "type": "todo",
+                "activeMajorCurrencies": "todo",
+                "activeCurrenciesQuota": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
             }
         }
     },
     "deribit": {
         "skipMethods": {
-            "fetchCurrencies": "deposit/withdraw not provided",
+            "fetchCurrencies": {
+                "networks": "not provided",
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "type": "todo",
+                "precision": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
             "loadMarkets": "strike is set when option is not true",
-            "fetchTickers": "something wrong",
             "fetchBalance": "does not add up",
             "fetchPositions": {
                 "percentage": "undefined",
@@ -852,51 +1231,43 @@
                 "tagTo": "undefined",
                 "tagFrom": "undefined",
                 "fee": "undefined"
-            }
-        }
-    },
-    "fmfwio": {
-        "skipMethods": {
-            "fetchCurrencies": {
-                "fee": "not provided"
             },
-            "fetchTickers": {
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
+            "ticker": {
+                "close": "might be negative https://app.travis-ci.com/github/ccxt/ccxt/builds/269484317#L4371",
+                "open": "same",
+                "low": "same",
+                "high": "same",
+                "bid": "same",
+                "ask": "same",
+                "average": "same"
+            },
+            "fetchTickers": "requires custom param",
+            "fetchTrades": {
+                "side": "todo fix"
             }
         }
     },
-    "gemini": {
+    "derive": {
+        "preferredSpotSymbol": "DRV/USDC",
         "skipMethods": {
             "loadMarkets": {
-                "currencyIdAndCode": "messed codes",
-                "active": "not provided"
+                "currency": "messed",
+                "currencyIdAndCode": "messed"
             },
-            "fetchCurrencies":{
+            "fetchCurrencies": {
+                "precision": "not provided",
                 "withdraw": "not provided",
-                "deposit": "not provided"
+                "deposit": "not provided",
+                "networks": "empty",
+                "type": "not provided",
+                "activeMajorCurrencies": "todo"
             },
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4833"
-            }
-        }
-    },
-    "hitbtc": {
-        "skipMethods": {
-            "loadMarkets": {
-                "currencyIdAndCode": "messed codes"
+            "fetchOrderBook": "not implemented",
+            "fetchTrades": {
+                "takerOrMaker": "todo fix",
+                "sideSequence": "todo check"
             },
-            "fetchCurrencies": {
-                "fee": "not provided",
-                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268371892#L2455"
-            },
-            "fetchTickers": {
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
-            },
-            "watchOrderBook": {
-                "bid": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268349324#L2400"
-            }
+            "watchOrderBook.rs": "the rust base orderbook fails the strict bid sorting assert on live books (pre-existing core issue, kraken fails the same way on master), recheck 2026-12-01"
         }
     },
     "digifinex": {
@@ -905,7 +1276,8 @@
                 "currencyIdAndCode": "messed codes"
             },
             "fetchCurrencies": {
-                "precision": "messed"
+                "precision": "messed",
+                "type": "todo"
             },
             "fetchTicker": "unexpected symbol is being returned | safeMarket() requires a fourth argument for BTC_USDT to disambiguate between different markets with the same market id",
             "fetchTickers": "unexpected symbol is being returned | safeMarket() requires a fourth argument for BTC_USDT to disambiguate between different markets with the same market id",
@@ -918,7 +1290,7 @@
                 "currencyIdAndCode": "messed codes",
                 "currency": "messed"
             },
-            "fetchBorrowInterest":  "symbol is messed",
+            "fetchBorrowInterest": "symbol is messed",
             "fetchPositions": {
                 "percentage": "undefined",
                 "stopLossPrice": "undefined",
@@ -928,41 +1300,120 @@
                 "initialMarginPercentage": "undefined",
                 "hedged": "undefined",
                 "id": "undefined",
-                "notional":"undefined"
+                "notional": "undefined"
             },
-            "fetchBalance": "tmp skip"
+            "fetchBalance": "tmp skip",
+            "fetchTrades": {
+                "sideSequence": "todo check",
+                "requireBothSides": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "dydx": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "taker": "missing",
+                "maker": "missing"
+            },
+            "orderBook": {
+                "timestamp": "not provided"
+            },
+            "watchOrderBook": {
+                "spread": "sometimes bid is greater than ask https://github.com/ccxt/ccxt/actions/runs/21364685838/job/61493659809?pr=27750#step:11:499"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "exmo": {
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "is undefined"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo",
+                "limits": "broken minmax https://github.com/ccxt/ccxt/actions/runs/20442073656/job/58737611337?pr=27375#step:11:856"
+            },
+            "ticker": {
+                "lastBetweenBidAsk": "illiquid pairs can have stale last price outside the current bid-ask range",
+                "compareQuoteVolumeBaseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269352042#L3690",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16075871000/job/45371060374?pr=26334#step:9:324"
+            },
+            "watchOrderBook": {
+                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4807"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5420"
+            }
+        }
+    },
+    "ellipx": {
+        "skipMethods": {
+            "fetchOrderBook": {
+                "spread": "messed bid-ask https://app.travis-ci.com/github/ccxt/ccxt/builds/273708837#L4611"
+            },
+            "fetchCurrencies": {
+                "type": "todo",
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo"
+            }
+        }
+    },
+    "fmfwio": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "fee": "not provided",
+                "type": "todo"
+            },
+            "ticker": {
+                "compareOHLC": "broken from API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:528"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "foxbit": {
+        "skipMethods": {
+            "ticker": {
+                "lastBetweenBidAsk": "low liquidity, stale last price outside the current bid-ask range"
+            },
+            "fetchOHLCV": {
+                "compareOHLCV": "api engine broken : https://github.com/ccxt/ccxt/actions/runs/21000025491/job/60367774165?pr=27676#step:10:1479"
+            }
         }
     },
     "gate": {
         "skipMethods": {
             "loadMarkets": {
                 "currencyIdAndCode": "messed codes",
-                "fetchCurrencies": {
-                    "fee":"not provided"
-                },
                 "limits": "max should be above min",
-                "contractSize": "broken for some markets",
-                "strike": "incorrect number type"
+                "taker": "undefined",
+                "maker": "undefined"
             },
             "fetchCurrencies": {
                 "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268371892#L2559"
             },
-            "fetchTrades":  {
-                "timestamp": "timestamp is in decimals"
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/262963390#L3138",
+                "compareOHLC": "todo"
             },
             "fetchTickers": {
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask",
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/262963390#L3138",
-                "baseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/262963390#L3138"
+                "checkActiveSymbols": "todo"
             },
-            "fetchTicker": {
-                "bid":"same",
-                "ask":"same",
-                "quoteVolume": "same",
-                "baseVolume": "same"
-            },
-            "fetchPositions":  "currently returns a lot of default/non open positions",
+            "fetchPositions": "currently returns a lot of default/non open positions",
             "fetchLedger": {
                 "currency": "undefined",
                 "status": "undefined",
@@ -973,670 +1424,190 @@
             },
             "fetchTradingFees": "sandbox does not have this endpoint",
             "fetchDeposits": "sandbox does not have this endpoint",
-            "fetchWithdrawals": "sandbox does not have this endpoint"
-        }
-    },
-    "hollaex": {
-        "skipWs": "temp",
-        "skipMethods": {
-            "watchOrderBook": {
-                "nonce": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4957"
-            }
-        }
-    },
-    "htx": {
-        "skipMethods": {
-            "loadMarkets": {
-                "limits":"messed",
-                "currencyIdAndCode": "messed codes"
-            },
-            "fetchCurrencies": {
-                "withdraw":"not provided",
-                "deposit":"not provided",
-                "precision":"is undefined",
-                "limits": "broken somewhere"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask"
-            },
-            "watchTicker": {
-                "quoteVolume":"https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4860"
-            }
-        }
-    },
-    "huobijp": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "loadMarkets": {
-                "limits": "messed"
-            },
-            "fetchCurrencies": {
-                "fee": "not defined",
-                "networks": "missing"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTrades": {
-                "fees": "missing"
-            }
-        }
-    },
-    "probit": {
-        "skipWs": "timeouts",
-		"skipMethods": {
-            "loadMarkets": "needs fixing",
-            "fetchCurrencies": {
-                "limits": "messed"
-            },
-            "fetchTickers":  {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker":  {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "idex": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "fetchCurrencies": {
-                "withdraw":"not provided",
-                "deposit":"not provided",
-                "networks": "missing"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask":"messed bid-ask",
-                "bid":"messed bid-ask"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask":"messed bid-ask",
-                "bid":"messed bid-ask"
-            }
-        }
-    },
-    "independentreserve": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "loadMarkets": {
-                "active":"is undefined"
-            },
-            "fetchTrades": {
-                "side":"side is undefined"
-            },
-            "fetchOrderBook": "bid should be greater than next bid",
-            "fetchL2OrderBook": "same"
-        }
-    },
-    "kuna": {
-        "skip": "temporary glitches with this exchange: https://app.travis-ci.com/github/ccxt/ccxt/builds/267517440#L2304",
-        "httpsProxy": "http://5.75.153.75:8002",
-        "skipMethods": {
-            "loadMarkets": {
-                "active":"is undefined"
-            },
-            "fetchCurrencies": {
-                "deposit":"is undefined",
-                "withdraw":"is undefined",
-                "active":"is undefined",
-                "precision":"somewhat strange atm https://app.travis-ci.com/github/ccxt/ccxt/builds/267515280#L2337"
-            }
-        }
-    },
-    "kucoin": {
-        "skipMethods":{
-            "fetchCurrencies": {
-                "depositForNonCrypto": "not provided",
-                "withdrawForNonCrypto": "not provided"
-            },
-            "loadMarkets": {
-                "currencyIdAndCode": "messed"
-            },
-            "fetchTickers": {
-                "bid":"messed bid-ask",
-                "ask":"messed bid-ask",
-                "quoteVolume": "quoteVolume <= baseVolume * high https://app.travis-ci.com/github/ccxt/ccxt/builds/263304041#L2190",
-                "baseVolume": "same"
-            }
-        }
-    },
-    "kucoinfutures": {
-        "skipCSharp": true,
-        "skipMethods":{
-            "loadMarkets": {
-                "currencyIdAndCode": "messed"
-            },
-            "fetchPositions": {
-                "percentage": "percentage is not provided"
-            }
-        }
-    },
-    "latoken": {
-        "skipMethods":{
-            "loadMarkets": {
-                "currencyIdAndCode": "messed"
-            },
-            "fetchCurrencies": {
-                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269188556#L4337",
-                "withdraw":"not provided",
-                "deposit":"not provided"
-            },
-            "fetchTickers": "negative values"
-        }
-    },
-    "luno": {
-        "skipWs": "temp",
-        "skipMethods": {
-            "fetchOrderBook": "bid should be greater than next bid",
-            "fetchL2OrderBook": "same"
-        }
-    },
-    "lbank": {
-        "skipMethods": {
-            "loadMarkets": "settle must be defined when contract is true",
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
+            "fetchWithdrawals": "sandbox does not have this endpoint",
             "watchTrades": {
-                "timestamp": "ts several hours ahead in in future :)"
+                "timestampSort": "order is messed"
             },
-            "watchOHLCV": {
-                "0": "ts several hours ahead in in future :)"
+            "watchTradesForSymbols": {
+                "timestampSort": "same"
             }
         }
     },
-    "lykke": {
+    "gemini": {
+        "skip": "temporary USDC symbol issue in their API engine for swaps",
+        "until": "2025-08-31",
+        "skipPhpAsync": "tmp",
+        "skipCSharp": "tmp",
+        "preferredSpotSymbol": "BTC/USD",
         "skipMethods": {
             "loadMarkets": {
-                "currencyIdAndCode": "messed codes"
+                "currencyIdAndCode": "messed codes",
+                "active": "not provided",
+                "contractSize": "not available in the coarse v1/symbols response"
             },
-            "fetchCurrencies": {
-                "fee":"not provided"
-            },
-            "fetchOrderBook": "bid should be greater than next bid",
-            "fetchL2OrderBook": "same",
-            "fetchTickers": "negative values",
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "mercado": {
-        "skipMethods": {
-            "loadMarkets": "needs migration to v4, as raw info is not being used. granular can be used for skipping 'info'",
-            "fetchOrderBook": "bid > ask",
-            "fetchL2OrderBook": "bid > ask",
-            "fetchTickers": "bid > ask",
-            "fetchTicker": "bid > ask",
-            "fetchCurrencies": "info key is missing"
-        }
-    },
-    "novadax": {
-        "skipMethods": {
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266029139",
-                "bid": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266029139"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "ndax": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "fetchCurrencies": {
-                "withdraw": "not provided",
-                "deposit": "not provided"
-            }
-        }
-    },
-    "mexc": {
-        "skipMethods": {
-            "loadMarkets":{
-                "currencyIdAndCode": "messed"
-            },
-            "fetchCurrencies":{
-                "precision":"is undefined"
-            },
-            "fetchTrades": {
-                "side": "side is not buy/sell"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "spread":"https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3916"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "spread": "same as above"
-            },
-            "fetchAccounts": {
-                "type": "type is not provided"
-            },
-            "fetchLeverageTiers": "swap only supported",
-            "watchTicker": {
-                "quoteVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6610",
-                "spread": "same as above"
-            },
-            "watchTickers": {
-                "spread": "same as above"
-            },
-            "fetchOrderBook": {
-                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3916"
-            },
-            "fetchL2OrderBook": {
-                "spread": "same as above"
-            },
+            "fetchCurrencies": "the currency list is scraped from the exchange.gemini.com webpage which currently returns none",
             "watchOrderBook": {
-                "spread": "same as above"
+                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4833",
+                "spread": "https://github.com/ccxt/ccxt/actions/runs/17955230405/job/51065006659?pr=26884#step:9:661"
             },
             "watchOrderBookForSymbols": {
-                "spread": "same as above"
+                "nonce": "same",
+                "spread": "same"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5654"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
             }
         }
     },
-    "oceanex": {
-        "skipMethods": {
-            "loadMarkets":{
-                "active":"is undefined"
-            },
-            "fetchOrderBooks": "fetchOrderBooks returned 0 length"
-        }
-    },
-    "p2b": {
-        "skip": "temp issues",
-        "skipWs": "flaky",
-        "httpsProxy": "http://51.83.140.52:11230",
-        "skipMethods": {
-            "loadMarkets": "invalid URL",
-            "fetchTrades": "requires order id"
-        }
-    },
-    "paymium": {
-        "skip": "exchange is down",
+    "grvt": {
         "skipMethods": {
             "loadMarkets": {
+                "taker": "undef",
+                "maker": "undef",
+                "active": "undef",
+                "contractSize": "undef",
+                "marginModes": "parseMarket does not emit marginModes.cross/isolated",
+                "precisionAmountAbnormal": "abnormal precision"
+            },
+            "fetchCurrencies": {
+                "withdraw": "undef",
+                "deposit": "undef",
+                "networks": "undef",
+                "activeMajorCurrencies": "undef"
+            },
+            "ticker": {
+                "timestamp": "todo"
+            },
+            "orderBook": {
+                "timestamp": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "hashkey": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "swap kline volume is denominated in contracts, todo: multiply by contractSize in parseTicker"
+            },
+            "fetchCurrencies": {
                 "precision": "not provided",
-                "active": "not provided",
-                "info": "null",
-                "taker":"is undefined",
-                "maker":"is undefined"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "phemex": {
-        "skipPhpAsync": true,
-        "skipMethods": {
-            "loadMarkets": {
-                "contractSize": "broken for some markets",
-                "active": "not provided",
-                "currencyIdAndCode": "messed",
-                "taker": "null",
-                "maker": "null"
-            },
-            "fetchCurrencies": {
-                "withdraw": "not provided",
-                "deposit": "not provided"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask": "messed bid-ask",
-                "bid": "messed bid-ask"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing",
-                "ask": "messed bid-ask",
-                "bid": "messed bid-ask"
-            }
-        }
-    },
-    "okcoin": {
-        "skipWs": "temp",
-        "skipMethods": {
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "watchTicker": {
-                "symbol": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6721"
-            }
-        }
-    },
-    "exmo": {
-        "skipMethods": {
-            "loadMarkets": {
-                "active":"is undefined"
-            },
-            "fetchCurrencies":{
-                "info":"null",
-                "withdraw":"not provided",
-                "deposit":"not provided"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4807"
-            }
-        }
-    },
-    "poloniex": {
-        "skipMethods": {
-            "loadMarkets": {
-                "currencyIdAndCode": "some currencies does not exist in currencies"
-            },
-            "fetchCurrencies": {
-                "withdraw": "undefined",
-                "deposit": "undefined",
-                "networks": "networks key is missing",
-                "precision": "not provided"
+                "type": "todo"
             },
             "fetchTrades": {
-                "side": "side is not buy/sell"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume <= baseVolume * high | https://app.travis-ci.com/github/ccxt/ccxt/builds/263884643#L2462",
-                "baseVolume": "same"
-            },
-            "fetchTickers": {
-                "quoteVolume": "same",
-                "baseVolume": "same"
-            },
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6909"
-            },
-            "watchTickers": {
-                "quoteVolume": "same",
-                "baseVolume": "same"
-            }
-        }
-    },
-    "poloniexfutures": {
-        "skipCSharp": "too flaky, check the reason later"
-    },
-    "okx": {
-        "skipCSharp": true,
-        "skipMethods": {
-            "loadMarkets": "linear & inverse must not be same",
-            "fetchCurrencies": {
-                "info": "null",
-                "currencyIdAndCode": "temp skip"
-
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume <= baseVolume * high : https://app.travis-ci.com/github/ccxt/ccxt/builds/263319874#L2132",
-                "baseVolume": "same"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume <= baseVolume * high <<< okx fetchTicker"
-            },
-            "fetchBorrowRate": "some fields that we can't skip missing",
-            "fetchBorrowRates": "same",
-            "watchOrderBook": {
-                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6721"
-            }
-        }
-    },
-    "kraken": {
-        "skipMethods": {
-            "loadMarkets": {
-                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267515280#L2314"
-            },
-            "fetchCurrencies": {
-                "withdraw": "undefined",
-                "deposit": "undefined",
-                "currencyIdAndCode": "same as in loadMarkets"
-            },
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume <= baseVolume * high is failing",
-                "baseVolume": "quoteVolume <= baseVolume * high is failing"
-            }
-        }
-    },
-    "krakenfutures": {
-        "skip": "continious timeouts https://app.travis-ci.com/github/ccxt/ccxt/builds/265225134#L2431",
-        "skipMethods": {
-            "loadMarkets": "skip loadMarkets",
-            "fetchCurrencies": {
-                "withdraw": "undefined",
-                "deposit": "undefined"
-            },
-            "fetchTickers": "timeouts this call specifically",
-            "fetchTicker": "timeouts this call specifically",
-            "watchTrades": "reverse timestamps"
-        },
-        "timeout": 120000
-    },
-    "upbit": {
-        "skipMethods": {
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "timex": {
-        "skipMethods": {
-            "loadMarkets": {
-                "currencyIdAndCode": "messed"
-            },
-            "fetchCurrencies": {
-                "fee":"is undefined",
-                "networks": "key not present"
-            },
-            "fetchTrades": {
-                "fees": "missingn from structure"
-            },
-            "fetchTickers": "temporary issues"
-        }
-    },
-    "wavesexchange": {
-        "skipMethods": {
-            "loadMarkets": "missing key",
-            "fetchOHLCV": "index 1 (open price) is undefined",
-            "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            },
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low is failing",
-                "baseVolume": "quoteVolume >= baseVolume * low is failing"
-            }
-        }
-    },
-    "whitebit": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "loadMarkets": "contractSize must be undefined when contract is false",
-            "fetchCurrencies": {
-                "info": "missing key",
-                "precision":"not provided",
-                "fee":"is undefined",
-                "networks":"missing",
-                "limits": "broken for some markets"
-            }
-        }
-    },
-	"woo": {
-        "skipWs": "requires auth",
-        "skipMethods":{
-            "loadMarkets":{
-                "active": "undefined",
-                "currencyIdAndCode": "messed"
-            },
-            "fetchCurrencies":{
-                "withdraw": "undefined",
-                "deposit": "undefined"
-            },
-            "fetchPositions": {
-                "leverage": "undefined",
-                "percentage": "undefined",
-                "hedged": "undefined",
-                "stopLossPrice": "undefined",
-                "takeProfitPrice": "undefined",
-                "id": "undefined",
-                "marginRatio": "undefined",
-                "collateral": "undefined"
-            }
-        }
-	},
-    "yobit": {
-        "skipMethods": {
-            "loadMarkets":{
-                "currencyIdAndCode": "messed"
-            },
-            "fetchTickers": "all tickers request exceedes max url length",
-            "fetchOHLCV": "does not exist"
-        }
-    },
-    "zaif": {
-        "skipMethods": {
-            "fetchCurrencies": {
-                "info": "key is missing"
-            },
-            "loadMarkets": {
-                "active": "is undefined"
-            }
-        }
-    },
-    "zonda": {
-        "skipMethods": {
-            "loadMarkets": {
-                "active":"is undefined"
-            }
-        }
-    },
-    "bingx": {
-        "skipWs": "broken symbols returned",
-        "skipMethods": {
-            "loadMarkets": {
-                "taker": "is undefined",
-                "maker": "is undefined",
-                "currencyIdAndCode": "not all currencies are available"
-            },
-            "fetchTrades": {
-                "side": "undefined"
-            },
-            "fetchTicker": "spot not supported",
-            "fetchTickers": {
-                "quoteVolume": "not supported"
-            },
-            "fetchOHLCV": "spot not supported",
-            "fetchCurrencies": {
-                "deposit": "not provided",
-                "precision": "not provided"
-            },
-            "fetchOrderBook": {
-                "ask": "multiple ask prices are equal in ob https://app.travis-ci.com/github/ccxt/ccxt/builds/264706670#L2228",
-                "bid": "multiple bid prices are equal https://app.travis-ci.com/github/ccxt/ccxt/builds/265172859#L2745"
+                "side": "not provided"
             },
             "watchTrades": {
-                "side": "undefined"
-            },
-            "fetchPositions": {
-                "marginRatio": "undefined",
-                "stopLossPrice": "undefined",
-                "takeProfitPrice": "undefined",
-                "initialMarginPercentage": "undefined",
-                "hedged": "undefined",
-                "timestamp": "undefined",
-                "datetime": "undefined",
-                "lastUpdateTimestamp": "undefined",
-                "maintenanceMargin": "undefined",
-                "contractSize": "undefined",
-                "markPrice": "undefined",
-                "lastPrice": "undefined",
-                "percentage": "undefined",
-                "liquidationPrice": "undefined"
-            }
-        }
-    },
-    "wazirx": {
-        "skipWs": "timeouts",
-        "skipMethods": {
-            "loadMarkets": "private",
-            "fetchCurrencies": "private",
-            "fetchTickers": {
-                "ask": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269200021#L4048"
-            }
-        }
-    },
-    "coinlist": {
-        "skipMethods": {
-            "fetchTicker": {
-                "quoteVolume": "quoteVolume >= baseVolume * low  is failing"
+                "side": "not provided"
             },
             "fetchTickers": {
-                "quoteVolume": "quoteVolume >= baseVolume * low  is failing",
-                "ask": "invalid"
+                "checkActiveSymbols": "todo"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
             }
         }
     },
-    "bitteam": {
-        "skip": "tmp timeout",
-        "skipPhpAsync": true,
+    "hibachi": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
         "skipMethods": {
             "loadMarkets": {
-                "taker": "is undefined",
-                "maker": "is undefined"
+                "currencyIdAndCode": "only have USDT"
             },
             "fetchCurrencies": {
-                "deposit": "not provided",
-                "withdraw": "not provided"
+                "amountOfCurrencies": "exchange has only 1 currency"
+            },
+            "fetchLedger": {
+                "before": "not provided",
+                "after": "not provided",
+                "fee": "not provided for transaction"
+            },
+            "fetchDeposits": {
+                "fee": "not provided for deposit",
+                "updated": "not provided"
+            },
+            "fetchWithdrawals": {
+                "fee": "not provided for withdrawal",
+                "updated": "not provided"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "hitbtc": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed codes"
+            },
+            "fetchCurrencies": {
+                "fee": "not provided",
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/268371892#L2455",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "bid": "messed bid-ask",
+                "compareOHLC": "todo",
+                "lastBetweenBidAsk": "todo: exchange perps have very low volume"
+            },
+            "watchOrderBook": {
+                "spread": "tmp",
+                "compareToNextItem": "tmp"
+            },
+            "watchTickers": {
+                "compareOHLC": "broken by exchange https://github.com/ccxt/ccxt/actions/runs/16057416332/job/45315454452?pr=26334#step:11:2028"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "limitless": {
+        "preferredEventQuery": "bitcoin",
+        "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "orderBook": {
+                "timestamp": "the orderbook endpoint carries no timestamp"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "myriad": {
+        "preferredEventQuery": "bitcoin",
+        "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "orderBook": {
+                "timestamp": "the venue reports no book time; the AMM book is synthesized from the current implied price"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
             }
         }
     },
@@ -1650,10 +1621,1324 @@
                 "id": "skip",
                 "precision": "skip",
                 "networks": "not provided",
-                "limits" : "not provided",
+                "limits": "not provided",
                 "deposit": "not provided",
-                "withdraw": "not provided"
+                "withdraw": "not provided",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "watchTrades": {
+                "currency": "not provided"
+            }
+        },
+        "preferredPredictionOutcome": "2026-WORLD-CUP-CHAMPION-BRAZIL-10238:YES",
+        "preferredEventQuery": "WORLD",
+        "fundedAmount": "500",
+        "fundedPrice": "0.02",
+        "predictionNote": "testnet 10 USD min notional (500*0.02); World Cup market valid through ~2026-07; update the outcome if it resolves"
+    },
+    "hollaex": {
+        "skipWs": "temp",
+        "skipMethods": {
+            "orderBook": {
+                "timestamp": "temporary issue at 31.03.2026, should revisit fixed obs in few weeks https://forum.hollaex.com/t/bug-in-orderbooks-api/2156"
+            },
+            "watchOrderBook": {
+                "nonce": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4957"
+            },
+            "fetchCurrencies": {
+                "type": "todo"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareDuration": "todo review - exchange api might be broken"
             }
         }
+    },
+    "htx": {
+        "skipMethods": {
+            "loadMarkets": {
+                "limits": "messed",
+                "currencyIdAndCode": "messed codes"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "precision": "is undefined",
+                "limits": "broken somewhere",
+                "type": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L4860",
+                "bid": "messed bid-ask"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "broken from engine",
+                "timestampSort": "todo"
+            },
+            "orderBook": {
+                "symbol": "undefined, todo fix https://app.travis-ci.com/github/ccxt/ccxt/builds/269484317#L3670"
+            },
+            "watchOrderBook": {
+                "timestamp": "not provided"
+            },
+            "watchOrderBookForSymbols": {
+                "timestamp": "not provided"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "bittrade": {
+        "skipWs": "loadMarkets is behind a cloudflare challenge, ws tests can not bootstrap",
+        "until": "2026-08-31",
+        "skipMethods": {
+            "loadMarkets": {
+                "limits": "messed"
+            },
+            "fetchCurrencies": {
+                "fee": "not defined",
+                "networks": "missing",
+                "activeMajorCurrencies": "usdt trx is frozen temporarily, todo recheck in 2-4 weeks"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "fees": "missing",
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "blofin": {
+        "skipWs": "loadMarkets is geo-blocked from the test environment, ws tests can not bootstrap",
+        "until": "2026-08-31",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "asset/currencies lists deposit coins only, inverse USD quotes and tokenized stocks are missing"
+            }
+        }
+    },
+    "extended": {
+        "skip": "loadMarkets is geo-blocked from the test environment (403)",
+        "skipWs": "loadMarkets is geo-blocked from the test environment, ws tests can not bootstrap",
+        "until": "2026-08-31",
+        "skipMethods": {
+            "loadMarkets": {
+                "spot": "SPOT rows are intentionally retained for balance symbol resolution despite has.spot being false; see extended.parseMarket"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "indodax": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5881"
+            }
+        }
+    },
+    "independentreserve": {
+        "skipWs": "timeouts",
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "is undefined"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchTrades": {
+                "side": "side is undefined",
+                "sideSequence": "todo check"
+            },
+            "fetchTickers": "negative values",
+            "orderBook": {
+                "compareToNextItem": "sometimes bid equals to next bid",
+                "compareToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263629640#L2165"
+            }
+        }
+    },
+    "interactivebrokers": {
+        "skip": "all methods private",
+        "skipWs": "all methods private",
+        "preferredSpotSymbol": "BTC.PAXOS/USD",
+        "preferredSwapSymbol": "BTC.NANO.COINDERIV/USD:USD",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "todo",
+                "precision": "todo"
+            },
+            "fetchOrderBook": "endpoint doesnt exist",
+            "ticker": {
+                "compareChange": "not correct values from api, todo revise"
+            },
+            "fetchPositions": {
+                "leverage": "todo check",
+                "collateral": "todo check",
+                "marginMode": "todo check",
+                "percentage": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo check"
+            }
+        }
+    },
+    "kalshi": {
+        "until": "2026-12-31",
+        "preferredEventQuery": "trump",
+        "preferredEventScopes": [
+            {
+                "tags": [
+                    "BTC"
+                ],
+                "limit": 3
+            },
+            {
+                "category": "Crypto",
+                "limit": 3
+            }
+        ],
+        "httpsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "fetchPositions": "demo/test account holds no open positions and the fetchPositions test asserts a non-empty array; run with a funded position to re-enable",
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "orderBook": {
+                "timestamp": "the orderbook_fp response carries no timestamp"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo",
+                "compareAmountToZero": "todo - default symbol is empty"
+            }
+        }
+    },
+    "kraken": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267515280#L2314"
+            },
+            "fetchCurrencies": {
+                "withdraw": "undefined",
+                "deposit": "undefined",
+                "currencyIdAndCode": "same as in loadMarkets",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume <= baseVolume * high is failing",
+                "compareOHLC": "todo: fix implementation"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L5965"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "krakenfutures": {
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269484317#L4502",
+                "contractSize": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269640396#L3857",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "currencyIdAndCode": "messed",
+                "withdraw": "undefined",
+                "deposit": "undefined",
+                "activeMajorCurrencies": "todo"
+            },
+            "watchBidsAsks": {
+                "bidVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269878519#L3759",
+                "askVolume": "same"
+            },
+            "watchOrderBook.cs": {
+                "spread": "",
+                "compareToNextItem": ""
+            },
+            "watchOrderBookForSymbols.cs": {
+                "spread": "same as above",
+                "compareToNextItem": "same as above"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchTradesForSymbols.java": "flaky on Java: tight overlap with watchTrades trips krakenfutures 'Already subscribed to feed' (engine watchMultiple race window only Java's ForkJoinPool exposes deterministically)",
+            "watchOrderBookForSymbols.java": "same as watchTradesForSymbols.java",
+            "watchOHLCVForSymbols.java": "same as watchTradesForSymbols.java",
+            "fetchTrades": {
+                "timestampSort": "todo check",
+                "sideSequence": "todo check"
+            }
+        },
+        "timeout": 120000
+    },
+    "kucoin": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "depositForNonCrypto": "not provided",
+                "withdrawForNonCrypto": "not provided",
+                "limits": "is not provided",
+                "currencyIdAndCode": "messed https://app.travis-ci.com/github/ccxt/ccxt/builds/271028497#L5338",
+                "maxInactiveCurrenciesPercentage": 60
+            },
+            "loadMarkets": {
+                "taker": "temporary, until NFT-TRX appears in https://api.kucoin.com/api/v1/market/allTickers",
+                "maker": "same",
+                "currencyIdAndCode": "messed"
+            },
+            "ticker": {
+                "bid": "messed bid-ask",
+                "maxIncrease": "inactive inverse contracts return empty tickers with zero values",
+                "compareQuoteVolumeBaseVolume": "quoteVolume <= baseVolume * high https://app.travis-ci.com/github/ccxt/ccxt/builds/263304041#L2190",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16059129227/job/45320923643?pr=26334#step:9:317"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchOrderBook": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269407124#L3464"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269407124#L3464"
+            },
+            "fetchPositions": {
+                "percentage": "percentage is not provided"
+            }
+        }
+    },
+    "kucoinfutures": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "depositForNonCrypto": "not provided",
+                "withdrawForNonCrypto": "not provided",
+                "limits": "is not provided",
+                "currencyIdAndCode": "messed https://app.travis-ci.com/github/ccxt/ccxt/builds/271028497#L5338",
+                "maxInactiveCurrenciesPercentage": 60
+            },
+            "loadMarkets": {
+                "taker": "temporary, until NFT-TRX appears in https://api.kucoin.com/api/v1/market/allTickers",
+                "maker": "same",
+                "currencyIdAndCode": "messed"
+            },
+            "ticker": {
+                "bid": "messed bid-ask",
+                "compareQuoteVolumeBaseVolume": "quoteVolume <= baseVolume * high https://app.travis-ci.com/github/ccxt/ccxt/builds/263304041#L2190",
+                "maxIncrease": "todo",
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16059129227/job/45320923643?pr=26334#step:9:317"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchOrderBook": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269407124#L3464"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269407124#L3464"
+            },
+            "fetchPositions": {
+                "percentage": "percentage is not provided"
+            }
+        }
+    },
+    "kucoineu": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "futures markets use XBT while the instance currency id is BTC, same as kucoin"
+            },
+            "ticker": {
+                "bid": "messed bid-ask, same as kucoin",
+                "compareOHLC": "open can be outside the high-low range on their rolling window data",
+                "maxIncrease": "empty tickers with zero values on some contracts, same as kucoin",
+                "compareQuoteVolumeBaseVolume": "quoteVolume <= baseVolume * high, same as kucoin"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo, same as kucoin"
+            },
+            "fetchCurrencies": {
+                "currencyIdAndCode": "messed https://github.com/ccxt/ccxt/actions/runs/28543101209/job/84622191645?pr=29055#step:10:695",
+                "activeMajorCurrencies": "eu entity disables deposit and withdraw flags for some major currencies",
+                "withdraw": "not provided for some currencies",
+                "deposit": "not provided for some currencies",
+                "depositForNonCrypto": "not provided, same as kucoin",
+                "withdrawForNonCrypto": "not provided, same as kucoin",
+                "limits": "is not provided, same as kucoin",
+                "maxInactiveCurrenciesPercentage": 60
+            }
+        }
+    },
+    "latoken": {
+        "skipMethods": {
+            "fetchTicker": {
+                "lastBetweenBidAsk": "the venue serves stale wide bestBid/bestAsk snapshots during incidents - 2026-08-17: 30+ minutes of a dust bid and a ghost negative-quantity ask from the ticker endpoint itself while trades printed 1.15% above the stale median"
+            },
+            "fetchTickers": {
+                "maxIncrease": "the all-markets sweep hits XAUT/BTC, whose percentage is the venue's own change24h verbatim - 407121.29% on 2026-10-03, 1 of 1231 tickers, off a 0.0000001 dust fill at the 240 BTC ask while the bid sits at 0.058458. this venue has no fetchOHLCV, so test.fetchTickers cannot take its first-day-of-listing escape. scoped to fetchTickers on purpose - fetchTicker keeps the percentage and change bounds; recheck 2026-12-01"
+            },
+            "loadMarkets": {
+                "precision": "messed just for one pair https://app.travis-ci.com/github/ccxt/ccxt/builds/269924468#L4006",
+                "currency": "messed",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "currency": "messed",
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269188556#L4337",
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchTrades": {
+                "requireBothSides":"sometimes only one side trades happen",
+                "sideSequence": "todo check"
+            },
+            "ticker": {
+                "open": "negative values",
+                "high": "negative values",
+                "low": "negative values",
+                "close": "negative values",
+                "bid": "negative values",
+                "ask": "negative values",
+                "average": "negative values",
+                "vwap": "zero values https://github.com/ccxt/ccxt/actions/runs/13230707347/job/36927433961?pr=25233"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6049"
+            }
+        }
+    },
+    "luno": {
+        "skipWs": "temp",
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "orderBook": {
+                "compareToNextItem": "messed"
+            }
+        }
+    },
+    "lbank": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "skipWs": "rate limited (429) through the shared test proxy",
+        "until": "2026-08-31",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed codes"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo",
+                "deposit": "not provider",
+                "type": "not provided"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "compareOHLC": "todo test tolerance"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "watchTrades": {
+                "timestamp": "ts several hours ahead in in future :)",
+                "timestampSort":"same"
+            },
+            "orderBook": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269364330#L3612",
+                "compareToNextItem": "frequently failing: https://github.com/ccxt/ccxt/actions/runs/15869807959/job/44743669371?pr=26044#step:10:29"
+            },
+            "ohlcv": {
+                "1": "https://app.travis-ci.com/github/ccxt/ccxt/builds/272644155#L4669"
+            },
+            "watchOHLCV": "some timestamp issues"
+        }
+    },
+    "mercado": {
+        "skipMethods": {
+            "loadMarkets": "needs migration to v4, as raw info is not being used. granular can be used for skipping 'info'",
+            "ticker": {
+                "spread": "sometimes bid is not lower than ask"
+            },
+            "orderBook": {
+                "spread": "bid-ask crossing",
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6133"
+            },
+            "fetchCurrencies": {
+                "info": "key is missing",
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "mexc": {
+        "skipJava": "tmp until we fix protobuf",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "limits": "max above min",
+                "precision": "is undefined"
+            },
+            "fetchTrades": {
+                "side": "side is not buy/sell",
+                "sideSequence": "todo check"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6610",
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3916",
+                "vwap": "https://app.travis-ci.com/github/ccxt/ccxt/builds/271520319#L5664",
+                "maxIncrease": "delisted-but-enabled contracts (e.g. KOKUSAISTOCK_USDT: state 0, isHidden true, probed 2026-09-21) return all-zero tickers - change is 0 while every price field is 0 and omitted, so the change-vs-price bound compares against undefined and fails; recheck 2026-12-01"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchAccounts": {
+                "type": "type is not provided"
+            },
+            "fetchLeverageTiers": "swap only supported",
+            "orderBook": {
+                "spread": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269273148#L3916"
+            }
+        }
+    },
+    "modetrade": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "undefined",
+                "currencyIdAndCode": "lev curr"
+            },
+            "fetchCurrencies": {
+                "amountOfCurrencies": "exchange has only 1 currency atm",
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo",
+                "type": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "novadax": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "bid": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266029139"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            }
+        }
+    },
+    "nado": {
+        "skipWs": "live ws blocked per transport: the /v1/subscribe gateway rejects handshakes without a permessage-deflate offer pre-upgrade with HTTP 403 - php (ratchet/pawl sends no Sec-WebSocket-Extensions offer and builds MessageBuffer with deflate disabled), c# (netstandard2.x ClientWebSocket lacks DangerousDeflateOptions) and rust (tungstenite 0.24 rejects RSV1 frames) cannot offer it, go dials with EnableCompression:false in go/v4/exchange_wsclient.go; js/python/java offer deflate and connect fine (book/bbo watch methods verified live 2026-09-10) but trade-driven streams hang on spot - busiest spot market WSPYX/USDT0 turned over ~94k USDT0/24h measured 2026-09-10, too thin for the 120s harness window; message handling is covered offline by static/ws/nado.json; recheck 2026-12-10",
+        "skipMethods": {
+            "loadMarkets": {
+                "precisionAmountAbnormal": "some markets report integer amount tick sizes such as 5"
+            },
+            "fetchCurrencies": {
+                "precision": "not provided",
+                "activeMajorCurrencies": "perp assets are included for market currency id validation but are not depositable or withdrawable"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "ndax": {
+        "skipWs": "timeouts",
+        "skipMethods": {
+            "ticker": {
+                "compareOHLC": "open can exceed high on their 24h rolling window data",
+                "compareQuoteVolumeBaseVolume": "summary endpoint volumes are inconsistent for small caps"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchOrderBook": {
+                "timestamp": "undefined https://app.travis-ci.com/github/ccxt/ccxt/builds/272800616#L3898"
+            },
+            "fetchOHLCV": "too many issues in the endpoint, compareAmountToZero, compareTimestampToLimit, compareToNow, and even string responses"
+        }
+    },
+    "oceanex": {
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "is undefined"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchOrderBooks": "fetchOrderBooks returned 0 length",
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263692798#L2317"
+            }
+        }
+    },
+    "okcoin": {
+        "skipWs": "temp",
+        "skipMethods": {
+            "ticker": {
+                "symbol": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6721",
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
+            }
+        }
+    },
+    "oxfun": {
+        "skip": "cloudflare captcha block",
+        "skipWs": "same",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed https://app.travis-ci.com/github/ccxt/ccxt/builds/270314325"
+            },
+            "orderBook": {
+                "spread": "bid ask crossing, https://app.travis-ci.com/github/ccxt/ccxt/builds/270991459#L5901"
+            }
+        }
+    },
+    "opinion": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "onetrading": {
+        "skip": "API was changed: https://github.com/ccxt/ccxt/pull/21991, also our regular proxy does not seem to work, need smth fix",
+        "skipWs": "same",
+        "skipMethods": {
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided"
+            },
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/263692798#L2237"
+            },
+            "orderBook":{
+                "compareToNextItem": "messed bids sequence",
+                "timestamp": "not provided"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
+            }
+        }
+    },
+    "okx": {
+        "skipCSharp": true,
+        "skipMethods": {
+            "fetchTickers": {
+                "checkActiveSymbols": "bare fetchTickers() covers only a fraction of active markets, measured 2026-09-03: 468/4564 (swap default) and 1388/4564 (spot default); recheck 2026-12-01"
+            },
+            "fetchTrades": {
+                "sideSequence": "side comes verbatim from the venue payload; live pair tradeId 1060670630/1060670631 (BTC/USDT, 2026-09-21) shows two same-millisecond buys at decreasing prices — the book refilled lower between fills, so price direction does not imply taker side"
+            }
+        }
+    },
+    "okxus": {
+        "skipCSharp": true,
+        "loadMarkets": {},
+        "skipMethods": {
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            }
+        }
+    },
+    "myokx": {
+        "skipCSharp": true,
+        "skipMethods": {
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "okx venue data: side is verbatim from the payload and same-millisecond fills walk the book both ways; live /api/v5/market/trades BTC-USDT-SWAP had 118/500 such pairs (checked from an NL host; CI region may differ)"
+            }
+        }
+    },
+    "paymium": {
+        "skip": "exchange is down",
+        "skipMethods": {
+            "loadMarkets": {
+                "precision": "not provided",
+                "active": "not provided",
+                "info": "null",
+                "taker": "is undefined",
+                "maker": "is undefined"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
+            }
+        }
+    },
+    "polymarket": {
+        "until": "2026-12-31",
+        "preferredEventQuery": "trump",
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "createOrder": "Polymarket geo-blocks order placement and CI runs via an EU proxy (403 from /order); verified live locally + the signed payload is covered by the static request fixtures",
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+             },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "perps collateral is pUSD only; BTC/ETH are perpetual-contract underlyings, not depositable or withdrawable assets, so their deposit/withdraw flags are false by design"
+            },
+            "fetchTrades": {
+                "sideSequence": "venue data: info/trades returns same-millisecond fills unsorted, e.g. two fills at timestamp 1792566132107 on BTC/USD:PUSD, both buys at 82716 then 82714, so the price direction cannot be checked against the side"
+            }
+        },
+        "preferredPredictionOutcome": "DEMOCRATIC_PRESIDENTIAL_NOMINEE_2028_BERNIE_SANDERS_WIN_2028_DEMOCRATIC_PRESIDENTIAL_NOMINATION_879:YES",
+        "predictionNote": "liquid book, resolves 2028; C#/Go/Java dict ordering otherwise scans onto placeholder markets (Another team / Person Y) whose CLOB books 404; the harness falls back to a scan if this pin goes stale"
+    },
+    "probit": {
+        "skipWs": "timeouts",
+        "skipMethods": {
+            "loadMarkets": "needs fixing",
+            "fetchCurrencies": {
+                "limits": "messed",
+                "type": "todo",
+                "maxInactiveCurrenciesPercentage": 85
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "compareOHLC": "broken from API: https://github.com/ccxt/ccxt/actions/runs/16058190301/job/45317906432#step:9:898"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo check why there are more tickers"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6363"
+            }
+        }
+    },
+    "paradex": {
+        "preferredSpotSymbol": "ETH/USDC",
+        "skipMethods": {
+            "loadMarkets": "perp options not handled well by tests",
+            "orderBook": {
+                "_disabled_spread": "bid-ask crossing"
+            },
+            "ticker": {
+                "bid": "equal to ask https://github.com/ccxt/ccxt/actions/runs/15595034293/job/43923530003?pr=26177#step:9:504",
+                "average": "sometimes zero on illiquid option markets",
+                "lastBetweenBidAsk": "the spot books (ETH-USD, DIME-USD) are thin, the last trade can sit well outside the bid/ask"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo",
+                "average": "sometimes zero"
+            },
+            "fetchOHLCV": {
+                "compareOHLCV": "broken https://github.com/ccxt/ccxt/actions/runs/21000025491/job/60367774165?pr=27676#step:10:1505",
+                "compareAmountToZero": "todo: exchange API is broken atm"
+            }
+        }
+    },
+    "p2b": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "fetchTrades": "venue requires a mandatory params.lastId (ArgumentsRequired, measured 2026-09-14); relax planned in fix/p2b-fetch-trades-lastid",
+            "watchOHLCV": "kline.subscribe acks success for every documented period (probed 60, 900, 3600) and never pushes a kline.update - 0 frames in 60s on its own socket while BTC_USDT took 1708 new deals in the same window (measured 2026-11-04); recheck 2026-12-15",
+            "watchTicker": "state.subscribe (and price.subscribe, the alternative source) ack success and never push an update - 0 frames in 60s on their own sockets while BTC_USDT took 1708 new deals in the same window (measured 2026-11-04, state also via the proxy above); recheck 2026-12-15",
+            "watchTickers": "same state.subscribe/price.subscribe outage as watchTicker - 0 update frames in 60s on their own sockets (measured 2026-11-04); recheck 2026-12-15",
+            "watchTrades": "deals.subscribe acks success and never pushes a deals.update - 0 frames in 60s on its own socket while BTC_USDT took 1708 new deals in the same window (measured 2026-11-04, also via the proxy above); recheck 2026-12-15",
+            "watchTradesForSymbols": "same deals.subscribe outage as watchTrades - 0 update frames in 60s (measured 2026-11-04); recheck 2026-12-15",
+            "fetchCurrencies.go": "the go base does not synthesize currencies from markets - fetchCurrencies returns 0 entries and the amountOfCurrencies gate panics; js/py/php synthesize fine (measured 2026-09-14, recheck when the go port adds market-derived currencies)",
+            "fetchTickers.cs": "the cs number pipeline fails on sub-1e-6 change values from btc-quoted dust pairs with 'input string --06 was not in a correct format'; base-port issue, seven such pairs live (XSR/BTC etc, measured 2026-09-14)",
+            "watchOrderBook": "depth frames carry no timestamp and the handler does not stamp one, the orderbook validator requires it (3/3 deterministic, measured 2026-09-14); fix candidate like whitebit pro handleOrderBook",
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "no currencies endpoint on the public api - currencies are synthesized from markets, deposit/withdraw flags unknowable (measured 2026-09-14)"
+            }
+        }
+    },
+    "poloniex": {
+        "skipWs": "temporarily skip before new WS api merged",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "some currencies does not exist in currencies",
+                "created": "buggy timestamps https://app.travis-ci.com/github/ccxt/ccxt/builds/270243654#L5259",
+                "taker": "not provided",
+                "maker": "same"
+            },
+            "fetchCurrencies": {
+                "currencyIdAndCode": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269956260#L4357",
+                "type": "todo",
+                "maxInactiveCurrenciesPercentage": 70,
+                "limits": "tmp"
+            },
+            "fetchTrades": {
+                "side": "side is not buy/sell",
+                "sideSequence": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume <= baseVolume * high | https://app.travis-ci.com/github/ccxt/ccxt/builds/263884643#L2462"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchOHLCV": {
+                "compareAmountToZero": "sometimes zero amount returned",
+                "compareTimestampToLimit": "todo"
+            },
+            "watchOrderBook": {
+                "nonce": "missing https://app.travis-ci.com/github/ccxt/ccxt/builds/267900037#L6909"
+            }
+        }
+    },
+    "phemex": {
+        "skipPhpAsync": true,
+        "skipCSharp": true,
+        "skipMethods": {
+            "loadMarkets": {
+                "contractSize": "broken for some markets",
+                "active": "not provided",
+                "currencyIdAndCode": "messed",
+                "taker": "null",
+                "maker": "null"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "type": "todo",
+                "activeMajorCurrencies": "todo",
+                "networks": "not provided"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "bid": "messed bid-ask"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "revolutx": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "withdraw": "RevX API does not support withdrawals",
+                "deposit": "RevX API does not support deposits",
+                "activeMajorCurrencies": "RevX API does not provide deposit/withdrawal flags"
+            },
+            "ticker": {
+                "compareOHLC": "open is derived from last - priceChange, can fall outside 24h low/high range"
+            },
+            "fetchTickers": {
+                "compareOHLC": "open is derived from last - priceChange, can fall outside 24h low/high range"
+            },
+            "fetchTrades": {
+                "sideSequence": "exchange itself provides messy order of trades on same ts, eg: https://revx.revolut.com/api/1.0/public/trades/all?symbol=BTC-USDC&limit=1900"
+            }
+        }
+    },
+    "tradeogre": {
+        "skip": "flaky",
+        "skipWs": "down",
+        "skipMethods": {
+            "watchOrderBook": {
+                "timestamp": "not provided"
+            }
+        }
+    },
+    "timex": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "fee": "is undefined",
+                "networks": "key not present",
+                "type": "todo"
+            },
+            "fetchTrades": {
+                "fees": "missing from structure"
+            },
+            "fetchTickers": "temporary issues"
+        }
+    },
+    "toobit": {
+        "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "same-ms trades returned out of execution order; ibm mapping verified against live depth"
+            },
+            "loadMarkets": {
+                "taker": "not provided",
+                "maker": "not provided",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "precision": "tmp",
+                "type": "tmp",
+                "limits": "tmp"
+            },
+            "watchTrades": {
+                "timestampSort": "timestamp reversed: https://app.travis-ci.com/github/ccxt/ccxt/builds/269484317#L3697"
+            },
+            "fetchLastPrices": "tmp",
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "tmp"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchOrderBook": {
+                "compareToNextItem": "tmp"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "tokocrypto": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6195"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            }
+        }
+    },
+    "upbit": {
+        "skipCSharp": true,
+        "skipMethods": {
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing",
+                "maxIncrease": "broken values from API, https://github.com/ccxt/ccxt/actions/runs/19730795232/job/56531283733?pr=27390#step:11:29"
+            },
+            "orderBook": {
+                "compareToZero": "some of them mare zero",
+                "compareToNextItem": "several rows are same zero"
+            },
+            "fetchTickers": {
+                "maxIncrease": "change should be above -price is failing"
+            },
+            "fetchOrderBooks": {
+                "spread": "https://github.com/ccxt/ccxt/actions/runs/17955230405/job/51065006659?pr=26884#step:9:410"
+            },
+            "fetchOHLCV": {
+                "compareAmountToZero": "https://app.travis-ci.com/github/ccxt/ccxt/builds/266175900#L2396"
+            },
+            "watchOHLCV.go": "upbit ws only has 1s candles, the test asks for 1m and the go harness repanics the NotSupported, recheck 2026-10-01"
+        }
+    },
+    "vertex": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipPhpAsync": "for some reason it shows invalid headers - https://app.travis-ci.com/github/ccxt/ccxt/builds/272619476#L4519 but cant reproduce locally",
+        "skipCSharp": "same as above",
+        "skipMethods": {
+            "fetchCurrencies": "incomplete",
+            "loadMarkets": {
+                "currencyIdAndCode": "different",
+                "amount": "handled seperately",
+                "precision": "handled seperately"
+            },
+            "watchTrades": {
+                "side": "not set"
+            },
+            "fetchTrades": {
+                "fees": "missing from structure",
+                "side": "only sell sides are returned"
+            },
+            "watchOrderBook": {
+                "spread": "cross"
+            },
+            "watchOrderBookForSymbols": {
+                "spread": "same"
+            }
+        }
+    },
+    "wavesexchange": {
+        "skipMethods": {
+            "loadMarkets": "missing key",
+            "fetchOHLCV": "index 1 (open price) is undefined",
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing"
+            },
+            "fetchTrades": {
+                "side": "sometimes does not have",
+                "requireBothSides":"sometimes only one side trades happen"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            }
+        }
+    },
+    "whitebit": {
+        "skipWs": "timeouts",
+        "skipMethods": {
+            "loadMarkets": "contractSize must be undefined when contract is false",
+            "fetchCurrencies": {
+                "info": "missing key",
+                "precision": "not provided",
+                "fee": "is undefined",
+                "networks": "missing",
+                "limits": "broken for some markets",
+                "type": "todo"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "todo"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check",
+                "requireBothSides": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "woo": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "//skipWs": "requires auth",
+        "skipMethods": {
+            "fetchTicker.go": "the go test harness intermittently crashes on NotSupported panics, other languages tolerate NotSupported by design",
+            "fetchTickers.go": "same intermittent go harness crash on NotSupported when the spot batch hits the swap-only gate",
+            "fetchTickers": {
+                "checkActiveSymbols": "the v3 futures endpoint only covers swap markets, there is no bulk spot ticker source"
+            },
+            "loadMarkets": {
+                "active": "undefined",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "withdraw": "undefined",
+                "deposit": "undefined",
+                "type": "todo",
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchPositions": {
+                "leverage": "undefined",
+                "percentage": "undefined",
+                "hedged": "undefined",
+                "stopLossPrice": "undefined",
+                "takeProfitPrice": "undefined",
+                "id": "undefined",
+                "marginRatio": "undefined",
+                "collateral": "undefined"
+            },
+            "watchBidsAsks": "newUpdates is true",
+            "watchTickers": {
+                "baseVolume": "PURSE/USDT has weird ticker",
+                "quoteVolume": "PURSE/USDT has weird ticker"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo"
+            }
+        }
+    },
+    "woofipro": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "undefined",
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": "doesnt return currencies, todo",
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "wazirx": {
+        "skipWs": "timeouts",
+        "skipMethods": {
+            "loadMarkets": "private",
+            "fetchCurrencies": "private",
+            "ticker": {
+                "bid": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269200021#L4048"
+            }
+        }
+    },
+    "xt": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "different",
+                "limits": "incorrect for some currencies"
+            },
+            "fetchTrades": {
+                "side": "not set",
+                "sideSequence": "todo check"
+            },
+            "watchTickers": {
+                "compareOHLC": "broken by exchange https://github.com/ccxt/ccxt/actions/runs/16057416332/job/45315454452?pr=26334#step:11:2055"
+            },
+            "ticker": {
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/16059129227/job/45320923643?pr=26334#step:9:317",
+                "compareQuoteVolumeBaseVolume": "failing sometimes https://github.com/ccxt/ccxt/actions/runs/21397208678/job/61598962915?pr=25258#step:10:243"
+            },
+            "fetchTickers": {
+                "ask": "weird values",
+                "bid": "weird values",
+                "checkActiveSymbols": "todo"
+            },
+            "watchOrderBook": {
+                "timestamp": "not provided",
+                "spread": "bid-ask crossing"
+            },
+            "fetchCurrencies": {
+                "type": "todo"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "yobit": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            },
+            "fetchTicker": {
+                "lastBetweenBidAsk": "exchange too illiquid"
+            },
+            "fetchTickers": "all tickers request exceedes max url length",
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6425"
+            }
+        }
+    },
+    "zaif": {
+        "skipMethods": {
+            "fetchCurrencies": {
+                "info": "key is missing",
+                "activeMajorCurrencies": "todo"
+            },
+            "loadMarkets": {
+                "active": "is undefined"
+            },
+            "orderBook": {
+                "timestamp": "https://app.travis-ci.com/github/ccxt/ccxt/builds/269572350#L6279"
+            }
+        }
+    },
+    "zonda": {
+        "skipMethods": {
+            "loadMarkets": {
+                "active": "is undefined"
+            },
+            "fetchCurrencies": {
+                "activeMajorCurrencies": "todo"
+            }
+        }
+    },
+    "deepcoin": {
+        "skipMethods": {
+            "loadMarkets": {
+                "limits": "some market limits have min>max ",
+                "currencyIdAndCode": "baseId 'xAAOI' of spot market xAAOI-USDT does not match currencies['XAAOI'].id ('XAAOI'); the venue lists both XAAOI-USDT and xAAOI-USDT and safeCurrencyCode maps both to code XAAOI, so setMarkets keeps a single currency per code, https://github.com/ccxt/ccxt/actions/runs/34638612027/job/103394255361?pr=30381"
+            },
+            "ticker": {
+                "compareQuoteVolumeBaseVolume": "quoteVolume >= baseVolume * low is failing, https://github.com/ccxt/ccxt/actions/runs/18630110901/job/53113603278?pr=27030",
+                "compareOHLC": "open below low",
+                "checkActiveSymbols": "todo",
+                "ask": "could be lower than bid"
+            },
+            "watchOrderBook": {
+                "spread": " bid > ask issue, https://github.com/ccxt/ccxt/actions/runs/18689193674/job/53290204849?pr=27030"
+            },
+            "watchTickers": {
+                "ask": "could be lower than bid, https://github.com/ccxt/ccxt/actions/runs/18687047607/job/53282758515?pr=27030"
+            },
+            "fetchOrderBook": {
+                "timestamp": "not provided"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo review - exchange api might be broken"
+            }
+        }
+    },
+    "bullish": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "not provided"
+            },
+            "watchOrderBook": {
+                "spread": " bid > ask issue, https://github.com/ccxt/ccxt/actions/runs/19507537406/job/55838385322?pr=25884"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check",
+                "requireBothSides": "todo check"
+            },
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "zebpay": {
+        "skip": "ip whitelist required"
+    },
+    "aster": {
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "messed",
+                "precision": "is undefined"
+            },
+            "ticker": {
+                "maxIncrease": "listed joke tokens (TEST etc) have abnormal price swings"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "not all active markets are returned by the tickers endpoint"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "precision": "not provided by the exchange api",
+                "networks": "not provided by the exchange api",
+                "activeMajorCurrencies": "deposit and withdraw flags are not provided by the exchange api"
+            },
+            "watchTrades": {
+                "takerOrMaker": "todo fix"
+            },
+            "watchTradesForSymbols": {
+                "takerOrMaker": "todo fix"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check"
+            }
+        }
+    },
+    "lighter": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "fetchTrades": {
+                "sideSequence": "venue data: separate taker orders fill in the same block at one timestamp, live recentTrades BTC showed 81501.7 sell -> 81502.1 sell at one timestamp from two different ask accounts"
+            },
+            "watchTicker.go": "Go test harness repanics the NotSupported thrown for spot symbols (the market_stats channel is swap-only) instead of skipping it like the other languages, recheck 2026-12-17",
+            "watchTickers.go": "Go test harness repanics the NotSupported thrown for spot symbols (the market_stats channel is swap-only) instead of skipping it like the other languages, recheck 2026-12-17",
+            "loadMarkets": {
+                "currencyIdAndCode": "messed",
+                "contractSize": "not provided",
+                "marginModes": "parseMarket does not emit marginModes.cross/isolated"
+            },
+            "fetchOrderBook": {
+                "timestamp": "not provided",
+                "spread": "bid-ask crossing",
+                "compareToNextItem": "tmp"
+            },
+            "fetchCurrencies": {
+                "withdraw": "not provided",
+                "deposit": "not provided",
+                "activeMajorCurrencies": "todo",
+                "networks": "not provided"
+            },
+            "orderBook": {
+                "spread": "bids[0][0] is not < asks[0][0]",
+                "timestamp": "not provided"
+            },
+            "fetchTickers": {
+                "compareOHLC": "broken https://github.com/ccxt/ccxt/actions/runs/23807522040/job/69385956136?pr=28306#step:11:315"
+            }
+        }
+    },
+    "weex": {
+        "httpsProxy": "http://188.245.226.105:8911",
+        "wsProxy": "http://188.245.226.105:8911",
+        "skipMethods": {
+            "loadMarkets": {
+                "currencyIdAndCode": "i.e. weex does not have currency code AXL"
+            },
+            "fetchCurrencies": {
+                "precision": "not provided if currency has no networks"
+            },
+            "fetchTickers": {
+                "checkActiveSymbols": "exchangeInfo enableTrade marks 2370 spot markets active but fetchTickers returns 1821 symbols, 549 active markets have no ticker (measured 2026-08-23)",
+                "maxIncrease": "openPrice equals lastPrice on illiquid markets while priceChange is non-zero, so change can exceed the price"
+            },
+            "ticker": {
+                "compareOHLC": "open could be lower than low",
+                "spread": "messed bid-ask"
+            },
+            "fetchOrderBook": {
+                "timestamp": "not provided"
+            },
+            "fetchTrades": {
+                "side": "not provided",
+                "sideSequence": "todo check"
+            },
+            "watchTrades": {
+                "side": "not provided"
+            },
+            "watchTradesForSymbols": {
+                "side": "not provided"
+            },
+            "watchBidsAsks.go": "Go test harness repanics the NotSupported thrown for swap symbols (spot-only channel) instead of skipping it like the other languages, recheck 2026-10-01",
+            "fetchOHLCV": {
+                "compareTimestampToLimit": "todo"
+            }
+        }
+    },
+    "btse": {
+        "skipMethods": {
+            "ticker": {
+                "compareOHLC": "broken by API: https://github.com/ccxt/ccxt/actions/runs/31550755306/job/93972856257?pr=27862"
+            },
+            "fetchTrades": {
+                "sideSequence": "todo check, eg https://api.btse.com/public-api/market/v1/trades?symbol=BTC-USDT&limit=500"
+            }
+        }
+    },
+    "predictfun": {
+        "skip": "requires apiKeys"
     }
 }

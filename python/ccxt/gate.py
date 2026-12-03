@@ -6,16 +6,15 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.gate import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Greeks, Int, Market, Order, TransferEntry, OrderBook, OrderRequest, OrderSide, OrderType, FundingHistory, Str, Strings, Ticker, Tickers, Trade, Transaction
-from typing import List
+from ccxt.base.types import Balances, BorrowInterest, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Greeks, Int, LedgerEntry, Leverage, Leverages, LeverageTier, LeverageTiers, Liquidation, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import AccountNotEnabled
 from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
-from ccxt.base.errors import BadResponse
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFound
@@ -23,26 +22,26 @@ from ccxt.base.errors import OrderImmediatelyFillable
 from ccxt.base.errors import NotSupported
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
-from ccxt.base.errors import AuthenticationError
+from ccxt.base.errors import NullResponse
 from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class gate(Exchange, ImplicitAPI):
 
-    def describe(self):
+    def describe(self) -> dict:
         return self.deep_extend(super(gate, self).describe(), {
             'id': 'gate',
-            'name': 'Gate.io',
+            'name': 'Gate',
             'countries': ['KR'],
             'rateLimit': 50,  # 200 requests per 10 second or 50ms
             'version': 'v4',
             'certified': True,
             'pro': True,
             'urls': {
-                'logo': 'https://user-images.githubusercontent.com/1294454/31784029-0313c702-b509-11e7-9ccc-bc0da6a0e435.jpg',
-                'doc': 'https://www.gate.io/docs/developers/apiv4/en/',
-                'www': 'https://gate.io/',
+                'logo': 'https://github.com/user-attachments/assets/b4fd9d41-eaed-46fe-8a7b-b2677edface0',
+                'doc': 'https://www.gate.com/docs/developers/apiv4/en',
+                'www': 'https://gate.com',
                 'api': {
                     'public': {
                         'wallet': 'https://api.gateio.ws/api/v4',
@@ -67,22 +66,34 @@ class gate(Exchange, ImplicitAPI):
                         'rebate': 'https://api.gateio.ws/api/v4',
                         'earn': 'https://api.gateio.ws/api/v4',
                         'account': 'https://api.gateio.ws/api/v4',
+                        'loan': 'https://api.gateio.ws/api/v4',
+                        'otc': 'https://api.gateio.ws/api/v4',
                     },
                 },
                 'test': {
                     'public': {
-                        'futures': 'https://fx-api-testnet.gateio.ws/api/v4',
-                        'delivery': 'https://fx-api-testnet.gateio.ws/api/v4',
-                        'options': 'https://fx-api-testnet.gateio.ws/api/v4',
+                        'futures': 'https://api-testnet.gateapi.io/api/v4',
+                        'delivery': 'https://api-testnet.gateapi.io/api/v4',
+                        'options': 'https://api-testnet.gateapi.io/api/v4',
+                        'spot': 'https://api-testnet.gateapi.io/api/v4',
+                        'wallet': 'https://api-testnet.gateapi.io/api/v4',
+                        'margin': 'https://api-testnet.gateapi.io/api/v4',
+                        'sub_accounts': 'https://api-testnet.gateapi.io/api/v4',
+                        'account': 'https://api-testnet.gateapi.io/api/v4',
                     },
                     'private': {
-                        'futures': 'https://fx-api-testnet.gateio.ws/api/v4',
-                        'delivery': 'https://fx-api-testnet.gateio.ws/api/v4',
-                        'options': 'https://fx-api-testnet.gateio.ws/api/v4',
+                        'futures': 'https://api-testnet.gateapi.io/api/v4',
+                        'delivery': 'https://api-testnet.gateapi.io/api/v4',
+                        'options': 'https://api-testnet.gateapi.io/api/v4',
+                        'spot': 'https://api-testnet.gateapi.io/api/v4',
+                        'wallet': 'https://api-testnet.gateapi.io/api/v4',
+                        'margin': 'https://api-testnet.gateapi.io/api/v4',
+                        'sub_accounts': 'https://api-testnet.gateapi.io/api/v4',
+                        'account': 'https://api-testnet.gateapi.io/api/v4',
                     },
                 },
                 'referral': {
-                    'url': 'https://www.gate.io/signup/2436035',
+                    'url': 'https://www.gate.com/share/CCXTGATE',
                     'discount': 0.2,
                 },
             },
@@ -98,6 +109,9 @@ class gate(Exchange, ImplicitAPI):
                 'borrowIsolatedMargin': True,
                 'cancelAllOrders': True,
                 'cancelOrder': True,
+                'cancelOrders': True,
+                'cancelOrdersForSymbols': True,
+                'closePosition': True,
                 'createMarketBuyOrderWithCost': True,
                 'createMarketOrder': True,
                 'createMarketOrderWithCost': False,
@@ -114,6 +128,7 @@ class gate(Exchange, ImplicitAPI):
                 'createTriggerOrder': True,
                 'editOrder': True,
                 'fetchBalance': True,
+                'fetchBorrowInterest': True,
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchClosedOrders': True,
@@ -121,6 +136,8 @@ class gate(Exchange, ImplicitAPI):
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
                 'fetchDepositAddress': True,
+                'fetchDepositAddresses': False,
+                'fetchDepositAddressesByNetwork': True,
                 'fetchDeposits': True,
                 'fetchDepositWithdrawFee': 'emulated',
                 'fetchDepositWithdrawFees': True,
@@ -133,9 +150,11 @@ class gate(Exchange, ImplicitAPI):
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
                 'fetchLedger': True,
-                'fetchLeverage': False,
+                'fetchLeverage': True,
+                'fetchLeverages': True,
                 'fetchLeverageTiers': True,
                 'fetchLiquidations': True,
+                'fetchMarginAdjustmentHistory': False,
                 'fetchMarginMode': False,
                 'fetchMarketLeverageTiers': True,
                 'fetchMarkets': True,
@@ -148,16 +167,22 @@ class gate(Exchange, ImplicitAPI):
                 'fetchOpenInterest': False,
                 'fetchOpenInterestHistory': True,
                 'fetchOpenOrders': True,
+                'fetchOption': True,
+                'fetchOptionChain': True,
                 'fetchOrder': True,
                 'fetchOrderBook': True,
+                'fetchOrdersByStatus': True,
+                'fetchOrderTrades': True,
                 'fetchPosition': True,
+                'fetchPositionHistory': 'emulated',
                 'fetchPositionMode': False,
                 'fetchPositions': True,
+                'fetchPositionsHistory': True,
                 'fetchPremiumIndexOHLCV': False,
                 'fetchSettlementHistory': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
-                'fetchTime': False,
+                'fetchTime': True,
                 'fetchTrades': True,
                 'fetchTradingFee': True,
                 'fetchTradingFees': True,
@@ -168,6 +193,7 @@ class gate(Exchange, ImplicitAPI):
                 'reduceMargin': True,
                 'repayCrossMargin': True,
                 'repayIsolatedMargin': True,
+                'sandbox': True,
                 'setLeverage': True,
                 'setMarginMode': False,
                 'setPositionMode': True,
@@ -177,88 +203,117 @@ class gate(Exchange, ImplicitAPI):
             },
             'api': {
                 'public': {
-                    # All public endpoints 200r/10s per endpoint
+                    # all public endpoints 200r/10s per endpoint
                     'wallet': {
                         'get': {
-                            'currency_chains': 1,
+                            'currency_chains': {'cost': 1},
+                        },
+                    },
+                    'unified': {
+                        'get': {
+                            'currencies': {'cost': 1},
+                            'history_loan_rate': {'cost': 1},
                         },
                     },
                     'spot': {
                         'get': {
-                            'currencies': 1,
-                            'currencies/{currency}': 1,
-                            'currency_pairs': 1,
-                            'currency_pairs/{currency_pair}': 1,
-                            'tickers': 1,
-                            'order_book': 1,
-                            'trades': 1,
-                            'candlesticks': 1,
-                            'time': 1,
+                            'currencies': {'cost': 1},
+                            'currencies/{currency}': {'cost': 1},
+                            'currency_pairs': {'cost': 1},
+                            'currency_pairs/{currency_pair}': {'cost': 1},
+                            'tickers': {'cost': 1},
+                            'order_book': {'cost': 1},
+                            'trades': {'cost': 1},
+                            'candlesticks': {'cost': 1},
+                            'time': {'cost': 1},
+                            'insurance_history': {'cost': 1},
                         },
                     },
                     'margin': {
                         'get': {
-                            'currency_pairs': 1,
-                            'currency_pairs/{currency_pair}': 1,
-                            'funding_book': 1,
-                            'cross/currencies': 1,
-                            'cross/currencies/{currency}': 1,
-                            'uni/currency_pairs': 1,
-                            'uni/currency_pairs/{currency_pair}': 1,
+                            'uni/currency_pairs': {'cost': 1},
+                            'uni/currency_pairs/{currency_pair}': {'cost': 1},
+                            'loan_margin_tiers': {'cost': 1},
+                            'currency_pairs': {'cost': 1},  # deprecated
+                            'currency_pairs/{currency_pair}': {'cost': 1},  # deprecated
+                            'funding_book': {'cost': 1},  # deprecated
+                            'cross/currencies': {'cost': 1},  # deprecated
+                            'cross/currencies/{currency}': {'cost': 1},  # deprecated
                         },
                     },
                     'flash_swap': {
                         'get': {
-                            'currencies': 1,
+                            'currency_pairs': {'cost': 1},
+                            'currencies': {'cost': 1},  # deprecated
                         },
                     },
                     'futures': {
                         'get': {
-                            '{settle}/contracts': 1,
-                            '{settle}/contracts/{contract}': 1,
-                            '{settle}/order_book': 1,
-                            '{settle}/trades': 1,
-                            '{settle}/candlesticks': 1,
-                            '{settle}/premium_index': 1,
-                            '{settle}/tickers': 1,
-                            '{settle}/funding_rate': 1,
-                            '{settle}/insurance': 1,
-                            '{settle}/contract_stats': 1,
-                            '{settle}/index_constituents/{index}': 1,
-                            '{settle}/liq_orders': 1,
+                            '{settle}/contracts': {'cost': 1},
+                            '{settle}/contracts/{contract}': {'cost': 1},
+                            '{settle}/order_book': {'cost': 1},
+                            '{settle}/trades': {'cost': 1},
+                            '{settle}/candlesticks': {'cost': 1},
+                            '{settle}/premium_index': {'cost': 1},
+                            '{settle}/tickers': {'cost': 1},
+                            '{settle}/funding_rate': {'cost': 1},
+                            '{settle}/insurance': {'cost': 1},
+                            '{settle}/contract_stats': {'cost': 1},
+                            '{settle}/index_constituents/{index}': {'cost': 1},
+                            '{settle}/liq_orders': {'cost': 1},
+                            '{settle}/risk_limit_tiers': {'cost': 1},
+                            '{settle}/adl_risk_states': {'cost': 1},
+                        },
+                        'post': {
+                            '{settle}/funding_rates': {'cost': 1},
                         },
                     },
                     'delivery': {
                         'get': {
-                            '{settle}/contracts': 1,
-                            '{settle}/contracts/{contract}': 1,
-                            '{settle}/order_book': 1,
-                            '{settle}/trades': 1,
-                            '{settle}/candlesticks': 1,
-                            '{settle}/tickers': 1,
-                            '{settle}/insurance': 1,
+                            '{settle}/contracts': {'cost': 1},
+                            '{settle}/contracts/{contract}': {'cost': 1},
+                            '{settle}/order_book': {'cost': 1},
+                            '{settle}/trades': {'cost': 1},
+                            '{settle}/candlesticks': {'cost': 1},
+                            '{settle}/tickers': {'cost': 1},
+                            '{settle}/insurance': {'cost': 1},
+                            '{settle}/risk_limit_tiers': {'cost': 1},
                         },
                     },
                     'options': {
                         'get': {
-                            'underlyings': 1,
-                            'expirations': 1,
-                            'contracts': 1,
-                            'contracts/{contract}': 1,
-                            'settlements': 1,
-                            'settlements/{contract}': 1,
-                            'order_book': 1,
-                            'tickers': 1,
-                            'underlying/tickers/{underlying}': 1,
-                            'candlesticks': 1,
-                            'underlying/candlesticks': 1,
-                            'trades': 1,
+                            'underlyings': {'cost': 1},
+                            'expirations': {'cost': 1},
+                            'contracts': {'cost': 1},
+                            'contracts/{contract}': {'cost': 1},
+                            'settlements': {'cost': 1},
+                            'settlements/{contract}': {'cost': 1},
+                            'order_book': {'cost': 1},
+                            'tickers': {'cost': 1},
+                            'underlying/tickers/{underlying}': {'cost': 1},
+                            'candlesticks': {'cost': 1},
+                            'underlying/candlesticks': {'cost': 1},
+                            'trades': {'cost': 1},
                         },
                     },
                     'earn': {
                         'get': {
-                            'uni/currencies': 1,
-                            'uni/currencies/{currency}': 1,
+                            'uni/currencies': {'cost': 1},
+                            'uni/currencies/{currency}': {'cost': 1},
+                            'dual/investment_plan': {'cost': 1},
+                            'structured/products': {'cost': 1},
+                            'dual/project-recommend': {'cost': 1},
+                            'fixed-term/product': {'cost': 1},
+                            'fixed-term/product/{asset}/list': {'cost': 1},
+                        },
+                    },
+                    'loan': {
+                        'get': {
+                            'collateral/currencies': {'cost': 1},
+                            'multi_collateral/currencies': {'cost': 1},
+                            'multi_collateral/ltv': {'cost': 1},
+                            'multi_collateral/fixed_rate': {'cost': 1},
+                            'multi_collateral/current_rate': {'cost': 1},
                         },
                     },
                 },
@@ -266,320 +321,446 @@ class gate(Exchange, ImplicitAPI):
                     # private endpoints default is 150r/10s per endpoint
                     'withdrawals': {
                         'post': {
-                            'withdrawals': 20,  # 1r/s cost = 20 / 1 = 20
+                            'withdrawals': {'cost': 20},  # 1r/s cost = 20 / 1 = 20
+                            'push': {'cost': 1},
                         },
                         'delete': {
-                            'withdrawals/{withdrawal_id}': 1,
+                            'withdrawals/{withdrawal_id}': {'cost': 1},
                         },
                     },
                     'wallet': {
                         'get': {
-                            'deposit_address': 1,
-                            'withdrawals': 1,
-                            'deposits': 1,
-                            'sub_account_transfers': 1,
-                            'withdraw_status': 1,
-                            'sub_account_balances': 2.5,
-                            'sub_account_margin_balances': 2.5,
-                            'sub_account_futures_balances': 2.5,
-                            'sub_account_cross_margin_balances': 2.5,
-                            'saved_address': 1,
-                            'fee': 1,
-                            'total_balance': 2.5,
-                            'small_balance': 1,
-                            'small_balance_history': 1,
+                            'deposit_address': {'cost': 1},
+                            'withdrawals': {'cost': 1},
+                            'deposits': {'cost': 1},
+                            'sub_account_transfers': {'cost': 1},
+                            'order_status': {'cost': 1},
+                            'withdraw_status': {'cost': 1},
+                            'sub_account_balances': {'cost': 2.5},
+                            'sub_account_margin_balances': {'cost': 2.5},
+                            'sub_account_futures_balances': {'cost': 2.5},
+                            'sub_account_cross_margin_balances': {'cost': 2.5},
+                            'saved_address': {'cost': 1},
+                            'fee': {'cost': 1},
+                            'total_balance': {'cost': 2.5},
+                            'small_balance': {'cost': 1},
+                            'small_balance_history': {'cost': 1},
+                            'push': {'cost': 1},
+                            'getLowCapExchangeList': {'cost': 1},
+                            'transfers': {'cost': 1},
                         },
                         'post': {
-                            'transfers': 2.5,  # 8r/s cost = 20 / 8 = 2.5
-                            'sub_account_transfers': 2.5,
-                            'sub_account_to_sub_account': 2.5,
-                            'small_balance': 1,
+                            'transfers': {'cost': 2.5},  # 8r/s cost = 20 / 8 = 2.5
+                            'sub_account_transfers': {'cost': 2.5},
+                            'sub_account_to_sub_account': {'cost': 2.5},
+                            'small_balance': {'cost': 1},
                         },
                     },
                     'subAccounts': {
                         'get': {
-                            'sub_accounts': 2.5,
-                            'sub_accounts/{user_id}': 2.5,
-                            'sub_accounts/{user_id}/keys': 2.5,
-                            'sub_accounts/{user_id}/keys/{key}': 2.5,
+                            'sub_accounts': {'cost': 2.5},
+                            'sub_accounts/{user_id}': {'cost': 2.5},
+                            'sub_accounts/{user_id}/keys': {'cost': 2.5},
+                            'sub_accounts/{user_id}/keys/{key}': {'cost': 2.5},
                         },
                         'post': {
-                            'sub_accounts': 2.5,
-                            'sub_accounts/{user_id}/keys': 2.5,
-                            'sub_accounts/{user_id}/lock': 2.5,
-                            'sub_accounts/{user_id}/unlock': 2.5,
+                            'sub_accounts': {'cost': 2.5},
+                            'sub_accounts/{user_id}/keys': {'cost': 2.5},
+                            'sub_accounts/{user_id}/lock': {'cost': 2.5},
+                            'sub_accounts/{user_id}/unlock': {'cost': 2.5},
                         },
                         'put': {
-                            'sub_accounts/{user_id}/keys/{key}': 2.5,
+                            'sub_accounts/{user_id}/keys/{key}': {'cost': 2.5},
                         },
                         'delete': {
-                            'sub_accounts/{user_id}/keys/{key}': 2.5,
+                            'sub_accounts/{user_id}/keys/{key}': {'cost': 2.5},
                         },
                     },
                     'unified': {
                         'get': {
-                            'accounts': 20 / 15,
-                            'account_mode': 20 / 15,
-                            'borrowable': 20 / 15,
-                            'transferable': 20 / 15,
-                            'loans': 20 / 15,
-                            'loan_records': 20 / 15,
-                            'interest_records': 20 / 15,
-                            'estimate_rate': 20 / 15,
+                            'accounts': {'cost': 20 / 15},
+                            'borrowable': {'cost': 20 / 15},
+                            'transferable': {'cost': 20 / 15},
+                            'transferables': {'cost': 20 / 15},
+                            'batch_borrowable': {'cost': 20 / 15},
+                            'loans': {'cost': 20 / 15},
+                            'loan_records': {'cost': 20 / 15},
+                            'interest_records': {'cost': 20 / 15},
+                            'risk_units': {'cost': 20 / 15},
+                            'unified_mode': {'cost': 20 / 15},
+                            'estimate_rate': {'cost': 20 / 15},
+                            'currency_discount_tiers': {'cost': 20 / 15},
+                            'loan_margin_tiers': {'cost': 20 / 15},
+                            'leverage/user_currency_config': {'cost': 20 / 15},
+                            'leverage/user_currency_setting': {'cost': 20 / 15},
+                            'delta_neutral': {'cost': 20 / 15},
+                            'estimated_quick_repayment': {'cost': 20 / 15},
+                            'account_mode': {'cost': 20 / 15},  # deprecated
                         },
                         'post': {
-                            'account_mode': 20 / 15,
-                            'loans': 200 / 15,  # 15r/10s cost = 20 / 1.5 = 13.33
+                            'loans': {'cost': 200 / 15},  # 15r/10s cost = 20 / 1.5 = 13.33
+                            'portfolio_calculator': {'cost': 20 / 15},
+                            'leverage/user_currency_setting': {'cost': 20 / 15},
+                            'collateral_currencies': {'cost': 20 / 15},
+                            'delta_neutral': {'cost': 20 / 15},
+                            'leverage/user_setting': {'cost': 20 / 15},
+                            'quick_repayment': {'cost': 20 / 15},
+                            'account_mode': {'cost': 20 / 15},  # deprecated
+                        },
+                        'put': {
+                            'unified_mode': {'cost': 20 / 15},
                         },
                     },
                     'spot': {
                         # default is 200r/10s
                         'get': {
-                            'fee': 1,
-                            'batch_fee': 1,
-                            'accounts': 1,
-                            'account_book': 1,
-                            'open_orders': 1,
-                            'orders': 1,
-                            'orders/{order_id}': 1,
-                            'my_trades': 1,
-                            'price_orders': 1,
-                            'price_orders/{order_id}': 1,
+                            'fee': {'cost': 1},
+                            'batch_fee': {'cost': 1},
+                            'accounts': {'cost': 1},
+                            'account_book': {'cost': 1},
+                            'open_orders': {'cost': 1},
+                            'orders': {'cost': 1},
+                            'orders/{order_id}': {'cost': 1},
+                            'my_trades': {'cost': 1},
+                            'price_orders': {'cost': 1},
+                            'price_orders/{order_id}': {'cost': 1},
+                            'pov_orders': {'cost': 1},
+                            'pov_orders/{order_id}': {'cost': 1},
                         },
                         'post': {
-                            'batch_orders': 0.4,
-                            'cross_liquidate_orders': 1,
-                            'orders': 0.4,
-                            'cancel_batch_orders': 20 / 75,
-                            'countdown_cancel_all': 20 / 75,
-                            'amend_batch_orders': 0.4,
-                            'price_orders': 0.4,
+                            'batch_orders': {'cost': 0.4},
+                            'cross_liquidate_orders': {'cost': 1},
+                            'orders': {'cost': 0.4},
+                            'cancel_batch_orders': {'cost': 20 / 75},
+                            'countdown_cancel_all': {'cost': 20 / 75},
+                            'amend_batch_orders': {'cost': 0.4},
+                            'price_orders': {'cost': 0.4},
+                            'pov_orders': {'cost': 0.4},
                         },
                         'delete': {
-                            'orders': 20 / 75,
-                            'orders/{order_id}': 20 / 75,
-                            'price_orders': 20 / 75,
-                            'price_orders/{order_id}': 20 / 75,
+                            'orders': {'cost': 20 / 75},
+                            'orders/{order_id}': {'cost': 20 / 75},
+                            'price_orders': {'cost': 20 / 75},
+                            'price_orders/{order_id}': {'cost': 20 / 75},
+                            'pov_orders': {'cost': 20 / 75},
+                            'pov_orders/{order_id}': {'cost': 20 / 75},
                         },
                         'patch': {
-                            'orders/{order_id}': 0.4,
+                            'orders/{order_id}': {'cost': 0.4},
                         },
                     },
                     'margin': {
                         'get': {
-                            'accounts': 20 / 15,
-                            'account_book': 20 / 15,
-                            'funding_accounts': 20 / 15,
-                            'auto_repay': 20 / 15,
-                            'transferable': 20 / 15,
-                            'loans': 20 / 15,
-                            'loans/{loan_id}': 20 / 15,
-                            'loans/{loan_id}/repayment': 20 / 15,
-                            'loan_records': 20 / 15,
-                            'loan_records/{loan_record_id}': 20 / 15,
-                            'borrowable': 20 / 15,
-                            'cross/accounts': 20 / 15,
-                            'cross/account_book': 20 / 15,
-                            'cross/loans': 20 / 15,
-                            'cross/loans/{loan_id}': 20 / 15,
-                            'cross/repayments': 20 / 15,
-                            'cross/interest_records': 20 / 15,
-                            'cross/transferable': 20 / 15,
-                            'cross/estimate_rate': 20 / 15,
-                            'cross/borrowable': 20 / 15,
-                            'uni/estimate_rate': 20 / 15,
-                            'uni/loans': 20 / 15,
-                            'uni/loan_records': 20 / 15,
-                            'uni/interest_records': 20 / 15,
-                            'uni/borrowable': 20 / 15,
+                            'accounts': {'cost': 20 / 15},
+                            'account_book': {'cost': 20 / 15},
+                            'funding_accounts': {'cost': 20 / 15},
+                            'auto_repay': {'cost': 20 / 15},
+                            'transferable': {'cost': 20 / 15},
+                            'uni/estimate_rate': {'cost': 20 / 15},
+                            'uni/loans': {'cost': 20 / 15},
+                            'uni/loan_records': {'cost': 20 / 15},
+                            'uni/interest_records': {'cost': 20 / 15},
+                            'uni/borrowable': {'cost': 20 / 15},
+                            'user/loan_margin_tiers': {'cost': 20 / 15},
+                            'user/account': {'cost': 20 / 15},
+                            'loans': {'cost': 20 / 15},  # deprecated
+                            'loans/{loan_id}': {'cost': 20 / 15},  # deprecated
+                            'loans/{loan_id}/repayment': {'cost': 20 / 15},  # deprecated
+                            'loan_records': {'cost': 20 / 15},  # deprecated
+                            'loan_records/{loan_record_id}': {'cost': 20 / 15},  # deprecated
+                            'borrowable': {'cost': 20 / 15},  # deprecated
+                            'cross/accounts': {'cost': 20 / 15},  # deprecated
+                            'cross/account_book': {'cost': 20 / 15},  # deprecated
+                            'cross/loans': {'cost': 20 / 15},  # deprecated
+                            'cross/loans/{loan_id}': {'cost': 20 / 15},  # deprecated
+                            'cross/repayments': {'cost': 20 / 15},  # deprecated
+                            'cross/interest_records': {'cost': 20 / 15},  # deprecated
+                            'cross/transferable': {'cost': 20 / 15},  # deprecated
+                            'cross/estimate_rate': {'cost': 20 / 15},  # deprecated
+                            'cross/borrowable': {'cost': 20 / 15},  # deprecated
                         },
                         'post': {
-                            'auto_repay': 20 / 15,
-                            'loans': 20 / 15,
-                            'merged_loans': 20 / 15,
-                            'loans/{loan_id}/repayment': 20 / 15,
-                            'cross/loans': 20 / 15,
-                            'cross/repayments': 20 / 15,
-                            'uni/loans': 20 / 15,
+                            'auto_repay': {'cost': 20 / 15},
+                            'uni/loans': {'cost': 20 / 15},
+                            'leverage/user_market_setting': {'cost': 20 / 15},
+                            'loans': {'cost': 20 / 15},  # deprecated
+                            'merged_loans': {'cost': 20 / 15},  # deprecated
+                            'loans/{loan_id}/repayment': {'cost': 20 / 15},  # deprecated
+                            'cross/loans': {'cost': 20 / 15},  # deprecated
+                            'cross/repayments': {'cost': 20 / 15},  # deprecated
                         },
                         'patch': {
-                            'loans/{loan_id}': 20 / 15,
-                            'loan_records/{loan_record_id}': 20 / 15,
+                            'loans/{loan_id}': {'cost': 20 / 15},  # deprecated
+                            'loan_records/{loan_record_id}': {'cost': 20 / 15},  # deprecated
                         },
                         'delete': {
-                            'loans/{loan_id}': 20 / 15,
+                            'loans/{loan_id}': {'cost': 20 / 15},  # deprecated
                         },
                     },
                     'flash_swap': {
                         'get': {
-                            'currencies': 1,
-                            'currency_pairs': 1,
-                            'orders': 1,
-                            'orders/{order_id}': 1,
+                            'orders': {'cost': 1},
+                            'orders/{order_id}': {'cost': 1},
                         },
                         'post': {
-                            'orders': 1,
-                            'orders/preview': 1,
+                            'orders': {'cost': 1},
+                            'orders/preview': {'cost': 1},
                         },
                     },
                     'futures': {
                         'get': {
-                            '{settle}/accounts': 1,
-                            '{settle}/account_book': 1,
-                            '{settle}/positions': 1,
-                            '{settle}/positions/{contract}': 1,
-                            '{settle}/dual_comp/positions/{contract}': 1,
-                            '{settle}/orders': 1,
-                            '{settle}/orders_timerange': 1,
-                            '{settle}/orders/{order_id}': 1,
-                            '{settle}/my_trades': 1,
-                            '{settle}/my_trades_timerange': 1,
-                            '{settle}/position_close': 1,
-                            '{settle}/liquidates': 1,
-                            '{settle}/auto_deleverages': 1,
-                            '{settle}/fee': 1,
-                            '{settle}/risk_limit_tiers': 1,
-                            '{settle}/price_orders': 1,
-                            '{settle}/price_orders/{order_id}': 1,
+                            '{settle}/accounts': {'cost': 1},
+                            '{settle}/account_book': {'cost': 1},
+                            '{settle}/positions': {'cost': 1},
+                            '{settle}/positions/{contract}': {'cost': 1},
+                            '{settle}/get_leverage/{contract}': {'cost': 1},
+                            '{settle}/dual_comp/positions/{contract}': {'cost': 1},
+                            '{settle}/orders': {'cost': 1},
+                            '{settle}/orders_timerange': {'cost': 1},
+                            '{settle}/orders/{order_id}': {'cost': 1},
+                            '{settle}/my_trades': {'cost': 1},
+                            '{settle}/my_trades_timerange': {'cost': 1},
+                            '{settle}/position_close': {'cost': 1},
+                            '{settle}/liquidates': {'cost': 1},
+                            '{settle}/auto_deleverages': {'cost': 1},
+                            '{settle}/fee': {'cost': 1},
+                            '{settle}/risk_limit_table': {'cost': 1},
+                            '{settle}/price_orders': {'cost': 1},
+                            '{settle}/price_orders/{order_id}': {'cost': 1},
+                            '{settle}/autoorder/v1/trail/list': {'cost': 1},
+                            '{settle}/autoorder/v1/trail/detail': {'cost': 1},
+                            '{settle}/autoorder/v1/trail/change_log': {'cost': 1},
+                            '{settle}/autoorder/v1/chase/list': {'cost': 1},
+                            '{settle}/autoorder/v1/chase/detail': {'cost': 1},
                         },
                         'post': {
-                            '{settle}/positions/{contract}/margin': 1,
-                            '{settle}/positions/{contract}/leverage': 1,
-                            '{settle}/positions/{contract}/risk_limit': 1,
-                            '{settle}/dual_mode': 1,
-                            '{settle}/dual_comp/positions/{contract}/margin': 1,
-                            '{settle}/dual_comp/positions/{contract}/leverage': 1,
-                            '{settle}/dual_comp/positions/{contract}/risk_limit': 1,
-                            '{settle}/orders': 0.4,
-                            '{settle}/batch_orders': 0.4,
-                            '{settle}/countdown_cancel_all': 0.4,
-                            '{settle}/batch_cancel_orders': 0.4,
-                            '{settle}/price_orders': 0.4,
+                            '{settle}/positions/{contract}/margin': {'cost': 1},
+                            '{settle}/positions/{contract}/leverage': {'cost': 1},
+                            '{settle}/positions/{contract}/set_leverage': {'cost': 1},
+                            '{settle}/positions/{contract}/risk_limit': {'cost': 1},
+                            '{settle}/positions/cross_mode': {'cost': 1},
+                            '{settle}/dual_comp/positions/cross_mode': {'cost': 1},
+                            '{settle}/dual_mode': {'cost': 1},
+                            '{settle}/set_position_mode': {'cost': 1},
+                            '{settle}/dual_comp/positions/{contract}/margin': {'cost': 1},
+                            '{settle}/dual_comp/positions/{contract}/leverage': {'cost': 1},
+                            '{settle}/dual_comp/positions/{contract}/risk_limit': {'cost': 1},
+                            '{settle}/orders': {'cost': 0.4},
+                            '{settle}/batch_orders': {'cost': 0.4},
+                            '{settle}/countdown_cancel_all': {'cost': 0.4},
+                            '{settle}/batch_cancel_orders': {'cost': 0.4},
+                            '{settle}/batch_amend_orders': {'cost': 0.4},
+                            '{settle}/bbo_orders': {'cost': 0.4},
+                            '{settle}/price_orders': {'cost': 0.4},
+                            '{settle}/autoorder/v1/trail/create': {'cost': 0.4},
+                            '{settle}/autoorder/v1/trail/stop': {'cost': 0.4},
+                            '{settle}/autoorder/v1/trail/stop_all': {'cost': 0.4},
+                            '{settle}/autoorder/v1/trail/update': {'cost': 0.4},
+                            '{settle}/autoorder/v1/chase/create': {'cost': 0.4},
+                            '{settle}/autoorder/v1/chase/stop': {'cost': 0.4},
+                            '{settle}/autoorder/v1/chase/stop_all': {'cost': 0.4},
                         },
                         'put': {
-                            '{settle}/orders/{order_id}': 1,
+                            '{settle}/orders/{order_id}': {'cost': 1},
+                            '{settle}/price_orders/{order_id}': {'cost': 1},
                         },
                         'delete': {
-                            '{settle}/orders': 20 / 75,
-                            '{settle}/orders/{order_id}': 20 / 75,
-                            '{settle}/price_orders': 20 / 75,
-                            '{settle}/price_orders/{order_id}': 20 / 75,
+                            '{settle}/orders': {'cost': 20 / 75},
+                            '{settle}/orders/{order_id}': {'cost': 20 / 75},
+                            '{settle}/price_orders': {'cost': 20 / 75},
+                            '{settle}/price_orders/{order_id}': {'cost': 20 / 75},
                         },
                     },
                     'delivery': {
                         'get': {
-                            '{settle}/accounts': 20 / 15,
-                            '{settle}/account_book': 20 / 15,
-                            '{settle}/positions': 20 / 15,
-                            '{settle}/positions/{contract}': 20 / 15,
-                            '{settle}/orders': 20 / 15,
-                            '{settle}/orders/{order_id}': 20 / 15,
-                            '{settle}/my_trades': 20 / 15,
-                            '{settle}/position_close': 20 / 15,
-                            '{settle}/liquidates': 20 / 15,
-                            '{settle}/settlements': 20 / 15,
-                            '{settle}/price_orders': 20 / 15,
-                            '{settle}/price_orders/{order_id}': 20 / 15,
+                            '{settle}/accounts': {'cost': 20 / 15},
+                            '{settle}/account_book': {'cost': 20 / 15},
+                            '{settle}/positions': {'cost': 20 / 15},
+                            '{settle}/positions/{contract}': {'cost': 20 / 15},
+                            '{settle}/orders': {'cost': 20 / 15},
+                            '{settle}/orders/{order_id}': {'cost': 20 / 15},
+                            '{settle}/my_trades': {'cost': 20 / 15},
+                            '{settle}/position_close': {'cost': 20 / 15},
+                            '{settle}/liquidates': {'cost': 20 / 15},
+                            '{settle}/settlements': {'cost': 20 / 15},
+                            '{settle}/price_orders': {'cost': 20 / 15},
+                            '{settle}/price_orders/{order_id}': {'cost': 20 / 15},
                         },
                         'post': {
-                            '{settle}/positions/{contract}/margin': 20 / 15,
-                            '{settle}/positions/{contract}/leverage': 20 / 15,
-                            '{settle}/positions/{contract}/risk_limit': 20 / 15,
-                            '{settle}/orders': 20 / 15,
-                            '{settle}/price_orders': 20 / 15,
+                            '{settle}/positions/{contract}/margin': {'cost': 20 / 15},
+                            '{settle}/positions/{contract}/leverage': {'cost': 20 / 15},
+                            '{settle}/positions/{contract}/risk_limit': {'cost': 20 / 15},
+                            '{settle}/orders': {'cost': 20 / 15},
+                            '{settle}/price_orders': {'cost': 20 / 15},
                         },
                         'delete': {
-                            '{settle}/orders': 20 / 15,
-                            '{settle}/orders/{order_id}': 20 / 15,
-                            '{settle}/price_orders': 20 / 15,
-                            '{settle}/price_orders/{order_id}': 20 / 15,
+                            '{settle}/orders': {'cost': 20 / 15},
+                            '{settle}/orders/{order_id}': {'cost': 20 / 15},
+                            '{settle}/price_orders': {'cost': 20 / 15},
+                            '{settle}/price_orders/{order_id}': {'cost': 20 / 15},
                         },
                     },
                     'options': {
                         'get': {
-                            'my_settlements': 20 / 15,
-                            'accounts': 20 / 15,
-                            'account_book': 20 / 15,
-                            'positions': 20 / 15,
-                            'positions/{contract}': 20 / 15,
-                            'position_close': 20 / 15,
-                            'orders': 20 / 15,
-                            'orders/{order_id}': 20 / 15,
-                            'my_trades': 20 / 15,
+                            'my_settlements': {'cost': 20 / 15},
+                            'accounts': {'cost': 20 / 15},
+                            'account_book': {'cost': 20 / 15},
+                            'positions': {'cost': 20 / 15},
+                            'positions/{contract}': {'cost': 20 / 15},
+                            'position_close': {'cost': 20 / 15},
+                            'orders': {'cost': 20 / 15},
+                            'orders/{order_id}': {'cost': 20 / 15},
+                            'my_trades': {'cost': 20 / 15},
+                            'mmp': {'cost': 20 / 15},
                         },
                         'post': {
-                            'orders': 20 / 15,
+                            'orders': {'cost': 20 / 15},
+                            'countdown_cancel_all': {'cost': 20 / 15},
+                            'mmp': {'cost': 20 / 15},
+                            'mmp/reset': {'cost': 20 / 15},
+                        },
+                        'put': {
+                            'orders/{order_id}': {'cost': 20 / 15},
                         },
                         'delete': {
-                            'orders': 20 / 15,
-                            'orders/{order_id}': 20 / 15,
+                            'orders': {'cost': 20 / 15},
+                            'orders/{order_id}': {'cost': 20 / 15},
                         },
                     },
                     'earn': {
                         'get': {
-                            'uni/currencies': 20 / 15,
-                            'uni/currencies/{currency}': 20 / 15,
-                            'uni/lends': 20 / 15,
-                            'uni/lend_records': 20 / 15,
-                            'uni/interests/{currency}': 20 / 15,
-                            'uni/interest_records': 20 / 15,
-                            'uni/interest_status/{currency}': 20 / 15,
+                            'uni/lends': {'cost': 20 / 15},
+                            'uni/lend_records': {'cost': 20 / 15},
+                            'uni/interests/{currency}': {'cost': 20 / 15},
+                            'uni/interest_records': {'cost': 20 / 15},
+                            'uni/interest_status/{currency}': {'cost': 20 / 15},
+                            'uni/chart': {'cost': 20 / 15},
+                            'uni/rate': {'cost': 20 / 15},
+                            'staking/eth2/rate_records': {'cost': 20 / 15},
+                            'dual/orders': {'cost': 20 / 15},
+                            'dual/balance': {'cost': 20 / 15},
+                            'structured/orders': {'cost': 20 / 15},
+                            'staking/coins': {'cost': 20 / 15},
+                            'staking/order_list': {'cost': 20 / 15},
+                            'staking/award_list': {'cost': 20 / 15},
+                            'staking/assets': {'cost': 20 / 15},
+                            'dual/order-refund-preview': {'cost': 20 / 15},
+                            'fixed-term/user/lend': {'cost': 20 / 15},
+                            'fixed-term/user/history': {'cost': 20 / 15},
+                            'autoinvest/coins': {'cost': 20 / 15},
+                            'autoinvest/config': {'cost': 20 / 15},
+                            'autoinvest/orders': {'cost': 20 / 15},
+                            'autoinvest/plans/detail': {'cost': 20 / 15},
+                            'autoinvest/plans/list_info': {'cost': 20 / 15},
+                            'autoinvest/plans/records': {'cost': 20 / 15},
+                            'uni/currencies': {'cost': 20 / 15},  # deprecated
+                            'uni/currencies/{currency}': {'cost': 20 / 15},  # deprecated
                         },
                         'post': {
-                            'uni/lends': 20 / 15,
+                            'uni/lends': {'cost': 20 / 15},
+                            'staking/eth2/swap': {'cost': 20 / 15},
+                            'dual/orders': {'cost': 20 / 15},
+                            'structured/orders': {'cost': 20 / 15},
+                            'staking/swap': {'cost': 20 / 15},
+                            'dual/order-refund': {'cost': 20 / 15},
+                            'dual/modify-order-reinvest': {'cost': 20 / 15},
+                            'fixed-term/user/lend': {'cost': 20 / 15},
+                            'fixed-term/user/pre-redeem': {'cost': 20 / 15},
+                            'autoinvest/min_invest_amount': {'cost': 20 / 15},
+                            'autoinvest/plans/add_position': {'cost': 20 / 15},
+                            'autoinvest/plans/create': {'cost': 20 / 15},
+                            'autoinvest/plans/stop': {'cost': 20 / 15},
+                            'autoinvest/plans/update': {'cost': 20 / 15},
                         },
                         'put': {
-                            'uni/interest_reinvest': 20 / 15,
+                            'uni/interest_reinvest': {'cost': 20 / 15},  # deprecated
                         },
                         'patch': {
-                            'uni/lends': 20 / 15,
+                            'uni/lends': {'cost': 20 / 15},
                         },
                     },
                     'loan': {
                         'get': {
-                            'collateral/orders': 20 / 15,
-                            'collateral/orders/{order_id}': 20 / 15,
-                            'collateral/repay_records': 20 / 15,
-                            'collateral/collaterals': 20 / 15,
-                            'collateral/total_amount': 20 / 15,
-                            'collateral/ltv': 20 / 15,
-                            'collateral/currencies': 20 / 15,
-                            'multi_collateral/orders': 20 / 15,
-                            'multi_collateral/orders/{order_id}': 20 / 15,
-                            'multi_collateral/repay': 20 / 15,
-                            'multi_collateral/mortgage': 20 / 15,
-                            'multi_collateral/currency_quota': 20 / 15,
-                            'multi_collateral/currencies': 20 / 15,
-                            'multi_collateral/ltv': 20 / 15,
-                            'multi_collateral/fixed_rate': 20 / 15,
+                            'collateral/orders': {'cost': 20 / 15},
+                            'collateral/orders/{order_id}': {'cost': 20 / 15},
+                            'collateral/repay_records': {'cost': 20 / 15},
+                            'collateral/collaterals': {'cost': 20 / 15},
+                            'collateral/total_amount': {'cost': 20 / 15},
+                            'collateral/ltv': {'cost': 20 / 15},
+                            'multi_collateral/orders': {'cost': 20 / 15},
+                            'multi_collateral/orders/{order_id}': {'cost': 20 / 15},
+                            'multi_collateral/repay': {'cost': 20 / 15},
+                            'multi_collateral/mortgage': {'cost': 20 / 15},
+                            'multi_collateral/currency_quota': {'cost': 20 / 15},
+                            'collateral/currencies': {'cost': 20 / 15},  # deprecated
+                            'multi_collateral/currencies': {'cost': 20 / 15},  # deprecated
+                            'multi_collateral/ltv': {'cost': 20 / 15},  # deprecated
+                            'multi_collateral/fixed_rate': {'cost': 20 / 15},  # deprecated
+                            'multi_collateral/current_rate': {'cost': 20 / 15},  # deprecated
                         },
                         'post': {
-                            'collateral/orders': 20 / 15,
-                            'collateral/repay': 20 / 15,
-                            'collateral/collaterals': 20 / 15,
-                            'multi_collateral/orders': 20 / 15,
-                            'multi_collateral/repay': 20 / 15,
-                            'multi_collateral/mortgage': 20 / 15,
+                            'collateral/orders': {'cost': 20 / 15},
+                            'collateral/repay': {'cost': 20 / 15},
+                            'collateral/collaterals': {'cost': 20 / 15},
+                            'multi_collateral/orders': {'cost': 20 / 15},
+                            'multi_collateral/repay': {'cost': 20 / 15},
+                            'multi_collateral/mortgage': {'cost': 20 / 15},
                         },
                     },
                     'account': {
                         'get': {
-                            'detail': 20 / 15,
-                            'stp_groups': 20 / 15,
-                            'stp_groups/{stp_id}/users': 20 / 15,
+                            'detail': {'cost': 20 / 15},
+                            'main_keys': {'cost': 20 / 15},
+                            'rate_limit': {'cost': 20 / 15},
+                            'stp_groups': {'cost': 20 / 15},
+                            'stp_groups/{stp_id}/users': {'cost': 20 / 15},
+                            'stp_groups/debit_fee': {'cost': 20 / 15},
+                            'debit_fee': {'cost': 20 / 15},
                         },
                         'post': {
-                            'stp_groups': 20 / 15,
-                            'stp_groups/{stp_id}/users': 20 / 15,
+                            'stp_groups': {'cost': 20 / 15},
+                            'stp_groups/{stp_id}/users': {'cost': 20 / 15},
+                            'debit_fee': {'cost': 20 / 15},
                         },
                         'delete': {
-                            'stp_groups/{stp_id}/users': 20 / 15,
+                            'stp_groups/{stp_id}/users': {'cost': 20 / 15},
                         },
                     },
                     'rebate': {
                         'get': {
-                            'agency/transaction_history': 20 / 15,
-                            'agency/commission_history': 20 / 15,
+                            'agency/transaction_history': {'cost': 20 / 15},
+                            'agency/commission_history': {'cost': 20 / 15},
+                            'partner/transaction_history': {'cost': 20 / 15},
+                            'partner/commission_history': {'cost': 20 / 15},
+                            'partner/sub_list': {'cost': 20 / 15},
+                            'broker/commission_history': {'cost': 20 / 15},
+                            'broker/transaction_history': {'cost': 20 / 15},
+                            'user/info': {'cost': 20 / 15},
+                            'user/sub_relation': {'cost': 20 / 15},
+                            'partner/data/aggregated': {'cost': 20 / 15},
+                        },
+                    },
+                    'otc': {
+                        'get': {
+                            'get_user_def_bank': {'cost': 1},
+                            'order/list': {'cost': 1},
+                            'stable_coin/order/list': {'cost': 1},
+                            'order/detail': {'cost': 1},
+                            'bank/list': {'cost': 1},
+                            'bank/bank_supplement_checklist': {'cost': 1},
+                        },
+                        'post': {
+                            'quote': {'cost': 1},
+                            'order/create': {'cost': 1},
+                            'stable_coin/order/create': {'cost': 1},
+                            'order/paid': {'cost': 1},
+                            'order/cancel': {'cost': 1},
+                            'bank/create': {'cost': 1},
+                            'bank/delete': {'cost': 1},
+                            'bank/set_default': {'cost': 1},
+                            'bank/personal/bank_supplement': {'cost': 1},
+                            'bank/enterprise/bank_supplement': {'cost': 1},
+                            'upload/pre_upload': {'cost': 1},
                         },
                     },
                 },
@@ -600,24 +781,26 @@ class gate(Exchange, ImplicitAPI):
             },
             # copied from gatev2
             'commonCurrencies': {
+                'ORT': 'XREATORS',
+                'ASS': 'ASSF',
                 '88MPH': 'MPH',
-                'AXIS': 'Axis DeFi',
-                'BIFI': 'Bitcoin File',
-                'BOX': 'DefiBox',
-                'BYN': 'BeyondFi',
-                'EGG': 'Goose Finance',
-                'GTC': 'Game.com',  # conflict with Gitcoin and Gastrocoin
-                'GTC_HT': 'Game.com HT',
-                'GTC_BSC': 'Game.com BSC',
-                'HIT': 'HitChain',
-                'MM': 'Million',  # conflict with MilliMeter
-                'MPH': 'Morpher',  # conflict with 88MPH
-                'POINT': 'GatePoint',
-                'RAI': 'Rai Reflex Index',  # conflict with RAI Finance
-                'SBTC': 'Super Bitcoin',
-                'TNC': 'Trinity Network Credit',
+                'AXIS': 'AXISDEFI',
+                'BIFI': 'BITCOINFILE',
+                'BOX': 'DEFIBOX',
+                'BYN': 'BEYONDFI',
+                'EGG': 'GOOSEFINANCE',
+                'GTC': 'GAMECOM',  # conflict with Gitcoin and Gastrocoin
+                'GTC_HT': 'GAMECOM_HT',
+                'GTC_BSC': 'GAMECOM_BSC',
+                'HIT': 'HITCHAIN',
+                'MM': 'MILLION',  # conflict with MilliMeter
+                'MPH': 'MORPHER',  # conflict with 88MPH
+                'POINT': 'GATEPOINT',
+                'RAI': 'RAIREFLEXINDEX',  # conflict with RAI Finance
+                'SBTC': 'SUPERBITCOIN',
+                'TNC': 'TRINITYNETWORKCREDIT',
                 'VAI': 'VAIOT',
-                'TRAC': 'TRACO',  # conflict with OriginTrail(TRAC)
+                'TRAC': 'TRACO',  # conflict with OriginTrail (TRAC)
             },
             'requiredCredentials': {
                 'apiKey': True,
@@ -627,23 +810,85 @@ class gate(Exchange, ImplicitAPI):
                 'X-Gate-Channel-Id': 'ccxt',
             },
             'options': {
+                'timeDifference': 0,  # the difference between system clock and exchange clock
+                'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
                 'sandboxMode': False,
+                'unifiedAccount': None,
                 'createOrder': {
                     'expiration': 86400,  # for conditional orders
                 },
+                'fetchOrderBook': {
+                    'maxSpotLimit': 1000,  # the spot depth cap accepted by the venue, overriden in gateeu
+                },
+                'createMarketBuyOrderRequiresPrice': True,
                 'networks': {
-                    'AVAXC': 'AVAX_C',
-                    'BEP20': 'BSC',
-                    'EOS': 'EOS',
+                    'BTC': 'BTC',
+                    'BRC20': 'BTCBRC',  # for eg: ORDI, RATS, ...
                     'ERC20': 'ETH',
-                    'GATECHAIN': 'GTEVM',
-                    'HRC20': 'HT',
-                    'KUSAMA': 'KSMSM',
-                    'NEAR': 'NEAR',
-                    'OKC': 'OKT',
-                    'OPTIMISM': 'OPETH',
-                    'POLKADOT': 'DOTSM',
                     'TRC20': 'TRX',
+                    'HECO': 'HT',
+                    'HRC20': 'HT',
+                    'BEP20': 'BSC',
+                    'SOL': 'SOL',
+                    'MATIC': 'MATIC',
+                    'OPTIMISM': 'OPETH',
+                    'ADA': 'ADA',  # CARDANO
+                    'AVAXC': 'AVAX_C',
+                    'NEAR': 'NEAR',
+                    'ARBITRUM': 'ARBEVM',
+                    'ARBITRUM_NOVA': 'ARBNOVA',
+                    'BASE': 'BASEEVM',
+                    'SUI': 'SUI',
+                    'CRC20': 'CRO',
+                    'CRO': 'CRO',
+                    'APT': 'APT',
+                    'SCROLL': 'SCROLLETH',
+                    'TAIKO': 'TAIKOETH',
+                    'HYPE': 'HYPE',
+                    'ALGO': 'ALGO',
+                    # KAVA: ['KAVA', 'KAVAEVM']
+                    # SEI: ['SEI', 'SEIEVM']
+                    'LINEA': 'LINEAETH',
+                    'BLAST': 'BLASTETH',
+                    'XLM': 'XLM',
+                    'RSK': 'RBTC',
+                    'TON': 'TON',
+                    'MNT': 'MNT',
+                    # 'RUNE': 'BTCRUNES', probably, cant verify atm
+                    'CELO': 'CELO',
+                    'HBAR': 'HBAR',
+                    # 'FTM': SONIC REBRAND, todo
+                    'ZKSYNC': 'ZKSERA',  # unified code is ZKSYNC, raw chain id is ZKSERA, see https://github.com/ccxt/ccxt/issues/23989
+                    'KLAY': 'KLAY',
+                    'EOS': 'EOS',
+                    'ACA': 'ACA',
+                    # TLOS: ['TLOS', 'TLOSEVM']
+                    # ASTR: ['ASTR', 'ASTREVM']
+                    # CFX: ['CFX', 'CFXEVM']
+                    'XTZ': 'XTZ',
+                    'EGLD': 'EGLD',
+                    'GLMR': 'GLMR',
+                    'AURORA': 'AURORAEVM',
+                    # others
+                    'KON': 'KONET',
+                    'GATECHAIN': 'GTEVM',
+                    'KUSAMA': 'KSMSM',
+                    'OKC': 'OKT',
+                    'POLKADOT': 'DOTSM',  # todo: DOT for main DOT
+                    'LUNA': 'LUNC',
+                },
+                'networksById': {
+                    'OPETH': 'OP',
+                    'ETH': 'ERC20',  # for GOlang
+                    'ERC20': 'ERC20',
+                    'TRX': 'TRC20',
+                    'TRC20': 'TRC20',
+                    'HT': 'HRC20',
+                    'HECO': 'HRC20',
+                    'BSC': 'BEP20',
+                    'BEP20': 'BEP20',
+                    'POLYGON': 'MATIC',
+                    'POL': 'MATIC',
                 },
                 'timeInForce': {
                     'GTC': 'gtc',
@@ -666,7 +911,9 @@ class gate(Exchange, ImplicitAPI):
                     'option': 'options',
                     'options': 'options',
                 },
-                'defaultType': 'spot',
+                'fetchMarkets': {
+                    'types': ['spot', 'swap', 'future', 'option'],
+                },
                 'swap': {
                     'fetchMarkets': {
                         'settlementCurrencies': ['usdt', 'btc'],
@@ -675,6 +922,118 @@ class gate(Exchange, ImplicitAPI):
                 'future': {
                     'fetchMarkets': {
                         'settlementCurrencies': ['usdt'],
+                    },
+                },
+            },
+            'features': {
+                'default': {
+                    'sandbox': True,
+                    'createOrder': {
+                        'marginMode': True,
+                        'triggerPrice': True,
+                        'triggerDirection': True,  # todo: implementation edit needed
+                        'triggerPriceType': None,
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
+                        'attachedStopLossTakeProfit': None,
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': True,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'iceberg': True,  # todo implement
+                        'selfTradePrevention': True,  # todo implement
+                        'leverage': False,
+                        'marketBuyByCost': True,
+                        'marketBuyRequiresPrice': True,
+                    },
+                    'createOrders': {
+                        'max': 40,  # NOTE! max 10 per symbol
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': True,
+                        'limit': 1000,
+                        'daysBack': None,
+                        'untilDays': 30,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': True,
+                        'trigger': True,
+                        'trailing': False,
+                        'limit': 100,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': True,
+                        'trigger': True,
+                        'trailing': False,
+                        'limit': 100,
+                        'untilDays': 30,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'symbolRequired': False,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1000,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                },
+                'forDerivatives': {
+                    'extends': 'spot',
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPriceType': {
+                            'last': True,
+                            'mark': True,
+                            'index': True,
+                        },
+                    },
+                    'createOrders': {
+                        'max': 10,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'untilDays': None,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'untilDays': None,
+                        'limit': 1000,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 1999,
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
+                    },
+                },
+                'future': {
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
+                    'inverse': {
+                        'extends': 'forDerivatives',
                     },
                 },
             },
@@ -776,10 +1135,10 @@ class gate(Exchange, ImplicitAPI):
                     },
                 },
             },
-            # https://www.gate.io/docs/developers/apiv4/en/#label-list
+            # https://www.gate.com/docs/developers/apiv4/en/#label-list
             'exceptions': {
                 'exact': {
-                    'INVALID_PARAM_VALUE': BadRequest,
+                    'INVALID_PARAM_VALUE': BadRequest,  # {"label":"INVALID_PARAM_VALUE","message":"Your order size 0.003749448 USDT is too small. The minimum is 3 USDT"} or {"label":"INVALID_PARAM_VALUE","message":"Candlestick too long ago. Maximum 10000 points ago are allowed"}
                     'INVALID_PROTOCOL': BadRequest,
                     'INVALID_ARGUMENT': BadRequest,
                     'INVALID_REQUEST_BODY': BadRequest,
@@ -789,6 +1148,7 @@ class gate(Exchange, ImplicitAPI):
                     'NOT_ACCEPTABLE': BadRequest,
                     'METHOD_NOT_ALLOWED': BadRequest,
                     'NOT_FOUND': ExchangeError,
+                    'AUTHENTICATION_FAILED': AuthenticationError,
                     'INVALID_CREDENTIALS': AuthenticationError,
                     'INVALID_KEY': AuthenticationError,
                     'IP_FORBIDDEN': AuthenticationError,
@@ -831,7 +1191,6 @@ class gate(Exchange, ImplicitAPI):
                     'LOAN_RECORD_NOT_FOUND': OrderNotFound,
                     'NO_MATCHED_LOAN': ExchangeError,
                     'NOT_MERGEABLE': ExchangeError,
-                    'NO_CHANGE': ExchangeError,
                     'REPAY_TOO_MUCH': ExchangeError,
                     'TOO_MANY_CURRENCY_PAIRS': InvalidOrder,
                     'TOO_MANY_ORDERS': InvalidOrder,
@@ -874,39 +1233,88 @@ class gate(Exchange, ImplicitAPI):
                     'AUTO_TRIGGER_PRICE_GREATE_LAST': InvalidOrder,  # {"label":"AUTO_TRIGGER_PRICE_GREATE_LAST","message":"invalid argument: Trigger.Price must > last_price"}
                     'POSITION_HOLDING': BadRequest,
                     'USER_LOAN_EXCEEDED': BadRequest,  # {"label":"USER_LOAN_EXCEEDED","message":"Max loan amount per user would be exceeded"}
+                    'NO_CHANGE': InvalidOrder,  # {"label":"NO_CHANGE","message":"No change is made"}
+                    'PRICE_THRESHOLD_EXCEEDED': InvalidOrder,  # {"label":"PRICE_THRESHOLD_EXCEEDED","message":": 0.45288"}
                 },
-                'broad': {},
+                'broad': {
+                    'Your order size': InvalidOrder,  # {"label":"INVALID_PARAM_VALUE","message":"Your order size 0.003749448 USDT is too small. The minimum is 3 USDT"}
+                },
             },
+            'rollingWindowSize': 5000.0,
         })
 
-    def set_sandbox_mode(self, enable):
+    def set_sandbox_mode(self, enable: bool):
         super(gate, self).set_sandbox_mode(enable)
         self.options['sandboxMode'] = enable
 
-    def convert_expire_date(self, date):
-        # parse YYMMDD to timestamp
-        year = date[0:2]
-        month = date[2:4]
-        day = date[4:6]
-        reconstructedDate = '20' + year + '-' + month + '-' + day + 'T00:00:00Z'
-        return reconstructedDate
+    def load_unified_status(self, params: dict = {}) -> bool:
+        """
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        returns unifiedAccount so the user can check if the unified account is enabled
 
-    def create_expired_option_market(self, symbol: str):
+        https://www.gate.com/docs/developers/apiv4/#retrieve-user-account-information
+
+        :returns boolean: True or False if the enabled unified account is enabled or not and sets the unifiedAccount option if it is None
+        """
+        unifiedAccount = self.safe_bool(self.options, 'unifiedAccount')
+        if unifiedAccount is None:
+            try:
+                #
+                #     {
+                #         "user_id": 10406147,
+                #         "ip_whitelist": [],
+                #         "currency_pairs": [],
+                #         "key": {
+                #             "mode": 1
+                #         },
+                #         "tier": 0,
+                #         "tier_expire_time": "0001-01-01T00:00:00Z",
+                #         "copy_trading_role": 0
+                #     }
+                #
+                response = self.privateAccountGetDetail(params)
+                result = self.safe_dict(response, 'key', {})
+                self.options['unifiedAccount'] = self.safe_integer(result, 'mode') == 2
+            except Exception as e:
+                # if the request fails, the unifiedAccount is disabled
+                self.options['unifiedAccount'] = False
+        unified = self.safe_bool(self.options, 'unifiedAccount') is True
+        return unified
+
+    def upgrade_unified_trade_account(self, params: dict = {}) -> dict:
+        return self.privateUnifiedPutUnifiedMode(params)
+
+    def fetch_time(self, params: dict = {}) -> Int:
+        """
+        fetches the current integer timestamp in milliseconds from the exchange server
+
+        https://www.gate.com/docs/developers/apiv4/#get-server-current-time
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns int: the current integer timestamp in milliseconds from the exchange server
+        """
+        response = self.publicSpotGetTime(params)
+        #
+        #     {
+        #         "server_time": 1731447921098
+        #     }
+        #
+        return self.safe_integer(response, 'server_time')
+
+    def create_expired_option_market(self, symbol: str) -> MarketInterface:
         # support expired option contracts
         quote = 'USDT'
         settle = quote
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
         marketIdBase = symbol.split('_')
-        base = None
-        expiry = self.safe_string(optionParts, 1)
-        if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
-        else:
-            base = self.safe_string(marketIdBase, 0)
+        base = self.safe_string(symbolBase, 0, '')
+        expiry = self.safe_string(optionParts, 1, '')
+        if symbol.find('/') == -1:
+            base = self.safe_string(marketIdBase, 0, '')
             expiry = expiry[2:8]  # convert 20230728 to 230728
-        strike = self.safe_string(optionParts, 2)
-        optionType = self.safe_string(optionParts, 3)
+        strike = self.safe_string(optionParts, 2, '')
+        optionType = self.safe_string(optionParts, 3, '')
         datetime = self.convert_expire_date(expiry)
         timestamp = self.parse8601(datetime)
         return {
@@ -954,43 +1362,53 @@ class gate(Exchange, ImplicitAPI):
             'info': None,
         }
 
-    def safe_market(self, marketId=None, market=None, delimiter=None, marketType=None):
+    def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         isOption = (marketId is not None) and ((marketId.find('-C') > -1) or (marketId.find('-P') > -1))
-        if isOption and not (marketId in self.markets_by_id):
+        if isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
             # handle expired option contracts
             return self.create_expired_option_market(marketId)
         return super(gate, self).safe_market(marketId, market, delimiter, marketType)
 
-    def fetch_markets(self, params={}):
+    def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for gate
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-currency-pairs-supported                                     # spot
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         # margin
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-futures-contracts                                            # swap
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-futures-contracts-2                                          # future
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-the-contracts-with-specified-underlying-and-expiration-time  # option
+
+        https://www.gate.com/docs/developers/apiv4/#query-all-supported-currency-pairs                                       # spot
+        https://www.gate.com/docs/developers/apiv4/en/#list-all-supported-currency-pairs-supported-in-margin-trading         # margin
+        https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts                                           # swap
+        https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts-2                                         # future
+        https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date       # option
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        rawPromises = [
-            self.fetch_contract_markets(params),
-            self.fetch_option_markets(params),
-        ]
-        if not sandboxMode:
-            # gate does not have a sandbox for spot markets
-            mainnetOnly = [self.fetch_spot_markets(params)]
-            rawPromises = self.array_concat(rawPromises, mainnetOnly)
-        promises = rawPromises
-        spotMarkets = self.safe_value(promises, 0, [])
-        contractMarkets = self.safe_value(promises, 1, [])
-        optionMarkets = self.safe_value(promises, 2, [])
-        markets = self.array_concat(spotMarkets, contractMarkets)
-        return self.array_concat(markets, optionMarkets)
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
+            self.load_time_difference()
+        if self.check_required_credentials(False):
+            self.load_unified_status()
+        rawPromises = []
+        fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
+        types = self.safe_list(fetchMarketsOptions, 'types', ['spot', 'swap', 'future', 'option'])
+        for i in range(0, len(types)):
+            marketType = self.safe_string(types, i)
+            if marketType == 'spot':
+                # if (!sandboxMode) {
+                # gate doesn't have a sandbox for spot markets
+                rawPromises.append(self.fetch_spot_markets(params))
+                # }
+            elif marketType == 'swap':
+                rawPromises.append(self.fetch_swap_markets(params))
+            elif marketType == 'future':
+                rawPromises.append(self.fetch_future_markets(params))
+            elif marketType == 'option':
+                rawPromises.append(self.fetch_option_markets(params))
+        results = rawPromises
+        return self.arrays_concat(results)
 
-    def fetch_spot_markets(self, params={}):
-        marginResponse = self.publicMarginGetCurrencyPairs(params)
-        spotMarketsResponse = self.publicSpotGetCurrencyPairs(params)
+    def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
+        marginPromise = self.publicMarginGetCurrencyPairs(params)
+        spotMarketsPromise = self.publicSpotGetCurrencyPairs(params)
+        marginResponse, spotMarketsResponse = [marginPromise, spotMarketsPromise]
         marginMarkets = self.index_by(marginResponse, 'id')
         #
         #  Spot
@@ -999,47 +1417,60 @@ class gate(Exchange, ImplicitAPI):
         #         {
         #             "id": "QTUM_ETH",
         #             "base": "QTUM",
+        #             "base_name": "Quantum",
         #             "quote": "ETH",
+        #             "quote_name": "Ethereum",
         #             "fee": "0.2",
         #             "min_base_amount": "0.01",
         #             "min_quote_amount": "0.001",
+        #             "max_quote_amount": "50000",
         #             "amount_precision": 3,
         #             "precision": 6,
         #             "trade_status": "tradable",
-        #             "sell_start": 0,
-        #             "buy_start": 0
+        #             "sell_start": 1607313600,
+        #             "buy_start": 1700492400,
+        #             "type": "normal",
+        #             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
         #         }
-        #     ]
         #
         #  Margin
         #
         #     [
         #         {
-        #             "id": "ETH_USDT",
-        #             "base": "ETH",
-        #             "quote": "USDT",
-        #             "leverage": 3,
-        #             "min_base_amount": "0.01",
-        #             "min_quote_amount": "100",
-        #             "max_quote_amount": "1000000"
+        #             "id":"HOODON_USDT",
+        #             "base":"HOODON",
+        #             "quote":"USDT",
+        #             "leverage":10,
+        #             "min_base_amount":"0.01",
+        #             "min_quote_amount":"1",
+        #             "max_quote_amount":"5000",
+        #             "status":1
         #         }
         #     ]
         #
         result = []
         for i in range(0, len(spotMarketsResponse)):
-            spotMarket = spotMarketsResponse[i]
+            spotMarket = self.safe_dict(spotMarketsResponse, i, {})
             id = self.safe_string(spotMarket, 'id')
-            marginMarket = self.safe_value(marginMarkets, id)
+            marginMarket = self.safe_dict(marginMarkets, id)
             market = self.deep_extend(marginMarket, spotMarket)
-            baseId, quoteId = id.split('_')
+            idParts = id.split('_')
+            baseId = self.safe_string(idParts, 0)
+            quoteId = self.safe_string(idParts, 1)
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             takerPercent = self.safe_string(market, 'fee')
             makerPercent = self.safe_string(market, 'maker_fee_rate', takerPercent)
             amountPrecision = self.parse_number(self.parse_precision(self.safe_string(market, 'amount_precision')))
             tradeStatus = self.safe_string(market, 'trade_status')
+            marginStatus = self.safe_integer(market, 'status', 1)  # 0 disabled, 1 enabled
             leverage = self.safe_number(market, 'leverage')
             margin = leverage is not None
+            buyStart = self.safe_integer_product(spotMarket, 'buy_start', 1000)  # buy_start is the trading start time, while sell_start is offline orders start time
+            createdTs = buyStart if (buyStart != 0) else None
+            active = (tradeStatus == 'tradable') or (margin and (marginStatus == 1))
             result.append({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -1055,11 +1486,11 @@ class gate(Exchange, ImplicitAPI):
                 'swap': False,
                 'future': False,
                 'option': False,
-                'active': (tradeStatus == 'tradable'),
+                'active': active,
                 'contract': False,
                 'linear': None,
                 'inverse': None,
-                # Fee is in %, so divide by 100
+                # fee is in %, so divide by 100
                 'taker': self.parse_number(Precise.string_div(takerPercent, '100')),
                 'maker': self.parse_number(Precise.string_div(makerPercent, '100')),
                 'contractSize': None,
@@ -1089,78 +1520,105 @@ class gate(Exchange, ImplicitAPI):
                         'max': self.safe_number(market, 'max_quote_amount') if margin else None,
                     },
                 },
-                'created': None,
+                'created': createdTs,
                 'info': market,
             })
         return result
 
-    def fetch_contract_markets(self, params={}):
+    def fetch_swap_markets(self, params: dict = {}) -> list[Market]:
         result = []
         swapSettlementCurrencies = self.get_settlement_currencies('swap', 'fetchMarkets')
-        futureSettlementCurrencies = self.get_settlement_currencies('future', 'fetchMarkets')
+        if self.safe_bool(self.options, 'sandboxMode', False):
+            swapSettlementCurrencies = ['usdt']  # gate sandbox only has usdt-margined swaps
         for c in range(0, len(swapSettlementCurrencies)):
-            settleId = swapSettlementCurrencies[c]
+            settleId = self.safe_string(swapSettlementCurrencies, c)
             request = {
                 'settle': settleId,
             }
             response = self.publicFuturesGetSettleContracts(self.extend(request, params))
             for i in range(0, len(response)):
-                parsedMarket = self.parse_contract_market(response[i], settleId)
-                result.append(parsedMarket)
+                contract = self.safe_dict(response, i, {})
+                parsedMarket = self.parse_contract_market(contract, settleId)
+                if parsedMarket is not None:
+                    result.append(parsedMarket)
+        return result
+
+    def fetch_future_markets(self, params: dict = {}) -> list[Market]:
+        if self.safe_bool(self.options, 'sandboxMode', False):
+            return []  # right now sandbox does not have inverse swaps
+        result = []
+        futureSettlementCurrencies = self.get_settlement_currencies('future', 'fetchMarkets')
         for c in range(0, len(futureSettlementCurrencies)):
-            settleId = futureSettlementCurrencies[c]
+            settleId = self.safe_string(futureSettlementCurrencies, c)
             request = {
                 'settle': settleId,
             }
             response = self.publicDeliveryGetSettleContracts(self.extend(request, params))
             for i in range(0, len(response)):
-                parsedMarket = self.parse_contract_market(response[i], settleId)
-                result.append(parsedMarket)
+                contract = self.safe_dict(response, i, {})
+                parsedMarket = self.parse_contract_market(contract, settleId)
+                if parsedMarket is not None:
+                    result.append(parsedMarket)
         return result
 
-    def parse_contract_market(self, market, settleId):
+    def parse_contract_market(self, market: dict, settleId: Str) -> Market:
         #
         #  Perpetual swap
         #
-        #    {
-        #        "name": "BTC_USDT",
-        #        "type": "direct",
-        #        "quanto_multiplier": "0.0001",
-        #        "ref_discount_rate": "0",
-        #        "order_price_deviate": "0.5",
-        #        "maintenance_rate": "0.005",
-        #        "mark_type": "index",
-        #        "last_price": "38026",
-        #        "mark_price": "37985.6",
-        #        "index_price": "37954.92",
-        #        "funding_rate_indicative": "0.000219",
-        #        "mark_price_round": "0.01",
-        #        "funding_offset": 0,
-        #        "in_delisting": False,
-        #        "risk_limit_base": "1000000",
-        #        "interest_rate": "0.0003",
-        #        "order_price_round": "0.1",
-        #        "order_size_min": 1,
-        #        "ref_rebate_rate": "0.2",
-        #        "funding_interval": 28800,
-        #        "risk_limit_step": "1000000",
-        #        "leverage_min": "1",
-        #        "leverage_max": "100",
-        #        "risk_limit_max": "8000000",
-        #        "maker_fee_rate": "-0.00025",
-        #        "taker_fee_rate": "0.00075",
-        #        "funding_rate": "0.002053",
-        #        "order_size_max": 1000000,
-        #        "funding_next_apply": 1610035200,
-        #        "short_users": 977,
-        #        "config_change_time": 1609899548,
-        #        "trade_size": 28530850594,
-        #        "position_size": 5223816,
-        #        "long_users": 455,
-        #        "funding_impact_value": "60000",
-        #        "orders_limit": 50,
-        #        "trade_id": 10851092,
-        #        "orderbook_id": 2129638396
+        #     {
+        #         "funding_rate_indicative":"-0.003216",
+        #         "mark_price_round":"0.0001",
+        #         "funding_offset":0,
+        #         "in_delisting":false,
+        #         "risk_limit_base":"5000",
+        #         "interest_rate":"0.0003",
+        #         "index_price":"0.2077",
+        #         "order_price_round":"0.0001",
+        #         "order_size_min":1,
+        #         "enable_decimal":false,
+        #         "ref_rebate_rate":"0.2",
+        #         "name":"0G_USDT",
+        #         "ref_discount_rate":"0",
+        #         "order_price_deviate":"0.15",
+        #         "maintenance_rate":"0.01",
+        #         "mark_type":"index",
+        #         "funding_interval":28800,
+        #         "type":"direct",
+        #         "risk_limit_step":"2495000",
+        #         "enable_bonus":true,
+        #         "enable_credit":true,
+        #         "leverage_min":"1",
+        #         "funding_rate":"-0.003216",
+        #         "last_price":"0.2048",
+        #         "mark_price":"0.2048",
+        #         "order_size_max":450000,
+        #         "funding_next_apply":1784131200,
+        #         "short_users":157,
+        #         "config_change_time":1782119113,
+        #         "create_time":1758124392,
+        #         "trade_size":767606392,
+        #         "position_size":783779,
+        #         "long_users":191,
+        #         "quanto_multiplier":"1",
+        #         "funding_impact_value":"7000",
+        #         "leverage_max":"50",
+        #         "cross_leverage_default":"10",
+        #         "risk_limit_max":"2500000",
+        #         "maker_fee_rate":"-0.0001", // not actual value for regular users
+        #         "taker_fee_rate":"0.00075", // not actual value for regular users
+        #         "orders_limit":100,
+        #         "trade_id":10376084,
+        #         "orderbook_id":1203922859,
+        #         "funding_cap_ratio":"1",
+        #         "voucher_leverage":"0",
+        #         "is_pre_market":false,
+        #         "status":"trading", // or "suspend"
+        #         "launch_time":1758124392,
+        #         "enable_circuit_breaker":false,
+        #         "funding_rate_limit":"0.02",
+        #         "market_order_slip_ratio":"0.04",
+        #         "market_order_size_max":"300000",
+        #         "contract_type":""
         #    }
         #
         #  Delivery Futures
@@ -1191,8 +1649,8 @@ class gate(Exchange, ImplicitAPI):
         #        "risk_limit_base": "140.726652109199",
         #        "risk_limit_step": "1000000",
         #        "risk_limit_max": "8000000",
-        #        "maker_fee_rate": "-0.00025",
-        #        "taker_fee_rate": "0.00075",
+        #        "maker_fee_rate": "-0.00025", // not actual value for regular users
+        #        "taker_fee_rate": "0.00075", // not actual value for regular users
         #        "ref_discount_rate": "0",
         #        "ref_rebate_rate": "0.2",
         #        "order_price_deviate": "0.5",
@@ -1204,7 +1662,7 @@ class gate(Exchange, ImplicitAPI):
         #        "trade_size": 435,
         #        "position_size": 130,
         #        "config_change_time": 1593158867,
-        #        "in_delisting": False
+        #        "in_delisting": false
         #    }
         #
         id = self.safe_string(market, 'name')
@@ -1214,6 +1672,8 @@ class gate(Exchange, ImplicitAPI):
         date = self.safe_string(parts, 2)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         settle = self.safe_currency_code(settleId)
         expiry = self.safe_timestamp(market, 'expire_time')
         symbol = ''
@@ -1229,9 +1689,20 @@ class gate(Exchange, ImplicitAPI):
         maxMultiplier = Precise.string_add('1', priceDeviate)
         minPrice = Precise.string_mul(minMultiplier, markPrice)
         maxPrice = Precise.string_mul(maxMultiplier, markPrice)
-        takerPercent = self.safe_string(market, 'taker_fee_rate')
-        makerPercent = self.safe_string(market, 'maker_fee_rate', takerPercent)
         isLinear = quote == settle
+        contractSize = self.safe_string(market, 'quanto_multiplier')
+        # exception only for one market: https://api.gateio.ws/api/v4/futures/btc/contracts
+        if contractSize == '0':
+            contractSize = '1'  # 1 USD in WEB: https://i.imgur.com/MBBUI04.png
+        status = self.safe_string(market, 'status', 'trading')  # or "suspend"
+        amountPrecision = self.parse_number('1')
+        enableDecimal = self.safe_bool(market, 'enable_decimal', False)
+        orderSizeMin = self.safe_string(market, 'order_size_min')
+        swap = marketType == 'swap'
+        minAmount = self.parse_number(orderSizeMin)
+        if swap and enableDecimal and (orderSizeMin is not None) and (minAmount is not None) and Precise.string_gt(orderSizeMin, '0'):
+            amountPrecision = minAmount
+        active = (status == 'trading')
         return {
             'id': id,
             'symbol': symbol,
@@ -1244,22 +1715,22 @@ class gate(Exchange, ImplicitAPI):
             'type': marketType,
             'spot': False,
             'margin': False,
-            'swap': marketType == 'swap',
-            'future': marketType == 'future',
-            'option': marketType == 'option',
-            'active': True,
+            'swap': swap,
+            'future': (marketType == 'future'),
+            'option': False,
+            'active': active,
             'contract': True,
             'linear': isLinear,
             'inverse': not isLinear,
-            'taker': self.parse_number(Precise.string_div(takerPercent, '100')),  # Fee is in %, so divide by 100
-            'maker': self.parse_number(Precise.string_div(makerPercent, '100')),
-            'contractSize': self.safe_number(market, 'quanto_multiplier'),
+            'taker': self.parse_number('0.0005'),  # 0.05% vip0
+            'maker': self.parse_number('0.0002'),  # 0.02% vip0
+            'contractSize': self.parse_number(contractSize),
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
             'strike': None,
             'optionType': None,
             'precision': {
-                'amount': self.parse_number('1'),  # all contracts have self step size
+                'amount': amountPrecision,
                 'price': self.safe_number(market, 'order_price_round'),
             },
             'limits': {
@@ -1268,7 +1739,7 @@ class gate(Exchange, ImplicitAPI):
                     'max': self.safe_number(market, 'leverage_max'),
                 },
                 'amount': {
-                    'min': self.safe_number(market, 'order_size_min'),
+                    'min': minAmount,
                     'max': self.safe_number(market, 'order_size_max'),
                 },
                 'price': {
@@ -1280,11 +1751,11 @@ class gate(Exchange, ImplicitAPI):
                     'max': None,
                 },
             },
-            'created': None,
+            'created': self.safe_integer_product(market, 'create_time', 1000),
             'info': market,
         }
 
-    def fetch_option_markets(self, params={}):
+    def fetch_option_markets(self, params: dict = {}) -> list[Market]:
         result = []
         underlyings = self.fetch_option_underlyings()
         for i in range(0, len(underlyings)):
@@ -1302,7 +1773,7 @@ class gate(Exchange, ImplicitAPI):
             #            "position_limit": "1000000",
             #            "orderbook_id": "575967",
             #            "order_price_deviate": "0.9",
-            #            "is_call": True,  # True means Call False means Put
+            #            "is_call": true, // true means Call false means Put
             #            "last_price": "93.9",
             #            "bid1_size": "0",
             #            "bid1_price": "0",
@@ -1331,28 +1802,34 @@ class gate(Exchange, ImplicitAPI):
             #    ]
             #
             for j in range(0, len(response)):
-                market = response[j]
+                market = self.safe_dict(response, j, {})
                 id = self.safe_string(market, 'name')
                 parts = underlying.split('_')
                 baseId = self.safe_string(parts, 0)
                 quoteId = self.safe_string(parts, 1)
                 base = self.safe_currency_code(baseId)
                 quote = self.safe_currency_code(quoteId)
-                symbol = base + '/' + quote
+                if (base is None) or (quote is None):
+                    continue
                 expiry = self.safe_timestamp(market, 'expiration_time')
-                strike = self.safe_string(market, 'strike_price')
-                isCall = self.safe_value(market, 'is_call')
-                optionLetter = 'C' if isCall else 'P'
-                optionType = 'call' if isCall else 'put'
-                symbol = symbol + ':' + quote + '-' + self.yymmdd(expiry) + '-' + strike + '-' + optionLetter
+                strike = self.safe_string(market, 'strike_price', '')
+                isCall = self.safe_bool(market, 'is_call', False)
+                optionLetter = 'P'
+                if isCall:
+                    optionLetter = 'C'
+                optionType = 'put'
+                if isCall:
+                    optionType = 'call'
+                symbol = base + '/' + quote + ':' + quote + '-' + self.yymmdd(expiry) + '-' + strike + '-' + optionLetter
                 priceDeviate = self.safe_string(market, 'order_price_deviate')
                 markPrice = self.safe_string(market, 'mark_price')
                 minMultiplier = Precise.string_sub('1', priceDeviate)
                 maxMultiplier = Precise.string_add('1', priceDeviate)
                 minPrice = Precise.string_mul(minMultiplier, markPrice)
                 maxPrice = Precise.string_mul(maxMultiplier, markPrice)
-                takerPercent = self.safe_string(market, 'taker_fee_rate')
-                makerPercent = self.safe_string(market, 'maker_fee_rate', takerPercent)
+                createdTs = self.safe_timestamp(market, 'create_time')
+                if createdTs == 0:
+                    createdTs = None
                 result.append({
                     'id': id,
                     'symbol': symbol,
@@ -1372,15 +1849,15 @@ class gate(Exchange, ImplicitAPI):
                     'contract': True,
                     'linear': True,
                     'inverse': False,
-                    'taker': self.parse_number(Precise.string_div(takerPercent, '100')),  # Fee is in %, so divide by 100
-                    'maker': self.parse_number(Precise.string_div(makerPercent, '100')),
+                    'taker': self.parse_number('0.0003'),  # assume 0.03% for maker/taker vip0 btc/eth options
+                    'maker': self.parse_number('0.0003'),
                     'contractSize': self.parse_number('1'),
                     'expiry': expiry,
                     'expiryDatetime': self.iso8601(expiry),
-                    'strike': strike,
+                    'strike': self.parse_number(strike),
                     'optionType': optionType,
                     'precision': {
-                        'amount': self.parse_number('1'),  # all options have self step size
+                        'amount': self.parse_number('1'),  # all options have this step size
                         'price': self.safe_number(market, 'order_price_round'),
                     },
                     'limits': {
@@ -1401,12 +1878,12 @@ class gate(Exchange, ImplicitAPI):
                             'max': None,
                         },
                     },
-                    'created': self.safe_timestamp(market, 'create_time'),
+                    'created': createdTs,
                     'info': market,
                 })
         return result
 
-    def fetch_option_underlyings(self):
+    def fetch_option_underlyings(self) -> list[Str]:
         underlyingsResponse = self.publicOptionsGetUnderlyings()
         #
         #    [
@@ -1419,15 +1896,15 @@ class gate(Exchange, ImplicitAPI):
         #
         underlyings = []
         for i in range(0, len(underlyingsResponse)):
-            underlying = underlyingsResponse[i]
+            underlying = self.safe_dict(underlyingsResponse, i, {})
             name = self.safe_string(underlying, 'name')
             if name is not None:
                 underlyings.append(name)
         return underlyings
 
-    def prepare_request(self, market=None, type=None, params={}):
+    def prepare_request(self, market: Market = None, type: Str = None, params: dict = {}) -> list:
         """
-         * @ignore
+ @ignore
         Fills request params contract, settle, currency_pair, market and account where applicable
         :param dict market: CCXT market, required when type is None
         :param str type: 'spot', 'swap', or 'future', required when market is None
@@ -1437,9 +1914,9 @@ class gate(Exchange, ImplicitAPI):
         # * Do not call for multi spot order methods like cancelAllOrders and fetchOpenOrders. Use multiOrderSpotPrepareRequest instead
         request = {}
         if market is not None:
-            if market['contract']:
+            if self.safe_bool(market, 'contract', False):
                 request['contract'] = market['id']
-                if not market['option']:
+                if not self.safe_bool(market, 'option', False):
                     request['settle'] = market['settleId']
             else:
                 request['currency_pair'] = market['id']
@@ -1447,169 +1924,166 @@ class gate(Exchange, ImplicitAPI):
             swap = type == 'swap'
             future = type == 'future'
             if swap or future:
-                defaultSettle = 'usdt' if swap else 'btc'
+                defaultSettle = 'btc'
+                if swap:
+                    defaultSettle = 'usdt'
                 settle = self.safe_string_lower(params, 'settle', defaultSettle)
-                params = self.omit(params, 'settle')
                 request['settle'] = settle
+                return [request, self.omit(params, 'settle')]
         return [request, params]
 
-    def spot_order_prepare_request(self, market=None, stop=False, params={}):
+    def spot_order_prepare_request(self, market: Market = None, trigger: Bool = False, params: dict = {}) -> list:
         """
-         * @ignore
+ @ignore
         Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
         :param dict market: CCXT market
-        :param bool stop: True if for a stop order
+        :param bool trigger: True if for a trigger order
         :param dict [params]: request parameters
         :returns: the api request object, and the new params object with non-needed parameters removed
         """
-        marginMode, query = self.get_margin_mode(stop, params)
+        marginMode, query = self.get_margin_mode(trigger, params)
         request = {}
-        if not stop:
+        if not trigger:
             if market is None:
-                raise ArgumentsRequired(self.id + ' spotOrderPrepareRequest() requires a market argument for non-stop orders')
+                raise ArgumentsRequired(self.id + ' spotOrderPrepareRequest() requires a market argument for non-trigger orders')
             request['account'] = marginMode
-            request['currency_pair'] = market['id']  # Should always be set for non-stop
+            request['currency_pair'] = market['id']  # Should always be set for non-trigger
         return [request, query]
 
-    def multi_order_spot_prepare_request(self, market=None, stop=False, params={}):
+    def multi_order_spot_prepare_request(self, market: Market = None, trigger: Bool = False, params: dict = {}) -> list:
         """
-         * @ignore
+ @ignore
         Fills request params currency_pair, market and account where applicable for spot order methods like fetchOpenOrders, cancelAllOrders
         :param dict market: CCXT market
-        :param bool stop: True if for a stop order
+        :param bool trigger: True if for a trigger order
         :param dict [params]: request parameters
         :returns: the api request object, and the new params object with non-needed parameters removed
         """
-        marginMode, query = self.get_margin_mode(stop, params)
+        marginMode, query = self.get_margin_mode(trigger, params)
         request = {
             'account': marginMode,
         }
         if market is not None:
-            if stop:
-                # gate spot and margin stop orders use the term market instead of currency_pair, and normal instead of spot. Neither parameter is used when fetching/cancelling a single order. They are used for creating a single stop order, but createOrder does not call self method
+            if trigger:
+                # gate spot and margin trigger orders use the term market instead of currency_pair, and normal instead of spot. Neither parameter is used when fetching/cancelling a single order. They are used for creating a single trigger order, but createOrder does not call this method
                 request['market'] = market['id']
             else:
                 request['currency_pair'] = market['id']
         return [request, query]
 
-    def get_margin_mode(self, stop, params):
+    def get_margin_mode(self, trigger: Bool, params: dict) -> list:
         """
-         * @ignore
+ @ignore
         Gets the margin type for self api call
-        :param bool stop: True if for a stop order
+        :param bool trigger: True if for a trigger order
         :param dict [params]: Request params
         :returns: The marginMode and the updated request params with marginMode removed, marginMode value is the value that can be read by the "account" property specified in gates api docs
         """
         defaultMarginMode = self.safe_string_lower_2(self.options, 'defaultMarginMode', 'marginMode', 'spot')  # 'margin' is isolated margin on gate's api
         marginMode = self.safe_string_lower_2(params, 'marginMode', 'account', defaultMarginMode)
-        params = self.omit(params, ['marginMode', 'account'])
+        paramsOmitted = self.omit(params, ['marginMode', 'account'])
         if marginMode == 'cross':
             marginMode = 'cross_margin'
         elif marginMode == 'isolated':
             marginMode = 'margin'
         elif marginMode == '':
             marginMode = 'spot'
-        if stop:
+        if trigger is True:
             if marginMode == 'spot':
-                # gate spot stop orders use the term normal instead of spot
+                # gate spot trigger orders use the term normal instead of spot
                 marginMode = 'normal'
             if marginMode == 'cross_margin':
-                raise BadRequest(self.id + ' getMarginMode() does not support stop orders for cross margin')
-        return [marginMode, params]
+                raise BadRequest(self.id + ' getMarginMode() does not support trigger orders for cross margin')
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(paramsOmitted, 'getMarginMode', 'unifiedAccount', False)
+        if isUnifiedAccount:
+            marginMode = 'unified'
+        return [marginMode, paramsUnifiedAccount]
 
-    def get_settlement_currencies(self, type, method):
-        options = self.safe_value(self.options, type, {})  # ['BTC', 'USDT'] unified codes
-        fetchMarketsContractOptions = self.safe_value(options, method, {})
+    def get_settlement_currencies(self, type: Str, method: Str) -> list[str]:
+        options = self.safe_dict(self.options, type, {})  # [ 'BTC', 'USDT' ] unified codes
+        fetchMarketsContractOptions = self.safe_dict(options, method, {})
         defaultSettle = ['usdt'] if (type == 'swap') else ['btc']
-        return self.safe_value(fetchMarketsContractOptions, 'settlementCurrencies', defaultSettle)
+        return self.safe_list(fetchMarketsContractOptions, 'settlementCurrencies', defaultSettle)
 
-    def fetch_currencies(self, params={}):
+    def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
         fetches all available currencies on an exchange
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-currencies-details
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-all-currency-information
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an associative dictionary of currencies
         """
         # sandbox/testnet only supports future markets
-        apiBackup = self.safe_value(self.urls, 'apiBackup')
+        apiBackup = self.safe_dict(self.urls, 'apiBackup')
         if apiBackup is not None:
-            return None
+            return {}
         response = self.publicSpotGetCurrencies(params)
         #
-        #    {
-        #        "currency": "BCN",
-        #        "delisted": False,
-        #        "withdraw_disabled": True,
-        #        "withdraw_delayed": False,
-        #        "deposit_disabled": True,
-        #        "trade_disabled": False
-        #    }
+        #    [
+        #      {
+        #         "currency": "USDT",
+        #         "name": "Tether",
+        #         "delisted": false,
+        #         "withdraw_disabled": false,
+        #         "withdraw_delayed": false,
+        #         "deposit_disabled": false,
+        #         "trade_disabled": false,
+        #         "fixed_rate": "",
+        #         "chain": "ETH",
+        #         "chains": [
+        #           {
+        #             "name": "ETH",
+        #             "addr": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        #             "withdraw_disabled": false,
+        #             "withdraw_delayed": false,
+        #             "deposit_disabled": false
+        #           },
+        #           {
+        #             "name": "ARBEVM",
+        #             "addr": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+        #             "withdraw_disabled": false,
+        #             "withdraw_delayed": false,
+        #             "deposit_disabled": false
+        #           },
+        #           {
+        #             "name": "BSC",
+        #             "addr": "0x55d398326f99059fF775485246999027B3197955",
+        #             "withdraw_disabled": false,
+        #             "withdraw_delayed": false,
+        #             "deposit_disabled": false
+        #           },
+        #         ]
+        #       },
+        #    ]
         #
-        #    {
-        #        "currency":"USDT_ETH",
-        #        "delisted":false,
-        #        "withdraw_disabled":false,
-        #        "withdraw_delayed":false,
-        #        "deposit_disabled":false,
-        #        "trade_disabled":false,
-        #        "chain":"ETH"
-        #    }
-        #
-        result = {}
-        for i in range(0, len(response)):
-            entry = response[i]
-            currencyId = self.safe_string(entry, 'currency')
-            currencyIdLower = self.safe_string_lower(entry, 'currency')
-            parts = currencyId.split('_')
-            currency = parts[0]
-            code = self.safe_currency_code(currency)
-            networkId = self.safe_string(entry, 'chain')
-            networkCode = None
-            if networkId is not None:
-                networkCode = self.network_id_to_code(networkId, code)
-            delisted = self.safe_value(entry, 'delisted')
-            withdrawDisabled = self.safe_bool(entry, 'withdraw_disabled', False)
-            depositDisabled = self.safe_bool(entry, 'deposit_disabled', False)
-            tradeDisabled = self.safe_bool(entry, 'trade_disabled', False)
-            withdrawEnabled = not withdrawDisabled
-            depositEnabled = not depositDisabled
-            tradeEnabled = not tradeDisabled
-            listed = not delisted
-            active = listed and tradeEnabled and withdrawEnabled and depositEnabled
-            if self.safe_value(result, code) is None:
-                result[code] = {
-                    'id': code.lower(),
-                    'code': code,
-                    'info': None,
-                    'name': None,
-                    'active': active,
-                    'deposit': depositEnabled,
-                    'withdraw': withdrawEnabled,
-                    'fee': None,
-                    'fees': [],
-                    'precision': self.parse_number('1e-4'),
-                    'limits': self.limits,
-                    'networks': {},
-                }
-            depositAvailable = self.safe_value(result[code], 'deposit')
-            depositAvailable = depositEnabled if (depositEnabled) else depositAvailable
-            withdrawAvailable = self.safe_value(result[code], 'withdraw')
-            withdrawAvailable = withdrawEnabled if (withdrawEnabled) else withdrawAvailable
-            networks = self.safe_value(result[code], 'networks', {})
+        return self.parse_currencies(response)
+
+    def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
+        currencyId = self.safe_string(rawCurrency, 'currency')
+        code = self.safe_currency_code(currencyId)
+        # check leveraged tokens (e.g. BTC3S, ETH5L)
+        type = 'crypto'
+        if self.is_leveraged_currency(currencyId):
+            type = 'leveraged'
+        chains = self.safe_list(rawCurrency, 'chains', [])
+        networks = {}
+        for j in range(0, len(chains)):
+            chain = chains[j]
+            networkId = self.safe_string(chain, 'name')
+            networkCode = self.network_id_to_code(networkId, code)
             if networkCode is not None:
                 networks[networkCode] = {
-                    'info': entry,
+                    'info': chain,
                     'id': networkId,
                     'network': networkCode,
-                    'currencyId': currencyId,
-                    'lowerCaseCurrencyId': currencyIdLower,
-                    'deposit': depositEnabled,
-                    'withdraw': withdrawEnabled,
-                    'active': active,
+                    'active': None,
+                    'deposit': not self.safe_bool(chain, 'deposit_disabled', False),
+                    'withdraw': not self.safe_bool(chain, 'withdraw_disabled', False),
                     'fee': None,
-                    'precision': self.parse_number('1e-4'),
+                    'precision': self.parse_number('0.0001'),  # temporary safe default, because no value provided from API,
                     'limits': {
-                        'amount': {
+                        'deposit': {
                             'min': None,
                             'max': None,
                         },
@@ -1617,32 +2091,36 @@ class gate(Exchange, ImplicitAPI):
                             'min': None,
                             'max': None,
                         },
-                        'deposit': {
-                            'min': None,
-                            'max': None,
-                        },
                     },
                 }
-            result[code]['networks'] = networks
-            info = self.safe_value(result[code], 'info', [])
-            info.append(entry)
-            result[code]['info'] = info
-            result[code]['active'] = depositAvailable and withdrawAvailable
-            result[code]['deposit'] = depositAvailable
-            result[code]['withdraw'] = withdrawAvailable
-        return result
+        return self.safe_currency_structure({
+            'id': currencyId,
+            'code': code,
+            'name': self.safe_string(rawCurrency, 'name'),
+            'type': type,
+            'active': not self.safe_bool(rawCurrency, 'delisted', False),
+            'deposit': not self.safe_bool(rawCurrency, 'deposit_disabled', False),
+            'withdraw': not self.safe_bool(rawCurrency, 'withdraw_disabled', False),
+            'fee': None,
+            'networks': networks,
+            'precision': self.parse_number('0.0001'),
+            'info': rawCurrency,
+        })
 
-    def fetch_funding_rate(self, symbol: str, params={}):
+    def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-contract
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-contract-information
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `funding rate structure <https://docs.ccxt.com/#/?id=funding-rate-structure>`
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if not market['swap']:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request, query = self.prepare_request(market, None, params)
         response = self.publicFuturesGetSettleContractsContract(self.extend(request, query))
@@ -1662,7 +2140,7 @@ class gate(Exchange, ImplicitAPI):
         #            "funding_rate_indicative": "0.000219",
         #            "mark_price_round": "0.01",
         #            "funding_offset": 0,
-        #            "in_delisting": False,
+        #            "in_delisting": false,
         #            "risk_limit_base": "1000000",
         #            "interest_rate": "0.0003",
         #            "order_price_round": "0.1",
@@ -1692,17 +2170,24 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate(response)
 
-    def fetch_funding_rates(self, symbols: Strings = None, params={}):
+    def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
         fetch the funding rate for multiple markets
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-futures-contracts
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-all-futures-contracts
+
         :param str[]|None symbols: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `funding rates structures <https://docs.ccxt.com/#/?id=funding-rates-structure>`, indexe by market symbols
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
         """
-        self.load_markets()
-        symbols = self.market_symbols(symbols)
-        request, query = self.prepare_request(None, 'swap', params)
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        market = None
+        if symbolsNormalized is not None:
+            firstSymbol = self.safe_string(symbolsNormalized, 0)
+            market = self.market(firstSymbol)
+        request, query = self.prepare_request(market, 'swap', params)
         response = self.publicFuturesGetSettleContracts(self.extend(request, query))
         #
         #    [
@@ -1720,7 +2205,7 @@ class gate(Exchange, ImplicitAPI):
         #            "funding_rate_indicative": "0.000219",
         #            "mark_price_round": "0.01",
         #            "funding_offset": 0,
-        #            "in_delisting": False,
+        #            "in_delisting": false,
         #            "risk_limit_base": "1000000",
         #            "interest_rate": "0.0003",
         #            "order_price_round": "0.1",
@@ -1748,10 +2233,9 @@ class gate(Exchange, ImplicitAPI):
         #        }
         #    ]
         #
-        result = self.parse_funding_rates(response)
-        return self.filter_by_array(result, 'symbol', symbols)
+        return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract, market: Market = None):
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #    {
         #        "name": "BTC_USDT",
@@ -1767,7 +2251,7 @@ class gate(Exchange, ImplicitAPI):
         #        "funding_rate_indicative": "0.000219",
         #        "mark_price_round": "0.01",
         #        "funding_offset": 0,
-        #        "in_delisting": False,
+        #        "in_delisting": false,
         #        "risk_limit_base": "1000000",
         #        "interest_rate": "0.0003",
         #        "order_price_round": "0.1",
@@ -1802,6 +2286,7 @@ class gate(Exchange, ImplicitAPI):
         fundingRate = self.safe_number(contract, 'funding_rate')
         fundingTime = self.safe_timestamp(contract, 'funding_next_apply')
         fundingRateIndicative = self.safe_number(contract, 'funding_rate_indicative')
+        fundingInterval = Precise.string_mul('1000', self.safe_string(contract, 'funding_interval'))
         return {
             'info': contract,
             'symbol': symbol,
@@ -1820,18 +2305,30 @@ class gate(Exchange, ImplicitAPI):
             'previousFundingRate': None,
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
+            'interval': self.parse_funding_interval(fundingInterval),
         }
 
-    def fetch_network_deposit_address(self, code: str, params={}):
-        self.load_markets()
+    def parse_funding_interval(self, interval: Str) -> Str:
+        intervals = {
+            '3600000': '1h',
+            '14400000': '4h',
+            '28800000': '8h',
+            '57600000': '16h',
+            '86400000': '24h',
+        }
+        return self.safe_string(intervals, interval, interval)
+
+    def fetch_network_deposit_address(self, code: str, params: dict = {}) -> dict:
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'],
+            'currency': currency['id'],  # todo: currencies have network-junctions
         }
         response = self.privateWalletGetDepositAddress(self.extend(request, params))
-        addresses = self.safe_value(response, 'multichain_addresses')
+        addresses = self.safe_list(response, 'multichain_addresses', [])
         currencyId = self.safe_string(response, 'currency')
-        code = self.safe_currency_code(currencyId)
+        codeValue = self.safe_currency_code(currencyId)
         result = {}
         for i in range(0, len(addresses)):
             entry = addresses[i]
@@ -1845,101 +2342,95 @@ class gate(Exchange, ImplicitAPI):
             #    }
             #
             obtainFailed = self.safe_integer(entry, 'obtain_failed')
-            if obtainFailed:
+            if (obtainFailed is not None) and (obtainFailed != 0):
                 continue
             network = self.safe_string(entry, 'chain')
             address = self.safe_string(entry, 'address')
             tag = self.safe_string(entry, 'payment_id')
             result[network] = {
                 'info': entry,
-                'code': code,  # kept here for backward-compatibility, but will be removed soon
-                'currency': code,
+                'code': codeValue,  # kept here for backward-compatibility, but will be removed soon
+                'currency': codeValue,
                 'address': address,
                 'tag': tag,
             }
         return result
 
-    def fetch_deposit_address(self, code: str, params={}):
+    def fetch_deposit_addresses_by_network(self, code: str, params: dict = {}) -> DepositAddresses:
         """
-        fetch the deposit address for a currency associated with self account
-        :see: https://www.gate.io/docs/developers/apiv4/en/#generate-currency-deposit-address
-        :param str code: unified currency code
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.network]: unified network code(not used directly by gate.io but used by ccxt to filter the response)
-        :returns dict: an `address structure <https://docs.ccxt.com/#/?id=address-structure>`
+        fetch a dictionary of addresses for a currency, indexed by network
+
+        https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
+
+        :param str code: unified currency code of the currency for the deposit address
+        :param dict [params]: extra parameters specific to the api endpoint
+        :returns dict: a dictionary of `address structures <https://docs.ccxt.com/?id=address-structure>` indexed by the network
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
-        rawNetwork = self.safe_string_upper(params, 'network')
-        params = self.omit(params, 'network')
         request = {
             'currency': currency['id'],
         }
         response = self.privateWalletGetDepositAddress(self.extend(request, params))
-        #
-        #    {
-        #        "currency": "XRP",
-        #        "address": "rHcFoo6a9qT5NHiVn1THQRhsEGcxtYCV4d 391331007",
-        #        "multichain_addresses": [
-        #            {
-        #                "chain": "XRP",
-        #                "address": "rHcFoo6a9qT5NHiVn1THQRhsEGcxtYCV4d",
-        #                "payment_id": "391331007",
-        #                "payment_name": "Tag",
-        #                "obtain_failed": 0
-        #            }
-        #        ]
-        #    }
-        #
+        chains = self.safe_list(response, 'multichain_addresses', [])
         currencyId = self.safe_string(response, 'currency')
-        code = self.safe_currency_code(currencyId)
-        networkId = self.network_code_to_id(rawNetwork, code)
-        network = None
-        tag = None
-        address = None
-        if networkId is not None:
-            addresses = self.safe_value(response, 'multichain_addresses')
-            for i in range(0, len(addresses)):
-                entry = addresses[i]
-                entryNetwork = self.safe_string(entry, 'chain')
-                if networkId == entryNetwork:
-                    obtainFailed = self.safe_integer(entry, 'obtain_failed')
-                    if obtainFailed:
-                        break
-                    address = self.safe_string(entry, 'address')
-                    tag = self.safe_string(entry, 'payment_id')
-                    network = self.network_id_to_code(networkId, code)
-                    break
-        else:
-            addressField = self.safe_string(response, 'address')
-            if addressField is not None:
-                if addressField.find('New address is being generated for you, please wait') >= 0:
-                    raise BadResponse(self.id + ' ' + 'New address is being generated for you, please wait a few seconds and try again to get the address.')
-                if addressField.find(' ') >= 0:
-                    splitted = addressField.split(' ')
-                    address = splitted[0]
-                    tag = splitted[1]
-                else:
-                    address = addressField
+        currency = self.safe_currency(currencyId, currency)
+        parsed = self.parse_deposit_addresses(chains, None, False)
+        return self.index_by(parsed, 'network')
+
+    def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
+        """
+        fetch the deposit address for a currency associated with self account
+
+        https://www.gate.com/docs/developers/apiv4/en/#generate-currency-deposit-address
+
+        :param str code: unified currency code
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.network]: unified network code(not used directly by gate.com but used by ccxt to filter the response)
+        :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
+        chainsIndexedByIdRaw = self.fetch_deposit_addresses_by_network(code, paramsNetworkCode)
+        chainsIndexedById = chainsIndexedByIdRaw
+        selectedNetworkIdOrCode = self.select_network_key_from_networks(code, networkCode, chainsIndexedById, True)
+        return self.safe_dict(chainsIndexedById, selectedNetworkIdOrCode)
+
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
+        #
+        #     {
+        #         chain: "BTC",
+        #         address: "1Nxu.......Ys",
+        #         payment_id: "",
+        #         payment_name: "",
+        #         obtain_failed: "0",
+        #     }
+        #
+        address = self.safe_string(depositAddress, 'address')
         self.check_address(address)
+        code = self.safe_string(currency, 'code')
         return {
-            'info': response,
-            'code': code,  # kept here for backward-compatibility, but will be removed soon
+            'info': depositAddress,
             'currency': code,
             'address': address,
-            'tag': tag,
-            'network': network,
+            'tag': self.safe_string(depositAddress, 'payment_id'),
+            'network': self.network_id_to_code(self.safe_string(depositAddress, 'chain'), code),
         }
 
-    def fetch_trading_fee(self, symbol: str, params={}):
+    def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
         fetch the trading fees for a market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-personal-trading-fee
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `fee structure <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a `fee structure <https://docs.ccxt.com/?id=fee-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'currency_pair': market['id'],
@@ -1950,7 +2441,7 @@ class gate(Exchange, ImplicitAPI):
         #        "user_id": 1486602,
         #        "taker_fee": "0.002",
         #        "maker_fee": "0.002",
-        #        "gt_discount": True,
+        #        "gt_discount": true,
         #        "gt_taker_fee": "0.0015",
         #        "gt_maker_fee": "0.0015",
         #        "loan_fee": "0.18",
@@ -1961,21 +2452,24 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_trading_fee(response, market)
 
-    def fetch_trading_fees(self, params={}):
+    def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-personal-trading-fee
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-fees
+
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>` indexed by market symbols
+        :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateWalletGetFee(params)
         #
         #    {
         #        "user_id": 1486602,
         #        "taker_fee": "0.002",
         #        "maker_fee": "0.002",
-        #        "gt_discount": True,
+        #        "gt_discount": true,
         #        "gt_taker_fee": "0.0015",
         #        "gt_maker_fee": "0.0015",
         #        "loan_fee": "0.18",
@@ -1986,21 +2480,22 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_trading_fees(response)
 
-    def parse_trading_fees(self, response):
+    def parse_trading_fees(self, response: dict) -> TradingFees:
         result = {}
-        for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+        symbols = self.symbols
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             market = self.market(symbol)
             result[symbol] = self.parse_trading_fee(response, market)
         return result
 
-    def parse_trading_fee(self, info, market: Market = None):
+    def parse_trading_fee(self, info: dict, market: Market = None) -> TradingFeeInterface:
         #
         #    {
         #        "user_id": 1486602,
         #        "taker_fee": "0.002",
         #        "maker_fee": "0.002",
-        #        "gt_discount": True,
+        #        "gt_discount": true,
         #        "gt_taker_fee": "0.0015",
         #        "gt_maker_fee": "0.0015",
         #        "loan_fee": "0.18",
@@ -2009,29 +2504,42 @@ class gate(Exchange, ImplicitAPI):
         #        "futures_maker_fee": "0"
         #    }
         #
-        gtDiscount = self.safe_value(info, 'gt_discount')
-        taker = 'gt_taker_fee' if gtDiscount else 'taker_fee'
-        maker = 'gt_maker_fee' if gtDiscount else 'maker_fee'
-        contract = self.safe_value(market, 'contract')
-        takerKey = 'futures_taker_fee' if contract else taker
-        makerKey = 'futures_maker_fee' if contract else maker
+        gtDiscount = self.safe_bool(info, 'gt_discount', False)
+        taker = 'taker_fee'
+        if gtDiscount:
+            taker = 'gt_taker_fee'
+        maker = 'maker_fee'
+        if gtDiscount:
+            maker = 'gt_maker_fee'
+        contract = self.safe_bool(market, 'contract', False)
+        takerKey = taker
+        if contract:
+            takerKey = 'futures_taker_fee'
+        makerKey = maker
+        if contract:
+            makerKey = 'futures_maker_fee'
         return {
             'info': info,
             'symbol': self.safe_string(market, 'symbol'),
             'maker': self.safe_number(info, makerKey),
             'taker': self.safe_number(info, takerKey),
+            'percentage': None,
+            'tierBased': None,
         }
 
-    def fetch_transaction_fees(self, codes: List[str] = None, params={}):
+    def fetch_transaction_fees(self, codes: Strings = None, params: dict = {}):
         """
-         * @deprecated
+ @deprecated
         please use fetchDepositWithdrawFees instead
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-withdrawal-status
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
+
         :param str[]|None codes: list of unified currency codes
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateWalletGetWithdrawStatus(params)
         #
         #    {
@@ -2054,19 +2562,21 @@ class gate(Exchange, ImplicitAPI):
         withdrawFees = {}
         for i in range(0, len(response)):
             withdrawFees = {}
-            entry = response[i]
+            entry = self.safe_dict(response, i, {})
             currencyId = self.safe_string(entry, 'currency')
             code = self.safe_currency_code(currencyId)
             if (codes is not None) and not self.in_array(code, codes):
                 continue
-            withdrawFixOnChains = self.safe_value(entry, 'withdraw_fix_on_chains')
+            withdrawFixOnChains = self.safe_dict(entry, 'withdraw_fix_on_chains')
             if withdrawFixOnChains is None:
                 withdrawFees = self.safe_number(entry, 'withdraw_fix')
             else:
-                chainKeys = list(withdrawFixOnChains.keys())
-                for j in range(0, len(chainKeys)):
-                    chainKey = chainKeys[j]
-                    withdrawFees[chainKey] = self.parse_number(withdrawFixOnChains[chainKey])
+                networkIds = list(withdrawFixOnChains.keys())
+                for j in range(0, len(networkIds)):
+                    networkId = networkIds[j]
+                    networkCode = self.network_id_to_code(networkId, code)
+                    if networkCode is not None:
+                        withdrawFees[networkCode] = self.parse_number(withdrawFixOnChains[networkId])
             result[code] = {
                 'withdraw': withdrawFees,
                 'deposit': None,
@@ -2074,15 +2584,18 @@ class gate(Exchange, ImplicitAPI):
             }
         return result
 
-    def fetch_deposit_withdraw_fees(self, codes: Strings = None, params={}):
+    def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
         """
         fetch deposit and withdraw fees
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-withdrawal-status
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-withdrawal-status
+
         :param str[]|None codes: list of unified currency codes
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a list of `fee structures <https://docs.ccxt.com/#/?id=fee-structure>`
+        :returns dict: a list of `fee structures <https://docs.ccxt.com/?id=fee-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privateWalletGetWithdrawStatus(params)
         #
         #    [
@@ -2105,7 +2618,7 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_withdraw_fees(response, codes, 'currency')
 
-    def parse_deposit_withdraw_fee(self, fee, currency: Currency = None):
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
         #
         #    {
         #        "currency": "MTN",
@@ -2123,7 +2636,7 @@ class gate(Exchange, ImplicitAPI):
         #        }
         #    }
         #
-        withdrawFixOnChains = self.safe_value(fee, 'withdraw_fix_on_chains')
+        withdrawFixOnChains = self.safe_dict(fee, 'withdraw_fix_on_chains')
         result = {
             'info': fee,
             'withdraw': {
@@ -2140,43 +2653,51 @@ class gate(Exchange, ImplicitAPI):
             chainKeys = list(withdrawFixOnChains.keys())
             for i in range(0, len(chainKeys)):
                 chainKey = chainKeys[i]
-                result['networks'][chainKey] = {
-                    'withdraw': {
-                        'fee': self.parse_number(withdrawFixOnChains[chainKey]),
-                        'percentage': False,
-                    },
-                    'deposit': {
-                        'fee': None,
-                        'percentage': None,
-                    },
-                }
+                currencyId = self.safe_string(fee, 'currency')
+                code = self.safe_currency_code(currencyId, currency)
+                networkCode = self.network_id_to_code(chainKey, code)
+                if networkCode is not None:
+                    result['networks'][networkCode] = {
+                        'withdraw': {
+                            'fee': self.parse_number(withdrawFixOnChains[chainKey]),
+                            'percentage': False,
+                        },
+                        'deposit': {
+                            'fee': None,
+                            'percentage': None,
+                        },
+                    }
         return result
 
-    def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
         fetch the history of funding payments paid and received on self account
-        :see: https://www.gate.io/docs/developers/apiv4/en/#query-account-book-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#query-account-book-3
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `funding history structure <https://docs.ccxt.com/#/?id=funding-history-structure>`
+        :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
-        self.load_markets()
-        # defaultType = 'future'
+        if self.markets is None:
+            self.load_markets()
+        # let defaultType = 'future';
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
+        symbolResolved = market['symbol'] if (market is not None) else None
         type, query = self.handle_market_type_and_params('fetchFundingHistory', market, params)
         request, requestParams = self.prepare_request(market, type, query)
         request['type'] = 'fund'  # 'dnw' 'pnl' 'fee' 'refr' 'fund' 'point_dnw' 'point_fee' 'point_refr'
         if since is not None:
-            request['from'] = since / 1000
+            # from should be integer
+            request['from'] = self.parse_to_int(since / 1000)
         if limit is not None:
             request['limit'] = limit
-        response = None
+        response: List
         if type == 'swap':
             response = self.privateFuturesGetSettleAccountBook(self.extend(request, requestParams))
         elif type == 'future':
@@ -2195,18 +2716,18 @@ class gate(Exchange, ImplicitAPI):
         #        ...
         #    ]
         #
-        return self.parse_funding_histories(response, symbol, since, limit)
+        return self.parse_funding_histories(response, symbolResolved, since, limit)
 
-    def parse_funding_histories(self, response, symbol, since, limit) -> List[FundingHistory]:
+    def parse_funding_histories(self, response: list, symbol: Str, since: Int, limit: Int) -> list[FundingHistory]:
         result = []
         for i in range(0, len(response)):
-            entry = response[i]
+            entry = self.safe_dict(response, i)
             funding = self.parse_funding_history(entry)
             result.append(funding)
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
-    def parse_funding_history(self, info, market: Market = None):
+    def parse_funding_history(self, info: dict, market: Market = None) -> FundingHistory:
         #
         #    {
         #        "time": 1646899200,
@@ -2218,51 +2739,57 @@ class gate(Exchange, ImplicitAPI):
         #
         timestamp = self.safe_timestamp(info, 'time')
         marketId = self.safe_string(info, 'text')
-        market = self.safe_market(marketId, market, '_', 'swap')
+        marketResolved = self.safe_market(marketId, market, '_', 'swap')
         return {
             'info': info,
-            'symbol': self.safe_string(market, 'symbol'),
-            'code': self.safe_string(market, 'settle'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
+            'code': self.safe_string(marketResolved, 'settle'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'id': None,
             'amount': self.safe_number(info, 'change'),
         }
 
-    def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-order-book
-        :see: https://www.gate.io/docs/developers/apiv4/en/#futures-order-book
-        :see: https://www.gate.io/docs/developers/apiv4/en/#futures-order-book-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#options-order-book
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-market-depth-information
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-market-depth-information-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-options-contract-order-book
+
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/#/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         #
-        #     request = {
+        #     const request: Dict = {
         #         'currency_pair': market['id'],
-        #         'interval': '0',  # depth, 0 means no aggregation is applied, default to 0
-        #         'limit': limit,  # maximum number of order depth data in asks or bids
-        #         'with_id': True,  # return order book ID
-        #     }
+        #         'interval': '0', // depth, 0 means no aggregation is applied, default to 0
+        #         'limit': limit, // maximum number of order depth data in asks or bids
+        #         'with_id': true, // return order book ID
+        #     };
         #
-        request, query = self.prepare_request(market, market['type'], params)
+        request, query = self.prepare_request(market, self.safe_string(market, 'type'), params)
         if limit is not None:
-            request['limit'] = limit  # default 10, max 100
+            # gateeu returns an empty book for a spot limit above 100
+            maxSpotLimit = self.parse_to_int(self.handle_option('fetchOrderBook', 'maxSpotLimit', 1000))
+            maxLimit = maxSpotLimit if (self.safe_bool(market, 'spot', False)) else 300
+            request['limit'] = min(limit, maxLimit)
         request['with_id'] = True
-        response = None
-        if market['spot'] or market['margin']:
+        response: dict
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'margin', False)):
             response = self.publicSpotGetOrderBook(self.extend(request, query))
-        elif market['swap']:
+        elif self.safe_bool(market, 'swap', False):
             response = self.publicFuturesGetSettleOrderBook(self.extend(request, query))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.publicDeliveryGetSettleOrderBook(self.extend(request, query))
-        elif market['option']:
+        elif self.safe_bool(market, 'option', False):
             response = self.publicOptionsGetOrderBook(self.extend(request, query))
         else:
             raise NotSupported(self.id + ' fetchOrderBook() not support self market type')
@@ -2330,38 +2857,44 @@ class gate(Exchange, ImplicitAPI):
         #         "update": 1634350208.724
         #     }
         #
-        timestamp = self.safe_integer(response, 'current')
-        if not market['spot']:
-            timestamp = timestamp * 1000
-        priceKey = 0 if market['spot'] else 'p'
-        amountKey = 1 if market['spot'] else 's'
+        current = self.safe_integer(response, 'current')
+        if current is None:
+            raise ExchangeError(self.id + ' method() missing timestamp')
+        timestamp = current
+        if not self.safe_bool(market, 'spot', False):
+            timestamp = current * 1000
+        priceKey = 0 if (self.safe_bool(market, 'spot', False)) else 'p'
+        amountKey = 1 if (self.safe_bool(market, 'spot', False)) else 's'
         nonce = self.safe_integer(response, 'id')
         result = self.parse_order_book(response, symbol, timestamp, 'bids', 'asks', priceKey, amountKey)
         result['nonce'] = nonce
         return result
 
-    def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-details-of-a-specifc-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-tickers
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-tickers-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-tickers-of-options-contracts
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
+        https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
+        https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `ticker structure <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request, query = self.prepare_request(market, None, params)
-        response = None
-        if market['spot'] or market['margin']:
+        response: dict
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'margin', False)):
             response = self.publicSpotGetTickers(self.extend(request, query))
-        elif market['swap']:
+        elif self.safe_bool(market, 'swap', False):
             response = self.publicFuturesGetSettleTickers(self.extend(request, query))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.publicDeliveryGetSettleTickers(self.extend(request, query))
-        elif market['option']:
+        elif self.safe_bool(market, 'option', False):
             marketId = market['id']
             optionParts = marketId.split('-')
             request['underlying'] = self.safe_string(optionParts, 0)
@@ -2369,17 +2902,21 @@ class gate(Exchange, ImplicitAPI):
         else:
             raise NotSupported(self.id + ' fetchTicker() not support self market type')
         ticker = None
-        if market['option']:
+        if self.safe_bool(market, 'option', False):
+            optionMarketId = self.safe_string(market, 'id')
             for i in range(0, len(response)):
-                entry = response[i]
-                if entry['name'] == market['id']:
+                entry = self.safe_dict(response, i)
+                entryName = self.safe_string(entry, 'name')
+                if entryName == optionMarketId:
                     ticker = entry
                     break
         else:
-            ticker = self.safe_value(response, 0)
+            ticker = self.safe_dict(response, 0)
+        if ticker is None:
+            raise NullResponse(self.id + ' fetchTicker() returned empty response')
         return self.parse_ticker(ticker, market)
 
-    def parse_ticker(self, ticker, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         # SPOT
         #
@@ -2421,10 +2958,10 @@ class gate(Exchange, ImplicitAPI):
         #        "t": 1671363004228,
         #        "u": 9793320464,
         #        "s": "BTC_USDT",
-        #        "b": "16716.8",  # best bid price
-        #        "B": "0.0134",  # best bid size
-        #        "a": "16716.9",  # best ask price
-        #        "A": "0.0353"  # best ask size
+        #        "b": "16716.8", // best bid price
+        #        "B": "0.0134", // best bid size
+        #        "a": "16716.9", // best ask price
+        #        "A": "0.0353" // best ask size
         #     }
         #
         # option
@@ -2449,7 +2986,9 @@ class gate(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string_n(ticker, ['currency_pair', 'contract', 'name'])
-        marketType = 'contract' if ('mark_price' in ticker) else 'spot'
+        marketType = 'spot'
+        if 'mark_price' in ticker:
+            marketType = 'contract'
         symbol = self.safe_symbol(marketId, market, '_', marketType)
         last = self.safe_string_2(ticker, 'last', 'last_price')
         ask = self.safe_string_n(ticker, ['lowest_ask', 'a', 'ask1_price'])
@@ -2486,29 +3025,34 @@ class gate(Exchange, ImplicitAPI):
             'average': None,
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
+            'markPrice': self.safe_string(ticker, 'mark_price'),
+            'indexPrice': self.safe_string(ticker, 'index_price'),
             'info': ticker,
         }, market)
 
-    def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-details-of-a-specifc-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-tickers
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-tickers-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-tickers-of-options-contracts
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-currency-pair-ticker-information
+        https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
+        https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+
         :param str[]|None symbols: unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/#/?id=ticker-structure>`
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
-        symbols = self.market_symbols(symbols)
-        first = self.safe_string(symbols, 0)
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        first = self.safe_string(symbolsNormalized, 0)
         market = None
         if first is not None:
             market = self.market(first)
         type, query = self.handle_market_type_and_params('fetchTickers', market, params)
         request, requestParams = self.prepare_request(None, type, query)
-        response = None
+        response: dict
         request['timezone'] = 'utc0'  # default to utc
         if type == 'spot' or type == 'margin':
             response = self.publicSpotGetTickers(self.extend(request, requestParams))
@@ -2517,16 +3061,16 @@ class gate(Exchange, ImplicitAPI):
         elif type == 'future':
             response = self.publicDeliveryGetSettleTickers(self.extend(request, requestParams))
         elif type == 'option':
-            self.check_required_argument('fetchTickers', symbols, 'symbols')
-            marketId = market['id']
+            self.check_required_argument('fetchTickers', symbolsNormalized, 'symbols')
+            marketId = self.safe_string(market, 'id')
             optionParts = marketId.split('-')
             request['underlying'] = self.safe_string(optionParts, 0)
             response = self.publicOptionsGetTickers(self.extend(request, requestParams))
         else:
             raise NotSupported(self.id + ' fetchTickers() not support self market type, provide symbols or set params["defaultType"] to one from spot/margin/swap/future/option')
-        return self.parse_tickers(response, symbols)
+        return self.parse_tickers(response, symbolsNormalized)
 
-    def parse_balance_helper(self, entry):
+    def parse_balance_helper(self, entry: dict) -> dict:
         account = self.account()
         account['used'] = self.safe_string_2(entry, 'freeze', 'locked')
         account['free'] = self.safe_string(entry, 'available')
@@ -2535,25 +3079,41 @@ class gate(Exchange, ImplicitAPI):
             account['debt'] = self.safe_string(entry, 'borrowed')
         return account
 
-    def fetch_balance(self, params={}) -> Balances:
+    def fetch_balance(self, params: dict = {}) -> Balances:
         """
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
+        https://www.gate.com/docs/developers/apiv4/en/#list-spot-trading-accounts
+        https://www.gate.com/docs/developers/apiv4/en/#margin-account-list
+        https://www.gate.com/docs/developers/apiv4/en/#funding-account-list
+        https://www.gate.com/docs/developers/apiv4/en/#get-futures-account
+        https://www.gate.com/docs/developers/apiv4/en/#get-futures-account-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-account-information
+
         :param dict [params]: exchange specific parameters
         :param str [params.type]: spot, margin, swap or future, if not provided self.options['defaultType'] is used
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided self.options['defaultMarginMode'] is used
         :param str [params.symbol]: margin only - unified ccxt symbol
+        :param boolean [params.unifiedAccount]: default False, set to True for fetching the unified account balance
+        :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
         symbol = self.safe_string(params, 'symbol')
-        params = self.omit(params, 'symbol')
-        type, query = self.handle_market_type_and_params('fetchBalance', None, params)
+        paramsOmitted = self.omit(params, 'symbol')
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(paramsOmitted, 'fetchBalance', 'unifiedAccount', False)
+        type, query = self.handle_market_type_and_params('fetchBalance', None, paramsUnifiedAccount)
         request, requestParams = self.prepare_request(None, type, query)
         marginMode, requestQuery = self.get_margin_mode(False, requestParams)
         if symbol is not None:
             market = self.market(symbol)
             request['currency_pair'] = market['id']
-        response = None
-        if type == 'spot':
+        response: dict
+        if isUnifiedAccount:
+            response = self.privateUnifiedGetAccounts(self.extend(request, paramsUnifiedAccount))
+        elif type == 'spot':
             if marginMode == 'spot':
                 response = self.privateSpotGetAccounts(self.extend(request, requestQuery))
             elif marginMode == 'margin':
@@ -2583,8 +3143,8 @@ class gate(Exchange, ImplicitAPI):
         #             "currency": "DBC",
         #             "available": "0",
         #             "locked": "0"
-        #             "lent": "0",  # margin funding only
-        #             "total_lent": "0"  # margin funding only
+        #             "lent": "0", // margin funding only
+        #             "total_lent": "0" // margin funding only
         #         },
         #         ...
         #     ]
@@ -2594,7 +3154,7 @@ class gate(Exchange, ImplicitAPI):
         #    [
         #        {
         #            "currency_pair": "DOGE_USDT",
-        #            "locked": False,
+        #            "locked": false,
         #            "risk": "9999.99",
         #            "base": {
         #                "currency": "DOGE",
@@ -2618,7 +3178,7 @@ class gate(Exchange, ImplicitAPI):
         #
         #    {
         #        "user_id": 10406147,
-        #        "locked": False,
+        #        "locked": false,
         #        "balances": {
         #            "USDT": {
         #                "available": "1",
@@ -2654,7 +3214,7 @@ class gate(Exchange, ImplicitAPI):
         #        "unrealised_pnl": "13.315100000006",
         #        "total": "12.51345151332",
         #        "available": "0",
-        #        "in_dual_mode": False,
+        #        "in_dual_mode": false,
         #        "currency": "USDT",
         #        "position_margin": "12.51345151332",
         #        "user": "6333333",
@@ -2703,7 +3263,7 @@ class gate(Exchange, ImplicitAPI):
         #         },
         #         "total": "32",
         #         "available": "32",
-        #         "liq_triggered": False,
+        #         "liq_triggered": false,
         #         "maint_margin": "0",
         #         "ask_order_margin": "0",
         #         "point": "0",
@@ -2712,18 +3272,69 @@ class gate(Exchange, ImplicitAPI):
         #         "equity": "32",
         #         "user": 5691076,
         #         "currency": "USDT",
-        #         "short_enabled": False,
+        #         "short_enabled": false,
         #         "orders_limit": 10
+        #     }
+        #
+        # unified
+        #
+        #     {
+        #         "user_id": 10001,
+        #         "locked": false,
+        #         "balances": {
+        #             "ETH": {
+        #                 "available": "0",
+        #                 "freeze": "0",
+        #                 "borrowed": "0.075393666654",
+        #                 "negative_liab": "0",
+        #                 "futures_pos_liab": "0",
+        #                 "equity": "1016.1",
+        #                 "total_freeze": "0",
+        #                 "total_liab": "0"
+        #             },
+        #             "POINT": {
+        #                 "available": "9999999999.017023138734",
+        #                 "freeze": "0",
+        #                 "borrowed": "0",
+        #                 "negative_liab": "0",
+        #                 "futures_pos_liab": "0",
+        #                 "equity": "12016.1",
+        #                 "total_freeze": "0",
+        #                 "total_liab": "0"
+        #             },
+        #             "USDT": {
+        #                 "available": "0.00000062023",
+        #                 "freeze": "0",
+        #                 "borrowed": "0",
+        #                 "negative_liab": "0",
+        #                 "futures_pos_liab": "0",
+        #                 "equity": "16.1",
+        #                 "total_freeze": "0",
+        #                 "total_liab": "0"
+        #             }
+        #         },
+        #         "total": "230.94621713",
+        #         "borrowed": "161.66395521",
+        #         "total_initial_margin": "1025.0524665088",
+        #         "total_margin_balance": "3382495.944473949183",
+        #         "total_maintenance_margin": "205.01049330176",
+        #         "total_initial_margin_rate": "3299.827135672679",
+        #         "total_maintenance_margin_rate": "16499.135678363399",
+        #         "total_available_margin": "3381470.892007440383",
+        #         "unified_account_total": "3381470.892007440383",
+        #         "unified_account_total_liab": "0",
+        #         "unified_account_total_equity": "100016.1",
+        #         "leverage": "2"
         #     }
         #
         result = {
             'info': response,
         }
-        isolated = marginMode == 'margin'
+        isolated = marginMode == 'margin' and type == 'spot'
         data = response
-        if 'balances' in data:  # True for cross_margin
+        if 'balances' in data:  # True for cross_margin and unified
             flatBalances = []
-            balances = self.safe_value(data, 'balances', [])
+            balances = self.safe_dict(data, 'balances', {})
             # inject currency and create an artificial balance object
             # so it can follow the existent flow
             keys = list(balances.keys())
@@ -2736,29 +3347,26 @@ class gate(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             entry = data[i]
             if isolated:
-                marketId = self.safe_string(entry, 'currency_pair')
-                symbolInner = self.safe_symbol(marketId, None, '_', 'margin')
-                base = self.safe_value(entry, 'base', {})
-                quote = self.safe_value(entry, 'quote', {})
+                base = self.safe_dict(entry, 'base', {})
+                quote = self.safe_dict(entry, 'quote', {})
                 baseCode = self.safe_currency_code(self.safe_string(base, 'currency'))
                 quoteCode = self.safe_currency_code(self.safe_string(quote, 'currency'))
-                subResult = {}
-                subResult[baseCode] = self.parse_balance_helper(base)
-                subResult[quoteCode] = self.parse_balance_helper(quote)
-                result[symbolInner] = self.safe_balance(subResult)
+                result = self.merge_balance_account(result, baseCode, self.parse_balance_helper(base))
+                result = self.merge_balance_account(result, quoteCode, self.parse_balance_helper(quote))
             else:
                 code = self.safe_currency_code(self.safe_string(entry, 'currency'))
                 result[code] = self.parse_balance_helper(entry)
-        returnResult = result if isolated else self.safe_balance(result)
-        return returnResult
+        return self.safe_balance(result)
 
-    def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params={}) -> List[list]:
+    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#market-candlesticks       # spot
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-futures-candlesticks  # swap
-        :see: https://www.gate.io/docs/developers/apiv4/en/#market-candlesticks       # future
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-options-candlesticks  # option
+
+        https://www.gate.com/docs/developers/apiv4/en/#market-k-line-chart                       # spot
+        https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart               # swap
+        https://www.gate.com/docs/developers/apiv4/en/#futures-market-k-line-chart-2             # future
+        https://www.gate.com/docs/developers/apiv4/en/#options-contract-market-candlestick-chart  # option
+
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
@@ -2767,31 +3375,32 @@ class gate(Exchange, ImplicitAPI):
         :param str [params.price]: "mark" or "index" for mark price and index price candles
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume(units in quote currency)
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume(units in quote currency)
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 1000)
-        if market['option']:
-            return self.fetch_option_ohlcv(symbol, timeframe, since, limit, params)
-        price = self.safe_string(params, 'price')
-        request = {}
-        request, params = self.prepare_request(market, None, params)
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000)
+        if self.safe_bool(market, 'option', False):
+            return self.fetch_option_ohlcv(symbol, timeframe, since, limit, paramsPaginate)
+        price = self.safe_string(paramsPaginate, 'price')
+        request, paramsRequest = self.prepare_request(market, None, paramsPaginate)
         request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
-        maxLimit = 1000
-        limit = maxLimit if (limit is None) else min(limit, maxLimit)
-        until = self.safe_integer(params, 'until')
-        if until is not None:
-            until = self.parse_to_int(until / 1000)
-            params = self.omit(params, 'until')
+        maxLimit = 1999 if (self.safe_bool(market, 'contract', False)) else 1000
+        limitValue = maxLimit if (limit is None) else min(limit, maxLimit)
+        untilMs = self.safe_integer(paramsRequest, 'until')
+        until = None
+        if untilMs is not None:
+            until = self.parse_to_int(untilMs / 1000)
+        paramsOmitted = self.omit(paramsRequest, 'until')
         if since is not None:
             duration = self.parse_timeframe(timeframe)
-            request['from'] = self.parse_to_int(since / 1000)
-            distance = (limit - 1) * duration
-            toTimestamp = self.sum(request['from'], distance)
+            fromTimestamp = self.parse_to_int(since / 1000)
+            request['from'] = fromTimestamp
+            distance = (limitValue - 1) * duration
+            toTimestamp = self.sum(fromTimestamp, distance)
             currentTimestamp = self.seconds()
             to = min(toTimestamp, currentTimestamp)
             if until is not None:
@@ -2801,53 +3410,67 @@ class gate(Exchange, ImplicitAPI):
         else:
             if until is not None:
                 request['to'] = until
-            request['limit'] = limit
-        response = None
-        if market['contract']:
-            maxLimit = 1999
+            request['limit'] = limitValue
+        response = []
+        if self.safe_bool(market, 'contract', False):
             isMark = (price == 'mark')
             isIndex = (price == 'index')
             if isMark or isIndex:
                 request['contract'] = price + '_' + market['id']
-                params = self.omit(params, 'price')
-            if market['future']:
-                response = self.publicDeliveryGetSettleCandlesticks(self.extend(request, params))
-            elif market['swap']:
-                response = self.publicFuturesGetSettleCandlesticks(self.extend(request, params))
+            paramsContract = paramsOmitted
+            if isMark or isIndex:
+                paramsContract = self.omit(paramsOmitted, 'price')
+            if self.safe_bool(market, 'future', False):
+                response = self.publicDeliveryGetSettleCandlesticks(self.extend(request, paramsContract))
+            elif self.safe_bool(market, 'swap', False):
+                response = self.publicFuturesGetSettleCandlesticks(self.extend(request, paramsContract))
         else:
-            response = self.publicSpotGetCandlesticks(self.extend(request, params))
-        return self.parse_ohlcvs(response, market, timeframe, since, limit)
+            response = self.publicSpotGetCandlesticks(self.extend(request, paramsOmitted))
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limitValue)
 
-    def fetch_option_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params={}):
+    def fetch_option_ohlcv(self, symbol: str, timeframe: Str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         # separated option logic because the from, to and limit parameters weren't functioning
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        request = {}
-        request, params = self.prepare_request(market, None, params)
+        request, paramsValue = self.prepare_request(market, None, params)
         request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
-        response = self.publicOptionsGetCandlesticks(self.extend(request, params))
-        return self.parse_ohlcvs(response, market, timeframe, since, limit)
+        response = self.publicOptionsGetCandlesticks(self.extend(request, paramsValue))
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
 
-    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
         fetches historical funding rate prices
-        :see: https://www.gate.io/docs/developers/apiv4/en/#funding-rate-history
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-all-futures-trading-statistics
+
         :param str symbol: unified symbol of the market to fetch the funding rate history for
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
-        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/#/?id=funding-rate-history-structure>` to fetch
+        :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/#/?id=funding-rate-history-structure>`
+        :param int [params.until]: timestamp in ms of the latest funding rate to fetch
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
+        if paginate:
+            return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000)
         market = self.market(symbol)
-        if not market['swap']:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRateHistory() supports swap contracts only')
-        request, query = self.prepare_request(market, None, params)
+        request, paramsRequest = self.prepare_request(market, None, paramsPaginate)
         if limit is not None:
             request['limit'] = limit
-        response = self.publicFuturesGetSettleFundingRate(self.extend(request, query))
+        if since is not None:
+            request['from'] = self.parse_to_int(since / 1000)
+        until = self.safe_integer(paramsRequest, 'until')
+        if until is not None:
+            request['to'] = self.parse_to_int(until / 1000)
+        response = self.publicFuturesGetSettleFundingRate(self.extend(request, self.omit(paramsRequest, 'until')))
         #
         #     {
         #         "r": "0.00063521",
@@ -2856,7 +3479,7 @@ class gate(Exchange, ImplicitAPI):
         #
         rates = []
         for i in range(0, len(response)):
-            entry = response[i]
+            entry = self.safe_dict(response, i, {})
             timestamp = self.safe_timestamp(entry, 't')
             rates.append({
                 'info': entry,
@@ -2866,31 +3489,31 @@ class gate(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
-    def parse_ohlcv(self, ohlcv, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
         # Spot market candles
         #
         #    [
-        #        "1660957920",  # timestamp
-        #        "6227.070147198573",  # quote volume
-        #        "0.0000133485",  # close
-        #        "0.0000133615",  # high
-        #        "0.0000133347",  # low
-        #        "0.0000133468",  # open
-        #        "466641934.99"  # base volume
+        #        "1660957920", // timestamp
+        #        "6227.070147198573", // quote volume
+        #        "0.0000133485", // close
+        #        "0.0000133615", // high
+        #        "0.0000133347", // low
+        #        "0.0000133468", // open
+        #        "466641934.99" // base volume
         #    ]
         #
         #
         # Swap, Future, Option, Mark and Index price candles
         #
         #     {
-        #          "t":1632873600,         # Unix timestamp in seconds
-        #          "o": "41025",           # Open price
-        #          "h": "41882.17",        # Highest price
-        #          "c": "41776.92",        # Close price
-        #          "l": "40783.94"         # Lowest price
+        #          "t":1632873600,         // Unix timestamp in seconds
+        #          "o": "41025",           // Open price
+        #          "h": "41882.17",        // Highest price
+        #          "c": "41776.92",        // Close price
+        #          "l": "40783.94"         // Lowest price
         #     }
         #
         if isinstance(ohlcv, list):
@@ -2910,66 +3533,67 @@ class gate(Exchange, ImplicitAPI):
                 self.safe_number(ohlcv, 'h'),    # highest price
                 self.safe_number(ohlcv, 'l'),    # lowest price
                 self.safe_number(ohlcv, 'c'),    # close price
-                self.safe_number(ohlcv, 'v'),    # trading volume, None for mark or index price
+                self.safe_number(ohlcv, 'v'),    # trading volume, undefined for mark or index price
             ]
 
-    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-market-trades
-        :see: https://www.gate.io/docs/developers/apiv4/en/#futures-trading-history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#futures-trading-history-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#options-trade-history
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-market-transaction-records
+        https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records
+        https://www.gate.com/docs/developers/apiv4/en/#futures-market-transaction-records-2
+        https://www.gate.com/docs/developers/apiv4/en/#market-trade-records
+
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade to fetch
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=public-trades>`
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTrades', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, paramsPaginate)
         market = self.market(symbol)
         #
         # spot
         #
-        #     request = {
+        #     const request: Dict = {
         #         'currency_pair': market['id'],
-        #         'limit': limit,  # maximum number of records to be returned in a single list
-        #         'last_id': 'id',  # specify list staring point using the id of last record in previous list-query results
-        #         'reverse': False,  # True to retrieve records where id is smaller than the specified last_id, False to retrieve records where id is larger than the specified last_id
-        #     }
+        #         'limit': limit, // maximum number of records to be returned in a single list
+        #         'last_id': 'id', // specify list staring point using the id of last record in previous list-query results
+        #         'reverse': false, // true to retrieve records where id is smaller than the specified last_id, false to retrieve records where id is larger than the specified last_id
+        #     };
         #
         # swap, future
         #
-        #     request = {
+        #     const request: Dict = {
         #         'settle': market['settleId'],
         #         'contract': market['id'],
-        #         'limit': limit,  # maximum number of records to be returned in a single list
-        #         'last_id': 'id',  # specify list staring point using the id of last record in previous list-query results
-        #         'from': since / 1000),  # starting time in seconds, if not specified, to and limit will be used to limit response items
-        #         'to': self.seconds(),  # end time in seconds, default to current time
-        #     }
+        #         'limit': limit, // maximum number of records to be returned in a single list
+        #         'last_id': 'id', // specify list staring point using the id of last record in previous list-query results
+        #         'from': since / 1000), // starting time in seconds, if not specified, to and limit will be used to limit response items
+        #         'to': this.seconds (), // end time in seconds, default to current time
+        #     };
         #
-        request, query = self.prepare_request(market, None, params)
-        until = self.safe_integer_2(params, 'to', 'until')
+        request, query = self.prepare_request(market, None, paramsPaginate)
+        until = self.safe_integer_2(paramsPaginate, 'to', 'until')
         if until is not None:
-            params = self.omit(params, ['until'])
             request['to'] = self.parse_to_int(until / 1000)
         if limit is not None:
             request['limit'] = min(limit, 1000)  # default 100, max 1000
-        if since is not None and (market['contract']):
+        if since is not None and (self.safe_bool(market, 'contract', False)):
             request['from'] = self.parse_to_int(since / 1000)
-        response = None
+        response: List
         if market['type'] == 'spot' or market['type'] == 'margin':
             response = self.publicSpotGetTrades(self.extend(request, query))
-        elif market['swap']:
+        elif self.safe_bool(market, 'swap', False):
             response = self.publicFuturesGetSettleTrades(self.extend(request, query))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.publicDeliveryGetSettleTrades(self.extend(request, query))
         elif market['type'] == 'option':
             response = self.publicOptionsGetTrades(self.extend(request, query))
@@ -3017,23 +3641,26 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_trades(response, market, since, limit)
 
-    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all the trades made from a single order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-4
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+
         :param str id: order id
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOrderTrades() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         #
         #      [
         #          {
@@ -3053,16 +3680,17 @@ class gate(Exchange, ImplicitAPI):
         #          }
         #      ]
         #
-        response = self.fetch_my_trades(symbol, since, limit, {'order_id': id})
-        return response
+        return self.fetch_my_trades(symbol, since, limit, {'order_id': id})
 
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         Fetch personal trading history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-personal-trading-history-4
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-by-time-range
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-3
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-trading-records-4
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trades structures to retrieve
@@ -3076,30 +3704,34 @@ class gate(Exchange, ImplicitAPI):
         :param int [params.offset]: *contract only* list offset, starting from 0
         :param str [params.last_id]: *contract only* specify list staring point using the id of last record in previous list-query results
         :param int [params.count_total]: *contract only* whether to return total number matched, default to 0(no return)
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/#/?id=trade-structure>`
+        :param bool [params.unifiedAccount]: set to True for fetching trades in a unified account
+        :param bool [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
-        type = None
+            return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
         marginMode = None
         request = {}
-        market = self.market(symbol) if (symbol is not None) else None
-        until = self.safe_integer_2(params, 'until', 'till')
-        params = self.omit(params, ['until', 'till'])
-        type, params = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        query: dict
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        until = self.safe_integer(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, ['until'])
+        type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, paramsOmitted)
         contract = (type == 'swap') or (type == 'future') or (type == 'option')
         if contract:
-            request, params = self.prepare_request(market, type, params)
-            if type == 'option':
-                params = self.omit(params, 'order_id')
+            contractQuery: dict
+            request, contractQuery = self.prepare_request(market, type, paramsMarketType)
+            query = self.omit(contractQuery, 'order_id') if (type == 'option') else contractQuery
         else:
             if market is not None:
-                request['currency_pair'] = market['id']  # Should always be set for non-stop
-            marginMode, params = self.get_margin_mode(False, params)
+                request['currency_pair'] = market['id']  # Should always be set for non-trigger
+            marginMode, query = self.get_margin_mode(False, paramsMarketType)
             request['account'] = marginMode
         if limit is not None:
             request['limit'] = limit  # default 100, max 1000
@@ -3107,15 +3739,15 @@ class gate(Exchange, ImplicitAPI):
             request['from'] = self.parse_to_int(since / 1000)
         if until is not None:
             request['to'] = self.parse_to_int(until / 1000)
-        response = None
+        response: List
         if type == 'spot' or type == 'margin':
-            response = self.privateSpotGetMyTrades(self.extend(request, params))
+            response = self.privateSpotGetMyTrades(self.extend(request, query))
         elif type == 'swap':
-            response = self.privateFuturesGetSettleMyTradesTimerange(self.extend(request, params))
+            response = self.privateFuturesGetSettleMyTradesTimerange(self.extend(request, query))
         elif type == 'future':
-            response = self.privateDeliveryGetSettleMyTrades(self.extend(request, params))
+            response = self.privateDeliveryGetSettleMyTrades(self.extend(request, query))
         elif type == 'option':
-            response = self.privateOptionsGetMyTrades(self.extend(request, params))
+            response = self.privateOptionsGetMyTrades(self.extend(request, query))
         else:
             raise NotSupported(self.id + ' fetchMyTrades() not support self market type.')
         #
@@ -3184,10 +3816,11 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_trades(response, market, since, limit)
 
-    def parse_trade(self, trade, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # public
         #
+        #  spot:
         #     {
         #         "id": "1334253759",
         #         "create_time": "1626342738",
@@ -3197,6 +3830,18 @@ class gate(Exchange, ImplicitAPI):
         #         "amount": "0.0022",
         #         "price": "32452.16"
         #     }
+        #
+        #  swap:
+        #
+        #    {
+        #        "id": "442288327",
+        #        "contract": "BTC_USDT",
+        #        "create_time": "1739814676.707",
+        #        "create_time_ms": "1739814676.707",
+        #        "size": "-105",
+        #        "price": "95594.8"
+        #    }
+        #
         #
         # public ws
         #
@@ -3274,26 +3919,36 @@ class gate(Exchange, ImplicitAPI):
         #     }
         #
         id = self.safe_string_2(trade, 'id', 'trade_id')
-        timestamp = self.safe_timestamp_2(trade, 'time', 'create_time')
-        timestamp = self.safe_integer(trade, 'create_time_ms', timestamp)
+        timestamp = None
+        msString = self.safe_string(trade, 'create_time_ms')
+        if msString is not None:
+            msString = Precise.string_mul(msString, '1000')
+            msString = msString[0:13]
+            timestamp = self.parse_to_int(msString)
+        else:
+            timestamp = self.safe_timestamp_2(trade, 'time', 'create_time')
         marketId = self.safe_string_2(trade, 'currency_pair', 'contract')
-        marketType = 'contract' if ('contract' in trade) else 'spot'
-        market = self.safe_market(marketId, market, '_', marketType)
+        marketType = 'spot'
+        if 'contract' in trade:
+            marketType = 'contract'
+        marketResolved = self.safe_market(marketId, market, '_', marketType)
         amountString = self.safe_string_2(trade, 'amount', 'size')
         priceString = self.safe_string(trade, 'price')
-        contractSide = 'sell' if Precise.string_lt(amountString, '0') else 'buy'
+        contractSide = 'buy'
+        if Precise.string_lt(amountString, '0'):
+            contractSide = 'sell'
         amountString = Precise.string_abs(amountString)
         side = self.safe_string_2(trade, 'side', 'type', contractSide)
         orderId = self.safe_string(trade, 'order_id')
         feeAmount = self.safe_string(trade, 'fee')
-        gtFee = self.safe_string(trade, 'gt_fee')
-        pointFee = self.safe_string(trade, 'point_fee')
+        gtFee = self.omit_zero(self.safe_string(trade, 'gt_fee'))
+        pointFee = self.omit_zero(self.safe_string(trade, 'point_fee'))
         fees = []
         if feeAmount is not None:
             feeCurrencyId = self.safe_string(trade, 'fee_currency')
             feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
             if feeCurrencyCode is None:
-                feeCurrencyCode = self.safe_string(market, 'settle')
+                feeCurrencyCode = self.safe_string(marketResolved, 'settle')
             fees.append({
                 'cost': feeAmount,
                 'currency': feeCurrencyCode,
@@ -3306,7 +3961,7 @@ class gate(Exchange, ImplicitAPI):
         if pointFee is not None:
             fees.append({
                 'cost': pointFee,
-                'currency': 'GatePoint',
+                'currency': 'GATEPOINT',
             })
         takerOrMaker = self.safe_string(trade, 'role')
         return self.safe_trade({
@@ -3314,7 +3969,7 @@ class gate(Exchange, ImplicitAPI):
             'id': id,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': None,
             'side': side,
@@ -3324,103 +3979,105 @@ class gate(Exchange, ImplicitAPI):
             'cost': None,
             'fee': None,
             'fees': fees,
-        }, market)
+        }, marketResolved)
 
-    def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all deposits made to an account
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-deposit-records
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-deposit-records
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch deposits for
         :param int [limit]: the maximum number of deposits structures to retrieve
-        :param int [params.until]: end time in ms
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: end time in ms
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchDeposits', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, paramsPaginate)
         request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['currency'] = currency['id']
+            request['currency'] = currency['id']  # todo: currencies have network-junctions
         if limit is not None:
             request['limit'] = limit
         if since is not None:
             start = self.parse_to_int(since / 1000)
             request['from'] = start
             request['to'] = self.sum(start, 30 * 24 * 60 * 60)
-        request, params = self.handle_until_option('to', request, params)
-        response = self.privateWalletGetDeposits(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('to', request, paramsPaginate, 0.001)
+        response = self.privateWalletGetDeposits(self.extend(requestUntil, paramsUntil))
         return self.parse_transactions(response, currency)
 
-    def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch all withdrawals made from an account
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-withdrawal-records
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-withdrawal-records
+
         :param str code: unified currency code
         :param int [since]: the earliest time in ms to fetch withdrawals for
         :param int [limit]: the maximum number of withdrawals structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: end time in ms
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, paramsPaginate)
         request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['currency'] = currency['id']
+            request['currency'] = currency['id']  # todo: currencies have network-junctions
         if limit is not None:
             request['limit'] = limit
         if since is not None:
             start = self.parse_to_int(since / 1000)
             request['from'] = start
             request['to'] = self.sum(start, 30 * 24 * 60 * 60)
-        request, params = self.handle_until_option('to', request, params)
-        response = self.privateWalletGetWithdrawals(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('to', request, paramsPaginate, 0.001)
+        response = self.privateWalletGetWithdrawals(self.extend(requestUntil, paramsUntil))
         return self.parse_transactions(response, currency)
 
-    def withdraw(self, code: str, amount: float, address, tag=None, params={}):
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
-        :see: https://www.gate.io/docs/developers/apiv4/en/#withdraw
+
+        https://www.gate.com/docs/developers/apiv4/en/#withdraw
+
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+        :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
-        self.load_markets()
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'],
+            'currency': currency['id'],  # todo: currencies have network-junctions
             'address': address,
             'amount': self.currency_to_precision(code, amount),
         }
-        if tag is not None:
-            request['memo'] = tag
-        networks = self.safe_value(self.options, 'networks', {})
-        network = self.safe_string_upper(params, 'network')  # self line allows the user to specify either ERC20 or ETH
-        network = self.safe_string_lower(networks, network, network)  # handle ETH>ERC20 alias
-        if network is not None:
-            request['chain'] = network
-            params = self.omit(params, 'network')
-        else:
-            request['chain'] = currency['id']
-        response = self.privateWithdrawalsPostWithdrawals(self.extend(request, params))
+        if tagWithdrawTag is not None:
+            request['memo'] = tagWithdrawTag
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
+        if networkCode is not None:
+            request['chain'] = self.network_code_to_id(networkCode, code)
+        response = self.privateWithdrawalsPostWithdrawals(self.extend(request, paramsNetworkCode))
         #
         #    {
         #        "id": "w13389675",
@@ -3432,7 +4089,7 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def parse_transaction_status(self, status):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'PEND': 'pending',
             'REQUEST': 'pending',
@@ -3450,41 +4107,70 @@ class gate(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_transaction_type(self, type):
+    def parse_transaction_type(self, type: Str) -> Str:
         types = {
             'd': 'deposit',
             'w': 'withdrawal',
         }
         return self.safe_string(types, type, type)
 
-    def parse_transaction(self, transaction, currency: Currency = None) -> Transaction:
+    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
-        # deposits
+        # fetchDeposits
         #
-        #    {
-        #        "id": "d33361395",
-        #        "currency": "USDT_TRX",
-        #        "address": "TErdnxenuLtXfnMafLbfappYdHtnXQ5U4z",
-        #        "amount": "100",
-        #        "txid": "ae9374de34e558562fe18cbb1bf9ab4d9eb8aa7669d65541c9fa2a532c1474a0",
-        #        "timestamp": "1626345819",
-        #        "status": "DONE",
-        #        "memo": ""
-        #    }
+        #     {
+        #         "id": "d33361395",
+        #         "currency": "USDT_TRX",
+        #         "address": "TErdnxenuLtXfnMafLbfappYdHtnXQ5U4z",
+        #         "amount": "100",
+        #         "txid": "ae9374de34e558562fe18cbb1bf9ab4d9eb8aa7669d65541c9fa2a532c1474a0",
+        #         "timestamp": "1626345819",
+        #         "status": "DONE",
+        #         "memo": ""
+        #     }
         #
         # withdraw
         #
-        #    {
-        #        "id": "w13389675",
-        #        "currency": "USDT",
-        #        "amount": "50",
-        #        "address": "TUu2rLFrmzUodiWfYki7QCNtv1akL682p1",
-        #        "memo": null
-        #    }
+        #     {
+        #         "id":"w64413318",
+        #         "currency":"usdt",
+        #         "amount":"10150",
+        #         "address":"0x0ab891497116f7f5532a4c2f4f7b1784488628e1",
+        #         "memo":null,
+        #         "status":"REQUEST",
+        #         "chain":"eth",
+        #         "withdraw_order_id":"",
+        #         "fee_amount":"4.15000000"
+        #     }
+        #
+        # fetchWithdrawals
+        #
+        #     {
+        #         "id": "210496",
+        #         "timestamp": "1542000000",
+        #         "withdraw_order_id": "order_123456",
+        #         "currency": "USDT",
+        #         "address": "1HkxtBAMrA3tP5ENnYY2CZortjZvFDH5Cs",
+        #         "txid": "128988928203223323290",
+        #         "block_number": "41575382",
+        #         "amount": "222.61",
+        #         "fee": "0.01",
+        #         "memo": "",
+        #         "status": "DONE",
+        #         "chain": "TRX"
+        #     }
+        #
+        #     {
+        #         "id": "w13389675",
+        #         "currency": "USDT",
+        #         "amount": "50",
+        #         "address": "TUu2rLFrmzUodiWfYki7QCNtv1akL682p1",
+        #         "memo": null
+        #     }
         #
         #     {
         #         "currency":"usdt",
-        #         "address":"0x01b0A9b7b4CdE774AF0f3E47CB4f1c2CCdBa0806",
+        #         "address":"0x01c0A9b7b4CdE774AF0f3E47CB4f1c2CCdBa0806",
         #         "amount":"1880",
         #         "chain":"eth"
         #     }
@@ -3493,13 +4179,13 @@ class gate(Exchange, ImplicitAPI):
         type = None
         amountString = self.safe_string(transaction, 'amount')
         if id is not None:
-            if id[0] == 'b':
+            if id.startswith('b'):
                 # GateCode handling
                 type = 'deposit' if Precise.string_gt(amountString, '0') else 'withdrawal'
                 amountString = Precise.string_abs(amountString)
             else:
                 type = self.parse_transaction_type(id[0])
-        feeCostString = self.safe_string(transaction, 'fee')
+        feeCostString = self.safe_string_2(transaction, 'fee', 'fee_amount')
         if type == 'withdrawal':
             amountString = Precise.string_sub(amountString, feeCostString)
         networkId = self.safe_string_upper(transaction, 'chain')
@@ -3517,7 +4203,7 @@ class gate(Exchange, ImplicitAPI):
             'txid': txid,
             'currency': code,
             'amount': self.parse_number(amountString),
-            'network': self.network_id_to_code(networkId),
+            'network': self.network_id_to_code(networkId, code),
             'address': address,
             'addressTo': None,
             'addressFrom': None,
@@ -3537,23 +4223,25 @@ class gate(Exchange, ImplicitAPI):
             },
         }
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         Create an order on the exchange
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-an-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-price-triggered-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-futures-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-price-triggered-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-futures-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-price-triggered-order-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-an-options-order
+
+        https://www.gate.com/docs/developers/apiv4/en/#create-an-order
+        https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order
+        https://www.gate.com/docs/developers/apiv4/en/#place-futures-order
+        https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-2
+        https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
+        https://www.gate.com/docs/developers/apiv4/en/#create-price-triggered-order-3
+        https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+
         :param str symbol: Unified CCXT market symbol
         :param str type: 'limit' or 'market' *"market" is contract only*
         :param str side: 'buy' or 'sell'
         :param float amount: the amount of currency to trade
-        :param float [price]: *ignored in "market" orders* the price at which the order is to be fullfilled at in units of the quote currency
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]:  extra parameters specific to the exchange API endpoint
-        :param float [params.stopPrice]: The price at which a trigger order is triggered at
+        :param float [params.triggerPrice]: The price at which a trigger order is triggered at
         :param str [params.timeInForce]: "GTC", "IOC", or "PO"
         :param float [params.stopLossPrice]: The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: The price at which a take profit order is triggered at
@@ -3564,42 +4252,46 @@ class gate(Exchange, ImplicitAPI):
         :param bool [params.auto_borrow]: *margin only* Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
         :param str [params.settle]: *contract only* Unified Currency Code for settle currency
         :param bool [params.reduceOnly]: *contract only* Indicates if self order is to reduce the size of a position
-        :param bool [params.close]: *contract only* Set to close the position, with size set to 0
+        :param bool [params.close]: *contract only* Set as True to close the position, with size set to 0
         :param bool [params.auto_size]: *contract only* Set side to close dual-mode position, close_long closes the long side, while close_short the short one, size also needs to be set to 0
         :param int [params.price_type]: *contract only* 0 latest deal price, 1 mark price, 2 index price
-        :param float [params.cost]: *spot market buy only* the quote quantity that can be used alternative for the amount
-        :returns dict|None: `An order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param float [params.cost]: *spot market buy only* the quote quantity that can be used as an alternative for the amount
+        :param bool [params.unifiedAccount]: set to True for creating an order in the unified account
+        :param str [params.clientOrderId]: the clientOrderId of the order
+        :returns dict|None: `An order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
         market = self.market(symbol)
-        trigger = self.safe_value(params, 'trigger')
-        triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
-        stopLossPrice = self.safe_value(params, 'stopLossPrice', triggerPrice)
-        takeProfitPrice = self.safe_value(params, 'takeProfitPrice')
+        trigger = self.safe_bool(params, 'trigger')
+        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(params, 'stopLossPrice', triggerPrice)
+        takeProfitPrice = self.safe_string(params, 'takeProfitPrice')
         isStopLossOrder = stopLossPrice is not None
         isTakeProfitOrder = takeProfitPrice is not None
-        isStopOrder = isStopLossOrder or isTakeProfitOrder
-        nonTriggerOrder = not isStopOrder and (trigger is None)
+        isTpsl = isStopLossOrder or isTakeProfitOrder
+        nonTriggerOrder = not isTpsl and (trigger is None)
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params)
-        response = None
-        if market['spot'] or market['margin']:
+        response: dict
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'margin', False)):
             if nonTriggerOrder:
                 response = self.privateSpotPostOrders(orderRequest)
             else:
                 response = self.privateSpotPostPriceOrders(orderRequest)
-        elif market['swap']:
+        elif self.safe_bool(market, 'swap', False):
             if nonTriggerOrder:
                 response = self.privateFuturesPostSettleOrders(orderRequest)
             else:
                 response = self.privateFuturesPostSettlePriceOrders(orderRequest)
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             if nonTriggerOrder:
                 response = self.privateDeliveryPostSettleOrders(orderRequest)
             else:
                 response = self.privateDeliveryPostSettlePriceOrders(orderRequest)
         else:
             response = self.privateOptionsPostOrders(orderRequest)
-        # response = getattr(self, method)(self.deep_extend(request, params))
+        # const response = await this[method] (this.deepExtend (request, params));
         #
         # spot
         #
@@ -3626,7 +4318,7 @@ class gate(Exchange, ImplicitAPI):
         #         "fee_currency": "ETH",
         #         "point_fee": "0",
         #         "gt_fee": "0",
-        #         "gt_discount": False,
+        #         "gt_discount": false,
         #         "rebated_fee": "0",
         #         "rebated_fee_currency": "USDT"
         #     }
@@ -3643,7 +4335,7 @@ class gate(Exchange, ImplicitAPI):
         #         "mkfr": "0",
         #         "tkfr": "0.0005",
         #         "tif": "gtc",
-        #         "is_reduce_only": False,
+        #         "is_reduce_only": false,
         #         "create_time": 1637384600.08,
         #         "price": "3000",
         #         "size": 1,
@@ -3653,9 +4345,9 @@ class gate(Exchange, ImplicitAPI):
         #         "fill_price": "0",
         #         "user": 2436035,
         #         "status": "open",
-        #         "is_liq": False,
+        #         "is_liq": false,
         #         "refu": 0,
-        #         "is_close": False,
+        #         "is_close": false,
         #         "iceberg": 0
         #     }
         #
@@ -3665,305 +4357,383 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_order(response, market)
 
-    def create_orders(self, orders: List[OrderRequest], params={}):
-        """
-        create a list of trade orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-batch-of-orders
-        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
+    def create_orders_request(self, orders: list[OrderRequest], params: dict = {}) -> list[dict]:
         ordersRequests = []
         orderSymbols = []
+        ordersLength = len(orders)
+        if ordersLength == 0:
+            raise BadRequest(self.id + ' createOrders() requires at least one order')
+        if ordersLength > 10:
+            raise BadRequest(self.id + ' createOrders() accepts a maximum of 10 orders at a time')
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
             amount = self.safe_value(rawOrder, 'amount')
             price = self.safe_value(rawOrder, 'price')
-            orderParams = self.safe_value(rawOrder, 'params', {})
+            orderParams = self.safe_dict(rawOrder, 'params', {})
             extendedParams = self.extend(orderParams, params)  # the request does not accept extra params since it's a list, so we're extending each order with the common params
             triggerValue = self.safe_value_n(orderParams, ['triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice'])
             if triggerValue is not None:
-                raise NotSupported(self.id + ' createOrders() does not support advanced order properties(stopPrice, takeProfitPrice, stopLossPrice)')
-            extendedParams['textIsRequired'] = True  # Gate.io requires a text parameter for each order here
+                raise NotSupported(self.id + ' createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)')
+            extendedParams['textIsRequired'] = True  # the exchange requires a text parameter for each order here
             orderRequest = self.create_order_request(marketId, type, side, amount, price, extendedParams)
             ordersRequests.append(orderRequest)
         symbols = self.market_symbols(orderSymbols, None, False, True, True)
         market = self.market(symbols[0])
-        if market['future'] or market['option']:
+        if (self.safe_bool(market, 'future', False)) or (self.safe_bool(market, 'option', False)):
             raise NotSupported(self.id + ' createOrders() does not support futures or options markets')
+        return ordersRequests
+
+    def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
+        """
+        create a list of trade orders
+
+        https://www.gate.com/docs/developers/apiv4/en/#batch-place-orders
+        https://www.gate.com/docs/developers/apiv4/en/#place-batch-futures-orders
+
+        :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        ordersRequests = self.create_orders_request(orders, params)
+        firstOrder = orders[0]
+        market = self.market(firstOrder['symbol'])
         response = None
-        if market['spot']:
+        if self.safe_bool(market, 'spot', False):
             response = self.privateSpotPostBatchOrders(ordersRequests)
-        elif market['swap']:
+        elif self.safe_bool(market, 'swap', False):
             response = self.privateFuturesPostSettleBatchOrders(ordersRequests)
         return self.parse_orders(response)
 
-    def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: float = None, params={}):
+    def is_gate_futures_contract_with_decimal_size(self, market: Market) -> bool:
+        info = self.safe_dict(market, 'info', {})
+        isSwap = self.safe_bool(market, 'swap', False)
+        enableDecimal = self.safe_bool(info, 'enable_decimal', False)
+        return isSwap and enableDecimal
+
+    def get_gate_futures_signed_amount(self, symbol: Str, side: Str, amount: Num) -> Str:
+        amountString = self.amount_to_precision(symbol, amount)
+        if side == 'sell':
+            return Precise.string_neg(amountString)
+        return amountString
+
+    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+        if type is None:
+            raise ArgumentsRequired(self.id + ' requires a type argument')
+        if side is None:
+            raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
         contract = market['contract']
-        trigger = self.safe_value(params, 'trigger')
-        triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
-        stopLossPrice = self.safe_value(params, 'stopLossPrice', triggerPrice)
-        takeProfitPrice = self.safe_value(params, 'takeProfitPrice')
+        trigger = self.safe_bool(params, 'trigger')
+        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(params, 'stopLossPrice', triggerPrice)
+        takeProfitPrice = self.safe_number(params, 'takeProfitPrice')
         isStopLossOrder = stopLossPrice is not None
         isTakeProfitOrder = takeProfitPrice is not None
-        isStopOrder = isStopLossOrder or isTakeProfitOrder
+        isTpsl = isStopLossOrder or isTakeProfitOrder
         if isStopLossOrder and isTakeProfitOrder:
             raise ExchangeError(self.id + ' createOrder() stopLossPrice and takeProfitPrice cannot both be defined')
-        reduceOnly = self.safe_value(params, 'reduceOnly')
+        reduceOnly = self.safe_bool(params, 'reduceOnly')
         exchangeSpecificTimeInForce = self.safe_string_lower_n(params, ['timeInForce', 'tif', 'time_in_force'])
-        postOnly = None
-        postOnly, params = self.handle_post_only(type == 'market', exchangeSpecificTimeInForce == 'poc', params)
-        timeInForce = self.handle_time_in_force(params)
+        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', exchangeSpecificTimeInForce == 'poc', params)
+        timeInForce = self.handle_time_in_force(paramsPostOnly)
         if postOnly:
             timeInForce = 'poc'
         # we only omit the unified params here
-        # self is because the other params will get extended into the request
-        params = self.omit(params, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'timeInForce', 'postOnly'])
+        # this is because the other params will get extended into the request
+        clientOrderIdRaw = self.safe_string_2(paramsPostOnly, 'text', 'clientOrderId')
+        clientOrderId = clientOrderIdRaw
+        query = self.omit(paramsPostOnly, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'timeInForce', 'postOnly', 'clientOrderId'])
         isLimitOrder = (type == 'limit')
         isMarketOrder = (type == 'market')
         if isLimitOrder and price is None:
-            raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for ' + type + ' orders')
+            raise ArgumentsRequired(self.id + ' createOrder () requires a price argument for ' + type + ' orders')
         if isMarketOrder:
             if (timeInForce == 'poc') or (timeInForce == 'gtc'):
-                raise ExchangeError(self.id + ' createOrder() timeInForce for market order can only be "FOK" or "IOC"')
+                raise ExchangeError(self.id + ' createOrder () timeInForce for market order can only be "FOK" or "IOC"')
             else:
                 if timeInForce is None:
                     defaultTif = self.safe_string(self.options, 'defaultTimeInForce', 'IOC')
                     exchangeSpecificTif = self.safe_string(self.options['timeInForce'], defaultTif, 'ioc')
                     timeInForce = exchangeSpecificTif
-            if contract:
-                price = 0
-        if contract:
-            isClose = self.safe_value(params, 'close')
-            if isClose:
-                amount = 0
-            else:
-                amountToPrecision = self.amount_to_precision(symbol, amount)
-                signedAmount = Precise.string_neg(amountToPrecision) if (side == 'sell') else amountToPrecision
-                amount = int(signedAmount)
-        request = None
-        nonTriggerOrder = not isStopOrder and (trigger is None)
+        priceResolved = price
+        if isMarketOrder and (contract is True):
+            priceResolved = 0
+        contractAmount = 0
+        signedAmount = None
+        useGateFuturesDecimalSize = False
+        if contract is True:
+            isClose = self.safe_bool(query, 'close', False)
+            if not isClose:
+                signedAmount = self.get_gate_futures_signed_amount(symbol, side, amount)
+                useGateFuturesDecimalSize = self.is_gate_futures_contract_with_decimal_size(market)
+                if not useGateFuturesDecimalSize:
+                    contractAmount = int(signedAmount)
+        amountResolved = contractAmount if (contract is True) else amount
+        sizeRequest = amountResolved
+        if useGateFuturesDecimalSize:
+            sizeRequest = signedAmount
+        request = {}
+        nonTriggerOrder = not isTpsl and (trigger is None)
         if nonTriggerOrder:
-            if contract:
+            if contract is True:
                 # contract order
                 request = {
                     'contract': market['id'],  # filled in prepareRequest above
-                    'size': amount,  # int64, positive = bid, negative = ask
-                    # 'iceberg': 0,  # int64, display size for iceberg order, 0 for non-iceberg, note that you will have to pay the taker fee for the hidden size
-                    # 'close': False,  # True to close the position, with size set to 0
-                    # 'reduce_only': False,  # St to be reduce-only order
-                    # 'tif': 'gtc',  # gtc, ioc, poc PendingOrCancelled == postOnly order
-                    # 'text': clientOrderId,  # 't-abcdef1234567890',
-                    # 'auto_size': '',  # close_long, close_short, note size also needs to be set to 0
+                    'size': sizeRequest,  # int64 (decimal string on enable_decimal markets), positive = bid, negative = ask
+                    # 'iceberg': 0, // int64, display size for iceberg order, 0 for non-iceberg, note that you will have to pay the taker fee for the hidden size
+                    # 'close': false, // true to close the position, with size set to 0
+                    # 'reduce_only': false, // St as true to be reduce-only order
+                    # 'tif': 'gtc', // gtc, ioc, poc PendingOrCancelled == postOnly order
+                    # 'text': clientOrderId, // 't-abcdef1234567890',
+                    # 'auto_size': '', // close_long, close_short, note size also needs to be set to 0
                 }
-                if not market['option']:
+                if not self.safe_bool(market, 'option', False):
                     request['settle'] = market['settleId']  # filled in prepareRequest above
                 if isMarketOrder:
-                    request['price'] = price  # set to 0 for market orders
+                    request['price'] = '0'  # set to 0 for market orders
                 else:
-                    request['price'] = self.price_to_precision(symbol, price)
+                    request['price'] = '0' if (priceResolved == 0) else self.price_to_precision(symbol, priceResolved)
                 if reduceOnly is not None:
                     request['reduce_only'] = reduceOnly
                 if timeInForce is not None:
                     request['tif'] = timeInForce
             else:
                 marginMode = None
-                marginMode, params = self.get_margin_mode(False, params)
+                marginMode, query = self.get_margin_mode(False, query)
                 # spot order
                 request = {
-                    # 'text': clientOrderId,  # 't-abcdef1234567890',
+                    # 'text': clientOrderId, // 't-abcdef1234567890',
                     'currency_pair': market['id'],  # filled in prepareRequest above
                     'type': type,
-                    'account': marginMode,  # 'spot', 'margin', 'cross_margin'
+                    'account': marginMode,  # spot, margin, cross_margin, unified
                     'side': side,
-                    # 'time_in_force': 'gtc',  # gtc, ioc, poc PendingOrCancelled == postOnly order
-                    # 'iceberg': 0,  # amount to display for the iceberg order, null or 0 for normal orders, set to -1 to hide the order completely
-                    # 'auto_borrow': False,  # used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
-                    # 'auto_repay': False,  # automatic repayment for automatic borrow loan generated by cross margin order, diabled by default
+                    # 'time_in_force': 'gtc', // gtc, ioc, poc PendingOrCancelled == postOnly order
+                    # 'iceberg': 0, // amount to display for the iceberg order, null or 0 for normal orders, set to -1 to hide the order completely
+                    # 'auto_borrow': false, // used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough
+                    # 'auto_repay': false, // automatic repayment for automatic borrow loan generated by cross margin order, disabled by default
                 }
                 if isMarketOrder and (side == 'buy'):
                     quoteAmount = None
                     createMarketBuyOrderRequiresPrice = True
-                    createMarketBuyOrderRequiresPrice, params = self.handle_option_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-                    cost = self.safe_number(params, 'cost')
-                    params = self.omit(params, 'cost')
+                    createMarketBuyOrderRequiresPrice, query = self.handle_option_bool_and_params(query, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+                    cost = self.safe_number(query, 'cost')
+                    query = self.omit(query, 'cost')
                     if cost is not None:
                         quoteAmount = self.cost_to_precision(symbol, cost)
                     elif createMarketBuyOrderRequiresPrice:
-                        if price is None:
-                            raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend(amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend(quote quantity) in the amount argument')
+                        if priceResolved is None:
+                            raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend (quote quantity) in the amount argument')
                         else:
-                            amountString = self.number_to_string(amount)
-                            priceString = self.number_to_string(price)
+                            amountString = self.number_to_string(amountResolved)
+                            priceString = self.number_to_string(priceResolved)
                             costRequest = Precise.string_mul(amountString, priceString)
                             quoteAmount = self.cost_to_precision(symbol, costRequest)
                     else:
-                        quoteAmount = self.cost_to_precision(symbol, amount)
+                        quoteAmount = self.cost_to_precision(symbol, amountResolved)
                     request['amount'] = quoteAmount
                 else:
-                    request['amount'] = self.amount_to_precision(symbol, amount)
+                    request['amount'] = self.amount_to_precision(symbol, amountResolved)
                 if isLimitOrder:
-                    request['price'] = self.price_to_precision(symbol, price)
+                    request['price'] = self.price_to_precision(symbol, priceResolved)
                 if timeInForce is not None:
                     request['time_in_force'] = timeInForce
-            clientOrderId = self.safe_string_2(params, 'text', 'clientOrderId')
-            textIsRequired = self.safe_bool(params, 'textIsRequired', False)
-            if clientOrderId is not None:
+            textIsRequired = self.safe_bool(query, 'textIsRequired', False)
+            if clientOrderIdRaw is not None:
                 # user-defined, must follow the rules if not empty
                 #     prefixed with t-
                 #     no longer than 28 bytes without t- prefix
-                #     can only include 0-9, A-Z, a-z, underscores(_), hyphens(-) or dots(.)
-                if len(clientOrderId) > 28:
-                    raise BadRequest(self.id + ' createOrder() clientOrderId or text param must be up to 28 characters')
-                params = self.omit(params, ['text', 'clientOrderId', 'textIsRequired'])
-                if clientOrderId[0] != 't':
-                    clientOrderId = 't-' + clientOrderId
+                #     can only include 0-9, A-Z, a-z, underscores (_), hyphens (-) or dots (.)
+                if len(clientOrderIdRaw) > 28:
+                    raise BadRequest(self.id + ' createOrder () clientOrderId or text param must be up to 28 characters')
+                query = self.omit(query, 'textIsRequired')
+                if not clientOrderIdRaw.startswith('t'):
+                    clientOrderId = 't-' + clientOrderIdRaw
                 request['text'] = clientOrderId
             else:
                 if textIsRequired:
                     # batchOrders requires text in the request
                     request['text'] = 't-' + self.uuid16()
         else:
-            if market['option']:
+            if self.safe_bool(market, 'option', False):
                 raise NotSupported(self.id + ' createOrder() conditional option orders are not supported')
-            if contract:
+            if contract is True:
                 # contract conditional order
+                initial = {
+                    'contract': market['id'],
+                    # positive = buy, negative = sell, set to 0 to close the position
+                    # 'price': (price === 0) ? '0' : this.priceToPrecision (symbol, price), // set to 0 to use market price
+                    # 'close': false, // set to true if trying to close the position
+                    # 'tif': 'gtc', // gtc, ioc, if using market price, only ioc is supported
+                    # 'text': clientOrderId, // web, api, app
+                    # 'reduce_only': false,
+                }
+                if useGateFuturesDecimalSize:
+                    initial['amount'] = signedAmount  # FuturesInitialOrder.amount takes precedence over size
+                else:
+                    initial['size'] = amountResolved
+                if type == 'market':
+                    initial['price'] = '0'
+                else:
+                    initial['price'] = '0' if (priceResolved == 0) else self.price_to_precision(symbol, priceResolved)
+                if reduceOnly is not None:
+                    initial['reduce_only'] = reduceOnly
+                if timeInForce is not None:
+                    initial['tif'] = timeInForce
+                if clientOrderId is not None:
+                    initial['text'] = clientOrderId
                 request = {
-                    'initial': {
-                        'contract': market['id'],
-                        'size': amount,  # positive = buy, negative = sell, set to 0 to close the position
-                        'price': self.price_to_precision(symbol, price),  # set to 0 to use market price
-                        # 'close': False,  # set to True if trying to close the position
-                        # 'tif': 'gtc',  # gtc, ioc, if using market price, only ioc is supported
-                        # 'text': clientOrderId,  # web, api, app
-                        # 'reduce_only': False,
-                    },
+                    'initial': initial,
                     'settle': market['settleId'],
                 }
                 if trigger is None:
                     rule = None
                     triggerOrderPrice = None
                     if isStopLossOrder:
-                        # we trigger orders be aliases for stopLoss orders because
+                        # we let trigger orders be aliases for stopLoss orders because
                         # gateio doesn't accept conventional trigger orders for spot markets
                         rule = 1 if (side == 'buy') else 2
                         triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
                     elif isTakeProfitOrder:
                         rule = 2 if (side == 'buy') else 1
                         triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
-                    priceType = self.safe_integer(params, 'price_type', 0)
+                    priceType = self.safe_integer(query, 'price_type', 0)
                     if priceType < 0 or priceType > 2:
-                        raise BadRequest(self.id + ' createOrder() price_type should be 0 latest deal price, 1 mark price, 2 index price')
-                    params = self.omit(params, ['price_type'])
+                        raise BadRequest(self.id + ' createOrder () price_type should be 0 latest deal price, 1 mark price, 2 index price')
+                    query = self.omit(query, ['price_type'])
                     request['trigger'] = {
-                        # 'strategy_type': 0,  # 0 = by price, 1 = by price gap, only 0 is supported currently
+                        # 'strategy_type': 0, // 0 = by price, 1 = by price gap, only 0 is supported currently
                         'price_type': priceType,  # 0 latest deal price, 1 mark price, 2 index price
                         'price': self.price_to_precision(symbol, triggerOrderPrice),  # price or gap
                         'rule': rule,  # 1 means price_type >= price, 2 means price_type <= price
                         # 'expiration': expiration, how many seconds to wait for the condition to be triggered before cancelling the order
                     }
-                if reduceOnly is not None:
-                    request['initial']['reduce_only'] = reduceOnly
-                if timeInForce is not None:
-                    request['initial']['tif'] = timeInForce
             else:
                 # spot conditional order
-                options = self.safe_value(self.options, 'createOrder', {})
+                options = self.safe_dict(self.options, 'createOrder', {})
                 marginMode = None
-                marginMode, params = self.get_margin_mode(True, params)
+                marginMode, query = self.get_margin_mode(True, query)
                 if timeInForce is None:
                     timeInForce = 'gtc'
                 request = {
                     'put': {
                         'type': type,
                         'side': side,
-                        'price': self.price_to_precision(symbol, price),
-                        'amount': self.amount_to_precision(symbol, amount),
+                        'price': self.price_to_precision(symbol, priceResolved),
+                        'amount': self.amount_to_precision(symbol, amountResolved),
                         'account': marginMode,
-                        'time_in_force': timeInForce,  # gtc, ioc(ioc is for taker only, so shouldnt't be in conditional order)
+                        'time_in_force': timeInForce,  # gtc, ioc (ioc is for taker only, so shouldn't be in conditional order)
                     },
                     'market': market['id'],
                 }
                 if trigger is None:
                     defaultExpiration = self.safe_integer(options, 'expiration')
-                    expiration = self.safe_integer(params, 'expiration', defaultExpiration)
+                    expiration = self.safe_integer(query, 'expiration', defaultExpiration)
                     rule = None
                     triggerOrderPrice = None
                     if isStopLossOrder:
-                        # we trigger orders be aliases for stopLoss orders because
+                        # we let trigger orders be aliases for stopLoss orders because
                         # gateio doesn't accept conventional trigger orders for spot markets
                         rule = '>=' if (side == 'buy') else '<='
                         triggerOrderPrice = self.price_to_precision(symbol, stopLossPrice)
                     elif isTakeProfitOrder:
                         rule = '<=' if (side == 'buy') else '>='
                         triggerOrderPrice = self.price_to_precision(symbol, takeProfitPrice)
-                    request['trigger'] = {
+                    triggerRequest = {
                         'price': self.price_to_precision(symbol, triggerOrderPrice),
                         'rule': rule,  # >= triggered when market price larger than or equal to price field, <= triggered when market price less than or equal to price field
-                        'expiration': expiration,  # required, how long(in seconds) to wait for the condition to be triggered before cancelling the order
+                        'expiration': expiration,  # required, how long (in seconds) to wait for the condition to be triggered before cancelling the order
                     }
-        return self.extend(request, params)
+                    if clientOrderId is not None:
+                        triggerRequest['text'] = clientOrderId
+                    request['trigger'] = triggerRequest
+        return self.extend(request, query)
 
-    def create_market_buy_order_with_cost(self, symbol: str, cost: float, params={}):
+    def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
         create a market buy order by providing the symbol and cost
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-an-order
+
+        https://www.gate.com/docs/developers/apiv4/en/#create-an-order
+
         :param str symbol: unified symbol of the market to create an order in
         :param float cost: how much you want to trade in units of the quote currency
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param bool [params.unifiedAccount]: set to True for creating a unified account order
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
         market = self.market(symbol)
-        if not market['spot']:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
-        params['createMarketBuyOrderRequiresPrice'] = False
-        return self.create_order(symbol, 'market', 'buy', cost, None, params)
+        paramsExtended = self.extend(params, {'createMarketBuyOrderRequiresPrice': False})
+        return self.create_order(symbol, 'market', 'buy', cost, None, paramsExtended)
 
-    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: float = None, price: float = None, params={}):
-        """
-        edit a trade order, gate currently only supports the modification of the price or amount fields
-        :see: https://www.gate.io/docs/developers/apiv4/en/#amend-an-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#amend-an-order-2
-        :param str id: order id
-        :param str symbol: unified symbol of the market to create an order in
-        :param str type: 'market' or 'limit'
-        :param str side: 'buy' or 'sell'
-        :param float amount: how much of the currency you want to trade in units of the base currency
-        :param float [price]: the price at which the order is to be fullfilled, in units of the base currency, ignored in market orders
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: an `order structure <https://docs.ccxt.com/#/?id=order-structure>`
-        """
-        self.load_markets()
+    def edit_order_request(self, id: str, symbol: Str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         market = self.market(symbol)
-        marketType, query = self.handle_market_type_and_params('editOrder', market, params)
-        account = self.convert_type_to_account(marketType)
+        marketType, paramsMarketType = self.handle_market_type_and_params('editOrder', market, params)
+        accountParsed = self.convert_type_to_account(marketType)
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(paramsMarketType, 'editOrder', 'unifiedAccount', False)
+        account = 'unified' if isUnifiedAccount else accountParsed
         isLimitOrder = (type == 'limit')
         if account == 'spot':
             if not isLimitOrder:
                 # exchange doesn't have market orders for spot
                 raise InvalidOrder(self.id + ' editOrder() does not support ' + type + ' orders for ' + marketType + ' markets')
         request = {
-            'order_id': id,
+            'order_id': str(id),
             'currency_pair': market['id'],
             'account': account,
         }
         if amount is not None:
-            request['amount'] = self.amount_to_precision(symbol, amount)
+            if self.safe_bool(market, 'spot', False):
+                request['amount'] = self.amount_to_precision(symbol, amount)
+            else:
+                signedAmount = self.get_gate_futures_signed_amount(symbol, side, amount)
+                if self.is_gate_futures_contract_with_decimal_size(market):
+                    request['size'] = signedAmount
+                else:
+                    request['size'] = self.parse_to_numeric(signedAmount)
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
-        response = None
-        if market['spot']:
-            response = self.privateSpotPatchOrdersOrderId(self.extend(request, query))
-        else:
+        if not self.safe_bool(market, 'spot', False):
             request['settle'] = market['settleId']
-            response = self.privateFuturesPutSettleOrdersOrderId(self.extend(request, query))
+        return self.extend(request, paramsUnifiedAccount)
+
+    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
+        """
+        edit a trade order, gate currently only supports the modification of the price or amount fields
+
+        https://www.gate.com/docs/developers/apiv4/en/#amend-single-order
+        https://www.gate.com/docs/developers/apiv4/en/#amend-single-order-2
+
+        :param str id: order id
+        :param str symbol: unified symbol of the market to create an order in
+        :param str type: 'market' or 'limit'
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much of the currency you want to trade in units of the base currency
+        :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.unifiedAccount]: set to True for editing an order in a unified account
+        :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = self.market(symbol)
+        extendedRequest = self.edit_order_request(id, symbol, type, side, amount, price, params)
+        response: dict
+        if self.safe_bool(market, 'spot', False):
+            response = self.privateSpotPatchOrdersOrderId(extendedRequest)
+        else:
+            response = self.privateFuturesPutSettleOrdersOrderId(extendedRequest)
         #
         #     {
         #         "id": "243233276443",
@@ -3990,14 +4760,14 @@ class gate(Exchange, ImplicitAPI):
         #         "gt_fee": "0",
         #         "gt_maker_fee": "0",
         #         "gt_taker_fee": "0",
-        #         "gt_discount": False,
+        #         "gt_discount": false,
         #         "rebated_fee": "0",
         #         "rebated_fee_currency": "ADA"
         #     }
         #
         return self.parse_order(response, market)
 
-    def parse_order_status(self, status):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'open': 'open',
             '_new': 'open',
@@ -4008,11 +4778,12 @@ class gate(Exchange, ImplicitAPI):
             'failed': 'canceled',
             'expired': 'canceled',
             'finished': 'closed',
+            'finish': 'closed',
             'succeeded': 'closed',
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order(self, order, market: Market = None) -> Order:
+    def parse_order(self, order: dict, market: Market = None) -> Order:
         #
         # SPOT
         # createOrder/cancelOrder/fetchOrder/editOrder
@@ -4040,7 +4811,7 @@ class gate(Exchange, ImplicitAPI):
         #        "fee_currency": "BTC",
         #        "point_fee": "0",
         #        "gt_fee": "0",
-        #        "gt_discount": True,
+        #        "gt_discount": true,
         #        "rebated_fee": "0",
         #        "rebated_fee_currency": "USDT"
         #     }
@@ -4058,14 +4829,14 @@ class gate(Exchange, ImplicitAPI):
         #        "market": "ADA_USDT",
         #        "user": 6392049,
         #        "trigger": {
-        #            "price": "1.08",  # stopPrice
+        #            "price": "1.08", // stopPrice
         #            "rule": "\u003e=",
         #            "expiration": 86400
         #        },
         #        "put": {
         #            "type": "limit",
         #            "side": "buy",
-        #            "price": "1.08",  # order price
+        #            "price": "1.08", // order price
         #            "amount": "1.00000000000000000000",
         #            "account": "normal",
         #            "time_in_force": "gtc"
@@ -4084,7 +4855,7 @@ class gate(Exchange, ImplicitAPI):
         #        "mkfr": "-0.00005",
         #        "tkfr": "0.00048",
         #        "tif": "ioc",
-        #        "is_reduce_only": False,
+        #        "is_reduce_only": false,
         #        "create_time": 1643950262.68,
         #        "finish_time": 1643950262.68,
         #        "price": "0",
@@ -4096,13 +4867,13 @@ class gate(Exchange, ImplicitAPI):
         #        "user":6329238,
         #        "finish_as": "filled",
         #        "status": "finished",
-        #        "is_liq": False,
+        #        "is_liq": false,
         #        "refu":0,
-        #        "is_close": False,
+        #        "is_close": false,
         #        "iceberg": 0
         #    }
         #
-        # TRIGGER ORDERS(FUTURE AND SWAP)
+        # TRIGGER ORDERS (FUTURE AND SWAP)
         # createOrder
         #
         #    {
@@ -4116,7 +4887,7 @@ class gate(Exchange, ImplicitAPI):
         #        "trigger": {
         #            "strategy_type": 0,
         #            "price_type": 0,
-        #            "price": "1.03",  # stopPrice
+        #            "price": "1.03", // stopPrice
         #            "rule": 2,
         #            "expiration": 0
         #        },
@@ -4127,8 +4898,8 @@ class gate(Exchange, ImplicitAPI):
         #            "tif": "gtc",
         #            "text": "",
         #            "iceberg": 0,
-        #            "is_close": False,
-        #            "is_reduce_only": False,
+        #            "is_close": false,
+        #            "is_reduce_only": false,
         #            "auto_size": ""
         #        },
         #        "id": 126393906,
@@ -4137,7 +4908,7 @@ class gate(Exchange, ImplicitAPI):
         #        "reason": "",
         #        "create_time": 1643953482,
         #        "finish_time": 1643953482,
-        #        "is_stop_order": False,
+        #        "is_stop_order": false,
         #        "stop_trigger": {
         #            "rule": 0,
         #            "trigger_price": "",
@@ -4149,10 +4920,66 @@ class gate(Exchange, ImplicitAPI):
         #
         #    {
         #        "text": "t-d18baf9ac44d82e2",
-        #        "succeeded": False,
+        #        "succeeded": false,
         #        "label": "BALANCE_NOT_ENOUGH",
         #        "message": "Not enough balance"
         #    }
+        #
+        #  {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
+        #
+        # cancel trigger order returns timestamps in ms
+        #   id: '2007047737421336576',
+        #   id_string: '2007047737421336576',
+        #   trigger_time: '0',
+        #   trade_id: '0',
+        #   trade_id_string: '',
+        #   status: 'finished',
+        #   finish_as: 'cancelled',
+        #   reason: '',
+        #   create_time: '1767352444402496'
+        #   finish_time: '1767352509535790',
+        #   is_stop_order: false,
+        #   stop_trigger: { rule: '0', trigger_price: '', order_price: '' },
+        #   me_order_id: '0',
+        #   me_order_id_string: '',
+        #   order_type: '',
+        #   in_dual_mode: false,
+        #   parent_id: '0',
+        #
+        # unified spot: watchOrders
+        #
+        #     {
+        #         "id": "1036717689726",
+        #         "text": "apiv4",
+        #         "create_time": "1774613210",
+        #         "update_time": "1774613210",
+        #         "currency_pair": "BTC_USDT",
+        #         "type": "limit",
+        #         "account": "unified",
+        #         "side": "buy",
+        #         "amount": "0.1",
+        #         "price": "200",
+        #         "time_in_force": "gtc",
+        #         "left": "0.1",
+        #         "filled_amount": "0",
+        #         "filled_total": "0",
+        #         "avg_deal_price": "0",
+        #         "fee": "0",
+        #         "fee_currency": "BTC",
+        #         "point_fee": "0",
+        #         "gt_fee": "0",
+        #         "rebated_fee": "0",
+        #         "rebated_fee_currency": "BTC",
+        #         "create_time_ms": "1774613210391",
+        #         "update_time_ms": "1774613210391",
+        #         "user": 10406147,
+        #         "event": "put",
+        #         "stp_id": 0,
+        #         "stp_act": "-",
+        #         "finish_as": "open",
+        #         "biz_info": "ch:ccxt",
+        #         "amend_text": "-"
+        #     }
         #
         succeeded = self.safe_bool(order, 'succeeded', True)
         if not succeeded:
@@ -4161,9 +4988,10 @@ class gate(Exchange, ImplicitAPI):
                 'clientOrderId': self.safe_string(order, 'text'),
                 'info': order,
                 'status': 'rejected',
+                'id': self.safe_string(order, 'id'),
             })
-        put = self.safe_value_2(order, 'put', 'initial', {})
-        trigger = self.safe_value(order, 'trigger', {})
+        put = self.safe_dict_2(order, 'put', 'initial', {})
+        trigger = self.safe_dict(order, 'trigger', {})
         contract = self.safe_string(put, 'contract')
         type = self.safe_string(put, 'type')
         timeInForce = self.safe_string_upper_2(put, 'time_in_force', 'tif')
@@ -4183,39 +5011,54 @@ class gate(Exchange, ImplicitAPI):
         cost = self.safe_string(order, 'filled_total')
         triggerPrice = self.safe_number(trigger, 'price')
         average = self.safe_number_2(order, 'avg_deal_price', 'fill_price')
-        if triggerPrice:
+        if (triggerPrice is not None) and (triggerPrice != 0):
             remainingString = amount
             cost = '0'
-        if contract:
+        if (contract is not None) and (contract != ''):
             isMarketOrder = Precise.string_equals(price, '0') and (timeInForce == 'IOC')
             type = 'market' if isMarketOrder else 'limit'
             side = 'buy' if Precise.string_gt(amount, '0') else 'sell'
         rawStatus = self.safe_string_n(order, ['finish_as', 'status', 'open'])
-        timestamp = self.safe_integer(order, 'create_time_ms')
-        if timestamp is None:
-            timestamp = self.safe_timestamp_2(order, 'create_time', 'ctime')
-        lastTradeTimestamp = self.safe_integer(order, 'update_time_ms')
-        if lastTradeTimestamp is None:
-            lastTradeTimestamp = self.safe_timestamp_2(order, 'update_time', 'finish_time')
-        marketType = 'spot' if ('currency_pair' in order) else 'contract'
+        timestampStr = self.safe_string(order, 'create_time_ms')
+        if timestampStr is None:
+            timestampStr = self.safe_string_2(order, 'create_time', 'ctime')
+            if timestampStr is not None:
+                if len(timestampStr) == 10 or timestampStr.find('.') >= 0:
+                    # ts in seconds, multiply to ms
+                    timestampStr = Precise.string_mul(timestampStr, '1000')
+                elif len(timestampStr) == 16:
+                    # ts in microseconds, divide to ms
+                    timestampStr = Precise.string_div(timestampStr, '1000')
+        lastTradeTimestampStr = self.safe_string(order, 'update_time_ms')
+        if lastTradeTimestampStr is None:
+            lastTradeTimestampStr = self.safe_string_2(order, 'update_time', 'finish_time')
+            if lastTradeTimestampStr is not None:
+                if len(lastTradeTimestampStr) == 10 or lastTradeTimestampStr.find('.') >= 0:
+                    # ts in seconds, multiply to ms
+                    lastTradeTimestampStr = Precise.string_mul(lastTradeTimestampStr, '1000')
+                elif len(lastTradeTimestampStr) == 16:
+                    # ts in microseconds, divide to ms
+                    lastTradeTimestampStr = Precise.string_div(lastTradeTimestampStr, '1000')
+        marketType = 'contract'
+        if ('currency_pair' in order) or ('market' in order):
+            marketType = 'spot'
         exchangeSymbol = self.safe_string_2(order, 'currency_pair', 'market', contract)
         symbol = self.safe_symbol(exchangeSymbol, market, '_', marketType)
-        # Everything below self(above return) is related to fees
         fees = []
         gtFee = self.safe_string(order, 'gt_fee')
-        if gtFee:
+        if gtFee is not None:
             fees.append({
                 'currency': 'GT',
                 'cost': gtFee,
             })
         fee = self.safe_string(order, 'fee')
-        if fee:
+        if fee is not None:
             fees.append({
                 'currency': self.safe_currency_code(self.safe_string(order, 'fee_currency')),
                 'cost': fee,
             })
         rebate = self.safe_string(order, 'rebated_fee')
-        if rebate:
+        if rebate is not None:
             fees.append({
                 'currency': self.safe_currency_code(self.safe_string(order, 'rebated_fee_currency')),
                 'cost': Precise.string_neg(rebate),
@@ -4225,18 +5068,34 @@ class gate(Exchange, ImplicitAPI):
         status = self.parse_order_status(rawStatus)
         remaining = Precise.string_abs(remainingString)
         # handle spot market buy
-        account = self.safe_string(order, 'account')  # using self instead of market type because of the conflicting ids
-        if account == 'spot':
+        account = self.safe_string(order, 'account')  # using this instead of market type because of the conflicting ids
+        if (account == 'spot') or (account == 'unified'):
             averageString = self.safe_string(order, 'avg_deal_price')
             average = self.parse_number(averageString)
             if (type == 'market') and (side == 'buy'):
                 remaining = Precise.string_div(remainingString, averageString)
-                price = None  # arrives
+                price = None  # arrives as 0
                 cost = amount
                 amount = Precise.string_div(amount, averageString)
+        timestamp = None
+        lastTradeTimestamp = None
+        if timestampStr is not None:
+            timestamp = self.parse_to_int(timestampStr)
+        if lastTradeTimestampStr is not None:
+            lastTradeTimestamp = self.parse_to_int(lastTradeTimestampStr)
+        initial = self.safe_dict(order, 'initial', {})
+        reduceOnlyInitial = self.safe_bool(initial, 'is_reduce_only')
+        reduceOnly = self.safe_bool(order, 'is_reduce_only', reduceOnlyInitial)
+        clientOrderId = self.safe_string(order, 'text')
+        if clientOrderId is None:
+            if 'initial' in order:
+                clientOrderId = self.safe_string(initial, 'text')
+            elif 'trigger' in order:
+                triggerOrder = self.safe_dict(order, 'trigger', {})
+                clientOrderId = self.safe_string(triggerOrder, 'text')
         return self.safe_order({
             'id': self.safe_string(order, 'id'),
-            'clientOrderId': self.safe_string(order, 'text'),
+            'clientOrderId': clientOrderId,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
@@ -4245,66 +5104,85 @@ class gate(Exchange, ImplicitAPI):
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': postOnly,
-            'reduceOnly': self.safe_value(order, 'is_reduce_only'),
+            'reduceOnly': reduceOnly,
             'side': side,
             'price': price,
-            'stopPrice': triggerPrice,
             'triggerPrice': triggerPrice,
             'average': average,
             'amount': Precise.string_abs(amount),
             'cost': Precise.string_abs(cost),
             'filled': None,
             'remaining': remaining,
-            'fee': None if multipleFeeCurrencies else self.safe_value(fees, 0),
+            'fee': None if multipleFeeCurrencies else self.safe_dict(fees, 0),
             'fees': fees if multipleFeeCurrencies else [],
             'trades': None,
             'info': order,
         }, market)
 
-    def fetch_order(self, id: str, symbol: Str = None, params={}):
+    def fetch_order_request(self, id: str, symbol: Str = None, params: dict = {}) -> list:
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        trigger = self.safe_bool_n(params, ['trigger', 'is_stop_order', 'stop'], False)
+        paramsOmitted = self.omit(params, ['is_stop_order', 'stop', 'trigger'])
+        clientOrderIdRaw = self.safe_string_2(paramsOmitted, 'text', 'clientOrderId')
+        orderId = id
+        if clientOrderIdRaw is not None:
+            if not clientOrderIdRaw.startswith('t'):
+                orderId = 't-' + clientOrderIdRaw
+            else:
+                orderId = clientOrderIdRaw
+        paramsOrder = self.omit(paramsOmitted, ['text', 'clientOrderId']) if (clientOrderIdRaw is not None) else paramsOmitted
+        type, query = self.handle_market_type_and_params('fetchOrder', market, paramsOrder)
+        contract = (type == 'swap') or (type == 'future') or (type == 'option')
+        request, requestParams = self.prepare_request(market, type, query) if contract else self.spot_order_prepare_request(market, trigger, query)
+        request['order_id'] = str(orderId)
+        return [request, requestParams]
+
+    def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         Retrieves information on an order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-order-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-a-single-order-4
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-3
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-auto-order-details-3
+        https://www.gate.com/docs/developers/apiv4/en/#query-single-order-details-4
+
         :param str id: Order id
         :param str symbol: Unified market symbol, *required for spot and margin*
         :param dict [params]: Parameters specified by the exchange api
-        :param bool [params.stop]: True if the order being fetched is a trigger order
+        :param bool [params.trigger]: True if the order being fetched is a trigger order
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided self.options['defaultMarginMode'] is used
         :param str [params.type]: 'spot', 'swap', or 'future', if not provided self.options['defaultMarginMode'] is used
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - market settle currency is used if symbol is not None, default="usdt" for swap and "btc" for future
-        :returns: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param bool [params.unifiedAccount]: set to True for fetching a unified account order
+        :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        stop = self.safe_value_2(params, 'is_stop_order', 'stop', False)
-        params = self.omit(params, ['is_stop_order', 'stop'])
-        clientOrderId = self.safe_string_2(params, 'text', 'clientOrderId')
-        orderId = id
-        if clientOrderId is not None:
-            params = self.omit(params, ['text', 'clientOrderId'])
-            if clientOrderId[0] != 't':
-                clientOrderId = 't-' + clientOrderId
-            orderId = clientOrderId
-        market = None if (symbol is None) else self.market(symbol)
-        type, query = self.handle_market_type_and_params('fetchOrder', market, params)
-        contract = (type == 'swap') or (type == 'future') or (type == 'option')
-        request, requestParams = self.prepare_request(market, type, query) if contract else self.spot_order_prepare_request(market, stop, query)
-        request['order_id'] = orderId
-        response = None
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        type = self.handle_market_type_and_params('fetchOrder', market, params)[0]
+        trigger = self.safe_bool_n(params, ['trigger', 'is_stop_order', 'stop'], False)
+        request, requestParams = self.fetch_order_request(id, symbol, params)
+        response: dict
         if type == 'spot' or type == 'margin':
-            if stop:
+            if trigger:
                 response = self.privateSpotGetPriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateSpotGetOrdersOrderId(self.extend(request, requestParams))
         elif type == 'swap':
-            if stop:
+            if trigger:
                 response = self.privateFuturesGetSettlePriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateFuturesGetSettleOrdersOrderId(self.extend(request, requestParams))
         elif type == 'future':
-            if stop:
+            if trigger:
                 response = self.privateDeliveryGetSettlePriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateDeliveryGetSettleOrdersOrderId(self.extend(request, requestParams))
@@ -4314,76 +5192,133 @@ class gate(Exchange, ImplicitAPI):
             raise NotSupported(self.id + ' fetchOrder() not support self market type')
         return self.parse_order(response, market)
 
-    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-open-orders
+
+        https://www.gate.com/docs/developers/apiv4/en/#list-all-open-orders
+
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch open orders for
         :param int [limit]: the maximum number of  open orders structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.stop]: True for fetching stop orders
+        :param bool [params.trigger]: True for fetching trigger orders
         :param str [params.type]: spot, margin, swap or future, if not provided self.options['defaultType'] is used
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for type='margin', if not provided self.options['defaultMarginMode'] is used
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :param bool [params.unifiedAccount]: set to True for fetching unified account orders
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         return self.fetch_orders_by_status('open', symbol, since, limit, params)
 
-    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-running-auto-order-list
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-auto-orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-futures-orders-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-auto-orders-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-options-orders
+
+        https://www.gate.com/en-eu/docs/developers/apiv4/#list-orders
+        https://www.gate.com/en-eu/docs/developers/apiv4/#retrieve-running-auto-order-list
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list
+        https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-auto-order-list-2
+        https://www.gate.com/docs/developers/apiv4/en/#list-options-orders
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-order-list-by-time-range
+
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param bool [params.stop]: True for fetching stop orders
+        :param bool [params.trigger]: True for fetching trigger orders
         :param str [params.type]: spot, swap or future, if not provided self.options['defaultType'] is used
         :param str [params.marginMode]: 'cross' or 'isolated' - marginMode for margin trading if not provided self.options['defaultMarginMode'] is used
-        :returns Order[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :param boolean [params.historical]: *swap only* True for using historical endpoint
+        :param bool [params.unifiedAccount]: set to True for fetching unified account orders
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        return self.fetch_orders_by_status('finished', symbol, since, limit, params)
-
-    def fetch_orders_by_status(self, status, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
+        if paginate:
+            # see https://github.com/ccxt/ccxt/issues/22825
+            return self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate)
+        until = self.safe_integer(paramsPaginate, 'until')
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-        stop = self.safe_value(params, 'stop')
-        params = self.omit(params, 'stop')
-        type, query = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)
-        spot = (type == 'spot') or (type == 'margin')
-        request, requestParams = self.multi_order_spot_prepare_request(market, stop, query) if spot else self.prepare_request(market, type, query)
-        if status == 'closed':
-            status = 'finished'
-        request['status'] = status
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        type = self.handle_market_type_and_params('fetchClosedOrders', market, paramsPaginate)[0]
+        useHistorical, paramsHistorical = self.handle_option_bool_and_params(paramsPaginate, 'fetchClosedOrders', 'historical', False)
+        if not useHistorical and ((since is None and until is None) or (type != 'swap')):
+            return self.fetch_orders_by_status('finished', symbolResolved, since, limit, paramsHistorical)
+        request, paramsRequest = self.prepare_request(market, type, self.omit(paramsHistorical, 'type'))
+        if since is not None:
+            request['from'] = self.parse_to_int(since / 1000)
+        if until is not None:
+            request['to'] = self.parse_to_int(until / 1000)
         if limit is not None:
             request['limit'] = limit
-        if since is not None and spot:
-            request['from'] = self.parse_to_int(since / 1000)
-        openSpotOrders = spot and (status == 'open') and not stop
-        response = None
-        if type == 'spot' or type == 'margin':
-            if openSpotOrders:
-                response = self.privateSpotGetOpenOrders(self.extend(request, requestParams))
-            elif stop:
-                response = self.privateSpotGetPriceOrders(self.extend(request, requestParams))
+        response = self.privateFuturesGetSettleOrdersTimerange(self.extend(request, self.omit(paramsRequest, 'until')))
+        return self.parse_orders(response, market, since, limit)
+
+    def prepare_orders_by_status_request(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list:
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        trigger, paramsTrigger = self.handle_param_bool_2(params, 'trigger', 'stop')
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrdersByStatus', market, paramsTrigger)
+        spot = (type == 'spot') or (type == 'margin')
+        request = {}
+        query = {}
+        request, query = self.multi_order_spot_prepare_request(market, trigger, paramsMarketType) if spot else self.prepare_request(market, type, paramsMarketType)
+        if spot and (trigger is True):
+            request = self.omit(request, 'account')
+        request['status'] = 'finished' if (status == 'closed') else status
+        if limit is not None:
+            request['limit'] = limit
+        if spot:
+            if since is not None:
+                request['from'] = self.parse_to_int(since / 1000)
+            until = self.safe_integer(query, 'until')
+            if until is not None:
+                query = self.omit(query, 'until')
+                request['to'] = self.parse_to_int(until / 1000)
+        lastId, finalParams = self.handle_param_string_2(query, 'lastId', 'last_id')
+        if lastId is not None:
+            request['last_id'] = lastId
+        return [request, finalParams]
+
+    def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        trigger = self.safe_bool_2(params, 'trigger', 'stop')
+        type = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)[0]
+        # don't omit here, omits done in prepareOrdersByStatusRequest
+        request, requestParams = self.prepare_orders_by_status_request(status, symbolResolved, since, limit, params)
+        spot = (type == 'spot') or (type == 'margin')
+        openStatus = (status == 'open')
+        openSpotOrders = spot and openStatus and (trigger is not True)
+        response: List
+        if spot:
+            if trigger is not True:
+                if openStatus:
+                    response = self.privateSpotGetOpenOrders(self.extend(request, requestParams))
+                else:
+                    response = self.privateSpotGetOrders(self.extend(request, requestParams))
             else:
-                response = self.privateSpotGetOrders(self.extend(request, requestParams))
+                response = self.privateSpotGetPriceOrders(self.extend(request, requestParams))
         elif type == 'swap':
-            if stop:
+            if trigger is True:
                 response = self.privateFuturesGetSettlePriceOrders(self.extend(request, requestParams))
             else:
                 response = self.privateFuturesGetSettleOrders(self.extend(request, requestParams))
         elif type == 'future':
-            if stop:
+            if trigger is True:
                 response = self.privateDeliveryGetSettlePriceOrders(self.extend(request, requestParams))
             else:
                 response = self.privateDeliveryGetSettleOrders(self.extend(request, requestParams))
@@ -4422,7 +5357,7 @@ class gate(Exchange, ImplicitAPI):
         #                    "fee_currency": "ADA",
         #                    "point_fee": "0",
         #                    "gt_fee": "0",
-        #                    "gt_discount": False,
+        #                    "gt_discount": false,
         #                    "rebated_fee": "0",
         #                    "rebated_fee_currency": "USDT"
         #                },
@@ -4445,7 +5380,7 @@ class gate(Exchange, ImplicitAPI):
         #           "status": "closed",
         #           "currency_pair": "BTC_USDT",
         #           "type": "limit",
-        #           "account": "spot",  # margin for margin orders
+        #           "account": "spot", // margin for margin orders
         #           "side": "sell",
         #           "amount": "0.0002",
         #           "price": "58904.01",
@@ -4458,12 +5393,12 @@ class gate(Exchange, ImplicitAPI):
         #           "fee_currency": "USDT",
         #           "point_fee": "0",
         #           "gt_fee": "0",
-        #           "gt_discount": False,
+        #           "gt_discount": false,
         #           "rebated_fee_currency": "BTC"
         #        }
         #    ]
         #
-        # spot stop
+        # spot trigger
         #
         #    [
         #        {
@@ -4479,7 +5414,7 @@ class gate(Exchange, ImplicitAPI):
         #                "side": "sell",
         #                "price": "0.65",
         #                "amount": "2.00000000000000000000",
-        #                "account": "normal",  # margin for margin orders
+        #                "account": "normal",  // margin for margin orders
         #                "time_in_force": "gtc"
         #            },
         #            "id": 8449909,
@@ -4496,15 +5431,15 @@ class gate(Exchange, ImplicitAPI):
         #           "size": -1,
         #           "left": 0,
         #           "id": 82750739203,
-        #           "is_liq": False,
-        #           "is_close": False,
+        #           "is_liq": false,
+        #           "is_close": false,
         #           "contract": "BTC_USDT",
         #           "text": "web",
         #           "fill_price": "60721.3",
         #           "finish_as": "filled",
         #           "iceberg": 0,
         #           "tif": "ioc",
-        #           "is_reduce_only": True,
+        #           "is_reduce_only": true,
         #           "create_time": 1635403475.412,
         #           "finish_time": 1635403475.4127,
         #           "price": "0"
@@ -4520,7 +5455,7 @@ class gate(Exchange, ImplicitAPI):
         #             "mkfr": "0.0003",
         #             "tkfr": "0.0003",
         #             "tif": "gtc",
-        #             "is_reduce_only": False,
+        #             "is_reduce_only": false,
         #             "create_time": 1685503873,
         #             "price": "200",
         #             "size": 1,
@@ -4530,55 +5465,67 @@ class gate(Exchange, ImplicitAPI):
         #             "fill_price": "0",
         #             "user": 5691076,
         #             "status": "open",
-        #             "is_liq": False,
+        #             "is_liq": false,
         #             "refu": 0,
-        #             "is_close": False,
+        #             "is_close": false,
         #             "iceberg": 0
         #         }
         #     ]
         #
         result = response
         if openSpotOrders:
-            result = []
+            spotResult = []
             for i in range(0, len(response)):
-                ordersInner = self.safe_value(response[i], 'orders')
-                result = self.array_concat(result, ordersInner)
+                responseEntry = self.safe_dict(response, i, {})
+                ordersInner = self.safe_value(responseEntry, 'orders')
+                spotResult = self.array_concat(spotResult, ordersInner)
+            result = spotResult
         orders = self.parse_orders(result, market, since, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limit)
 
-    def cancel_order(self, id: str, symbol: Str = None, params={}):
+    def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         Cancels an open order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-a-single-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-a-single-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-a-single-order-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-a-single-order-4
+
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-2
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-2
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-3
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-auto-order-3
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-single-order-4
+
         :param str id: Order id
         :param str symbol: Unified market symbol
         :param dict [params]: Parameters specified by the exchange api
-        :param bool [params.stop]: True if the order to be cancelled is a trigger order
-        :returns: An `order structure <https://docs.ccxt.com/#/?id=order-structure>`
+        :param bool [params.trigger]: True if the order to be cancelled is a trigger order
+        :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :returns: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        market = None if (symbol is None) else self.market(symbol)
-        stop = self.safe_value_2(params, 'is_stop_order', 'stop', False)
-        params = self.omit(params, ['is_stop_order', 'stop'])
-        type, query = self.handle_market_type_and_params('cancelOrder', market, params)
-        request, requestParams = self.spot_order_prepare_request(market, stop, query) if (type == 'spot' or type == 'margin') else self.prepare_request(market, type, query)
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        trigger = self.safe_bool_n(params, ['is_stop_order', 'stop', 'trigger'], False)
+        paramsOmitted = self.omit(params, ['is_stop_order', 'stop', 'trigger'])
+        type, query = self.handle_market_type_and_params('cancelOrder', market, paramsOmitted)
+        request, requestParams = self.spot_order_prepare_request(market, trigger, query) if (type == 'spot' or type == 'margin') else self.prepare_request(market, type, query)
         request['order_id'] = id
-        response = None
+        response: dict
         if type == 'spot' or type == 'margin':
-            if stop:
+            if trigger:
                 response = self.privateSpotDeletePriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateSpotDeleteOrdersOrderId(self.extend(request, requestParams))
         elif type == 'swap':
-            if stop:
+            if trigger:
                 response = self.privateFuturesDeleteSettlePriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateFuturesDeleteSettleOrdersOrderId(self.extend(request, requestParams))
         elif type == 'future':
-            if stop:
+            if trigger:
                 response = self.privateDeliveryDeleteSettlePriceOrdersOrderId(self.extend(request, requestParams))
             else:
                 response = self.privateDeliveryDeleteSettleOrdersOrderId(self.extend(request, requestParams))
@@ -4612,7 +5559,7 @@ class gate(Exchange, ImplicitAPI):
         #         "fee_currency": "ETH",
         #         "point_fee": "0",
         #         "gt_fee": "0",
-        #         "gt_discount": False,
+        #         "gt_discount": false,
         #         "rebated_fee": "0",
         #         "rebated_fee_currency": "USDT"
         #     }
@@ -4649,7 +5596,7 @@ class gate(Exchange, ImplicitAPI):
         #         "mkfr": "0",
         #         "tkfr": "0.0005",
         #         "tif": "gtc",
-        #         "is_reduce_only": False,
+        #         "is_reduce_only": false,
         #         "create_time": "1635196145.06",
         #         "finish_time": "1635196233.396",
         #         "price": "61000",
@@ -4661,44 +5608,141 @@ class gate(Exchange, ImplicitAPI):
         #         "user": "6693577",
         #         "finish_as": "cancelled",
         #         "status": "finished",
-        #         "is_liq": False,
+        #         "is_liq": false,
         #         "refu": "0",
-        #         "is_close": False,
+        #         "is_close": false,
         #         "iceberg": "0",
         #     }
         #
         return self.parse_order(response, market)
 
-    def cancel_all_orders(self, symbol: Str = None, params={}):
+    def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
+        """
+        cancel multiple orders
+
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-batch-orders-by-specified-id-list-2
+
+        :param str[] ids: order ids
+        :param str symbol: unified symbol of the market the order was made in
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        defaultSettle = None
+        if market is None:
+            defaultSettle = 'usdt'
+        else:
+            defaultSettle = market['settle']
+        settle = self.safe_string_lower(params, 'settle', defaultSettle)
+        type, paramsMarketType = self.handle_market_type_and_params('cancelOrders', market, params)
+        isSpot = (type == 'spot')
+        if isSpot and (symbol is None):
+            raise ArgumentsRequired(self.id + ' cancelOrders requires a symbol argument for spot markets')
+        if isSpot:
+            ordersRequests = []
+            for i in range(0, len(ids)):
+                id = self.safe_string(ids, i, '')
+                orderItem = {
+                    'id': id,
+                    'symbol': symbol,
+                }
+                ordersRequests.append(orderItem)
+            return self.cancel_orders_for_symbols(ordersRequests, paramsMarketType)
+        request = {
+            'settle': settle,
+        }
+        finalList = [request]  # hacky but needs to be done here
+        for i in range(0, len(ids)):
+            finalList.append(self.safe_string(ids, i, ''))
+        response = self.privateFuturesPostSettleBatchCancelOrders(finalList)
+        return self.parse_orders(response)
+
+    def cancel_orders_for_symbols(self, orders: list[CancellationRequest], params: dict = {}) -> list[Order]:
+        """
+        cancel multiple orders for multiple symbols
+
+        https://www.gate.com/en-eu/docs/developers/apiv4/#cancel-a-batch-of-orders-with-an-id-list
+
+        :param CancellationRequest[] orders: list of order ids with symbol, example [{"id": "a", "symbol": "BTC/USDT"}, {"id": "b", "symbol": "ETH/USDT"}]
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str[] [params.clientOrderIds]: client order ids
+        :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        ordersRequests = []
+        for i in range(0, len(orders)):
+            order = self.safe_dict(orders, i)
+            symbol = self.safe_string(order, 'symbol')
+            market = self.market(symbol)
+            if not self.safe_bool(market, 'spot', False):
+                raise NotSupported(self.id + ' cancelOrdersForSymbols() supports only spot markets')
+            id = self.safe_string(order, 'id')
+            orderItem = {
+                'id': id,
+                'currency_pair': market['id'],
+            }
+            ordersRequests.append(orderItem)
+        response = self.privateSpotPostCancelBatchOrders(ordersRequests)
+        #
+        # [
+        #     {
+        #       "currency_pair": "BTC_USDT",
+        #       "id": "123456"
+        #     }
+        # ]
+        #
+        return self.parse_orders(response)
+
+    def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-all-open-orders-in-specified-currency-pair
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-all-open-orders-matched
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-all-open-orders-matched-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cancel-all-open-orders-matched-3
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-open-orders-in-specified-currency-pair
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-2
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-2
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-auto-orders-3
+        https://www.gate.com/docs/developers/apiv4/en/#cancel-all-orders-with-open-status-3
+
+        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict[]: a list of `order structures <https://docs.ccxt.com/#/?id=order-structure>`
+        :param bool [params.unifiedAccount]: set to True for canceling unified account orders
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        market = None if (symbol is None) else self.market(symbol)
-        stop = self.safe_value(params, 'stop')
-        params = self.omit(params, 'stop')
-        type, query = self.handle_market_type_and_params('cancelAllOrders', market, params)
-        request, requestParams = self.multi_order_spot_prepare_request(market, stop, query) if (type == 'spot') else self.prepare_request(market, type, query)
-        response = None
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        trigger = self.safe_bool_2(params, 'stop', 'trigger')
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
+        type, query = self.handle_market_type_and_params('cancelAllOrders', market, paramsOmitted)
+        request, requestParams = self.multi_order_spot_prepare_request(market, trigger, query) if (type == 'spot') else self.prepare_request(market, type, query)
+        response: List
         if type == 'spot' or type == 'margin':
-            if stop:
+            if trigger is True:
                 response = self.privateSpotDeletePriceOrders(self.extend(request, requestParams))
             else:
                 response = self.privateSpotDeleteOrders(self.extend(request, requestParams))
         elif type == 'swap':
-            if stop:
+            if trigger is True:
                 response = self.privateFuturesDeleteSettlePriceOrders(self.extend(request, requestParams))
             else:
                 response = self.privateFuturesDeleteSettleOrders(self.extend(request, requestParams))
         elif type == 'future':
-            if stop:
+            if trigger is True:
                 response = self.privateDeliveryDeleteSettlePriceOrders(self.extend(request, requestParams))
             else:
                 response = self.privateDeliveryDeleteSettleOrders(self.extend(request, requestParams))
@@ -4714,7 +5758,7 @@ class gate(Exchange, ImplicitAPI):
         #            "mkfr": "0",
         #            "tkfr": "0.0005",
         #            "tif": "gtc",
-        #            "is_reduce_only": False,
+        #            "is_reduce_only": false,
         #            "create_time": 1647911169.343,
         #            "finish_time": 1647911226.849,
         #            "price": "0.8",
@@ -4726,9 +5770,9 @@ class gate(Exchange, ImplicitAPI):
         #            "user": 6693577,
         #            "finish_as": "cancelled",
         #            "status": "finished",
-        #            "is_liq": False,
+        #            "is_liq": false,
         #            "refu": 2436035,
-        #            "is_close": False,
+        #            "is_close": false,
         #            "iceberg": 0
         #        }
         #        ...
@@ -4736,33 +5780,37 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_orders(response, market)
 
-    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params={}) -> TransferEntry:
+    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
         transfer currency internally between wallets on the same account
-        :see: https://www.gate.io/docs/developers/apiv4/en/#transfer-between-trading-accounts
+
+        https://www.gate.com/docs/developers/apiv4/en/#transfer-between-trading-accounts
+
         :param str code: unified currency code for currency being transferred
         :param float amount: the amount of currency to transfer
         :param str fromAccount: the account to transfer currency from
         :param str toAccount: the account to transfer currency to
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.symbol]: Unified market symbol *required for type == margin*
-        :returns: A `transfer structure <https://docs.ccxt.com/#/?id=transfer-structure>`
+        :returns: A `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         fromId = self.convert_type_to_account(fromAccount)
         toId = self.convert_type_to_account(toAccount)
         truncated = self.currency_to_precision(code, amount)
         request = {
-            'currency': currency['id'],
+            'currency': currency['id'],  # todo: currencies have network-junctions
             'amount': truncated,
         }
-        if not (fromId in self.options['accountsByType']):
+        accountsByType = self.safe_dict(self.options, 'accountsByType', {})
+        if not (fromId in accountsByType):
             request['from'] = 'margin'
             request['currency_pair'] = fromId
         else:
             request['from'] = fromId
-        if not (toId in self.options['accountsByType']):
+        if not (toId in accountsByType):
             request['to'] = 'margin'
             request['currency_pair'] = toId
         else:
@@ -4773,12 +5821,15 @@ class gate(Exchange, ImplicitAPI):
                 raise ArgumentsRequired(self.id + ' transfer requires params["symbol"] for isolated margin transfers')
             market = self.market(symbol)
             request['currency_pair'] = market['id']
-            params = self.omit(params, 'symbol')
         if (toId == 'futures') or (toId == 'delivery') or (fromId == 'futures') or (fromId == 'delivery'):
-            request['settle'] = currency['id']
-        response = self.privateWalletPostTransfers(self.extend(request, params))
+            request['settle'] = currency['id']  # todo: currencies have network-junctions
+        isMarginTransfer = (fromId == 'margin') or (toId == 'margin')
+        query = params
+        if isMarginTransfer:
+            query = self.omit(params, 'symbol')
+        response = self.privateWalletPostTransfers(self.extend(request, query))
         #
-        # according to the docs(however actual response seems to be an empty string '')
+        # according to the docs (however actual response seems to be an empty string '')
         #
         #    {
         #        "currency": "BTC",
@@ -4790,7 +5841,7 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_transfer(response, currency)
 
-    def parse_transfer(self, transfer, currency: Currency = None):
+    def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
         #    {
         #        "currency": "BTC",
@@ -4812,11 +5863,13 @@ class gate(Exchange, ImplicitAPI):
             'info': transfer,
         }
 
-    def set_leverage(self, leverage: Int, symbol: Str = None, params={}):
+    def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
         """
         set the level of leverage for a market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-leverage
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-leverage-2
+
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-leverage-2
+
         :param float leverage: the rate of leverage
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -4828,7 +5881,8 @@ class gate(Exchange, ImplicitAPI):
         # AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
         if (leverage < 0) or (leverage > 100):
             raise BadRequest(self.id + ' setLeverage() leverage should be between 1 and 100')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request, query = self.prepare_request(market, None, params)
         defaultMarginMode = self.safe_string_2(self.options, 'marginMode', 'defaultMarginMode')
@@ -4843,10 +5897,10 @@ class gate(Exchange, ImplicitAPI):
             request['leverage'] = '0'
         else:
             request['leverage'] = stringifiedMargin
-        response = None
-        if market['swap']:
+        response: dict
+        if self.safe_bool(market, 'swap', False):
             response = self.privateFuturesPostSettlePositionsContractLeverage(self.extend(request, query))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.privateDeliveryPostSettlePositionsContractLeverage(self.extend(request, query))
         else:
             raise NotSupported(self.id + ' setLeverage() not support self market type')
@@ -4879,7 +5933,7 @@ class gate(Exchange, ImplicitAPI):
         #
         return response
 
-    def parse_position(self, position, market: Market = None):
+    def parse_position(self, position: dict, market: Market = None) -> Position:
         #
         # swap and future
         #
@@ -4936,54 +5990,91 @@ class gate(Exchange, ImplicitAPI):
         #         "pending_orders": 0
         #     }
         #
+        # fetchPositionsHistory (swap and future)
+        #
+        #    {
+        #        "contract": "SLERF_USDT",         // Futures contract
+        #        "text": "web",                    // Text of close order
+        #        "long_price": "0.766306",         // When 'side' is 'long,' it indicates the opening average price; when 'side' is 'short,' it indicates the closing average price.
+        #        "pnl": "-23.41702352",            // PNL
+        #        "pnl_pnl": "-22.7187",            // Position P/L
+        #        "pnl_fee": "-0.06527125",         // Transaction Fees
+        #        "pnl_fund": "-0.63305227",        // Funding Fees
+        #        "accum_size": "100",
+        #        "time": 1711279263,               // Position close time
+        #        "short_price": "0.539119",        // When 'side' is 'long,' it indicates the opening average price; when 'side' is 'short,' it indicates the closing average price
+        #        "side": "long",                   // Position side, long or short
+        #        "max_size": "100",                // Max Trade Size
+        #        "first_open_time": 1711037985     // First Open Time
+        #    }
+        #
         contract = self.safe_string(position, 'contract')
-        market = self.safe_market(contract, market, '_', 'contract')
-        size = self.safe_string(position, 'size')
-        side = None
-        if Precise.string_gt(size, '0'):
-            side = 'long'
-        elif Precise.string_lt(size, '0'):
-            side = 'short'
-        maintenanceRate = self.safe_string(position, 'maintenance_rate')
+        marketResolved = self.safe_market(contract, market, '_', 'contract')
+        size = self.safe_string_2(position, 'size', 'accum_size')
+        side = self.safe_string(position, 'side')
+        if side is None:
+            if Precise.string_gt(size, '0'):
+                side = 'long'
+            elif Precise.string_lt(size, '0'):
+                side = 'short'
         notional = self.safe_string(position, 'value')
         leverage = self.safe_string(position, 'leverage')
         marginMode = None
-        if leverage == '0':
-            marginMode = 'cross'
-        else:
-            marginMode = 'isolated'
+        if leverage is not None:
+            if leverage == '0':
+                marginMode = 'cross'
+            else:
+                marginMode = 'isolated'
+        # gate returns the initial margin requirement in the initial_margin field (= value / leverage + taker fee), see https://github.com/ccxt/ccxt/issues/27152
+        marginBalance = self.safe_string(position, 'margin')
+        initialMarginString = self.omit_zero(self.safe_string(position, 'initial_margin'))
+        # gate returns the actual maintenance margin requirement in the maintenance_margin field (= value * (average_maintenance_rate + taker fee))
+        # it is the exact liquidation threshold: the position is liquidated when margin + unrealised_pnl drops to maintenance_margin
+        maintenanceMarginString = self.omit_zero(self.safe_string(position, 'maintenance_margin'))
+        marketInfo = self.safe_dict(marketResolved, 'info', {})
+        takerFeeRate = self.safe_string(marketInfo, 'taker_fee_rate', '0.00075')
+        hasPositiveMarginBalance = (marginBalance is None) or Precise.string_gt(marginBalance, '0')
+        if (initialMarginString is None) and hasPositiveMarginBalance and (notional is not None) and (leverage is not None) and Precise.string_gt(leverage, '0'):
+            closeFee = Precise.string_mul(notional, takerFeeRate)
+            initialMarginString = Precise.string_add(Precise.string_div(notional, leverage), closeFee)
+        liqPriceString = self.omit_zero(self.safe_string(position, 'liq_price'))
+        maintenanceRate = self.omit_zero(self.safe_string(position, 'maintenance_rate'))
+        if (maintenanceMarginString is None) and (liqPriceString is None) and hasPositiveMarginBalance and (notional is not None) and (maintenanceRate is not None):
+            maintenanceMarginString = Precise.string_mul(notional, Precise.string_add(maintenanceRate, takerFeeRate))
+        # the margin field is the position margin balance, which excludes the unrealized pnl,
+        # the position is liquidated when margin + unrealised_pnl drops to the maintenance margin,
+        # so the unified collateral (the amount that can be lost, affected by pnl) includes it
         unrealisedPnl = self.safe_string(position, 'unrealised_pnl')
-        # Initial Position Margin = ( Position Value / Leverage ) + Close Position Fee
-        # *The default leverage under the full position is the highest leverage in the market.
-        # *Trading fee is charged Fee Rate(0.075%).
-        takerFee = '0.00075'
-        feePaid = Precise.string_mul(takerFee, notional)
-        initialMarginString = Precise.string_add(Precise.string_div(notional, leverage), feePaid)
-        timestamp = self.safe_timestamp(position, 'open_time')
+        collateral = marginBalance
+        if (marginBalance is not None) and (unrealisedPnl is not None):
+            collateral = Precise.string_add(marginBalance, unrealisedPnl)
+        timestamp = self.safe_timestamp_2(position, 'open_time', 'first_open_time')
+        if timestamp == 0:
+            timestamp = None
         return self.safe_position({
             'info': position,
             'id': None,
-            'symbol': self.safe_string(market, 'symbol'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'lastUpdateTimestamp': self.safe_timestamp(position, 'update_time'),
+            'lastUpdateTimestamp': self.safe_timestamp_2(position, 'update_time', 'time'),
             'initialMargin': self.parse_number(initialMarginString),
             'initialMarginPercentage': self.parse_number(Precise.string_div(initialMarginString, notional)),
-            'maintenanceMargin': self.parse_number(Precise.string_mul(maintenanceRate, notional)),
-            'maintenanceMarginPercentage': self.parse_number(maintenanceRate),
+            'maintenanceMargin': self.parse_number(maintenanceMarginString),
+            'maintenanceMarginPercentage': self.parse_number(Precise.string_div(maintenanceMarginString, notional)),
             'entryPrice': self.safe_number(position, 'entry_price'),
             'notional': self.parse_number(notional),
             'leverage': self.safe_number(position, 'leverage'),
             'unrealizedPnl': self.parse_number(unrealisedPnl),
-            'realizedPnl': self.safe_number(position, 'realised_pnl'),
+            'realizedPnl': self.safe_number_2(position, 'realised_pnl', 'pnl'),
             'contracts': self.parse_number(Precise.string_abs(size)),
-            'contractSize': self.safe_value(market, 'contractSize'),
-            # 'realisedPnl': position['realised_pnl'],
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'marginRatio': None,
-            'liquidationPrice': self.safe_number(position, 'liq_price'),
+            'liquidationPrice': self.parse_number(liqPriceString),
             'markPrice': self.safe_number(position, 'mark_price'),
             'lastPrice': None,
-            'collateral': self.safe_number(position, 'margin'),
+            'positionMargin': self.parse_number(marginBalance),
+            'collateral': self.parse_number(collateral),
             'marginMode': marginMode,
             'side': side,
             'percentage': None,
@@ -4991,27 +6082,29 @@ class gate(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def fetch_position(self, symbol: str, params={}):
+    def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
         fetch data on an open contract position
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-single-position
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-single-position-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#get-specified-contract-position
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information
+        https://www.gate.com/docs/developers/apiv4/en/#get-single-position-information-2
+        https://www.gate.com/docs/developers/apiv4/en/#get-specified-contract-position
+
         :param str symbol: unified market symbol of the market the position is held in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `position structure <https://docs.ccxt.com/#/?id=position-structure>`
+        :returns dict: a `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if not market['contract']:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchPosition() supports contract markets only')
-        request = {}
-        request, params = self.prepare_request(market, market['type'], params)
-        extendedRequest = self.extend(request, params)
+        request, paramsValue = self.prepare_request(market, self.safe_string(market, 'type'), params)
+        extendedRequest = self.extend(request, paramsValue)
         response = None
-        if market['swap']:
+        if self.safe_bool(market, 'swap', False):
             response = self.privateFuturesGetSettlePositionsContract(extendedRequest)
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.privateDeliveryGetSettlePositionsContract(extendedRequest)
         elif market['type'] == 'option':
             response = self.privateOptionsGetPositionsContract(extendedRequest)
@@ -5071,46 +6164,50 @@ class gate(Exchange, ImplicitAPI):
         #         "pending_orders": 0
         #     }
         #
+        if response is None:
+            raise NullResponse(self.id + ' fetchPosition() returned empty response')
         return self.parse_position(response, market)
 
-    def fetch_positions(self, symbols: Strings = None, params={}):
+    def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
         fetch all open positions
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-positions-of-a-user
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-positions-of-a-user-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list
+        https://www.gate.com/docs/developers/apiv4/en/#get-user-position-list-2
+        https://www.gate.com/docs/developers/apiv4/en/#list-user-s-positions-of-specified-underlying
+
         :param str[]|None symbols: Not used by gate, but parsed internally by CCXT
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.settle]: 'btc' or 'usdt' - settle currency for perpetual swap and future - default="usdt" for swap and "btc" for future
         :param str [params.type]: swap, future or option, if not provided self.options['defaultType'] is used
-        :returns dict[]: a list of `position structure <https://docs.ccxt.com/#/?id=position-structure>`
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = None
-        symbols = self.market_symbols(symbols, None, True, True, True)
-        if symbols is not None:
-            symbolsLength = len(symbols)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
             if symbolsLength > 0:
-                market = self.market(symbols[0])
-        type = None
-        request = {}
-        type, params = self.handle_market_type_and_params('fetchPositions', market, params)
-        if (type is None) or (type == 'spot'):
+                market = self.market(symbolsNormalized[0])
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositions', market, params)
+        type = marketType
+        if (marketType is None) or (marketType == 'spot'):
             type = 'swap'  # default to swap
+        # prepareRequest leaves request empty and params untouched for options
+        request, query = self.prepare_request(None, type, paramsMarketType)
         if type == 'option':
-            if symbols is not None:
-                marketId = market['id']
+            if symbolsNormalized is not None:
+                marketId = self.safe_string(market, 'id')
                 optionParts = marketId.split('-')
                 request['underlying'] = self.safe_string(optionParts, 0)
-        else:
-            request, params = self.prepare_request(None, type, params)
         response = None
         if type == 'swap':
-            response = self.privateFuturesGetSettlePositions(self.extend(request, params))
+            response = self.privateFuturesGetSettlePositions(self.extend(request, query))
         elif type == 'future':
-            response = self.privateDeliveryGetSettlePositions(self.extend(request, params))
+            response = self.privateDeliveryGetSettlePositions(self.extend(request, query))
         elif type == 'option':
-            response = self.privateOptionsGetPositions(self.extend(request, params))
+            response = self.privateOptionsGetPositions(self.extend(request, query))
         #
         # swap and future
         #
@@ -5171,152 +6268,99 @@ class gate(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_positions(response, symbols)
+        responseList = []
+        if response is not None:
+            responseList = self.to_array(response)
+        return self.parse_positions(responseList, symbolsNormalized)
 
-    def fetch_leverage_tiers(self, symbols: Strings = None, params={}):
+    def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
         """
-        retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-futures-contracts
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-futures-contracts-2
+        retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes, automatically paginating through all contracts
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
+        https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
+
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a dictionary of `leverage tiers structures <https://docs.ccxt.com/#/?id=leverage-tiers-structure>`, indexed by market symbols
+        :param str [params.type]: 'swap' or 'future'
+        :param str [params.settle]: settlement currency, default 'usdt' for swaps and 'btc' for futures
+        :param int [params.limit]: number of contracts per request, between 1 and 100, default 100
+        :param int [params.offset]: starting contract offset, default 0
+        :param str [params.contract]: exchange-specific contract id to fetch tiers for a single contract
+        :returns dict: a dictionary of `leverage tiers structures <https://docs.ccxt.com/?id=leverage-tiers-structure>`, indexed by market symbols
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         type, query = self.handle_market_type_and_params('fetchLeverageTiers', None, params)
         request, requestParams = self.prepare_request(None, type, query)
         if type != 'future' and type != 'swap':
             raise BadRequest(self.id + ' fetchLeverageTiers only supports swap and future')
-        response = None
-        if type == 'swap':
-            response = self.publicFuturesGetSettleContracts(self.extend(request, requestParams))
-        elif type == 'future':
-            response = self.publicDeliveryGetSettleContracts(self.extend(request, requestParams))
-        else:
-            raise NotSupported(self.id + ' fetchLeverageTiers() not support self market type')
-        #
-        # Perpetual swap
-        #
-        #    [
-        #        {
-        #            "name": "BTC_USDT",
-        #            "type": "direct",
-        #            "quanto_multiplier": "0.0001",
-        #            "ref_discount_rate": "0",
-        #            "order_price_deviate": "0.5",
-        #            "maintenance_rate": "0.005",
-        #            "mark_type": "index",
-        #            "last_price": "38026",
-        #            "mark_price": "37985.6",
-        #            "index_price": "37954.92",
-        #            "funding_rate_indicative": "0.000219",
-        #            "mark_price_round": "0.01",
-        #            "funding_offset": 0,
-        #            "in_delisting": False,
-        #            "risk_limit_base": "1000000",
-        #            "interest_rate": "0.0003",
-        #            "order_price_round": "0.1",
-        #            "order_size_min": 1,
-        #            "ref_rebate_rate": "0.2",
-        #            "funding_interval": 28800,
-        #            "risk_limit_step": "1000000",
-        #            "leverage_min": "1",
-        #            "leverage_max": "100",
-        #            "risk_limit_max": "8000000",
-        #            "maker_fee_rate": "-0.00025",
-        #            "taker_fee_rate": "0.00075",
-        #            "funding_rate": "0.002053",
-        #            "order_size_max": 1000000,
-        #            "funding_next_apply": 1610035200,
-        #            "short_users": 977,
-        #            "config_change_time": 1609899548,
-        #            "trade_size": 28530850594,
-        #            "position_size": 5223816,
-        #            "long_users": 455,
-        #            "funding_impact_value": "60000",
-        #            "orders_limit": 50,
-        #            "trade_id": 10851092,
-        #            "orderbook_id": 2129638396
-        #        }
-        #    ]
-        #
-        # Delivery Futures
-        #
-        #    [
-        #        {
-        #            "name": "BTC_USDT_20200814",
-        #            "underlying": "BTC_USDT",
-        #            "cycle": "WEEKLY",
-        #            "type": "direct",
-        #            "quanto_multiplier": "0.0001",
-        #            "mark_type": "index",
-        #            "last_price": "9017",
-        #            "mark_price": "9019",
-        #            "index_price": "9005.3",
-        #            "basis_rate": "0.185095",
-        #            "basis_value": "13.7",
-        #            "basis_impact_value": "100000",
-        #            "settle_price": "0",
-        #            "settle_price_interval": 60,
-        #            "settle_price_duration": 1800,
-        #            "settle_fee_rate": "0.0015",
-        #            "expire_time": 1593763200,
-        #            "order_price_round": "0.1",
-        #            "mark_price_round": "0.1",
-        #            "leverage_min": "1",
-        #            "leverage_max": "100",
-        #            "maintenance_rate": "1000000",
-        #            "risk_limit_base": "140.726652109199",
-        #            "risk_limit_step": "1000000",
-        #            "risk_limit_max": "8000000",
-        #            "maker_fee_rate": "-0.00025",
-        #            "taker_fee_rate": "0.00075",
-        #            "ref_discount_rate": "0",
-        #            "ref_rebate_rate": "0.2",
-        #            "order_price_deviate": "0.5",
-        #            "order_size_min": 1,
-        #            "order_size_max": 1000000,
-        #            "orders_limit": 50,
-        #            "orderbook_id": 63,
-        #            "trade_id": 26,
-        #            "trade_size": 435,
-        #            "position_size": 130,
-        #            "config_change_time": 1593158867,
-        #            "in_delisting": False
-        #        }
-        #    ]
-        #
-        return self.parse_leverage_tiers(response, symbols, 'name')
+        requestedLimit = self.safe_integer(requestParams, 'limit', 100)
+        limit = self.parse_to_int(100 if (requestedLimit is None) else max(1, min(requestedLimit, 100)))
+        offset = self.safe_integer(requestParams, 'offset', 0)
+        contract = self.safe_string(requestParams, 'contract', '')
+        paramsOmitted = self.omit(requestParams, ['limit', 'offset'])
+        request['limit'] = limit
+        tiers = {}
+        while(True):
+            request['offset'] = offset
+            response: List
+            if type == 'swap':
+                response = self.publicFuturesGetSettleRiskLimitTiers(self.extend(request, paramsOmitted))
+            else:
+                response = self.publicDeliveryGetSettleRiskLimitTiers(self.extend(request, paramsOmitted))
+            # Each page contains all tiers for up to limit contracts, not limit rows.
+            grouped = {}
+            if contract != '':
+                grouped[contract] = response
+            else:
+                grouped = self.group_by(response, 'contract')
+            tiers = self.extend(tiers, grouped)
+            contracts = list(grouped.keys())
+            numContracts = len(contracts)
+            if (contract != '') or (numContracts < limit):
+                break
+            offset = self.sum(offset, limit)
+        return self.parse_leverage_tiers(tiers, symbols)
 
-    def fetch_market_leverage_tiers(self, symbol: str, params={}):
+    def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
         """
         retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-risk-limit-tiers
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers
+        https://www.gate.com/docs/developers/apiv4/en/#query-risk-limit-tiers-2
+
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `leverage tiers structure <https://docs.ccxt.com/#/?id=leverage-tiers-structure>`
+        :returns dict: a `leverage tiers structure <https://docs.ccxt.com/?id=leverage-tiers-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         type, query = self.handle_market_type_and_params('fetchMarketLeverageTiers', market, params)
         request, requestParams = self.prepare_request(market, type, query)
         if type != 'future' and type != 'swap':
             raise BadRequest(self.id + ' fetchMarketLeverageTiers only supports swap and future')
-        response = self.privateFuturesGetSettleRiskLimitTiers(self.extend(request, requestParams))
-        #
-        #     [
-        #         {
-        #             "maintenance_rate": "0.004",
-        #             "tier": 1,
-        #             "initial_rate": "0.008",
-        #             "leverage_max": "125",
-        #             "risk_limit": "1000000"
-        #         }
-        #     ]
-        #
+        response: dict
+        if type == 'swap':
+            #
+            #     [
+            #         {
+            #             "maintenance_rate": "0.004",
+            #             "tier": 1,
+            #             "initial_rate": "0.008",
+            #             "leverage_max": "125",
+            #             "risk_limit": "1000000"
+            #         }
+            #     ]
+            #
+            response = self.publicFuturesGetSettleRiskLimitTiers(self.extend(request, requestParams))
+        else:
+            response = self.publicDeliveryGetSettleRiskLimitTiers(self.extend(request, requestParams))
         return self.parse_market_leverage_tiers(response, market)
 
-    def parse_emulated_leverage_tiers(self, info, market=None):
+    def parse_emulated_leverage_tiers(self, info: dict, market: Market = None) -> list[LeverageTier]:
+        marketId = self.safe_string(info, 'name')
         maintenanceMarginUnit = self.safe_string(info, 'maintenance_rate')  # '0.005',
         leverageMax = self.safe_string(info, 'leverage_max')  # '100',
         riskLimitStep = self.safe_string(info, 'risk_limit_step')  # '1000000',
@@ -5330,6 +6374,7 @@ class gate(Exchange, ImplicitAPI):
             cap = Precise.string_add(floor, riskLimitStep)
             tiers.append({
                 'tier': self.parse_number(Precise.string_div(cap, riskLimitStep)),
+                'symbol': self.safe_symbol(marketId, market, None, 'contract'),
                 'currency': self.safe_string(market, 'settle'),
                 'minNotional': self.parse_number(floor),
                 'maxNotional': self.parse_number(cap),
@@ -5342,7 +6387,7 @@ class gate(Exchange, ImplicitAPI):
             floor = cap
         return tiers
 
-    def parse_market_leverage_tiers(self, info, market: Market = None):
+    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
         #
         #     [
         #         {
@@ -5359,11 +6404,12 @@ class gate(Exchange, ImplicitAPI):
         minNotional = 0
         tiers = []
         for i in range(0, len(info)):
-            item = info[i]
+            item = self.safe_dict(info, i)
             maxNotional = self.safe_number(item, 'risk_limit')
             tiers.append({
                 'tier': self.sum(i, 1),
-                'currency': market['base'],
+                'symbol': self.safe_string(market, 'symbol'),
+                'currency': self.safe_string(market, 'settle'),
                 'minNotional': minNotional,
                 'maxNotional': maxNotional,
                 'maintenanceMarginRate': self.safe_number(item, 'maintenance_rate'),
@@ -5373,22 +6419,25 @@ class gate(Exchange, ImplicitAPI):
             minNotional = maxNotional
         return tiers
 
-    def repay_isolated_margin(self, symbol: str, code: str, amount, params={}):
+    def repay_isolated_margin(self, symbol: str, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         repay borrowed margin and interest
-        :see: https://www.gate.io/docs/apiv4/en/#repay-a-loan
+
+        https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
+
         :param str symbol: unified market symbol
         :param str code: unified currency code of the currency to repay
         :param float amount: the amount to repay
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.mode]: 'all' or 'partial' payment mode, extra parameter required for isolated margin
         :param str [params.id]: '34267567' loan id, extra parameter required for isolated margin
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'].upper(),
+            'currency': currency['id'].upper(),  # todo: currencies have network-junctions
             'amount': self.currency_to_precision(code, amount),
         }
         market = self.market(symbol)
@@ -5400,62 +6449,75 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_margin_loan(response, currency)
 
-    def repay_cross_margin(self, code: str, amount, params={}):
+    def repay_cross_margin(self, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         repay cross margin borrowed margin and interest
-        :see: https://www.gate.io/docs/developers/apiv4/en/#cross-margin-repayments
+
+        https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
+
         :param str code: unified currency code of the currency to repay
         :param float amount: the amount to repay
-        :param str symbol: unified market symbol, required for isolated margin
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.mode]: 'all' or 'partial' payment mode, extra parameter required for isolated margin
         :param str [params.id]: '34267567' loan id, extra parameter required for isolated margin
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :param boolean [params.unifiedAccount]: set to True for repaying in the unified account
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'].upper(),
+            'currency': currency['id'].upper(),  # todo: currencies have network-junctions
             'amount': self.currency_to_precision(code, amount),
         }
-        response = self.privateMarginPostCrossRepayments(self.extend(request, params))
-        #
-        #     [
-        #         {
-        #             "id": "17",
-        #             "create_time": 1620381696159,
-        #             "update_time": 1620381696159,
-        #             "currency": "EOS",
-        #             "amount": "110.553635",
-        #             "text": "web",
-        #             "status": 2,
-        #             "repaid": "110.506649705159",
-        #             "repaid_interest": "0.046985294841",
-        #             "unpaid_interest": "0.0000074393366667"
-        #         }
-        #     ]
-        #
-        response = self.safe_value(response, 0)
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(params, 'repayCrossMargin', 'unifiedAccount', False)
+        response: NullableDict
+        if isUnifiedAccount:
+            request['type'] = 'repay'
+            response = self.privateUnifiedPostLoans(self.extend(request, paramsUnifiedAccount))
+        else:
+            # deprecated and not present in the exchange's docs but still works
+            response = self.privateMarginPostCrossRepayments(self.extend(request, paramsUnifiedAccount))
+            response = self.safe_dict(response, 0)
+            #
+            #     [
+            #         {
+            #             "id": "17",
+            #             "create_time": 1620381696159,
+            #             "update_time": 1620381696159,
+            #             "currency": "EOS",
+            #             "amount": "110.553635",
+            #             "text": "web",
+            #             "status": 2,
+            #             "repaid": "110.506649705159",
+            #             "repaid_interest": "0.046985294841",
+            #             "unpaid_interest": "0.0000074393366667"
+            #         }
+            #     ]
+            #
         return self.parse_margin_loan(response, currency)
 
-    def borrow_isolated_margin(self, symbol: str, code: str, amount: float, params={}):
+    def borrow_isolated_margin(self, symbol: str, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         create a loan to borrow margin
-        :see: https://www.gate.io/docs/developers/apiv4/en/#marginuni
+
+        https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay-2
+
+        :param str symbol: unified market symbol, required for isolated margin
         :param str code: unified currency code of the currency to borrow
         :param float amount: the amount to borrow
-        :param str symbol: unified market symbol, required for isolated margin
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.rate]: '0.0002' or '0.002' extra parameter required for isolated margin
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'].upper(),
+            'currency': currency['id'].upper(),  # todo: currencies have network-junctions
             'amount': self.currency_to_precision(code, amount),
         }
-        response = None
         market = self.market(symbol)
         request['currency_pair'] = market['id']
         request['type'] = 'borrow'
@@ -5471,7 +6533,7 @@ class gate(Exchange, ImplicitAPI):
         #         "rate": "0.0002",
         #         "amount": "100",
         #         "days": 10,
-        #         "auto_renew": False,
+        #         "auto_renew": false,
         #         "currency_pair": "LTC_USDT",
         #         "left": "0",
         #         "repaid": "0",
@@ -5481,41 +6543,53 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_margin_loan(response, currency)
 
-    def borrow_cross_margin(self, code: str, amount: float, params={}):
+    def borrow_cross_margin(self, code: str, amount: float, params: dict = {}) -> MarginLoan:
         """
         create a loan to borrow margin
-        :see: https://www.gate.io/docs/apiv4/en/#create-a-cross-margin-borrow-loan
+
+        https://www.gate.com/docs/developers/apiv4/en/#borrow-or-repay
+
         :param str code: unified currency code of the currency to borrow
         :param float amount: the amount to borrow
-        :param str symbol: unified market symbol, required for isolated margin
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.rate]: '0.0002' or '0.002' extra parameter required for isolated margin
-        :returns dict: a `margin loan structure <https://docs.ccxt.com/#/?id=margin-loan-structure>`
+        :param boolean [params.unifiedAccount]: default True(set to False to use deprecated privateMarginPostCrossLoans method)
+        :returns dict: a `margin loan structure <https://docs.ccxt.com/?id=margin-loan-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
         currency = self.currency(code)
         request = {
-            'currency': currency['id'].upper(),
+            'currency': currency['id'].upper(),  # todo: currencies have network-junctions
             'amount': self.currency_to_precision(code, amount),
         }
-        response = self.privateMarginPostCrossLoans(self.extend(request, params))
-        #
-        #     {
-        #         "id": "17",
-        #         "create_time": 1620381696159,
-        #         "update_time": 1620381696159,
-        #         "currency": "EOS",
-        #         "amount": "110.553635",
-        #         "text": "web",
-        #         "status": 2,
-        #         "repaid": "110.506649705159",
-        #         "repaid_interest": "0.046985294841",
-        #         "unpaid_interest": "0.0000074393366667"
-        #     }
-        #
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(params, 'borrowCrossMargin', 'unifiedAccount', False)
+        response: dict
+        if isUnifiedAccount:
+            request['type'] = 'borrow'
+            response = self.privateUnifiedPostLoans(self.extend(request, paramsUnifiedAccount))
+        else:
+            # deprecated and not present in the exchange's docs
+            # returns {"label":"REQUEST_FORBIDDEN","message":"Request is forbidden"}
+            response = self.privateMarginPostCrossLoans(self.extend(request, paramsUnifiedAccount))
+            #
+            #     {
+            #         "id": "17",
+            #         "create_time": 1620381696159,
+            #         "update_time": 1620381696159,
+            #         "currency": "EOS",
+            #         "amount": "110.553635",
+            #         "text": "web",
+            #         "status": 2,
+            #         "repaid": "110.506649705159",
+            #         "repaid_interest": "0.046985294841",
+            #         "unpaid_interest": "0.0000074393366667"
+            #     }
+            #
         return self.parse_margin_loan(response, currency)
 
-    def parse_margin_loan(self, info, currency: Currency = None):
+    def parse_margin_loan(self, info: dict, currency: Currency = None) -> MarginLoan:
         #
         # Cross
         #
@@ -5544,7 +6618,7 @@ class gate(Exchange, ImplicitAPI):
         #         "rate": "0.0002",
         #         "amount": "100",
         #         "days": 10,
-        #         "auto_renew": False,
+        #         "auto_renew": false,
         #         "currency_pair": "LTC_USDT",
         #         "left": "0",
         #         "repaid": "0",
@@ -5559,7 +6633,7 @@ class gate(Exchange, ImplicitAPI):
         currencyId = self.safe_string(info, 'currency')
         marketId = self.safe_string(info, 'currency_pair')
         return {
-            'id': self.safe_integer(info, 'id'),
+            'id': self.safe_string(info, 'id'),
             'currency': self.safe_currency_code(currencyId, currency),
             'amount': self.safe_number(info, 'amount'),
             'symbol': self.safe_symbol(marketId, None, '_', 'margin'),
@@ -5568,82 +6642,186 @@ class gate(Exchange, ImplicitAPI):
             'info': info,
         }
 
-    def sign(self, path, api=[], method='GET', params={}, headers=None, body=None):
+    def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[BorrowInterest]:
+        """
+        fetch the interest owed by the user for borrowing currency for margin trading
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records
+        https://www.gate.com/docs/developers/apiv4/en/#query-interest-deduction-records-2
+
+        :param str [code]: unified currency code
+        :param str [symbol]: unified market symbol when fetching interest in isolated markets
+        :param int [since]: the earliest time in ms to fetch borrow interest for
+        :param int [limit]: the maximum number of structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.unifiedAccount]: set to True for fetching borrow interest in the unified account
+        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/?id=borrow-interest-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.load_unified_status()
+        isUnifiedAccount, paramsUnifiedAccount = self.handle_option_bool_and_params(params, 'fetchBorrowInterest', 'unifiedAccount', False)
+        request = {}
+        requestUntil, paramsUntil = self.handle_until_option('to', request, paramsUnifiedAccount)
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
+            requestUntil['currency'] = currency['id']
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        if since is not None:
+            requestUntil['from'] = since
+        if limit is not None:
+            requestUntil['limit'] = limit
+        response: List
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBorrowInterest', paramsUntil, 'cross')
+        if isUnifiedAccount:
+            response = self.privateUnifiedGetInterestRecords(self.extend(requestUntil, paramsMarginMode))
+        elif marginMode == 'isolated':
+            if market is not None:
+                requestUntil['currency_pair'] = market['id']
+            response = self.privateMarginGetUniInterestRecords(self.extend(requestUntil, paramsMarginMode))
+        else:
+            # cross: deprecated and not present in the exchange's docs but still works
+            response = self.privateMarginGetCrossInterestRecords(self.extend(requestUntil, paramsMarginMode))
+        interest = self.parse_borrow_interests(response, market)
+        return self.filter_by_currency_since_limit(interest, code, since, limit)
+
+    def parse_borrow_interest(self, info: dict, market: Market = None) -> BorrowInterest:
+        marketId = self.safe_string(info, 'currency_pair')
+        marketResolved = self.safe_market(marketId, market)
+        marginMode = 'cross'
+        if marketId is not None:
+            marginMode = 'isolated'
+        timestamp = self.safe_integer(info, 'create_time')
+        return {
+            'info': info,
+            'symbol': self.safe_string(marketResolved, 'symbol'),
+            'currency': self.safe_currency_code(self.safe_string(info, 'currency')),
+            'interest': self.safe_number(info, 'interest'),
+            'interestRate': self.safe_number(info, 'actual_rate'),
+            'amountBorrowed': None,
+            'marginMode': marginMode,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+        }
+
+    def nonce(self) -> int:
+        timeDifference = self.safe_integer(self.options, 'timeDifference')
+        if timeDifference is None:
+            raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
+        return self.milliseconds() - timeDifference
+
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         authentication = api[0]  # public, private
         type = api[1]  # spot, margin, future, delivery
         query = self.omit(params, self.extract_params(path))
-        if isinstance(params, list):
+        pathImploded = ''
+        bodyJson = None
+        signedHeaders = None
+        containsSettle = path.find('settle') > -1
+        if containsSettle and (path.endswith('batch_cancel_orders')):  # weird check to prevent $settle in php and converting {settle} to array(settle)
+            # special case where we need to extract the settle from the path
+            # but the body is an array of strings
+            settle = self.safe_dict(params, 0)
+            pathImploded = self.implode_params(path, settle)
+            # remove the first element from params
+            newParams = []
+            anyParams = self.to_array(params)
+            for i in range(1, len(anyParams)):
+                newParams.append(params[i])
+            query = newParams
+        elif isinstance(params, list):
             # endpoints like createOrders use an array instead of an object
             # so we infer the settle from one of the elements
             # they have to be all the same so relying on the first one is fine
-            first = self.safe_value(params, 0, {})
-            path = self.implode_params(path, first)
+            first = self.safe_dict(params, 0, {})
+            pathImploded = self.implode_params(path, first)
         else:
-            path = self.implode_params(path, params)
-        endPart = '' if (path == '') else ('/' + path)
+            pathImploded = self.implode_params(path, params)
+        endPart = ''
+        if pathImploded != '':
+            endPart = '/' + pathImploded
         entirePath = '/' + type + endPart
         if (type == 'subAccounts') or (type == 'withdrawals'):
             entirePath = endPart
-        url = self.urls['api'][authentication][type]
-        if url is None:
+        baseUrl = self.safe_string(self.urls['api'][authentication], type)
+        if baseUrl is None:
             raise NotSupported(self.id + ' does not have a testnet for the ' + type + ' market type.')
-        url += entirePath
+        url = baseUrl + entirePath
         if authentication == 'public':
-            if query:
+            if len(query) > 0:
                 url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
             queryString = ''
+            rawQueryString = ''
             requiresURLEncoding = False
             if ((type == 'futures') or (type == 'delivery')) and method == 'POST':
-                pathParts = path.split('/')
+                pathParts = pathImploded.split('/')
                 secondPart = self.safe_string(pathParts, 1, '')
                 requiresURLEncoding = (secondPart.find('dual') >= 0) or (secondPart.find('positions') >= 0)
             if (method == 'GET') or (method == 'DELETE') or requiresURLEncoding or (method == 'PATCH'):
-                if query:
-                    queryString = self.urlencode(query)
+                if len(query) > 0:
+                    # https://github.com/ccxt/ccxt/issues/27663
+                    # sort explicitly (true) so the signed order matches the url order in Go,
+                    # where map iteration is not ordered (keysort's order is otherwise lost)
+                    rawQueryString = self.rawencode(query, True)
+                    queryString = self.urlencode(query, True)
+                    # https://github.com/ccxt/ccxt/issues/25570
+                    if queryString.find('currencies=') >= 0 and queryString.find('%2C') >= 0:
+                        queryString = queryString.replace('%2C', ',')
                     url += '?' + queryString
                 if method == 'PATCH':
-                    body = self.json(query)
+                    bodyJson = self.json(query)
             else:
-                urlQueryParams = self.safe_value(query, 'query', {})
-                if urlQueryParams:
+                urlQueryParams = self.safe_dict(query, 'query', {})
+                if len(urlQueryParams) > 0:
                     queryString = self.urlencode(urlQueryParams)
                     url += '?' + queryString
                 query = self.omit(query, 'query')
-                body = self.json(query)
-            bodyPayload = '' if (body is None) else body
+                bodyJson = self.json(query)
+            bodyPayload = '' if (bodyJson is None) else bodyJson
             bodySignature = self.hash(self.encode(bodyPayload), 'sha512')
-            timestamp = self.seconds()
+            nonce = self.nonce()
+            timestamp = self.parse_to_int(nonce / 1000)
             timestampString = str(timestamp)
             signaturePath = '/api/' + self.version + entirePath
-            payloadArray = [method.upper(), signaturePath, queryString, bodySignature, timestampString]
+            payloadArray = [method.upper(), signaturePath, rawQueryString, bodySignature, timestampString]
             # eslint-disable-next-line quotes
             payload = "\n".join(payloadArray)
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha512)
-            headers = {
+            signedHeaders = {
                 'KEY': self.apiKey,
                 'Timestamp': timestampString,
                 'SIGN': signature,
                 'Content-Type': 'application/json',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        headersResolved = signedHeaders
+        if type == 'futures':
+            if headersResolved is None:
+                headersResolved = {}
+            headersResolved['X-Gate-Size-Decimal'] = '1'
+        bodyResolved = bodyJson
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def modify_margin_helper(self, symbol: str, amount, params={}):
-        self.load_markets()
+    def modify_margin_helper(self, symbol: str, amount: Num, params: dict = {}) -> MarginModification:
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request, query = self.prepare_request(market, None, params)
         request['change'] = self.number_to_string(amount)
-        response = None
-        if market['swap']:
+        response: dict
+        if self.safe_bool(market, 'swap', False):
             response = self.privateFuturesPostSettlePositionsContractMargin(self.extend(request, query))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.privateDeliveryPostSettlePositionsContractMargin(self.extend(request, query))
         else:
             raise NotSupported(self.id + ' modifyMarginHelper() not support self market type')
         return self.parse_margin_modification(response, market)
 
-    def parse_margin_modification(self, data, market: Market = None):
+    def parse_margin_modification(self, data: dict, market: Market = None) -> MarginModification:
         #
         #     {
         #         "value": "11.9257",
@@ -5672,60 +6850,71 @@ class gate(Exchange, ImplicitAPI):
         #     }
         #
         contract = self.safe_string(data, 'contract')
-        market = self.safe_market(contract, market, '_', 'contract')
+        marketResolved = self.safe_market(contract, market, '_', 'contract')
         total = self.safe_number(data, 'margin')
         return {
             'info': data,
+            'symbol': marketResolved['symbol'],
+            'type': None,
+            'marginMode': 'isolated',
             'amount': None,
-            'code': self.safe_value(market, 'quote'),
-            'symbol': market['symbol'],
             'total': total,
+            'code': self.safe_string(marketResolved, 'quote'),
             'status': 'ok',
+            'timestamp': None,
+            'datetime': None,
         }
 
-    def reduce_margin(self, symbol: str, amount, params={}):
+    def reduce_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
         remove margin from a position
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-margin
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-margin-2
+
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
+
         :param str symbol: unified market symbol
         :param float amount: the amount of margin to remove
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `margin structure <https://docs.ccxt.com/#/?id=reduce-margin-structure>`
+        :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return self.modify_margin_helper(symbol, -amount, params)
 
-    def add_margin(self, symbol: str, amount, params={}):
+    def add_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
         add margin
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-margin
-        :see: https://www.gate.io/docs/developers/apiv4/en/#update-position-margin-2
+
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-margin
+        https://www.gate.com/docs/developers/apiv4/en/#update-position-margin-2
+
         :param str symbol: unified market symbol
         :param float amount: amount of margin to add
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `margin structure <https://docs.ccxt.com/#/?id=add-margin-structure>`
+        :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return self.modify_margin_helper(symbol, amount, params)
 
-    def fetch_open_interest_history(self, symbol: str, timeframe='5m', since: Int = None, limit: Int = None, params={}):
+    def fetch_open_interest_history(self, symbol: str, timeframe='5m', since: Int = None, limit: Int = None, params: dict = {}):
         """
-        Retrieves the open interest of a currency
-        :see: https://www.gate.io/docs/developers/apiv4/en/#futures-stats
+        Retrieves the open interest history of a currency
+
+        https://www.gate.com/docs/developers/apiv4/en/#futures-statistics
+
         :param str symbol: Unified CCXT market symbol
         :param str timeframe: "5m", "15m", "30m", "1h", "4h", "1d"
-        :param int [since]: the time(ms) of the earliest record to retrieve unix timestamp
+        :param int [since]: the time(ms) of the earliest record to retrieve as a unix timestamp
         :param int [limit]: default 30
         :param dict [params]: exchange specific parameters
-        :returns dict} an open interest structure{@link https://docs.ccxt.com/#/?id=open-interest-structure:
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenInterestHistory', 'paginate', False)
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenInterestHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, timeframe, params, 100)
+            return self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, timeframe, paramsPaginate, 100)
         market = self.market(symbol)
-        if not market['swap']:
-            raise BadRequest(self.id + ' fetchOpenInterest() supports swap markets only')
+        if not self.safe_bool(market, 'swap', False):
+            raise BadRequest(self.id + ' fetchOpenInterestHistory() supports swap markets only')
         request = {
             'contract': market['id'],
             'settle': market['settleId'],
@@ -5734,8 +6923,8 @@ class gate(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         if since is not None:
-            request['from'] = since
-        response = self.publicFuturesGetSettleContractStats(self.extend(request, params))
+            request['from'] = self.parse_to_int(since / 1000)
+        response = self.publicFuturesGetSettleContractStats(self.extend(request, paramsPaginate))
         #
         #    [
         #        {
@@ -5757,9 +6946,9 @@ class gate(Exchange, ImplicitAPI):
         #        ...
         #    ]
         #
-        return self.parse_open_interests(response, market, since, limit)
+        return self.parse_open_interests_history(response, market, since, limit)
 
-    def parse_open_interest(self, interest, market: Market = None):
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #    {
         #        "long_liq_size": "0",
@@ -5788,22 +6977,24 @@ class gate(Exchange, ImplicitAPI):
             'info': interest,
         }
 
-    def fetch_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         """
         fetches historical settlement records
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-settlement-history-2
+
+        https://www.gate.com/docs/developers/apiv4/en/#list-settlement-history
+
         :param str symbol: unified market symbol of the settlement history, required on gate
         :param int [since]: timestamp in ms
         :param int [limit]: number of records
         :param dict [params]: exchange specific params
-        :returns dict[]: a list of `settlement history objects <https://docs.ccxt.com/#/?id=settlement-history-structure>`
+        :returns dict[]: a list of `settlement history objects <https://docs.ccxt.com/?id=settlement-history-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchSettlementHistory() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchSettlementHistory', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchSettlementHistory', market, params)
         if type != 'option':
             raise NotSupported(self.id + ' fetchSettlementHistory() supports option markets only')
         marketId = market['id']
@@ -5815,7 +7006,7 @@ class gate(Exchange, ImplicitAPI):
             request['from'] = since
         if limit is not None:
             request['limit'] = limit
-        response = self.publicOptionsGetSettlements(self.extend(request, params))
+        response = self.publicOptionsGetSettlements(self.extend(request, paramsMarketType))
         #
         #     [
         #         {
@@ -5832,57 +7023,85 @@ class gate(Exchange, ImplicitAPI):
         sorted = self.sort_by(settlements, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
-    def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         """
         fetches historical settlement records of the user
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-my-options-settlements
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-personal-settlement-records
+        https://www.gate.com/docs/developers/apiv4/en/#query-settlement-records
+
         :param str symbol: unified market symbol of the settlement history
         :param int [since]: timestamp in ms
         :param int [limit]: number of records
         :param dict [params]: exchange specific params
         :returns dict[]: a list of [settlement history objects]
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' fetchMySettlementHistory() requires a symbol argument')
-        self.load_markets()
-        market = self.market(symbol)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchMySettlementHistory', market, params)
-        if type != 'option':
-            raise NotSupported(self.id + ' fetchMySettlementHistory() supports option markets only')
-        marketId = market['id']
-        optionParts = marketId.split('-')
-        request = {
-            'underlying': self.safe_string(optionParts, 0),
-            'contract': marketId,
-        }
-        if since is not None:
-            request['from'] = since
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        type, paramsMarketType = self.handle_market_type_and_params('fetchMySettlementHistory', market, params)
+        isOption = type == 'option'
+        isFuture = type == 'future'
+        if not isOption and not isFuture:
+            raise NotSupported(self.id + ' fetchMySettlementHistory() supports option and future markets only')
+        request, query = self.prepare_request(market, type, paramsMarketType)
         if limit is not None:
             request['limit'] = limit
-        response = self.privateOptionsGetMySettlements(self.extend(request, params))
-        #
-        #     [
-        #         {
-        #             "size": -1,
-        #             "settle_profit": "0",
-        #             "contract": "BTC_USDT-20220624-26000-C",
-        #             "strike_price": "26000",
-        #             "time": 1656057600,
-        #             "settle_price": "20917.461281337048",
-        #             "underlying": "BTC_USDT",
-        #             "realised_pnl": "-0.00116042",
-        #             "fee": "0"
-        #         }
-        #     ]
-        #
-        result = self.safe_value(response, 'result', {})
-        data = self.safe_value(result, 'list', [])
+        response: dict
+        if isFuture:
+            #
+            #     [
+            #         {
+            #             "time": 1548654951,
+            #             "contract": "BTC_USDT",
+            #             "size": 600,
+            #             "leverage": "25",
+            #             "margin": "0.006705256878",
+            #             "entry_price": "3536.123",
+            #             "settle_price": "3421.54",
+            #             "profit": "-6.87498",
+            #             "fee": "0.03079386"
+            #         }
+            #     ]
+            #
+            response = self.privateDeliveryGetSettleSettlements(self.extend(request, query))
+        else:
+            if since is not None:
+                request['from'] = since
+            if market is None:
+                underlying = self.safe_string(paramsMarketType, 'underlying')
+                if underlying is None:
+                    raise ArgumentsRequired(self.id + ' fetchMySettlementHistory() requires a symbol argument or an underlying parameter in params')
+            else:
+                marketId = market['id']
+                optionParts = marketId.split('-')
+                request['underlying'] = self.safe_string(optionParts, 0)
+            #
+            #     [
+            #         {
+            #             "size": -1,
+            #             "settle_profit": "0",
+            #             "contract": "BTC_USDT-20220624-26000-C",
+            #             "strike_price": "26000",
+            #             "time": 1656057600,
+            #             "settle_price": "20917.461281337048",
+            #             "underlying": "BTC_USDT",
+            #             "realised_pnl": "-0.00116042",
+            #             "fee": "0"
+            #         }
+            #     ]
+            #
+            response = self.privateOptionsGetMySettlements(self.extend(request, paramsMarketType))
+        result = self.safe_dict(response, 'result', {})
+        data = self.safe_list(result, 'list', [])
         settlements = self.parse_settlements(data, market)
         sorted = self.sort_by(settlements, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, symbolResolved, since, limit)
 
-    def parse_settlement(self, settlement, market):
+    def parse_settlement(self, settlement: dict, market: Market = None) -> dict:
         #
         # fetchSettlementHistory
         #
@@ -5895,7 +7114,7 @@ class gate(Exchange, ImplicitAPI):
         #         "strike_price": "25000"
         #     }
         #
-        # fetchMySettlementHistory
+        # fetchMySettlementHistory option
         #
         #     {
         #         "size": -1,
@@ -5909,6 +7128,19 @@ class gate(Exchange, ImplicitAPI):
         #         "fee": "0"
         #     }
         #
+        # fetchMySettlementHistory future
+        #     {
+        #         "time": 1548654951,
+        #         "contract": "BTC_USDT",
+        #         "size": 600,
+        #         "leverage": "25",
+        #         "margin": "0.006705256878",
+        #         "entry_price": "3536.123",
+        #         "settle_price": "3421.54",
+        #         "profit": "-6.87498",
+        #         "fee": "0.03079386"
+        #     }
+        #
         timestamp = self.safe_timestamp(settlement, 'time')
         marketId = self.safe_string(settlement, 'contract')
         return {
@@ -5919,7 +7151,7 @@ class gate(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def parse_settlements(self, settlements, market):
+    def parse_settlements(self, settlements: list[object], market: Market = None) -> list[dict]:
         #
         # fetchSettlementHistory
         #
@@ -5955,56 +7187,62 @@ class gate(Exchange, ImplicitAPI):
             result.append(self.parse_settlement(settlements[i], market))
         return result
 
-    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
         fetch the history of changes, actions done by the user or operations that altered the balance of the user
-        :see: https://www.gate.io/docs/developers/apiv4/en/#query-account-book
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-margin-account-balance-change-history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#query-account-book-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#query-account-book-3
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-account-changing-history
-        :param str code: unified currency code
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-spot-account-transaction-history
+        https://www.gate.com/docs/developers/apiv4/en/#query-margin-account-balance-change-history
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history
+        https://www.gate.com/docs/developers/apiv4/en/#query-futures-account-change-history-2
+        https://www.gate.com/docs/developers/apiv4/en/#query-account-change-history
+
+        :param str [code]: unified currency code
         :param int [since]: timestamp in ms of the earliest ledger entry
         :param int [limit]: max number of ledger entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: end time in ms
-        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
-        :returns dict: a `ledger structure <https://docs.ccxt.com/#/?id=ledger-structure>`
+        :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+        :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchLedger', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, params)
-        type = None
+            return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate)
         currency = None
         response = None
         request = {}
-        type, params = self.handle_market_type_and_params('fetchLedger', None, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, paramsPaginate)
         if (type == 'spot') or (type == 'margin'):
             if code is not None:
                 currency = self.currency(code)
-                request['currency'] = currency['id']
+                request['currency'] = currency['id']  # todo: currencies have network-junctions
         if (type == 'swap') or (type == 'future'):
-            defaultSettle = 'usdt' if (type == 'swap') else 'btc'
-            settle = self.safe_string_lower(params, 'settle', defaultSettle)
-            params = self.omit(params, 'settle')
+            defaultSettle = 'btc'
+            if type == 'swap':
+                defaultSettle = 'usdt'
+            settle = self.safe_string_lower(paramsMarketType, 'settle', defaultSettle)
             request['settle'] = settle
+        isContract = (type == 'swap') or (type == 'future')
+        paramsSettle = paramsMarketType
+        if isContract:
+            paramsSettle = self.omit(paramsMarketType, 'settle')
         if since is not None:
             request['from'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('to', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('to', request, paramsSettle)
         if type == 'spot':
-            response = self.privateSpotGetAccountBook(self.extend(request, params))
+            response = self.privateSpotGetAccountBook(self.extend(requestUntil, paramsUntil))
         elif type == 'margin':
-            response = self.privateMarginGetAccountBook(self.extend(request, params))
+            response = self.privateMarginGetAccountBook(self.extend(requestUntil, paramsUntil))
         elif type == 'swap':
-            response = self.privateFuturesGetSettleAccountBook(self.extend(request, params))
+            response = self.privateFuturesGetSettleAccountBook(self.extend(requestUntil, paramsUntil))
         elif type == 'future':
-            response = self.privateDeliveryGetSettleAccountBook(self.extend(request, params))
+            response = self.privateDeliveryGetSettleAccountBook(self.extend(requestUntil, paramsUntil))
         elif type == 'option':
-            response = self.privateOptionsGetAccountBook(self.extend(request, params))
+            response = self.privateOptionsGetAccountBook(self.extend(requestUntil, paramsUntil))
         #
         # spot
         #
@@ -6059,7 +7297,7 @@ class gate(Exchange, ImplicitAPI):
         #
         return self.parse_ledger(response, currency, since, limit)
 
-    def parse_ledger_entry(self, item, currency: Currency = None):
+    def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
         # spot
         #
@@ -6112,6 +7350,7 @@ class gate(Exchange, ImplicitAPI):
         else:
             direction = 'in'
         currencyId = self.safe_string(item, 'currency')
+        currencyResolved = self.safe_currency(currencyId, currency)
         type = self.safe_string(item, 'type')
         rawTimestamp = self.safe_string(item, 'time')
         timestamp = None
@@ -6122,14 +7361,15 @@ class gate(Exchange, ImplicitAPI):
         balanceString = self.safe_string(item, 'balance')
         changeString = self.safe_string(item, 'change')
         before = self.parse_number(Precise.string_sub(balanceString, changeString))
-        return {
+        return self.safe_ledger_entry({
+            'info': item,
             'id': self.safe_string(item, 'id'),
             'direction': direction,
             'account': None,
             'referenceAccount': None,
             'referenceId': None,
             'type': self.parse_ledger_entry_type(type),
-            'currency': self.safe_currency_code(currencyId, currency),
+            'currency': self.safe_currency_code(currencyId, currencyResolved),
             'amount': self.parse_number(amount),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -6137,10 +7377,9 @@ class gate(Exchange, ImplicitAPI):
             'after': self.safe_number(item, 'balance'),
             'status': None,
             'fee': None,
-            'info': item,
-        }
+        }, currencyResolved)
 
-    def parse_ledger_entry_type(self, type):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         ledgerType = {
             'deposit': 'deposit',
             'withdraw': 'withdrawal',
@@ -6183,37 +7422,44 @@ class gate(Exchange, ImplicitAPI):
         }
         return self.safe_string(ledgerType, type, type)
 
-    def set_position_mode(self, hedged: bool, symbol: str = None, params={}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
         """
         set dual/hedged mode to True or False for a swap market, make sure all positions are closed and no orders are open before setting dual mode
-        :see: https://www.gate.io/docs/developers/apiv4/en/#enable-or-disable-dual-mode
+
+        https://www.gate.com/docs/developers/apiv4/en/#set-position-mode
+
         :param bool hedged: set to True to enable dual mode
         :param str|None symbol: if passed, dual mode is set for all markets with the same settle currency
         :param dict params: extra parameters specific to the exchange API endpoint
         :param str params['settle']: settle currency
         :returns dict: response from the exchange
         """
-        market = self.market(symbol) if (symbol is not None) else None
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
         request, query = self.prepare_request(market, 'swap', params)
         request['dual_mode'] = hedged
         return self.privateFuturesPostSettleDualMode(self.extend(request, query))
 
-    def fetch_underlying_assets(self, params={}):
+    def fetch_underlying_assets(self, params: dict = {}) -> list[str]:
         """
         fetches the market ids of underlying assets for a specific contract market type
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-all-underlyings
+
+        https://www.gate.com/docs/developers/apiv4/en/#list-all-underlying-assets
+
         :param dict [params]: exchange specific params
         :param str [params.type]: the contract market type, 'option', 'swap' or 'future', the default is 'option'
-        :returns dict[]: a list of `underlying assets <https://docs.ccxt.com/#/?id=underlying-assets-structure>`
+        :returns dict[]: a list of `underlying assets <https://docs.ccxt.com/?id=underlying-assets-structure>`
         """
-        self.load_markets()
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchUnderlyingAssets', None, params)
-        if (marketType is None) or (marketType == 'spot'):
+        if self.markets is None:
+            self.load_markets()
+        marketTypeRaw, paramsMarketType = self.handle_market_type_and_params('fetchUnderlyingAssets', None, params)
+        marketType = marketTypeRaw
+        if (marketTypeRaw is None) or (marketTypeRaw == 'spot'):
             marketType = 'option'
         if marketType != 'option':
             raise NotSupported(self.id + ' fetchUnderlyingAssets() supports option markets only')
-        response = self.publicOptionsGetUnderlyings(params)
+        response = self.publicOptionsGetUnderlyings(paramsMarketType)
         #
         #    [
         #        {
@@ -6225,26 +7471,29 @@ class gate(Exchange, ImplicitAPI):
         #
         underlyings = []
         for i in range(0, len(response)):
-            underlying = response[i]
+            underlying = self.safe_dict(response, i, {})
             name = self.safe_string(underlying, 'name')
             if name is not None:
                 underlyings.append(name)
         return underlyings
 
-    def fetch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params={}):
+    def fetch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         retrieves the public liquidations of a trading pair
-        :see: https://www.gate.io/docs/developers/apiv4/en/#retrieve-liquidation-history
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-order-history
+
         :param str symbol: unified CCXT market symbol
         :param int [since]: the earliest time in ms to fetch liquidations for
         :param int [limit]: the maximum number of liquidation structures to retrieve
         :param dict [params]: exchange specific parameters for the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest liquidation
-        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/#/?id=liquidation-structure>`
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if not market['swap']:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchLiquidations() supports swap markets only')
         request = {
             'settle': market['settleId'],
@@ -6254,8 +7503,8 @@ class gate(Exchange, ImplicitAPI):
             request['from'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('to', request, params)
-        response = self.publicFuturesGetSettleLiqOrders(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('to', request, params)
+        response = self.publicFuturesGetSettleLiqOrders(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         {
@@ -6268,41 +7517,44 @@ class gate(Exchange, ImplicitAPI):
         #         },
         #     ]
         #
-        return self.parse_liquidations(response, market, since, limit)
+        return self.parse_liquidations(self.to_array(response), market, since, limit)
 
-    def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         retrieves the users liquidated positions
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-liquidation-history
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-liquidation-history-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-user-s-liquidation-history-of-specified-underlying
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-history
+        https://www.gate.com/docs/developers/apiv4/en/#query-liquidation-history-2
+        https://www.gate.com/docs/developers/apiv4/en/#list-user-s-liquidation-history-of-specified-underlying
+
         :param str symbol: unified CCXT market symbol
         :param int [since]: the earliest time in ms to fetch liquidations for
         :param int [limit]: the maximum number of liquidation structures to retrieve
         :param dict [params]: exchange specific parameters for the exchange API endpoint
-        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/#/?id=liquidation-structure>`
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyLiquidations() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
             'contract': market['id'],
         }
-        response = None
-        if (market['swap']) or (market['future']):
+        response: dict | List
+        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             if limit is not None:
                 request['limit'] = limit
             request['settle'] = market['settleId']
-        elif market['option']:
+        elif self.safe_bool(market, 'option', False):
             marketId = market['id']
             optionParts = marketId.split('-')
             request['underlying'] = self.safe_string(optionParts, 0)
-        if market['swap']:
+        if self.safe_bool(market, 'swap', False):
             response = self.privateFuturesGetSettleLiquidates(self.extend(request, params))
-        elif market['future']:
+        elif self.safe_bool(market, 'future', False):
             response = self.privateDeliveryGetSettleLiquidates(self.extend(request, params))
-        elif market['option']:
+        elif self.safe_bool(market, 'option', False):
             response = self.privateOptionsGetPositionClose(self.extend(request, params))
         else:
             raise NotSupported(self.id + ' fetchMyLiquidations() does not support ' + market['type'] + ' orders')
@@ -6339,9 +7591,9 @@ class gate(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_liquidations(response, market, since, limit)
+        return self.parse_liquidations(self.to_array(response), market, since, limit)
 
-    def parse_liquidation(self, liquidation, market: Market = None):
+    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
         #
         # fetchLiquidations
         #
@@ -6393,30 +7645,50 @@ class gate(Exchange, ImplicitAPI):
         quoteValueString = self.safe_string(liquidation, 'pnl')
         if quoteValueString is None:
             quoteValueString = Precise.string_mul(baseValueString, priceString)
+        # --- derive side ---
+        # gate reports the liquidated position (size > 0 or 'long' is a long position), the unified side
+        # is the side of the liquidation order: a long is closed by a sell, a short by a buy
+        # 1) options payload has explicit 'side': 'long' | 'short'
+        optPos = self.safe_string_lower(liquidation, 'side')
+        side = None
+        if optPos == 'long':
+            side = 'sell'
+        elif optPos == 'short':
+            side = 'buy'
+        else:
+            if size is not None:  # 2) futures/perpetual (and fallback for options): infer from size
+                if Precise.string_gt(size, '0'):
+                    side = 'sell'
+                elif Precise.string_lt(size, '0'):
+                    side = 'buy'
         return self.safe_liquidation({
             'info': liquidation,
             'symbol': self.safe_symbol(marketId, market),
             'contracts': self.parse_number(contractsString),
             'contractSize': self.parse_number(contractSizeString),
             'price': self.parse_number(priceString),
+            'side': side,
             'baseValue': self.parse_number(baseValueString),
             'quoteValue': self.parse_number(Precise.string_abs(quoteValueString)),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         })
 
-    def fetch_greeks(self, symbol: str, params={}) -> Greeks:
+    def fetch_greeks(self, symbol: str, params: dict = {}) -> Greeks:
         """
         fetches an option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
-        :see: https://www.gate.io/docs/developers/apiv4/en/#list-tickers-of-options-contracts
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-options-market-ticker-information
+
         :param str symbol: unified symbol of the market to fetch greeks for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: a `greeks structure <https://docs.ccxt.com/#/?id=greeks-structure>`
+        :returns dict: a `greeks structure <https://docs.ccxt.com/?id=greeks-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = {
-            'underlying': market['info']['underlying'],
+            'underlying': self.safe_string(market['info'], 'underlying'),
         }
         response = self.publicOptionsGetTickers(self.extend(request, params))
         #
@@ -6443,13 +7715,13 @@ class gate(Exchange, ImplicitAPI):
         #
         marketId = market['id']
         for i in range(0, len(response)):
-            entry = response[i]
+            entry = self.safe_dict(response, i, {})
             entryMarketId = self.safe_string(entry, 'name')
             if entryMarketId == marketId:
                 return self.parse_greeks(entry, market)
-        return None
+        raise NullResponse(self.id + ' fetchGreeks() could not find greeks for ' + symbol)
 
-    def parse_greeks(self, greeks, market: Market = None):
+    def parse_greeks(self, greeks: dict, market: Market = None) -> Greeks:
         #
         #     {
         #         "vega": "1.78992",
@@ -6472,48 +7744,470 @@ class gate(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(greeks, 'name')
         symbol = self.safe_symbol(marketId, market)
+        if market is None:
+            raise ExchangeError(self.id + ' parseGreeks() could not resolve market')
         return {
             'symbol': symbol,
             'timestamp': None,
             'datetime': None,
-            'delta': self.safe_number(greeks, 'delta'),
-            'gamma': self.safe_number(greeks, 'gamma'),
-            'theta': self.safe_number(greeks, 'theta'),
-            'vega': self.safe_number(greeks, 'vega'),
+            'delta': self.parse_number(self.safe_number(greeks, 'delta')),
+            'gamma': self.parse_number(self.safe_number(greeks, 'gamma')),
+            'theta': self.parse_number(self.safe_number(greeks, 'theta')),
+            'vega': self.parse_number(self.safe_number(greeks, 'vega')),
             'rho': None,
-            'bidSize': self.safe_number(greeks, 'bid1_size'),
-            'askSize': self.safe_number(greeks, 'ask1_size'),
-            'bidImpliedVolatility': self.safe_number(greeks, 'bid_iv'),
-            'askImpliedVolatility': self.safe_number(greeks, 'ask_iv'),
-            'markImpliedVolatility': self.safe_number(greeks, 'mark_iv'),
-            'bidPrice': self.safe_number(greeks, 'bid1_price'),
-            'askPrice': self.safe_number(greeks, 'ask1_price'),
-            'markPrice': self.safe_number(greeks, 'mark_price'),
-            'lastPrice': self.safe_number(greeks, 'last_price'),
-            'underlyingPrice': self.parse_number(market['info']['underlying_price']),
+            'bidSize': self.parse_number(self.safe_number(greeks, 'bid1_size')),
+            'askSize': self.parse_number(self.safe_number(greeks, 'ask1_size')),
+            'bidImpliedVolatility': self.parse_number(self.safe_number(greeks, 'bid_iv')),
+            'askImpliedVolatility': self.parse_number(self.safe_number(greeks, 'ask_iv')),
+            'markImpliedVolatility': self.parse_number(self.safe_number(greeks, 'mark_iv')),
+            'bidPrice': self.parse_number(self.safe_number(greeks, 'bid1_price')),
+            'askPrice': self.parse_number(self.safe_number(greeks, 'ask1_price')),
+            'markPrice': self.parse_number(self.safe_number(greeks, 'mark_price')),
+            'lastPrice': self.parse_number(self.safe_number(greeks, 'last_price')),
+            'underlyingPrice': self.parse_number(self.safe_string(market['info'], 'underlying_price')),
             'info': greeks,
         }
 
-    def close_position(self, symbol: str, side: OrderSide = None, params={}) -> Order:
+    def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
         """
         closes open positions for a market
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-futures-order
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-a-futures-order-2
-        :see: https://www.gate.io/docs/developers/apiv4/en/#create-an-options-order
+
+        https://www.gate.com/docs/developers/apiv4/en/#place-futures-order
+        https://www.gate.com/docs/developers/apiv4/en/#place-futures-order-2
+        https://www.gate.com/docs/developers/apiv4/en/#create-an-options-order
+
         :param str symbol: Unified CCXT market symbol
         :param str side: 'buy' or 'sell'
-        :param dict [params]: extra parameters specific to the okx api endpoint
-        :returns dict[]: `A list of position structures <https://docs.ccxt.com/#/?id=position-structure>`
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: `A list of position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         request = {
             'close': True,
         }
-        params = self.extend(request, params)
-        if side is None:
-            side = ''  # side is not used but needs to be present, otherwise crashes in php
-        return self.create_order(symbol, 'market', side, 0, None, params)
+        paramsExtended = self.extend(request, params)
+        # side is not used but needs to be present, otherwise crashes in php
+        sideResolved = '' if (side is None) else side
+        return self.create_order(symbol, 'market', sideResolved, 0, None, paramsExtended)
 
-    def handle_errors(self, code, reason, url, method, headers, body, response, requestHeaders, requestBody):
+    def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
+        """
+        fetch the set leverage for a market
+
+        https://www.gate.com/docs/developers/apiv4/en/#get-unified-account-information
+        https://www.gate.com/docs/developers/apiv4/en/#get-lending-market-details
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.unified]: default False, set to True for fetching the unified accounts leverage
+        :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        if symbol is not None:
+            # unified account does not require a symbol
+            market = self.market(symbol)
+        request = {}
+        response: dict
+        isUnified = self.safe_bool(params, 'unified', False)
+        paramsOmitted = self.omit(params, 'unified')
+        if self.safe_bool(market, 'spot', False):
+            request['currency_pair'] = self.safe_string(market, 'id')
+            if isUnified:
+                response = self.publicMarginGetUniCurrencyPairsCurrencyPair(self.extend(request, paramsOmitted))
+                #
+                #     {
+                #         "currency_pair": "BTC_USDT",
+                #         "base_min_borrow_amount": "0.0001",
+                #         "quote_min_borrow_amount": "1",
+                #         "leverage": "10"
+                #     }
+                #
+            else:
+                response = self.publicMarginGetCurrencyPairsCurrencyPair(self.extend(request, paramsOmitted))  # deprecated
+                #
+                #     {
+                #         "id": "BTC_USDT",
+                #         "base": "BTC",
+                #         "quote": "USDT",
+                #         "leverage": 10,
+                #         "min_base_amount": "0.0001",
+                #         "min_quote_amount": "1",
+                #         "max_quote_amount": "40000000",
+                #         "status": 1
+                #     }
+                #
+        elif isUnified:
+            response = self.privateUnifiedGetAccounts(self.extend(request, paramsOmitted))
+            #
+            #     {
+            #         "user_id": 10001,
+            #         "locked": false,
+            #         "balances": {
+            #             "ETH": {
+            #                 "available": "0",
+            #                 "freeze": "0",
+            #                 "borrowed": "0.075393666654",
+            #                 "negative_liab": "0",
+            #                 "futures_pos_liab": "0",
+            #                 "equity": "1016.1",
+            #                 "total_freeze": "0",
+            #                 "total_liab": "0"
+            #             },
+            #             "POINT": {
+            #                 "available": "9999999999.017023138734",
+            #                 "freeze": "0",
+            #                 "borrowed": "0",
+            #                 "negative_liab": "0",
+            #                 "futures_pos_liab": "0",
+            #                 "equity": "12016.1",
+            #                 "total_freeze": "0",
+            #                 "total_liab": "0"
+            #             },
+            #             "USDT": {
+            #                 "available": "0.00000062023",
+            #                 "freeze": "0",
+            #                 "borrowed": "0",
+            #                 "negative_liab": "0",
+            #                 "futures_pos_liab": "0",
+            #                 "equity": "16.1",
+            #                 "total_freeze": "0",
+            #                 "total_liab": "0"
+            #             }
+            #         },
+            #         "total": "230.94621713",
+            #         "borrowed": "161.66395521",
+            #         "total_initial_margin": "1025.0524665088",
+            #         "total_margin_balance": "3382495.944473949183",
+            #         "total_maintenance_margin": "205.01049330176",
+            #         "total_initial_margin_rate": "3299.827135672679",
+            #         "total_maintenance_margin_rate": "16499.135678363399",
+            #         "total_available_margin": "3381470.892007440383",
+            #         "unified_account_total": "3381470.892007440383",
+            #         "unified_account_total_liab": "0",
+            #         "unified_account_total_equity": "100016.1",
+            #         "leverage": "2"
+            #     }
+            #
+        else:
+            raise NotSupported(self.id + ' fetchLeverage() does not support ' + self.safe_string(market, 'type') + ' markets')
+        return self.parse_leverage(response, market)
+
+    def fetch_leverages(self, symbols: Strings = None, params: dict = {}) -> Leverages:
+        """
+        fetch the set leverage for all leverage markets, only spot margin is supported on gate
+
+        https://www.gate.com/docs/developers/apiv4/en/#list-lending-markets
+
+        :param str[] symbols: a list of unified market symbols
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.unified]: default False, set to True for fetching unified account leverages
+        :returns dict: a list of `leverage structures <https://docs.ccxt.com/?id=leverage-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        response: dict | List
+        isUnified = self.safe_bool(params, 'unified', False)
+        paramsOmitted = self.omit(params, 'unified')
+        marketIdRequest = 'id'
+        if isUnified:
+            marketIdRequest = 'currency_pair'
+            response = self.publicMarginGetUniCurrencyPairs(paramsOmitted)
+            #
+            #     [
+            #         {
+            #             "currency_pair": "1INCH_USDT",
+            #             "base_min_borrow_amount": "8",
+            #             "quote_min_borrow_amount": "1",
+            #             "leverage": "3"
+            #         },
+            #     ]
+            #
+        else:
+            response = self.publicMarginGetCurrencyPairs(paramsOmitted)  # deprecated
+            #
+            #     [
+            #         {
+            #             "id": "1CAT_USDT",
+            #             "base": "1CAT",
+            #             "quote": "USDT",
+            #             "leverage": 3,
+            #             "min_base_amount": "71",
+            #             "min_quote_amount": "1",
+            #             "max_quote_amount": "10000",
+            #             "status": 1
+            #         },
+            #     ]
+            #
+        return self.parse_leverages(self.to_array(response), symbolsNormalized, marketIdRequest, 'spot')
+
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        marketId = self.safe_string_2(leverage, 'currency_pair', 'id')
+        leverageValue = self.safe_integer(leverage, 'leverage')
+        return {
+            'info': leverage,
+            'symbol': self.safe_symbol(marketId, market, '_', 'spot'),
+            'marginMode': None,
+            'longLeverage': leverageValue,
+            'shortLeverage': leverageValue,
+        }
+
+    def fetch_option(self, symbol: str, params: dict = {}) -> Option:
+        """
+        fetches option data that is commonly found in an option chain
+
+        https://www.gate.com/docs/developers/apiv4/en/#query-specified-contract-details
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `option chain structure <https://docs.ccxt.com/?id=option-chain-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        request = {
+            'contract': market['id'],
+        }
+        response = self.publicOptionsGetContractsContract(self.extend(request, params))
+        #
+        #     {
+        #         "is_active": true,
+        #         "mark_price_round": "0.01",
+        #         "settle_fee_rate": "0.00015",
+        #         "bid1_size": 30,
+        #         "taker_fee_rate": "0.0003",
+        #         "price_limit_fee_rate": "0.1",
+        #         "order_price_round": "0.1",
+        #         "tag": "month",
+        #         "ref_rebate_rate": "0",
+        #         "name": "ETH_USDT-20240628-4500-C",
+        #         "strike_price": "4500",
+        #         "ask1_price": "280.5",
+        #         "ref_discount_rate": "0",
+        #         "order_price_deviate": "0.2",
+        #         "ask1_size": -19,
+        #         "mark_price_down": "155.45",
+        #         "orderbook_id": 11724695,
+        #         "is_call": true,
+        #         "last_price": "188.7",
+        #         "mark_price": "274.26",
+        #         "underlying": "ETH_USDT",
+        #         "create_time": 1688024882,
+        #         "settle_limit_fee_rate": "0.1",
+        #         "orders_limit": 10,
+        #         "mark_price_up": "403.83",
+        #         "position_size": 80,
+        #         "order_size_max": 10000,
+        #         "position_limit": 100000,
+        #         "multiplier": "0.01",
+        #         "order_size_min": 1,
+        #         "trade_size": 229,
+        #         "underlying_price": "3326.6",
+        #         "maker_fee_rate": "0.0003",
+        #         "expiration_time": 1719561600,
+        #         "trade_id": 15,
+        #         "bid1_price": "269.3"
+        #     }
+        #
+        return self.parse_option(response, None, market)
+
+    def fetch_option_chain(self, code: str, params: dict = {}) -> OptionChain:
+        """
+        fetches data for an underlying asset that is commonly found in an option chain
+
+        https://www.gate.com/docs/developers/apiv4/en/#list-all-contracts-for-specified-underlying-and-expiration-date
+
+        :param str code: base currency to fetch an option chain for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.underlying]: the underlying asset, can be obtained from fetchUnderlyingAssets()
+        :param int [params.expiration]: unix timestamp of the expiration time
+        :returns dict: a list of `option chain structures <https://docs.ccxt.com/?id=option-chain-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        currency = self.currency(code)
+        request = {
+            'underlying': currency['code'] + '_USDT',  # todo: currency['id'].toUpperCase () &  network junctions
+        }
+        response = self.publicOptionsGetContracts(self.extend(request, params))
+        #
+        #     [
+        #         {
+        #             "is_active": true,
+        #             "mark_price_round": "0.1",
+        #             "settle_fee_rate": "0.00015",
+        #             "bid1_size": 434,
+        #             "taker_fee_rate": "0.0003",
+        #             "price_limit_fee_rate": "0.1",
+        #             "order_price_round": "1",
+        #             "tag": "day",
+        #             "ref_rebate_rate": "0",
+        #             "name": "BTC_USDT-20240324-63500-P",
+        #             "strike_price": "63500",
+        #             "ask1_price": "387",
+        #             "ref_discount_rate": "0",
+        #             "order_price_deviate": "0.15",
+        #             "ask1_size": -454,
+        #             "mark_price_down": "124.3",
+        #             "orderbook_id": 29600,
+        #             "is_call": false,
+        #             "last_price": "0",
+        #             "mark_price": "366.6",
+        #             "underlying": "BTC_USDT",
+        #             "create_time": 1711118829,
+        #             "settle_limit_fee_rate": "0.1",
+        #             "orders_limit": 10,
+        #             "mark_price_up": "630",
+        #             "position_size": 0,
+        #             "order_size_max": 10000,
+        #             "position_limit": 10000,
+        #             "multiplier": "0.01",
+        #             "order_size_min": 1,
+        #             "trade_size": 0,
+        #             "underlying_price": "64084.65",
+        #             "maker_fee_rate": "0.0003",
+        #             "expiration_time": 1711267200,
+        #             "trade_id": 0,
+        #             "bid1_price": "307"
+        #         },
+        #     ]
+        #
+        return self.parse_option_chain(self.to_array(response), None, 'name')
+
+    def parse_option(self, chain: dict, currency: Currency = None, market: Market = None) -> Option:
+        #
+        #     {
+        #         "is_active": true,
+        #         "mark_price_round": "0.1",
+        #         "settle_fee_rate": "0.00015",
+        #         "bid1_size": 434,
+        #         "taker_fee_rate": "0.0003",
+        #         "price_limit_fee_rate": "0.1",
+        #         "order_price_round": "1",
+        #         "tag": "day",
+        #         "ref_rebate_rate": "0",
+        #         "name": "BTC_USDT-20240324-63500-P",
+        #         "strike_price": "63500",
+        #         "ask1_price": "387",
+        #         "ref_discount_rate": "0",
+        #         "order_price_deviate": "0.15",
+        #         "ask1_size": -454,
+        #         "mark_price_down": "124.3",
+        #         "orderbook_id": 29600,
+        #         "is_call": false,
+        #         "last_price": "0",
+        #         "mark_price": "366.6",
+        #         "underlying": "BTC_USDT",
+        #         "create_time": 1711118829,
+        #         "settle_limit_fee_rate": "0.1",
+        #         "orders_limit": 10,
+        #         "mark_price_up": "630",
+        #         "position_size": 0,
+        #         "order_size_max": 10000,
+        #         "position_limit": 10000,
+        #         "multiplier": "0.01",
+        #         "order_size_min": 1,
+        #         "trade_size": 0,
+        #         "underlying_price": "64084.65",
+        #         "maker_fee_rate": "0.0003",
+        #         "expiration_time": 1711267200,
+        #         "trade_id": 0,
+        #         "bid1_price": "307"
+        #     }
+        #
+        marketId = self.safe_string(chain, 'name')
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_timestamp(chain, 'create_time')
+        return {
+            'info': chain,
+            'currency': None,
+            'symbol': marketResolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'impliedVolatility': None,
+            'openInterest': None,
+            'bidPrice': self.parse_number(self.safe_number(chain, 'bid1_price')),
+            'askPrice': self.parse_number(self.safe_number(chain, 'ask1_price')),
+            'midPrice': None,
+            'markPrice': self.parse_number(self.safe_number(chain, 'mark_price')),
+            'lastPrice': self.parse_number(self.safe_number(chain, 'last_price')),
+            'underlyingPrice': self.parse_number(self.safe_number(chain, 'underlying_price')),
+            'change': None,
+            'percentage': None,
+            'baseVolume': None,
+            'quoteVolume': None,
+        }
+
+    def fetch_positions_history(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
+        """
+        fetches historical positions
+
+        https://www.gate.com/docs/developers/apiv4/#query-position-close-history
+        https://www.gate.com/docs/developers/apiv4/#query-position-close-history-2
+
+        :param str[] symbols: unified conract symbols, must all have the same settle currency and the same market type
+        :param int [since]: the earliest time in ms to fetch positions for
+        :param int [limit]: the maximum amount of records to fetch, default=1000
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms to fetch positions for
+
+ EXCHANGE SPECIFIC PARAMETERS
+        :param int [params.offset]: list offset, starting from 0
+        :param str [params.side]: long or short
+        :param str [params.pnl]: query profit or loss
+        :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        if symbols is not None:
+            symbolsLength = len(symbols)
+            if symbolsLength == 1:
+                market = self.market(symbols[0])
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchPositionsHistory', market, params, 'swap')
+        until = self.safe_integer(paramsMarketType, 'until')
+        paramsOmitted = self.omit(paramsMarketType, 'until')
+        request, paramsValue = self.prepare_request(market, marketType, paramsOmitted)
+        if limit is not None:
+            request['limit'] = limit
+        if since is not None:
+            request['from'] = self.parse_to_int(since / 1000)
+        if until is not None:
+            request['to'] = self.parse_to_int(until / 1000)
+        response: List
+        if marketType == 'swap':
+            response = self.privateFuturesGetSettlePositionClose(self.extend(request, paramsValue))
+        elif marketType == 'future':
+            response = self.privateDeliveryGetSettlePositionClose(self.extend(request, paramsValue))
+        else:
+            raise NotSupported(self.id + ' fetchPositionsHistory() does not support markets of type ' + marketType)
+        #
+        #    [
+        #        {
+        #            "contract": "SLERF_USDT",
+        #            "text": "web",
+        #            "long_price": "0.766306",
+        #            "pnl": "-23.41702352",
+        #            "pnl_pnl": "-22.7187",
+        #            "pnl_fee": "-0.06527125",
+        #            "pnl_fund": "-0.63305227",
+        #            "accum_size": "100",
+        #            "time": 1711279263,
+        #            "short_price": "0.539119",
+        #            "side": "long",
+        #            "max_size": "100",
+        #            "first_open_time": 1711037985
+        #        },
+        #        ...
+        #    ]
+        #
+        responseList = []
+        if response is not None:
+            responseList = self.to_array(response)
+        return self.parse_positions(responseList, symbols, paramsValue)
+
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
         if response is None:
             return None
         #
@@ -6522,6 +8216,7 @@ class gate(Exchange, ImplicitAPI):
         #    {"label": "INVALID_PARAM_VALUE", "message": "invalid argument: Trigger.rule"}
         #    {"label": "INVALID_PARAM_VALUE", "message": "invalid argument: trigger.expiration invalid range"}
         #    {"label": "INVALID_ARGUMENT", "detail": "invalid size"}
+        #    {"user_id":10406147,"id":"id","succeeded":false,"message":"INVALID_PROTOCOL","label":"INVALID_PROTOCOL"}
         #
         label = self.safe_string(response, 'label')
         if label is not None:
