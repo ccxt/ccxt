@@ -1303,7 +1303,7 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     public <T> java.util.List<T> sortBy2(Object array, Object key1, Object key2) {
-        return io.github.ccxt.base.Generic.sortBy2(array, key1, key2, null);
+        return this.sortBy2(array, key1, key2, null);
     }
 
     // filterBy
@@ -1325,13 +1325,9 @@ public class BaseExchange implements SharedExchangeSurface {
         return io.github.ccxt.base.Generic.deepExtend(objs);
     }
 
-    // inArray / isArray
+    // inArray
     public boolean inArray(Object elem, Object list2) {
         return io.github.ccxt.base.Generic.inArray(elem, list2);
-    }
-
-    public boolean isArray(Object a) {
-        return io.github.ccxt.base.Generic.isArray(a);
     }
 
     // indexBy
