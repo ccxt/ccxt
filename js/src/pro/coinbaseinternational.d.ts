@@ -525,7 +525,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -542,7 +542,7 @@ export default class coinbaseinternational extends coinbaseinternationalRest {
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
