@@ -8648,6 +8648,8 @@ public partial class BaseExchange
                 return FromTransferEntry(value);
             case List<TransferEntry> _:
                 return FromTransferEntryList(value);
+            case List<Dictionary<string, object>> typedDicts:
+                return new List<object>(typedDicts);
             default:
                 return value;
         }

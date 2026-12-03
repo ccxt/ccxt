@@ -2033,7 +2033,7 @@ function csharpFunnelFileContent (file) {
     return csharpFunnelFileCache.get (file);
 }
 // the funnel declaration this local had in the last generated output — `<type> <name> = ccxt.BaseExchange.From<Helper>(await this.<core>(` — so the helper (and with it the box) is...
-const CSHARP_FUNNEL_DECLARED_HELPERS = { 'List<Dictionary<string, object>>': 'FromDictList', };
+const CSHARP_FUNNEL_DECLARED_HELPERS = {};
 const csharpFunnelIndexCache = new Map ();
 const CSHARP_FUNNEL_FROM_RE = /^[ \t]*[A-Za-z][\w<>,. ]* ([A-Za-z_]\w*) = ccxt\.BaseExchange\.(From\w+)\(await this\.([A-Za-z_]\w*)\(/i;
 const CSHARP_FUNNEL_DECL_RE = /^[ \t]*([A-Za-z][\w<>,. ]*) ([A-Za-z_]\w*) = await this\.([A-Za-z_]\w*)\(/i;
@@ -2064,6 +2064,7 @@ function typedCoreFunnelType (csharp, declaration) {
     const core = callee.name?.text;
     if (core === undefined) { return undefined; }
     if ((typeof csharp.csharpTypedCoreType === 'function') && (csharp.csharpTypedCoreType (call, core) === 'IDictionary<string, object>')) return 'IDictionary<string, object>'; // h29-C03
+    if ((typeof csharp.csharpTypedCoreType === 'function') && (csharp.csharpTypedCoreType (call, core) === 'List<Dictionary<string, object>>')) return 'List<Dictionary<string, object>>';
     const table = csharpTypedCoreFunnelTypes ();
     for (const file of csharpFunnelFiles (declaration)) {
         const content = csharpFunnelFileContent (file);
@@ -2104,7 +2105,7 @@ function typedCoreListFunnelWriteBox (csharp, declaration, value) {
     const core = csharp.csharpTypedCoreType (call, callee.name.text);
     if (typeof core !== 'string' || !core.startsWith ('List<') || !core.endsWith ('>')) { return undefined; }
     const family = core.slice (5, -1);
-    const helper = (family === 'Dictionary<string, object>') ? 'FromDictList' : (/^[A-Za-z]+$/.test (family) ? ('From' + family + 'List') : undefined);
+    const helper = /^[A-Za-z]+$/.test (family) ? ('From' + family + 'List') : undefined;
     return (helper !== undefined && csharpTypedCoreFunnelTypes ().get (helper) === 'List<object>') ? 'List<object>' : undefined;
 }
 function csharpIdentityCoreBox (content, core, table) {
@@ -2123,7 +2124,6 @@ const CSHARP_API_FOLDER = path.join (path.dirname (fileURLToPath (import.meta.ur
 const awaitedApiTables = new Map ();
 // struct-returning core call in From<Family>(...), whose matching arm builds a List<object> or Dictionary<string, object> box (null passes through); read from the generated file o...
 const CSHARP_PREDICTION_FUNNEL_BOXES = {
-    'FromDictList': { type: 'List<object>', cast: 'List<object>' },
     'FromTradeList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionTradeList': { type: 'List<object>', cast: 'List<object>' },
     'FromPredictionOrderList': { type: 'List<object>', cast: 'List<object>' },
@@ -2249,6 +2249,7 @@ function thisCallResultType (csharp, call) {
     if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
     const methodName = callee.name?.text;
     if (methodName === undefined) { return undefined; }
+    if (typeof csharp.csharpTypedCoreType === 'function' && csharp.csharpTypedCoreType (call, methodName) === 'List<Dictionary<string, object>>') { return 'List<Dictionary<string, object>>'; }
     const venueRegistered = CSHARP_LOCAL_AWAIT_RETURN_TYPES_BY_VENUE[sourceExchangeId (call)]?.[methodName];
     if (venueRegistered !== undefined) { return venueRegistered; }
     const registered = CSHARP_LOCAL_AWAIT_RETURN_TYPES[methodName];
@@ -2363,7 +2364,7 @@ const ASSIGNMENT_OPERATORS = [
 ];
 // list methods that rewrite the receiver in place — `x.concat (...)` / `.slice (...)` return a new list and stay allowed
 const LIST_MUTATING_METHODS = [ 'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin' ];
-function isNullable (type) { return type.endsWith ('?') || type.startsWith ('Dictionary<') || type.startsWith ('IDictionary<') || type.startsWith ('List<') || type.startsWith ('IList<'); }
+function isNullable (type) { return type.endsWith ('?') || type.startsWith ('Dictionary<') || type.startsWith ('IDictionary<') || type.startsWith ('List<') || type.startsWith ('IList<') || type.startsWith ('IReadOnlyList<'); }
 // the nullable spelling of a C# type (a `= null` / `= undefined` declaration needs one)
 function nullableOf (type) { return isNullable (type) ? type : type + '?'; }
 // can a value of `source` be stored in a local declared `target` WITHOUT changing the runtime box? Exact match, null into a nullable/reference type, T into T?, List into IList.
@@ -2372,6 +2373,7 @@ function assignable (target, source) {
     if (source === target) { return true; }
     if (source === 'null') { return isNullable (target); }
     if (target.endsWith ('?') && source === target.slice (0, -1) || target === 'IList<object>' && source === 'List<object>') return true;
+    if (target === 'IReadOnlyList<object>' && (source === 'List<object>' || source === 'List<Dictionary<string, object>>')) { return true; }
     // a concrete ws orderbook IS an IOrderBook (the classes implement the interface; the box holds the same object), so a constructor write into an IOrderBook local is safe
     if (target === 'ccxt.pro.IOrderBook' && ORDERBOOK_IMPL_TYPES.includes (source)) { return true; }
     // an ArrayCache subclass IS the ArrayCache the retyped this.orders / this.myTrades fields (and the locals declared from their reads) hold — the same reference, no box moves. The b...
@@ -2396,6 +2398,11 @@ function joinTypes (a, b, extraEdges) {
     if (a === b) { return a; }
     const edges = (extraEdges === undefined) ? WIDENING_EDGES : WIDENING_EDGES.concat (extraEdges);
     for (const [ from, to ] of edges) { if ((a === from && b === to) || (a === to && b === from)) { return to; } }
+    if ((a === 'List<object>' || a === 'List<Dictionary<string, object>>' || a === 'IReadOnlyList<object>')
+            && (b === 'List<object>' || b === 'List<Dictionary<string, object>>' || b === 'IReadOnlyList<object>')
+            && (a !== 'List<object>' || b !== 'List<object>')) {
+        return 'IReadOnlyList<object>';
+    }
     return undefined;
 }
 // the type of `c ? a : b` from its two arms: identical types, T + null -> T? for a reference/nullable T, or an integer arm beside a nullable wide-numeric arm (see numericArmWideni...
@@ -3890,12 +3897,16 @@ function callReturnType (csharp, initializer) {
         }
         if (methodName === 'safeIntegerProduct2') { return (initializer.arguments?.length === 4) ? 'Int64?' : undefined; }
         if (methodName === 'filterOutByArray' && initializer.arguments?.length === 3) { return 'Dictionary<string, object>'; }
+        if (methodName === 'toArray' && initializer.arguments?.length === 1) {
+            const roToArray = h131c02ToArrayArgType (csharp, initializer.arguments[0]);
+            if (roToArray !== undefined) { return roToArray; }
+        }
         const localType = CSHARP_LOCAL_THIS_RETURN_TYPES[methodName];
         if (localType !== undefined) { return localType; }
         const declaredInt = declaredIntCallType (csharp, initializer);
         if (declaredInt !== undefined) { return declaredInt; }
-        // a TS-array receiver binds Exchange.cs `IList<object> arraySlice(object, ...)` (byte[] has its own overload)
-        if (methodName === 'arraySlice' && arraySliceCallIsProvenList (csharp, initializer)) { return 'IList<object>'; }
+        // a TS-array receiver binds Exchange.cs `List<object> arraySlice(object, ...)` (byte[] has its own overload)
+        if (methodName === 'arraySlice' && arraySliceCallIsProvenList (csharp, initializer)) { return 'List<object>'; }
         // a venue method whose own body proves a non-null string at this site (its printed signature stays `string?`, so the candidate starts nullable and the declaration retry below prom...
         if (sameFileGuardedStringCall (csharp, initializer)) { return 'string?'; }
         // a venue method (this class or an ancestor) whose printed signature is `string?`
@@ -4577,7 +4588,7 @@ export function csharpLocalIsSafeToRetype (csharp, scope, declaration, varName, 
             if (parent.left === n) {
                 if (op === ts.SyntaxKind.EqualsToken) {
                     // RHS may be another already-typed local / a ternary over such locals (context)
-                    const written = typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context) ?? nullInitWriteValueType (csharp, declaration, parent.right) ?? nullSeedSumWriteType87c4 (csharp, declaration, parent.right, context) ?? nullSeedStringConcatWriteType90c4 (csharp, declaration, parent.right, context)
+                    const written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context) ?? nullInitWriteValueType (csharp, declaration, parent.right) ?? nullSeedSumWriteType87c4 (csharp, declaration, parent.right, context) ?? nullSeedStringConcatWriteType90c4 (csharp, declaration, parent.right, context)
                         ?? funnelListWriteType (declaration, parent.right)
                         ?? (((csharpType === 'Int64' || csharpType === 'Int64?') && annotationType (declaration) === 'Int64?') ? int64AnnotatedLocalWriteType (csharp, declaration, parent.right, context) : undefined)
                         ?? int64CopySumWriteType (csharp, declaration, csharpType, parent.right, context)
@@ -8346,7 +8357,7 @@ function typeFromValueOrWrites (csharp, scope, declaration, varName, initial, co
             continue;
         }
         if (type === 'List<object>' && h105c02InsideDeadListStringTypeOfGuard (n, varName)) { continue; }
-        let written = typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context);
+        let written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context);
         if (written === undefined) {
             // a MARKET ROW read by a proven string key, or a `typeof x === 'string'` narrowed copy (see rowReadWriteType / narrowedCopyWriteType)
             written = nullInitWriteValueType (csharp, declaration, parent.right);
@@ -9207,7 +9218,7 @@ function installCsharpListIndexReads (csharp) {
         const index = node.argumentExpression;
         if (receiver?.kind !== ts.SyntaxKind.Identifier || index?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
         const receiverType = printedLocalType (csharp, printedDeclarationTypes, receiver) ?? csharp.csharpTypedLocalType?.(receiver);
-        if ((receiverType !== 'List<object>') && (receiverType !== 'IList<object>') && (receiverType !== 'IList<Int64>')) { return undefined; }
+        if ((receiverType !== 'List<object>') && (receiverType !== 'IList<object>') && (receiverType !== 'IReadOnlyList<object>') && (receiverType !== 'List<Dictionary<string, object>>') && (receiverType !== 'IList<Int64>')) { return undefined; }
         const indexType = printedLocalType (csharp, printedDeclarationTypes, index);
         if (indexType !== 'int') { return undefined; }
         return { receiver: receiverType, index: 'int' };
@@ -11306,7 +11317,7 @@ export const CORE_LIST_ARGS = {
     'findNearestCeiling': { 0: 'IList<Int64>' },
 };
 // The list targets of CORE_LIST_ARGS; a list parameter keeps the `object` shadow only where a body write cannot be attributed to a list producer (see bodyWritesAreListTyped there).
-export const CORE_LIST_TARGET_TYPES = [ 'IList<object>', 'IList<Int64>' ];
+export const CORE_LIST_TARGET_TYPES = [ 'IList<object>', 'IReadOnlyList<object>', 'IList<Int64>' ];
 // Venue list parameters read through `.length`: every declaration prints `object` at that position and every caller (tests and hand-written base included) passes a list or null; m...
 const CORE_LIST_ARGS_LENGTH_READS = {
     'parseFeeTiers': 0, 'parseBorrowRateHistories': 0, 'parseAccountSettings': 0, 'insertMissingCandles': 0, 'watchTopics': 2, 'parseBidsAsksCustom': 0, 'parsePublicDepositWithdrawFees': 0, 'ordersToTrades': 0,
@@ -11356,7 +11367,7 @@ CORE_LIST_ARGS['parseTransfers'] = Object.assign ({}, CORE_LIST_ARGS['parseTrans
 // base parseOpenInterestsHistory: every caller passes a List<object> (binance options via the eapi list endpoint); no override
 CORE_LIST_ARGS['parseOpenInterestsHistory'] = Object.assign ({}, CORE_LIST_ARGS['parseOpenInterestsHistory'] ?? {}, { 0: 'IList<object>' });
 // base parseLedger: every caller passes a list (bitget/hyperliquid rows via safeList / infoList, dydx List<Dictionary>); no override
-CORE_LIST_ARGS['parseLedger'] = Object.assign ({}, CORE_LIST_ARGS['parseLedger'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['parseLedger'] = Object.assign ({}, CORE_LIST_ARGS['parseLedger'] ?? {}, { 0: 'IReadOnlyList<object>' });
 // base parsePositions: the declared `positions: List`; every caller passes a list (coinbaseinternational ws via toArray); no override
 CORE_LIST_ARGS['parsePositions'] = Object.assign ({}, CORE_LIST_ARGS['parsePositions'] ?? {}, { 0: 'IList<object>' });
 // base parseTransactions: the declared `List` first parameter; every caller passes a list (ndax via toArray)
@@ -11370,8 +11381,10 @@ CORE_LIST_ARGS['parseOHLCVs'] = Object.assign ({}, CORE_LIST_ARGS['parseOHLCVs']
 // base filterOutByArray: its only caller (kucoin fetchCurrencies) passes a safeList result; no override
 CORE_LIST_ARGS['filterOutByArray'] = Object.assign ({}, CORE_LIST_ARGS['filterOutByArray'] ?? {}, { 0: 'IList<object>' });
 // ---- H105-C02: typed list parameters for base/override collection helpers ----
-CORE_LIST_ARGS['parseCurrencies'] = Object.assign ({}, CORE_LIST_ARGS['parseCurrencies'] ?? {}, { 0: 'IList<object>' });
+CORE_LIST_ARGS['parseCurrencies'] = Object.assign ({}, CORE_LIST_ARGS['parseCurrencies'] ?? {}, { 0: 'IReadOnlyList<object>' });
 CORE_LIST_ARGS['setMarkets'] = Object.assign ({}, CORE_LIST_ARGS['setMarkets'] ?? {}, { 0: 'IList<object>' });
+// covariant IReadOnlyList<object> parameter for prediction binance completeRawTopics
+CORE_LIST_ARGS['completeRawTopics'] = Object.assign ({}, CORE_LIST_ARGS['completeRawTopics'] ?? {}, { 0: 'IReadOnlyList<object>' });
 // `Math.min (limit, 1000)` with a null-guarded `Int64?` limit prints `Math.Min(limit.Value, 1000)`; it differs from mathMin only in the literal's Int32 box, which request writes p...
 function minMaxGuardedNullableOperand (csharp, call, node) {
     if ((node?.kind !== ts.SyntaxKind.Identifier) || (parameterArithmeticType (csharp, node) !== 'Int64?')) { return false; }
@@ -17391,4 +17404,37 @@ function installH131C01OHLCVObjectWrites (csharp) {
         return upstream (node, identation);
     };
     csharp._h131C01OHLCVWritesPatched = true;
+}
+// IReadOnlyList<object> and List<Dictionary<string, object>> typing helpers
+// `this.toArray (x)` where x is a printed IReadOnlyList<object> parameter or an awaited List<object> local
+function h131c02ToArrayArgType (csharp, arg) {
+    const inner = stripParens (arg);
+    if (inner?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+    if (typeof csharp.csharpPrintedParamType === 'function' && csharp.csharpPrintedParamType (inner) === 'IReadOnlyList<object>') { return 'IReadOnlyList<object>'; }
+    const ref = resolveReference (csharp, inner);
+    if (ref?.kind === ts.SyntaxKind.VariableDeclaration && ref.initializer?.kind === ts.SyntaxKind.AwaitExpression && localIdentifierType (csharp, inner) === 'List<object>') { return 'List<object>'; }
+    return undefined;
+}
+// `this.safeList (responses, k, [])` immediately unpacking `const responses = await Promise.all ([this.<dictCoreA>(), ...])`
+function h131c02PromiseAllSafeListWriteType (csharp, rhs) {
+    if (typeof csharp.csharpTypedCoreType !== 'function') { return undefined; }
+    const call = stripParens (rhs);
+    const callee = (call?.kind === ts.SyntaxKind.CallExpression) ? call.expression : undefined;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword || callee.name?.text !== 'safeList' || call.arguments?.length !== 3) { return undefined; }
+    const [ recv, idxArg, defArg ] = call.arguments;
+    if (recv?.kind !== ts.SyntaxKind.Identifier || idxArg?.kind !== ts.SyntaxKind.NumericLiteral || defArg?.kind !== ts.SyntaxKind.ArrayLiteralExpression || defArg.elements.length !== 0) { return undefined; }
+    const decl = resolveReference (csharp, recv);
+    const aw = (decl?.kind === ts.SyntaxKind.VariableDeclaration && decl.initializer?.kind === ts.SyntaxKind.AwaitExpression) ? decl.initializer.expression : undefined;
+    const pa = (aw?.kind === ts.SyntaxKind.CallExpression) ? aw.expression : undefined;
+    if (pa?.kind !== ts.SyntaxKind.PropertyAccessExpression || pa.expression?.kind !== ts.SyntaxKind.Identifier || pa.expression.text !== 'Promise' || pa.name?.text !== 'all' || aw.arguments?.length !== 1) { return undefined; }
+    const arr = aw.arguments[0];
+    if (arr?.kind !== ts.SyntaxKind.ArrayLiteralExpression || arr.elements.length === 0) { return undefined; }
+    const idx = Number (idxArg.text);
+    if (!Number.isInteger (idx) || idx < 0 || idx >= arr.elements.length) { return undefined; }
+    for (const el of arr.elements) {
+        const elCallee = (el?.kind === ts.SyntaxKind.CallExpression) ? el.expression : undefined;
+        if (elCallee?.kind !== ts.SyntaxKind.PropertyAccessExpression || elCallee.expression?.kind !== ts.SyntaxKind.ThisKeyword || elCallee.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
+        if (csharp.csharpTypedCoreType (el, elCallee.name.text) !== 'List<Dictionary<string, object>>') { return undefined; }
+    }
+    return 'List<Dictionary<string, object>>';
 }

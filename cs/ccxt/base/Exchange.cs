@@ -920,7 +920,7 @@ public partial class BaseExchange
         return items[firstInt..secondInt].ToList();
     }
 
-    public IList<object> arraySlice(object array, object first, object second = null)
+    public List<object> arraySlice(object array, object first, object second = null)
     {
         // to do; improve this implementation to handle ArrayCache (thread-safe) better
         var firstInt = Convert.ToInt32(first);

@@ -75,7 +75,7 @@ function csharpArgumentCount (args: string): number {
 }
 // native getArrayLength / inOp / getValue on a receiver the EMITTED signature and declarations type (a type produced after printing): the member the helper's own runtime branch pe...
 // declared C# types whose `Count` counts the elements getArrayLength's IList / ICollection branches count (the helper answers 0 for null, which `x?.Count ?? 0` reproduces)
-const CSHARP_DECLARED_COUNT_TYPES = [ 'List<', 'IList<', 'Collection<', 'Dictionary<', 'IDictionary<',
+const CSHARP_DECLARED_COUNT_TYPES = [ 'List<', 'IList<', 'IReadOnlyList<', 'Collection<', 'Dictionary<', 'IDictionary<',
     'ConcurrentDictionary<', 'IReadOnlyDictionary<', 'SortedDictionary<', 'SortedList<', 'HashSet<',
     'ConcurrentQueue<',
     // ws caches and book sides (cs/ccxt/ws): SlimConcurrentList<object>, the helper's IList<object> branch
@@ -95,8 +95,8 @@ const CSHARP_HELPER_DECL_RE = /^[ ]*([A-Za-z_][\w<>,.\[\]?]*(?:[ ][A-Za-z_][\w<>
 // the same declaration with a collection/object initializer that spans lines (`= new X () {`)
 const CSHARP_HELPER_NEW_DECL_RE = /^[ ]*([A-Za-z_][\w<>,.\[\]]*(?:[ ][A-Za-z_][\w<>,.\[\]]*)*)[ ]+([A-Za-z_]\w*)[ ]*=[ ]*new\b[^;]*\{[ ]*$/;
 const CSHARP_HELPER_TYPE_RE = /^[A-Za-z_][\w.]*(?:[ ]*<[^<>=;(){}]*>)?(?:[ ]*\[\])?[?]?$/;
-// the one nested generic a declaration may name: the list-valued markets_by_id (Exchange.Options.cs)
-const CSHARP_HELPER_NESTED_TYPE_RE = /^IDictionary<string,[ ]?List<object>>$/;
+// nested generics a declaration may name: markets_by_id and typed dict lists
+const CSHARP_HELPER_NESTED_TYPE_RE = /^(?:IDictionary<string,[ ]?List<object>>|List<Dictionary<string,[ ]?object>>)$/;
 // statement keywords a declaration-shaped line may start with
 const CSHARP_HELPER_KEYWORDS = [ 'return', 'throw', 'if', 'else', 'while', 'for', 'foreach', 'using',
     'lock', 'yield', 'case', 'switch', 'do', 'try', 'catch', 'break', 'continue', 'goto', 'new',
@@ -392,7 +392,7 @@ function csharpHelperRewriteLine (original: string, masked: string, takeType, ta
         const receiver = takeType (name);
         if (receiver === undefined) return;
         // the helper's IList<object> branch: an index at or past Count reads null, a negative one throws in both forms; only an `int` local or a non-negative int literal is a C# index
-        if (CSHARP_DECLARED_LIST_TYPES.includes (receiver.type) || (receiver.type === 'List<string>') || (receiver.type === 'IList<Int64>') || (receiver.type === 'List<Int64>')) {
+        if (CSHARP_DECLARED_LIST_TYPES.includes (receiver.type) || (receiver.type === 'IReadOnlyList<object>') || (receiver.type === 'List<Dictionary<string, object>>') || (receiver.type === 'List<string>') || (receiver.type === 'IList<Int64>') || (receiver.type === 'List<Int64>')) {
             if (!(/^\d{1,9}$/.test (keyMask) || takeIndexType (keyMask))) return;
             const fallback = ((receiver.type === 'IList<Int64>') || (receiver.type === 'List<Int64>')) ? '(Int64?)null' : 'null';
             edits.push ({ start, end, text: `(${name} != null && ${keyText} < ${name}.Count ? ${name}[${keyText}] : ${fallback})` });
@@ -1603,7 +1603,7 @@ const CSHARP_NON_TYPES = new Set ([ 'return', 'if', 'else', 'for', 'foreach', 'w
     'lock', 'case', 'break', 'throw', 'await', 'yield', 'switch', 'do', 'try', 'catch', 'finally',
     'continue', 'goto', 'in', 'is', 'static', 'public', 'private', 'protected', 'internal', 'class',
     'namespace', 'delegate', 'event', 'params', 'checked', 'unchecked', 'from', 'where', 'select' ]);
-const CSHARP_LIST_TYPE_RECEIVER = /^(?:IList|List)</;
+const CSHARP_LIST_TYPE_RECEIVER = /^(?:IList|IReadOnlyList|List)</;
 const CSHARP_LIST_RECEIVER_CALL = /getArrayLength\(([A-Za-z_]\w*)\)|\(\(IList<object>\)([A-Za-z_]\w*)\)\.(ToArray|First|Last)\(\)/g;
 // `((IList<object>)x)` is an identity conversion when x's emitted type already is List/IList<object>; dropped only before accesses that resolve identically (indexer, Add, ToArray,...
 const CSHARP_IDENTITY_LIST_CAST = /\(\(IList<object>\)\s*([A-Za-z_]\w*)\s*\)(\.Add\(|\[|\.ToArray\(\)|\.First\(\)|\.Last\(\))/g;
@@ -2062,7 +2062,6 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('identity FromStringValue', csharpHelperIsIdentity ('ccxt.BaseExchange.FromStringValue', 'string'), true)
     expect ('identity wrong type', csharpHelperIsIdentity ('ccxt.BaseExchange.FromInt64', 'string'), false)
     expect ('identity ToDict', csharpHelperIsIdentity ('ccxt.BaseExchange.ToDict', 'Dictionary<string, object>'), false)
-    expect ('identity FromDictList reboxes', csharpHelperIsIdentity ('ccxt.BaseExchange.FromDictList', 'List<Dictionary<string, object>>'), false)
     const snapshot = 'ccxt.BaseExchange.ToOrderBookSnapshot'
     const obBody = [ 'public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, Dictionary<string, object> parameters = null)', '{', '    ccxt.pro.IOrderBook orderbook = await this.watch<ccxt.pro.IOrderBook>(url, hash, req, hash);', '    object untyped = null;', '}' ]
     expect ('snapshot-limit', csharpNativeCoreConversion (snapshot, '(orderbook as IOrderBook).limit()', '', []), '(orderbook as IOrderBook).limit().Copy()')
@@ -2330,7 +2329,6 @@ class NewTranspiler {
     // the reverse helper for a typed core's shape: `List<Order>` -> `FromOrderList`, or '' when the family is not invertible. Reflective pagination and any `object x = await this.fetc...
     typedCoreFromHelper (csharpType: string): string {
         if (csharpType === 'Dictionary<string, object>') { return 'ccxt.BaseExchange.FromDict'; }
-        if (csharpType === 'List<Dictionary<string, object>>') { return 'ccxt.BaseExchange.FromDictList'; }
         if (csharpType === 'Int64') { return 'ccxt.BaseExchange.FromInt64'; }
         if (csharpType === 'string') { return 'ccxt.BaseExchange.FromStringValue'; }
         if (csharpType === 'List<string>') { return 'ccxt.BaseExchange.FromStringList'; }
@@ -2378,25 +2376,6 @@ class NewTranspiler {
         const names = Object.keys (TYPED_CORES) .concat (Object.keys (PREDICTION_TYPED_CORES).filter ((n) => !(n in TYPED_CORES))) .concat (Object.keys (SNAPSHOT_CORES).filter ((n) => !(n in TYPED_CORES)));
         for (const venue of Object.keys (VENUE_TYPED_CORES)) { for (const name of Object.keys (VENUE_TYPED_CORES[venue])) { if (!names.includes (name)) { names.push (name); } } }
         return names;
-    }
-    // `List<object> x = FromDictList(await this.core(...))` -> `List<Dictionary<string, object>> x = await this.core(...)` when every read of x is one that takes the typed list as is ...
-    declareDictListLocals (lines: string[], bodyStart: number, bodyEnd: number): void {
-        const declRe = /^(\s*)List<object> (\w+) = ccxt\.BaseExchange\.FromDictList\((await this\.\w+\(.*\))\);$/;
-        for (let j = bodyStart + 1; j < bodyEnd; j++) {
-            const decl = lines[j] === null ? null : declRe.exec (lines[j]);
-            if (decl === null) { continue; }
-            const name = decl[2];
-            const nameRe = new RegExp ('\\b' + name + '\\b');
-            const allowed = new RegExp ('(?:getArrayLength|getValue|this\\.filterBy|this\\.parseLedger)\\(' + name + '(?=[,)])|\\b' + name + '\\?\\.Count|\\b' + name + '\\.Count|\\b' + name + ' (?:!=|==) null|\\b' + name + '\\[[^\\]=]*\\](?!\\s*=[^=])', 'g');
-            let sound = true;
-            for (let k = j + 1; k < bodyEnd && sound; k++) {
-                const text = lines[k];
-                if (text === null || !nameRe.test (text) || text.trim ().startsWith ('//')) { continue; }
-                const rest = text.replace (allowed, '');
-                if (nameRe.test (rest) || new RegExp ('\\b' + name + ' = ').test (text)) { sound = false; }
-            }
-            if (sound) { lines[j] = decl[1] + 'List<Dictionary<string, object>> ' + name + ' = ' + decl[3] + ';'; }
-        }
     }
     // `object/Dictionary<string, object> x = await this.core(...)` -> the core's own typed OHLCV dictionary when every read of x is a null check, ContainsKey or an indexer read.
     declareOHLCVDictLocals (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
@@ -2483,7 +2462,6 @@ class NewTranspiler {
                 }
                 lines[j] = this.wrapTypedCoreConsumers (lines[j], names, predictionTier, tailOk[j] === true);
             }
-            this.declareDictListLocals (lines, bodyStart, bodyEnd);
             this.declareOHLCVDictLocals (lines, bodyStart, bodyEnd, predictionTier);
             i = bodyEnd;
         }
@@ -3867,15 +3845,18 @@ class NewTranspiler {
         const names = new Map<string, string> (temps);
         for (const [ name, type ] of lists) { if (!names.has (name)) { names.set (name, type); } }
         if ((names.size === 0) && (caches.size === 0)) { return region; }
-        // a match that is the tail of a longer name stays
-        region = this.csharpReplaceUnmasked (region, CSHARP_IDENTITY_LIST_CAST, (match, at) => (((at > 0) && /[\w.]/.test (region[at - 1])) || !names.has (match[1])) ? undefined : match[1] + match[2]);
+        // a match that is the tail of a longer name stays; IReadOnlyList / List<Dictionary> do not satisfy IList<object>
+        region = this.csharpReplaceUnmasked (region, CSHARP_IDENTITY_LIST_CAST, (match, at) => (((at > 0) && /[\w.]/.test (region[at - 1])) || !names.has (match[1]) || (names.get (match[1]) === 'IReadOnlyList<object>') || (names.get (match[1]) === 'List<Dictionary<string, object>>')) ? undefined : match[1] + match[2]);
         // toArray returns every IList<object> (ws caches are List<object>) as the same reference and null as null: on a name this method declares only IList<object> the call is an identit...
         const widensReturn = /^\s*(?:public|protected|private|internal)\b[^(]*?\b(?:object|IList<object>|Task<object>|Task<IList<object>>)\s+[A-Za-z_]\w*\s*\(/.test (region);
         const masked = this.maskCsharpLiterals (region);
         region = this.csharpReplaceUnmasked (region, /\bthis\.toArray\(([A-Za-z_]\w*)\)/g, (match, at) => {
             // a nullable-annotated `IList<object>?` parameter is the same runtime type
             const type = (lists.get (match[1]) ?? this.csharpScopedListDeclType (masked, at, match[1]))?.replace (/^IList<object>\?$/, 'IList<object>');
-            return (((at > 0) && /[\w.]/.test (region[at - 1])) || !((type === 'IList<object>') || (((type === 'List<object>') || caches.has (match[1])) && (this.csharpListWideningSlot (region.substring (Math.max (0, at - 120), at), lists) || (widensReturn && /\breturn\s+$/.test (region.substring (Math.max (0, at - 20), at))))))) ? undefined : match[1];
+            const before = region.substring (Math.max (0, at - 120), at);
+            const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
+            const listDeclMatch = (type === 'List<object>') && !caches.has (match[1]) && (/\bList<object>\s+\w+\s*=\s*$/.test (before) || ((assigned !== null) && (lists.get (assigned[1]) === 'List<object>')));
+            return (((at > 0) && /[\w.]/.test (region[at - 1])) || !((type === 'IList<object>') || listDeclMatch || (((type === 'List<object>') || (type === 'IReadOnlyList<object>') || caches.has (match[1])) && (this.csharpListWideningSlot (before, lists) || (widensReturn && /\breturn\s+$/.test (region.substring (Math.max (0, at - 20), at))))))) ? undefined : match[1];
         });
         // base arraySlice(object, …) is declared IList<object> (its byte[] twin needs a byte[] argument, which a List<object>/IList<object> local is not), so toArray hands its result back...
         const sliceMasked = this.maskCsharpLiterals (region);
@@ -3895,7 +3876,7 @@ class NewTranspiler {
     }
     // the C# type of the nearest declaration `<T> name =` before `at` whose block is still open at `at`; lets a name declared in two sibling blocks (one List<object>, one Dictionary) ...
     csharpScopedListDeclType (masked: string, at: number, name: string): string | undefined {
-        const re = new RegExp ('(?<![\\w.])((?:I?List|Dictionary|IDictionary)<[^\\n=;()]*?>|object|var)\\s+' + name + '\\s*=(?!=)', 'g');
+        const re = new RegExp ('(?<![\\w.])((?:I?List|IReadOnlyList|Dictionary|IDictionary)<[^\\n=;()]*?>|object|var)\\s+' + name + '\\s*=(?!=)', 'g');
         let found: string | undefined = undefined;
         let match: RegExpExecArray | null;
         while (((match = re.exec (masked)) !== null) && (match.index < at)) {
@@ -3908,9 +3889,9 @@ class NewTranspiler {
     }
     // a slot that takes List<object> exactly as it takes IList<object>: an IList<object> declaration or assignment to such a local, or the first argument of a single-signature base me...
     csharpListWideningSlot (before: string, lists: Map<string, string>): boolean {
-        if (/\bIList<object>\s+\w+\s*=\s*$/.test (before)) { return true; }
+        if (/\b(?:IList|IReadOnlyList)<object>\s+\w+\s*=\s*$/.test (before)) { return true; }
         const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
-        if (assigned) { return lists.get (assigned[1]) === 'IList<object>'; }
+        if (assigned) { return lists.get (assigned[1]) === 'IList<object>' || lists.get (assigned[1]) === 'IReadOnlyList<object>'; }
         return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.(?:ToTransactionList|ToDepositAddressList))\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
             // single-signature base slots: filterByValueSinceLimit<T>(IList<T>) infers T = object, parseOpenInterests(IList<object>)
             || /\bthis\.(?:filterByValueSinceLimit|parseOpenInterests)\($/.test (before);
@@ -6901,7 +6882,7 @@ export function csharpDeclaredGetValue (content: string): string {
     const dictFields = [ 'features', 'userAgents', 'has', 'timeframes', 'precision', 'markets', 'markets_by_id', 'currencies_by_id', 'options', 'balance', 'tickers', 'fundingRates', 'bidsasks', 'trades', 'ohlcvs', 'events' ];
     const listFields = [ 'symbols', 'codes', 'ids' ];
     const dictTypes = [ 'Dictionary<string,object>', 'IDictionary<string,object>', 'ConcurrentDictionary<string,object>', 'ccxt.pro.IOrderBook', 'ccxt.pro.IOrderBook?', 'IDictionary<string,List<object>>' ];
-    const listTypes = [ 'List<object>', 'IList<object>', 'IList<Int64>', 'List<Int64>', 'ccxt.pro.IBids', 'ccxt.pro.IAsks', 'ccxt.pro.IOrderBookSide' ];
+    const listTypes = [ 'List<object>', 'IList<object>', 'IReadOnlyList<object>', 'List<Dictionary<string, object>>', 'IList<Int64>', 'List<Int64>', 'ccxt.pro.IBids', 'ccxt.pro.IAsks', 'ccxt.pro.IOrderBookSide' ];
     return csharpTwoArgCallPass (content, 'getValue', (region, i, { start: at, close, masked: line, a: r, b: keyMask, bText: k }) => {
         const { start, params, declarations, lines: masked } = region;
         // every typed binding of `name` in the method is `type`, and no lambda rebinds it

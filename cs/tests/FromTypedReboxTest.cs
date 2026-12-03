@@ -22,10 +22,15 @@ public partial class BaseTest
         var row = new Dictionary<string, object>() { { "id", "1" } };
         var exchange = new ccxt.Exchange();
 
-        // the direct-await call sites: generated code wraps the core in FromDictList
-        var reboxed = ccxt.BaseExchange.FromDictList(new List<Dictionary<string, object>>() { row });
-        Assert(reboxed is List<object>, "FromDictList should rebox List<Dictionary<string, object>> into a List<object>, got: " + reboxed.GetType().FullName);
+        // reflective untype dispatcher reboxes List<Dictionary<string, object>> into List<object>
+        var reboxed = ccxt.BaseExchange.FromTyped(new List<Dictionary<string, object>>() { row });
+        Assert(reboxed is List<object>, "FromTyped should rebox List<Dictionary<string, object>> into a List<object>, got: " + reboxed.GetType().FullName);
         Assert(ReferenceEquals(((List<object>)reboxed)[0], row), "the rebox must keep the row references, not copy the rows");
+
+        // safeDict reads List<Dictionary<string, object>> natively via IReadOnlyList<object> covariance
+        var typedRows = new List<Dictionary<string, object>>() { row };
+        var viaSafeDict = exchange.safeDict(typedRows, 0);
+        Assert(ReferenceEquals(viaSafeDict, row), "safeDict must read a List<Dictionary<string, object>> row directly");
 
         // the crash path: a typed task awaited reflectively, then read back through safeList
         var typedTask = Task.FromResult(new List<Dictionary<string, object>>() { row });
@@ -47,7 +52,7 @@ public partial class BaseTest
 
         // the healthy paths stay copy-free: an already-untyped list is passed through, not cloned
         var plain = new List<object>() { row };
-        Assert(ReferenceEquals(ccxt.BaseExchange.FromDictList(plain), plain), "an already-untyped List<object> must pass through FromDictList unchanged");
+        Assert(ReferenceEquals(ccxt.BaseExchange.FromTyped(plain), plain), "an already-untyped List<object> must pass through FromTyped unchanged");
         Assert(ReferenceEquals(await ccxt.BaseExchange.AsTaskOfObject(Task.FromResult(plain)), plain), "an already-untyped List<object> must pass through the reflective await unchanged");
 
         // Network fees contain separate deposit/withdraw leaves, not a single fee.

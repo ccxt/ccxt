@@ -573,6 +573,8 @@ for t in emit_from:
     out.append('                return From%s(value);' % t)
     out.append('            case List<%s> _:' % t)
     out.append('                return From%sList(value);' % t)
+out.append('            case List<Dictionary<string, object>> typedDicts:')
+out.append('                return new List<object>(typedDicts);')
 out.append('            default:')
 out.append('                return value;')
 out.append('        }')

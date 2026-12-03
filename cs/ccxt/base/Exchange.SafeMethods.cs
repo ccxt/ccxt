@@ -413,8 +413,7 @@ public partial class BaseExchange
                 if (list.ElementAtOrDefault(keyInt) != null)
                 {
                     var returnValue = list[keyInt];
-                    // a Promise.all row of a typed core is List<Dictionary<..>>; rebox it so safeList can read it
-                    return FromDictList(returnValue);
+                    return returnValue;
                     // if ((returnValue.GetType() == typeof(dict)))
                     //     return (dict)returnValue;
                     // if ((returnValue.GetType() == typeof(List<object>)))
@@ -423,6 +422,20 @@ public partial class BaseExchange
                     //     return returnValue;
                     // if ((returnValue.GetType() == typeof(Int64)))
                     //     return returnValue;
+                }
+            }
+        }
+
+        if (obj is IReadOnlyList<object> roList)
+        {
+            foreach (var key in keys)
+            {
+                var sucess = Int32.TryParse(key.ToString(), out int keyInt);
+                if (sucess == false)
+                    continue;
+                if (keyInt >= 0 && keyInt < roList.Count && roList[keyInt] != null)
+                {
+                    return roList[keyInt];
                 }
             }
         }
