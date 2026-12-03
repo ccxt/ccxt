@@ -34,7 +34,8 @@ function fetch_tickers_helper_test($exchange, $skipped_properties, $arg_symbols,
         $method = 'fetchTickers';
         $response = \React\Async\await($exchange->fetch_tickers($arg_symbols, $arg_params));
         assert_dictionary_response($exchange, $method, $response, $exchange->json($arg_symbols));
-        $values = is_array($response) ? array_values($response) : array();
+        $response_dict = $exchange->extend($response, array());
+        $values = is_array($response_dict) ? array_values($response_dict) : array();
         $checked_symbol = null;
         if ($arg_symbols !== null && count($arg_symbols) === 1) {
             $checked_symbol = $arg_symbols[0];
@@ -60,7 +61,8 @@ function fetch_tickers_helper_test($exchange, $skipped_properties, $arg_symbols,
 
 
 function fetch_tickers_amounts_test($exchange, $skipped_properties, $tickers) {
-    $tickers_values = is_array($tickers) ? array_values($tickers) : array();
+    $tickers_dict = $exchange->extend($tickers, array());
+    $tickers_values = is_array($tickers_dict) ? array_values($tickers_dict) : array();
     if (!(is_array($skipped_properties) && array_key_exists('checkActiveSymbols', $skipped_properties))) {
         //
         // ensure all "active" symbols have tickers

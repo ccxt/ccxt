@@ -3463,6 +3463,7 @@ class binance extends Exchange {
          * @return {array[]} an array of objects representing market data
          */
         $promisesRaw = array();
+        $marginPromises = array();
         $rawFetchMarkets = null;
         $defaultTypes = array( 'spot', 'linear', 'inverse' );
         $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
@@ -3499,8 +3500,8 @@ class binance extends Exchange {
             if ($marketType === 'spot') {
                 $promisesRaw[] = $this->publicGetExchangeInfo($params);
                 if (($fetchMargins) && $this->check_required_credentials(false) && (!$isDemoEnv)) {
-                    $promisesRaw[] = $this->sapiGetMarginAllPairs($params);
-                    $promisesRaw[] = $this->sapiGetMarginIsolatedAllPairs($params);
+                    $marginPromises[] = $this->sapiGetMarginAllPairs($params);
+                    $marginPromises[] = $this->sapiGetMarginIsolatedAllPairs($params);
                 }
             } elseif ($marketType === 'linear') {
                 $promisesRaw[] = $this->fapiPublicGetExchangeInfo($params);
@@ -3517,25 +3518,26 @@ class binance extends Exchange {
             }
         }
         $results = Async\await(Promise\all($promisesRaw));
+        $marginResults = Async\await(Promise\all($marginPromises));
         $markets = array();
         $this->options['crossMarginPairsData'] = array();
         $this->options['isolatedMarginPairsData'] = array();
         $crossMarginStored = false;
         for ($i = 0; $i < count($results); $i++) {
-            $res = $this->safe_value($results, $i);
-            if (($fetchMargins) && (gettype($res) === 'array' && array_keys($res) === array_keys(array_keys($res)))) {
-                $resBySymbol = $this->index_by($res, 'symbol');
-                $keysList = is_array($resBySymbol) ? array_keys($resBySymbol) : array();
-                // first one is the cross-margin promise
-                if (!$crossMarginStored) {
-                    $this->options['crossMarginPairsData'] = $keysList;
-                    $crossMarginStored = true;
-                } else {
-                    $this->options['isolatedMarginPairsData'] = $keysList;
-                }
+            $res = $this->safe_dict($results, $i, array());
+            $resultMarkets = $this->safe_list_2($res, 'symbols', 'optionSymbols', array());
+            $markets = $this->array_concat($markets, $resultMarkets);
+        }
+        for ($i = 0; $i < count($marginResults); $i++) {
+            $res = $this->safe_list($marginResults, $i, array());
+            $resBySymbol = $this->index_by($res, 'symbol');
+            $keysList = is_array($resBySymbol) ? array_keys($resBySymbol) : array();
+            // first one is the cross-margin promise
+            if (!$crossMarginStored) {
+                $this->options['crossMarginPairsData'] = $keysList;
+                $crossMarginStored = true;
             } else {
-                $resultMarkets = $this->safe_list_2($res, 'symbols', 'optionSymbols', array());
-                $markets = $this->array_concat($markets, $resultMarkets);
+                $this->options['isolatedMarginPairsData'] = $keysList;
             }
         }
         //

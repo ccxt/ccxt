@@ -68,7 +68,7 @@ function detect_currency_conflicts($exchange, $currency_values) {
     $keys = is_array($currency_values) ? array_keys($currency_values) : array();
     for ($i = 0; $i < count($keys); $i++) {
         $key = $keys[$i];
-        $currency = $currency_values[$key];
+        $currency = $exchange->safe_dict($currency_values, $key, array());
         $code = $currency['code'];
         if (!(is_array($ids) && array_key_exists($code, $ids))) {
             $ids[$code] = $currency['id'];

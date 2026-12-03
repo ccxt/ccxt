@@ -830,7 +830,8 @@ class bitrue extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $promisesRaw = array();
+        $spotPromises = array();
+        $contractPromises = array();
         $types = null;
         $defaultTypes = array( 'spot', 'linear', 'inverse' );
         $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
@@ -843,19 +844,20 @@ class bitrue extends Exchange {
         for ($i = 0; $i < count($types); $i++) {
             $marketType = $this->safe_string($types, $i, '');
             if ($marketType === 'spot') {
-                $promisesRaw[] = $this->spotV1PublicGetExchangeInfo($params);
+                $spotPromises[] = $this->spotV1PublicGetExchangeInfo($params);
             } elseif ($marketType === 'linear') {
-                $promisesRaw[] = $this->fapiV1PublicGetContracts($params);
+                $contractPromises[] = $this->fapiV1PublicGetContracts($params);
             } elseif ($marketType === 'inverse') {
-                $promisesRaw[] = $this->dapiV1PublicGetContracts($params);
+                $contractPromises[] = $this->dapiV1PublicGetContracts($params);
             } else {
                 throw new ExchangeError($this->id . ' fetchMarkets() $this->options fetchMarkets "' . $marketType . '" is not a supported market type');
             }
         }
-        $promises = $promisesRaw;
-        $futureMarkets = $this->safe_list($promises, 1, array());
-        $deliveryMarkets = $this->safe_list($promises, 2, array());
-        $markets = $this->array_concat($this->safe_list($this->safe_dict($promises, 0), 'symbols', array()), $futureMarkets);
+        $spotResponses = $spotPromises;
+        $contractResponses = $contractPromises;
+        $futureMarkets = $this->safe_list($contractResponses, 0, array());
+        $deliveryMarkets = $this->safe_list($contractResponses, 1, array());
+        $markets = $this->array_concat($this->safe_list($this->safe_dict($spotResponses, 0), 'symbols', array()), $futureMarkets);
         $markets = $this->array_concat($markets, $deliveryMarkets);
         //
         // spot

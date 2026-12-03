@@ -65,7 +65,7 @@ function helper_test_fetch_trades_side_sequence($exchange, $skipped_properties, 
     $last_side = null;
     $last_trade = null;
     for ($i = 0; $i < count($trades); $i++) {
-        $trade = $trades[$i];
+        $trade = $exchange->safe_dict($trades, $i, array());
         $ts = $trade['timestamp'];
         $price = $exchange->safe_string($trade, 'price');
         $side = $trade['side'];

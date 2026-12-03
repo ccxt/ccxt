@@ -246,12 +246,13 @@ function test_market($exchange, $skipped_properties, $method, $market) {
         }
     }
     // check limits
-    $limits_keys = is_array($market['limits']) ? array_keys($market['limits']) : array();
+    $limits = $exchange->safe_dict($market, 'limits', array());
+    $limits_keys = is_array($limits) ? array_keys($limits) : array();
     $limits_keys_length = count($limits_keys);
     assert($limits_keys_length >= 3, 'limits should have "amount", "price" and "cost" keys at least' . $log_text);
     for ($i = 0; $i < count($limits_keys); $i++) {
         $key = $limits_keys[$i];
-        $limit_entry = $market['limits'][$key];
+        $limit_entry = $limits[$key];
         if ($is_inactive_market) {
             continue;
         } // check limits

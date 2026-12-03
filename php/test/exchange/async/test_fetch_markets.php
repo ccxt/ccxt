@@ -31,7 +31,7 @@ function detect_market_conflicts($exchange, $market_values) {
     // detect if there are markets with different ids for the same symbol
     $ids = array();
     for ($i = 0; $i < count($market_values); $i++) {
-        $market = $market_values[$i];
+        $market = $exchange->safe_dict($market_values, $i, array());
         $symbol = $market['symbol'];
         if (!(is_array($ids) && array_key_exists($symbol, $ids))) {
             $ids[$symbol] = $market['id'];

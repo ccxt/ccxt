@@ -65,24 +65,26 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
     }
     // else we continue and check timestamps
     for ($i = 0; $i < $bars_length; $i++) {
-        $ohlcv = $ohlcvs[$i];
-        $bar_ts = $ohlcv[0];
-        // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-        if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToSince', $skipped_properties))) {
-            if ($i === 0 && $since !== null) {
-                assert($bar_ts >= $since, 'Returned bars earliest timestamp (' . ((string) $bar_ts) . ') is before than requested since (' . ((string) $since) . ')' . $log_text);
+        $ohlcv = $exchange->safe_list($ohlcvs, $i, []);
+        $bar_ts = $exchange->safe_integer($ohlcv, 0);
+        if ($bar_ts !== null) {
+            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+            if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToSince', $skipped_properties))) {
+                if ($i === 0 && $since !== null) {
+                    assert($bar_ts >= $since, 'Returned bars earliest timestamp (' . ((string) $bar_ts) . ') is before than requested since (' . ((string) $since) . ')' . $log_text);
+                }
             }
-        }
-        // if this is the last bar, then check if it's <= now
-        if ($i === $bars_length - 1) {
-            if (!(is_array($skipped_properties) && array_key_exists('compareToNow', $skipped_properties))) {
-                assert($bar_ts <= $now, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than current timestamp (' . ((string) $now) . ')' . $log_text);
-            }
-            // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-            if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToLimit', $skipped_properties))) {
-                if ($since !== null && $limit !== null) {
-                    $max_expected_ts = $since + ($limit * $duration_ms);
-                    assert($bar_ts <= $max_expected_ts, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than requested since + limit * duration (' . ((string) $max_expected_ts) . ')' . $log_text);
+            // if this is the last bar, then check if it's <= now
+            if ($i === $bars_length - 1) {
+                if (!(is_array($skipped_properties) && array_key_exists('compareToNow', $skipped_properties))) {
+                    assert($bar_ts <= $now, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than current timestamp (' . ((string) $now) . ')' . $log_text);
+                }
+                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                if (!(is_array($skipped_properties) && array_key_exists('compareTimestampToLimit', $skipped_properties))) {
+                    if ($since !== null && $limit !== null) {
+                        $max_expected_ts = $since + ($limit * $duration_ms);
+                        assert($bar_ts <= $max_expected_ts, 'Returned bars latest timestamp (' . ((string) $bar_ts) . ') is after than requested since + limit * duration (' . ((string) $max_expected_ts) . ')' . $log_text);
+                    }
                 }
             }
         }
@@ -90,7 +92,7 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
         if (!(is_array($skipped_properties) && array_key_exists('compareDuration', $skipped_properties))) {
             if ($i > 0) {
                 $bar_ts_int = $exchange->safe_integer($ohlcv, 0);
-                $previous_bar_ts = $exchange->safe_integer($ohlcvs[$i - 1], 0);
+                $previous_bar_ts = $exchange->safe_integer($exchange->safe_list($ohlcvs, $i - 1), 0);
                 assert(($bar_ts_int !== null) && ($previous_bar_ts !== null), 'Bar timestamp should be defined' . $log_text);
                 if (($bar_ts_int !== null) && ($previous_bar_ts !== null)) {
                     $diff_between_current_and_previous = $bar_ts_int - $previous_bar_ts;
