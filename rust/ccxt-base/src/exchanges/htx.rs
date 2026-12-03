@@ -9319,7 +9319,6 @@ impl Htx {
         //         "ts": :1682658283024
         //     }
         //
-        let mut data: Value = Value::Null;
         let mut result: Option<crate::value::Dict> = None;
         if (market).spot {
             return Value::Dict(self.safe_order(Value::Map({
@@ -9346,7 +9345,7 @@ impl Htx {
 }), Some(&market)));
         }  else if ((market).linear == Some(true)) {
             if isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder {
-                data = self.safe_list_k(&response, "data", &[Value::from(vec![])]);
+                let data: crate::value::List = self.safe_list_k_t(&response, "data");
                 result = self.safe_dict_or_o(&data, Value::Int(0), Value::Map({
     let m = indexmap::IndexMap::new();
     m
@@ -9373,19 +9372,13 @@ impl Htx {
     m
 })]);
         }  else if isStopLossTriggerOrder {
-            data = self.safe_dict_k(&response, "data", &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
+            let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             result = self.safe_dict_k_or_o(&data, "sl_order", Value::Map({
     let m = indexmap::IndexMap::new();
     m
 }));
         }  else if isTakeProfitTriggerOrder {
-            data = self.safe_dict_k(&response, "data", &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]);
+            let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
             result = self.safe_dict_k_or_o(&data, "tp_order", Value::Map({
     let m = indexmap::IndexMap::new();
     m
