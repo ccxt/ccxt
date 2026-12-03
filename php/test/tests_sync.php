@@ -1450,6 +1450,9 @@ class testMainClass {
 
     public function urlencoded_to_dict($url) {
         $result = array();
+        if ($url === null) {
+            return $result;
+        }
         $parts = explode('&', $url);
         for ($i = 0; $i < count($parts); $i++) {
             $part = $parts[$i];
@@ -1742,7 +1745,7 @@ class testMainClass {
         return $new_string;
     }
 
-    public function assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $stored_output, $new_output) {
+    public function assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $stored_output, $new_output, $stored_output_str) {
         if ($stored_url !== $request_url) {
             // remove the host part from the url
             $first_path = $this->remove_hostnamefrom_url($stored_url);
@@ -1755,8 +1758,8 @@ class testMainClass {
             if (($stored_url !== null) && ($request_url !== null)) {
                 $stored_url_parts = explode('?', $stored_url);
                 $new_url_parts = explode('?', $request_url);
-                $stored_url_query = $exchange->safe_value($stored_url_parts, 1);
-                $new_url_query = $exchange->safe_value($new_url_parts, 1);
+                $stored_url_query = $exchange->safe_string($stored_url_parts, 1);
+                $new_url_query = $exchange->safe_string($new_url_parts, 1);
                 if (($stored_url_query === null) && ($new_url_query === null)) {
                     // might be a get request without any query parameters
                     // example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1768,26 +1771,30 @@ class testMainClass {
                 return true;
             }
         }
+        $new_output_val = null;
+        if ($new_output !== null) {
+            $new_output_val = $new_output;
+        }
         if ($type === 'json' && ($stored_output !== null) && ($new_output !== null)) {
             if (is_string($stored_output)) {
                 $stored_output = json_parse($stored_output);
             }
             if (is_string($new_output)) {
-                $new_output = json_parse($new_output);
+                $new_output_val = json_parse($new_output);
             }
         } elseif ($type === 'urlencoded' && ($stored_output !== null) && ($new_output !== null)) {
-            $stored_output = $this->urlencoded_to_dict($stored_output);
-            $new_output = $this->urlencoded_to_dict($new_output);
+            $stored_output = $this->urlencoded_to_dict($stored_output_str);
+            $new_output_val = $this->urlencoded_to_dict($new_output);
         } elseif ($type === 'both') {
-            if ((str_starts_with($stored_output, '{') === true) || (str_starts_with($stored_output, '[') === true)) {
+            if (($stored_output_str !== null) && ((str_starts_with($stored_output_str, '{') === true) || (str_starts_with($stored_output_str, '[') === true))) {
                 $stored_output = json_parse($stored_output);
-                $new_output = json_parse($new_output);
+                $new_output_val = json_parse($new_output);
             } else {
-                $stored_output = $this->urlencoded_to_dict($stored_output);
-                $new_output = $this->urlencoded_to_dict($new_output);
+                $stored_output = $this->urlencoded_to_dict($stored_output_str);
+                $new_output_val = $this->urlencoded_to_dict($new_output);
             }
         }
-        $this->assert_new_and_stored_output($exchange, $skip_keys, $new_output, $stored_output);
+        $this->assert_new_and_stored_output($exchange, $skip_keys, $new_output_val, $stored_output);
         return true;
     }
 
@@ -1906,7 +1913,9 @@ class testMainClass {
         }
         try {
             $call_output = $exchange->safe_value($data, 'output');
-            $this->assert_static_request_output($exchange, $type, $skip_keys, $data['url'], $request_url, $call_output, $output);
+            $call_output_str = $exchange->safe_string($data, 'output');
+            $stored_url = $exchange->safe_string($data, 'url');
+            $this->assert_static_request_output($exchange, $type, $skip_keys, $stored_url, $request_url, $call_output, $output, $call_output_str);
             // optional per-test header pinning. only the keys the fixture lists are compared, so a
             // fixture can pin one auth header without freezing the whole header set. this is the
             // only cross-language assertion on header *names*, which the php transpiler can
@@ -3690,7 +3699,8 @@ class testMainClass {
             $url = $exchange->last_request_url;
             $url_parts = explode('?', $url);
             assert(count($url_parts) > 1, 'last_request_url has no query string: ' . $url);
-            $query = $this->urlencoded_to_dict($url_parts[1]);
+            $query_str = $exchange->safe_string($url_parts, 1);
+            $query = $this->urlencoded_to_dict($query_str);
             $client_order_id = $query['label'];
         }
         // the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
