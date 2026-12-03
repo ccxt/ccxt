@@ -3134,7 +3134,7 @@ public partial class btse : Exchange
         return ccxt.BaseExchange.ToTradingFees(result);
     }
 
-    public async virtual Task<object> requestWalletHistoryRows(string methodName, IList<object> historyTypes, string code = null, object since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<object> requestWalletHistoryRows(string methodName, IList<object> historyTypes, string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         // the helper always receives a non empty history type list, the list is
         // rebuilt through safeList so the transpilers treat it as an array in

@@ -1854,7 +1854,7 @@ public partial class deribit : Exchange
         int defaultLimit = 1000;
         Int64? windowLimit = ((limit == null)) ? defaultLimit : limit;
         Int64? limitResolved = (((since == null)) && ((limit == null))) ? defaultLimit : limit;
-        object sinceResolved = null;
+        Int64? sinceResolved = null;
         if ((since != null))
         {
             sinceResolved = Math.Max((since.Value - 1), 0);

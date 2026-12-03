@@ -689,7 +689,7 @@ public partial class bitbank : Exchange
         {
             windowMs = ((duration * 1000L) * limit);
         }
-        object sinceResolved = ((since == null)) ? (this.milliseconds() - windowMs) : since;
+        Int64? sinceResolved = ((since == null)) ? (this.milliseconds() - windowMs) : since;
         if ((this.markets == null))
         {
             await this.loadMarkets();

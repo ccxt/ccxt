@@ -913,19 +913,13 @@ public partial class independentreserve : Exchange
      */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        Int64? limitVar = limit;
-        limitVar ??= ((Int64?)50);
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Int64? pageIndex = this.safeInteger(parameters, "pageIndex", 1);
-        object limitResolved = limitVar;
-        if ((limitResolved == null))
-        {
-            limitResolved = 50;
-        }
+        Int64? limitResolved = ((limit == null)) ? 50 : limit;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "pageIndex", pageIndex },
             { "pageSize", limitResolved },

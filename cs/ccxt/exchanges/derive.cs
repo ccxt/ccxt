@@ -1861,7 +1861,7 @@ public partial class derive : Exchange
         return this.parseTrades(data, market, since, limitResolved);
     }
 
-    public override List<ccxt.Trade> parseTrades(IList<object> trades, IDictionary<string, object> market = null, object since = null, object limit = null, object parameters = null)
+    public override List<ccxt.Trade> parseTrades(IList<object> trades, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> tradesArray = trades;
@@ -1881,7 +1881,7 @@ public partial class derive : Exchange
         }
         result = this.sortBy2(result, "timestamp", "id");
         string? symbol = this.safeString(market, "symbol");
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(result, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(result, symbol, since, limit));
     }
 
     /**

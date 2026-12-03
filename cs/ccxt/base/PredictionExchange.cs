@@ -1858,7 +1858,7 @@ public partial class PredictionExchange : BaseExchange
         }
         results = this.sortBy2(results, "timestamp", "id");
         string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), "timestamp", false))));
+        return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));
     }
 
     /**
@@ -1887,7 +1887,7 @@ public partial class PredictionExchange : BaseExchange
         }
         results = this.sortBy(results, "timestamp");
         string? outcomeHandle = this.safeString(outcomeObj, "outcome");
-        return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)))));
+        return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit))));
     }
 
     /**
@@ -1927,7 +1927,7 @@ public partial class PredictionExchange : BaseExchange
     {
         tail ??= false;
         IList<object> result = ((IList<object>)this.filterByArray(array, "outcome", outcomes, false));
-        return this.filterBySinceLimit(result,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), "timestamp", tail);
+        return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
     }
 
     public virtual string? amountToPredictionPrecision(string? outcome, double? amount)

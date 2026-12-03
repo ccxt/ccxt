@@ -1093,7 +1093,7 @@ public partial class coinbaseinternational : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since,ccxt.BaseExchange.ToInt64Arg(limitVar),timeframeVar, paramsPaginate, 10000));
+            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limitVar,timeframeVar, paramsPaginate, 10000));
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1118,7 +1118,7 @@ public partial class coinbaseinternational : Exchange
             request["end_timestamp"] = now;
         } else
         {
-            object sinceResolved = Math.Max((since.Value - 1), 0);
+            Int64 sinceResolved = Math.Max((since.Value - 1), 0);
             request["start_timestamp"] = sinceResolved;
             if ((limitResolved == null))
             {
@@ -1156,7 +1156,7 @@ public partial class coinbaseinternational : Exchange
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> candles = this.convertTradingViewToOHLCV(((object)result), "ticks", "open", "high", "low", "close", "volume", true);
-        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since,ccxt.BaseExchange.ToInt64Arg(limitVar)));
+        return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limitVar));
     }
 
     public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)

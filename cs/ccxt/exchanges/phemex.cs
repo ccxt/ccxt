@@ -1708,7 +1708,7 @@ public partial class phemex : Exchange
         }
         Int64 limitResolved = ((limit == null)) ? maxLimit : Math.Min(limit.Value, maxLimit);
         request["limit"] = limitResolved;
-        double? sinceSeconds = null;
+        Int64? sinceSeconds = null;
         Dictionary<string, object> response = null;
         if ((this.safeBool(market, "linear", false) == true) || isStableSettled)
         {
@@ -1717,7 +1717,7 @@ public partial class phemex : Exchange
                 int candleDuration = this.parseTimeframe(timeframeVar);
                 if ((since != null))
                 {
-                    double fromSeconds = Math.Round(Convert.ToDouble(((double?)since / 1000)));
+                    Int64? fromSeconds = this.parseToInt(Math.Round(Convert.ToDouble(((double?)since / 1000))));
                     sinceSeconds = fromSeconds;
                     request["from"] = fromSeconds;
                     if ((until != null))
@@ -1733,7 +1733,7 @@ public partial class phemex : Exchange
                 } else if ((until != null))
                 {
                     // when 'to' is defined since is mandatory
-                    double untilSeconds = Math.Round(Convert.ToDouble(((double?)until / 1000)));
+                    Int64? untilSeconds = this.parseToInt(Math.Round(Convert.ToDouble(((double?)until / 1000))));
                     sinceSeconds = (untilSeconds - (((Int64)maxLimit * candleDuration)));
                     request["from"] = sinceSeconds;
                     request["to"] = untilSeconds;
@@ -1764,7 +1764,7 @@ public partial class phemex : Exchange
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         List<object> rows = this.safeList(data, "rows", new List<object>() {});
         // the from/to endpoint works in seconds and the parser receives that value
-        object sinceResolved = since;
+        Int64? sinceResolved = since;
         if (usesSpecialFromToEndpoint)
         {
             sinceResolved = sinceSeconds;
@@ -2244,9 +2244,9 @@ public partial class phemex : Exchange
         string? symbol = this.safeString(marketResolved, "symbol");
         string? orderId = null;
         string? takerOrMaker = null;
-        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109650))
+        if ((((trade is IList<object>) || (trade is not null && trade.GetType().IsGenericType && trade.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && trade is System.Collections.IList hxLen109686))
         {
-            int tradeLength = hxLen109650.Count;
+            int tradeLength = hxLen109686.Count;
             timestamp = this.safeIntegerProduct(trade, 0, 0.000001);
             if (tradeLength > 4)
             {
@@ -3675,9 +3675,9 @@ public partial class phemex : Exchange
         }
         object data = this.safeValue(response, "data", new Dictionary<string, object>() {});
         object order = data;
-        if ((data is IList<object> hxList171524))
+        if ((data is IList<object> hxList171560))
         {
-            int numOrders = hxList171524.Count;
+            int numOrders = hxList171560.Count;
             if (numOrders < 1)
             {
                 if ((clientOrderId != null))

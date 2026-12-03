@@ -893,7 +893,7 @@ public partial class btcturk : Exchange
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(rows, market,timeframeVar, since, limitResolved));
     }
 
-    public override IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, object since = null, Int64? limit = null, bool? tail = null)
+    public override IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -905,7 +905,7 @@ public partial class btcturk : Exchange
             results.Add(this.parseOHLCV(this.safeDict(rows, i, new Dictionary<string, object>() {}), market));
         }
         List<object> sorted = this.sortBy(results, 0);
-        return this.filterBySinceLimit(sorted,ccxt.BaseExchange.ToInt64Arg(since), limit, 0, tail);
+        return this.filterBySinceLimit(sorted, since, limit, 0, tail);
     }
 
     /**

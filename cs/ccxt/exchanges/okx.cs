@@ -3765,7 +3765,7 @@ public partial class okx : Exchange
                 // limitResolved is already at most 100 for mark or index candles and 300 otherwise
                 defaultType = "HistoryCandles";
             }
-            object startTime = (since > 1) ? ((since - 1)) : 0;
+            Int64? startTime = (since > 1) ? ((since - 1)) : 0;
             request["before"] = startTime;
             request["after"] = this.sum(since, (durationInMilliseconds * limitResolved));
         }

@@ -632,7 +632,7 @@ public partial class Exchange
         throw new NotSupported ((this.id + " fetchOrderBook() is not supported yet")) ;
     }
 
-    public async virtual Task<ccxt.OrderBook> FetchRestOrderBookSafe(object symbol, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<ccxt.OrderBook> FetchRestOrderBookSafe(object symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         (Int64?, object) fetchSnapshotMaxRetriesfetchParamsVariable = this.handleOptionIntegerAndParams(parameters, "watchOrderBook", "maxRetries", 3);
@@ -642,7 +642,7 @@ public partial class Exchange
         {
             try
             {
-                Dictionary<string, object> orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchOrderBook(((string)symbol),ccxt.BaseExchange.ToInt64Arg(limit), fetchParams));
+                Dictionary<string, object> orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchOrderBook(((string)symbol), limit, fetchParams));
                 return ccxt.BaseExchange.ToOrderBook(orderBook);
             } catch(Exception e)
             {

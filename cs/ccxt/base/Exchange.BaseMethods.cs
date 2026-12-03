@@ -2722,7 +2722,7 @@ public partial class BaseExchange
         }));
     }
 
-    public virtual List<ccxt.Order> parseOrders(object orders, IDictionary<string, object> market = null, object since = null, object limit = null, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.Order> parseOrders(object orders, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         //
         // the value of orders is either a dict or a list
@@ -2766,7 +2766,7 @@ public partial class BaseExchange
         }
         results = this.sortBy(results, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(results, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit)));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(results, symbol, since, limit));
     }
 
     public virtual Dictionary<string, object> calculateFeeWithRate(string? symbol, string? type, string? side, object amount, object price, object takerOrMaker = null, object feeRate = null, IDictionary<string, object> parameters = null)
@@ -3899,7 +3899,7 @@ public partial class BaseExchange
         });
     }
 
-    public virtual IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, object since = null, Int64? limit = null, bool? tail = null)
+    public virtual IList<object> parseOHLCVs(IList<object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -3914,7 +3914,7 @@ public partial class BaseExchange
             results.Add(this.parseOHLCV((ohlcvs != null && i < ohlcvs.Count ? ohlcvs[i] : null), market));
         }
         List<object> sorted = this.sortBy(results, 0);
-        return this.filterBySinceLimit(sorted,ccxt.BaseExchange.ToInt64Arg(since), limit, 0, tail);
+        return this.filterBySinceLimit(sorted, since, limit, 0, tail);
     }
 
     public virtual Dictionary<string, object> parseLeverageTiers(object response, IList<object> symbols = null, string marketIdKey = null)
@@ -4452,7 +4452,7 @@ public partial class BaseExchange
         return result;
     }
 
-    public virtual IList<object> parseTradesHelper(bool isWs, object trades, IDictionary<string, object> market = null, object since = null, object limit = null, object parameters = null)
+    public virtual IList<object> parseTradesHelper(bool isWs, object trades, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> tradesArray = this.toArray(trades);
@@ -4472,10 +4472,10 @@ public partial class BaseExchange
         }
         result = this.sortBy2(result, "timestamp", "id");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(result, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(result, symbol, since, limit);
     }
 
-    public virtual List<ccxt.Trade> parseTrades(object trades, IDictionary<string, object> market = null, object since = null, object limit = null, object parameters = null)
+    public virtual List<ccxt.Trade> parseTrades(object trades, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return ccxt.BaseExchange.ToTradeList(this.parseTradesHelper(false, trades, market, since, limit, parameters));
@@ -4487,7 +4487,7 @@ public partial class BaseExchange
         return this.parseTradesHelper(true, trades, market, since, limit, parameters);
     }
 
-    public virtual IList<object> parseTransactions(IList<object> transactions, IDictionary<string, object> currency = null, object since = null, object limit = null, object parameters = null)
+    public virtual IList<object> parseTransactions(IList<object> transactions, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> transactionsArray = transactions;
@@ -4499,10 +4499,10 @@ public partial class BaseExchange
         }
         result = this.sortBy(result, "timestamp");
         string? code = ((currency != null)) ? this.safeString(currency, "code") : null;
-        return this.filterByCurrencySinceLimit(result,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterByCurrencySinceLimit(result,code, since, limit);
     }
 
-    public virtual object parseTransfers(IList<object> transfers, IDictionary<string, object> currency = null, object since = null, object limit = null, IDictionary<string, object> parameters = null)
+    public virtual object parseTransfers(IList<object> transfers, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> transfersArray = transfers;
@@ -4514,7 +4514,7 @@ public partial class BaseExchange
         }
         result = this.sortBy(result, "timestamp");
         string? code = ((currency != null)) ? this.safeString(currency, "code") : null;
-        return this.filterByCurrencySinceLimit(result,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterByCurrencySinceLimit(result,code, since, limit);
     }
 
     public virtual IList<object> parseLedger(IList<object> data, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -4529,7 +4529,7 @@ public partial class BaseExchange
         }
         result = this.sortBy(result, "timestamp");
         string? code = ((currency != null)) ? this.safeString(currency, "code") : null;
-        return this.filterByCurrencySinceLimit(result,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterByCurrencySinceLimit(result,code, since, limit);
     }
 
     public virtual Int64 nonce()
@@ -4994,12 +4994,12 @@ public partial class BaseExchange
         return ohlcvs;
     }
 
-    public virtual object parseTradingViewOHLCV(Dictionary<string, object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, Int64? since = null, object limit = null)
+    public virtual object parseTradingViewOHLCV(Dictionary<string, object> ohlcvs, IDictionary<string, object> market = null, string timeframe = null, Int64? since = null, Int64? limit = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         List<object> result = this.convertTradingViewToOHLCV(ohlcvs);
-        return this.parseOHLCVs(result, market,timeframeVar, since,ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.parseOHLCVs(result, market,timeframeVar, since, limit);
     }
 
     public async virtual Task<List<ccxt.BorrowInterest>> FetchBorrowInterest(string code = null, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -5874,13 +5874,13 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " fetchWithdrawals() is not supported yet")) ;
     }
 
-    public async virtual Task<List<ccxt.Transaction>> FetchDepositsWs(string code = null, object since = null, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.Transaction>> FetchDepositsWs(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         throw new NotSupported ((this.id + " fetchDepositsWs() is not supported yet")) ;
     }
 
-    public async virtual Task<List<ccxt.Transaction>> FetchWithdrawalsWs(string code = null, object since = null, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.Transaction>> FetchWithdrawalsWs(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         throw new NotSupported ((this.id + " fetchWithdrawalsWs() is not supported yet")) ;
@@ -6350,7 +6350,7 @@ public partial class BaseExchange
     {
         tail ??= false;
         IList<object> result = ((IList<object>)this.filterByArray(array, "symbol", symbols, false));
-        return this.filterBySinceLimit(result,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), "timestamp", tail);
+        return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
     }
 
     public virtual object parseLastPrices(object pricesData, IList<object> symbols = null, IDictionary<string, object> parameters = null)
@@ -6507,7 +6507,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseBorrowRate() is not supported yet")) ;
     }
 
-    public virtual List<Dictionary<string, object>> parseBorrowRateHistory(IList<object> response, string code, object since, object limit)
+    public virtual List<Dictionary<string, object>> parseBorrowRateHistory(IList<object> response, string code, Int64? since, Int64? limit)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
@@ -6515,7 +6515,7 @@ public partial class BaseExchange
             result.Add(this.parseBorrowRate(this.safeDict(response, i)));
         }
         List<Dictionary<string, object>> sorted = this.sortBy(result, "timestamp");
-        return this.filterByCurrencySinceLimit(sorted,code,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterByCurrencySinceLimit(sorted,code, since, limit);
     }
 
     public virtual object parseIsolatedBorrowRates(IList<object> info)
@@ -6540,7 +6540,7 @@ public partial class BaseExchange
         }
         List<object> sorted = this.sortBy(rates, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public virtual string? safeSymbol(object marketId, object market = null, string? delimiter = null, object marketType = null)
@@ -6583,7 +6583,7 @@ public partial class BaseExchange
         }
         List<object> sorted = this.sortBy(rates, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public virtual List<object> handleTriggerPricesAndParams(object symbol, object parameters, bool? omitParams = null)
@@ -6790,7 +6790,7 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(result, "symbol", symbols, false), "symbol");
     }
 
-    public virtual object parseOpenInterestsHistory(IList<object> response, IDictionary<string, object> market = null, object since = null, object limit = null)
+    public virtual object parseOpenInterestsHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
         List<object> interests = new List<object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
@@ -6799,7 +6799,7 @@ public partial class BaseExchange
         }
         List<object> sorted = this.sortBy(interests, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public async virtual Task<ccxt.FundingRate> FetchFundingRate(string symbol, IDictionary<string, object> parameters = null)
@@ -7150,7 +7150,7 @@ public partial class BaseExchange
         }
         List<object> sorted = this.sortBy(result, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public virtual Dictionary<string, object> getMarketFromSymbols(IList<object> symbols = null)
@@ -7249,7 +7249,7 @@ public partial class BaseExchange
         return res;
     }
 
-    public virtual List<object> handleMaxEntriesPerRequestAndParams(object method, object maxEntriesPerRequest = null, IDictionary<string, object> parameters = null)
+    public virtual (Int64?, IDictionary<string, object>) handleMaxEntriesPerRequestAndParams(object method, object maxEntriesPerRequest = null, IDictionary<string, object> parameters = null)
     {
         // the option wins, then the argument, then 1000; the default goes through the integer reader so every port gets an integer
         parameters ??= new Dictionary<string, object>();
@@ -7257,7 +7257,7 @@ public partial class BaseExchange
         (Int64?, object) maxEntriesPerRequestResolvedparamsMaxEntriesPerRequestVariable = this.handleOptionIntegerAndParams(parameters, method, "maxEntriesPerRequest", maxEntriesPerRequestDefault);
         Int64? maxEntriesPerRequestResolved = maxEntriesPerRequestResolvedparamsMaxEntriesPerRequestVariable.Item1;
         IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)maxEntriesPerRequestResolvedparamsMaxEntriesPerRequestVariable.Item2);
-        return new List<object>() {maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest};
+        return (maxEntriesPerRequestResolved, paramsMaxEntriesPerRequest);
     }
 
     public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, object maxEntriesPerRequest = null, bool? removeRepeated = null)
@@ -7280,9 +7280,9 @@ public partial class BaseExchange
         List<object> result = new List<object>() {};
         Int64 errors = 0;
         Int64? until = this.safeIntegerN(paramsPaginationDirection, new List<object>() {"until", "untill", "till"}); // do not omit it from params here
-        IList<object> maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = (IList<object>)this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection);
-        var maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[0];
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[1]);
+        (Int64?, IDictionary<string, object>) maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationDirection);
+        Int64? maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = (maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item2);
         if (((paginationDirection == "forward")))
         {
             if ((since == null))
@@ -7304,7 +7304,7 @@ public partial class BaseExchange
                     {
                         paramsMaxEntriesPerRequest["until"] = (paginationTimestamp - 1);
                     }
-                    List<T> typedResponse = await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                    List<T> typedResponse = await methodEndpoint((string)symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                     object response = FromTyped(typedResponse);
                     int responseLength = (typedResponse?.Count ?? 0);
                     if (this.verbose)
@@ -7338,7 +7338,7 @@ public partial class BaseExchange
                 } else
                 {
                     // do it forwards, starting from the since
-                    List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                    List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                     object forwardResponse = FromTyped(typedResponse);
                     int responseLength = (typedResponse?.Count ?? 0);
                     if (this.verbose)
@@ -7438,9 +7438,9 @@ public partial class BaseExchange
         Int64? maxCallsPaginationCalls = maxCallsPaginationCallsparamsPaginationCallsVariable.Item1;
         IDictionary<string, object> paramsPaginationCalls = ((IDictionary<string, object>)maxCallsPaginationCallsparamsPaginationCallsVariable.Item2);
         Int64? maxCallsLimit = this.parseToInt(maxCallsPaginationCalls);
-        IList<object> maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = (IList<object>)this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls);
-        var maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[0];
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[1]);
+        (Int64?, IDictionary<string, object>) maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsPaginationCalls);
+        Int64? maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = (maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item2);
         // paginationDirection is only relevant to fetchPaginatedCallDynamic/Cursor; deterministic
         // pagination always walks forward internally, so strip it here to avoid leaking an
         // unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
@@ -7448,7 +7448,7 @@ public partial class BaseExchange
         Int64 current = this.milliseconds();
         List<object> tasks = new List<object>() {};
         Int64 time = (this.parseTimeframe(timeframe) * 1000L);
-        object maxEntriesPerRequestValue = this.requireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required");
+        Int64? maxEntriesPerRequestValue = this.requireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required");
         Int64? step = (time * this.parseToInt(maxEntriesPerRequestValue));
         Int64? until = this.safeInteger2(paramsOmitted, "until", "till"); // do not omit it here
         Int64? currentSince = ((current - ((maxCallsLimit * step))) - 1);
@@ -7491,7 +7491,7 @@ public partial class BaseExchange
             {
                 break;
             }
-            tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,((string)symbol), currentSince,ccxt.BaseExchange.ToInt64Arg(maxEntriesPerRequestValue),timeframe, paramsOmitted));
+            tasks.Add(this.safeDeterministicCall(method, methodEndpoint, methodTimeframeEndpoint,((string)symbol), currentSince, maxEntriesPerRequestValue,timeframe, paramsOmitted));
             // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = (this.sum(currentSince, step) - 1);
         }
@@ -7521,9 +7521,9 @@ public partial class BaseExchange
         (Int64?, object) maxRetriesOptionparamsMaxRetriesVariable = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
         Int64? maxRetriesOption = maxRetriesOptionparamsMaxRetriesVariable.Item1;
         IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)maxRetriesOptionparamsMaxRetriesVariable.Item2);
-        IList<object> maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = (IList<object>)this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
-        var maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[0];
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[1]);
+        (Int64?, IDictionary<string, object>) maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
+        Int64? maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = (maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item2);
         object cursorValue = null;
         Int64 errors = 0;
         List<object> result = new List<object>() {};
@@ -7564,17 +7564,17 @@ public partial class BaseExchange
                         {
                             throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;
                         }
-                        response = FromTyped(await tfEp((string)symbol, timeframe, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
+                        response = FromTyped(await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted));
                     } else
                     {
-                        response = FromTyped(await tfEp(null, (string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
+                        response = FromTyped(await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
                     }
                 } else if (symPagedEp != null)
                 {
-                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
+                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
                 } else
                 {
-                    response = FromTyped(await pagedEp((string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));
+                    response = FromTyped(await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
                 }
                 errors = 0;
                 if ((response == null))
@@ -7656,9 +7656,9 @@ public partial class BaseExchange
         (Int64?, object) maxRetriesOptionparamsMaxRetriesVariable = this.handleOptionIntegerAndParams(paramsPaginationCalls, method, "maxRetries", maxRetries);
         Int64? maxRetriesOption = maxRetriesOptionparamsMaxRetriesVariable.Item1;
         IDictionary<string, object> paramsMaxRetries = ((IDictionary<string, object>)maxRetriesOptionparamsMaxRetriesVariable.Item2);
-        IList<object> maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = (IList<object>)this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
-        var maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[0];
-        IDictionary<string, object> paramsMaxEntriesPerRequest = ((IDictionary<string, object>)maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable[1]);
+        (Int64?, IDictionary<string, object>) maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable = this.handleMaxEntriesPerRequestAndParams(method, maxEntriesPerRequest, paramsMaxRetries);
+        Int64? maxEntriesPerRequestOption = maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item1;
+        IDictionary<string, object> paramsMaxEntriesPerRequest = (maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item2);
         Int64 errors = 0;
         List<object> result = new List<object>() {};
         bool shouldBreak = false;
@@ -7667,7 +7667,7 @@ public partial class BaseExchange
             try
             {
                 paramsMaxEntriesPerRequest[(string)pageKey] = (i + 1L);
-                List<T> typedResponse = await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);
+                List<T> typedResponse = await methodEndpoint(symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);
                 object response = FromTyped(typedResponse);
                 errors = 0;
                 int responseLength = (typedResponse?.Count ?? 0);
@@ -7695,7 +7695,7 @@ public partial class BaseExchange
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
         }
-        return this.filterBySinceLimit(this.sortCursorPaginatedResult(result),ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), ((method == "fetchOHLCV")) ? 0 : "timestamp");
+        return this.filterBySinceLimit(this.sortCursorPaginatedResult(result), since, limit, ((method == "fetchOHLCV")) ? 0 : "timestamp");
     }
 
     public virtual IList<object> sortCursorPaginatedResult(IList<object> result)
@@ -7845,7 +7845,7 @@ public partial class BaseExchange
         }
         List<object> sorted = this.sortBy(result, "timestamp");
         string? symbol = this.safeString(market, "symbol");
-        return this.filterBySymbolSinceLimit(sorted, symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     public virtual Dictionary<string, object> parseGreeks(IDictionary<string, object> greeks, IDictionary<string, object> market = null)
@@ -7985,7 +7985,7 @@ public partial class BaseExchange
         List<object> sorted = this.sortBy(result, "timestamp");
         if ((code == null))
         {
-            return this.filterBySinceLimit(sorted,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+            return this.filterBySinceLimit(sorted, since, limit);
         }
         Dictionary<string, object> currency = this.safeCurrency(code);
         if ((currency == null))
@@ -7996,7 +7996,7 @@ public partial class BaseExchange
         List<object> fromConversion = this.filterBy(sorted, "fromCurrency", currencyCode);
         List<object> toConversion = this.filterBy(sorted, "toCurrency", currencyCode);
         List<object> both = this.arrayConcat(fromConversion, toConversion);
-        return this.filterBySinceLimit(both,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit));
+        return this.filterBySinceLimit(both, since, limit);
     }
 
     public virtual Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
@@ -8180,7 +8180,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " unWatchMyTrades () is not supported yet")) ;
     }
 
-    public async virtual Task<List<ccxt.Order>> FetchOrdersByStatusWs(string status, string symbol = null, object since = null, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<ccxt.Order>> FetchOrdersByStatusWs(string status, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         throw new NotSupported ((this.id + " fetchOrdersByStatusWs () is not supported yet")) ;
