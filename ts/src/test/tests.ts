@@ -202,7 +202,7 @@ class testMainClass {
                 const fullKey = exchangeId + '_' + credential;
                 const credentialEnvName = fullKey.toUpperCase (); // example: KRAKEN_APIKEY
                 const envVars = getEnvVars ();
-                const credentialValue =  exchange.safeString2 (envVars, 'CCXT_' + credentialEnvName, credentialEnvName);
+                const credentialValue = exchange.safeString2 (envVars, 'CCXT_' + credentialEnvName, credentialEnvName);
                 if (credentialValue !== undefined && credentialValue !== '') {
                     setExchangeProp (exchange, credential, credentialValue);
                 }
