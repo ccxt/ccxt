@@ -750,7 +750,7 @@ class independentreserve extends Exchange {
         return $this->parse_orders($data, $market, $since, $limitResolved);
     }
 
-    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = 50, $params = array()): array {
+    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * fetch all trades made by the user
          * @param {string} $symbol unified $market $symbol
@@ -763,10 +763,7 @@ class independentreserve extends Exchange {
             $this->load_markets();
         }
         $pageIndex = $this->safe_integer($params, 'pageIndex', 1);
-        $limitResolved = $limit;
-        if ($limitResolved === null) {
-            $limitResolved = 50;
-        }
+        $limitResolved = ($limit === null) ? 50 : $limit;
         $request = array(
             'pageIndex' => $pageIndex,
             'pageSize' => $limitResolved,

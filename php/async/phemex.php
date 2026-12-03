@@ -1462,7 +1462,7 @@ class phemex extends Exchange {
             if (($until !== null) || ($since !== null)) {
                 $candleDuration = $this->parse_timeframe($timeframe);
                 if ($since !== null) {
-                    $fromSeconds = (int) round($since / 1000);
+                    $fromSeconds = $this->parse_to_int((int) round($since / 1000));
                     $sinceSeconds = $fromSeconds;
                     $request['from'] = $fromSeconds;
                     if ($until !== null) {
@@ -1475,7 +1475,7 @@ class phemex extends Exchange {
                     }
                 } elseif ($until !== null) {
                     // when 'to' is defined since is mandatory
-                    $untilSeconds = (int) round($until / 1000);
+                    $untilSeconds = $this->parse_to_int((int) round($until / 1000));
                     $sinceSeconds = $untilSeconds - ($maxLimit * $candleDuration);
                     $request['from'] = $sinceSeconds;
                     $request['to'] = $untilSeconds;
