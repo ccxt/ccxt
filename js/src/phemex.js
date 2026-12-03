@@ -1433,7 +1433,7 @@ export default class phemex extends Exchange {
             if ((until !== undefined) || (since !== undefined)) {
                 const candleDuration = this.parseTimeframe(timeframe);
                 if (since !== undefined) {
-                    const fromSeconds = Math.round(since / 1000);
+                    const fromSeconds = this.parseToInt(Math.round(since / 1000));
                     sinceSeconds = fromSeconds;
                     request['from'] = fromSeconds;
                     if (until !== undefined) {
@@ -1448,7 +1448,7 @@ export default class phemex extends Exchange {
                 }
                 else if (until !== undefined) {
                     // when 'to' is defined since is mandatory
-                    const untilSeconds = Math.round(until / 1000);
+                    const untilSeconds = this.parseToInt(Math.round(until / 1000));
                     sinceSeconds = untilSeconds - (maxLimit * candleDuration);
                     request['from'] = sinceSeconds;
                     request['to'] = untilSeconds;

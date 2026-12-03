@@ -409672,15 +409672,12 @@ class independentreserve extends _abstract_independentreserve_js__rspack_import_
      * @param {int} [limit] the maximum number of trades structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
-     */ async fetchMyTrades(symbol = undefined, since = undefined, limit = 50, params = {}) {
+     */ async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const pageIndex = this.safeInteger(params, 'pageIndex', 1);
-        let limitResolved = limit;
-        if (limitResolved === undefined) {
-            limitResolved = 50;
-        }
+        const limitResolved = limit === undefined ? 50 : limit;
         const request = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved
@@ -494001,7 +493998,7 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
             if (until !== undefined || since !== undefined) {
                 const candleDuration = this.parseTimeframe(timeframe);
                 if (since !== undefined) {
-                    const fromSeconds = Math.round(since / 1000);
+                    const fromSeconds = this.parseToInt(Math.round(since / 1000));
                     sinceSeconds = fromSeconds;
                     request['from'] = fromSeconds;
                     if (until !== undefined) {
@@ -494014,7 +494011,7 @@ class phemex extends _abstract_phemex_js__rspack_import_0/* ["default"] */.A {
                     }
                 } else if (until !== undefined) {
                     // when 'to' is defined since is mandatory
-                    const untilSeconds = Math.round(until / 1000);
+                    const untilSeconds = this.parseToInt(Math.round(until / 1000));
                     sinceSeconds = untilSeconds - maxLimit * candleDuration;
                     request['from'] = sinceSeconds;
                     request['to'] = untilSeconds;
