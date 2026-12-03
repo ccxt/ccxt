@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import execSync from 'child_process';
 import log from 'ololog';
+import { sharedRustVenues } from './generateRustWrappers.js';
 
 
 function run (command: string) {
@@ -103,7 +104,9 @@ function main () {
         console.error ('Usage: tsx granular-rust-build.ts <exchange1> <exchange2> ... [--prediction <exchange1> ...]');
         process.exit (1);
     }
-    const exchanges = withAncestors ([ ...new Set (positional) ]);
+    // Shared root aliases and their native regression tests need fresh cores,
+    // not stale files retained from a previous checkout or build.
+    const exchanges = withAncestors ([ ...new Set ([ ...positional, ...sharedRustVenues ]) ]);
     const keep = withAncestors ([ ...new Set (exchanges.concat (requiredByHandWrittenTests ())) ]);
     pruneExchanges (keep);
     const restIds = exchanges.filter ((id) => fs.existsSync ('./ts/src/' + id + '.ts'));
@@ -119,11 +122,11 @@ function main () {
     if (predictionIds.length > 0) {
         run (`tsx ./build/rustTranspiler.ts --prediction ${predictionIds.join (' ')}`);
     }
+    run ('tsx ./build/rustTranspiler.ts --baseClass');
     const wsIds = exchanges.filter ((id) => fs.existsSync ('./ts/src/pro/' + id + '.ts'));
     if (wsIds.length > 0) {
         run (`tsx ./build/rustTranspiler.ts --ws ${wsIds.join (' ')}`);
     }
-    run ('tsx ./build/rustTranspiler.ts --baseClass');
     run ('tsx ./build/rustTranspiler.ts --modFiles');
     log.bright.green ("Done! You can now build the Rust project with 'cargo build'.");
 }

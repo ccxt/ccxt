@@ -12,6 +12,7 @@ pub mod value;
 pub mod types;
 pub mod params;
 pub mod exchange;
+pub mod shared_http;
 pub mod precise;
 pub mod runtime;
 

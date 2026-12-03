@@ -1244,21 +1244,47 @@ pub fn decode_mexc_push_data(bytes: &[u8]) -> Value {
     Value::Map(m)
 }
 
-/// `rsa(message, key, hash)` — RSA PKCS#1 v1.5 signature (SHA-256),
-/// returned base64-encoded. `key` is a PKCS#1 PEM private key.
-pub fn rsa(message: Value, key: Value, _hash: Value) -> String {
+/// `rsa(message, key, hash)` - RSA PKCS#1 v1.5 signature, returned as standard
+/// base64. Accepts unencrypted PKCS#1/PKCS#8 PEM and sha256/sha384/sha512.
+/// Invalid inputs and signing failures use the runtime's typed error convention.
+pub fn rsa(message: Value, key: Value, hash: Value) -> String {
     use rsa::RsaPrivateKey;
     use rsa::pkcs1::DecodeRsaPrivateKey;
+    use rsa::pkcs8::DecodePrivateKey;
     use rsa::pkcs1v15::SigningKey;
     use rsa::signature::{SignatureEncoding, Signer};
-    let msg = crate::exchange::value_to_bytes(&message);
-    let pem = String::from_utf8_lossy(&crate::exchange::value_to_bytes(&key)).into_owned();
-    let pk = match RsaPrivateKey::from_pkcs1_pem(pem.trim()) {
-        Ok(k) => k,
-        Err(_) => return String::new(),
+
+    let bad = |why: &str| -> ! {
+        panic!("{}", crate::exchange_errors::bad_request(
+            Value::Str(format!("rsa: {why}").into())));
     };
-    let signing_key = SigningKey::<sha2::Sha256>::new(pk);
-    let sig = signing_key.sign(&msg);
+    let algo = match &hash {
+        Value::Null => "sha256",
+        Value::Str(s) if matches!(s.as_ref(), "sha256" | "sha384" | "sha512") => s.as_ref(),
+        _ => panic!("{}", crate::exchange_errors::not_supported(
+            Value::Str("rsa: supported hashes are sha256, sha384 and sha512".into()))),
+    };
+    let bytes = |value: &Value| -> Vec<u8> {
+        match value {
+            Value::Str(s) => s.as_bytes().to_vec(),
+            Value::Arr(values) => values.iter().map(|value| match value {
+                Value::Int(n) if (0..=255).contains(n) => *n as u8,
+                _ => bad("message and key byte arrays must contain integers in 0..=255"),
+            }).collect(),
+            _ => bad("message and key must be strings or byte arrays"),
+        }
+    };
+    let msg = bytes(&message);
+    let pem = String::from_utf8(bytes(&key))
+        .unwrap_or_else(|_| bad("private key PEM must be UTF-8"));
+    let pk = RsaPrivateKey::from_pkcs1_pem(pem.trim())
+        .or_else(|_| RsaPrivateKey::from_pkcs8_pem(pem.trim()))
+        .unwrap_or_else(|_| bad("invalid or unsupported private key; expected unencrypted RSA PKCS#1 or PKCS#8 PEM"));
+    let sig = match algo {
+        "sha384" => SigningKey::<sha2::Sha384>::new(pk).try_sign(&msg),
+        "sha512" => SigningKey::<sha2::Sha512>::new(pk).try_sign(&msg),
+        _ => SigningKey::<sha2::Sha256>::new(pk).try_sign(&msg),
+    }.unwrap_or_else(|_| bad("PKCS#1 v1.5 signing failed for the selected hash and key"));
     b64_encode(&sig.to_bytes())
 }
 

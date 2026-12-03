@@ -95,7 +95,7 @@ use crate::registry::for_each_core;
 use crate::registry::for_each_ws_core;
 use crate::registry::for_each_prediction_core;
 use indexmap::IndexMap as HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Reads the cached Core's `last_request_url` / `_body` / `_headers`
 /// out of the type-erased pointer. One per Core type so we can keep
@@ -168,6 +168,9 @@ type HasMarketFn = fn(*mut (), &str) -> bool;
 /// `__live_id` snapshot in the prediction test setup.
 type SetMarketsFn = fn(*mut (), Value) -> Value;
 
+/// Setup-only access to `core.client(url)`, before a watch borrows the Core.
+type WsClientFn = fn(*mut (), &str) -> Value;
+
 /// The leaked raw pointer to a boxed `<Exchange>Core`. `*mut ()` isn't
 /// `Send` by default; the unsafe impls assert that the Box lives forever
 /// on the heap (we leak it) and is touched serially from the test runner.
@@ -176,7 +179,7 @@ struct CorePtr(*mut ());
 unsafe impl Send for CorePtr {}
 unsafe impl Sync for CorePtr {}
 
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 struct CoreEntry {
     call:          DynCallFn,
     ptr:           CorePtr,
@@ -190,12 +193,41 @@ struct CoreEntry {
     read_market:   ReadMarketFn,
     has_market:    HasMarketFn,
     set_markets:   SetMarketsFn,
+    ws_client:     WsClientFn,
+    active_call:   Arc<AtomicBool>,
+}
+
+struct CoreCallGuard(Arc<AtomicBool>);
+
+impl CoreCallGuard {
+    fn enter(entry: &CoreEntry) -> Option<Self> {
+        entry.active_call.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).ok()?;
+        Some(Self(entry.active_call.clone()))
+    }
+}
+
+impl Drop for CoreCallGuard {
+    fn drop(&mut self) { self.0.store(false, Ordering::Release); }
 }
 
 static CORES: OnceLock<Mutex<HashMap<String, CoreEntry>>> = OnceLock::new();
 
 fn cores() -> &'static Mutex<HashMap<String, CoreEntry>> {
     CORES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn core_for_call(id: &str) -> Option<(CoreEntry, CoreCallGuard)> {
+    // Claim while the registry lock still protects the pointer from replacement.
+    // This guards dispatch/setup only; legacy field lookup hooks are unchanged.
+    let claimed = {
+        let registry = cores().lock().unwrap();
+        registry.get(id).map(|entry| CoreCallGuard::enter(entry).map(|guard| (entry.clone(), guard)))
+    };
+    match claimed {
+        Some(Some(entry)) => Some(entry),
+        Some(None) => panic!("test harness cannot access a Core while another call is pending"),
+        None => None,
+    }
 }
 
 /// True iff a real Core has been instantiated for this id.
@@ -216,7 +248,7 @@ pub fn has_live(id: &str) -> bool {
 pub fn write_field_for_id(id: &str, key: &str, value: Value) {
     let entry = {
         let m = cores().lock().unwrap();
-        m.get(id).copied()
+        m.get(id).cloned()
     };
     if let Some(entry) = entry {
         (entry.write_field)(entry.ptr.0, key, value);
@@ -229,9 +261,15 @@ pub fn ensure_live_core(id: &str, cfg: Value, ws: bool) {
         // static-fixture tests (one initExchange per case, ~thousands of
         // cases) would leak a Box<Core> per test.
         let mut m = cores().lock().unwrap();
+        if m.get(id).map(|old| old.active_call.load(Ordering::Acquire)).unwrap_or(false) {
+            drop(m);
+            (entry.drop_core)(entry.ptr.0);
+            panic!("test harness cannot replace a Core while a call is pending");
+        }
         if let Some(old) = m.insert(id.to_string(), entry) {
             (old.drop_core)(old.ptr.0);
         }
+        crate::test_helpers::clear_ws_mock_clients(id);
     }
 }
 
@@ -239,11 +277,7 @@ pub fn ensure_live_core(id: &str, cfg: Value, ws: bool) {
 /// `Value::Null` if no Core is registered for `id`. Hits the network if
 /// the method does — this is the same code path `npm run cli.rs` uses.
 pub async fn live_call(id: &str, method: &str, args: Vec<Value>) -> Value {
-    let entry = {
-        let m = cores().lock().unwrap();
-        m.get(id).copied()
-    };
-    let entry = match entry { Some(e) => e, None => return Value::Null };
+    let (entry, _call_guard) = match core_for_call(id) { Some(e) => e, None => return Value::Null };
     let snake = camel_to_snake(method);
     (entry.call)(entry.ptr.0, &snake, args).await
 }
@@ -266,11 +300,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
         Value::Str(s) => s.to_string(),
         _ => return Value::Null,
     };
-    let entry = {
-        let m = cores().lock().unwrap();
-        m.get(&id).copied()
-    };
-    let entry = match entry { Some(e) => e, None => return Value::Null };
+    let (entry, _call_guard) = match core_for_call(&id) { Some(e) => e, None => return Value::Null };
     // The pre-flight snapshot→Core write-throughs below exist for the REST
     // static request/response tests (broker-id options, fixture credentials,
     // canned mock responses). WS live tests need none of them — worse, the
@@ -562,6 +592,12 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                     ExchangeBase::call_dynamic(core, "set_markets", vec![markets])
                 )
             }
+            fn ws_client(ptr: *mut (), url: &str) -> Value {
+                // SAFETY: ws_client_for_setup holds the call guard; no watch
+                // future can retain a mutable Core borrow during this hook.
+                let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
+                core.client(url)
+            }
             // Type-erased trampoline: cast the raw Core pointer back and call
             // its `call_dynamic` (static ExchangeBase trait method, review #1).
             fn call_tramp(ptr: *mut (), method: &str, args: Vec<Value>)
@@ -583,6 +619,8 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                 read_market:   read_market   as ReadMarketFn,
                 has_market:    has_market    as HasMarketFn,
                 set_markets:   set_markets   as SetMarketsFn,
+                ws_client:     ws_client     as WsClientFn,
+                active_call:   Arc::new(AtomicBool::new(false)),
             });
         }
     }; }
@@ -601,12 +639,20 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
     None
 }
 
+/// Resolve once during mock setup. Injection and inspection use the cached
+/// handle instead of invoking this pointer hook while a watch is pending.
+pub fn ws_client_for_setup(id: &str, url: &str) -> Value {
+    let (entry, _call_guard) = core_for_call(id)
+        .unwrap_or_else(|| panic!("no live Core registered for static WS test {id}"));
+    (entry.ws_client)(entry.ptr.0, url)
+}
+
 /// Resolves `<id>.<key>` against the cached Core (`live_lookup_thunk`
 /// is installed by `init_live_lookup` and read from `ccxt::value::get_value`).
 fn live_lookup(id: &str, key: &str) -> Option<Value> {
     let entry = {
         let m = cores().lock().ok()?;
-        m.get(id).copied()
+        m.get(id).cloned()
     };
     let entry = entry?;
     (entry.read_field)(entry.ptr.0, key)
@@ -619,7 +665,7 @@ fn live_lookup(id: &str, key: &str) -> Option<Value> {
 pub fn market_for(id: &str, symbol: &str) -> Value {
     let entry = {
         let m = match cores().lock() { Ok(g) => g, Err(_) => return Value::Null };
-        m.get(id).copied()
+        m.get(id).cloned()
     };
     match entry {
         Some(e) => (e.read_market)(e.ptr.0, symbol),
@@ -632,7 +678,7 @@ pub fn market_for(id: &str, symbol: &str) -> Value {
 pub fn has_market(id: &str, symbol: &str) -> bool {
     let entry = {
         let m = match cores().lock() { Ok(g) => g, Err(_) => return false };
-        m.get(id).copied()
+        m.get(id).cloned()
     };
     match entry {
         Some(e) => (e.has_market)(e.ptr.0, symbol),
@@ -647,7 +693,7 @@ pub fn has_market(id: &str, symbol: &str) -> bool {
 pub fn live_set_markets(id: &str, markets: Value) -> Value {
     let entry = {
         let m = match cores().lock() { Ok(g) => g, Err(_) => return Value::Null };
-        m.get(id).copied()
+        m.get(id).cloned()
     };
     match entry {
         Some(e) => (e.set_markets)(e.ptr.0, markets),
@@ -682,4 +728,156 @@ fn camel_to_snake(s: &str) -> String {
         out.push(c.to_ascii_lowercase());
     }
     out
+}
+
+#[cfg(test)]
+mod scoped_ws_mock_tests {
+    use super::*;
+    use crate::test_helpers::*;
+    use std::future::Future;
+    use std::time::Duration;
+
+    const URL: &str = "ws://127.0.0.1:1/stream/0";
+    static SERIAL: Mutex<()> = Mutex::new(());
+
+    fn run_case<F: Future<Output = ()>>(case: impl FnOnce() -> F + Send + 'static) {
+        let _serial = SERIAL.lock().unwrap();
+        std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
+            tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+                .block_on(async {
+                    tokio::time::timeout(Duration::from_secs(5), case()).await
+                        .expect("scoped WS mock fixture exceeded five seconds");
+                });
+        }).unwrap().join().unwrap();
+    }
+
+    fn config() -> Value {
+        ccxt::runtime::json_parse(&Value::from(r#"{
+            "enableRateLimit":false,
+            "markets":{"BTC/USDT":{"id":"BTCUSDT","symbol":"BTC/USDT",
+                "lowercaseId":"btcusdt","base":"BTC","quote":"USDT",
+                "type":"spot","spot":true,"contract":false,
+                "precision":{"amount":0.000001,"price":0.01},"limits":{}}},
+            "urls":{"api":{"ws":{"spot":"ws://127.0.0.1:1/stream"}}}
+        }"#))
+    }
+
+    struct RegisteredCore(String);
+
+    impl RegisteredCore {
+        fn new(id: &str) -> Self {
+            let entry = build_core("binance", config(), true).expect("Binance WS Core");
+            assert!(cores().lock().unwrap().insert(id.into(), entry).is_none());
+            Self(id.into())
+        }
+
+        fn snapshot(&self) -> Value {
+            Value::Map([
+                ("id".into(), Value::from(self.0.as_str())),
+                ("__live_id".into(), Value::from(self.0.as_str())),
+            ].into_iter().collect())
+        }
+    }
+
+    impl Drop for RegisteredCore {
+        fn drop(&mut self) {
+            if let Some(entry) = cores().lock().unwrap().shift_remove(&self.0) {
+                assert!(!entry.active_call.load(Ordering::Acquire));
+                (entry.drop_core)(entry.ptr.0);
+            }
+            clear_ws_mock_clients(&self.0);
+        }
+    }
+
+    fn frame(id: i64) -> Value {
+        ccxt::runtime::json_parse(&Value::from(format!(r#"{{
+            "e":"trade","E":1700000000000,"T":1700000000000,
+            "s":"BTCUSDT","t":{id},"p":"123.45","q":"0.25","m":false
+        }}"#)))
+    }
+
+    fn assert_trade(value: Value, id: &str) {
+        let trade = value.as_array().unwrap().last().unwrap();
+        assert_eq!(ccxt::get_value(trade, &Value::from("id")).as_str(), Some(id));
+    }
+
+    #[test]
+    fn cached_mock_handles_isolate_pending_watches_at_the_same_url() {
+        run_case(|| async {
+            let a = RegisteredCore::new("ws-harness-a");
+            let b = RegisteredCore::new("ws-harness-b");
+            let mut snapshot_a = a.snapshot();
+            let mut snapshot_b = b.snapshot();
+            let handle_a = snapshot_a.clone();
+            let handle_b = snapshot_b.clone();
+            let url = Value::from(URL);
+            setupWsMockTransport(handle_a.clone(), url.clone());
+            setupWsMockTransport(handle_b.clone(), url.clone());
+            let watch_a = dispatch(&mut snapshot_a, "watchTrades", vec![Value::from("BTC/USDT")]);
+            let watch_b = dispatch(&mut snapshot_b, "watchTrades", vec![Value::from("BTC/USDT")]);
+            futures::pin_mut!(watch_a, watch_b);
+            assert!(futures::poll!(watch_a.as_mut()).is_pending());
+            assert!(futures::poll!(watch_b.as_mut()).is_pending());
+            assert_eq!(wsClientHasPendingFutures(handle_a.clone(), url.clone()), Value::Bool(true));
+            assert_eq!(getWsSentMessages(handle_a.clone(), url.clone()).as_array().unwrap().len(), 1);
+            assert_eq!(getWsSentMessages(handle_b.clone(), url.clone()).as_array().unwrap().len(), 1);
+            injectWsMessage(handle_a.clone(), url.clone(), frame(1));
+            assert_trade(watch_a.await, "1");
+            assert!(futures::poll!(watch_b.as_mut()).is_pending());
+            markWsTestCompleted(handle_a.clone(), url.clone());
+            assert_eq!(isWsTestCompleted(handle_a, url.clone()), Value::Bool(true));
+            assert_eq!(isWsTestCompleted(handle_b.clone(), url.clone()), Value::Bool(false));
+            preloadWsMessages(handle_b.clone(), url.clone(), Value::Array(vec![frame(2)]));
+            assert_eq!(wsHasQueuedMessages(handle_b.clone(), url.clone()), Value::Bool(true));
+            assert_trade(watch_b.await, "2");
+            assert_eq!(wsHasQueuedMessages(handle_b, url), Value::Bool(false));
+        });
+    }
+
+    #[test]
+    fn pending_mock_rejection_and_cancellation_do_not_access_the_core() {
+        run_case(|| async {
+            let core = RegisteredCore::new("ws-harness-reject");
+            let mut snapshot = core.snapshot();
+            let handle = snapshot.clone();
+            let url = Value::from(URL);
+            setupWsMockTransport(handle.clone(), url.clone());
+            {
+                let watch = dispatch(&mut snapshot, "watchTrades", vec![Value::from("BTC/USDT")]);
+                futures::pin_mut!(watch);
+                assert!(futures::poll!(watch.as_mut()).is_pending());
+                assert!(std::panic::catch_unwind(|| ws_client_for_setup(&core.0, URL)).is_err());
+                rejectPendingWsFutures(handle.clone(), url.clone());
+                assert!(futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(watch)).await.is_err());
+            }
+            {
+                let watch = dispatch(&mut snapshot, "watchTrades", vec![Value::from("BTC/USDT")]);
+                futures::pin_mut!(watch);
+                assert!(futures::poll!(watch.as_mut()).is_pending());
+            }
+            // Dropping a pending dispatch releases its guard; setup is safe again.
+            let client = ws_client_for_setup(&core.0, URL);
+            assert!(ccxt::pro::ws_client::client_state(&client).unwrap().is_mock());
+        });
+    }
+
+    #[test]
+    fn fresh_core_clears_cached_handles_and_post_watch_drain_uses_its_client() {
+        run_case(|| async {
+            let core = RegisteredCore::new("binance");
+            let mut snapshot = core.snapshot();
+            let url = Value::from(URL);
+            setupWsMockTransport(snapshot.clone(), url.clone());
+            markWsTestCompleted(snapshot.clone(), url.clone());
+            ensure_live_core("binance", config(), true);
+            assert!(std::panic::catch_unwind(|| getWsSentMessages(snapshot.clone(), url.clone())).is_err());
+            setupWsMockTransport(snapshot.clone(), url.clone());
+            assert_eq!(isWsTestCompleted(snapshot.clone(), url.clone()), Value::Bool(false));
+            preloadWsMessages(snapshot.clone(), url.clone(), Value::Array(vec![frame(10), frame(11)]));
+            assert_trade(dispatch(&mut snapshot, "watchTrades", vec![Value::from("BTC/USDT")]).await, "10");
+            assert_eq!(wsHasQueuedMessages(snapshot.clone(), url.clone()), Value::Bool(true));
+            drainWsMessages(&mut snapshot, url.clone()).await;
+            assert_eq!(wsHasQueuedMessages(snapshot.clone(), url), Value::Bool(false));
+        });
+    }
 }

@@ -69,12 +69,11 @@ async fn main() -> Result<(), ccxt::ExchangeError> {
 ### WebSocket API — real-time updates
 
 ```rust
-use ccxt::Params;
-use ccxt_pro::{Binance, ExchangeBase, ExchangeRuntime};
+use ccxt_pro::{shared::Binance, Params};
 
 #[tokio::main]
-async fn main() -> Result<(), ccxt::ExchangeError> {
-    let mut exchange = Binance::new(None);
+async fn main() -> Result<(), ccxt_pro::ExchangeError> {
+    let exchange = Binance::new(None);
     exchange.load_markets(false, ()).await?;
 
     loop {
@@ -86,6 +85,17 @@ async fn main() -> Result<(), ccxt::ExchangeError> {
 
 Each `watch_*` call resolves to **one** decoded update, so consuming a stream is just calling it in
 a loop.
+
+`ccxt_pro::shared::Binance` and `ccxt_pro::shared::Binanceusdm` are opt-in shared session handles: their
+inherent methods take `&self`, so `tokio::join!` can await public/private streams
+and REST on the same instance. Cloning a handle shares its state, connections,
+authentication and rate limiter; it does not construct another exchange.
+`close()` closes every clone. Direct field access is replaced by construction
+options or synchronous `with_core` inspection. The existing crate-root exports
+remain concrete, mutable APIs with fields, setters and `TypedExchange` support.
+Other venues, `ccxt_pro::pro::<venue>` and the
+dynamic/`TypedExchange` visitor APIs retain the single-owner model. Do not hold
+a mutex around an entire pending watch or imply that all venues are migrated.
 
 ## Crate layout
 
@@ -552,18 +562,17 @@ subscribing to both costs a single connection.
 
 ### Concurrent subscriptions
 
-A `watch_*` call needs `&mut self`, so two streams from the *same* instance cannot be awaited
-concurrently. Either interleave them in one loop, or give each stream its own instance:
+The concrete `ccxt_pro::Binance` API takes `&mut self`. To await multiple streams
+and REST on the same instance, opt into the shared API rather than holding a
+mutex over a watch or creating a separate account session per stream:
 
 ```rust
-let mut a = ccxt_pro::Binance::new(None);
-let mut b = ccxt_pro::Binance::new(None);
-a.load_markets(false, ()).await?;
-b.load_markets(false, ()).await?;
+let exchange = ccxt_pro::shared::Binance::new(None);
+exchange.load_markets(false, ()).await?;
 
 let (btc, eth) = tokio::join!(
-    a.watch_ticker("BTC/USDT", Params::none()),
-    b.watch_ticker("ETH/USDT", Params::none()),
+    exchange.watch_ticker("BTC/USDT", Params::none()),
+    exchange.watch_ticker("ETH/USDT", Params::none()),
 );
 ```
 
@@ -571,15 +580,22 @@ For many symbols on one venue, prefer the `*_for_symbols` variants above — one
 
 ### Closing connections
 
-There is **no typed `close()` and no typed `un_watch_*` yet**. WebSocket clients live in a global
-registry keyed by URL, so dropping the exchange value does not by itself disconnect. To force a
-disconnect, drop the client for that URL:
+Both the concrete and shared APIs support explicit close. The concrete type
+delegates through `DerefMut` to `Exchange::close(&mut self)`; declare its binding
+`mut`. Shared handles expose `Shared::close(&self)`. Socket state is
+instance-scoped, so closing one independent instance does not close another:
 
 ```rust
-ccxt::pro::ws_client::drop_client("wss://stream.binance.com:9443/ws");
+exchange.close().await;
 ```
 
-For a process that streams until exit, doing nothing is fine.
+For shared handles, this closes all clones and cancels pending watches; dropping
+the last public handle also stops its transport tasks. A new session requires a
+new instance after close.
+
+Dropping a concrete instance also queues cleanup through `ClientScope::drop`,
+but Drop cannot await transport termination. Prefer explicit `close().await`
+when shutdown must finish before proceeding.
 
 ## Complete Method Reference
 
@@ -1227,8 +1243,11 @@ A stack overflow inside a `fetch_*` call usually means the runtime's worker thre
 
 ### Sharing one instance across tasks
 
-Every unified method takes `&mut self`, so a single instance cannot be used from two tasks at once.
-Wrap it in a `tokio::sync::Mutex` (which serialises the calls) or give each task its own instance.
+Concrete exchange APIs retain `&mut self`. For Binance/Binanceusdm, use the
+`ccxt_pro::shared` handles to share one session across tasks; clones share one
+state and rate limiter, and pending I/O does not hold the state lock. Do not
+serialize long-lived watches behind an external mutex. Other venues have not
+yet migrated to the shared API.
 
 ## Troubleshooting
 
@@ -1236,8 +1255,9 @@ Wrap it in a `tokio::sync::Mutex` (which serialises the calls) or give each task
 `cargo add ccxt-pro` — the WebSocket venues are a separate crate from `ccxt`.
 
 **`cannot borrow as mutable` on a `watch_*` call**
-Two `watch_*` calls from the same instance cannot be awaited concurrently. Use `*_for_symbols`, or a
-second instance.
+For Binance/Binanceusdm, import from `ccxt_pro::shared` for same-instance
+concurrency. The concrete root API retains its mutable single-owner contract.
+For many symbols on one stream, prefer `*_for_symbols`.
 
 **`no method named 'load_markets' found`**
 On a concrete struct, bring the traits into scope: `use ccxt::{ExchangeBase, ExchangeRuntime};`
@@ -1298,8 +1318,9 @@ The Rust port is newer than the other bindings. Current gaps:
   for `paradex`, `lighter` zk-proofs, `dydx` protobuf transactions, `apex` StarkEx, curve25519).
   They fail loudly with `NotSupported` rather than emitting an invalid signature, so those venues'
   private endpoints are unusable; **public endpoints work**.
-- **No typed `un_watch_*` and no `close()`** — see
-  [Closing connections](#closing-connections).
+- **Concurrent typed APIs are opt-in for Binance/Binanceusdm** — other concrete
+  venues retain the mutable single-owner API. Both concrete and shared APIs
+  support [explicit close](#closing-connections).
 - **Not every method is typed** — unified methods have typed signatures; exchange-specific
   helpers and implicit endpoints go through `TypedExchange::call`.
 - **Integer precision** — JSON integers above `u64::MAX` fall back to `f64`; values up to

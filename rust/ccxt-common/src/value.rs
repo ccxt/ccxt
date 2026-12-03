@@ -47,6 +47,9 @@ pub enum Value {
     Str(Cow<'static, str>),
     Dict(Arc<HashMap<String, Value>>),
     Arr(Arc<Vec<Value>>),
+    /// Opaque, owned async state. Never reconstructed from a hash or serialized
+    /// as a data result; clones retain the exact same future generation.
+    Future(crate::pro::future::SharedFuture<Value>),
 }
 
 impl Default for Value {
@@ -210,6 +213,7 @@ impl Value {
             Value::Str(s)     => !s.is_empty(),
             Value::Dict(m)    => !m.is_empty(),
             Value::Arr(a)     => !a.is_empty(),
+            Value::Future(_)  => true,
         }
     }
 
@@ -343,11 +347,10 @@ impl Value {
     fn open_flight(&self, msg_hash: Value) -> crate::pro::ws_client::Flight {
         let hash = match &msg_hash {
             Value::Str(h) => h.to_string(),
+            Value::Int(hash) => hash.to_string(),
             _ => return crate::pro::ws_client::Flight::default(),
         };
-        let url = crate::pro::ws_client::url_of(self);
-        let led = url.as_deref().is_some_and(|u| crate::pro::ws_client::begin_flight(u, &hash));
-        crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
+        crate::pro::ws_client::open_flight(self, &hash)
     }
     /// Field accessor: `cache.hashmap` — same as the WS Cache marker's
     /// hashmap sub-dict. Some transpiled WS code reads this directly
@@ -497,6 +500,7 @@ impl Value {
     pub fn to_json(&self) -> serde_json::Value {
         match self {
             Value::Null        => serde_json::Value::Null,
+            Value::Future(_)   => panic!("[BadRequest] cannot serialize a Future"),
             Value::Bool(b)     => serde_json::Value::Bool(*b),
             Value::Int(n)      => serde_json::json!(*n),
             Value::Float(f)    => serde_json::json!(*f),
@@ -579,6 +583,7 @@ impl std::fmt::Display for Value {
             Value::Str(s)      => write!(f, "{s}"),
             Value::Arr(a)      => write!(f, "[{} items]", a.len()),
             Value::Dict(m)     => write!(f, "{{{}  keys}}", m.len()),
+            Value::Future(_)   => write!(f, "<Future>"),
         }
     }
 }
@@ -1027,7 +1032,7 @@ pub fn get_map_value(m: &HashMap<String, Value>, key: &Value) -> Value {
             if (k == "subscriptions" || k == "futures")
                 && m.contains_key("subscriptions") && m.contains_key("futures")
             {
-                if let Some(Value::Str(url)) = m.get("url") {
+                if let Some(Value::Str(url)) = m.get("__ws_client_key").or_else(|| m.get("url")) {
                     return crate::pro::ws_client::client_field_live(url, k);
                 }
             }

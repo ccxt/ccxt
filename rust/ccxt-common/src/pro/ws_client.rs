@@ -2,17 +2,17 @@
 //!
 //! This is the Rust port of the runtime side of `ts/src/base/ws/{Client,WsClient}.ts`.
 //! The transpiled `pro/<id>.rs` exchanges call — via the base `watch()` /
-//! `watch_multiple()` — into a *client* object keyed by URL that:
-//!   * owns the live `tokio-tungstenite` connection (one per URL),
+//! `watch_multiple()` — into an instance-owned *client* that:
+//!   * owns the live `tokio-tungstenite` connection (one per instance and URL),
 //!   * exposes `resolve` / `reject` / `future` / `send` so the venue's
 //!     `handle_message` can push parsed data back to the awaiting `watch`,
 //!   * tracks `subscriptions` (so a subscribe frame is sent once per hash),
 //!   * runs ping/pong keep-alive.
 //!
-//! Ownership model (why this is a global registry, not a field on `Exchange`):
+//! Ownership model (why the transport store is separate from `Exchange`):
 //! the base `watch()` borrows `&mut self` to drive `handle_message`, which
 //! itself needs the client. Keeping the connection + futures in a process-wide
-//! registry keyed by URL keeps it disjoint from the `&mut Exchange` borrow, so
+//! registry keyed by instance and connection generation keeps it disjoint from the `&mut Exchange` borrow, so
 //! the drive loop can read the next frame and call `handle_message` without
 //! aliasing. The registry has ONE owner thread: every other task hands it a
 //! job over a channel and waits for the reply, so no client field is shared and
@@ -20,8 +20,15 @@
 
 #![allow(dead_code)]
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::Arc;
+#[cfg(test)]
+#[path = "ws_runtime_tests.rs"]
+mod runtime_tests;
+#[cfg(test)]
+#[path = "ws_lifecycle_tests.rs"]
+mod lifecycle_tests;
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 
 use futures::{SinkExt, StreamExt};
 use std::sync::LazyLock;
@@ -29,12 +36,14 @@ use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::Value;
+use super::future::{Outcome, SharedFuture};
 
 /// Handle to one per-connection state. The state itself lives on the client
-/// store's owner thread; a handle carries only the key (`url`) and the wakeup
+/// store's owner thread; a handle carries the connection identity and wakeup
 /// channel its waiters await.
 pub struct ClientState {
     pub url: String,
+    key: String,
     /// Bumped by the owner on every observable state change.
     gen_rx: watch::Receiver<u64>,
 }
@@ -43,6 +52,8 @@ pub struct ClientState {
 /// store's owner thread, so nothing here is behind a lock.
 struct ClientCore {
     handle: Arc<ClientState>,
+    alias: String,
+    scope: u64,
     /// Frames queued for the writer task → socket.
     outgoing: mpsc::UnboundedSender<Message>,
     /// Receiver half handed to the writer task when the socket connects (a slot
@@ -54,8 +65,6 @@ struct ClientCore {
     connecting: bool,
     /// Parsed inbound messages awaiting dispatch to `handle_message`.
     incoming: VecDeque<Value>,
-    /// messageHash → resolved value (set by `handle_message` via `resolve`).
-    resolved: HashMap<String, Value>,
     /// messageHash → error (set by `reject`; delivered before/instead of value).
     rejections: HashMap<String, Value>,
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
@@ -63,14 +72,7 @@ struct ClientCore {
     subscriptions: HashMap<String, Value>,
     /// messageHashes some `watch` call is currently waiting on. Mirrors TS
     /// `client.futures` (read by a few venues' `handle_message`).
-    futures: HashSet<String>,
-    /// In-flight single-flight slots keyed by messageHash — the registry behind
-    /// TS's `client.future ()` / `client.reusableFuture ()` leader election
-    /// (binance/bybit/kucoin/... `authenticate`). Separate from `resolved`
-    /// because a flight has *many* waiters (all of whom must observe the
-    /// settled value, not consume it) and because settling one must also clear
-    /// its `futures` entry so the NEXT cycle can elect a fresh leader.
-    flights: HashMap<String, FlightSlot>,
+    futures: HashMap<String, SharedFuture<Value>>,
     connected: bool,
     closed: bool,
     last_pong_ms: i64,
@@ -84,17 +86,45 @@ struct ClientCore {
     /// Wakeup channel for this client's waiters (`next_message`,
     /// `ws_await_flight`, `ensure_client` joiners).
     gen_tx: watch::Sender<u64>,
+    /// Explicit shutdown wakes socket tasks even when the peer is silent.
+    shutdown: watch::Sender<bool>,
+    tasks: usize,
 }
 
-/// One single-flight slot. `settled` stays populated after the flight closes so
-/// waiters that poll late still observe the result, and so a caller that
-/// re-awaits a hash nobody is working on any more gets the last value instead
-/// of blocking (TS's already-resolved Future). `open` is what a concurrent
-/// caller joins.
-#[derive(Clone)]
-struct FlightSlot {
-    open: bool,
-    settled: Option<Result<Value, Value>>,
+/// Connection ownership follows an Exchange instance, as in Python's
+/// `exchange.clients`. Cloned Exchange snapshots get a fresh scope.
+pub struct ClientScope(u64);
+
+impl Default for ClientScope {
+    fn default() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let mut current = NEXT.load(Ordering::Relaxed);
+        loop {
+            let next = current.checked_add(1).expect("ccxt: websocket scope counter exhausted");
+            match NEXT.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return Self(current),
+                Err(actual) => current = actual,
+            }
+        }
+    }
+}
+
+impl ClientScope {
+    pub(crate) fn id(&self) -> u64 { self.0 }
+
+    pub(crate) fn close(&self) -> Vec<Arc<ClientState>> {
+        let scope = self.0;
+        client_op(move |store| store.close_scope(scope))
+    }
+}
+
+impl Drop for ClientScope {
+    fn drop(&mut self) {
+        let scope = self.0;
+        // Drop must not block or panic during unwinding. The owner outlives
+        // exchanges and closes only this instance's connection generations.
+        let _ = WS_CLIENTS_TX.send(Box::new(move |store| { store.close_scope(scope); }));
+    }
 }
 
 /// All live clients, owned by one thread. Every other task hands this store a
@@ -105,6 +135,8 @@ struct FlightSlot {
 #[derive(Default)]
 struct WsClientStore {
     clients: HashMap<String, ClientCore>,
+    aliases: HashMap<String, String>,
+    next_client: u64,
 }
 
 type ClientJob = Box<dyn FnOnce(&mut WsClientStore) + Send + 'static>;
@@ -130,6 +162,7 @@ impl Drop for InClientJob {
 
 /// Who dials a slot's socket: the store elects exactly one caller.
 enum ConnectClaim {
+    Closed,
     Connected,
     Wait,
     Claimed,
@@ -138,21 +171,50 @@ enum ConnectClaim {
 /// Wake this client's waiters. The generation is what `watch::Receiver::changed`
 /// compares, so a waiter that armed before the change still sees it.
 fn bump(c: &mut ClientCore) {
-    let next = *c.gen_tx.borrow() + 1;
-    let _ = c.gen_tx.send(next);
+    c.gen_tx.send_modify(|generation| *generation = generation.wrapping_add(1));
 }
 
-/// Settle an open single-flight and clear its `futures` entry, so the next
-/// cycle elects a fresh leader. False when `hash` names no open flight.
-fn core_flight_settle(c: &mut ClientCore, hash: &str, res: Result<Value, Value>) -> bool {
-    match c.flights.get_mut(hash) {
-        Some(slot) if slot.open => {
-            slot.open = false;
-            slot.settled = Some(res);
-        }
-        _ => return false,
+fn close_core(c: &mut ClientCore) {
+    for (_, future) in c.futures.drain() { future.cancel(); }
+    c.closed = true;
+    c.connected = false;
+    c.connecting = false;
+    c.shutdown.send_replace(true);
+    bump(c);
+}
+
+fn fail_core(c: &mut ClientCore) {
+    for (_, future) in c.futures.drain() {
+        future.reject(Value::from("[NetworkError] websocket connection closed"));
     }
-    c.futures.remove(hash);
+    close_core(c);
+}
+
+impl WsClientStore {
+    fn close_scope(&mut self, scope: u64) -> Vec<Arc<ClientState>> {
+        let mut clients = Vec::new();
+        for core in self.clients.values_mut().filter(|core| core.scope == scope) {
+            clients.push(core.handle.clone());
+            close_core(core);
+        }
+        self.reap_closed();
+        clients
+    }
+
+    fn reap_closed(&mut self) {
+        self.clients.retain(|_, core| !core.closed || Arc::strong_count(&core.handle) > 1);
+        self.aliases.retain(|_, identity| self.clients.contains_key(identity));
+    }
+}
+
+/// Settle and remove the current generation. Owned handles retain the outcome;
+/// the registry does not retain completed request hashes.
+fn core_flight_settle(c: &mut ClientCore, hash: &str, res: Result<Value, Value>) -> bool {
+    let Some(future) = c.futures.remove(hash) else { return false };
+    match res {
+        Ok(value) => { future.resolve(value); }
+        Err(error) => { future.reject(error); }
+    }
     true
 }
 
@@ -188,6 +250,7 @@ static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new
             while let Some(job) = rx.blocking_recv() {
                 let _in_job = InClientJob::enter();
                 job(&mut store);
+                store.reap_closed();
             }
         })
         .expect("ccxt: cannot start the ws client owner");
@@ -260,7 +323,7 @@ impl ClientState {
         R: Send + 'static,
         F: FnOnce(&mut ClientCore) -> R + Send + 'static,
     {
-        let url = self.url.clone();
+        let url = self.key.clone();
         client_op(move |s| match s.clients.get_mut(&url) {
             Some(c) => f(c),
             None => panic!("ccxt: no ws client state for {url}"),
@@ -273,7 +336,7 @@ impl ClientState {
         R: Send + 'static,
         F: FnOnce(&mut ClientCore) -> R + Send + 'static,
     {
-        let url = self.url.clone();
+        let url = self.key.clone();
         client_op(move |s| {
             let c = match s.clients.get_mut(&url) {
                 Some(c) => c,
@@ -294,7 +357,7 @@ impl ClientState {
     }
 
     fn push_incoming(&self, v: Value) {
-        self.with_mut(move |c| c.incoming.push_back(v));
+        self.with_mut(move |c| { if !c.closed { c.incoming.push_back(v); } });
     }
 
     /// Await the next inbound message. `None` once the socket is closed and
@@ -325,17 +388,12 @@ impl ClientState {
         }
     }
 
-    /// Store a resolved value for `hash` (TS `client.resolve`). Also settles an
-    /// open single-flight on the same hash: TS's `client.resolve ()` settles
-    /// the future AND removes it from `client.futures`, which is what lets the
-    /// next cycle elect a fresh leader. Both paths run — a hash can in
-    /// principle be someone's flight and someone else's `watch`, and only the
-    /// waiter that exists will read its side.
+    /// Resolve and remove the registered future (Python `client.resolve`).
+    /// Without a registered future the result is not buffered.
     pub fn resolve(&self, hash: &str, value: Value) {
         let h = hash.to_string();
         self.with_mut(move |c| {
-            core_flight_settle(c, &h, Ok(value.clone()));
-            c.resolved.insert(h.clone(), value);
+            core_flight_settle(c, &h, Ok(value));
         });
     }
 
@@ -344,39 +402,15 @@ impl ClientState {
     pub fn reject(&self, hash: &str, err: Value) {
         let h = hash.to_string();
         self.with_mut(move |c| {
-            core_flight_settle(c, &h, Err(err.clone()));
-            c.rejections.insert(h.clone(), err);
+            if !core_flight_settle(c, &h, Err(err.clone())) {
+                c.rejections.insert(h, err);
+            }
         });
     }
 
-    /// If any of `hashes` has a resolved value or rejection, remove and return
-    /// it (`Ok` for value, `Err` for rejection). Rejections take priority.
-    pub fn take_settled(&self, hashes: &[String]) -> Option<Result<Value, Value>> {
-        let hs = hashes.to_vec();
-        self.with(move |c| {
-            for h in &hs {
-                if let Some(e) = c.rejections.remove(h) {
-                    return Some(Err(e));
-                }
-            }
-            for h in &hs {
-                if let Some(v) = c.resolved.remove(h) {
-                    return Some(Ok(v));
-                }
-            }
-            None
-        })
-    }
-
-    /// Register interest in `hashes` (TS `client.future`). Returns true if the
-    /// subscribe frame still needs sending for `subscribe_hash`.
-    pub fn note_futures(&self, hashes: &[String]) {
-        let hs = hashes.to_vec();
-        self.with(move |c| {
-            for h in hs {
-                c.futures.insert(h);
-            }
-        });
+    /// Register interest and return owned generations for all message hashes.
+    pub fn note_futures(&self, hashes: &[String]) -> Vec<SharedFuture<Value>> {
+        hashes.iter().map(|hash| self.open_future(hash).0).collect()
     }
 
     /// Open a single-flight for `hash`, or join one already in progress. `true`
@@ -388,36 +422,26 @@ impl ClientState {
     /// happens in the same store job as the check — TS's documented
     /// "atomic check-and-insert".
     pub fn flight_begin(&self, hash: &str) -> bool {
+        self.open_future(hash).1
+    }
+
+    fn open_future(&self, hash: &str) -> (SharedFuture<Value>, bool) {
         let h = hash.to_string();
-        self.with(move |c| match c.flights.get_mut(&h) {
-            // Open flight — join it as a follower.
-            Some(slot) if slot.open => false,
-            // Closed: re-open, keeping the last value for anyone who re-awaits
-            // without new work being done.
-            Some(slot) => {
-                slot.open = true;
-                c.futures.insert(h.clone());
-                true
+        self.with(move |c| {
+            if let Some(future) = c.futures.get(&h) {
+                if !future.is_cancelled() {
+                    return (future.clone(), false);
+                }
             }
-            None => {
-                c.flights.insert(h.clone(), FlightSlot { open: true, settled: None });
-                c.futures.insert(h);
-                true
+            let future = SharedFuture::new();
+            if c.closed {
+                future.cancel();
+                return (future, false);
             }
+            if let Some(error) = c.rejections.remove(&h) { future.reject(error); }
+            c.futures.insert(h, future.clone());
+            (future, true)
         })
-    }
-
-    /// The flight's last outcome, if it has one. Does NOT consume it: every
-    /// waiter must be able to observe the same result.
-    pub fn flight_peek(&self, hash: &str) -> Option<Result<Value, Value>> {
-        let h = hash.to_string();
-        self.with(move |c| c.flights.get(&h).and_then(|s| s.settled.clone()))
-    }
-
-    /// Whether a flight for `hash` exists and is still open.
-    pub fn flight_is_open(&self, hash: &str) -> bool {
-        let h = hash.to_string();
-        self.with(move |c| c.flights.get(&h).map(|s| s.open).unwrap_or(false))
     }
 
     /// Settle an open flight and wake its waiters. Returns false (and does
@@ -466,6 +490,7 @@ impl ClientState {
         // Static-WS-test mock transport: record the frame (JSON-parsed, like the
         // TS `client.connection.send` stub) instead of hitting a socket.
         self.with(move |c| {
+            if c.closed { return false; }
             if c.mock {
                 c.mock_sent.push(parse_text(&s));
                 return true;
@@ -514,11 +539,7 @@ impl ClientState {
     /// watch fails (with a message) rather than hanging the drive loop.
     pub fn reject_pending_futures(&self, err: Value) {
         self.with_mut(move |c| {
-            let hashes: Vec<String> = c.futures.iter().cloned().collect();
-            for h in hashes {
-                core_flight_settle(c, &h, Err(err.clone()));
-                c.rejections.insert(h, err.clone());
-            }
+            for (_, future) in c.futures.drain() { future.reject(err.clone()); }
         });
     }
 
@@ -530,43 +551,38 @@ impl ClientState {
         self.with(|c| c.connected)
     }
 
+    pub async fn wait_stopped(&self) {
+        let mut receiver = self.waiter();
+        while self.with(|core| core.tasks != 0) {
+            if receiver.changed().await.is_err() { break; }
+        }
+    }
+
     pub fn on_pong(&self) {
         self.with(|c| c.last_pong_ms = now_ms());
     }
 
-    /// Drop resolved/rejected/subscription/future state,
+    /// Cancel pending futures and drop rejection/subscription state,
     /// e.g. after a reconnect so stale hashes don't resolve new waiters.
     /// Internal wipe only — the transpiled `client.reset(error)` goes through
     /// `reset_with_error` below, which delivers the error first.
     pub fn reset(&self) {
         self.with(|c| {
-            c.resolved.clear();
+            for (_, future) in c.futures.drain() { future.cancel(); }
             c.rejections.clear();
             c.subscriptions.clear();
-            c.futures.clear();
-            c.flights.clear();
         });
     }
 
     /// TS `client.reset(error)` — reject every pending future/flight with the
     /// error so waiters fail fast instead of hanging, then drop the pending
-    /// future state. Mirrors the js/php/c#/go/java/python clients: rejections
-    /// are kept (they carry the error to the waiters), delivered-but-not-taken
-    /// `resolved` values are kept (in TS an already-resolved future is settled
-    /// — `reject` on it is a no-op — so its waiter still gets the value), and
+    /// future state. Owned handles carry rejections to the waiters after removal
+    /// from the registry. Already-resolved handles retain their outcome, and
     /// subscriptions are left to the caller — the TS `Client.reset` does not
     /// clear them either.
     pub fn reset_with_error(&self, error: Value) {
         self.with_mut(move |c| {
-            let hashes: Vec<String> = c.futures.iter().cloned().collect();
-            for h in &hashes {
-                if c.resolved.contains_key(h) {
-                    continue;
-                }
-                core_flight_settle(c, h, Err(error.clone()));
-                c.rejections.insert(h.clone(), error.clone());
-            }
-            c.futures.clear();
+            for (_, future) in c.futures.drain() { future.reject(error.clone()); }
         });
     }
 
@@ -576,7 +592,7 @@ impl ClientState {
     /// (`client.subscriptions[chanId] = …`, common in bitfinex/chan-id venues)
     /// route back to this live `ClientState` instead of a discarded clone.
     pub fn subscriptions_value(&self) -> Value {
-        let url = self.url.clone();
+        let url = self.key.clone();
         self.with(move |c| {
             let mut m = indexmap::IndexMap::new();
             m.insert("__ws_subs_url".to_string(), Value::Str(url.clone().into()));
@@ -620,16 +636,17 @@ impl ClientState {
 
     /// Snapshot of `futures` as a `Value::Map { hash: true }`.
     pub fn futures_value(&self) -> Value {
-        let url = self.url.clone();
+        let url = self.key.clone();
         self.with(move |c| {
             let mut m = indexmap::IndexMap::new();
-            for h in c.futures.iter() {
+            for (h, future) in &c.futures {
                 // Each entry is a future *handle* carrying the url + its own hash, so
                 // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
                 // routes back to this client — see value_resolve/value_reject.
                 let mut fh = indexmap::IndexMap::new();
                 fh.insert("url".to_string(), Value::Str(url.clone().into()));
                 fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
+                fh.insert("__ws_future".into(), Value::Future(future.clone()));
                 m.insert(h.clone(), Value::Map(fh));
             }
             Value::Map(m)
@@ -641,7 +658,8 @@ impl ClientState {
 pub fn get_client(url: &str) -> Option<Arc<ClientState>> {
     let u = url.to_string();
     client_op(move |s| {
-        s.clients.get(&u).filter(|c| !c.closed).map(|c| c.handle.clone())
+        let key = s.aliases.get(&u).unwrap_or(&u);
+        s.clients.get(key).filter(|c| !c.closed).map(|c| c.handle.clone())
     })
 }
 
@@ -811,8 +829,8 @@ pub async fn ensure_client_with_headers(
     ensure_client_with_options(url, headers, proxy, decompress_binary, true).await
 }
 
-/// `ensure_client_with_headers` plus `validateServerSsl`. Clients are shared per
-/// url, so the flag applies when this call is the one that opens the socket.
+/// `ensure_client_with_headers` plus `validateServerSsl`. This standalone
+/// entry point uses a URL namespace; Exchange uses an instance-scoped identity.
 pub async fn ensure_client_with_options(
     url: &str,
     headers: &[(String, String)],
@@ -820,22 +838,38 @@ pub async fn ensure_client_with_options(
     decompress_binary: bool,
     validate_server_ssl: bool,
 ) -> Result<Arc<ClientState>, String> {
-    let state = ensure_slot(url);
+    ensure_client_with_key(url, url, headers, proxy, decompress_binary, validate_server_ssl).await
+}
+
+#[doc(hidden)]
+pub async fn ensure_client_with_key(
+    key: &str,
+    url: &str,
+    headers: &[(String, String)],
+    proxy: Option<String>,
+    decompress_binary: bool,
+    validate_server_ssl: bool,
+) -> Result<Arc<ClientState>, String> {
+    let state = ensure_slot_with_key(key, url);
     // The store elects exactly one dialer per slot; a caller that loses the
     // election waits for that dial and then takes the claim itself, so two
     // callers never open two sockets.
     loop {
         let mut rx = state.waiter();
         match state.with(|c| {
-            if c.connected {
+            if c.closed {
+                ConnectClaim::Closed
+            } else if c.connected {
                 ConnectClaim::Connected
             } else if c.connecting {
                 ConnectClaim::Wait
             } else {
                 c.connecting = true;
+                c.tasks += 1;
                 ConnectClaim::Claimed
             }
         }) {
+            ConnectClaim::Closed => return Err(format!("[NetworkError] ws {url} client is closed")),
             ConnectClaim::Connected => return Ok(state),
             ConnectClaim::Claimed => break,
             ConnectClaim::Wait => {
@@ -845,18 +879,34 @@ pub async fn ensure_client_with_options(
             }
         }
     }
-    let dialled = match tls_connector(validate_server_ssl) {
-        Ok(connector) => match proxy.as_deref().filter(|p| !p.is_empty()) {
-            Some(p) => connect_via_proxy(url, headers, p, connector).await,
-            None => match upgrade_request(url, headers) {
-                Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, false, connector)
-                    .await
-                    .map(|(ws, _resp)| ws)
-                    .map_err(|e| format!("[NetworkError] ws connect {url}: {e}")),
+    // A cancelled dial must release its claim too, not just a dial that
+    // returned an error. Otherwise every subsequent caller waits forever.
+    struct DialGuard(Arc<ClientState>);
+    impl Drop for DialGuard {
+        fn drop(&mut self) { self.0.with_mut(|c| { c.connecting = false; c.tasks -= 1; }); }
+    }
+    let _dial_guard = DialGuard(state.clone());
+    let mut dial_stop = state.with(|core| core.shutdown.subscribe());
+    let dialled = tokio::select! {
+        biased;
+        _ = async {
+            if !*dial_stop.borrow() { let _ = dial_stop.changed().await; }
+        } => Err(format!("[NetworkError] ws {url} client closed while connecting")),
+        result = async {
+            match tls_connector(validate_server_ssl) {
+                Ok(connector) => match proxy.as_deref().filter(|p| !p.is_empty()) {
+                    Some(p) => connect_via_proxy(url, headers, p, connector).await,
+                    None => match upgrade_request(url, headers) {
+                        Ok(req) => tokio_tungstenite::connect_async_tls_with_config(req, None, false, connector)
+                            .await
+                            .map(|(ws, _resp)| ws)
+                            .map_err(|e| format!("[NetworkError] ws connect {url}: {e}")),
+                        Err(e) => Err(e),
+                    },
+                },
                 Err(e) => Err(e),
-            },
-        },
-        Err(e) => Err(e),
+            }
+        } => result,
     };
     let ws = match dialled {
         Ok(ws) => ws,
@@ -865,32 +915,70 @@ pub async fn ensure_client_with_options(
             return Err(e);
         }
     };
+    if state.is_closed() {
+        return Err(format!("[NetworkError] ws {url} client closed while connecting"));
+    }
     let (mut write, mut read) = ws.split();
-    let maybe_rx = state.with(|c| c.pending_rx.take());
-    let mut rx = match maybe_rx {
-        Some(rx) => rx,
+    let writer = state.with_mut(|c| {
+        if c.closed { return None; }
+        let rx = c.pending_rx.take()?;
+        c.last_pong_ms = now_ms();
+        c.connected = true;
+        c.connecting = false;
+        c.tasks += 3;
+        Some((rx, c.shutdown.subscribe()))
+    });
+    let (mut rx, mut writer_stop) = match writer {
+        Some(writer) => writer,
         None => {
             let e = format!("[NetworkError] ws {url} slot has no writer channel");
             state.with_mut(|c| c.connecting = false);
             return Err(e);
         }
     };
-    state.with_mut(|c| c.last_pong_ms = now_ms());
-
+    struct TransportTask(Arc<ClientState>);
+    impl Drop for TransportTask {
+        fn drop(&mut self) { self.0.with_mut(|core| core.tasks -= 1); }
+    }
     // Writer task: drain the outgoing queue to the socket.
+    let writer_state = state.clone();
+    let writer_task = TransportTask(state.clone());
     tokio::spawn(async move {
-        while let Some(msg) = rx.recv().await {
-            if write.send(msg).await.is_err() {
-                break;
+        let _task = writer_task;
+        loop {
+            if *writer_stop.borrow() { break; }
+            tokio::select! {
+                biased;
+                _ = writer_stop.changed() => break,
+                msg = rx.recv() => {
+                    let Some(msg) = msg else { break };
+                    tokio::select! {
+                        biased;
+                        _ = writer_stop.changed() => break,
+                        sent = write.send(msg) => if sent.is_err() { break; },
+                    }
+                }
             }
         }
-        let _ = write.close().await;
+        writer_state.with_mut(fail_core);
+        // A peer that does not complete the close handshake must not retain
+        // the task and the old connection generation indefinitely.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(1), write.close()).await;
     });
 
     // Reader task: decode frames → incoming queue.
     let st = state.clone();
+    let reader_task = TransportTask(state.clone());
+    let mut reader_stop = state.with(|c| c.shutdown.subscribe());
     tokio::spawn(async move {
-        while let Some(frame) = read.next().await {
+        let _task = reader_task;
+        loop {
+            if *reader_stop.borrow() { break; }
+            let frame = tokio::select! {
+                biased;
+                _ = reader_stop.changed() => break,
+                frame = read.next() => match frame { Some(frame) => frame, None => break },
+            };
             match frame {
                 Ok(Message::Text(t)) => st.push_incoming(parse_text(&t)),
                 Ok(Message::Binary(b)) => st.push_incoming(if decompress_binary { parse_binary(&b) } else { parse_raw_binary(&b) }),
@@ -901,20 +989,25 @@ pub async fn ensure_client_with_options(
                 _ => {}
             }
         }
-        st.with_mut(|c| {
-            c.connected = false;
-            c.closed = true;
-        });
+        st.with_mut(fail_core);
     });
 
     // Keep-alive: an unsolicited Ping every 30s; the peer's Pong updates
     // last_pong. (Full miss-count RequestTimeout handling is a later refinement.)
     let st2 = state.clone();
+    let heartbeat_task = TransportTask(state.clone());
+    let mut heartbeat_stop = state.with(|c| c.shutdown.subscribe());
     tokio::spawn(async move {
+        let _task = heartbeat_task;
         let mut iv = tokio::time::interval(std::time::Duration::from_secs(30));
         iv.tick().await; // first tick fires immediately; skip it
         loop {
-            iv.tick().await;
+            if *heartbeat_stop.borrow() { break; }
+            tokio::select! {
+                biased;
+                _ = heartbeat_stop.changed() => break,
+                _ = iv.tick() => {},
+            }
             if st2.is_closed() {
                 break;
             }
@@ -924,10 +1017,6 @@ pub async fn ensure_client_with_options(
         }
     });
 
-    state.with_mut(|c| {
-        c.connected = true;
-        c.connecting = false;
-    });
     Ok(state)
 }
 
@@ -945,27 +1034,48 @@ pub fn client_field_live(url: &str, field: &str) -> Value {
 /// Get-or-create the registry slot for `url` WITHOUT connecting the socket, so
 /// `client.subscriptions` written before `watch()` connects still persist.
 fn ensure_slot(url: &str) -> Arc<ClientState> {
-    let u = url.to_string();
+    ensure_slot_with_key(url, url)
+}
+
+fn ensure_slot_with_key(key: &str, url: &str) -> Arc<ClientState> {
+    ensure_slot_with_owner(key, url, 0)
+}
+
+fn ensure_slot_with_owner(key: &str, url: &str, scope: u64) -> Arc<ClientState> {
+    let u = key.to_string();
+    let endpoint = url.to_string();
     client_op(move |s| {
+        // An existing identity always keeps addressing that connection,
+        // including after close. A reconnect gets a new identity below.
         if let Some(c) = s.clients.get(&u) {
-            if !c.closed {
-                return c.handle.clone();
+            return c.handle.clone();
+        }
+        if u.starts_with("client:") {
+            panic!("[NetworkError] websocket connection generation is closed");
+        }
+        if let Some(key) = s.aliases.get(&u) {
+            if let Some(c) = s.clients.get(key) {
+                if !c.closed { return c.handle.clone(); }
             }
         }
+        s.next_client = s.next_client.checked_add(1).expect("ccxt: websocket client counter exhausted");
+        let identity = format!("client:{}", s.next_client);
         let (out_tx, out_rx) = mpsc::unbounded_channel::<Message>();
         let (gen_tx, gen_rx) = watch::channel(0u64);
-        let handle = Arc::new(ClientState { url: u.clone(), gen_rx });
-        s.clients.insert(u.clone(), ClientCore {
+        let (shutdown, _) = watch::channel(false);
+        let handle = Arc::new(ClientState { url: endpoint, key: identity.clone(), gen_rx });
+        s.aliases.insert(u.clone(), identity.clone());
+        s.clients.insert(identity, ClientCore {
             handle: handle.clone(),
+            alias: u,
+            scope,
             outgoing: out_tx,
             pending_rx: Some(out_rx),
             connecting: false,
             incoming: VecDeque::new(),
-            resolved: HashMap::new(),
             rejections: HashMap::new(),
             subscriptions: HashMap::new(),
-            futures: HashSet::new(),
-            flights: HashMap::new(),
+            futures: HashMap::new(),
             connected: false,
             closed: false,
             last_pong_ms: now_ms(),
@@ -973,6 +1083,8 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
             mock_sent: Vec::new(),
             ws_test_completed: false,
             gen_tx,
+            shutdown,
+            tasks: 0,
         });
         handle
     })
@@ -984,10 +1096,9 @@ fn ensure_slot(url: &str) -> Arc<ClientState> {
 pub fn drop_client(url: &str) {
     let u = url.to_string();
     client_op(move |s| {
-        if let Some(c) = s.clients.get_mut(&u) {
-            c.closed = true;
-            c.connected = false;
-            bump(c);
+        let key = s.aliases.get(&u).unwrap_or(&u).clone();
+        if let Some(c) = s.clients.get_mut(&key) {
+            close_core(c);
         }
     });
 }
@@ -1005,12 +1116,15 @@ pub fn drop_client(url: &str) {
 /// sends are captured. Clears any prior state so each fixture starts fresh.
 pub fn mock_setup(url: &str) {
     let c = ensure_slot(url);
+    reset_mock(&c);
+}
+
+fn reset_mock(c: &ClientState) {
     c.with_mut(|core| {
-        core.resolved.clear();
+        assert_eq!(core.tasks, 0, "cannot replace a live transport with a mock");
+        for (_, future) in core.futures.drain() { future.cancel(); }
         core.rejections.clear();
         core.subscriptions.clear();
-        core.futures.clear();
-        core.flights.clear();
         core.mock = true;
         core.connected = true;
         core.mock_sent.clear();
@@ -1058,9 +1172,41 @@ pub fn client_value(url: &str) -> Value {
     let c = ensure_slot(url);
     let mut m = indexmap::IndexMap::new();
     m.insert("url".to_string(), Value::Str(url.to_string().into()));
+    m.insert("__ws_client_key".into(), Value::from(c.key.clone()));
     m.insert("subscriptions".to_string(), c.subscriptions_value());
     m.insert("futures".to_string(), c.futures_value());
     Value::Map(m)
+}
+
+pub(crate) fn client_value_scoped(scope: u64, url: &str) -> Value {
+    let key = format!("{scope}:{url}");
+    let client = ensure_slot_with_owner(&key, url, scope);
+    let mut value = indexmap::IndexMap::new();
+    value.insert("url".into(), Value::from(url));
+    value.insert("__ws_client_key".into(), Value::from(client.key.clone()));
+    value.insert("subscriptions".into(), client.subscriptions_value());
+    value.insert("futures".into(), client.futures_value());
+    Value::Map(value)
+}
+
+/// Resolve a client value to its instance-owned state. The endpoint is never
+/// rewritten: the opaque routing key is only used inside the Rust runtime.
+pub fn key_of(client: &Value) -> Option<String> {
+    match client.as_map().and_then(|m| m.get("__ws_client_key")) {
+        Some(Value::Str(key)) => Some(key.to_string()),
+        _ => url_of(client),
+    }
+}
+
+pub fn client_state(client: &Value) -> Option<Arc<ClientState>> {
+    key_of(client).and_then(|key| get_client(&key))
+}
+
+pub fn mock_setup_handle(client: &Value) {
+    let key = key_of(client).expect("ccxt: mock websocket client has no identity");
+    let url = url_of(client).expect("ccxt: mock websocket client has no URL");
+    let client = ensure_slot_with_key(&key, &url);
+    reset_mock(&client);
 }
 
 /// Typed client handle for the ws drive loop.
@@ -1111,6 +1257,17 @@ impl ClientHandle {
         self.value.as_map()
     }
 
+    fn live_field(&self, field: &str) -> Value {
+        if let Some(key) = key_of(&self.value) {
+            return client_field_live(&key, field);
+        }
+        match field {
+            "subscriptions" => self.subscriptions.clone(),
+            "futures" => self.futures.clone(),
+            _ => Value::Null,
+        }
+    }
+
     /// `delete client.subscriptions[key]`: drops the live client's entry and
     /// the handle's snapshot entry (what `remove(&mut subscriptions, key)` did).
     pub fn remove_subscription<'k>(&mut self, key: impl Into<Option<&'k str>>) {
@@ -1132,21 +1289,21 @@ impl ClientHandle {
             (other, _) => crate::runtime::add_element_to_object(other, key, val),
         })
     }
-    /// `key in client.subscriptions`, read from the handle's snapshot.
-    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.subscriptions, key.into()) }
+    /// Read the current registry, including changes through another handle.
+    pub fn has_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.live_field("subscriptions"), key.into()) }
     /// `client.subscriptions[key]` (Null when absent).
-    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { handle_get(&self.subscriptions, key.into()) }
+    pub fn get_subscription<'k>(&self, key: impl Into<Option<&'k str>>) -> Value { handle_get(&self.live_field("subscriptions"), key.into()) }
     /// `Object.keys(client.subscriptions)` (internal tags filtered).
     pub fn subscription_keys(&self) -> Vec<Value> {
-        crate::runtime::object_keys(&self.subscriptions).as_array().cloned().unwrap_or_default()
+        crate::runtime::object_keys(&self.live_field("subscriptions")).as_array().cloned().unwrap_or_default()
     }
-    /// `key in client.futures`, read from the handle's snapshot.
-    pub fn has_future<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.futures, key.into()) }
+    /// `key in client.futures`, read live rather than from a stale snapshot.
+    pub fn has_future<'k>(&self, key: impl Into<Option<&'k str>>) -> bool { handle_has(&self.live_field("futures"), key.into()) }
     /// `client.futures[key]` (Null when absent).
-    pub fn get_future<'k>(&self, key: impl Into<Option<&'k str>>) -> Flight { Flight::from(&handle_get(&self.futures, key.into())) }
+    pub fn get_future<'k>(&self, key: impl Into<Option<&'k str>>) -> Flight { Flight::from(&handle_get(&self.live_field("futures"), key.into())) }
     /// `Object.keys(client.futures)`.
     pub fn future_keys(&self) -> Vec<Value> {
-        crate::runtime::object_keys(&self.futures).as_array().cloned().unwrap_or_default()
+        crate::runtime::object_keys(&self.live_field("futures")).as_array().cloned().unwrap_or_default()
     }
     pub fn future(&self, hash: impl Into<Value>) -> Flight {
         self.value.future(hash)
@@ -1168,7 +1325,17 @@ pub fn begin_flight(url: &str, hash: &str) -> bool {
 /// The `Value` a `client.future ()` / `client.reusableFuture ()` call hands
 /// back: enough to find the flight again (its client's url + the hash).
 pub fn flight_handle(url: &str, hash: &str, led: bool) -> Value {
-    Value::from(Flight { url: Some(url.to_string()), hash: Some(hash.to_string()), led, entry: false })
+    let h = hash.to_owned();
+    let future = get_client(url).and_then(|client| client.with(move |core|
+        core.futures.get(&h).cloned()));
+    Value::from(Flight { url: Some(url.to_string()), hash: Some(hash.to_string()), led, entry: false, future })
+}
+
+pub fn open_flight(client: &Value, hash: &str) -> Flight {
+    let url = key_of(client);
+    let Some(state) = client_state(client) else { return Flight::default() };
+    let (future, led) = state.open_future(hash);
+    Flight { url, hash: Some(hash.to_owned()), led, entry: false, future: Some(future) }
 }
 
 /// A single-flight handle: what `client.future ()` / `client.reusableFuture ()` open (`entry` false) and what a
@@ -1180,6 +1347,7 @@ pub struct Flight {
     pub hash: Option<String>,
     pub led: bool,
     pub entry: bool,
+    pub future: Option<SharedFuture<Value>>,
 }
 
 impl Flight {
@@ -1201,6 +1369,9 @@ impl From<&Flight> for Value {
         };
         let mut m = indexmap::IndexMap::new();
         m.insert("url".to_string(), Value::from(url));
+        if let Some(future) = &f.future {
+            m.insert("__ws_future".into(), Value::Future(future.clone()));
+        }
         if f.entry {
             m.insert("__ws_future_hash".to_string(), Value::from(hash));
         } else {
@@ -1219,12 +1390,16 @@ impl From<&Value> for Flight {
     fn from(v: &Value) -> Flight {
         let led = matches!(crate::get_value(v, &Value::Str("__ws_flight_led".into())), Value::Bool(true));
         let entry = crate::get_value(v, &Value::Str("__ws_flight_hash".into())).is_null() && future_hash_of(v).is_some();
-        Flight { url: url_of(v), hash: flight_hash_of(v), led, entry }
+        let future = match v.as_map().and_then(|map| map.get("__ws_future")) {
+            Some(Value::Future(future)) => Some(future.clone()),
+            _ => None,
+        };
+        Flight { url: key_of(v), hash: flight_hash_of(v), led, entry, future }
     }
 }
 
 impl From<&Flight> for Flight {
-    fn from(f: &Flight) -> Flight { Flight { url: f.url.as_deref().map(str::to_owned), hash: f.hash.as_deref().map(str::to_owned), led: f.led, entry: f.entry } }
+    fn from(f: &Flight) -> Flight { f.clone() }
 }
 
 /// The hash a flight handle refers to. Accepts the `futures_value ()` handle
@@ -1242,72 +1417,19 @@ fn flight_hash_of(handle: &Value) -> Option<String> {
 /// of the trailing `await future` a single-flight leader runs after settling.
 ///
 /// Returns the resolved value; a rejected flight panics with the error, which
-/// is how the port rethrows (the drive loop does the same with `take_settled`).
+/// following the runtime's error convention. Cancellation remains distinct.
 /// A handle that names no flight returns `Value::Null` rather than hanging.
 pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
     let handle: Flight = handle.into();
-    let (url, hash) = match (handle.url, handle.hash) {
-        (Some(u), Some(h)) => (u, h),
-        _ => return Value::Null,
-    };
-    let client = match get_client(&url) {
-        Some(c) => c,
-        None => return Value::Null,
-    };
-    let settled = client.flight_peek(&hash);
-    // The leader: its own `client.resolve ()` has already run by the time it
-    // reaches its trailing await, so take the value and go. Waiting here would
-    // deadlock the (common) case where the venue took the lead and then found
-    // it had nothing to do.
-    let led = handle.led;
-    if led || !client.flight_is_open(&hash) {
-        return match settled {
-            Some(Ok(v)) => v,
-            Some(Err(e)) => panic!(
-                "{}",
-                match &e {
-                    Value::Str(s) => s.clone(),
-                    v => crate::runtime::stringify_param(v).into(),
-                }
-            ),
-            // A flight that never opened is not an error — the value it would
-            // have carried is already in the venue's own cache, which is what
-            // the caller reads next.
-            None => Value::Null,
-        };
-    }
-    let budget = if client.is_mock() {
-        std::time::Duration::from_millis(1500)
-    } else {
-        std::time::Duration::from_secs(60)
-    };
-    let deadline = tokio::time::Instant::now() + budget;
-    loop {
-        // Arm the wakeup before peeking, so a settle racing this loop is never
-        // missed (same pattern as `next_message`).
-        let mut rx = client.waiter();
-        if let Some(res) = client.flight_peek(&hash) {
-            return match res {
-                Ok(v) => v,
-                Err(e) => panic!(
-                    "{}",
-                    match &e {
-                        Value::Str(s) => s.clone(),
-                        v => crate::runtime::stringify_param(v).into(),
-                    }
-                ),
-            };
-        }
-        if !client.flight_is_open(&hash) {
-            // Closed without a value (reset between fixture cases).
-            return Value::Null;
-        }
-        if tokio::time::timeout_at(deadline, rx.changed()).await.is_err() {
-            panic!(
-                "[NetworkError] timed out waiting for the in-flight '{}' on {}",
-                hash, url
-            );
-        }
+    let Some(future) = handle.future else { return Value::Null };
+    outcome_value(future.wait().await.as_ref())
+}
+
+pub(crate) fn outcome_value(outcome: &Outcome<Value>) -> Value {
+    match outcome {
+        Outcome::Resolved(value) => value.clone(),
+        Outcome::Rejected(error) => panic!("{}", crate::runtime::stringify_param(error)),
+        Outcome::Cancelled => panic!("[CancelledError] websocket future was cancelled"),
     }
 }
 
@@ -1334,15 +1456,19 @@ fn handle_get(map: &Value, key: Option<&str>) -> Value {
 
 /// `client.resolve(value, messageHash)` routed by URL. Returns `value`.
 pub fn value_resolve(client: &Value, value: Value, hash: Option<&str>) -> Value {
+    if let Some(Value::Future(future)) = client.as_map().and_then(|map| map.get("__ws_future")) {
+        future.resolve(value.clone());
+        return value;
+    }
     // `client.futures[hash].resolve(value)` — the future handle carries its own
     // hash, so there is no second arg. Resolve that hash.
     if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
+        if let Some(url) = key_of(client) {
             if let Some(c) = get_client(&url) { c.resolve(&hash, value.clone()); }
         }
         return value;
     }
-    if let (Some(url), Some(hash)) = (url_of(client), hash) {
+    if let (Some(url), Some(hash)) = (key_of(client), hash) {
         if let Some(c) = get_client(&url) {
             c.resolve(hash, value.clone());
         }
@@ -1360,14 +1486,18 @@ fn future_hash_of(client: &Value) -> Option<String> {
 
 /// `client.reject(error, messageHash)` routed by URL.
 pub fn value_reject(client: &Value, err: Value, hash: Option<&str>) -> Value {
+    if let Some(Value::Future(future)) = client.as_map().and_then(|map| map.get("__ws_future")) {
+        future.reject(err.clone());
+        return err;
+    }
     // `client.futures[hash].reject(error)` — future handle carries its own hash.
     if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
+        if let Some(url) = key_of(client) {
             if let Some(c) = get_client(&url) { c.reject(&hash, err.clone()); }
         }
         return err;
     }
-    if let Some(url) = url_of(client) {
+    if let Some(url) = key_of(client) {
         if let Some(c) = get_client(&url) {
             match hash {
                 Some(hash) => c.reject(hash, err.clone()),
@@ -1381,7 +1511,7 @@ pub fn value_reject(client: &Value, err: Value, hash: Option<&str>) -> Value {
 
 /// `client.send(message)` routed by URL. Serialises non-string payloads to JSON.
 pub fn value_send(client: &Value, args: &[Value]) -> Value {
-    if let Some(url) = url_of(client) {
+    if let Some(url) = key_of(client) {
         if let Some(c) = get_client(&url) {
             let payload = match args.get(0) {
                 Some(Value::Str(s)) => s.to_string(),
@@ -1398,21 +1528,37 @@ pub fn value_send(client: &Value, args: &[Value]) -> Value {
 /// here with `Value::Null` — there is no error to deliver, so fall back to
 /// the internal wipe rather than rejecting every waiter with a null error.
 pub fn value_reset(client: &Value, error: Value) -> Value {
-    if let Some(url) = url_of(client) {
+    if let Some(url) = key_of(client) {
         if let Some(c) = get_client(&url) {
-            if matches!(error, Value::Null) {
-                c.reset();
-            } else {
-                c.reset_with_error(error);
-            }
+            c.reset_with_error(normalize_reset_error(error));
         }
     }
     Value::Null
 }
 
+fn normalize_reset_error(error: Value) -> Value {
+    if let Value::Str(text) = &error {
+        if let Some((kind, _)) = text.strip_prefix('[').and_then(|text| text.split_once("] ")) {
+            if crate::ExchangeError::new(kind, "").is("BaseError") { return error; }
+        }
+    }
+    // Python accepts exceptions, but also normalizes raw wire payloads. Never
+    // let formatting one malformed payload interrupt the rejection broadcast.
+    let message = match &error {
+        Value::Null => "None".to_owned(),
+        Value::Bool(true) => "True".to_owned(),
+        Value::Bool(false) => "False".to_owned(),
+        Value::Dict(_) | Value::Arr(_) => std::panic::catch_unwind(
+            std::panic::AssertUnwindSafe(|| error.to_json().to_string()))
+                .unwrap_or_else(|_| format!("{error}")),
+        _ => crate::runtime::stringify_param(&error),
+    };
+    Value::from(format!("[NetworkError] {message}"))
+}
+
 /// `client.on_pong(...)` routed by URL.
 pub fn value_on_pong(client: &Value) -> Value {
-    if let Some(url) = url_of(client) {
+    if let Some(url) = key_of(client) {
         if let Some(c) = get_client(&url) {
             c.on_pong();
         }
@@ -1472,14 +1618,13 @@ mod tests {
     // The transpiled `client.reset(error)` path (`value_reset` →
     // `reset_with_error`): a pending watch hash must observe the error (not
     // hang), a delivered-but-not-taken value must survive the reset, and an
-    // arg-less `client.reset()` (error = `Value::Null`) must fall back to the
-    // silent wipe instead of rejecting waiters with a null error.
+    // an explicit null error is normalized, not silently swallowed.
     #[test]
     fn value_reset_rejects_pending_futures() {
         let url = "ws://reset-with-error.test";
         mock_setup(url);
         let client = get_client(url).expect("mock client");
-        client.note_futures(&["pending".to_string(), "delivered".to_string()]);
+        let futures = client.note_futures(&["pending".to_string(), "delivered".to_string()]);
         client.resolve("delivered", Value::Str("payload".into()));
 
         let handle = client_value(url);
@@ -1488,20 +1633,21 @@ mod tests {
 
         // The pending waiter fails fast with the reset error…
         assert_eq!(
-            client.take_settled(&["pending".to_string()]),
-            Some(Err(error))
+            futures[0].outcome().as_deref(),
+            Some(&Outcome::Rejected(error))
         );
         // …while the already-delivered value still reaches its waiter.
         assert_eq!(
-            client.take_settled(&["delivered".to_string()]),
-            Some(Ok(Value::Str("payload".into())))
+            futures[1].outcome().as_deref(),
+            Some(&Outcome::Resolved(Value::Str("payload".into())))
         );
         assert!(!client.has_pending_futures());
 
-        // Arg-less reset: silent wipe, nothing settled with a null error.
-        client.note_futures(&["pending2".to_string()]);
+        // Python reset(None) normalizes the payload into a NetworkError.
+        let pending2 = client.note_futures(&["pending2".to_string()]);
         value_reset(&handle, Value::Null);
-        assert_eq!(client.take_settled(&["pending2".to_string()]), None);
+        assert_eq!(pending2[0].outcome().as_deref(),
+            Some(&Outcome::Rejected(Value::from("[NetworkError] None"))));
         assert!(!client.has_pending_futures());
 
         drop_client(url);
@@ -1546,13 +1692,14 @@ mod tests {
         // "ticker" hash, and collect the resolved values.
         let mut lasts = Vec::new();
         while lasts.len() < 3 {
+            let future = client.note_futures(&["ticker".to_string()]).remove(0);
             let msg = client.next_message().await.expect("message before close");
             let last = crate::get_value(&msg, &Value::Str("last".into()));
             if let Value::Str(s) = &last {
                 client.resolve("ticker", Value::Str(s.clone()));
             }
-            if let Some(Ok(Value::Str(v))) = client.take_settled(&["ticker".to_string()]) {
-                lasts.push(v);
+            if let Some(Outcome::Resolved(Value::Str(v))) = future.outcome().as_deref() {
+                lasts.push(v.clone());
             }
         }
         assert_eq!(lasts, vec!["100.5", "101.0", "101.5"]);
@@ -1655,14 +1802,15 @@ mod tests {
         let url = "flight-test-settle";
         let c = ensure_slot(url);
         assert!(c.flight_begin("auth"));
+        let future = flight_handle(url, "auth", false);
         // Every waiter observes the value — settling must not consume it.
         c.resolve("auth", Value::Str("listen-key".into()));
         assert_eq!(
-            ws_await_flight(&flight_handle(url, "auth", false)).await,
+            ws_await_flight(&future).await,
             Value::Str("listen-key".into())
         );
         assert_eq!(
-            ws_await_flight(&flight_handle(url, "auth", false)).await,
+            ws_await_flight(&future).await,
             Value::Str("listen-key".into())
         );
         // Settled ⇒ cleared from `futures`, so the next cycle re-leads rather
@@ -1693,28 +1841,23 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_leader_never_blocks_on_its_own_flight() {
-        // A venue can take the lead and then find it has nothing to do — bitget
-        // re-`authenticate`s on an already-subscribed client. Its trailing
-        // `await future` must return, not wait for a settle that never comes.
+    async fn leaders_wait_and_old_generations_keep_their_outcome() {
         let url = "flight-test-leader";
         let c = ensure_slot(url);
         let led = c.flight_begin("authenticated");
         assert!(led);
-        let started = std::time::Instant::now();
-        assert_eq!(
-            ws_await_flight(&flight_handle(url, "authenticated", led)).await,
-            Value::Null
-        );
-        assert!(started.elapsed() < std::time::Duration::from_millis(200), "returned at once");
-        // Having led once and settled, the value is still there for a re-await.
+        let first = flight_handle(url, "authenticated", led);
+        let mut wait = Box::pin(ws_await_flight(&first));
+        assert!(futures::poll!(&mut wait).is_pending());
         c.resolve("authenticated", Value::Bool(true));
+        assert_eq!(wait.await, Value::Bool(true));
         let led2 = c.flight_begin("authenticated");
-        assert_eq!(
-            ws_await_flight(&flight_handle(url, "authenticated", led2)).await,
-            Value::Bool(true),
-            "a re-lead with no new work reports the last value"
-        );
+        let second = flight_handle(url, "authenticated", led2);
+        let mut next_wait = Box::pin(ws_await_flight(&second));
+        assert!(futures::poll!(&mut next_wait).is_pending(), "new generation is pending");
+        assert_eq!(ws_await_flight(&first).await, Value::Bool(true), "old handle retains its own result");
+        c.resolve("authenticated", Value::Bool(false));
+        assert_eq!(next_wait.await, Value::Bool(false));
         drop_client(url);
     }
 
