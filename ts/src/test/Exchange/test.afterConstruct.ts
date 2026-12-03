@@ -33,7 +33,7 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
         const collectedNetworkIds: string[] = [];
         for (let i = 0; i < networkCodes.length; i++) {
             const networkCode = networkCodes[i];
-            const networkId = exchange.options['networks'][networkCode];
+            const networkId = networks[networkCode];
             if (!exchange.inArray (networkCode, allowedUnifiedAliases)) {
                 assert (!exchange.inArray (networkId, collectedNetworkIds), 'exchange.options["networks"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: "' + networkId + '"');
             }
@@ -49,7 +49,7 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
         // 5) test networkCodeToId & networkIdToCode
         for (let i = 0; i < networkCodes.length; i++) {
             const networkCode = networkCodes[i];
-            const networkId = exchange.options['networks'][networkCode];
+            const networkId = networks[networkCode];
             // check networkCodeToId
             const networkIdConverted = exchange.networkCodeToId (networkCode);
             assert (networkId === networkIdConverted, 'exchange.networkCodeToId ("' + networkCode + '")="' + networkIdConverted + '" does not match exchange.options["networks"]["' + networkCode + '"]="' + networkId + '"');
@@ -58,7 +58,7 @@ function testOptionsNetworks (exchange: Exchange, skippedProperties: object) {
             assert (networkId in networksById, 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if (!exchange.inArray (networkCode, allowedUnifiedAliases)) {
-                assert (exchange.options['networksById'][networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + exchange.options['networksById'][networkId] + '"');
+                assert (networksById[networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + networksById[networkId] + '"');
                 // check networkIdToCode conversion back
                 const networkCodeConverted = exchange.networkIdToCode (networkIdConverted);
                 assert (networkCode === networkCodeConverted, 'exchange.networkIdToCode ("' + networkId + '")="' + networkCodeConverted + '" does not match key "' + networkCode + '" of exchange.options["networks"]');

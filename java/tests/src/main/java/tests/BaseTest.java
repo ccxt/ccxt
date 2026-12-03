@@ -124,10 +124,6 @@ public class BaseTest {
         return isEqual(a, b);
     }
 
-    public static Object getValue(Object a, Object b) {
-        return TestHelpers.GetValue(a, b);
-    }
-
     public static boolean isEqual(Object a, Object b) {
         return TestHelpers.isEqual(a, b);
     }
@@ -750,7 +746,7 @@ public class BaseTest {
         return initExchange(exchangeId, exchangeArgs, false);
     }
 
-    public static Object getEnvVars() {
+    public static Map<String, String> getEnvVars() {
         return System.getenv();
     }
 

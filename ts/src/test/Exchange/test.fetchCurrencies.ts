@@ -58,7 +58,7 @@ function detectCurrencyConflicts (exchange: Exchange, currencyValues: any) {
     const keys = Object.keys (currencyValues);
     for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
-        const currency = currencyValues[key];
+        const currency = exchange.safeDict (currencyValues, key, {});
         const code = currency['code'];
         if (!(code in ids)) {
             ids[code] = currency['id'];

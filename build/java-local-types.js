@@ -20006,7 +20006,7 @@ const H131J04_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
 const H131J04_EXCHANGE_MAP_FIELDS = new Set ([ 'markets', 'has', 'timeframes', 'features', 'options', 'currencies', 'urls' ]);
 const H131J04_RETURN_TYPES = {
     'ts/src/base/Exchange.ts': { removeRepeatedElementsFromArray: 'java.util.List<Object>' },
-    'ts/src/test/tests.ts': { getTickerVolume: 'Double' },
+    'ts/src/test/tests.ts': { getTickerVolume: 'Double', loadStaticData: 'java.util.Map<String, Object>' },
     'ts/src/test/Exchange/base/test.sharedMethods.ts': { getActiveMarkets: 'java.util.List<Object>' },
     'ts/src/test/Exchange/test.createOrder.ts': { tcoMininumAmount: 'Double', tcoMininumCost: 'Double' },
 };
@@ -20062,7 +20062,7 @@ function h131j04ExprType (printer, expr, typed) {
                     return 'java.util.List<Object>';
                 }
             }
-            if (ts.isIdentifier (recv) && recv.text === 'exchange' && name === 'fetchCurrencies') {
+            if (ts.isIdentifier (recv) && recv.text === 'exchange' && (name === 'fetchCurrencies' || name === 'watchOHLCVForSymbols')) {
                 return 'java.util.Map<String, Object>';
             }
         }
@@ -20084,15 +20084,17 @@ function h131j04ExprType (printer, expr, typed) {
                 if (name === 'safeNumber') { return 'Double'; }
                 if (name === 'getFetchCache') { return 'java.util.List<java.util.Map<String, Object>>'; }
                 if (name === 'safeList' || name === 'filterBy' || name === 'sortBy') { return 'java.util.List<Object>'; }
-                if (name === 'indexBy' || name === 'safeDict') { return 'java.util.Map<String, Object>'; }
+                if (name === 'indexBy' || name === 'safeDict' || name === 'market') { return 'java.util.Map<String, Object>'; }
             }
             if (ts.isIdentifier (recv) && recv.text === 'testSharedMethods' && name === 'getActiveMarkets') { return 'java.util.List<Object>'; }
             if (recv.kind === ts.SyntaxKind.ThisKeyword && name === 'getTickerVolume') { return 'Double'; }
+            if (recv.kind === ts.SyntaxKind.ThisKeyword && name === 'loadStaticData') { return 'java.util.Map<String, Object>'; }
         } else if (ts.isIdentifier (node.expression)) {
             const name = node.expression.text;
             if (name === 'getWsSentMessages') { return 'java.util.List<Object>'; }
             if (name === 'tcoMininumAmount' || name === 'tcoMininumCost') { return 'Double'; }
             if (name === 'initExchange') { return 'BaseExchange'; }
+            if (name === 'getEnvVars') { return 'java.util.Map<String, String>'; }
         }
     }
     if (ts.isIdentifier (node)) {

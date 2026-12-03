@@ -508,7 +508,7 @@ class testMainClass {
     }
 
     async runPublicTests (exchange: any, symbols: any) {
-        const primarySymbol = symbols[0];
+        const primarySymbol = exchange.safeString (symbols, 0);
         let tests: Dict = {
             'features': [],
             'afterConstruct': [],
@@ -641,7 +641,7 @@ class testMainClass {
         const keys = Object.keys (markets);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const market = markets[key];
+            const market = exchange.safeDict (markets, key, {});
             if (spot && (market['spot'] === true)) {
                 res[market['symbol']] = market;
             } else if (!spot && (market['spot'] !== true)) {
@@ -1273,7 +1273,7 @@ class testMainClass {
         // mirrors runPublicTests: the caller always passes the selected symbols as an array
         // (even a CLI-provided symbol arrives as a one-element array), and private tests run
         // on the primary symbol per market type
-        const symbol = symbols[0];
+        const symbol = exchange.safeString (symbols, 0);
         if (exchange.checkRequiredCredentials (false) !== true) {
             dump ('[INFO] Skipping private tests', 'Keys not found');
             return true;
@@ -1642,7 +1642,7 @@ class testMainClass {
             const valueDict = exchange.extend (value, {});
             const keys = Object.keys (valueDict);
             for (let i = 0; i < keys.length; i++) {
-                if (!this.isVacantValue (exchange, valueDict[keys[i]])) {
+                if (!this.isVacantValue (exchange, exchange.safeValue (valueDict, keys[i]))) {
                     return false;
                 }
             }
@@ -1658,7 +1658,7 @@ class testMainClass {
         let count = 0;
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (!(exchange.inArray (key, otherKeys)) && this.isVacantValue (exchange, target[key])) {
+            if (!(exchange.inArray (key, otherKeys)) && this.isVacantValue (exchange, exchange.safeValue (target, key))) {
                 continue;
             }
             count = count + 1;
@@ -1727,7 +1727,7 @@ class testMainClass {
             for (let i = 0; i < storedOutputKeys.length; i++) {
                 const key = storedOutputKeys[i];
                 if (!(exchange.inArray (key, newOutputKeys))) {
-                    if (((this.lang === 'C#') || (this.lang === 'GO')) && this.isVacantValue (exchange, storedOutput[key])) {
+                    if (((this.lang === 'C#') || (this.lang === 'GO')) && this.isVacantValue (exchange, exchange.safeValue (storedOutput, key))) {
                         continue; // the struct has no field for it and it carries no data
                     }
                     this.assertStaticError (false, 'output key missing: ' + key, storedOutput, newOutput);
@@ -1735,8 +1735,8 @@ class testMainClass {
                 if (exchange.inArray (key, skipKeys)) {
                     continue; // the key must be present (asserted above), but its value is not compared
                 }
-                const storedValue = storedOutput[key];
-                const newValue = newOutput[key];
+                const storedValue = exchange.safeValue (storedOutput, key);
+                const newValue = exchange.safeValue (newOutput, key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -2278,7 +2278,7 @@ class testMainClass {
             const method = methodsNames[i];
             const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
-                const result = results[j];
+                const result = exchange.safeDict (results, j, {});
                 const description = result['description'];
                 if ((testName !== undefined) && (testName !== description)) {
                     continue;
@@ -2941,7 +2941,7 @@ class testMainClass {
         }
         const batchOrders = exchange.safeList (createOrdersRequest, 'batchOrders', []);
         for (let i = 0; i < batchOrders.length; i++) {
-            const current = batchOrders[i];
+            const current = exchange.safeDict (batchOrders, i, {});
             const currentClientOrderId = current['newClientOrderId'];
             assert (currentClientOrderId.startsWith (swapId) === true, 'binance createOrders - clientOrderId: ' + currentClientOrderId + ' does not start with swapId' + swapId);
         }
@@ -3268,10 +3268,11 @@ class testMainClass {
         } catch (e) {
             spotOrderRequest = jsonParse (exchange.last_request_body);
         }
-        const clientOrderId = spotOrderRequest[0]['clOrdId']; // returns order inside array
+        const spotOrder = exchange.safeDict (spotOrderRequest, 0, {});
+        const clientOrderId = spotOrder['clOrdId']; // returns order inside array
         const idString = id.toString ();
         assert (clientOrderId.startsWith (idString) === true, 'okx - spot clientOrderId: ' + clientOrderId + ' does not start with id: ' + idString);
-        const spotTag = spotOrderRequest[0]['tag'];
+        const spotTag = spotOrder['tag'];
         assert (spotTag === id, 'okx - id: ' + id + ' different from spot tag: ' + spotTag);
         let swapOrderRequest: Dict = {};
         try {
@@ -3279,9 +3280,10 @@ class testMainClass {
         } catch (e) {
             swapOrderRequest = jsonParse (exchange.last_request_body);
         }
-        const clientOrderIdSwap = swapOrderRequest[0]['clOrdId'];
+        const swapOrder = exchange.safeDict (swapOrderRequest, 0, {});
+        const clientOrderIdSwap = swapOrder['clOrdId'];
         assert (clientOrderIdSwap.startsWith (idString) === true, 'okx - swap clientOrderId: ' + clientOrderIdSwap + ' does not start with id: ' + idString);
-        const swapTag = swapOrderRequest[0]['tag'];
+        const swapTag = swapOrder['tag'];
         assert (swapTag === id, 'okx - id: ' + id + ' different from swap tag: ' + swapTag);
         if (!isSync ()) {
             await close (exchange);
@@ -3299,7 +3301,8 @@ class testMainClass {
         } catch (e) {
             request = jsonParse (exchange.last_request_body);
         }
-        const brokerId = request['params']['broker_id'];
+        const requestParams = exchange.safeDict (request, 'params', {});
+        const brokerId = requestParams['broker_id'];
         assert (brokerId === id, 'cryptocom - id: ' + id + ' different from  broker_id: ' + brokerId);
         if (!isSync ()) {
             await close (exchange);
@@ -3418,12 +3421,15 @@ class testMainClass {
         const exchange = this.initOfflineExchange ('kucoin');
         exchange.options['uta'] = false; // prevents fetching account mode inside createOrder
         let reqHeaders: Dict = {};
-        const spotId =  exchange.options['partner']['spot']['id'];
-        const spotKey =  exchange.options['partner']['spot']['key'];
+        const partner = exchange.safeDict (exchange.options, 'partner', {});
+        const partnerSpot = exchange.safeDict (partner, 'spot', {});
+        const partnerFuture = exchange.safeDict (partner, 'future', {});
+        const spotId = partnerSpot['id'];
+        const spotKey = partnerSpot['key'];
         assert (spotId === 'ccxt', 'kucoin - id: ' + spotId + ' not in options');
         assert (spotKey === '9e58cc35-5b5e-4133-92ec-166e3f077cb8', 'kucoin - key: ' + spotKey + ' not in options.');
-        const futureId = exchange.options['partner']['future']['id'];
-        const futureKey = exchange.options['partner']['future']['key'];
+        const futureId = partnerFuture['id'];
+        const futureKey = partnerFuture['key'];
         assert (futureId === 'ccxtfutures', 'kucoin - id: ' + futureId + ' not in options.');
         assert (futureKey === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoin - key: ' + futureKey + ' not in options.');
         try {
@@ -3463,8 +3469,10 @@ class testMainClass {
         const exchange = this.initOfflineExchange ('kucoinfutures');
         let reqHeaders: Dict = {};
         const id = 'ccxtfutures';
-        const futureId = exchange.options['partner']['future']['id'];
-        const futureKey = exchange.options['partner']['future']['key'];
+        const partner = exchange.safeDict (exchange.options, 'partner', {});
+        const partnerFuture = exchange.safeDict (partner, 'future', {});
+        const futureId = partnerFuture['id'];
+        const futureKey = partnerFuture['key'];
         assert (futureId === id, 'kucoinfutures - id: ' + futureId + ' not in options.');
         assert (futureKey === '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoinfutures - key: ' + futureKey + ' not in options.');
         try {
@@ -3650,7 +3658,9 @@ class testMainClass {
         } catch (e) {
             request = jsonParse (exchange.last_request_body);
         }
-        const brokerId = (request['action']['builder']['b']).toString ();
+        const action = exchange.safeDict (request, 'action', {});
+        const builder = exchange.safeDict (action, 'builder', {});
+        const brokerId = (builder['b']).toString ();
         assert (brokerId === id, 'hyperliquid - brokerId: ' + brokerId + ' does not start with id: ' + id);
         if (!isSync ()) {
             await close (exchange);

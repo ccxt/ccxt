@@ -41,13 +41,17 @@ public class TestAfterConstructor extends BaseTest
             if (TestHelpers.isTrue(shouldBeEnabled))
             {
                 Assert(isSandboxModeEnabled);
-                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "api"), "public"), "https://example.org"));
-                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "apiBackup"), "public"), "https://example.com"));
+                java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
+                java.util.Map<String, Object> apiBackupUrls = exchange.safeDict(exchange.urls, "apiBackup", new java.util.HashMap<String, Object>() {{}});
+                Assert(TestHelpers.isEqual(apiUrls.get("public"), "https://example.org"));
+                Assert(TestHelpers.isEqual(apiBackupUrls.get("public"), "https://example.com"));
             } else
             {
                 Assert(!TestHelpers.isTrue(isSandboxModeEnabled));
-                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "api"), "public"), "https://example.com"));
-                Assert(TestHelpers.isEqual(TestHelpers.GetValue(TestHelpers.GetValue(exchange.urls, "test"), "public"), "https://example.org"));
+                java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
+                java.util.Map<String, Object> testUrls = exchange.safeDict(exchange.urls, "test", new java.util.HashMap<String, Object>() {{}});
+                Assert(TestHelpers.isEqual(apiUrls.get("public"), "https://example.com"));
+                Assert(TestHelpers.isEqual(testUrls.get("public"), "https://example.org"));
             }
             Assert("GO_SKIP_END");
         }
@@ -104,7 +108,7 @@ public class TestAfterConstructor extends BaseTest
                     put( "BTC/USD", sampleMarket );
                 }} );
             }});
-            Assert(!TestHelpers.isEqual(TestHelpers.GetValue(exchange2.markets, "BTC/USD"), null));
+            Assert(!TestHelpers.isEqual((exchange2.markets == null ? null : exchange2.markets.get("BTC/USD")), null));
         }
         public void testAfterConstructor()
         {

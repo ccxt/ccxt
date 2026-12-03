@@ -25,7 +25,7 @@ async function testLoadMarkets (exchange: Exchange, skippedProperties: object) {
     const collectedTypes = [];
     const allMarkets = Object.values (exchange.markets);
     for (let i = 0; i < allMarkets.length; i++) {
-        const market = allMarkets[i];
+        const market = exchange.safeDict (allMarkets, i, {});
         if (!exchange.inArray (market['type'], collectedTypes)) {
             collectedTypes.push (market['type']);
         }

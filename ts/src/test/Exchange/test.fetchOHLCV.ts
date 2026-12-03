@@ -59,7 +59,7 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
     }
     // else we continue and check timestamps
     for (let i = 0; i < barsLength; i++) {
-        const ohlcv = ohlcvs[i];
+        const ohlcv = exchange.safeList (ohlcvs, i, []);
         const barTs = exchange.safeInteger (ohlcv, 0);
         if (barTs !== undefined) {
             // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
@@ -86,7 +86,7 @@ function helperFetchOHLCVChecker (exchange: Exchange, skippedProperties: object,
         if (!('compareDuration' in skippedProperties)) {
             if (i > 0) {
                 const barTsInt = exchange.safeInteger (ohlcv, 0);
-                const previousBarTs = exchange.safeInteger (ohlcvs[i - 1], 0);
+                const previousBarTs = exchange.safeInteger (exchange.safeList (ohlcvs, i - 1), 0);
                 assert ((barTsInt !== undefined) && (previousBarTs !== undefined), 'Bar timestamp should be defined' + logText);
                 if ((barTsInt !== undefined) && (previousBarTs !== undefined)) {
                     const diffBetweenCurrentAndPrevious = barTsInt - previousBarTs;

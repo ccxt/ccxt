@@ -4,7 +4,7 @@ import assert from 'assert';
 import { Exchange } from "../../../../ccxt.js";
 import Precise from '../../../base/Precise.js';
 import { OnMaintenance, OperationFailed } from '../../../base/errors.js';
-import { Bool, Dict, Num, Order, Str } from '../../../base/types.js';
+import { Bool, Num, Order, Str } from '../../../base/types.js';
 
 function logTemplate (exchange: Exchange, method: Str, entry: object | undefined) {
     // there are cases when exchange is undefined (eg. base tests)
@@ -94,7 +94,7 @@ function assertStructure (exchange: Exchange, skippedProperties: object, method:
             }
             assert (key in entryDict, '"' + stringValue (key) + '" key is missing from structure' + logText);
             const emptyAllowedForThisKey = (emptyAllowedFor === undefined) || exchange.inArray (key, emptyAllowedFor);
-            const value = (entry as Dict)[key];
+            const value = entryDict[key];
             // check when:
             // - it's not inside "allowed empty values" list
             // - it's not undefined
@@ -109,7 +109,7 @@ function assertStructure (exchange: Exchange, skippedProperties: object, method:
                 assert (typeAssertion === true, '"' + stringValue (key) + '" key is neither undefined, neither of expected type' + logText);
                 if (deep) {
                     if (exchange.isDictionary (value) || Array.isArray (value)) {
-                        assertStructure (exchange, skippedProperties, method, value, (format as Dict)[key], emptyAllowedFor, deep);
+                        assertStructure (exchange, skippedProperties, method, value, formatDict[key], emptyAllowedFor, deep);
                     }
                 }
             }
@@ -129,9 +129,9 @@ function assertTimestamp (exchange: Exchange, skippedProperties: object, method:
         assert ((keyNameOrIndex in entryDict), 'timestamp key "' + keyNameOrIndex + '" is missing from structure' + logText);
     } else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert (!((entry as Dict)[keyNameOrIndex] === undefined), 'timestamp index ' + stringValue (keyNameOrIndex) + ' is undefined' + logText);
+        assert (!(exchange.safeValue (entry, keyNameOrIndex) === undefined), 'timestamp index ' + stringValue (keyNameOrIndex) + ' is undefined' + logText);
     }
-    const ts = (entry as Dict)[keyNameOrIndex];
+    const ts = exchange.safeValue (entry, keyNameOrIndex);
     assert (ts !== undefined || allowNull, 'timestamp is null' + logText);
     if (ts !== undefined) {
         assert (typeof ts === 'number', 'timestamp is not numeric' + logText);
@@ -371,8 +371,10 @@ function assertFeeStructure (exchange: Exchange, skippedProperties: object, meth
 function assertTimestampOrder (exchange: Exchange, method: Str, codeOrSymbol: string, items: any[], ascending = true) {
     for (let i = 0; i < items.length; i++) {
         if (i > 0) {
-            const currentTs = exchange.safeInteger (items[i - 1], 'timestamp');
-            const nextTs = exchange.safeInteger (items[i], 'timestamp');
+            const currentItem = exchange.safeDict (items, i - 1, {});
+            const nextItem = exchange.safeDict (items, i, {});
+            const currentTs = exchange.safeInteger (currentItem, 'timestamp');
+            const nextTs = exchange.safeInteger (nextItem, 'timestamp');
             if (currentTs !== undefined && nextTs !== undefined) {
                 const ascendingOrDescending = ascending ? 'ascending' : 'descending';
                 const comparison = ascending ? (currentTs <= nextTs) : (currentTs >= nextTs);
@@ -473,7 +475,7 @@ async function fetchOrder (exchange: any, symbol: Str, orderId: Str, skippedProp
         if ((exchange.has[singularFetchName] !== undefined) && (exchange.has[singularFetchName] !== false)) {
             const currentOrder = await exchange[singularFetchName] (originalId, symbol);
             // if there is an id inside the order, it means the order was fetched successfully
-            if (currentOrder['id'] === originalId) {
+            if (exchange.safeString (currentOrder, 'id') === originalId) {
                 fetchedOrder = currentOrder;
                 break;
             }
@@ -490,8 +492,8 @@ async function fetchOrder (exchange: any, symbol: Str, orderId: Str, skippedProp
                 const orders = exchange.safeList ({ 'orders': ordersRaw }, 'orders', []);
                 let found = false;
                 for (let j = 0; j < orders.length; j++) {
-                    const currentOrder = orders[j];
-                    if (currentOrder['id'] === originalId) {
+                    const currentOrder = exchange.safeValue (orders, j);
+                    if (exchange.safeString (currentOrder, 'id') === originalId) {
                         fetchedOrder = currentOrder;
                         found = true;
                         break;
@@ -513,10 +515,11 @@ function assertOrderState (exchange: any, skippedProperties: any, method: string
     const filled = exchange.safeString (order, 'filled');
     const amount = exchange.safeString (order, 'amount');
     // shorthand variables
-    const statusUndefined = (order['status'] === undefined);
-    const statusOpen = (order['status'] === 'open');
-    const statusClosed = (order['status'] === 'closed');
-    const statusClanceled = (order['status'] === 'canceled');
+    const status = exchange.safeString (order, 'status');
+    const statusUndefined = (status === undefined);
+    const statusOpen = (status === 'open');
+    const statusClosed = (status === 'closed');
+    const statusClanceled = (status === 'canceled');
     const filledDefined = (filled !== undefined);
     const amountDefined = (amount !== undefined);
     let condition: Bool = undefined;
@@ -698,7 +701,7 @@ function validateTickerExceptionForPercentage (ex: any, exchange: Exchange, tick
     // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
     const eMessage: string = exchange.exceptionMessage (ex, false); // typed string so the php transpile uses mb_strpos, not in_array
     if (eMessage.indexOf ('percentage should be above') >= 0 || eMessage.indexOf ('percentage should be below') >= 0) {
-        const symbol = ticker['symbol'];
+        const symbol = exchange.safeString (ticker, 'symbol');
         if (symbol !== undefined) {
             // if it's not in markets, then maybe newly added symbol, so can can compromise there
             if ((exchange.markets === undefined) || !(symbol in exchange.markets)) {
