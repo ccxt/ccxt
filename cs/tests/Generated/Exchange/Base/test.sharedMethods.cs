@@ -783,7 +783,7 @@ public partial class testMainClass : BaseTest
             object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
             if (((string)eMessage).IndexOf("percentage should be above", StringComparison.Ordinal) >= 0 || ((string)eMessage).IndexOf("percentage should be below", StringComparison.Ordinal) >= 0)
             {
-                object symbol = getValue(ticker, "symbol");
+                string? symbol = exchange.safeString(ticker, "symbol");
                 if ((symbol != null))
                 {
                     if ((!isEqual(exchange.markets, null)) && (inOp(exchange.markets, symbol)))
