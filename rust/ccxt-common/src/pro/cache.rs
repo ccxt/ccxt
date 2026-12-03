@@ -65,8 +65,8 @@ fn new_marker(kind: &str, max_size: Value) -> Value {
 pub struct Cache(Value);
 
 impl Cache {
-    pub fn append(&mut self, item: impl Into<Value>) { self.0.append(item) }
-    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { self.0.get_limit(symbol, limit) }
+    pub fn append(&mut self, item: impl Into<Value>) { crate::value::cache_append(&mut self.0, item.into()) }
+    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> { crate::value::cache_get_limit(&mut self.0, symbol, limit) }
     pub fn clear(&mut self) { crate::value::cache_clear(&mut self.0) }
     /// The bucket index snapshot: always a map.
     pub fn hashmap(&self) -> crate::value::Dict { crate::value::cache_hashmap(&self.0) }

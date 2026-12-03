@@ -6853,7 +6853,20 @@ function wsCacheFieldAliases(content: string): string {
         if (!m) continue;
         const [, , x, f] = m;
         let end = i + 1;
-        while (end < lines.length && !/^(\}$|    (pub )?(async )?fn )/.test(lines[end])) end++;
+        let depth = 0;
+        let exited = false;
+        while (end < lines.length && !/^(\}$|    (pub )?(async )?fn )/.test(lines[end])) {
+            const stripped = lines[end].replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/'(?:\\.|[^'\\])'/g, "''").replace(/\/\/.*$/, '');
+            for (const ch of stripped) {
+                if (ch === '{') depth++;
+                else if (ch === '}') {
+                    if (depth === 0) { exited = true; break; }
+                    depth--;
+                }
+            }
+            if (exited) break;
+            end++;
+        }
         const word = new RegExp(`(?<![\\w.:"])${x}\\b(?!")`, 'g');
         const has = new RegExp(word.source);
         const code = (s: string) => /^\s*\/\//.test(s) ? '' : s.replace(/"(?:\\.|[^"\\])*"/g, '""');

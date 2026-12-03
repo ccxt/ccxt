@@ -55,35 +55,6 @@ impl Default for Value {
 }
 
 impl Value {
-    /// `append(item)` on an Array — pushes the item. Mirrors TS
-    /// `array.push` shape (single arg, no return).
-    ///
-    /// On a WS-cache Map (carrying a `__cacheKind` marker; see
-    /// `crate::pro::cache`) it dispatches to the per-kind logic below.
-    pub fn append(&mut self, item: impl Into<Value>) {
-        match self {
-            Value::Arr(a) => Arc::make_mut(a).push(item.into()),
-            Value::Dict(m) if m.contains_key("__cacheKind") => {
-                cache_append(self, item.into());
-            }
-            _ => {}
-        }
-    }
-
-
-
-    /// `getLimit(symbol, limit)` for the cache markers. Returns the
-    /// count of new updates since the last call (clamped by `limit`
-    /// when supplied) and arms the per-symbol / global reset flag so
-    /// the next `append` zeroes the counter.
-    pub fn get_limit(&mut self, symbol: Option<&str>, limit: Option<i64>) -> Option<i64> {
-        if matches!(self, Value::Dict(d) if d.contains_key("__cacheKind")) {
-            cache_get_limit(self, symbol, limit)
-        } else {
-            limit
-        }
-    }
-
 
     /// Construction shim — the transpiler emits `Value::Map({..IndexMap..})`
     /// in ~18k places; this wraps the map in the `Arc` the `Dict` variant
@@ -253,17 +224,6 @@ impl Value {
             a
         }
     }
-
-    /// `side.storeArray(delta)` — insert/update/delete by price (or
-    /// by id for the indexed variant). Defined here (rather than next
-    /// to `store`) so that derived exchange code which calls
-    /// `Value::store_array` on a non-side Value still compiles as a
-    /// no-op.
-    pub fn store_array(&mut self, delta: Value) {
-        if side_kind(self).is_some() { side_store_array(self, delta); }
-    }
-
-
 
 }
 
@@ -2244,42 +2204,24 @@ pub(crate) fn book_reset(book: &mut Value, snapshot: Value) {
 }
 
 
+pub(crate) fn book_set_meta(target: &mut Value, k: &str, v: Value) {
+    if let Value::Dict(m) = &*target {
+        if try_book_meta_write(m, k, &v) { return; }
+    }
+    if let Value::Dict(m) = target {
+        Arc::make_mut(m).insert(k.to_string(), v);
+    }
+}
+
 // ─── Value method API exposed to the transpiled tests ─────────────────────
 
 impl Value {
-    /// `book.timestamp|datetime|nonce|symbol = v` — the shared-store write for a
-    /// tagged book, else the generic element write (same result as the helper).
-    pub fn set_book_meta(&mut self, k: &str, v: Value) {
-        if let Value::Dict(m) = &*self {
-            if try_book_meta_write(m, k, &v) { return; }
-        }
-        if let Value::Dict(m) = self {
-            Arc::make_mut(m).insert(k.to_string(), v);
-        }
-    }
-
-    /// `book['bids'|'asks'|'nonce'|...]` read on an order-book-typed local: the same
-    /// shared-store lookup `get_value` does for these keys, without the boxed key.
-    pub fn book_field(&self, k: &str) -> Value {
-        <Value as KeyRead>::key_read(self, k)
-    }
-
     /// `book.limit()` — trim both sides to `_depth`. Returns a clone
     /// of `self` so transpiled `return book.limit();` lines still
     /// match the `-> Value` signature.
     pub fn limit(&mut self) -> Value {
         book_limit(self);
         self.clone()
-    }
-
-    /// `side.store(price, size)` — convenience that builds a 2-element
-    /// delta. Routed through the side's `store_array`. Only useful on a
-    /// side marker (returned by `book['bids']`), not the book itself.
-    pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) {
-        if side_kind(self).is_some() {
-            let delta = Value::from(vec![price.into(), size.into()]);
-            side_store_array(self, delta);
-        }
     }
 
 }
