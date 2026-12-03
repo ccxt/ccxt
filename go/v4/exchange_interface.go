@@ -268,7 +268,6 @@ type ICoreExchange interface {
 	LoadMarketsAsync(params ...any) <-chan AsyncResult[map[string]any]
 	SetMarkets(markets any, optionalArgs ...any) map[string]any
 	SafeDict(dictionary any, key any, defaultValue ...any) any
-	IsDictionary(dictionary any) bool
 	ParseJson(input any) any
 	InArray(needle any, haystack any) bool
 	DeepExtend(objs ...any) map[string]any

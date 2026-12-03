@@ -588,20 +588,6 @@ func Capitalize(s string) string {
 	return firstLetter + s[1:]
 }
 
-// IsDictionary checks if the input is a map or live ws orderbook.
-func (this *BaseExchange) IsDictionary(value any) bool {
-	v := derefScalar(value)
-	if v == nil {
-		return false
-	}
-	switch v.(type) {
-	case map[string]any, Dict, map[any]any, OrderBookInterface:
-		return true
-	default:
-		return false
-	}
-}
-
 // PanicOnError re-panics when msg carries a failure, and otherwise returns msg (an UntypedOutcome
 // returns its value as any) so a typed receive can convert it in the same frame.
 func PanicOnError(msg any) any {

@@ -18,8 +18,8 @@ func TestTypedNilContainerReadsAsAbsent(t *testing.T) {
 			t.Errorf("%s: GetArg did not answer the default", name)
 		}
 		ex := &BaseExchange{}
-		if ex.IsDictionary(v) || ex.SafeList(map[string]any{"k": v}, "k") != nil {
-			t.Errorf("%s: IsDictionary/SafeList = true", name)
+		if ex.SafeDict(map[string]any{"k": v}, "k") != nil || ex.SafeList(map[string]any{"k": v}, "k") != nil {
+			t.Errorf("%s: SafeDict/SafeList = true", name)
 		}
 		if SafeValue(map[string]any{"k": v}, "k", "def") != "def" {
 			t.Errorf("%s: SafeValue did not answer the default", name)
