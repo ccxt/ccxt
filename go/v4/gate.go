@@ -3009,7 +3009,18 @@ func (this *Gate) GetSettlementCurrencies(typeVar string, method string) []any {
 	} else {
 		defaultSettle = []any{"btc"}
 	}
-	return this.SafeListNSliceDefault(fetchMarketsContractOptions, []any{"settlementCurrencies"}, defaultSettle)
+	if v, ok := fetchMarketsContractOptions["settlementCurrencies"]; ok {
+		if list, ok := v.([]any); ok && list != nil {
+			return list
+		} else if strs, ok := v.([]string); ok && strs != nil {
+			out := make([]any, len(strs))
+			for i, s := range strs {
+				out[i] = s
+			}
+			return out
+		}
+	}
+	return defaultSettle
 }
 
 /**

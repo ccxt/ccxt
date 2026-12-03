@@ -2081,7 +2081,15 @@ func (this *Phemex) HandleMessage(client ccxt.ClientInterface, message map[strin
 		if _, ok := message["accounts_p"]; ok {
 			typeVar = "perpetual"
 		}
-		var accounts []any = this.SafeListNSliceDefault(message, []any{"accounts", "accounts_p", "wallets"}, []any{})
+		var accounts []any = []any{}
+		for _, k := range []string{"accounts", "accounts_p", "wallets"} {
+			if v, ok := message[k]; ok && v != nil && v != "" {
+				if list, ok := v.([]any); ok && list != nil {
+					accounts = list
+				}
+				break
+			}
+		}
 		this.HandleBalance(client, accounts, typeVar)
 	}
 }

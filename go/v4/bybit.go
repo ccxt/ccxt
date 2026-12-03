@@ -2340,7 +2340,15 @@ func (this *Bybit) Nonce() int64 {
 }
 func (this *Bybit) AddPaginationCursorToResult(response map[string]any) []any {
 	var result, _ = response["result"].(map[string]any)
-	var data []any = this.SafeListNSliceDefault(result, []any{"list", "rows", "data", "dataList"}, []any{})
+	var data []any = []any{}
+	for _, k := range []string{"list", "rows", "data", "dataList"} {
+		if v, ok := result[k]; ok && v != nil && v != "" {
+			if list, ok := v.([]any); ok && list != nil {
+				data = list
+			}
+			break
+		}
+	}
 	var paginationCursor *string = this.SafeString2(result, "nextPageCursor", "cursor")
 	var dataLength int = len(data)
 	if (paginationCursor != nil) && (dataLength > 0) {
