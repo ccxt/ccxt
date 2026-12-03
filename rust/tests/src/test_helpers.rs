@@ -183,14 +183,6 @@ impl IsTruthy for &bool     { fn truthy(&self) -> bool { **self } }
 
 pub fn is_true<T: IsTruthy + ?Sized>(v: &T) -> bool { v.truthy() }
 
-/// Test-only `starts_with` / `is_equal` moved out of `ccxt::runtime`.
-pub fn starts_with(haystack: &Value, prefix: &Value) -> bool {
-    match (haystack, prefix) {
-        (Value::Str(h), Value::Str(p)) => h.starts_with(p.as_ref()),
-        _ => false,
-    }
-}
-
 /// Loose `==` of the transpiled tests: same kind compares the payload, otherwise both sides are read as a number.
 pub fn is_equal(a: &Value, b: &Value) -> bool {
     fn num(v: &Value) -> Option<f64> {
@@ -209,14 +201,6 @@ pub fn is_equal(a: &Value, b: &Value) -> bool {
         (Value::Int(x), Value::Int(y))   => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
         _ => matches!((num(a), num(b)), (Some(x), Some(y)) if x == y),
-    }
-}
-
-pub fn in_op(obj: &Value, key: &Value) -> bool {
-    match (obj, key) {
-        (Value::Dict(m), Value::Str(k)) => m.contains_key(k.as_ref()),
-        (Value::Arr(a), v) => a.iter().any(|x| is_equal(x, v)),
-        _ => false,
     }
 }
 

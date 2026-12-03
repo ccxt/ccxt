@@ -12279,7 +12279,7 @@ impl std::ops::DerefMut for ${coreName} {
                     [/^(\s*)fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub fn $2('],
                     [/^(\s*)async fn (test[A-Z][a-zA-Z0-9_]*)\(/gm, '$1pub async fn $2('],
                     // Base tests live in the `ccxt_tests` crate, not in `ccxt`. Route test-only helpers to `crate::test_helpers`, the rest to `ccxt::runtime`.
-                    [/\bcrate::runtime::(is_true|starts_with|in_op|is_equal)\b/g, 'crate::test_helpers::$1'],
+                    [/\bcrate::runtime::(is_true|is_equal)\b/g, 'crate::test_helpers::$1'],
                     [/\bcrate::error::CaughtError\b/g, 'ccxt::error::CaughtError'],
                     [/\bcrate::runtime\b/g,           'ccxt::runtime'],
                     [/\bcrate::precise\b/g,           'ccxt::precise'],
@@ -12354,7 +12354,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value};',
+                    'use crate::test_helpers::{is_true, is_equal, get_value};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12455,7 +12455,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, is_equal, get_value};', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12593,8 +12593,8 @@ impl std::ops::DerefMut for ${coreName} {
         // `symbol in exchange.markets` → `in_op(get_value(exchange, "markets"), symbol)` deep-clones the whole markets map. In `test.ticker.rs` that guard runs once per ticker, so for a 3...
         content = this.rewriteValueFieldAccess(content);
         content = this.rewriteGetValueAssignments(content);
-        // MUST run after `rewriteValueFieldAccess` — that pass is what turns `exchange.markets` into `get_value(&exchange, "markets")`. `symbol in exchange.markets` then deep-clones the w...
-        content = content.replace( /in_op\(&get_value\(&exchange, &Value::Str\("markets"\.to_string\(\)\)\), &(\w+)(?:\.clone\(\))?\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
+        // MUST run after `rewriteValueFieldAccess` — that pass turns `exchange.markets` into `get_value(&exchange, "markets")`, which would otherwise deep-clone the markets map.
+        content = content.replace( /matches!\(\(&get_value\(&exchange, &Value::Str\("markets"\.to_string\(\)\)\), &(\w+)(?:\.clone\(\))?\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
         content = this.rewriteSelfFieldMutCloneCast(content);
         content = this.markMethodsAsyncIfBodyAwaits(content);
         // Belt + braces: mark a fn async if its body holds `.await`.
