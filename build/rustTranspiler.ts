@@ -12353,6 +12353,16 @@ impl std::ops::DerefMut for ${coreName} {
                 }
                 // `test.setMarketsFromExchange` passes Exchange *instances* around as values (`setMarketsFromExchange(otherExchange)`, `getProperty(otherExchange, …)`) and relies on try/catch — n...
                 if (testName === 'test.setMarketsFromExchange') { content = content.replace( /\/\/ @SKIP_START_GO[\s\S]*?\/\/ @SKIP_END_GO/g, '// @SKIP (rust): Exchange-as-value not supported', ); }
+                if (testName === 'test.isDictionary') {
+                    let out = '', last = 0;
+                    for (const m of content.matchAll(/\bexchange\.is_dictionary\(/g)) {
+                        const pos = m.index as number, open = pos + m[0].length, close = balancedCloseIndex(content, open);
+                        if (close >= content.length) continue;
+                        out += content.slice(last, pos) + `Value::Bool(matches!(${content.slice(open, close)}, Value::Dict(_)))`;
+                        last = close + 1;
+                    }
+                    content = out + content.slice(last);
+                }
                 const file = [
                     ...this.createGeneratedHeader(),
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
