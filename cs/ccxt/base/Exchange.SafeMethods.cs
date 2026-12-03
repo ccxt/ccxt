@@ -554,6 +554,44 @@ public partial class BaseExchange
             }
             return defaultValue;
         }
+        if (obj is PredictionSettlement predictionSettlement)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(predictionSettlement.id)) return predictionSettlement.id;
+                if (k == "timestamp" && predictionSettlement.timestamp != null) return predictionSettlement.timestamp;
+                if (k == "outcome" && !string.IsNullOrEmpty(predictionSettlement.outcome)) return predictionSettlement.outcome;
+                if (k == "outcomeId" && !string.IsNullOrEmpty(predictionSettlement.outcomeId)) return predictionSettlement.outcomeId;
+            }
+            return defaultValue;
+        }
+        if (obj is MarginModification marginModification)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "symbol" && !string.IsNullOrEmpty(marginModification.symbol)) return marginModification.symbol;
+                if (k == "timestamp" && marginModification.timestamp != null) return marginModification.timestamp;
+            }
+            return defaultValue;
+        }
+        if (obj is LongShortRatio longShortRatio)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "symbol" && !string.IsNullOrEmpty(longShortRatio.symbol)) return longShortRatio.symbol;
+                if (k == "timestamp" && longShortRatio.timestamp != null) return longShortRatio.timestamp;
+            }
+            return defaultValue;
+        }
 
         return defaultValue;
     }

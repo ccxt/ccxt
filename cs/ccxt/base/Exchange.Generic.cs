@@ -46,6 +46,24 @@ public partial class BaseExchange
         }
     }
 
+    public List<LongShortRatio> sortBy(IList<LongShortRatio> array, object value1, object desc2 = null, object defaultValue2 = null)
+    {
+        desc2 ??= false;
+        var defaultValue = defaultValue2 ?? 0;
+        var desc = (bool)desc2;
+        var key = value1 as string;
+        var sorted = array.OrderBy<LongShortRatio, object>(x =>
+            (key == "timestamp" ? (object)x.timestamp
+            : key == "symbol" ? (object)x.symbol
+            : key == "datetime" ? (object)x.datetime
+            : key == "timeframe" ? (object)x.timeframe
+            : key == "longShortRatio" ? (object)x.longShortRatio
+            : defaultValue)!, sortKeyComparer).ToList();
+        if (desc)
+            sorted.Reverse();
+        return sorted;
+    }
+
     // a TOTAL comparator for sort keys, matching go's compareSortValues and
     // java's compareJsLike: numeric pairs compare as double regardless of how
     // they were boxed (Double from parsers next to Int32/Int64 from literals
@@ -329,6 +347,24 @@ public partial class BaseExchange
                 : key == "address" ? item.address
                 : key == "tag" ? item.tag
                 : key == "note" ? item.note
+                : null;
+            if (value != null)
+                outDict[value] = item;
+        }
+        return outDict;
+    }
+
+    public Dictionary<string, Account> indexBy(IList<Account> list, string key)
+    {
+        var outDict = new Dictionary<string, Account>();
+        if (list == null)
+            return outDict;
+        foreach (var item in list)
+        {
+            string value = key == "id" ? item.id
+                : key == "code" ? item.code
+                : key == "type" ? item.type
+                : key == "name" ? item.name
                 : null;
             if (value != null)
                 outDict[value] = item;

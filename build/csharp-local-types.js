@@ -748,6 +748,8 @@ export const CSHARP_COLLECTION_RETURN_METHODS = {
     'parseWsOHLCVs': 'List<object>', 'parsedFeeAndFees': 'List<object>', 'prepareOrdersByStatusRequest': 'List<object>', 'prepareRequest': 'List<object>',
     'reduceFeesByCurrency': 'List<object>', 'resolveAuthType': 'List<object>', 'resolvePath': 'List<object>',
     'separateBidsOrAsks': 'List<object>', 'spotOrderPrepareRequest': 'List<object>',
+    'parseIsolatedBorrowRates': 'Dictionary<string, object>',
+    'parsePredictionOpenInterest': 'Dictionary<string, object>',
 };
 // Same mechanism as CSHARP_COLLECTION_RETURN_METHODS above, kept as its own table so the family stays separately auditable. #30502 typed these names' CALL SITES with a cast-back t...
 export const CSHARP_WS_ROW_BUILDER_RETURNS = {
@@ -1112,6 +1114,16 @@ export function installCsharpCollectionReturns (transpiler) {
         const sortedFilter = (mapped === 'List<Dictionary<string, object>>') && node.expression?.kind === ts.SyntaxKind.CallExpression && node.expression.arguments?.[0]?.kind === ts.SyntaxKind.Identifier
             && dictListGenericFilterOf (node.expression, node.expression.arguments[0].text)
             && dictListSortedLocal (csharp, (indexScope (csharp, enclosing).identifiers.get (node.expression.arguments[0].text) ?? []).find ((n) => n.parent?.kind === ts.SyntaxKind.VariableDeclaration && n.parent.name === n)?.parent);
+        if (mapped === 'Dictionary<string, object>' && node.expression?.kind === ts.SyntaxKind.AsExpression) {
+            let inner = node.expression;
+            while (inner.kind === ts.SyntaxKind.AsExpression) { inner = inner.expression; }
+            if (ts.isIdentifier (inner) && localIdentifierType (csharp, inner) === mapped) {
+                const leadingComment = csharp.printLeadingComments (node, identation);
+                let trailingComment = csharp.printTraillingComment (node, identation);
+                trailingComment = trailingComment ? ' ' + trailingComment : trailingComment;
+                return leadingComment + csharp.getIden (identation) + csharp.RETURN_TOKEN + ' ' + inner.text + csharp.LINE_TERMINATOR + trailingComment;
+            }
+        }
         if (mapped === undefined || !node.expression || accumulator || sortedFilter || csharp84c6ReturnIsTyped (csharp, node.expression, mapped) || collectionReturnIsTyped (csharp, node.expression, mapped) || callReturnIsMapped (csharp, node.expression, mapped) || rowBuilderReturnIsTyped (csharp, enclosing, node.expression, mapped) || byDeclarationCollectionReturnIsProven (csharp, enclosing) || h131C01OHLCVObjectReturnIsTyped (enclosing, node.expression, mapped)) {
             return upstreamReturnStatement (node, identation);
         }

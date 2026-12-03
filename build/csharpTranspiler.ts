@@ -1790,6 +1790,9 @@ function csharpDeclaredOperandType (value: string, content: string, methodLines:
     if ((call === null) || (csharpMatchingClose (value, call[0].length - 1, '(', ')', '"') !== value.length - 1)) { return '' }
     if (call[1] === 'parseToInt') { return 'Int64?' }
     if (call[1] === 'safeDict') { return 'IDictionary<string, object>' }
+    if (call[1] === 'safeMarketStructure' || call[1] === 'assignDefaultDepositWithdrawFees' || call[1] === 'parseDepositWithdrawFee' || call[1] === 'parseIsolatedBorrowRates' || call[1] === 'parsePredictionOpenInterest' || call[1] === 'parseADLRank' || call[1] === 'parseAccount' || call[1] === 'parseLedgerEntry') {
+        return 'Dictionary<string, object>'
+    }
     if ((csharpOwnDeclsCache === undefined) || (csharpOwnDeclsCache.content !== content)) { csharpOwnDeclsCache = { content, decls: csharpScanDeclarations (content.split ('\n')) } }
     const types = new Set<string> ()
     for (const d of (csharpRuntimeDeclarations ().get (call[1]) ?? []).concat (csharpOwnDeclsCache.decls.get (call[1]) ?? [])) { types.add (d.ret) }
@@ -1831,8 +1834,17 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
         return ''
     }
     const nativeStruct = CSHARP_NATIVE_STRUCT_TO[name]
-    if (nativeStruct !== undefined && (operand === 'Dictionary<string, object>' || operand === 'IDictionary<string, object>')) {
-        return 'new ccxt.' + nativeStruct + '(' + value + ')'
+    if (nativeStruct !== undefined) {
+        if (operand === 'Dictionary<string, object>' || operand === 'IDictionary<string, object>') {
+            return 'new ccxt.' + nativeStruct + '(' + value + ')'
+        }
+        const dictLit = h141C03NativeDictLiteral (value)
+        if (dictLit !== '') {
+            return 'new ccxt.' + nativeStruct + '(' + dictLit + ')'
+        }
+        if (name === 'ToMarketInterface' && value === 'null') {
+            return 'new ccxt.MarketInterface(null)'
+        }
     }
     return ''
 }
@@ -1843,6 +1855,14 @@ const CSHARP_NATIVE_STRUCT_TO: Record<string, string> = {
     'ToOptionChain': 'OptionChain',
     'ToOrderBooks': 'OrderBooks',
     'ToPredictionPosition': 'PredictionPosition',
+    'ToADL': 'ADL',
+    'ToAccount': 'Account',
+    'ToDepositWithdrawFee': 'DepositWithdrawFee',
+    'ToIsolatedBorrowRates': 'IsolatedBorrowRates',
+    'ToLedgerEntry': 'LedgerEntry',
+    'ToMarketInterface': 'MarketInterface',
+    'ToPredictionOpenInterest': 'PredictionOpenInterest',
+    'ToPredictionTradingFee': 'PredictionTradingFee',
 }
 // A typed-core `return` whose operand already has the dictionary type the To* funnel materialises prints bare. Proofs come from emitted declaration text only (this file, cs/ccxt/b...
 const CSHARP_RET_TARGETS = [ 'Dictionary<string, object>', 'List<Dictionary<string, object>>' ]
@@ -5567,7 +5587,7 @@ export function nativeDeclaredHelperCalls (content: string, objectNull = true): 
     const inlineHelperSwitchOut = csharpInlineHelperSwitch (objectNull, baseOut);
     const typedSubMulOut = csharpTypedSubtractMultiply (objectNull, inlineHelperSwitchOut);
     const typedSubMulAgainOut = csharpNativeArithmetic (csharpTypedSubtractMultiply (objectNull, typedSubMulOut));
-    return csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut))));
+    return h141C03TypedCoreLowering (csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut)))));
 }
 // `this.encode(x)` is `(string)x` (Exchange.Encode.cs): on an operand declared `string`/`string?` (every declaration of the name in the member, or a string credential field) it is...
 function csharpStringEncodeIdentity (content: string): string {
@@ -8702,4 +8722,58 @@ function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: st
         if ((types !== undefined) && (types.length === 1) && (types[0] === qual)) { return true; }
     }
     return undefined;
+}
+// ---- H141-C03: concrete struct-list parsers & remaining typed-core consumers ----
+function h141C03NativeDictLiteral (value: string): string {
+    let inner = value.trim ();
+    if (inner.startsWith ('((object)') && inner.endsWith (')') && csharpMatchingClose (inner, 0, '(', ')', '"') === inner.length - 1) {
+        inner = inner.slice ('((object)'.length, -1).trim ();
+    }
+    if (!inner.startsWith ('new Dictionary<string, object>() {') || !inner.endsWith ('}')) { return ''; }
+    const brace = inner.indexOf ('{');
+    return (csharpMatchingClose (inner, brace, '{', '}', '"') === inner.length - 1) ? inner : '';
+}
+function h141C03TypedCoreLowering (content: string): string {
+    if (!/(?:parseMarginModifications|parseLongShortRatioHistory|ToMarginModificationList|ToLongShortRatioList|ToPredictionSettlementList|FromMarginModes|FromAccountList)\b/.test (content)) {
+        return content;
+    }
+    let out = content;
+    // BaseExchange.parseMarginModifications -> List<ccxt.MarginModification>
+    out = out.replace (
+        /public virtual List<object> parseMarginModifications\(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null\)\n(\s*)\{\n(\s*)List<object> marginModifications = new List<object>\(\) \{\};\n([\s\S]*?)marginModifications\.Add\((this\.parseMarginModification\([^\n]+\))\);/,
+        'public virtual List<ccxt.MarginModification> parseMarginModifications(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null)\n$1{\n$2List<ccxt.MarginModification> marginModifications = new List<ccxt.MarginModification>() {};\n$3marginModifications.Add(new ccxt.MarginModification($4));'
+    );
+    out = out.replace (
+        /^(\s*)List<object> (\w+) = this\.parseMarginModifications\(([^\n]+)\);\n(\s*)return ccxt\.BaseExchange\.ToMarginModificationList\((this\.filterBySymbolSinceLimit\(\2,[^\n]+\))\);$/gm,
+        '$1List<ccxt.MarginModification> $2 = this.parseMarginModifications($3);\n$4return $5;'
+    );
+    // BaseExchange.parseLongShortRatioHistory -> List<ccxt.LongShortRatio>
+    out = out.replace (
+        /public virtual object parseLongShortRatioHistory\(IList<object> response, IDictionary<string, object> market = null, Int64\? since = null, Int64\? limit = null\)\n(\s*)\{\n(\s*)List<object> rates = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < \(response\?\.Count \?\? 0\); i\+\+\)\n(\s*)\{\n(\s*)rates\.Add\((this\.parseLongShortRatio\([^\n]+\))\);\n(\s*)\}\n(\s*)List<object> sorted = this\.sortBy\(rates, "timestamp"\);/,
+        'public virtual List<ccxt.LongShortRatio> parseLongShortRatioHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)\n$1{\n$2List<ccxt.LongShortRatio> rates = new List<ccxt.LongShortRatio>() {};\n$3for (int i = 0; i < (response?.Count ?? 0); i++)\n$4{\n$5rates.Add(new ccxt.LongShortRatio($6));\n$7}\n$8List<ccxt.LongShortRatio> sorted = this.sortBy(rates, "timestamp");'
+    );
+    out = out.replace (
+        /^(\s*)return ccxt\.BaseExchange\.ToLongShortRatioList\((this\.parseLongShortRatioHistory\([^\n]+\))\);$/gm,
+        '$1return $2;'
+    );
+    // FetchSettlements native List<ccxt.PredictionSettlement> accumulators (kalshi & sxbet)
+    out = out.replace (
+        /^(\s*)List<object> parsed = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < rawSettlementsLength; i\+\+\)\n(\s*)\{\n(\s*)parsed\.Add\((this\.parseSettlement\([^\n]+\))\);\n(\s*)\}\n(\s*)IDictionary<string, object> wantedOutcomeObj = ([^\n]+);\n(\s*)string\? wantedOutcome = ([^\n]+);\n(\s*)List<object> result = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < \(parsed\?\.Count \?\? 0\); i\+\+\)\n(\s*)\{\n(\s*)Dictionary<string, object> settlement = \(\(Dictionary<string, object>\)parsed\[i\]\);\n(\s*)if \(\(\(wantedOutcome == null\)\) \|\| \(\(this\.safeString\(settlement, "outcome"\) == wantedOutcome\)\)\)\n(\s*)\{\n(\s*)result\.Add\(settlement\);\n(\s*)\}\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToPredictionSettlementList\((this\.filterBySinceLimit\(result, since, limit, "timestamp"\))\);$/gm,
+        '$1List<ccxt.PredictionSettlement> parsed = new List<ccxt.PredictionSettlement>() {};\n$2for (int i = 0; i < rawSettlementsLength; i++)\n$3{\n$4parsed.Add(new ccxt.PredictionSettlement($5));\n$6}\n$7IDictionary<string, object> wantedOutcomeObj = $8;\n$9string? wantedOutcome = $10;\n$11List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};\n$12for (int i = 0; i < (parsed?.Count ?? 0); i++)\n$13{\n$14ccxt.PredictionSettlement settlement = parsed[i];\n$15if (((wantedOutcome == null)) || ((settlement.outcome == wantedOutcome)))\n$16{\n$17result.Add(settlement);\n$18}\n$19}\n$20return $21;'
+    );
+    out = out.replace (
+        /^(\s*)List<object> result = new List<object>\(\) \{\};\n(\s*)int rawTradesLength = rawTrades\.Count;\n(\s*)for \(int i = 0; i < rawTradesLength; i\+\+\)\n(\s*)\{\n(\s*)Dictionary<string, object> settlement = (this\.parseSettlement\([^\n]+\));\n(\s*)if \(\(\(wantedOutcomeId == null\)\) \|\| \(\(this\.safeString\(settlement, "outcomeId"\) == wantedOutcomeId\)\)\)\n(\s*)\{\n(\s*)result\.Add\(settlement\);\n(\s*)\}\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToPredictionSettlementList\(result\);$/gm,
+        '$1List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};\n$2int rawTradesLength = rawTrades.Count;\n$3for (int i = 0; i < rawTradesLength; i++)\n$4{\n$5ccxt.PredictionSettlement settlement = new ccxt.PredictionSettlement($6);\n$7if (((wantedOutcomeId == null)) || ((settlement.outcomeId == wantedOutcomeId)))\n$8{\n$9result.Add(settlement);\n$10}\n$11}\n$12return result;'
+    );
+    // FromMarginModes single dict-key ternary consumer (woofipro FetchMarginMode)
+    out = out.replace (
+        /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = ccxt\.BaseExchange\.FromMarginModes\((await this\.FetchMarginModes\([^\n]+\))\);\n(\s*)IDictionary<string, object> (\w+) = this\.safeDict\(\2, \((\w+)\.ContainsKey\("(\w+)"\) \? \6\["\7"\] : null\)\);\n(\s*)if \(\(\5 == null\)\)\n(\s*)\{\n(\s*throw [^\n]+)\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToMarginMode\(\5\);$/gm,
+        '$1ccxt.MarginModes $2 = $3;\n$4ccxt.MarginMode? $5 = ($2.marginModes != null && $6.ContainsKey("$7") && $6["$7"] is string $5Key && $2.marginModes.ContainsKey($5Key)) ? $2.marginModes[$5Key] : default(ccxt.MarginMode?);\n$8if (($5 == null))\n$9{\n$10\n$11}\n$12return $5.Value;'
+    );
+    // FromAccountList consumer in FetchPositionMode (okx)
+    out = out.replace (
+        /^(\s*)List<object> accounts = ccxt\.BaseExchange\.FromAccountList\((await this\.FetchAccounts\(\))\);\n(\s*)int length = \(accounts\?\.Count \?\? 0\);\n(\s*)object selectedAccount = null;\n(\s*)if \(length > 1\)\n(\s*)\{\n(\s*)string\? accountId = this\.safeString\(parameters, "accountId"\);\n(\s*)if \(\(accountId == null\)\)\n(\s*)\{\n(\s*)List<object> accountIds = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < length; i\+\+\)\n(\s*)\{\n(\s*)accountIds\.Add\(this\.safeString\(this\.safeDict\(accounts, i\), "id", ""\)\);\n(\s*)\}\n(\s*throw [^\n]+)\n(\s*)\} else\n(\s*)\{\n(\s*)Dictionary<string, object> accountsById = this\.indexBy\(accounts, "id"\);\n(\s*)selectedAccount = this\.safeDict\(accountsById, accountId\);\n(\s*)\}\n(\s*)\} else if \(length > 0\)\n(\s*)\{\n(\s*)selectedAccount = \(accounts != null && 0 < accounts\.Count \? accounts\[0\] : null\);\n(\s*)\}\n(\s*)Dictionary<string, object> mainAccount = this\.extend\(new Dictionary<string, object>\(\) \{\}, this\.safeDict\(selectedAccount, "info"\)\);$/gm,
+        '$1List<ccxt.Account> accounts = $2;\n$3int length = (accounts?.Count ?? 0);\n$4ccxt.Account? selectedAccount = null;\n$5if (length > 1)\n$6{\n$7string? accountId = this.safeString(parameters, "accountId");\n$8if ((accountId == null))\n$9{\n$10List<object> accountIds = new List<object>() {};\n$11for (int i = 0; i < length; i++)\n$12{\n$13accountIds.Add(accounts[i].id ?? "");\n$14}\n$15\n$16} else\n$17{\n$18Dictionary<string, ccxt.Account> accountsById = this.indexBy(accounts, "id");\n$19selectedAccount = (accountId != null && accountsById.ContainsKey(accountId)) ? accountsById[accountId] : default(ccxt.Account?);\n$20}\n$21} else if (length > 0)\n$22{\n$23selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : default(ccxt.Account?));\n$24}\n$25Dictionary<string, object> mainAccount = this.extend(new Dictionary<string, object>() {}, selectedAccount?.info);'
+    );
+    return out;
 }

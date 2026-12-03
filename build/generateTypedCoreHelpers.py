@@ -304,12 +304,18 @@ RETIRED_TO_FAMILIES = {
     'AllGreeks',
     'Balance',
     'CrossBorrowRates',
+    'DepositWithdrawFee',
     'IsolatedBorrowRate',
+    'IsolatedBorrowRates',
     'OptionChain',
     'OrderBookL3',
     'OrderBooks',
+    'PredictionOpenInterest',
+    'PredictionSettlement',
+    'PredictionTradingFee',
 }
-RETIRED_TO_SINGULAR = {'PredictionPosition'}
+RETIRED_TO_SINGULAR = {'ADL', 'Account', 'LedgerEntry', 'MarketInterface', 'PredictionPosition'}
+RETIRED_TO_LIST_ONLY = {'LongShortRatio', 'MarginModification'}
 RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
 RETIRED_TYPED_FROM_LIST = {'PredictionPosition'}
 RETIRED_FROM_FAMILIES = {
@@ -320,6 +326,7 @@ RETIRED_FROM_FAMILIES = {
     'IsolatedBorrowRates',
     'Leverage',
     'Leverages',
+    'MarginModes',
     'OrderBooks',
     'PredictionOrderBook',
 }
@@ -467,7 +474,7 @@ for t in sorted(need):
         out.append('        return value is %s ? (%s)value : new %s(value);' % (t, t, t))
         out.append('    }')
         out.append('')
-    if True in need[t]:
+    if True in need[t] and t not in RETIRED_TO_LIST_ONLY:
         out.append('    public static List<%s> To%sList(object values)' % (t, t))
         out.append('    {')
         out.append('        if (values == null)')
