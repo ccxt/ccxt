@@ -1725,12 +1725,48 @@ func (this *Revolutx) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 	if cursor != nil {
 		request["cursor"] = cursor
 	}
-	var orderStates []string = this.SafeList2Strings(params, "orderStates", "order_states")
+	var orderStates []string
+	for _, k := range []string{"orderStates", "order_states"} {
+		if v, ok := params[k]; ok && v != nil {
+			if s, ok := v.([]string); ok {
+				orderStates = s
+				break
+			} else if raw, ok := v.([]any); ok {
+				orderStates = make([]string, 0, len(raw))
+				for _, elem := range raw {
+					if str, ok := elem.(string); ok {
+						orderStates = append(orderStates, str)
+					} else if sp, ok := elem.(*string); ok && sp != nil {
+						orderStates = append(orderStates, *sp)
+					}
+				}
+				break
+			}
+		}
+	}
 	if orderStates != nil {
 		request["order_states"] = strings.Join(orderStates, ",")
 	}
 	var trigger *bool = this.SafeBool(params, "trigger", false)
-	var orderTypes []string = this.SafeList2Strings(params, "orderTypes", "order_types")
+	var orderTypes []string
+	for _, k := range []string{"orderTypes", "order_types"} {
+		if v, ok := params[k]; ok && v != nil {
+			if s, ok := v.([]string); ok {
+				orderTypes = s
+				break
+			} else if raw, ok := v.([]any); ok {
+				orderTypes = make([]string, 0, len(raw))
+				for _, elem := range raw {
+					if str, ok := elem.(string); ok {
+						orderTypes = append(orderTypes, str)
+					} else if sp, ok := elem.(*string); ok && sp != nil {
+						orderTypes = append(orderTypes, *sp)
+					}
+				}
+				break
+			}
+		}
+	}
 	if (orderTypes == nil) && (trigger != nil && *trigger) {
 		orderTypes = []string{"conditional", "tpsl"}
 	}
@@ -1840,12 +1876,48 @@ func (this *Revolutx) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if cursor != nil {
 		request["cursor"] = cursor
 	}
-	var orderStates []string = this.SafeList2Strings(params, "orderStates", "order_states")
+	var orderStates []string
+	for _, k := range []string{"orderStates", "order_states"} {
+		if v, ok := params[k]; ok && v != nil {
+			if s, ok := v.([]string); ok {
+				orderStates = s
+				break
+			} else if raw, ok := v.([]any); ok {
+				orderStates = make([]string, 0, len(raw))
+				for _, elem := range raw {
+					if str, ok := elem.(string); ok {
+						orderStates = append(orderStates, str)
+					} else if sp, ok := elem.(*string); ok && sp != nil {
+						orderStates = append(orderStates, *sp)
+					}
+				}
+				break
+			}
+		}
+	}
 	if orderStates != nil {
 		request["order_states"] = strings.Join(orderStates, ",")
 	}
 	var trigger *bool = this.SafeBool(params, "trigger", false)
-	var orderTypes []string = this.SafeList2Strings(params, "orderTypes", "order_types")
+	var orderTypes []string
+	for _, k := range []string{"orderTypes", "order_types"} {
+		if v, ok := params[k]; ok && v != nil {
+			if s, ok := v.([]string); ok {
+				orderTypes = s
+				break
+			} else if raw, ok := v.([]any); ok {
+				orderTypes = make([]string, 0, len(raw))
+				for _, elem := range raw {
+					if str, ok := elem.(string); ok {
+						orderTypes = append(orderTypes, str)
+					} else if sp, ok := elem.(*string); ok && sp != nil {
+						orderTypes = append(orderTypes, *sp)
+					}
+				}
+				break
+			}
+		}
+	}
 	if (orderTypes == nil) && (trigger != nil && *trigger) {
 		orderTypes = []string{"conditional", "tpsl"}
 	}
