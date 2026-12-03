@@ -167,7 +167,10 @@ export function startGeneration({ clientIp, model, provider, stream = true, trac
       if (usage.output !== undefined) properties.$ai_output_tokens = usage.output;
       if (usage.cost !== undefined) properties.$ai_total_cost_usd = usage.cost;
       if (isError) properties.$ai_error = errorText(error) ?? `HTTP ${status}`;
-      void post('/i/v1/ai/events', {
+      // /batch/ (classic capture): /i/v1/ai/events rejects requests without the SDK's
+      // PostHog-Sdk-Info / -Attempt / -Request-Id / -Request-Timestamp headers.
+      void post('/batch/', {
+        api_key: TOKEN,
         created_at: new Date(now).toISOString(),
         batch: [
           {
