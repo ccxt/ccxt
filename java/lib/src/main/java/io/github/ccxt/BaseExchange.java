@@ -141,6 +141,23 @@ public class BaseExchange implements SharedExchangeSurface {
         return CompletableFuture.supplyAsync(supplier, executor);
     }
 
+    // Block on a CompletableFuture and rethrow any wrapped ccxt BaseError directly.
+    public static <T> T joinUnwrapped(CompletableFuture<T> future) {
+        try {
+            return future.join();
+        } catch (java.util.concurrent.CompletionException ce) {
+            Throwable t = ce.getCause();
+            while (t != null
+                    && t.getClass() == RuntimeException.class
+                    && t.getCause() instanceof io.github.ccxt.errors.BaseError) {
+                t = t.getCause();
+            }
+            if (t instanceof RuntimeException re) throw re;
+            if (t instanceof Error err) throw err;
+            throw ce;
+        }
+    }
+
     // ------------------------------------------------------------------------------------------
     // One unit of work run under STATE_LOCK.
     private abstract static class OwnedTask<T> {
