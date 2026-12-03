@@ -178,7 +178,14 @@ public class Main {
                 }
             }
             String envKey = instanceIdKey.toUpperCase() + "_" + key.toUpperCase();
-            credentialValue = System.getenv(envKey);
+            // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+            String prefixedValue = System.getenv("CCXT_" + envKey);
+            if (prefixedValue != null && !prefixedValue.isEmpty()) {
+                envKey = "CCXT_" + envKey;
+                credentialValue = prefixedValue;
+            } else {
+                credentialValue = System.getenv(envKey);
+            }
 
             if (credentialValue != null && credentialValue.startsWith("-----BEGIN")) {
                 credentialValue = credentialValue.replace("\\n", "\n");

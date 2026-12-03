@@ -614,22 +614,12 @@ class bingx extends \ccxt\async\bingx {
         if ($marketType === 'swap') {
             $request['reqType'] = 'sub';
         }
-        $subscriptionArgs = array();
-        if ($this->safe_bool($market, 'inverse', false)) {
-            $subscriptionArgs = array(
-                'id' => $uuid,
-                'unsubscribe' => false,
-                'count' => $limit,
-                'params' => $paramsSubType,
-            );
-        } else {
-            $subscriptionArgs = array(
-                'id' => $uuid,
-                'unsubscribe' => false,
-                'level' => $limit,
-                'params' => $paramsSubType,
-            );
-        }
+        $subscriptionArgs = array(
+            'id' => $uuid,
+            'unsubscribe' => false,
+            'limit' => $limit,
+            'params' => $paramsSubType,
+        );
         $orderbook = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $paramsSubType), $subscriptionHash, $subscriptionArgs));
         return $orderbook->limit();
     }

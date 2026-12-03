@@ -799,8 +799,10 @@ class blofin(Exchange, ImplicitAPI):
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
         spot = self.safe_bool(marketResolved, 'spot', False)
+        linear = self.safe_bool(marketResolved, 'linear', False)
         quoteVolume = self.safe_string(ticker, 'volCurrency24h') if (spot) else None
-        baseVolume = self.safe_string(ticker, 'vol24h')
+        # vol24h is in contracts for swaps, volCurrency24h is in base currency
+        baseVolume = self.safe_string(ticker, 'volCurrency24h') if (linear) else self.safe_string(ticker, 'vol24h')
         high = self.safe_string(ticker, 'high24h')
         low = self.safe_string(ticker, 'low24h')
         return self.safe_ticker({

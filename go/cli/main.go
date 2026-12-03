@@ -369,7 +369,11 @@ func SetCredentials(instance ccxt.ICoreExchange) {
 		if valBool {
 			parsedKey := strings.ToUpper(instance.GetId()) + "_" + strings.ToUpper(key)
 
-			res := os.Getenv(parsedKey)
+			// CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+			res := os.Getenv("CCXT_" + parsedKey)
+			if res == "" {
+				res = os.Getenv(parsedKey)
+			}
 			if res != "" {
 				SetCredential(instance, key, res)
 			}

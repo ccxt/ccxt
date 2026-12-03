@@ -551,21 +551,12 @@ class bingx(ccxt.async_support.bingx):
         }
         if marketType == 'swap':
             request['reqType'] = 'sub'
-        subscriptionArgs = {}
-        if self.safe_bool(market, 'inverse', False):
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': False,
-                'count': limit,
-                'params': paramsSubType,
-            }
-        else:
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': False,
-                'level': limit,
-                'params': paramsSubType,
-            }
+        subscriptionArgs = {
+            'id': uuid,
+            'unsubscribe': False,
+            'limit': limit,
+            'params': paramsSubType,
+        }
         orderbook = await self.watch(url, messageHash, self.deep_extend(request, paramsSubType), subscriptionHash, subscriptionArgs)
         return orderbook.limit()
 

@@ -1412,7 +1412,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price at which the order is to be fulfilled
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
@@ -1427,19 +1427,19 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             'amount': self.parse_number(self.getOrderAmount(market, amount)),
             'type': type,
         }
-        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
+        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
         if triggerPrice is not None:
             request['type'] = 'stop_limit' if (type == 'limit') else 'stop_market'
             request['trigger_price'] = triggerPrice
+            request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
         if type == 'limit':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrderWs() requires a price argument for limit orders')
             request['price'] = self.parse_number(self.price_to_precision(symbol, price))
         postOnly = self.safe_bool_2(paramsResolved, 'postOnly', 'post_only')
-        if self.isNativeDeribitCredentials() is True:
-            reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
-            if reduceOnly is not None:
-                request['reduce_only'] = reduceOnly
+        reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
+        if reduceOnly is not None:
+            request['reduce_only'] = reduceOnly
         if postOnly is not None:
             request['post_only'] = postOnly
             request['reject_post_only'] = postOnly
@@ -1459,9 +1459,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
                 request['label'] = brokerId + '-' + self.uuid22()
-        paramsRequest = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price'])
-        if self.isNativeDeribitCredentials() is True:
-            paramsRequest = self.omit(paramsRequest, ['reduceOnly', 'reduce_only'])
+        paramsRequest = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only'])
         result = await self.request_ws('private/' + side, self.extend(request, paramsRequest), True)
         order = self.safe_dict(result, 'order', {})
         order['trades'] = self.safe_list(result, 'trades', [])
@@ -1478,7 +1476,7 @@ class coinbaseinternational(ccxt.async_support.coinbaseinternational):
         :param str symbol: unified market symbol
         :param str type: not used by coinbaseinternational editOrderWs
         :param str side: not used by coinbaseinternational editOrderWs
-        :param float [amount]: new order amount, in contracts for native Deribit derivatives
+        :param float [amount]: new order amount, in contracts for derivatives
         :param float [price]: new order price
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route

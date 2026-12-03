@@ -42,6 +42,7 @@ class hollaex extends Exchange {
                 'fetchBorrowRateHistories' => false,
                 'fetchBorrowRateHistory' => false,
                 'fetchClosedOrders' => true,
+                'fetchConvertQuote' => true,
                 'fetchCrossBorrowRate' => false,
                 'fetchCrossBorrowRates' => false,
                 'fetchCurrencies' => true,
@@ -75,6 +76,7 @@ class hollaex extends Exchange {
                 'fetchPositions' => false,
                 'fetchPositionsRisk' => false,
                 'fetchPremiumIndexOHLCV' => false,
+                'fetchStatus' => true,
                 'fetchTicker' => true,
                 'fetchTickers' => true,
                 'fetchTrades' => true,
@@ -292,6 +294,35 @@ class hollaex extends Exchange {
                 ),
             ),
         ));
+    }
+
+    public function fetch_status($params = array()): array {
+        /**
+         * the latest known information on the availability of the exchange API
+         *
+         * @see https://apidocs.hollaex.com/#health
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
+         */
+        $response = $this->publicGetHealth($params);
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return array(
+            'status' => 'ok',
+            'updated' => null,
+            'eta' => null,
+            'url' => null,
+            'info' => $response,
+        );
     }
 
     public function fetch_markets($params = array()): array {
@@ -1021,6 +1052,62 @@ class hollaex extends Exchange {
             }
         }
         return $this->safe_balance($result);
+    }
+
+    public function fetch_convert_quote(string $fromCode, string $toCode, ?float $amount = null, $params = array()): array {
+        /**
+         * fetch a quote for converting from one currency to another
+         *
+         * @see https://apidocs.hollaex.com/#convert-quote
+         *
+         * @param {string} $fromCode the currency that you want to sell and convert from
+         * @param {string} $toCode the currency that you want to buy and convert into
+         * @param {float} [$amount] how much you want to trade in units of the from currency
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params->receiving_amount] the $amount to receive in units of the to currency, instead of $amount
+         * @return {array} a ~@link https://docs.ccxt.com/?id=conversion-structure conversion structure~
+         */
+        $this->load_markets();
+        $fromCurrency = $this->currency($fromCode);
+        $toCurrency = $this->currency($toCode);
+        $request = array(
+            'spending_currency' => $fromCurrency['id'],
+            'receiving_currency' => $toCurrency['id'],
+        );
+        if ($amount !== null) {
+            $request['spending_amount'] = $this->number_to_string($amount);
+        }
+        $response = $this->publicGetQuickTrade($this->extend($request, $params));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return $this->parse_conversion($response, $fromCurrency, $toCurrency);
+    }
+
+    public function parse_conversion(array $conversion, ?array $fromCurrency = null, ?array $toCurrency = null): array {
+        $timestamp = $this->parse8601($this->safe_string($conversion, 'expiry'));
+        $fromCoin = $this->safe_string($conversion, 'spending_currency');
+        $toCoin = $this->safe_string($conversion, 'receiving_currency');
+        return array(
+            'info' => $conversion,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'id' => null,
+            'fromCurrency' => $this->safe_currency_code($fromCoin, $fromCurrency),
+            'fromAmount' => $this->safe_number($conversion, 'spending_amount'),
+            'toCurrency' => $this->safe_currency_code($toCoin, $toCurrency),
+            'toAmount' => $this->safe_number($conversion, 'receiving_amount'),
+            'price' => null,
+            'fee' => null,
+        );
     }
 
     public function fetch_balance($params = array()): array {

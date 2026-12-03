@@ -108,6 +108,7 @@ declare abstract class Exchange extends _Exchange {
     contractPublicGetDepthCommitsSymbolLimit(params?: {}): Promise<Dict>;
     contractPublicGetIndexPriceSymbol(params?: {}): Promise<Dict>;
     contractPublicGetFairPriceSymbol(params?: {}): Promise<Dict>;
+    contractPublicGetFundingRate(params?: {}): Promise<Dict>;
     contractPublicGetFundingRateSymbol(params?: {}): Promise<Dict>;
     contractPublicGetKlineSymbol(params?: {}): Promise<Dict>;
     contractPublicGetKlineIndexPriceSymbol(params?: {}): Promise<Dict>;

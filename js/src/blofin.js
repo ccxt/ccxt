@@ -792,8 +792,10 @@ export default class blofin extends Exchange {
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
         const spot = this.safeBool(marketResolved, 'spot', false);
+        const linear = this.safeBool(marketResolved, 'linear', false);
         const quoteVolume = (spot) ? this.safeString(ticker, 'volCurrency24h') : undefined;
-        const baseVolume = this.safeString(ticker, 'vol24h');
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        const baseVolume = (linear) ? this.safeString(ticker, 'volCurrency24h') : this.safeString(ticker, 'vol24h');
         const high = this.safeString(ticker, 'high24h');
         const low = this.safeString(ticker, 'low24h');
         return this.safeTicker({

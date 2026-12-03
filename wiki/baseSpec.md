@@ -736,7 +736,7 @@ cancels a running twap order
 | id | <code>string</code> | Yes | order id |
 | symbol | <code>string</code> | Yes | unified symbol of the market the order was made in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.expiresAfter | <code>int</code> | No | time in ms after which the twap order expires |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 
 **Supported exchanges:**
@@ -2669,6 +2669,7 @@ fetches an indicative quote for converting between a tokenized stock and its quo
 [bitget](/exchanges/bitget.md#fetchconvertquote)
 [bybit](/exchanges/bybit.md#fetchconvertquote)
 [coinbase](/exchanges/coinbase.md#fetchconvertquote)
+[hollaex](/exchanges/hollaex.md#fetchconvertquote)
 [okx](/exchanges/okx.md#fetchconvertquote)
 [phemex](/exchanges/phemex.md#fetchconvertquote)
 [whitebit](/exchanges/whitebit.md#fetchconvertquote)
@@ -3556,6 +3557,7 @@ fetches the current funding rates for multiple markets
 [kucoin](/exchanges/kucoin.md#fetchfundingrates)
 [lbank](/exchanges/lbank.md#fetchfundingrates)
 [lighter](/exchanges/lighter.md#fetchfundingrates)
+[mexc](/exchanges/mexc.md#fetchfundingrates)
 [modetrade](/exchanges/modetrade.md#fetchfundingrates)
 [nado](/exchanges/nado.md#fetchfundingrates)
 [okx](/exchanges/okx.md#fetchfundingrates)
@@ -6089,6 +6091,7 @@ the latest known information on the availability of the exchange API
 [digifinex](/exchanges/digifinex.md#fetchstatus)
 [foxbit](/exchanges/foxbit.md#fetchstatus)
 [hashkey](/exchanges/hashkey.md#fetchstatus)
+[hollaex](/exchanges/hollaex.md#fetchstatus)
 [htx](/exchanges/htx.md#fetchstatus)
 [hyperliquid](/exchanges/hyperliquid.md#fetchstatus)
 [interactivebrokers](/exchanges/interactivebrokers.md#fetchstatus)
@@ -7966,6 +7969,7 @@ unWatches best bid & ask for symbols
 [binance](/exchanges/binance.md#unwatchbidsasks)
 [bybit](/exchanges/bybit.md#unwatchbidsasks)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchbidsasks)
+[gate](/exchanges/gate.md#unwatchbidsasks)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchbidsasks)
 [mexc](/exchanges/mexc.md#unwatchbidsasks)
 [nado](/exchanges/nado.md#unwatchbidsasks)
@@ -8317,6 +8321,7 @@ unWatches a price ticker
 [cryptocom](/exchanges/cryptocom.md#unwatchticker)
 [deepcoin](/exchanges/deepcoin.md#unwatchticker)
 [derive](/exchanges/derive.md#unwatchticker)
+[gate](/exchanges/gate.md#unwatchticker)
 [htx](/exchanges/htx.md#unwatchticker)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchticker)
 [kucoin](/exchanges/kucoin.md#unwatchticker)
@@ -8350,6 +8355,7 @@ unWatches a price ticker, a statistical calculation with the information calcula
 [bybit](/exchanges/bybit.md#unwatchtickers)
 [coinbaseinternational](/exchanges/coinbaseinternational.md#unwatchtickers)
 [cryptocom](/exchanges/cryptocom.md#unwatchtickers)
+[gate](/exchanges/gate.md#unwatchtickers)
 [hyperliquid](/exchanges/hyperliquid.md#unwatchtickers)
 [lighter](/exchanges/lighter.md#unwatchtickers)
 [mexc](/exchanges/mexc.md#unwatchtickers)

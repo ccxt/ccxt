@@ -118,6 +118,7 @@ export interface MarketInterface {
     created: Int;
     baseName?: Str;
     id2?: Str;
+    product?: Str;
     instIdCode?: Int;
     tiers?: Dict;
     info: any;

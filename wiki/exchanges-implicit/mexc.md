@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official mexc API documentation:** [mexc.com](https://www.mexc.com/api-docs/spot-v3/introduction) · [mexc.com](https://www.mexc.com/api-docs/futures/integration-guide)
 
-> 240 implicit endpoints across 4 access groups.
+> 241 implicit endpoints across 4 access groups.
 
 ## spot
 
@@ -173,6 +173,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `contractPublicGetDepthCommitsSymbolLimit` | GET | `depth_commits/{symbol}/{limit}` | 2 |
 | `contractPublicGetIndexPriceSymbol` | GET | `index_price/{symbol}` | 2 |
 | `contractPublicGetFairPriceSymbol` | GET | `fair_price/{symbol}` | 2 |
+| `contractPublicGetFundingRate` | GET | `funding_rate` | 2 |
 | `contractPublicGetFundingRateSymbol` | GET | `funding_rate/{symbol}` | 2 |
 | `contractPublicGetKlineSymbol` | GET | `kline/{symbol}` | 2 |
 | `contractPublicGetKlineIndexPriceSymbol` | GET | `kline/index_price/{symbol}` | 2 |

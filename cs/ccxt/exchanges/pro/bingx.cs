@@ -643,24 +643,12 @@ public partial class bingx : ccxt.bingx
         {
             request["reqType"] = "sub";
         }
-        Dictionary<string, object> subscriptionArgs = new Dictionary<string, object>() {};
-        if ((this.safeBool(market, "inverse", false) == true))
-        {
-            subscriptionArgs = new Dictionary<string, object>() {
-                { "id", uuid },
-                { "unsubscribe", false },
-                { "count", limit },
-                { "params", paramsSubType },
-            };
-        } else
-        {
-            subscriptionArgs = new Dictionary<string, object>() {
-                { "id", uuid },
-                { "unsubscribe", false },
-                { "level", limit },
-                { "params", paramsSubType },
-            };
-        }
+        Dictionary<string, object> subscriptionArgs = new Dictionary<string, object>() {
+            { "id", uuid },
+            { "unsubscribe", false },
+            { "limit", limit },
+            { "params", paramsSubType },
+        };
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs));
         return (orderbook as IOrderBook).limit().Copy();
     }

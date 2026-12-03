@@ -171,7 +171,7 @@ type UpdateIsolatedMarginMessage struct {
 	Type  string `json:"type" msgpack:"type"`
 	Asset int    `json:"asset" msgpack:"asset"`
 	IsBuy bool   `json:"isBuy" msgpack:"isBuy"`
-	Ntli  int    `json:"Ntli" msgpack:"Ntli"`
+	Ntli  int    `json:"ntli" msgpack:"ntli"`
 }
 
 type ReserveRequestWeightMessage struct {

@@ -264,6 +264,7 @@ public struct Market
     public bool? stock;
     public string? baseName;
     public string? id2;
+    public string? product;
     public Int64? instIdCode;
     public Dictionary<string, object>? tiers;
     public string? market;
@@ -313,6 +314,7 @@ public struct Market
         stock = market.ContainsKey("stock") && market["stock"] != null ? (bool)market["stock"] : null;
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
+        product = Exchange.SafeString(market, "product");
         instIdCode = Exchange.SafeInteger(market, "instIdCode");
         tiers = Exchange.SafeValue(market, "tiers") != null ? (Dictionary<string, object>)Exchange.SafeValue(market, "tiers") : null;
         this.market = Exchange.SafeString(market, "market");
@@ -2001,6 +2003,7 @@ public struct MarketInterface
     public string? feeSide;
     public string? baseName;
     public string? id2;
+    public string? product;
     public Int64? instIdCode;
     public Dictionary<string, object>? tiers;
     public string? market;
@@ -2057,6 +2060,7 @@ public struct MarketInterface
         feeSide = Exchange.SafeString(market, "feeSide");
         baseName = Exchange.SafeString(market, "baseName");
         id2 = Exchange.SafeString(market, "id2");
+        product = Exchange.SafeString(market, "product");
         instIdCode = Exchange.SafeInteger(market, "instIdCode");
         tiers = Exchange.SafeValue(market, "tiers") != null ? (Dictionary<string, object>)Exchange.SafeValue(market, "tiers") : null;
         this.market = Exchange.SafeString(market, "market");

@@ -746,9 +746,14 @@ class mercado extends Exchange {
         $marketId = $this->safe_string($order, 'coin_pair');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        $feeCurrency = null;
+        if ($side !== null) {
+            $feeCurrency = ($side === 'buy') ? $marketResolved['base'] : $marketResolved['quote'];
+        }
         $fee = array(
             'cost' => $this->safe_string($order, 'fee'),
-            'currency' => $marketResolved['quote'],
+            'currency' => $feeCurrency,
         );
         $price = $this->safe_string($order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);

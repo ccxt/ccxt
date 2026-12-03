@@ -504,6 +504,7 @@ class MarketInterface(TypedDict):
     created: Int
     baseName: Str
     id2: Str
+    product: Str
     instIdCode: Int
     tiers: dict[str, Any]
     info: dict[str, Any]

@@ -2491,7 +2491,7 @@ func (this *Coinbaseinternational) requestWsBody(ch chan ccxt.AsyncResult[any], 
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price at which the order is to be fulfilled
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2523,7 +2523,7 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
 		"amount":          this.ParseNumber(this.GetOrderAmount(market, amount)),
 		"type":            typeVar,
 	}
-	var triggerPrice *float64 = this.SafeNumberN(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price"})
+	var triggerPrice *float64 = this.SafeNumberN(paramsResolved, []any{"triggerPrice", "stopPrice", "stop_price", "trigger_price"})
 	if triggerPrice != nil {
 		if typeVar == "limit" {
 			request["type"] = "stop_limit"
@@ -2531,6 +2531,7 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
 			request["type"] = "stop_market"
 		}
 		request["trigger_price"] = triggerPrice
+		request["trigger"] = this.SafeString(paramsResolved, "trigger", "last_price")
 	}
 	if typeVar == "limit" {
 		if price == nil {
@@ -2539,11 +2540,9 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
 		request["price"] = this.ParseNumber(this.PriceToPrecision(&symbol, price))
 	}
 	var postOnly *bool = this.SafeBool2(paramsResolved, "postOnly", "post_only")
-	if this.IsNativeDeribitCredentials() == true {
-		var reduceOnly *bool = this.SafeBool2(paramsResolved, "reduceOnly", "reduce_only")
-		if reduceOnly != nil {
-			request["reduce_only"] = reduceOnly
-		}
+	var reduceOnly *bool = this.SafeBool2(paramsResolved, "reduceOnly", "reduce_only")
+	if reduceOnly != nil {
+		request["reduce_only"] = reduceOnly
 	}
 	if postOnly != nil {
 		request["post_only"] = postOnly
@@ -2568,10 +2567,7 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
 			request["label"] = *brokerId + "-" + this.Uuid22()
 		}
 	}
-	var paramsRequest map[string]any = this.OmitDict(paramsResolved, []any{"clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price"})
-	if this.IsNativeDeribitCredentials() == true {
-		paramsRequest = this.OmitDict(paramsRequest, []any{"reduceOnly", "reduce_only"})
-	}
+	var paramsRequest map[string]any = this.OmitDict(paramsResolved, []any{"clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"})
 
 	r1 := <-this.RequestWsAsync("private/"+side, this.Extend(request, paramsRequest), true)
 	if r1.Err != nil {
@@ -2599,7 +2595,7 @@ func (this *Coinbaseinternational) createOrderWsBody(ch chan ccxt.AsyncResult[cc
  * @param {string} symbol unified market symbol
  * @param {string} type not used by coinbaseinternational editOrderWs
  * @param {string} side not used by coinbaseinternational editOrderWs
- * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+ * @param {float} [amount] new order amount, in contracts for derivatives
  * @param {float} [price] new order price
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -4225,7 +4221,7 @@ func (this *Coinbaseinternational) UnWatchOrderBookForSymbols(symbols []string, 
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price at which the order is to be fulfilled
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -4256,7 +4252,7 @@ func (this *Coinbaseinternational) CreateOrderWs(symbol string, typeVar string, 
  * @param {string} symbol unified market symbol
  * @param {string} type not used by coinbaseinternational editOrderWs
  * @param {string} side not used by coinbaseinternational editOrderWs
- * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+ * @param {float} [amount] new order amount, in contracts for derivatives
  * @param {float} [price] new order price
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route

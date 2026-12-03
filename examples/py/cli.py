@@ -179,8 +179,9 @@ async def main():
         for credential, isRequired in requiredCredentials.items():
             if isRequired and credential and not getattr(exchange, credential, None):
                 credentialEnvName = (argv.exchange_id + '_' + credential).upper()  # example: KRAKEN_APIKEY
-                if credentialEnvName in os.environ:
-                    credentialValue = os.environ[credentialEnvName]
+                # CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+                credentialValue = os.environ.get('CCXT_' + credentialEnvName) or os.environ.get(credentialEnvName)
+                if credentialValue:
                     if credentialValue.startswith('-----BEGIN'):
                         credentialValue = credentialValue.replace('\\n', '\n')
 

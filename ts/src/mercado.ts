@@ -727,9 +727,14 @@ export default class mercado extends Exchange {
         const marketId = this.safeString (order, 'coin_pair');
         const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeTimestamp (order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let feeCurrency: Str = undefined;
+        if (side !== undefined) {
+            feeCurrency = (side === 'buy') ? marketResolved['base'] : marketResolved['quote'];
+        }
         const fee = {
             'cost': this.safeString (order, 'fee'),
-            'currency': marketResolved['quote'],
+            'currency': feeCurrency,
         };
         const price = this.safeString (order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);

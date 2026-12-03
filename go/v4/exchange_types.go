@@ -141,6 +141,7 @@ type MarketInterface struct {
 	Created         *int64
 	BaseName        *string
 	Id2             *string
+	Product         *string
 	InstIdCode      *int64
 	Tiers           map[string]any
 	NumericId       *float64
@@ -228,6 +229,7 @@ func NewMarketInterface(data map[string]any) MarketInterface {
 		Created:         SafeInt64Typed(m, "created"),
 		BaseName:        SafeStringTyped(m, "baseName"),
 		Id2:             SafeStringTyped(m, "id2"),
+		Product:         SafeStringTyped(m, "product"),
 		InstIdCode:      SafeInt64Typed(m, "instIdCode"),
 		Tiers:           tiers,
 		NumericId:       SafeFloatTyped(m, "numericId"),
