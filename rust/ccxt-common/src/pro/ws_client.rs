@@ -550,7 +550,7 @@ impl ClientState {
         self.with_mut(move |c| c.incoming.push_back(msg));
     }
     pub fn is_mock(&self) -> bool { self.with(|c| c.mock) }
-    /// The captured outgoing frames as a `Value::List`.
+    /// The captured outgoing frames as a `Value::Arr`.
     pub fn mock_sent_value(&self) -> Value {
         self.with(|c| Value::Array(c.mock_sent.clone()))
     }
@@ -1310,7 +1310,7 @@ impl ClientHandle {
         self.value.future(hash)
     }
     pub fn reusable_future(&self, hash: impl Into<Value>) -> Flight {
-        self.value.reusable_future(hash)
+        self.future(hash)
     }
 }
 
@@ -1749,7 +1749,7 @@ mod tests {
 
     fn ohlcv_tick(symbol: &str) -> OhlcvTick {
         let mut stored = crate::pro::cache::ArrayCacheByTimestamp::new(Value::Int(10));
-        stored.append(Value::List(vec![Value::Int(1), Value::Float(2.5)]));
+        stored.append(Value::from(vec![Value::Int(1), Value::Float(2.5)]));
         OhlcvTick { symbol: Some(symbol.into()), timeframe: Some("1m".into()), stored: Some(stored) }
     }
 
@@ -1929,7 +1929,7 @@ mod tests {
 
         // Field snapshots the transpiled code reads off the client handle.
         let subs = client.subscriptions_value();
-        assert!(subs.at("ticker:BTC/USDT").is_truthy());
+        assert_eq!(subs.at("ticker:BTC/USDT"), &Value::Bool(true));
 
         drop_client(&url);
     }

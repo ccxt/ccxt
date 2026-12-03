@@ -1685,8 +1685,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 stored.reset(snapshot);
                 let items = crate::pro::order_book::BookSlot::cache_items(&book);
                 let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
-                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::List(deltas)]).await;
-                stored.set_book_meta("cache", Value::List(Vec::new()));
+                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                stored.set_book_meta("cache", Value::from(Vec::<Value>::new()));
                 crate::pro::ws_client::value_resolve(&client, stored.clone(), message_hash.as_str());
                 return;
             }
@@ -2120,7 +2120,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 for market in markets.values() {
                     if let (Value::Str(id2s), Value::Str(ids)) = (market.at("id2"), market.at("id")) {
                         if id2s != ids && !id2s.is_empty() && !by_id.contains_key(id2s.as_ref()) {
-                            by_id.insert(id2s.to_string(), Value::List(vec![market.clone()]));
+                            by_id.insert(id2s.to_string(), Value::from(vec![market.clone()]));
                         }
                     }
                 }
@@ -2170,7 +2170,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         crate::types::IntoRaw::into_raw(typed)
     } }
     fn super_load_markets(&mut self, reload: Value, params: Value) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        crate::types::IntoRaw::into_raw(<Self as ExchangeRuntime>::load_markets(self, reload.is_truthy(), params).await)
+        crate::types::IntoRaw::into_raw(<Self as ExchangeRuntime>::load_markets(self, reload.as_bool().unwrap_or(false), params).await)
     } }
     // `self.X(..)` for the trait slots with no ExchangeBase method, so an override printed only in the trait impl stays callable.
     fn parse_deposit(&self, tx: Value, currency: Option<&crate::types::Currency>) -> Value { DerivedExchange::parse_deposit(self, tx, currency) }
@@ -3084,8 +3084,8 @@ mod throttle_tests {
     fn implicit_api_retains_endpoint_cost_config() {
         let mut by_limit = crate::value::HashMap::new();
         by_limit.insert("cost".to_string(), Value::Int(2));
-        by_limit.insert("byLimit".to_string(), Value::List(vec![
-            Value::List(vec![Value::Int(100), Value::Int(5)]),
+        by_limit.insert("byLimit".to_string(), Value::from(vec![
+            Value::from(vec![Value::Int(100), Value::Int(5)]),
         ]));
         let mut endpoints = crate::value::HashMap::new();
         endpoints.insert("ticker".to_string(), Value::Float(0.1));
@@ -3144,11 +3144,11 @@ mod cow_alias_tests {
     fn convert_ohlcv_to_trading_view_preserves_pushes() {
         use crate::exchange_generated::ExchangeBase;
         let ex = super::BaseCore::new(Exchange::new(None));
-        let row = Value::List(vec![
+        let row = Value::from(vec![
             Value::Int(1_700_000_000_000), Value::Int(1), Value::Int(2),
             Value::Int(0), Value::Int(1), Value::Int(10),
         ]);
-        let ohlcvs = Value::List(vec![row.clone(), row]);
+        let ohlcvs = Value::from(vec![row.clone(), row]);
         let r = Value::Dict(ex.convert_ohlcv_to_trading_view(ohlcvs, &[]));
         for key in ["t", "o", "h", "l", "c", "v"] {
             let col = r.at(key);

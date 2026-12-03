@@ -73,10 +73,10 @@ fn test_value_basics() -> Result<(), String> {
     assert_true!(matches!(b, Value::Bool(_)) && b.as_bool() == Some(true), "Value::Bool");
     assert_true!(matches!(n, Value::Null),                   "Value::Null");
 
-    assert_true!( s.is_truthy(), "non-empty str truthy");
-    assert_true!(!Value::from("").is_truthy(),  "empty str falsy");
-    assert_true!(!Value::Int(0).is_truthy(),   "zero int falsy");
-    assert_true!(!Value::Null.is_truthy(),     "null falsy");
+    assert_true!( crate::test_helpers::is_true(&s), "non-empty str truthy");
+    assert_true!(!crate::test_helpers::is_true(&Value::from("")),  "empty str falsy");
+    assert_true!(!crate::test_helpers::is_true(&Value::Int(0)),   "zero int falsy");
+    assert_true!(!crate::test_helpers::is_true(&Value::Null),     "null falsy");
     Ok(())
 }
 

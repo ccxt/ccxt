@@ -30,9 +30,8 @@ use crate::exchange_generated::ExchangeBase;
 /// only deep-copies when the container is actually shared.
 ///
 /// NOTE: the variants are named `Dict`/`Arr`, but construction uses the
-/// associated functions `Value::Map(..)` / `Value::Array(..)` /
-/// `Value::List(..)` (which wrap the `Arc`) so the ~18k transpiler-emitted
-/// `Value::Map({..})` / `Value::List(vec![..])` call sites need no change.
+/// associated functions `Value::Map(..)` / `Value::Array(..)` (which wrap
+/// the `Arc`) or `Value::from(vec![..])`.
 /// Pattern matches use `Value::Dict(..)` / `Value::Arr(..)`.
 /// `Str` holds a `Cow<'static, str>`: transpiler-emitted string literals
 /// borrow their `&'static str` (`Value::Str("lit".into())`, zero allocation)
@@ -85,14 +84,6 @@ impl Value {
         }
     }
 
-    /// Constructor named to match the ast-transpiler's emission shape:
-    /// `Value::List(vec![...])`. Aliases `Value::Array`. Note that this
-    /// is a function, not a variant — so pattern matches still use
-    /// `Value::Array(_)`, not `Value::List(_)`.
-    #[allow(non_snake_case)]
-    pub fn List(items: Vec<Value>) -> Value {
-        Value::Arr(Arc::new(items))
-    }
 
     /// Construction shim — the transpiler emits `Value::Map({..IndexMap..})`
     /// in ~18k places; this wraps the map in the `Arc` the `Dict` variant
@@ -109,17 +100,6 @@ impl Value {
     }
 
     // ── type checks ───────────────────────────────────────────────────────────
-    pub fn is_truthy(&self) -> bool {
-        match self {
-            Value::Null       => false,
-            Value::Bool(b)    => *b,
-            Value::Int(n)     => *n != 0,
-            Value::Float(f)   => *f != 0.0,
-            Value::Str(s)     => !s.is_empty(),
-            Value::Dict(m)    => !m.is_empty(),
-            Value::Arr(a)     => !a.is_empty(),
-        }
-    }
 
     // ── accessors ─────────────────────────────────────────────────────────────
 
@@ -209,12 +189,7 @@ impl Value {
     pub fn future(&self, hash: impl Into<Value>) -> crate::pro::ws_client::Flight {
         self.open_flight(hash.into())
     }
-    /// `client.reusable_future(messageHash)` — shared flight per hash, i.e. the
-    /// same registry and handle as `future`.
-    pub fn reusable_future(&self, hash: impl Into<Value>) -> crate::pro::ws_client::Flight {
-        self.open_flight(hash.into())
-    }
-    /// Shared body of `future` / `reusable_future`: open-or-join the flight on
+    /// Shared body of `future`: open-or-join the flight on
     /// the client this handle names, and return a handle to it. A non-client
     /// receiver (or a non-string hash) degrades to the old pass-the-hash-back
     /// behaviour so unrelated transpiled code keeps compiling.
@@ -327,26 +302,6 @@ impl std::fmt::Display for Value {
 
 // ── From / Into conversions ───────────────────────────────────────────────────
 
-// Operator overloads so transpiled code's `!x`, `x && y`, `x || y` over
-// Value compile. They follow JS-style truthiness on the Value, not value
-// equality. Result type is `Value::Bool`.
-
-impl std::ops::Not for Value {
-    type Output = Value;
-    fn not(self) -> Value { Value::Bool(!self.is_truthy()) }
-}
-
-impl std::ops::Not for &Value {
-    type Output = Value;
-    fn not(self) -> Value { Value::Bool(!self.is_truthy()) }
-}
-
-impl std::ops::BitAnd for Value {
-    type Output = Value;
-    fn bitand(self, rhs: Value) -> Value {
-        Value::Bool(self.is_truthy() && rhs.is_truthy())
-    }
-}
 
 /// A scalar argument of `number_to_string` / `parse_number` / a `safe_string_opt` key, lent as is: a `Value`
 /// or a typed local (`Option<String>`, `&str`, `f64`, ...). `None` reads as the `Value::Null` it would box to.
@@ -370,12 +325,6 @@ impl From<ScalarRef<'_>> for Value {
     fn from(r: ScalarRef<'_>) -> Self { match r { ScalarRef::Null => Value::Null, ScalarRef::Num(v) => v, ScalarRef::Str(s) => Value::from(s), ScalarRef::Other(v) => v.clone() } }
 }
 
-impl std::ops::BitOr for Value {
-    type Output = Value;
-    fn bitor(self, rhs: Value) -> Value {
-        Value::Bool(self.is_truthy() || rhs.is_truthy())
-    }
-}
 
 impl From<&str>    for Value { fn from(s: &str)   -> Self { Value::Str(Cow::Owned(s.to_owned())) } }
 impl From<String>  for Value { fn from(s: String) -> Self { Value::Str(Cow::Owned(s)) } }
@@ -416,7 +365,7 @@ impl From<HashMap<String, HashMap<String, Value>>> for Value {
     }
 }
 impl From<Vec<Value>> for Value {
-    fn from(a: Vec<Value>) -> Self { Value::Array(a) }
+    fn from(a: Vec<Value>) -> Self { Value::Arr(Arc::new(a)) }
 }
 impl From<serde_json::Value> for Value {
     fn from(v: serde_json::Value) -> Self {
@@ -2007,7 +1956,7 @@ where
 /// `v` is not a side marker (entries live in the shared side store).
 pub(crate) fn side_entries_as_value(v: &Value) -> Option<Value> {
     match v {
-        Value::Dict(d) if d.contains_key("__sideKind") => Some(Value::List(side_entries_view(d))),
+        Value::Dict(d) if d.contains_key("__sideKind") => Some(Value::from(side_entries_view(d))),
         _ => None,
     }
 }
@@ -2384,7 +2333,7 @@ impl Value {
     /// side marker (returned by `book['bids']`), not the book itself.
     pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) {
         if side_kind(self).is_some() {
-            let delta = Value::List(vec![price.into(), size.into()]);
+            let delta = Value::from(vec![price.into(), size.into()]);
             side_store_array(self, delta);
         }
     }
@@ -2752,7 +2701,7 @@ mod live_snapshot_symbols_tests {
         // the pre-load copy: the typed field is an empty list, not null
         let stale = snapshot(&core, &[]);
         assert!(matches!(get_value_boxed(&stale, &Value::Str("symbols".into())), Value::Arr(ref a) if a.is_empty()));
-        core.set_markets(Value::List(vec![market("BTC/USDT", "btcusdt"), market("ETH/USDT", "ethusdt")]), &[]);
+        core.set_markets(Value::from(vec![market("BTC/USDT", "btcusdt"), market("ETH/USDT", "ethusdt")]), &[]);
         assert_eq!(core.symbols.len(), 2, "set_markets fills the typed symbols list");
         CORE_SYMBOLS.with(|c| *c.borrow_mut() = Arc::clone(&core.symbols));
         assert_eq!(get_value_boxed(&live, &Value::Str("symbols".into())).len(), 2, "the live snapshot reads the Core's symbols");
@@ -2773,7 +2722,7 @@ mod opt_dict_merge_operand_tests {
         m
     }
     fn head(k: u8) -> Value {
-        match k { 0 => Value::Null, 1 => Value::Map(HashMap::new()), 2 => Value::Map(map(2)), _ => Value::List(vec![Value::Int(1)]) }
+        match k { 0 => Value::Null, 1 => Value::Map(HashMap::new()), 2 => Value::Map(map(2)), _ => Value::from(vec![Value::Int(1)]) }
     }
     fn merged(op: impl MergeOperands) -> Vec<(String, Value)> {
         let mut out = Vec::new();

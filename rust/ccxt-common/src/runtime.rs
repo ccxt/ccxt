@@ -506,8 +506,8 @@ fn pb_decode_depths(b: &[u8]) -> Value {
             (_, wire) => r.skip(wire),
         }
     }
-    m.insert("asks".to_string(), Value::List(asks));
-    m.insert("bids".to_string(), Value::List(bids));
+    m.insert("asks".to_string(), Value::from(asks));
+    m.insert("bids".to_string(), Value::from(bids));
     Value::Map(m)
 }
 
@@ -558,7 +558,7 @@ fn pb_decode_deals(b: &[u8]) -> Value {
             (_, wire) => r.skip(wire),
         }
     }
-    m.insert("deals".to_string(), Value::List(deals));
+    m.insert("deals".to_string(), Value::from(deals));
     Value::Map(m)
 }
 

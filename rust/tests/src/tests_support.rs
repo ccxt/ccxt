@@ -190,7 +190,7 @@ pub mod shared {
     pub async fn fetch_order<E: AsValue>(_e: E, _args: &[Value]) -> Value { Value::Null }
     pub fn set_proxy_options<E: AsValue>(_e: E, _args: &[Value]) {}
     pub fn remove_proxy_options<E: AsValue>(_e: E, _args: &[Value]) {}
-    pub fn get_active_markets<E: AsValue>(_e: E) -> Value { Value::List(vec![]) }
+    pub fn get_active_markets<E: AsValue>(_e: E) -> Value { Value::from(Vec::<Value>::new()) }
 
     /// Ported from `test.sharedMethods.tickerExceptionNeedsOhlcv`. Pure (no
     /// awaits): tells the per-lane caller whether a "percentage too far" ticker

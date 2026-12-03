@@ -169,9 +169,21 @@ pub fn getRootException(e: Value) -> Value { e }
 
 /// Truthiness for `assert` and transpiled tests — accepts `Value`, `&Value`, `bool`, or `&bool`.
 pub trait IsTruthy { fn truthy(&self) -> bool; }
-impl IsTruthy for Value     { fn truthy(&self) -> bool { self.is_truthy() } }
+impl IsTruthy for Value {
+    fn truthy(&self) -> bool {
+        match self {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Int(n) => *n != 0,
+            Value::Float(f) => *f != 0.0,
+            Value::Str(s) => !s.is_empty(),
+            Value::Dict(m) => !m.is_empty(),
+            Value::Arr(a) => !a.is_empty(),
+        }
+    }
+}
 impl IsTruthy for bool      { fn truthy(&self) -> bool { *self } }
-impl IsTruthy for &Value    { fn truthy(&self) -> bool { (*self).is_truthy() } }
+impl IsTruthy for &Value    { fn truthy(&self) -> bool { <Value as IsTruthy>::truthy(*self) } }
 impl IsTruthy for &bool     { fn truthy(&self) -> bool { **self } }
 
 pub fn is_true<T: IsTruthy + ?Sized>(v: &T) -> bool { v.truthy() }

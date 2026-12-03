@@ -4907,11 +4907,14 @@ function lendOptionalArgs(content: string): string {
             if (!cand.has(n) || matched.has(n)) continue;
             matched.add(n);
             const body = content.slice(decl.index! + decl[0].length, balancedCloseIndex(content, decl.index! + decl[0].length));
-            if (body.replace(/get_arg(?:_dict)?\(optional_args, /g, '').includes('optional_args')) continue;
+            if (body.replace(/get_arg(?:_dict)?\(optional_args, |optional_args\.get\(\d+\)\.and_then\(Value::as_bool\)/g, '').includes('optional_args')) continue;
             names.push(n);
         }
     }
-    if (names.length > 0) content = content.replace(new RegExp(`(\\bfn (?:${names.join('|')})\\([^)]*optional_args: &\\[)Value(\\]\\))`, 'g'), '$1&Value$2');
+    if (names.length > 0) {
+        content = content.replace(new RegExp(`(\\bfn (?:${names.join('|')})\\([^)]*optional_args: &\\[)Value(\\]\\))`, 'g'), '$1&Value$2');
+        content = rustH140R04LendOptionalBoolGets(content, new Set(names));
+    }
     const own = new Set([...content.matchAll(/\bfn ([a-z0-9_]+)\b/g)].map(d => d[1]));
     const api = rustLentApiWrappers();
     const lend = new Set<string>([...names, ...RUST_LENT_DISPATCHERS]);
@@ -7731,8 +7734,10 @@ function rustNetworkLend (content: string, at: number, e: string): string {
         if (t === 'Option<String>' || t === 'Option<&str>') return m[1] + '.as_deref()';
         if (t === 'String') return 'Some(' + m[1] + '.as_str())';
         if (t === '&str') return 'Some(' + m[1] + ')';
-        if (t === 'Value' && /^\w+(?:\.clone\(\))?$/.test(e)) return m[1] + '.as_text().as_deref()';
+        if (t === 'Value' && /^\w+(?:\.clone\(\))?$/.test(e)) return m[1] + '.as_str()';
     }
+    const typedNet = rustH140R04NetworkLend(content, at, e);
+    if (typedNet !== undefined) return typedNet;
     if ((m = /^(\w+\.as_deref\(\)\.map\(str::to_(?:upper|lower)case\))\.map\(Value::from\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.as_deref()';
     if ((m = /^(self\.(?:safe_currency_code|safe_string\w*_opt)\(.*)\.map\(Value::from\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null && rustNetworkCloseParen(m[1], m[1].indexOf('(')) === m[1].length - 1) return m[1] + '.as_deref()';
     if ((m = /^Value::Str\("([^"\\]*)"\.into\(\)\)$/.exec(e)) !== null) return 'Some("' + m[1] + '")';
@@ -13845,4 +13850,34 @@ function rustH105R04UnboxDict(v: string): string {
         return `if let Value::Dict(__d) = &${base} { std::sync::Arc::clone(__d) } else { Default::default() }`;
     }
     return `if let Value::Dict(__d) = ${v} { __d } else { Default::default() }`;
+}
+// ---- H140-R04: typed &[&Value] optional bool reads and concrete network code/id lending ----
+function rustH140R04LendOptionalBoolGets(content: string, names: Set<string>): string {
+    if (!content.includes('optional_args.get(')) return content;
+    let out = '', last = 0;
+    for (const decl of content.matchAll(/\bfn ([a-z0-9_]+)\([^)]*optional_args: &\[&Value\]\)[^{]*\{/g)) {
+        if (!names.has(decl[1])) continue;
+        const open = decl.index! + decl[0].length;
+        const close = balancedCloseIndex(content, open);
+        if (close < 0) continue;
+        const body = content.slice(open, close);
+        if (!body.includes('optional_args.get(')) continue;
+        out += content.slice(last, open) + body.replace(/optional_args\.get\((\d+)\)\.and_then\(Value::as_bool\)/g, 'optional_args.get($1).copied().and_then(Value::as_bool)');
+        last = close;
+    }
+    return last === 0 ? content : out + content.slice(last);
+}
+function rustH140R04NetworkLend(content: string, at: number, e: string): string | undefined {
+    let m = /^Value::from\((\w+\.as_str\(\))\)$/.exec(e);
+    if (m !== null) return 'Some(' + m[1] + ')';
+    if ((m = /^Value::from\((\w+\.trim\(\))\.to_string\(\)\)$/.exec(e)) !== null) return 'Some(' + m[1] + ')';
+    if ((m = /^crate::value::KeyRead::key_read\(&&(\w+), "code"\)$/.exec(e)) !== null && rustNetworkDeclType(content, at, m[1]) === 'crate::types::Currency') return m[1] + '.code.as_deref()';
+    const mapTail = '.map(Value::from).unwrap_or(Value::Null)';
+    if (e.startsWith('(if let Some(') && e.endsWith(mapTail)) {
+        const inner = e.slice(0, -mapTail.length);
+        if (rustNetworkCloseParen(inner, 0) === inner.length - 1) return inner + '.as_deref()';
+    }
+    if (/^self\.safe_string(?:_upper)?\(/.test(e) && rustNetworkCloseParen(e, e.indexOf('(')) === e.length - 1) return e + '.as_str()';
+    if ((m = /^(\w+\.get\([^()]+\))\.cloned\(\)\.unwrap_or\(Value::Null\)$/.exec(e)) !== null) return m[1] + '.and_then(Value::as_str)';
+    return undefined;
 }

@@ -898,7 +898,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         plan.insert("stepCount".into(), Value::Float(steps.len() as f64));
         plan.insert("slippageBps".into(), Value::Float(slippage_bps));
         plan.insert("reconcileToleranceRatio".into(), Value::Float(tolerance));
-        plan.insert("steps".into(), Value::List(steps));
+        plan.insert("steps".into(), Value::from(steps));
         Ok(Value::Map(plan))
     }
 }
@@ -1331,7 +1331,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             verdict.insert("scale".into(), Value::Float(0.0));
             verdict.insert("verdict".into(), Value::Str("halt".into()));
             verdict.insert("reason".into(), Value::Str("zero_expected_output".into()));
-            verdict.insert("resizedSteps".into(), Value::List(resized));
+            verdict.insert("resizedSteps".into(), Value::from(resized));
             return Ok(Value::Map(verdict));
         }
         let mut shortfall = expected_out - realised_out;
@@ -1431,7 +1431,7 @@ impl<V: RouterVenue> OrderRouter<V> {
         verdict.insert("scale".into(), Value::Float(scale));
         verdict.insert("verdict".into(), Value::Str(verdict_text.into()));
         verdict.insert("reason".into(), Value::Str(reason.into()));
-        verdict.insert("resizedSteps".into(), Value::List(resized));
+        verdict.insert("resizedSteps".into(), Value::from(resized));
         Ok(Value::Map(verdict))
     }
 
@@ -1667,8 +1667,8 @@ impl<V: RouterVenue> OrderRouter<V> {
         plan.insert("residualCount".into(), Value::Float(residual_count as f64));
         plan.insert("requiresConfirmation".into(), Value::Bool(true));
         plan.insert("automatic".into(), Value::Bool(false));
-        plan.insert("steps".into(), Value::List(steps));
-        plan.insert("unresolved".into(), Value::List(unresolved));
+        plan.insert("steps".into(), Value::from(steps));
+        plan.insert("unresolved".into(), Value::from(unresolved));
         Value::Map(plan)
     }
 
@@ -2549,10 +2549,10 @@ impl<V: RouterVenue> OrderRouter<V> {
         report.insert("haltStepIndex".into(), Value::Float(-1.0));
         report.insert("filledIn".into(), Value::Float(0.0));
         report.insert("filledOut".into(), Value::Float(0.0));
-        report.insert("steps".into(), Value::List(results));
-        report.insert("openOrders".into(), Value::List(Vec::new()));
-        report.insert("errors".into(), Value::List(Vec::new()));
-        report.insert("reconciliations".into(), Value::List(Vec::new()));
+        report.insert("steps".into(), Value::from(results));
+        report.insert("openOrders".into(), Value::from(Vec::<Value>::new()));
+        report.insert("errors".into(), Value::from(Vec::<Value>::new()));
+        report.insert("reconciliations".into(), Value::from(Vec::<Value>::new()));
         Value::Map(report)
     }
 
@@ -2563,7 +2563,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             _ => Vec::new(),
         };
         items.push(entry);
-        Self::put(container, key, Value::List(items));
+        Self::put(container, key, Value::from(items));
     }
 
     /// Records an error against the report.
@@ -2635,7 +2635,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 Self::put(result, "status", Value::Str("skipped".into()));
             }
         }
-        Self::put(report, "steps", Value::List(results));
+        Self::put(report, "steps", Value::from(results));
     }
 
     /// Totals the report's fills once the loops are done.
@@ -3309,7 +3309,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, strategy, report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             let status = self.string_at(&result, "status", "");
             if status == "failed" || status == "outcome_unknown" {
                 Self::put(report, "halted", Value::Bool(true));
@@ -3326,7 +3326,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                 return;
             }
             let mut reconcile_plan = HashMap::new();
-            reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+            reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
             reconcile_plan.insert(
                 "reconcileToleranceRatio".to_string(),
                 Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3415,7 +3415,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                         .await;
                     let mut results = self.list_at(report, "steps");
                     results[i] = result;
-                    Self::put(report, "steps", Value::List(results));
+                    Self::put(report, "steps", Value::from(results));
                 }
             }
             for i in cursor..end {
@@ -3432,7 +3432,7 @@ impl<V: RouterVenue> OrderRouter<V> {
                     return;
                 }
                 let mut reconcile_plan = HashMap::new();
-                reconcile_plan.insert("steps".to_string(), Value::List(steps.clone()));
+                reconcile_plan.insert("steps".to_string(), Value::from(steps.clone()));
                 reconcile_plan.insert(
                     "reconcileToleranceRatio".to_string(),
                     Value::Float(self.number_at(report, "reconcileToleranceRatio", DEFAULT_RECONCILE_TOLERANCE)),
@@ -3482,14 +3482,14 @@ impl<V: RouterVenue> OrderRouter<V> {
             if placed >= max_orders {
                 Self::put(&mut results[i], "status", Value::Str("skipped".into()));
                 Self::put(&mut results[i], "errorCode", Value::Str("max_orders_reached".into()));
-                Self::put(report, "steps", Value::List(results));
+                Self::put(report, "steps", Value::from(results));
                 continue;
             }
             let step = steps[i].clone();
             let result = self.place_step_with_retry(&step, venues, options, usd_rates, "best_effort", report).await;
             let mut results = self.list_at(report, "steps");
             results[i] = result.clone();
-            Self::put(report, "steps", Value::List(results));
+            Self::put(report, "steps", Value::from(results));
             placed += 1.0;
             // No reconciliation and no halt: that is the whole point of the strategy, and why
             // it is refused on anything but a single hop. The hook is still offered every step,
@@ -4039,7 +4039,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             ));
         }
         Self::put(&mut route, "balancesUsed", Value::Str(balances.into()));
-        Self::put(&mut route, "balancesDropped", Value::List(dropped));
+        Self::put(&mut route, "balancesDropped", Value::from(dropped));
         Ok(route)
     }
 }
