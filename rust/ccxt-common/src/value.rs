@@ -187,10 +187,6 @@ impl Value {
         Value::Map(m)
     }
 
-    pub fn array(a: Vec<Value>) -> Self {
-        Value::Array(a)
-    }
-
     // ── type checks ───────────────────────────────────────────────────────────
 
     pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
