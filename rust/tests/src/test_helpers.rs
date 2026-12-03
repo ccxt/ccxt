@@ -51,16 +51,9 @@ pub fn isAmd64()   -> Value { Value::Bool(cfg!(target_arch = "x86_64")) }
 
 /// Repo root with a trailing slash (mirrors Go's `GetRootDir`).
 pub fn getRootDir() -> Value {
-    Value::Str(getRootDir_str().into())
-}
-
-/// Plain-string variant used by hand-written helpers that don't need
-/// the `Value` wrapper.
-pub fn getRootDir_str() -> String {
-    let here = env!("CARGO_MANIFEST_DIR");
-    let root = std::path::Path::new(here).join("..").join("..");
-    let s = root.to_string_lossy().to_string();
-    format!("{}/", s.trim_end_matches('/'))
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let s = root.to_string_lossy();
+    Value::Str(format!("{}/", s.trim_end_matches('/')).into())
 }
 
 pub fn getEnvVars() -> Value {
@@ -128,8 +121,6 @@ pub fn ioDirRead(path: Value) -> Value {
 
 // ── misc ────────────────────────────────────────────────────────────────────
 
-pub fn isNullValue(value: Value) -> Value { Value::Bool(matches!(value, Value::Null)) }
-
 pub fn exitScript(code: Value) {
     let c = match &code { Value::Int(n) => *n as i32, _ => 0 };
     // The live method-test path exits here (TestMainClass calls
@@ -159,8 +150,6 @@ pub fn exceptionMessage(exc: impl Into<Value>) -> Value {
         other => ccxt::runtime::stringify_param(other).into(),
     })
 }
-
-pub fn getTestName(s: Value) -> Value { s }
 
 /// Converts a `catch_unwind` panic payload into a `Value::Str` for the test crate.
 pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
@@ -328,7 +317,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
         // mutation (kept for parity with TS) but it's now a no-op.
         let use_proxy_flag = std::env::args().any(|a| a == "--useProxy");
         if use_proxy_flag {
-            if let Ok(text) = std::fs::read_to_string(format!("{}skip-tests.json", crate::test_helpers::getRootDir_str())) {
+            if let Ok(text) = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("skip-tests.json")) {
                 if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                     if let Some(entry) = json.get(&id) {
                         for key in ["httpProxy", "httpsProxy", "socksProxy", "proxy",
@@ -757,21 +746,5 @@ impl ExchangeOps for Value {
 /// Test-only dynamic element access on a boxed `Value`.
 pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
     key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
-}
-/// Test-only mutable hop into a boxed `Value` container.
-pub fn get_value_mut<'a>(obj: &'a mut Value, key: &Value) -> &'a mut Value {
-    match (obj, key) {
-        (Value::Dict(m), Value::Str(k)) => std::sync::Arc::make_mut(m).entry(k.to_string()).or_insert(Value::Null),
-        (Value::Arr(a), Value::Int(i)) => {
-            let idx = *i as usize;
-            let a = std::sync::Arc::make_mut(a);
-            while a.len() <= idx { a.push(Value::Null); }
-            &mut a[idx]
-        }
-        (other, _) => other,
-    }
-}
-pub fn println_val(v: &Value) {
-    println!("{v}");
 }
 

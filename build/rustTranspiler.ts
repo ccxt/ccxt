@@ -12354,7 +12354,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};',
+                    'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12455,7 +12455,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value, get_value_mut};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, starts_with, in_op, is_equal, get_value};', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12919,8 +12919,6 @@ impl std::ops::DerefMut for ${coreName} {
                            `        }`;
                 },
             );
-            // `obj['k'] = v` on a Value-typed local (e.g. `exchange.options['uta'] = false`) transpiles to `add_element_to_object(&mut get_value(&obj, k), …)` — but `get_value` returns a *clo...
-            content = content.replace( /&mut get_value\(&([a-zA-Z_][a-zA-Z0-9_]*)\s*,/g, 'get_value_mut(&mut $1,');
             content = this.dropRedundantIsTrue(content);
             content = this.rewriteNativeErrorClassChecks(content);
             const file = [
