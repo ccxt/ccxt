@@ -389,8 +389,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut keys: Vec<Value> = __ch.subscription_keys();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_424: bool = true;
-            while { if !__for_first_424 { i += 1; } __for_first_424 = false; i < (keys.len() as i64) } {
+            let mut __for_first_425: bool = true;
+            while { if !__for_first_425 { i += 1; } __for_first_425 = false; i < (keys.len() as i64) } {
             let mut subscription: Value = get_value(&__ch.subscriptions.clone(), &keys.get(i as usize).cloned().unwrap_or(Value::Null));
             if matches!(&subscription, Value::Dict(_)) {
                 let mut request: Option<String> = self.safe_string_k_opt(subscription, "request", &[]);
@@ -474,8 +474,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let subHashes = subHashes.as_array().unwrap_or(&__subHashes_empty);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_425: bool = true;
-            while { if !__for_first_425 { i += 1; } __for_first_425 = false; i < (subHashes.len() as i64) } {
+            let mut __for_first_426: bool = true;
+            while { if !__for_first_426 { i += 1; } __for_first_426 = false; i < (subHashes.len() as i64) } {
             let mut subHash: Option<&str> = subHashes.get(i as usize).and_then(Value::as_str);
             self.clean_unsubscription(client.clone(), Value::from(subHash.as_deref()), Value::Str(format!("{}{}", "unsubscribe::", subHash.as_deref().unwrap_or("null")).into()), &[]);
         }
@@ -505,8 +505,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut keys: Vec<Value> = __ch.subscription_keys();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_426: bool = true;
-            while { if !__for_first_426 { i += 1; } __for_first_426 = false; i < (keys.len() as i64) } {
+            let mut __for_first_427: bool = true;
+            while { if !__for_first_427 { i += 1; } __for_first_427 = false; i < (keys.len() as i64) } {
             let mut subscription: Value = get_value(&__ch.subscriptions.clone(), &keys.get(i as usize).cloned().unwrap_or(Value::Null));
             if matches!(&subscription, Value::Dict(_)) {
                 let mut request: Option<String> = self.safe_string_k_opt(subscription.clone(), "request", &[]);
@@ -652,8 +652,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut messageHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_427: bool = true;
-            while { if !__for_first_427 { i += 1; } __for_first_427 = false; i < (marketSymbols.len() as i64) } {
+            let mut __for_first_428: bool = true;
+            while { if !__for_first_428 { i += 1; } __for_first_428 = false; i < (marketSymbols.len() as i64) } {
             messageHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", topic, "::").into()), marketSymbols.get(i as usize).cloned().unwrap_or(Value::Null)).into()));
         }
         }
@@ -662,15 +662,15 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut futures: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_428: bool = true;
-            while { if !__for_first_428 { i += 1; } __for_first_428 = false; i < (messageHashes.len() as i64) } {
+            let mut __for_first_429: bool = true;
+            while { if !__for_first_429 { i += 1; } __for_first_429 = false; i < (messageHashes.len() as i64) } {
             futures.push(Value::from(client.reusable_future(messageHashes.get(i as usize).cloned().unwrap_or(Value::Null))));
         }
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_429: bool = true;
-            while { if !__for_first_429 { i += 1; } __for_first_429 = false; i < (marketSymbols.len() as i64) } {
+            let mut __for_first_430: bool = true;
+            while { if !__for_first_430 { i += 1; } __for_first_430 = false; i < (marketSymbols.len() as i64) } {
             let mut market: crate::types::Market = (match self.market((marketSymbols.get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             let requestqueryVariable: Vec<Value> = self.ibkr_market_data_request(Value::from((market).id.as_deref()), &[params.clone()]).as_array().cloned().unwrap_or_default();
             let mut request: Option<String> = requestqueryVariable.get(0).and_then(Value::as_str).map(str::to_owned);
@@ -764,8 +764,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut subHashes: Vec<Value> = Vec::new();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_430: bool = true;
-            while { if !__for_first_430 { i += 1; } __for_first_430 = false; i < (marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+            let mut __for_first_431: bool = true;
+            while { if !__for_first_431 { i += 1; } __for_first_431 = false; i < (marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             subHashes.push(Value::Str(format!("{}{}", Value::Str(format!("{}{}", topic, "::").into()), marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).into()));
         }
         }
@@ -778,8 +778,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         self.ibkr_unsubscribe(client.as_value(), Value::from(subHashes), Value::Null, &[Value::Map(subscription)]).await;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_431: bool = true;
-            while { if !__for_first_431 { i += 1; } __for_first_431 = false; i < (marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
+            let mut __for_first_432: bool = true;
+            while { if !__for_first_432 { i += 1; } __for_first_432 = false; i < (marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().len() as i64) } {
             let mut market: crate::types::Market = (match self.market((marketSymbols.as_deref().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null)).as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
             self.ibkr_unsubscribe_market_data(client.as_value(), (Value::from((market).id.as_deref())).as_str()).await;
         }
@@ -1020,8 +1020,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut subscription: Value = Value::Null;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_432: bool = true;
-            while { if !__for_first_432 { i += 1; } __for_first_432 = false; i < (keys.len() as i64) } {
+            let mut __for_first_433: bool = true;
+            while { if !__for_first_433 { i += 1; } __for_first_433 = false; i < (keys.len() as i64) } {
             let mut key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);
             // the base watch () stores internal futures (connected/authenticated) under an undefined
             // subscription hash, which is a None dict key in python, so it cannot be assumed a string
@@ -1052,8 +1052,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut lastHistoryTimestamp: Value = Value::Null;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_433: bool = true;
-            while { if !__for_first_433 { i += 1; } __for_first_433 = false; i < (data.len() as i64) } {
+            let mut __for_first_434: bool = true;
+            while { if !__for_first_434 { i += 1; } __for_first_434 = false; i < (data.len() as i64) } {
             let mut parsed: Value = self.parse_ohlcv(data.get(i as usize).cloned().unwrap_or(Value::Null), Some(&market));
             let mut timestamp: Value = parsed.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
             if (timestamp == Value::Null) {
@@ -1071,8 +1071,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         }
         {
                         let mut i: i64 = 0;
-            let mut __for_first_434: bool = true;
-            while { if !__for_first_434 { i += 1; } __for_first_434 = false; (i as f64) < Value::Int(stored.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+            let mut __for_first_435: bool = true;
+            while { if !__for_first_435 { i += 1; } __for_first_435 = false; (i as f64) < Value::Int(stored.len() as i64).as_f64().unwrap_or(f64::NAN) } {
             let mut candle: Value = get_value(&stored, &Value::Int(i));
             if (lastHistoryTimestamp == Value::Null) || (get_value(&candle, &Value::Int(0)).as_f64().unwrap_or(f64::NAN) > lastHistoryTimestamp.as_f64().unwrap_or(f64::NAN)) {
                 bars.push(candle.clone());
@@ -1085,8 +1085,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut cache: Option<crate::pro::cache::Cache> = self.ohlcvs.shelf(&symbol).at(&timeframe);
         {
                         let mut i: i64 = 0;
-            let mut __for_first_435: bool = true;
-            while { if !__for_first_435 { i += 1; } __for_first_435 = false; i < (sorted.len() as i64) } {
+            let mut __for_first_436: bool = true;
+            while { if !__for_first_436 { i += 1; } __for_first_436 = false; i < (sorted.len() as i64) } {
             cache.append(sorted.get(i as usize).cloned().unwrap_or(Value::Null));
         }
         }
@@ -1183,8 +1183,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut timeframes: Vec<Value> = object_keys(&ohlcvsBySymbol).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_436: bool = true;
-            while { if !__for_first_436 { i += 1; } __for_first_436 = false; i < (timeframes.len() as i64) } {
+            let mut __for_first_437: bool = true;
+            while { if !__for_first_437 { i += 1; } __for_first_437 = false; i < (timeframes.len() as i64) } {
             let mut timeframe: Option<&str> = timeframes.get(i as usize).and_then(Value::as_str);
             let mut stored: Value = (if let (Some(__m), Some(__k)) = (ohlcvsBySymbol.as_map(), timeframe.as_deref()) { __m.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null });
             let mut duration: i64 = ((self.parse_timeframe(Value::from(timeframe.as_deref()))) * 1000);
@@ -1345,8 +1345,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut data: crate::value::List = message.get("data").cloned().unwrap_or_default().into_list();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_437: bool = true;
-            while { if !__for_first_437 { i += 1; } __for_first_437 = false; i < (data.len() as i64) } {
+            let mut __for_first_438: bool = true;
+            while { if !__for_first_438 { i += 1; } __for_first_438 = false; i < (data.len() as i64) } {
             let mut entry: crate::value::Dict = data.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
             let mut rowNumber: Option<String> = self.safe_string_k_opt(&entry, "row", &[]);
             if (rowNumber.is_none()) {
@@ -1377,8 +1377,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut rowIds: Vec<Value> = Value::Array(ladder.as_map().map(|__m| __m.keys().map(|__k| Value::Str(__k.clone().into())).collect()).unwrap_or_default()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_438: bool = true;
-            while { if !__for_first_438 { i += 1; } __for_first_438 = false; i < (rowIds.len() as i64) } {
+            let mut __for_first_439: bool = true;
+            while { if !__for_first_439 { i += 1; } __for_first_439 = false; i < (rowIds.len() as i64) } {
             let mut row: Value = get_value(&ladder, &rowIds.get(i as usize).cloned().unwrap_or(Value::Null));
             let mut rawPrice: Option<String> = self.safe_string_k_opt(row.clone(), "price", &[]);
             if (rawPrice.is_none()) {
@@ -1518,8 +1518,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
                 let mut snapshot: Vec<Value> = self.parent.fetch_live_orders_raw(&[]).await.as_array().cloned().unwrap_or_default();
                 {
                                         let mut i: i64 = 0;
-                    let mut __for_first_439: bool = true;
-                    while { if !__for_first_439 { i += 1; } __for_first_439 = false; i < (snapshot.len() as i64) } {
+                    let mut __for_first_440: bool = true;
+                    while { if !__for_first_440 { i += 1; } __for_first_440 = false; i < (snapshot.len() as i64) } {
                     let mut rawOrder: crate::value::Dict = snapshot.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
                     let mut orderId: Option<String> = self.safe_string_k_opt(&rawOrder, "orderId", &[]);
                     if (orderId.is_some()) {
@@ -1639,8 +1639,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_440: bool = true;
-            while { if !__for_first_440 { i += 1; } __for_first_440 = false; i < (args.len() as i64) } {
+            let mut __for_first_441: bool = true;
+            while { if !__for_first_441 { i += 1; } __for_first_441 = false; i < (args.len() as i64) } {
             let mut rawOrder: Value = args.get(i as usize).cloned().unwrap_or(Value::Null);
             let mut orderId: Option<String> = self.safe_string_k_opt(rawOrder.clone(), "orderId", &[]);
             let mut merged: Value = rawOrder.clone();
@@ -1668,8 +1668,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut keys: Vec<Value> = Value::Array(symbols.keys().cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();
         {
                         let mut i: i64 = 0;
-            let mut __for_first_441: bool = true;
-            while { if !__for_first_441 { i += 1; } __for_first_441 = false; i < (keys.len() as i64) } {
+            let mut __for_first_442: bool = true;
+            while { if !__for_first_442 { i += 1; } __for_first_442 = false; i < (keys.len() as i64) } {
             client.resolve(Value::from(&orders), &(Value::Str(format!("{}{}", "orders::", keys.get(i as usize).cloned().unwrap_or(Value::Null)).into())));
         }
         }
@@ -1840,8 +1840,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         });
         {
                         let mut i: i64 = 0;
-            let mut __for_first_442: bool = true;
-            while { if !__for_first_442 { i += 1; } __for_first_442 = false; i < (args.len() as i64) } {
+            let mut __for_first_443: bool = true;
+            while { if !__for_first_443 { i += 1; } __for_first_443 = false; i < (args.len() as i64) } {
             let mut rawTrade: Value = args.get(i as usize).cloned().unwrap_or(Value::Null);
             let mut trade: crate::value::Dict = self.parse_trade(rawTrade.clone(), None).into_dict();
             let mut tradeTimestamp: Value = crate::value::KeyRead::key_read(&&trade, "timestamp");
@@ -1877,8 +1877,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         client.resolve(Value::from(&trades), "myTrades");
         {
                         let mut i: i64 = 0;
-            let mut __for_first_443: bool = true;
-            while { if !__for_first_443 { i += 1; } __for_first_443 = false; i < (keys.len() as i64) } {
+            let mut __for_first_444: bool = true;
+            while { if !__for_first_444 { i += 1; } __for_first_444 = false; i < (keys.len() as i64) } {
             client.resolve(Value::from(&trades), &(Value::Str(format!("{}{}", "myTrades::", keys.get(i as usize).cloned().unwrap_or(Value::Null)).into())));
         }
         }
@@ -1994,8 +1994,8 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let mut timestamp: Value = Value::Null;
         {
                         let mut i: i64 = 0;
-            let mut __for_first_444: bool = true;
-            while { if !__for_first_444 { i += 1; } __for_first_444 = false; i < (result.len() as i64) } {
+            let mut __for_first_445: bool = true;
+            while { if !__for_first_445 { i += 1; } __for_first_445 = false; i < (result.len() as i64) } {
             let mut entry: crate::value::Dict = result.get(i as usize).cloned().unwrap_or(Value::Null).into_dict();
             timestamp = self.safe_timestamp_k(&entry, "timestamp", &[timestamp.clone()]);
             let mut cash: Option<String> = self.safe_string_k_opt(&entry, "cashbalance", &[]);

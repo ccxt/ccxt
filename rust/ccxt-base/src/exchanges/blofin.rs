@@ -76,8 +76,10 @@ impl crate::exchange::DerivedExchange for Blofin {
         let mut last: Option<String> = self.safe_string_k_opt(ticker.clone(), "last", &[]);
         let mut open: Option<String> = self.safe_string_k_opt(ticker.clone(), "open24h", &[]);
         let mut spot: bool = self.safe_bool_k_opt(&marketResolved, "spot", &[Value::Bool(false)]).unwrap_or(false);
+        let mut linear: bool = self.safe_bool_k_opt(&marketResolved, "linear", &[Value::Bool(false)]).unwrap_or(false);
         let mut quoteVolume: Option<String> = (if spot { self.safe_string_k_opt(ticker.clone(), "volCurrency24h", &[]) } else { None });
-        let mut baseVolume: Option<String> = self.safe_string_k_opt(ticker.clone(), "vol24h", &[]);
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        let mut baseVolume: Option<String> = (if linear { self.safe_string_k_opt(ticker.clone(), "volCurrency24h", &[]) } else { self.safe_string_k_opt(ticker.clone(), "vol24h", &[]) });
         let mut high: Option<String> = self.safe_string_k_opt(ticker.clone(), "high24h", &[]);
         let mut low: Option<String> = self.safe_string_k_opt(ticker.clone(), "low24h", &[]);
         return self.safe_ticker(Value::Map({
