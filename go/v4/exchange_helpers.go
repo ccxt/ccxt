@@ -77,24 +77,6 @@ func StringArg(v any) string {
 	panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", v, v)))
 }
 
-// Int64Arg converts a dynamically passed required integer argument; nil, a fraction or any
-// other type panics (ArgumentsRequired) instead of coercing
-func Int64Arg(v any) int64 {
-	switch value := derefScalar(v).(type) {
-	case int:
-		return int64(value)
-	case int32:
-		return int64(value)
-	case int64:
-		return value
-	case float64:
-		if (value == math.Trunc(value)) && (math.Abs(value) < 9.2e18) {
-			return int64(value)
-		}
-	}
-	panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", v, v)))
-}
-
 // joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
 func joinElemStrings(v []any) []string {
 	var strSlice []string
@@ -896,7 +878,19 @@ func CallInternalMethod(methods map[string]any, itf any, name2 string, args ...a
 				if k < len(args) {
 					arg = args[k]
 				}
-				in = append(in, reflect.ValueOf(Int64Arg(arg)).Convert(paramType))
+				raw := derefScalar(arg)
+				if raw != nil {
+					rv := reflect.ValueOf(raw)
+					if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 {
+						in = append(in, reflect.ValueOf(rv.Int()).Convert(paramType))
+						continue
+					}
+					if f, ok := raw.(float64); ok && (f == math.Trunc(f)) && (math.Abs(f) < 9.2e18) {
+						in = append(in, reflect.ValueOf(int64(f)).Convert(paramType))
+						continue
+					}
+				}
+				panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", arg, arg)))
 			} else if paramType.Kind() == reflect.Float64 && k < len(args) && args[k] != nil {
 				// a required float parameter: an int literal or a numeric string arrives boxed
 				f := math.NaN()
