@@ -2858,7 +2858,7 @@ class NewTranspiler {
         const names = Object.keys (table);
         // a generic watch wrapper prints `name<T>(`
         if (!names.some (name => content.includes (' ' + name + '(') || content.includes (' ' + name + '<T>('))) { return content; }
-        const sigRe = /^(\s*)public (async )?(virtual|override) ([\w<>., ?]+) (\w+)(<T>)?\((.*)\)\s*$/;
+        const sigRe = /^(\s*)public (async )?(virtual|override) (Task<\([\w<>., ?]+\)>|[\w<>., ?]+) (\w+)(<T>)?\((.*)\)\s*$/;
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
             const sig = sigRe.exec (lines[i]);
@@ -3182,7 +3182,7 @@ class NewTranspiler {
     }
     csharpPublicMethodBodies (content: string, visit: (bodyLines: string[], returnType: string, types: Record<string, string>) => boolean): string {
         const lines = content.split ('\n');
-        const sigRe = /^(\s*)public (async )?(virtual|override) ([\w<>., ?]+) (\w+)(?:<T>)?\((.*)\)\s*$/;
+        const sigRe = /^(\s*)public (async )?(virtual|override) (Task<\([\w<>., ?]+\)>|[\w<>., ?]+) (\w+)(?:<T>)?\((.*)\)\s*$/;
         for (let i = 0; i < lines.length; i++) {
             const sig = sigRe.exec (lines[i]);
             if (sig === null) { continue; }

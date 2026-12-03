@@ -11,11 +11,6 @@ public partial class BaseExchange
 
     // tmp most of these methods are going to be re-implemented in the future to be more generic and efficient
 
-    public object parseJson(object json)
-    {
-        return JsonHelper.Deserialize((string)json);
-    }
-
     public async Task<List<object>> promiseAll(object promisesObj) => await PromiseAll(promisesObj);
 
     // A generated implicit API method declares the shape its api leaf promised,

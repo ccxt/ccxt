@@ -60,7 +60,7 @@ public partial class BaseExchange
         return res;
     }
 
-    public List<object> lighterSignCreateGroupedOrders(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignCreateGroupedOrders(object signer, IDictionary<string, object> request)
     {
         List<LighterSigner.Signer.CreateOrderTxReq> ordersArr = new List<LighterSigner.Signer.CreateOrderTxReq>() { };
         var ordersList = (IList<object>)(request != null && request.ContainsKey("orders") ? request["orders"] : null);
@@ -91,10 +91,10 @@ public partial class BaseExchange
             0x1, // skip nonce
             Convert.ToInt64((request != null && request.ContainsKey("nonce") ? request["nonce"] : null)), Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)), Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignCreateOrder(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignCreateOrder(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignCreateOrder(
             Convert.ToInt32((request != null && request.ContainsKey("market_index") ? request["market_index"] : null)),
@@ -117,10 +117,10 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
-    public List<object> lighterSignCancelOrder(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignCancelOrder(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignCancelOrder(
             Convert.ToInt32((request != null && request.ContainsKey("market_index") ? request["market_index"] : null)),
@@ -130,7 +130,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     public List<object> lighterSignWithdraw(object signer, IDictionary<string, object> request)
@@ -158,7 +158,7 @@ public partial class BaseExchange
         return this.formatSignedLighterTx(signedTx);
     }
 
-    public List<object> lighterSignCancelAllOrders(object signer, IDictionary<string, object> request)
+    public (byte, string, string?) lighterSignCancelAllOrders(object signer, IDictionary<string, object> request)
     {
         LighterSigner.Signer.SignedTx signedTx = ((LighterSigner.Signer)signer).SignCancelAllOrders(
             Convert.ToInt32((request != null && request.ContainsKey("time_in_force") ? request["time_in_force"] : null)),
@@ -169,7 +169,7 @@ public partial class BaseExchange
             Convert.ToInt32((request != null && request.ContainsKey("api_key_index") ? request["api_key_index"] : null)),
             Convert.ToInt64((request != null && request.ContainsKey("account_index") ? request["account_index"] : null))
         );
-        return this.formatSignedLighterTx(signedTx);
+        return (signedTx.TxType, signedTx.TxInfo, signedTx.MessageToSign);
     }
 
     public List<object> lighterSignModifyOrder(object signer, IDictionary<string, object> request)

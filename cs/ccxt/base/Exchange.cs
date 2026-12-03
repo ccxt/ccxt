@@ -1333,7 +1333,7 @@ public partial class BaseExchange
         return defaultValue;
     }
 
-    public object fixStringifiedJsonMembers(object content2)
+    public string fixStringifiedJsonMembers(object content2)
     {
         var content = (string)content2;
         var modified = content.Replace('\\', ' ');
@@ -1717,7 +1717,7 @@ public partial class BaseExchange
             {
                 var message = PushDataV3ApiWrapper.Parser.ParseFrom(bytes);
                 string json = Google.Protobuf.JsonFormatter.Default.Format(message);
-                var dict = this.parseJson(json);
+                var dict = JsonHelper.Deserialize(json);
                 return dict;
             }
             catch (Exception e)

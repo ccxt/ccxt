@@ -4588,7 +4588,7 @@ export function csharpLocalIsSafeToRetype (csharp, scope, declaration, varName, 
             if (parent.left === n) {
                 if (op === ts.SyntaxKind.EqualsToken) {
                     // RHS may be another already-typed local / a ternary over such locals (context)
-                    const written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context) ?? nullInitWriteValueType (csharp, declaration, parent.right) ?? nullSeedSumWriteType87c4 (csharp, declaration, parent.right, context) ?? nullSeedStringConcatWriteType90c4 (csharp, declaration, parent.right, context)
+                    const written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? h105c02ArrayGuardSingleAssignWriteType (csharp, declaration, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context) ?? nullInitWriteValueType (csharp, declaration, parent.right) ?? nullSeedSumWriteType87c4 (csharp, declaration, parent.right, context) ?? nullSeedStringConcatWriteType90c4 (csharp, declaration, parent.right, context)
                         ?? funnelListWriteType (declaration, parent.right)
                         ?? (((csharpType === 'Int64' || csharpType === 'Int64?') && annotationType (declaration) === 'Int64?') ? int64AnnotatedLocalWriteType (csharp, declaration, parent.right, context) : undefined)
                         ?? int64CopySumWriteType (csharp, declaration, csharpType, parent.right, context)
@@ -8357,7 +8357,7 @@ function typeFromValueOrWrites (csharp, scope, declaration, varName, initial, co
             continue;
         }
         if (type === 'List<object>' && h105c02InsideDeadListStringTypeOfGuard (n, varName)) { continue; }
-        let written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context);
+        let written = h131c02PromiseAllSafeListWriteType (csharp, parent.right) ?? h105c02ArrayGuardSingleAssignWriteType (csharp, declaration, parent.right) ?? typedCoreListFunnelWriteBox (csharp, declaration, parent.right) ?? csharpTypeOfValue (csharp, parent.right, context);
         if (written === undefined) {
             // a MARKET ROW read by a proven string key, or a `typeof x === 'string'` narrowed copy (see rowReadWriteType / narrowedCopyWriteType)
             written = nullInitWriteValueType (csharp, declaration, parent.right);
@@ -17437,4 +17437,69 @@ function h131c02PromiseAllSafeListWriteType (csharp, rhs) {
         if (csharp.csharpTypedCoreType (el, elCallee.name.text) !== 'List<Dictionary<string, object>>') { return undefined; }
     }
     return 'List<Dictionary<string, object>>';
+}
+// ---- H131-C05: lighter tuple returns for signAndCreateOrder/signAndCancelOrder/signAndCancelAllOrders ----
+const H131C05_LIGHTER_TUPLE_RETURNS = {
+    'signAndCreateOrder': '(byte?, string?, Dictionary<string, object>)',
+    'signAndCancelOrder': '(byte, string)',
+    'signAndCancelAllOrders': '(byte, string)',
+};
+function h131c05IsLighterRestFile (node) {
+    const f = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+    return f.endsWith ('ts/src/lighter.ts');
+}
+function h131c05IsLighterFile (node) {
+    const f = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+    return f.endsWith ('ts/src/lighter.ts') || f.endsWith ('ts/src/pro/lighter.ts');
+}
+export function installH131C05LighterTupleReturns (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h131c05LighterTuplesPatched) { return; }
+    csharp._h131c05LighterTuplesPatched = true;
+    const lighterAwaitedTuple = (initializer) => {
+        const inner = stripParens (initializer);
+        if (inner?.kind !== ts.SyntaxKind.AwaitExpression || !h131c05IsLighterFile (inner)) { return undefined; }
+        const call = stripParens (inner.expression);
+        const callee = call?.expression;
+        if (call?.kind !== ts.SyntaxKind.CallExpression || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression?.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+        return H131C05_LIGHTER_TUPLE_RETURNS[callee.name?.text];
+    };
+    const upstreamTempType = csharp.csharpDestructuringTempType.bind (csharp);
+    csharp.csharpDestructuringTempType = (initializer) => lighterAwaitedTuple (initializer) ?? upstreamTempType (initializer);
+    const upstreamNeedsCast = csharp.csharpDestructuringTempNeedsCast.bind (csharp);
+    csharp.csharpDestructuringTempNeedsCast = (initializer, printedExpression) => (lighterAwaitedTuple (initializer) !== undefined) ? false : upstreamNeedsCast (initializer, printedExpression);
+    const upstreamFunctionType = csharp.printFunctionType.bind (csharp);
+    csharp.printFunctionType = (node) => {
+        const own = upstreamFunctionType (node);
+        const tuple = (node?.kind === ts.SyntaxKind.MethodDeclaration && h131c05IsLighterRestFile (node)) ? H131C05_LIGHTER_TUPLE_RETURNS[node.name?.text] : undefined;
+        return (tuple !== undefined && own === 'Task<object>') ? ('Task<' + tuple + '>') : own;
+    };
+    const upstreamReturn = csharp.printReturnStatement.bind (csharp);
+    csharp.printReturnStatement = (node, identation) => {
+        const owner = ts.findAncestor (node.parent, ts.isFunctionLike);
+        const tuple = (owner?.kind === ts.SyntaxKind.MethodDeclaration && h131c05IsLighterRestFile (owner)) ? H131C05_LIGHTER_TUPLE_RETURNS[owner.name?.text] : undefined;
+        const expr = (tuple !== undefined && node.expression !== undefined) ? stripParens (node.expression) : undefined;
+        if (expr?.kind === ts.SyntaxKind.ArrayLiteralExpression) {
+            const lead = csharp.printLeadingComments (node, identation);
+            let trail = csharp.printTraillingComment (node, identation);
+            trail = trail ? ' ' + trail : trail;
+            const items = expr.elements.map ((e) => csharp.printNode (e, 0).trim ());
+            return lead + csharp.getIden (identation) + csharp.RETURN_TOKEN + ' (' + items.join (', ') + ')' + csharp.LINE_TERMINATOR + trail;
+        }
+        return upstreamReturn (node, identation);
+    };
+    const upstreamDecl = csharp.printVariableDeclarationList.bind (csharp);
+    csharp.printVariableDeclarationList = (node, identation) => {
+        const printed = upstreamDecl (node, identation);
+        const decl = (node?.declarations?.length === 1) ? node.declarations[0] : undefined;
+        if (decl?.name?.kind === ts.SyntaxKind.Identifier && h131c05IsLighterRestFile (decl)) {
+            const owner = ts.findAncestor (decl, ts.isFunctionLike);
+            if (owner?.kind === ts.SyntaxKind.MethodDeclaration && owner.name?.text === 'signAndCreateOrder') {
+                const iden = csharp.getIden (identation);
+                if (decl.name.text === 'txType' && printed === iden + 'object txType = null') { return iden + 'byte? txType = null'; }
+                if (decl.name.text === 'txInfo' && printed === iden + 'object txInfo = null') { return iden + 'string? txInfo = null'; }
+            }
+        }
+        return printed;
+    };
 }
