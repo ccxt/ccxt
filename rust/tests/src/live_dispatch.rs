@@ -253,17 +253,17 @@ pub async fn live_call(id: &str, method: &str, args: Vec<Value>) -> Value {
 /// Value snapshot, looks up the cached real Core, forwards the call,
 /// and finally syncs the `last_request_url` / `_body` / `_headers`
 /// fields from the live Core back onto the snapshot Map. Without that
-/// sync the transpiled `get_value(&exchange, "last_request_body")` reads
+/// sync the transpiled `exchange.last_request_body()` reads
 /// (used by broker-id and static request tests) would see the stale
 /// initial snapshot — never the request the dispatched call just made.
 ///
-/// Panics inside the call are caught, the state sync runs, and then the
-/// panic is resumed so the test's outer `catch_unwind` still observes
-/// the error. Mirrors Go's typed-interface dispatch through
+/// Panics (so the caller's `catch_unwind` catches it) when the real Core
+/// returns an error — matching TS's `try { await exchange[m]() } catch`
+/// catching the error. Mirrors Go's typed-interface dispatch through
 /// `ccxt.ICoreExchange`.
 pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
-    let id = match crate::test_helpers::get_value(ex, &Value::Str("id".into())) {
-        Value::Str(s) => s.to_string(),
+    let id = match ex.as_map().and_then(|m| m.get("id")) {
+        Some(Value::Str(s)) => s.to_string(),
         _ => return Value::Null,
     };
     let entry = {
@@ -302,7 +302,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
         } else {
             // REST replaces outright (the snapshot mirrors describe().options and
             // is reset per case).
-            let opts = crate::test_helpers::get_value(ex, &Value::Str("options".into()));
+            let opts = ex.as_map().and_then(|m| m.get("options")).cloned().unwrap_or(Value::Null);
             if matches!(opts, Value::Dict(_)) {
                 (entry.write_options)(entry.ptr.0, opts);
             }
@@ -327,7 +327,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
                 "password", "token", "login", "accountId",
                 "httpProxy", "httpsProxy", "socksProxy", "proxy",
                 "wsProxy", "wssProxy", "wsSocksProxy"] {
-        let v = crate::test_helpers::get_value(ex, &Value::Str(key.to_string().into()));
+        let v = ex.as_map().and_then(|m| m.get(key)).cloned().unwrap_or(Value::Null);
         if matches!(v, Value::Str(ref s) if !s.is_empty()) {
             (entry.write_field)(entry.ptr.0, key, v);
         }
@@ -357,11 +357,11 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
     // `setFetchResponse(exchange, response)` — push it to the Core so
     // `fetch_typed` returns it instead of hitting the (fake) network.
     // `Null` clears any leftover mock.
-    let mock = crate::test_helpers::get_value(ex, &Value::Str("__fetchResponse".into()));
+    let mock = ex.as_map().and_then(|m| m.get("__fetchResponse")).cloned().unwrap_or(Value::Null);
     (entry.write_mock)(entry.ptr.0, mock);
     // same contract for the url-keyed mock, so a method that calls several
     // endpoints gets the body matching each request's url
-    let mock_by_url = crate::test_helpers::get_value(ex, &Value::Str("__fetchResponseByUrl".into()));
+    let mock_by_url = ex.as_map().and_then(|m| m.get("__fetchResponseByUrl")).cloned().unwrap_or(Value::Null);
     (entry.write_mock_by_url)(entry.ptr.0, mock_by_url);
     // Clear the snapshot's mock so it doesn't leak into a subsequent
     // dispatch on the same exchange.
@@ -601,7 +601,11 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
 }
 
 /// Resolves `<id>.<key>` against the cached Core (`live_lookup_thunk`
-/// is installed by `init_live_lookup` and read from `ccxt::value::get_value`).
+/// is installed by `init_live_lookup` and read by `ExchangeOps` / `KeyRead`).
+pub(crate) fn read_live_field(id: &str, key: &str) -> Option<Value> {
+    live_lookup(id, key)
+}
+
 fn live_lookup(id: &str, key: &str) -> Option<Value> {
     let entry = {
         let m = cores().lock().ok()?;

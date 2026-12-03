@@ -218,8 +218,27 @@ pub fn assert<T: Truthy>(condition: T, optional_args: &[Value]) {
 // dynamic-dispatch step), these signatures will be revisited so the
 // helpers route into a real exchange instance.
 
+fn read_exchange_field(ex: &Value, key: &str) -> Value {
+    if let Value::Dict(m) = ex {
+        if let Some(v) = m.get(key) {
+            if !matches!(v, Value::Null) {
+                return v.clone();
+            }
+        }
+        if let Some(Value::Str(id)) = m.get("__live_id") {
+            if let Some(v) = crate::live_dispatch::read_live_field(id, key) {
+                return v;
+            }
+        }
+    }
+    Value::Null
+}
+
 pub fn getExchangeProp(exchange: Value, prop: Value, optional_args: &[Value]) -> Value {
-    let res = get_value(&exchange, &prop);
+    let res = match &prop {
+        Value::Str(k) => read_exchange_field(&exchange, k),
+        _ => Value::Null,
+    };
     if !matches!(res, Value::Null) {
         return res;
     }
@@ -305,7 +324,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
     if let Value::Dict(m_arc) = snap {
         let mut m = std::sync::Arc::try_unwrap(m_arc).unwrap_or_else(|a| (*a).clone());
         m.insert("id".to_string(), exchange_id.clone());
-        // `__live_id` flags this snapshot for `ccxt::value::get_value`'s
+        // `__live_id` flags this snapshot for `ExchangeOps` / `KeyRead`'s
         // live-lookup fast path — heavy reads (`exchange.markets` etc.)
         // skip the deep-cloned snapshot copy and route to the cached
         // Core via `live_dispatch::live_lookup`.
@@ -614,6 +633,21 @@ pub trait ExchangeOps {
     /// Offline tests don't really wait — `sleep` is a no-op so retry
     /// loops resolve instantly.
     fn sleep(&self, ms: Value) -> impl std::future::Future<Output = Value>;
+    fn id(&self) -> Value;
+    fn alias(&self) -> Value;
+    fn hostname(&self) -> Value;
+    fn api(&self) -> Value;
+    fn urls(&self) -> Value;
+    fn has(&self) -> Value;
+    fn options(&self) -> Value;
+    fn markets(&self) -> Value;
+    fn currencies(&self) -> Value;
+    fn symbols(&self) -> Value;
+    fn timeframes(&self) -> Value;
+    fn features(&self) -> Value;
+    fn last_request_url(&self) -> Value;
+    fn last_request_body(&self) -> Value;
+    fn last_request_headers(&self) -> Value;
 }
 
 impl ExchangeOps for Value {
@@ -643,9 +677,8 @@ impl ExchangeOps for Value {
     /// `market(symbol)` — look the unified symbol up in this exchange
     /// value's `markets` map (offline exchanges carry markets inline).
     /// For a `__live_id` snapshot, resolve the single market off the
-    /// cached Core instead of `get_value(self, "markets")`, which would
-    /// deep-clone the entire ~4k-market map on every call — the
-    /// validators call this once per item, so that clone dominated
+    /// cached Core instead of reading the whole ~4k-market map on every call —
+    /// the validators call this once per item, so that clone dominated
     /// large-collection loops (fetchTickers/loadMarkets).
     fn market(&self, symbol: Value) -> Value {
         if let (Value::Dict(m), Value::Str(sym)) = (self, &symbol) {
@@ -654,8 +687,8 @@ impl ExchangeOps for Value {
                 if !matches!(mkt, Value::Null) { return mkt; }
             }
         }
-        let markets = get_value(self, &Value::Str("markets".into()));
-        get_value(&markets, &symbol)
+        let markets = read_exchange_field(self, "markets");
+        markets.as_map().and_then(|m| symbol.as_str().and_then(|k| m.get(k)).cloned()).unwrap_or(Value::Null)
     }
     fn set_sandbox_mode(&self, _enabled: Value) { /* stub — no live exchange */ }
     /// Deep-merges `options` into this exchange value's `options` map
@@ -664,7 +697,7 @@ impl ExchangeOps for Value {
         // Record the delta so the static-WS dispatch can push per-case options
         // (e.g. okx watchOrderBook.depth) to the fresh Core — see live_dispatch.
         crate::live_dispatch::ws_test_options_accumulate(options.clone());
-        let current = get_value(self, &Value::Str("options".into()));
+        let current = read_exchange_field(self, "options");
         let merged = with_base(|e| e.deep_extend(current, &[options]));
         if let Value::Dict(m) = self {
             std::sync::Arc::make_mut(m).insert("options".into(), merged.clone());
@@ -703,11 +736,21 @@ impl ExchangeOps for Value {
         with_base(|e| e.decimal_to_precision(n, rounding, precision, o))
     }
     async fn sleep(&self, _ms: Value) -> Value { Value::Null }
+    fn id(&self) -> Value { read_exchange_field(self, "id") }
+    fn alias(&self) -> Value { read_exchange_field(self, "alias") }
+    fn hostname(&self) -> Value { read_exchange_field(self, "hostname") }
+    fn api(&self) -> Value { read_exchange_field(self, "api") }
+    fn urls(&self) -> Value { read_exchange_field(self, "urls") }
+    fn has(&self) -> Value { read_exchange_field(self, "has") }
+    fn options(&self) -> Value { read_exchange_field(self, "options") }
+    fn markets(&self) -> Value { read_exchange_field(self, "markets") }
+    fn currencies(&self) -> Value { read_exchange_field(self, "currencies") }
+    fn symbols(&self) -> Value { read_exchange_field(self, "symbols") }
+    fn timeframes(&self) -> Value { read_exchange_field(self, "timeframes") }
+    fn features(&self) -> Value { read_exchange_field(self, "features") }
+    fn last_request_url(&self) -> Value { read_exchange_field(self, "last_request_url") }
+    fn last_request_body(&self) -> Value { read_exchange_field(self, "last_request_body") }
+    fn last_request_headers(&self) -> Value { read_exchange_field(self, "last_request_headers") }
 }
 
-// Test-only Value helpers moved out of ccxt-common/src/runtime.rs (0 library call sites).
-/// Test-only dynamic element access on a boxed `Value`.
-pub fn get_value(obj: &Value, key: impl ccxt::value::ValueKey) -> Value {
-    key.with_key(|k| ccxt::value::KeyRead::read(obj, k))
-}
 

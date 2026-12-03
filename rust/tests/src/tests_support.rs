@@ -61,7 +61,7 @@ pub mod shared {
                 return crate::live_dispatch::has_market(id, sym);
             }
         }
-        let markets = crate::test_helpers::get_value(ex, &Value::Str("markets".into()));
+        let markets = crate::test_helpers::ExchangeOps::markets(ex);
         matches!((&markets, symbol), (Value::Dict(m), Value::Str(k)) if m.contains_key(k.as_ref()))
     }
 
@@ -171,12 +171,10 @@ pub mod shared {
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = crate::test_helpers::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = ticker.as_map().and_then(|m| m.get("symbol")).cloned().unwrap_or(Value::Null);
             if !matches!(symbol, Value::Null) && market_exists(&exchange, &symbol) {
-                let has_ohlcv = crate::test_helpers::get_value(
-                    &crate::test_helpers::get_value(&exchange, &Value::Str("has".into())),
-                    &Value::Str("fetchOHLCV".into()),
-                );
+                let has_ohlcv = crate::test_helpers::ExchangeOps::has(&exchange)
+                    .as_map().and_then(|m| m.get("fetchOHLCV")).cloned().unwrap_or(Value::Null);
                 if crate::test_helpers::is_true(&has_ohlcv) {
                     return true;
                 }
@@ -199,7 +197,7 @@ pub mod shared {
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = crate::test_helpers::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = ticker.as_map().and_then(|m| m.get("symbol")).cloned().unwrap_or(Value::Null);
             if !matches!(symbol, Value::Null) {
                 if !market_exists(&exchange, &symbol) {
                     return;
@@ -216,15 +214,24 @@ pub mod shared {
         }
     }
 
-    /// `exchange_prop(entry, key)` — reads `entry[key]`. The TS test
-    /// uses this for both plain dicts AND for the exchange struct
-    /// itself (`exchangeProp(exchange, 'tokenBucket')`). In Rust the
-    /// exchange struct doesn't expose dynamic property lookup, so
-    /// when called with an Exchange we return Null and the assertion
-    /// downstream becomes a no-op.
+    /// `exchange_prop(entry, key)` — reads `entry[key]` from a plain dict,
+    /// serialized `Exchange`, or `__live_id` snapshot.
     pub fn exchange_prop<E: AsValue>(entry: E, key: Value) -> Value {
         let v = entry.as_value();
-        crate::test_helpers::get_value(&v, &key)
+        let Some(k) = key.as_str() else { return Value::Null; };
+        if let Value::Dict(m) = &v {
+            if let Some(val) = m.get(k) {
+                if !matches!(val, Value::Null) {
+                    return val.clone();
+                }
+            }
+            if let Some(Value::Str(id)) = m.get("__live_id") {
+                if let Some(val) = crate::live_dispatch::read_live_field(id, k) {
+                    return val;
+                }
+            }
+        }
+        Value::Null
     }
     pub fn log_template<E: AsValue>(_e: E, _method: Value, _entry: Value) -> Value { Value::Str(String::new().into()) }
     pub fn string_value(v: Value) -> Value { v }

@@ -12239,7 +12239,7 @@ impl std::ops::DerefMut for ${coreName} {
                 // catch_unwind keeps the catch body, so a test can assert that a call throws
                 content = this.rewriteTryCatchAsync(content);
                 content = this.autoCloneCallArgs(content);
-                content = this.rewriteValueFieldAccess(content);
+                content = h141r07RewriteTestValueFieldAccess(content, 'base');
                 content = this.rewriteGetValueAssignments(content);
                 content = this.stripMutSelfFieldClones(content);
                 content = this.rewriteSelfFieldMutCloneCast(content);
@@ -12354,7 +12354,7 @@ impl std::ops::DerefMut for ${coreName} {
                     '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
                     'use ccxt::Value;',
                     'use ccxt::runtime::*;',
-                    'use crate::test_helpers::{is_true, get_value};',
+                    'use crate::test_helpers::{is_true};',
                     // The transpiled tests reference bare types `ArrayCache`, `ArrayCacheByTimestamp`, etc. from `'../../base/ws/Cache.js'` — provide them via the tests_support stubs.
                     'use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};',
                     'use ccxt::exchange_generated::ExchangeBase;',
@@ -12427,7 +12427,7 @@ impl std::ops::DerefMut for ${coreName} {
                 content = this.regexAll(content, this.getRustRegexes(asyncMethods));
                 content = this.wrapBoolValueArgs(content);
                 content = this.autoCloneCallArgs(content);
-                content = this.rewriteValueFieldAccess(content);
+                content = h141r07RewriteTestValueFieldAccess(content, 'base');
                 content = this.rewriteGetValueAssignments(content);
                 content = this.stripMutSelfFieldClones(content);
                 content = this.rewriteSelfFieldMutCloneCast(content);
@@ -12455,7 +12455,7 @@ impl std::ops::DerefMut for ${coreName} {
                         return `${cls}::new(${args}, Value::Null)`;
                     },
                 );
-                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true, get_value};', 'use ccxt::pro::*;', '', content, ].join('\n')
+                const file = [ ...this.createGeneratedHeader(), '#![allow(unused, non_snake_case, dead_code, clippy::all)]', 'use ccxt::Value;', 'use ccxt::runtime::*;', 'use crate::test_helpers::{is_true};', 'use ccxt::pro::*;', '', content, ].join('\n')
                     .replace(/\bstd::collections::HashMap\b/g, 'indexmap::IndexMap');
                 overwriteFileAndFolder(outFile, file);
                 log.magenta('→', (outFile as any).yellow);
@@ -12590,11 +12590,10 @@ impl std::ops::DerefMut for ${coreName} {
         content = this.wrapBoolValueArgs(content);
         content = this.rewriteTryCatchAsync(content);
         content = this.autoCloneCallArgs(content);
-        // `symbol in exchange.markets` → `in_op(get_value(exchange, "markets"), symbol)` deep-clones the whole markets map. In `test.ticker.rs` that guard runs once per ticker, so for a 3...
-        content = this.rewriteValueFieldAccess(content);
+        // Route `symbol in exchange.markets` through `market_exists` instead of cloning the full markets map.
+        content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
         content = this.rewriteGetValueAssignments(content);
-        // MUST run after `rewriteValueFieldAccess` — that pass turns `exchange.markets` into `get_value(&exchange, "markets")`, which would otherwise deep-clone the markets map.
-        content = content.replace( /matches!\(\(&get_value\(&exchange, &Value::Str\("markets"\.to_string\(\)\)\), &(\w+)(?:\.clone\(\))?\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
+        content = content.replace( /matches!\(\(&exchange\.markets\(\), &(\w+)(?:\.clone\(\))?\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)/g, 'crate::tests_support::shared::market_exists(&exchange, &$1)', );
         content = this.rewriteSelfFieldMutCloneCast(content);
         content = this.markMethodsAsyncIfBodyAwaits(content);
         // Belt + braces: mark a fn async if its body holds `.await`.
@@ -12709,7 +12708,7 @@ impl std::ops::DerefMut for ${coreName} {
         const methodTests = written.filter(w => w.isMethodTest);
         const arms = methodTests.map(w => {
             const stem = w.name.replace(/^test\./, '');
-            const extra = Array.from({ length: w.extraArgs }, (_, i) => `, get_value(&args, &Value::Int(${i}))`).join('');
+            const extra = Array.from({ length: w.extraArgs }, (_, i) => `, args.as_array().and_then(|__a| __a.get(${i})).cloned().unwrap_or(Value::Null)`).join('');
             const call = `${w.entry}(exchange, skipped${extra})${w.isAsync ? '.await' : ''}`;
             return `        "${stem}" => { ${call}; }`;
         }).join('\n');
@@ -12718,7 +12717,6 @@ impl std::ops::DerefMut for ${coreName} {
             ...this.createGeneratedHeader(),
             '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
             'use ccxt::Value;',
-            'use crate::test_helpers::get_value;',
             '',
             modLines,
             '',
@@ -12783,7 +12781,7 @@ impl std::ops::DerefMut for ${coreName} {
         const modLines = written.map(w => `#[path = "${w.name}.rs"] pub mod ${this.modIdentFor(w.name)};\n` + `pub use ${this.modIdentFor(w.name)}::${w.entry};`, ).join('\n');
         const arms = written.map(w => {
             const stem = w.name.replace(/^test\./, '');
-            const extra = Array.from({ length: w.extraArgs }, (_, i) => `, get_value(&args, &Value::Int(${i}))`).join('');
+            const extra = Array.from({ length: w.extraArgs }, (_, i) => `, args.as_array().and_then(|__a| __a.get(${i})).cloned().unwrap_or(Value::Null)`).join('');
             const call = `${w.entry}(exchange, skipped${extra})${w.isAsync ? '.await' : ''}`;
             return `        "${stem}" => { ${call}; }`;
         }).join('\n');
@@ -12792,7 +12790,6 @@ impl std::ops::DerefMut for ${coreName} {
             ...this.createGeneratedHeader(),
             '#![allow(unused, non_snake_case, dead_code, clippy::all)]',
             'use ccxt::Value;',
-            'use crate::test_helpers::get_value;',
             '// The watch* tests validate results with the REST base validators —',
             '// re-export them so the sibling modules resolve them via `use super::*`.',
             'pub use crate::exchange_transpiled::{',
@@ -12848,7 +12845,7 @@ impl std::ops::DerefMut for ${coreName} {
             // Go-style interface dispatch: retype `exchange.<live_method>(args)` → `crate::live_dispatch::dispatch(&exchange, "<method>", vec![args])`. Mirrors what runExchangeTestPipeline do...
             content = this.rewriteExchangeMethodCalls(content);
             content = this.autoCloneCallArgs(content);
-            content = this.rewriteValueFieldAccess(content);
+            content = h141r07RewriteTestValueFieldAccess(content, 'exchange');
             content = this.rewriteGetValueAssignments(content);
             content = this.stripMutSelfFieldClones(content);
             content = this.rewriteSelfFieldMutCloneCast(content);
@@ -13895,4 +13892,67 @@ function h140r07PushMutSeeds(content: string): Set<string> {
         if (pushRe.test(content.slice(braceIdx, j + 1))) seeds.add(m[1]);
     }
     return seeds;
+}
+// ---- H141-R07: concrete ExchangeOps / Map property access in test pipelines ----
+function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exchange'): string {
+    const exchangeFields = new Set([
+        'id', 'alias', 'hostname', 'api', 'urls', 'has', 'options', 'markets',
+        'currencies', 'symbols', 'timeframes', 'features', 'last_request_url',
+        'last_request_body', 'last_request_headers',
+    ]);
+    const skipObjs = new Set(['self', 'crate', 'std', 'Value', 'Self', 'Some', 'None', 'Ok', 'Err', 'Box', 'true', 'false']);
+    let out = '';
+    let i = 0;
+    let inStr = false;
+    let escape = false;
+    const isIdentStart = (c: string) => /[a-zA-Z_]/.test(c);
+    const isIdentCont  = (c: string) => /[a-zA-Z0-9_]/.test(c);
+    while (i < content.length) {
+        const c = content[i];
+        if (escape) { out += c; escape = false; i++; continue; }
+        if (c === '\\' && inStr) { out += c; escape = true; i++; continue; }
+        if (c === '"') { inStr = !inStr; out += c; i++; continue; }
+        if (inStr) { out += c; i++; continue; }
+        if (c === '/' && content[i + 1] === '/') { while (i < content.length && content[i] !== '\n') { out += content[i]; i++; } continue; }
+        if (c === '/' && content[i + 1] === '*') {
+            out += '/*';
+            i += 2;
+            while (i < content.length && !(content[i] === '*' && content[i + 1] === '/')) { out += content[i]; i++; }
+            if (i < content.length) { out += '*/'; i += 2; }
+            continue;
+        }
+        if (isIdentStart(c)) {
+            let j = i + 1;
+            while (j < content.length && isIdentCont(content[j])) j++;
+            const obj = content.slice(i, j);
+            if (content[j] !== '.') { out += obj; i = j; continue; }
+            const prev = i > 0 ? content[i - 1] : '';
+            if (prev === ':' || prev === '.') { out += obj; i = j; continue; }
+            let k = j + 1;
+            if (!isIdentStart(content[k] || '')) { out += obj; i = j; continue; }
+            while (k < content.length && isIdentCont(content[k])) k++;
+            const field = content.slice(j + 1, k);
+            const next = content[k];
+            const next2 = content[k + 1];
+            if (next === '(' || (next === ':' && next2 === ':') || (next === '=' && next2 !== '=')) { out += content.slice(i, k); i = k; continue; }
+            if (skipObjs.has(obj) || !/^[a-z]/.test(obj)) { out += content.slice(i, k); i = k; continue; }
+            if (/&mut\s+$/.test(content.slice(Math.max(0, i - 16), i))) { out += content.slice(i, k); i = k; continue; }
+            let k2 = k;
+            while (k2 < content.length && (content[k2] === ' ' || content[k2] === '\t')) k2++;
+            if (content[k2] === '=' && content[k2 + 1] !== '=') {
+                out += `get_value(&${obj}, &Value::Str("${field}".to_string()))`;
+            } else if (mode === 'base' && /^exchange\d*$/.test(obj)) {
+                out += `${obj}.prop(&Value::Str("${field}".into()))`;
+            } else if (mode === 'exchange' && obj === 'exchange' && exchangeFields.has(field)) {
+                out += `exchange.${field}()`;
+            } else {
+                out += `${obj}.as_map().and_then(|__m| __m.get("${field}")).cloned().unwrap_or(Value::Null)`;
+            }
+            i = k;
+            continue;
+        }
+        out += c;
+        i++;
+    }
+    return out;
 }

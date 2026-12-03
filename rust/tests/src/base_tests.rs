@@ -4,7 +4,7 @@
 use ccxt::value::{
     Value, safe_string, safe_number, safe_integer, safe_bool, deep_extend,
 };
-use crate::test_helpers::get_value;
+
 use ccxt::precise::Precise;
 use indexmap::IndexMap as HashMap;
 
@@ -104,21 +104,21 @@ fn test_get_insert_value() -> Result<(), String> {
     m.insert("a".to_string(), Value::Int(1));
     let mut v = Value::Map(m);
 
-    let got = get_value(&v, &Value::from("a"));
-    assert_true!(got == Value::Int(1), "get_value map hit");
+    let got = v.as_map().and_then(|m| m.get("a")).cloned().unwrap_or(Value::Null);
+    assert_true!(got == Value::Int(1), "dict map hit");
 
     if let Value::Dict(d) = &mut v {
         std::sync::Arc::make_mut(d).insert("b".to_string(), Value::Int(2));
     }
-    let got_b = get_value(&v, &Value::from("b"));
+    let got_b = v.as_map().and_then(|m| m.get("b")).cloned().unwrap_or(Value::Null);
     assert_true!(got_b == Value::Int(2), "dict map insert");
 
     let arr = Value::Array(vec![Value::Int(10), Value::Int(20), Value::Int(30)]);
-    let got_idx = get_value(&arr, &Value::Int(1));
-    assert_true!(got_idx == Value::Int(20), "get_value array index");
+    let got_idx = arr.as_array().and_then(|a| a.get(1)).cloned().unwrap_or(Value::Null);
+    assert_true!(got_idx == Value::Int(20), "array index hit");
 
-    let miss = get_value(&v, &Value::from("missing"));
-    assert_true!(matches!(miss, Value::Null), "get_value miss is Null");
+    let miss = v.as_map().and_then(|m| m.get("missing")).cloned().unwrap_or(Value::Null);
+    assert_true!(matches!(miss, Value::Null), "dict miss is Null");
     Ok(())
 }
 
