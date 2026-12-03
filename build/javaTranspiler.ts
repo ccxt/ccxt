@@ -2237,7 +2237,7 @@ class NewTranspiler {
         const java = this.transpiler.transpileJavaByPath(jsFile);
         let content = java.content;
         content = this.regexAll(content, [
-            [/\s*public\sObject\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
+            [/\s*public\s(?:Object|boolean)\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
             [/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/gm, `, $1()$2`],
             [/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/gm, `, $1()$2`], // quick fix to replace twice
             [/assert/g, 'Assert'],
@@ -2267,7 +2267,7 @@ class NewTranspiler {
                 [/assert/g, 'Assert'],
                 [/Object exchange(?=[,)])/g, 'Exchange exchange'],
                 [/new ccxt\.Exchange/gm, 'new Exchange'],
-                [/\s*public\sObject\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
+                [/\s*public\s(?:Object|boolean)\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
                 [/testSharedMethods.AssertDeepEqual/gm, 'AssertDeepEqual'], // deepEqual added
             ]).trim()
             // cast callDynamically to CompletableFuture when .join() is called on the result
@@ -2499,6 +2499,7 @@ class NewTranspiler {
             if (filename === 'test.sharedMethods') {
                 contentIndentend = this.regexAll(contentIndentend, [
                     [/public void /g, 'public static void '], // make tests static
+                    [/public boolean /g, 'public static boolean '],
                     [/public (java\.util\.concurrent\.CompletableFuture<[^()\n]+>) /g, 'public static $1 '], // make tests static
                     [/public ((?:java\.util\.)?List<Object>) /g, 'public static $1 '],
                     [/public Object /g, 'public static Object ']
@@ -2507,6 +2508,7 @@ class NewTranspiler {
             } else {
                 contentIndentend = this.regexAll(contentIndentend, [
                     [/public void/g, 'public static void'], // make tests static
+                    [/public boolean /g, 'public static boolean '],
                     [/async public Task/g, 'async static public Task'], // make tests static
                     [/public object /g, 'public static object '],
                 ])
@@ -4385,7 +4387,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
 export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(isTrue|isEqual|callDynamically)\(/g;
+    const re = /\bHelpers\.(isEqual|callDynamically)\(/g;
     if (!re.test (content)) return content;
     re.lastIndex = 0;
     let out = content.replace (re, 'TestHelpers.$1(');

@@ -29,16 +29,19 @@ public class TestAfterConstructor extends BaseTest
             Assert(exchange.inArray(tokenBucket.get("capacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
             Object cost = exchange.parseToNumeric(exchange.safeString2(tokenBucket, "cost", "defaultCost")); // python sync, todo fix
             Assert(exchange.inArray(cost, new java.util.ArrayList<Object>(java.util.Arrays.asList(1, 1))));
-            Assert(!(tokenBucket != null && tokenBucket.containsKey("maxCapacity")) || TestHelpers.isTrue(exchange.inArray(tokenBucket.get("maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000)))));
+            Assert(!(tokenBucket != null && tokenBucket.containsKey("maxCapacity")) || exchange.inArray(tokenBucket.get("maxCapacity"), new java.util.ArrayList<Object>(java.util.Arrays.asList(1000, 1000))));
         }
-        public void helperTestSandboxState(Exchange exchange, Object... optionalArgs)
+        public void helperTestSandboxState(Exchange exchange)
         {
-            Object shouldBeEnabled = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
+            helperTestSandboxState(exchange, true);
+        }
+        public void helperTestSandboxState(Exchange exchange, boolean shouldBeEnabled)
+        {
             Assert(!TestHelpers.isEqual(exchange.urls, null));
             Assert(exchange.urls != null && exchange.urls.containsKey("test"));
             Assert("GO_SKIP_START");
             Object isSandboxModeEnabled = exchange.getProperty(exchange, "isSandboxModeEnabled");
-            if (TestHelpers.isTrue(shouldBeEnabled))
+            if (shouldBeEnabled)
             {
                 Assert(isSandboxModeEnabled);
                 java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
@@ -47,7 +50,7 @@ public class TestAfterConstructor extends BaseTest
                 Assert(TestHelpers.isEqual(apiBackupUrls.get("public"), "https://example.com"));
             } else
             {
-                Assert(!TestHelpers.isTrue(isSandboxModeEnabled));
+                Assert(!Boolean.TRUE.equals(isSandboxModeEnabled));
                 java.util.Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new java.util.HashMap<String, Object>() {{}});
                 java.util.Map<String, Object> testUrls = exchange.safeDict(exchange.urls, "test", new java.util.HashMap<String, Object>() {{}});
                 Assert(TestHelpers.isEqual(apiUrls.get("public"), "https://example.com"));

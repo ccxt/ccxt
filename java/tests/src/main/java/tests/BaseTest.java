@@ -128,10 +128,6 @@ public class BaseTest {
         return TestHelpers.isEqual(a, b);
     }
 
-    public static boolean isTrue(Object a) {
-        return TestHelpers.isTrue(a);
-    }
-
     public static Object encode(Object a) {
         return a;
     }

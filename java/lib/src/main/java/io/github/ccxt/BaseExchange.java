@@ -1172,7 +1172,7 @@ public class BaseExchange {
         return String.valueOf(exc);
     }
 
-    public Object isDictionary(Object value)
+    public boolean isDictionary(Object value)
     {
         return value instanceof java.util.Map;
     }
@@ -5068,7 +5068,7 @@ public Map<String, Object> describe()
          * @returns {object | undefined}
          */
         Object value = this.safeValueN(dictionaryOrList, keys, defaultValue);
-        if (Boolean.TRUE.equals(this.isDictionary(value)))
+        if (this.isDictionary(value))
         {
             return value;
         }
@@ -5084,7 +5084,7 @@ public Map<String, Object> describe()
          * @returns {object | undefined}
          */
         Object value = this.safeValue(dictionaryOrList, key, defaultValue);
-        if (Boolean.TRUE.equals(this.isDictionary(value)))
+        if (this.isDictionary(value))
         {
             return value;
         }
@@ -5100,12 +5100,12 @@ public Map<String, Object> describe()
          * @returns {object | undefined}
          */
         Object value = this.safeValue(dictionaryOrList, key1);
-        if (Boolean.TRUE.equals(this.isDictionary(value)))
+        if (this.isDictionary(value))
         {
             return value;
         }
         Object value2 = this.safeValue(dictionaryOrList, key2);
-        if (Boolean.TRUE.equals(this.isDictionary(value2)))
+        if (this.isDictionary(value2))
         {
             return value2;
         }

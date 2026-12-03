@@ -61,28 +61,6 @@ public class TestHelpers {
         try { return Double.parseDouble(String.valueOf(o)); } catch (NumberFormatException ex) { return 0.0; }
     }
 
-    public static boolean isTrue(Object value) {
-        if (value == null) return false;
-        value = normalizeIntIfNeeded(value);
-        if (value instanceof Boolean) {
-            return (Boolean) value;
-        } else if (value instanceof Long) {
-            return ((Long) value) != 0L;
-        } else if (value instanceof Integer) {
-            return ((Integer) value) != 0;
-        } else if (value instanceof Double) {
-            return ((Double) value) != 0.0;
-        } else if (value instanceof String) {
-            return !((String) value).isEmpty();
-        } else if (value instanceof List) {
-            return !((List<?>) value).isEmpty();
-        } else if (value instanceof Map) {
-            return true;
-        } else {
-            return false;
-        }
-    }
-
     private static Long toLong(Object o) {
         if (o instanceof Long) return (Long) o;
         if (o instanceof Integer) return ((Integer) o).longValue();

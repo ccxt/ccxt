@@ -63,7 +63,7 @@ public class TestExtend extends BaseTest
             java.util.Map<String, Object> extended = exchange.extend(obj1, obj2);
             tbfeCheckExtended(exchange, extended, true);
         }
-        public void tbfeCheckExtended(Exchange exchange, java.util.Map<String, Object> extended, Object hasSub)
+        public void tbfeCheckExtended(Exchange exchange, java.util.Map<String, Object> extended, boolean hasSub)
         {
             Assert(TestHelpers.isEqual(extended.get("a"), 2));
             java.util.List<Object> bList = exchange.safeList(extended, "b", new java.util.ArrayList<Object>());
@@ -77,7 +77,7 @@ public class TestExtend extends BaseTest
             Assert(TestHelpers.isEqual(extended.get("e"), null));
             Assert(TestHelpers.isEqual(extended.get("other1"), "x"));
             Assert(TestHelpers.isEqual(extended.get("other2"), "y"));
-            if (TestHelpers.isTrue(hasSub))
+            if (hasSub)
             {
                 Assert(extended != null && extended.containsKey("sub"));
             }
