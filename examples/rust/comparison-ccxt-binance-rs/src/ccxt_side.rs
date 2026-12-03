@@ -24,7 +24,7 @@ use ccxt::{Config, Params, Value};
 
 /// `(symbol, a, b)` — bids/asks for a book, or `(trades_in_batch, 0)` for the tape.
 pub type WatchResult = (String, usize, usize);
-use ccxt_pro::{Binance, ExchangeBase, TypedExchange};
+use ccxt_pro::{Binance, ExchangeRuntime};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 

@@ -75,8 +75,8 @@ impl Kucoinfutures {
     pub fn dispatch_ws_handler(&mut self, __name: &impl crate::pro::cache::CacheKey, args: &[crate::Value]) -> crate::Value {
         let __n = match __name.strict() { Some(s) => s, None => return crate::Value::Null };
         match __n {
-            "fetch_bids_asks" => { crate::exchange_stubs::enqueue_spawn("fetch_bids_asks", args.to_vec()); crate::Value::Null },
-            "transfer" => { crate::exchange_stubs::enqueue_spawn("transfer", args.to_vec()); crate::Value::Null },
+            "fetch_bids_asks" => { self.enqueue_spawn("fetch_bids_asks", args.to_vec()); crate::Value::Null },
+            "transfer" => { self.enqueue_spawn("transfer", args.to_vec()); crate::Value::Null },
             _ => crate::Value::Null,
         }
     }

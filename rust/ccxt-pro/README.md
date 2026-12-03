@@ -6,7 +6,7 @@ Each exchange struct carries both the streaming surface and the REST surface, so
 instance can subscribe and trade:
 
 ```rust
-use ccxt_pro::{Binance, Params};
+use ccxt_pro::{shared::Binance, Params};
 
 let exchange = Binance::new(None);
 exchange.load_markets(false, ()).await?;
@@ -22,10 +22,13 @@ Requires a Tokio runtime. For the REST-only surface see
 
 WebSocket connections, subscriptions, authentication futures, and scheduled
 callbacks belong to an exchange instance. Two instances using the same endpoint
-do not share their private sessions. Closing an instance cancels its pending
-futures and waits for its socket tasks to stop; another instance is unaffected.
+do not share their private sessions. Both concrete and shared APIs support
+explicit close: concrete types delegate to `Exchange::close(&mut self)`, while
+shared handles expose `Shared::close(&self)`. Explicit close cancels pending
+futures and waits for socket tasks to stop; another instance is unaffected.
+Concrete instance Drop queues cleanup but cannot await completion.
 
-`ccxt_pro::Binance` and `ccxt_pro::Binanceusdm` expose shared `&self` methods.
+`ccxt_pro::shared::Binance` and `ccxt_pro::shared::Binanceusdm` expose shared `&self` methods.
 Cloning either handle shares the same canonical exchange state, connections,
 caches, authentication flights, request IDs, HTTP pool, and rate limiter. It
 does not create another exchange instance. Pending network operations do not
@@ -48,7 +51,11 @@ cancelling a `watch_multiple` race only detaches that consumer.
 transports and scheduled jobs. Reopening a closed session requires a new
 instance. Configure through `new`/`with_config`; the synchronous `with_core`
 hook exists for low-level configuration and inspection, not asynchronous work.
-Direct field access through the shared root aliases is intentionally removed.
+Shared handles do not expose direct fields or implement the single-owner
+`TypedExchange` trait. The existing crate-root `ccxt_pro::Binance` and
+`ccxt_pro::Binanceusdm` remain concrete, mutable APIs with their original fields,
+setters and `TypedExchange` support. Choose the `shared` namespace explicitly
+when concurrent operations on one session are required.
 
 Other venues and the low-level `ccxt_pro::pro::<venue>` structs still use the
 single-owner generated API. The `pro::with_exchange` visitor also remains a
@@ -68,7 +75,7 @@ From the repository root, these use local fixtures, not exchange credentials:
 ```bash
 cargo test --manifest-path rust/Cargo.toml -p ccxt-common --locked
 cargo test --manifest-path rust/Cargo.toml -p ccxt-pro --no-default-features --features binance,binanceusdm --test ws_instance_isolation --locked
-cargo test --manifest-path rust/ccxt-async-gen/Cargo.toml --locked
+cargo test --manifest-path rust/Cargo.toml -p ccxt-async-gen --locked
 ```
 
 The transport tests bind loopback sockets. They cover connection isolation,

@@ -233,6 +233,7 @@ dependencies = [
  "ccxt-base",
  "futures",
  "indexmap",
+ "tokio",
 ]
 
 [[package]]

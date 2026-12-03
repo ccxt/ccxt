@@ -10369,11 +10369,11 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     }
                 }  else if (topic.as_deref() == Some("ticker")) {
                     if (matches!(&self.tickers, Value::Dict(__d) if __d.contains_key(symbol.as_str()))) {
-                        if let (Value::Dict(__d), Some(__k)) = (&mut self.tickers.clone(), Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
+                        if let (Value::Dict(__d), Some(__k)) = (&mut self.tickers, Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                     }
                 }  else if (topic.as_deref() == Some("bidsasks")) {
                     if (matches!(&self.bidsasks, Value::Dict(__d) if __d.contains_key(symbol.as_str()))) {
-                        if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks.clone(), Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
+                        if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks, Some(symbol.as_str())) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                     }
                 }
             }
@@ -10405,7 +10405,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     while { if !__for_first_184 { i += 1; } __for_first_184 = false; i < (tickerSymbols.len() as i64) } {
                     let mut tickerSymbol: Option<String> = tickerSymbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     if (matches!((&self.tickers, tickerSymbol.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
-                        if let (Value::Dict(__d), Some(__k)) = (&mut self.tickers.clone(), tickerSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
+                        if let (Value::Dict(__d), Some(__k)) = (&mut self.tickers, tickerSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                     }
                 }
                 }
@@ -10417,7 +10417,7 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
                     while { if !__for_first_185 { i += 1; } __for_first_185 = false; i < (bidsaskSymbols.len() as i64) } {
                     let mut bidsaskSymbol: Option<String> = bidsaskSymbols.get(i as usize).and_then(Value::as_str).map(str::to_owned);
                     if (matches!((&self.bidsasks, bidsaskSymbol.as_deref()), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {
-                        if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks.clone(), bidsaskSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
+                        if let (Value::Dict(__d), Some(__k)) = (&mut self.bidsasks, bidsaskSymbol.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }
                     }
                 }
                 }

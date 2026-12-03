@@ -7,7 +7,7 @@ export function needsRustNativeTests(paths) {
         (path.startsWith('rust/ccxt-common/') && !path.endsWith('.md')) ||
         (path.startsWith('rust/ccxt-async-gen/')) ||
         (path.startsWith('rust/ccxt-pro/tests/')) ||
-        path === 'rust/ccxt-pro/src/shared.rs' ||
+        (path.startsWith('rust/ccxt-pro/src/') && !path.endsWith('.md')) ||
         path === 'rust/ccxt-pro/Cargo.toml' ||
         path.startsWith('ts/src/base/') ||
         path.startsWith('build/rust') ||

@@ -22,6 +22,12 @@ use tokio::{
     task::JoinHandle,
 };
 
+/// Opt-in concurrent session; the crate-root Binance retains its concrete API.
+#[cfg(feature = "binance")]
+pub type Binance = Shared<crate::pro::binance::Binance>;
+#[cfg(feature = "binanceusdm")]
+pub type Binanceusdm = Shared<crate::pro::binanceusdm::Binanceusdm>;
+
 pub trait ConcurrentCore: ExchangeBase + 'static {
     fn create(config: Option<Value>) -> Self;
     fn dispatch_frame(&mut self, client: Value, message: Value);
@@ -113,6 +119,10 @@ impl Drop for Execution {
 
 /// The permit protects only a poll, never a pending I/O operation. Core borrows
 /// are separately confined to synchronous with_core calls by the borrow checker.
+#[cfg_attr(
+    not(any(feature = "binance", feature = "binanceusdm")),
+    allow(dead_code)
+)]
 pub(crate) struct Operation<F> {
     id: u64,
     gate: Arc<AsyncMutex<()>>,
@@ -201,6 +211,10 @@ impl<C: ConcurrentCore> Shared<C> {
             Err(error) => std::panic::resume_unwind(error),
         }
     }
+    #[cfg_attr(
+        not(any(feature = "binance", feature = "binanceusdm")),
+        allow(dead_code)
+    )]
     pub(crate) fn operation<F: Future>(&self, future: F) -> Operation<F> {
         self.start_scheduler();
         Operation {

@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { generateRustSharedSessions, rustProRoot, sharedRustVenues } from '../generateRustWrappers.js';
 
-test ('shared Pro root is deterministic and only aliases migrated venues', () => {
+test ('shared Pro root preserves concrete exports and opts into concurrent handles', () => {
     const root = rustProRoot ();
     assert.equal (root, rustProRoot ());
     assert.match (root, /PLEASE DO NOT EDIT/);
@@ -13,9 +14,68 @@ test ('shared Pro root is deterministic and only aliases migrated venues', () =>
     for (const id of sharedRustVenues) {
         const type = id[0].toUpperCase () + id.slice (1);
         assert.ok (root.includes (`#[cfg(feature = "${id}")]\nmod shared_${id};`));
-        assert.ok (root.includes (`pub type ${type} = shared::Shared<pro::${id}::${type}>;`));
+        assert.ok (!root.includes (`pub type ${type} =`));
+        const shared = fs.readFileSync (new URL ('../../rust/ccxt-pro/src/shared.rs', import.meta.url), 'utf8');
+        assert.ok (shared.includes (`pub type ${type} = Shared<crate::pro::${id}::${type}>;`));
     }
     assert.doesNotMatch (root, /pub type (Okx|Bybit)/);
+    assert.match (root, /pub use pro::\*;/);
+});
+
+test ('generator shares the main workspace dependency closure and lockfile', () => {
+    const workspace = fs.readFileSync (new URL ('../../rust/Cargo.toml', import.meta.url), 'utf8');
+    const generator = fs.readFileSync (new URL ('../../rust/ccxt-async-gen/Cargo.toml', import.meta.url), 'utf8');
+    const lock = fs.readFileSync (new URL ('../../rust/Cargo.lock', import.meta.url), 'utf8');
+    const source = fs.readFileSync (new URL ('../generateRustWrappers.ts', import.meta.url), 'utf8');
+    assert.ok (workspace.includes ('"ccxt-async-gen"'));
+    assert.doesNotMatch (generator, /^\[workspace\]/m);
+    assert.equal (fs.existsSync (new URL ('../../rust/ccxt-async-gen/Cargo.lock', import.meta.url)), false);
+    assert.ok (lock.includes ('name = "ccxt-async-gen"'));
+    assert.ok (lock.includes ('name = "prettyplease"'));
+    assert.ok (source.includes ("path.join (root, 'rust/Cargo.toml'), '-p', 'ccxt-async-gen', '--locked'"));
+});
+
+test ('native changes type-check WS-gated compatibility examples in CI', () => {
+    const workflow = fs.readFileSync (new URL ('../../.github/workflows/rust.yml', import.meta.url), 'utf8');
+    const check = workflow.split ('- name: Check Rust WS example compatibility')[1];
+    assert.ok (check);
+    assert.match (check, /if: steps\.native-tests\.outputs\.enabled == 'true'/);
+    const step = check.split ('\n      - name:')[0];
+    assert.match (step, /--features ws --bins/);
+    assert.doesNotMatch (step, /--locked|cargo update/);
+});
+
+test ('example checks resolve local crate version bumps without a stale lock failure', () => {
+    const root = fs.mkdtempSync (path.join (os.tmpdir (), 'ccxt-example-version-'));
+    try {
+        const venue = path.join (root, 'venue');
+        fs.mkdirSync (path.join (venue, 'src'), { recursive: true });
+        fs.mkdirSync (path.join (root, 'src'));
+        const manifest = '[package]\nname = "fixture-venue"\nversion = "VERSION"\nedition = "2021"\n';
+        fs.writeFileSync (path.join (venue, 'Cargo.toml'), manifest.replace ('VERSION', '0.1.0'));
+        fs.writeFileSync (path.join (venue, 'src/lib.rs'), 'pub fn value() -> u8 { 1 }\n');
+        fs.writeFileSync (path.join (root, 'Cargo.toml'), '[package]\nname = "fixture-examples"\nversion = "0.1.0"\nedition = "2021"\n[features]\nws = []\n[dependencies]\nfixture-venue = { path = "venue" }\n');
+        fs.writeFileSync (path.join (root, 'src/main.rs'), 'fn main() { let _ = fixture_venue::value(); }\n');
+        const env = { ...process.env, CARGO_HOME: path.join (root, 'cargo-home'), CARGO_TARGET_DIR: path.join (root, 'target'), CARGO_NET_OFFLINE: 'true' };
+        const cargo = (...args: string[]) => execFileSync ('cargo', args, { cwd: root, env, stdio: 'pipe' });
+        cargo ('generate-lockfile', '--offline');
+        fs.writeFileSync (path.join (venue, 'Cargo.toml'), manifest.replace ('VERSION', '0.1.1'));
+        assert.throws (() => cargo ('check', '--offline', '--locked', '--features', 'ws', '--bins'));
+        cargo ('check', '--offline', '--features', 'ws', '--bins');
+        assert.ok (fs.readFileSync (path.join (root, 'Cargo.lock'), 'utf8').includes ('version = "0.1.1"'));
+    } finally {
+        fs.rmSync (root, { recursive: true, force: true });
+    }
+});
+
+test ('shared facade sources ship with the generated crate root', () => {
+    const root = fs.readFileSync (new URL ('../../rust/ccxt-pro/src/lib.rs', import.meta.url), 'utf8');
+    assert.equal (root, rustProRoot ());
+    for (const id of sharedRustVenues) {
+        const facade = fs.readFileSync (new URL (`../../rust/ccxt-pro/src/shared_${id}.rs`, import.meta.url), 'utf8');
+        assert.ok (facade.startsWith ('// Generated by ccxt-async-gen from the transpiled core.\n'));
+        assert.ok (facade.includes (`impl ConcurrentCore for crate::pro::${id}::`));
+    }
 });
 
 test ('missing base or WS inputs fail before publishing root exports', () => {

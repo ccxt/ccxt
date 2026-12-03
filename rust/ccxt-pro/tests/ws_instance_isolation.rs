@@ -8,7 +8,7 @@
 #![cfg(feature = "binance")]
 
 mod local {
-    use ccxt_pro::{get_value, runtime::json_parse, Binance, Value};
+    use ccxt_pro::{get_value, runtime::json_parse, shared::Binance, Value};
     use futures::{SinkExt, StreamExt};
     use std::{collections::HashMap, future::Future, net::SocketAddr, time::Duration};
     use tokio::{
@@ -119,7 +119,9 @@ mod local {
                             let connection_id = id;
                             connections.spawn(async move {
                                 let mut identity = None;
-                                let socket = accept_hdr_async(stream, |request: &Request, response: Response| {
+                            // Tungstenite fixes the callback's HTTP error response type.
+                            #[allow(clippy::result_large_err)]
+                            let socket = accept_hdr_async(stream, |request: &Request, response: Response| {
                                     identity = Some((
                                         request.headers().get("x-fixture-instance").unwrap().to_str().unwrap().to_owned(),
                                         request.uri().to_string(),
@@ -979,7 +981,7 @@ mod local {
                 server.endpoint("/private")
             ));
             let urls = field(&config, "urls");
-            let exchange = ccxt_pro::Binanceusdm::new(Some(config));
+            let exchange = ccxt_pro::shared::Binanceusdm::new(Some(config));
             exchange.with_core(|core| core.urls = urls);
             let consumers = async {
                 let (bars, balance, orders, time) = tokio::join!(

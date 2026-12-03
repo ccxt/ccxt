@@ -304,7 +304,7 @@ async fn main() -> Result<(), ccxt::ExchangeError> {
 ### Rust Pro (same-instance concurrency)
 
 ```rust
-use ccxt_pro::{Binance, Params};
+use ccxt_pro::{shared::Binance, Params};
 
 async fn concurrent_public_streams() -> Result<(), ccxt_pro::ExchangeError> {
     let exchange = Binance::new(None);
@@ -319,10 +319,12 @@ async fn concurrent_public_streams() -> Result<(), ccxt_pro::ExchangeError> {
 }
 ```
 
-The shared root handles currently cover `Binance` and `Binanceusdm` only. Clones
+The opt-in `ccxt_pro::shared` handles currently cover `Binance` and `Binanceusdm` only. Clones
 share state and transport, and closing one closes the session for every clone.
 Direct fields move to construction options or synchronous `with_core` inspection.
-Other venues and the raw/dynamic visitor APIs retain single-owner semantics.
+Crate-root `ccxt_pro::Binance` and `Binanceusdm` preserve their concrete fields,
+setters and generic `TypedExchange` API. Other venues and the raw/dynamic visitor
+APIs retain single-owner semantics.
 
 ---
 
