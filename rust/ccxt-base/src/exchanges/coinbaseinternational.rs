@@ -170,14 +170,14 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let mut price: Option<f64> = self.safe_number_k(trade.clone(), "price", &[]).as_f64();
         let mut amount: Option<f64> = self.safe_number_k(trade.clone(), "amount", &[]).as_f64();
         let mut amountString: Option<String> = self.safe_string_k_opt(trade.clone(), "amount", &[]);
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && (marketResolved).contract {
+        if (marketResolved).contract {
             amount = self.parse_number(self.safe_string_k(trade.clone(), "contracts", &[crate::precise::Precise::stringDiv(&amountString, &self.safe_string_k(&marketResolved, "contractSize", &[]))]), &[]).as_f64();
         }
         let mut priceString: Option<String> = self.safe_string_k_opt(trade.clone(), "price", &[]);
         let mut cost: Option<f64> = None;
         if (amountString.is_some()) && (priceString.is_some()) {
             cost = self.parse_number(crate::precise::Precise::stringMul(&amountString, &priceString), &[]).as_f64();
-            if self.is_native_deribit_credentials().as_bool() == Some(true) && ((marketResolved).inverse == Some(true)) && !(marketResolved).option {
+            if ((marketResolved).inverse == Some(true)) && !(marketResolved).option {
                 cost = self.parse_number(crate::precise::Precise::stringDiv(&amountString, &priceString), &[]).as_f64();
             }
         }
@@ -189,16 +189,13 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
                 m.insert("currency".to_string(), feeCurrency.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let mut takerOrMaker: Option<String> = None;
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            let mut liquidities: indexmap::IndexMap<String, Value> = ({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("M".to_string(), Value::Str("maker".into()));
-                    m.insert("T".to_string(), Value::Str("taker".into()));
-                m
-            });
-            takerOrMaker = self.safe_string_opt(&liquidities, self.safe_string_k(trade.clone(), "liquidity", &[]), &[]);
-        }
+        let mut liquidities: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("M".to_string(), Value::Str("maker".into()));
+                m.insert("T".to_string(), Value::Str("taker".into()));
+            m
+        });
+        let mut takerOrMaker: Option<String> = self.safe_string_opt(&liquidities, self.safe_string_k(trade.clone(), "liquidity", &[]), &[]);
         return self.safe_trade(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), trade.clone());
@@ -209,7 +206,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("type".to_string(), self.safe_string_k(trade.clone(), "order_type", &[]));
         m.insert("side".to_string(), self.safe_string_k(trade, "direction", &[]));
-        m.insert("takerOrMaker".to_string(), takerOrMaker.clone().map(Value::from).unwrap_or(Value::Null));
+        m.insert("takerOrMaker".to_string(), takerOrMaker.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), Value::from(price));
         m.insert("amount".to_string(), Value::from(amount));
         m.insert("cost".to_string(), Value::from(cost));
@@ -303,7 +300,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let mut lastUpdateTimestamp: Option<i64> = self.safe_integer_k(order.clone(), "last_update_timestamp", &[]).as_i64();
         let mut filled: Option<f64> = self.safe_number_k(order.clone(), "filled_amount", &[]).as_f64();
         let mut amount: Option<f64> = self.safe_number_k(order.clone(), "amount", &[]).as_f64();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && (marketResolved).contract {
+        if (marketResolved).contract {
             let mut contractSize: Option<String> = self.safe_string_k_opt(&marketResolved, "contractSize", &[]);
             amount = self.parse_number(self.safe_string_k(order.clone(), "contracts", &[crate::precise::Precise::stringDiv(&self.safe_string(order.clone(), Value::Str("amount".into()), &[]), &contractSize)]), &[]).as_f64();
             filled = self.parse_number(crate::precise::Precise::stringDiv(&self.safe_string_k(order.clone(), "filled_amount", &[]), &contractSize), &[]).as_f64();
@@ -319,33 +316,22 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let mut cost: Option<f64> = None;
         if (filledString.is_some()) && (averageString.is_some()) {
             cost = self.parse_number(crate::precise::Precise::stringMul(&filledString, &averageString), &[]).as_f64();
-            if self.is_native_deribit_credentials().as_bool() == Some(true) && ((marketResolved).inverse == Some(true)) && !(marketResolved).option {
+            if ((marketResolved).inverse == Some(true)) && !(marketResolved).option {
                 cost = self.parse_number(crate::precise::Precise::stringDiv(&filledString, &averageString), &[]).as_f64();
             }
         }
-        let mut lastTradeTimestamp: Option<i64> = lastUpdateTimestamp;
-        let mut nativeLastUpdateTimestamp: Option<i64> = None;
-        let mut orderType: Option<String> = self.safe_string_lower_k_opt(order.clone(), "order_type", &[]);
-        let mut reduceOnly: bool = false;
+        let mut lastTradeTimestamp: Option<i64> = None;
+        if (filled.is_some()) && (filled > Some(0.0)) {
+            lastTradeTimestamp = lastUpdateTimestamp;
+        }
+        let mut orderType: Option<String> = self.safe_string_lower2_opt(order.clone(), Value::Str("original_order_type".into()), Value::Str("order_type".into()), &[]);
+        let mut reduceOnly: bool = self.safe_bool_k_opt(order.clone(), "reduce_only", &[Value::Bool(false)]).unwrap_or(false);
         let mut fee: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
+                m.insert("cost".to_string(), self.safe_number_k(order.clone(), "commission", &[]));
+                m.insert("currency".to_string(), self.safe_string_k(&marketResolved, "settle", &[self.safe_string_k(&marketResolved, "quote", &[])]));
             m
         });
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            lastTradeTimestamp = None;
-            if (filled.is_some()) && (filled > Some(0.0)) {
-                lastTradeTimestamp = lastUpdateTimestamp;
-            }
-            nativeLastUpdateTimestamp = lastUpdateTimestamp.take();
-            orderType = self.safe_string_lower2_opt(order.clone(), Value::Str("original_order_type".into()), Value::Str("order_type".into()), &[]);
-            reduceOnly = self.safe_bool_k_opt(order.clone(), "reduce_only", &[Value::Bool(false)]).unwrap_or(false);
-            fee = ({
-                let mut m = indexmap::IndexMap::new();
-                    m.insert("cost".to_string(), self.safe_number_k(order.clone(), "commission", &[]));
-                    m.insert("currency".to_string(), self.safe_string_k(&marketResolved, "settle", &[self.safe_string_k(&marketResolved, "quote", &[])]));
-                m
-            });
-        }
         return self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), order.clone());
@@ -354,7 +340,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("lastTradeTimestamp".to_string(), Value::from(lastTradeTimestamp));
-        m.insert("lastUpdateTimestamp".to_string(), Value::from(nativeLastUpdateTimestamp));
+        m.insert("lastUpdateTimestamp".to_string(), Value::from(lastUpdateTimestamp));
         m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
         m.insert("type".to_string(), self.parse_order_type(orderType.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("timeInForce".to_string(), self.parse_time_in_force((self.safe_string_k(order.clone(), "time_in_force", &[])).as_str()).map(Value::from).unwrap_or(Value::Null));
@@ -389,8 +375,7 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let mut isPerpetual: bool = settlementPeriod.as_deref() == Some("perpetual");
         let mut isFuture: bool = (!(isPerpetual) && (kind.contains("future")));
         let mut isOption: bool = kind.contains("option");
-        let mut comboPosition: i64 = (if let (Some(__h), Some(__n)) = (Some(kind.as_str()), Some("combo")) { if let Some(__i) = __h.find(__n) { __i as i64 } else { -1 } } else { -1 });
-        let mut isComboMarket: bool = comboPosition >= 0;
+        let mut isComboMarket: bool = kind.contains("combo");
         let mut base: Option<String> = self.safe_currency_code(baseId.clone().map(Value::from).unwrap_or(Value::Null), None);
         let mut quote: Option<String> = self.safe_currency_code(quoteId.clone().map(Value::from).unwrap_or(Value::Null), None);
         let mut settle: Option<String> = self.safe_currency_code(Value::from(settleId.as_deref()), None);
@@ -413,7 +398,14 @@ impl crate::exchange::DerivedExchange for Coinbaseinternational {
         let mut inverse: Option<bool> = (if isSpot { None } else { Some(settle != quote) });
         let mut marketSettle: Option<String> = (if isSpot { None } else { settle });
         let mut marketSettleId: Option<String> = (if isSpot { None } else { settleId });
-        let mut minTradeAmount: Option<f64> = self.safe_number_k(market.clone(), "min_trade_amount", &[]).as_f64();
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        let mut minTradeAmountString: Option<String> = self.safe_string_k_opt(market.clone(), "min_trade_amount", &[]);
+        let mut contractSizeString: Option<String> = self.safe_string_k_opt(market.clone(), "contract_size", &[]);
+        if !isSpot && (minTradeAmountString.is_some()) && (contractSizeString.is_some()) {
+            minTradeAmountString = crate::precise::Precise::stringDiv(&minTradeAmountString, &contractSizeString).as_str().map(str::to_owned);
+        }
+        let mut minTradeAmount: Option<f64> = self.parse_number(minTradeAmountString.map(Value::from).unwrap_or(Value::Null), &[]).as_f64();
         let mut tickSize: Option<f64> = self.safe_number_k(market.clone(), "tick_size", &[]).as_f64();
         let mut isFutureOrOption: bool = isFuture || isOption;
         let mut expiry: Option<i64> = (if isFutureOrOption { self.safe_integer_k(market.clone(), "expiration_timestamp", &[]).as_i64() } else { None });
@@ -2461,7 +2453,7 @@ impl Coinbaseinternational {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {int} [params.until] timestamp in ms of the latest funding rate
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
  */
     pub async fn fetch_funding_rate_history(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::FundingRateHistory>> {
@@ -2478,15 +2470,11 @@ impl Coinbaseinternational {
     m
 }));
         let mut paramsResolved: crate::value::Dict = self.handle_route_and_params("fetchFundingRateHistory", &[params]).into_dict();
-        let mut paramsPaginate: crate::value::Dict = Value::from(&paramsResolved).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            let paginateparamsFinalVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchFundingRateHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
-            let mut paginate: bool = paginateparamsFinalVariable.get(0).and_then(Value::as_bool) == Some(true);
-            let mut paramsFinal: crate::value::Dict = paginateparamsFinalVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if paginate {
-                panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")));
-            }
-            paramsPaginate = paramsFinal;
+        let paginateparamsPaginateVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchFundingRateHistory".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
+        let mut paginate: bool = paginateparamsPaginateVariable.get(0).and_then(Value::as_bool) == Some(true);
+        let mut paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+        if paginate {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")));
         }
         if (symbol == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " fetchFundingRateHistory() requires a symbol argument")));
@@ -2516,10 +2504,7 @@ impl Coinbaseinternational {
         if (until.is_some()) {
             request.insert("end_timestamp".into(), Value::from(until));
         }
-        let mut paramsOmitted: crate::value::Dict = Value::from(&paramsPaginate).into_dict();
-        if (until.is_some()) || self.is_native_deribit_credentials().as_bool() == Some(true) {
-            paramsOmitted = self.omit(&paramsPaginate, Value::Str("until".into()), &[]).into_dict();
-        }
+        let mut paramsOmitted: crate::value::Dict = self.omit(&paramsPaginate, Value::Str("until".into()), &[]).into_dict();
         let __ws_arg_2 = self.extend(Value::Map(request), &[&paramsOmitted]);
         let mut response: crate::value::Dict = self.public_get_get_funding_rate_history(&[__ws_arg_2]).await.into_dict();
         //
@@ -3584,18 +3569,18 @@ impl Coinbaseinternational {
  * @ignore
  * @method
  * @name coinbaseinternational#getOrderAmount
- * @description converts unified native Deribit contract quantities to exchange amount units
+ * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+ * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
  * @param {object} market unified market
  * @param {float} amount unified order quantity
  * @returns {string} precision-formatted exchange order amount
  */
-    pub fn get_order_amount(&self, market: Option<&crate::types::Market>, amount: Option<f64>) -> Option<String> {
-        let mut amount: Value = amount.into();
-        let mut exchangeAmount: Option<String> = self.number_to_string(amount);
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && matches!((self.safe_bool_k(&market, "contract", &[Value::Bool(false)])), Value::Bool(true)) {
-            exchangeAmount = crate::precise::Precise::stringMul(&exchangeAmount, &self.safe_string_k(&market, "contractSize", &[])).as_str().map(str::to_owned);
+    pub fn get_order_amount(&self, market: Option<&crate::types::Market>, mut amount: Value) -> Option<String> {
+        let mut amountString: Value = Value::from(self.amount_to_precision(crate::value::KeyRead::key_read(&market, "symbol"), amount));
+        if matches!(self.safe_bool_k(&market, "contract", &[Value::Bool(false)]), Value::Bool(true)) {
+            return crate::precise::Precise::stringMul(&amountString, &self.safe_string_k(&market, "contractSize", &[])).as_str().map(str::to_owned);
         }
-        return Value::from(self.amount_to_precision(crate::value::KeyRead::key_read(&market, "symbol"), exchangeAmount.map(Value::from).unwrap_or(Value::Null))).as_str().map(str::to_owned);
+        return amountString.as_str().map(str::to_owned);
 }
 
 /*
@@ -3609,7 +3594,7 @@ impl Coinbaseinternational {
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -3642,23 +3627,20 @@ impl Coinbaseinternational {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
-        let mut triggerPrice: Option<f64> = self.safe_number_n(&paramsResolved, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop_price".into())]), &[]).as_f64();
+        let mut triggerPrice: Option<f64> = self.safe_number_n(&paramsResolved, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop_price".into()), Value::Str("trigger_price".into())]), &[]).as_f64();
         if (side == Value::Null) {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " createOrder() requires a side argument")));
         }
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            triggerPrice = self.safe_number_n(&paramsResolved, Value::from(vec![Value::Str("triggerPrice".into()), Value::Str("stopPrice".into()), Value::Str("stop_price".into()), Value::Str("trigger_price".into())]), &[]).as_f64();
-            if (side.as_str() != Some("buy")) && (side.as_str() != Some("sell")) {
-                panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " createOrder() requires a buy or sell side argument")));
-            }
-            if (self.safe_number_k(&paramsResolved, "stopLossPrice", &[]) != Value::Null) || (self.safe_number_k(&paramsResolved, "takeProfitPrice", &[]) != Value::Null) {
-                panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")));
-            }
+        if (side.as_str() != Some("buy")) && (side.as_str() != Some("sell")) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " createOrder() requires a buy or sell side argument")));
+        }
+        if (self.safe_number_k(&paramsResolved, "stopLossPrice", &[]) != Value::Null) || (self.safe_number_k(&paramsResolved, "takeProfitPrice", &[]) != Value::Null) {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")));
         }
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
-                m.insert("amount".to_string(), self.get_order_amount(Some(&market), amount.as_f64()).map(Value::from).unwrap_or(Value::Null));
+                m.insert("amount".to_string(), self.get_order_amount(Some(&market), amount).map(Value::from).unwrap_or(Value::Null));
                 m.insert("type".to_string(), type_var.clone());
             m
         });
@@ -3668,27 +3650,20 @@ impl Coinbaseinternational {
             }  else {
                 request.insert("type".into(), Value::Str("stop_market".into()));
             }
-            request.insert("trigger_price".into(), Value::from(triggerPrice));
-            if self.is_native_deribit_credentials().as_bool() == Some(true) {
-                request.insert("trigger".into(), self.safe_string_k(&paramsResolved, "trigger", &[Value::Str("last_price".into())]));
-            }
+            request.insert("trigger_price".into(), Value::from(self.number_to_string(Value::from(triggerPrice))));
+            request.insert("trigger".into(), self.safe_string_k(&paramsResolved, "trigger", &[Value::Str("last_price".into())]));
         }
         if (type_var.as_str() == Some("limit")) {
             if (price == Value::Null) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id.clone(), " createOrder() requires a price parameter for a limit order types")));
             }
-            request.insert("price".into(), price.clone());
-            if self.is_native_deribit_credentials().as_bool() == Some(true) {
-                request.insert("price".into(), Value::from(self.price_to_precision(symbol, price)));
-            }
+            request.insert("price".into(), Value::from(self.price_to_precision(symbol, price)));
         }
         let mut postOnly: Option<bool> = self.safe_bool2_opt(&paramsResolved, Value::Str("postOnly".into()), Value::Str("post_only".into()), &[]);
         let mut timeInForce: Option<String> = self.safe_string2_opt(&paramsResolved, Value::Str("tif".into()), Value::Str("timeInForce".into()), &[]);
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            let mut reduceOnly: Option<bool> = self.safe_bool2_opt(&paramsResolved, Value::Str("reduceOnly".into()), Value::Str("reduce_only".into()), &[]);
-            if (reduceOnly.is_some()) {
-                request.insert("reduce_only".into(), reduceOnly.map_or(Value::Null, Value::Bool));
-            }
+        let mut reduceOnly: Option<bool> = self.safe_bool2_opt(&paramsResolved, Value::Str("reduceOnly".into()), Value::Str("reduce_only".into()), &[]);
+        if (reduceOnly.is_some()) {
+            request.insert("reduce_only".into(), reduceOnly.map_or(Value::Null, Value::Bool));
         }
         if (postOnly.is_some()) {
             request.insert("post_only".into(), postOnly.map_or(Value::Null, Value::Bool));
@@ -3714,7 +3689,7 @@ impl Coinbaseinternational {
                 request.insert("label".into(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", brokerId.as_deref().unwrap_or("null"), "-").into()), self.uuid22(&[])).into()));
             }
         }
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && ((timeInForce.as_deref() == Some("PO")) || (postOnly == Some(true))) {
+        if (timeInForce.as_deref() == Some("PO")) || (postOnly == Some(true)) {
             if (type_var.as_str() == Some("market")) {
                 panic!("{}", crate::exchange_errors::invalid_order(format!("{}{}", self.id.clone(), " createOrder() cannot create post-only market orders")));
             }
@@ -3722,10 +3697,7 @@ impl Coinbaseinternational {
             request.insert("reject_post_only".into(), Value::Bool(true));
             request.insert("time_in_force".into(), Value::Str("good_til_cancelled".into()));
         }
-        let mut paramsOrder: crate::value::Dict = self.omit(&paramsResolved, &["clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price"], &[]).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            paramsOrder = self.omit(Value::Dict(paramsOrder), &["reduceOnly", "reduce_only"], &[]).into_dict();
-        }
+        let mut paramsOrder: crate::value::Dict = self.omit(&paramsResolved, &["clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"], &[]).into_dict();
         self.authenticate_v2(&[]).await;
         let mut response: Option<crate::value::Dict> = None;
         if (side.as_str() == Some("buy")) {
@@ -3991,7 +3963,7 @@ impl Coinbaseinternational {
  * @param {string} symbol unified symbol of the market to create an order in
  * @param {string} type 'market' or 'limit'
  * @param {string} side 'buy' or 'sell'
- * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+ * @param {float} amount number of contracts for derivatives, the base currency amount for spot
  * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -4015,8 +3987,8 @@ impl Coinbaseinternational {
     m
 }));
         let mut paramsResolved: crate::value::Dict = self.handle_route_and_params("editOrder", &[params]).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && (amount == Value::Null) && (self.safe_number_k(&paramsResolved, "contracts", &[]) == Value::Null) {
-            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " editOrder() requires amount or params.contracts on Deribit")));
+        if (amount == Value::Null) && (self.safe_number_k(&paramsResolved, "contracts", &[]) == Value::Null) {
+            panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id.clone(), " editOrder() requires amount or params.contracts")));
         }
         if (self.markets.clone() == Value::Null) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -4028,14 +4000,14 @@ impl Coinbaseinternational {
             m
         });
         if (amount != Value::Null) {
-            request.insert("amount".into(), self.get_order_amount(Some(&market), amount.as_f64()).map(Value::from).unwrap_or(Value::Null));
+            request.insert("amount".into(), self.get_order_amount(Some(&market), amount).map(Value::from).unwrap_or(Value::Null));
         }
         if (price != Value::Null) {
             request.insert("price".into(), Value::from(self.price_to_precision(symbol, price)));
         }
         let mut triggerPrice: Option<f64> = self.safe_number_n(&paramsResolved, Value::from(vec![Value::Str("stopPrice".into()), Value::Str("stop_price".into()), Value::Str("triggerPrice".into())]), &[]).as_f64();
         if (triggerPrice.is_some()) {
-            request.insert("trigger_price".into(), Value::from(triggerPrice));
+            request.insert("trigger_price".into(), Value::from(self.number_to_string(Value::from(triggerPrice))));
         }
         let mut paramsOrder: crate::value::Dict = self.omit(&paramsResolved, &["triggerPrice", "stopPrice", "stop_price"], &[]).into_dict();
         self.authenticate_v2(&[]).await;
@@ -4197,7 +4169,7 @@ impl Coinbaseinternational {
  * @param {int} [limit] the maximum number of open order structures to retrieve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
- * @param {boolean} [params.paginate] native Deribit pagination is not supported
+ * @param {boolean} [params.paginate] pagination is not supported
  * @param {int} [params.offset] offset
  * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -4216,15 +4188,11 @@ impl Coinbaseinternational {
     m
 }));
         let mut paramsResolved: crate::value::Dict = self.handle_route_and_params("fetchOpenOrders", &[params]).into_dict();
-        let mut paramsPaginate: crate::value::Dict = Value::from(&paramsResolved).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            let paginateparamsFinalVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchOpenOrders".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
-            let mut paginate: bool = paginateparamsFinalVariable.get(0).and_then(Value::as_bool) == Some(true);
-            let mut paramsFinal: crate::value::Dict = paginateparamsFinalVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if paginate {
-                panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchOpenOrders() does not support pagination")));
-            }
-            paramsPaginate = paramsFinal;
+        let paginateparamsPaginateVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchOpenOrders".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
+        let mut paginate: bool = paginateparamsPaginateVariable.get(0).and_then(Value::as_bool) == Some(true);
+        let mut paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+        if paginate {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchOpenOrders() does not support pagination")));
         }
         if (self.markets.clone() == Value::Null) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -4238,9 +4206,6 @@ impl Coinbaseinternational {
                 m.insert("instrument_name".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        if !(self.is_native_deribit_credentials().as_bool() == Some(true)) && (limit != Value::Null) {
-            request.insert("count".into(), limit.clone());
-        }
         self.authenticate_v2(&[]).await;
         let __ws_arg_17 = self.extend(Value::Map(request), &[&paramsPaginate]);
         let mut response: crate::value::Dict = self.private_get_get_open_orders_by_instrument(&[__ws_arg_17]).await.into_dict();
@@ -4284,6 +4249,7 @@ impl Coinbaseinternational {
  * @name coinbaseinternational#fetchMyTrades
  * @description fetch all trades made by the user
  * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+ * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
  * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
  * @param {string} symbol unified market symbol of the trades
@@ -4292,8 +4258,8 @@ impl Coinbaseinternational {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
  * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
- * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
- * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+ * @param {int} [params.until] latest time in ms to fetch trades for
+ * @param {boolean} [params.paginate] automatic pagination is not supported
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
     pub async fn fetch_my_trades(&mut self, symbol: Option<&str>, since: Option<i64>, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<Vec<crate::types::Trade>> {
@@ -4310,15 +4276,11 @@ impl Coinbaseinternational {
     m
 }));
         let mut paramsResolved: crate::value::Dict = self.handle_route_and_params("fetchMyTrades", &[params]).into_dict();
-        let mut paramsPaginate: crate::value::Dict = Value::from(&paramsResolved).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            let paginateparamsFinalVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchMyTrades".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
-            let mut paginate: bool = paginateparamsFinalVariable.get(0).and_then(Value::as_bool) == Some(true);
-            let mut paramsFinal: crate::value::Dict = paginateparamsFinalVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
-            if paginate {
-                panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters")));
-            }
-            paramsPaginate = paramsFinal;
+        let paginateparamsPaginateVariable: Vec<Value> = self.handle_option_bool_and_params(&paramsResolved, Value::Str("fetchMyTrades".into()), Value::Str("paginate".into()), &[Value::Bool(false)]).as_array().cloned().unwrap_or_default();
+        let mut paginate: bool = paginateparamsPaginateVariable.get(0).and_then(Value::as_bool) == Some(true);
+        let mut paramsPaginate: crate::value::Dict = paginateparamsPaginateVariable.get(1).cloned().unwrap_or(Value::Null).into_dict();
+        if paginate {
+            panic!("{}", crate::exchange_errors::not_supported(format!("{}{}", self.id.clone(), " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters")));
         }
         if (self.markets.clone() == Value::Null) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
@@ -4337,18 +4299,13 @@ impl Coinbaseinternational {
             request.insert("count".into(), limit.clone());
         }
         let mut until: Option<i64> = self.safe_integer_k(&paramsPaginate, "until", &[]).as_i64();
-        let mut paramsOmitted: crate::value::Dict = Value::from(&paramsPaginate).into_dict();
-        if self.is_native_deribit_credentials().as_bool() == Some(true) {
-            paramsOmitted = self.omit(&paramsPaginate, Value::Str("until".into()), &[]).into_dict();
-        }
+        let mut paramsOmitted: crate::value::Dict = self.omit(&paramsPaginate, Value::Str("until".into()), &[]).into_dict();
         self.authenticate_v2(&[]).await;
         let mut response: Option<crate::value::Dict> = None;
-        if self.is_native_deribit_credentials().as_bool() == Some(true) && ((since != Value::Null) || (until.is_some())) {
+        if (since != Value::Null) || (until.is_some()) {
             request.insert("start_timestamp".into(), (if (since != Value::Null) { since.clone() } else { Value::Int(0) }));
             request.insert("end_timestamp".into(), (if (until.is_some()) { Value::from(until) } else { Value::Int(self.milliseconds()) }));
-            if self.is_native_deribit_credentials().as_bool() == Some(true) {
-                request.shift_remove("include_old");
-            }
+            request.shift_remove("include_old");
             let __ws_arg_18 = self.extend(Value::Map(request.clone()), &[&paramsOmitted]);
             response = self.private_get_get_user_trades_by_instrument_and_time(&[__ws_arg_18]).await.into_opt_dict();
         }  else {
