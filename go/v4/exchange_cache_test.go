@@ -90,7 +90,8 @@ func TestArrayCacheGetLimitTyped(t *testing.T) {
 	if got := ToGetsLimit([]any{}).GetLimit("BTC/USDT", nil); got != nil {
 		t.Fatalf("a plain list answers the absent limit")
 	}
-	if got := AsArrayCache([]any{}).GetLimit(nil, 7); got == nil || *got != 7 {
+	var seven int64 = 7
+	if got := AsArrayCache([]any{}).GetLimit(nil, &seven); got == nil || *got != 7 {
 		t.Fatalf("a plain list answers the caller's limit")
 	}
 }

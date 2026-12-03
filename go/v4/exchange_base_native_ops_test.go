@@ -10,7 +10,8 @@ func TestArrayCacheGetLimitTypedCount(t *testing.T) {
 	cache.Append(map[string]any{"symbol": "A", "price": 1})
 	cache.Append(map[string]any{"symbol": "A", "price": 2})
 	cache.Append(map[string]any{"symbol": "B", "price": 3})
-	if got := cache.GetLimit("A", int64(1)); got == nil || *got != 1 {
+	var one int64 = 1
+	if got := cache.GetLimit("A", &one); got == nil || *got != 1 {
 		t.Fatalf("min(count, limit) = %v, want 1", got)
 	}
 	if got := cache.GetLimit(nil, nil); got == nil || *got != 3 {
@@ -19,7 +20,8 @@ func TestArrayCacheGetLimitTypedCount(t *testing.T) {
 	if got := cache.GetLimit("C", nil); got != nil {
 		t.Fatalf("unknown symbol without limit = %v, want nil", *got)
 	}
-	if got := cache.GetLimit("C", int64(5)); got == nil || *got != 5 {
+	var five int64 = 5
+	if got := cache.GetLimit("C", &five); got == nil || *got != 5 {
 		t.Fatalf("unknown symbol answers the limit, got %v", got)
 	}
 }

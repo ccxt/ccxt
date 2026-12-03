@@ -5311,9 +5311,18 @@ function goSafeStringPtrHoistCheck (): string[] {
 
 // `x := func() T { if c { return a }; return b }()` (also `var x D =`, `x =`, `m["k"] =`) with one-line arms
 // of the literal's concrete type: a typed local assigned in a plain if/else evaluates the same branch in the same order
-const GO_TERNARY_IIFE_STMT = /^([ \t]*)(?:var (\w+) ([\w*\[\]{}]+) = |(\w+) := |(\w+(?:\["\w+"\])?) = )func\(\) (bool|string|\*string|int64|float64) \{\n([ \t]+)if ([^\n]+) \{\n([ \t]+)return ([^\n]+)\n\7\}\n\7return ([^\n]+)\n\1\}\(\)$/gm;
+const GO_TERNARY_IIFE_STMT = /^([ \t]*)(?:var (\w+) ([\w*\[\]{}]+) = |(\w+) := |(\w+(?:\["\w+"\])?) = )func\(\) (bool|string|\*string|int64|\*int64|float64) \{\n([ \t]+)if ([^\n]+) \{\n([ \t]+)return ([^\n]+)\n\7\}\n\7return ([^\n]+)\n\1\}\(\)$/gm;
 function goTernaryIifeStatements (content: string): string {
     if (content.indexOf ('IT IS GENERATED AND WILL BE OVERWRITTEN') < 0) { return content; }
+    const unwrapInt64Ptr = (v: string): string | undefined => {
+        if (!v.startsWith ('Int64PtrTyped(') || !v.endsWith (')')) { return undefined; }
+        let depth = 0;
+        for (let i = 'Int64PtrTyped('.length; i < v.length - 1; i++) {
+            const ch = v[i];
+            if (ch === '(') { depth++; } else if (ch === ')') { if (--depth < 0) { return undefined; } }
+        }
+        return (depth === 0) ? v.slice ('Int64PtrTyped('.length, -1).trim () : undefined;
+    };
     return content.replace (GO_TERNARY_IIFE_STMT, (m: string, ind: string, vName: string, vType: string, defName: string, target: string, litType: string, body: string, cond: string, branch: string, a: string, b: string) => {
         const step = body.substring (ind.length);
         if (!body.startsWith (ind) || (step.length === 0) || (branch !== body + step) || /func\(|\}\(\)|^\s*$/.test (a + '\n' + b) || cond.endsWith ('{')) { return m; }
@@ -5326,6 +5335,16 @@ function goTernaryIifeStatements (content: string): string {
         if (!typedSlot && ([ a, b ].some ((v) => (arm (v) === undefined) || /^[-\d.e()*+\/ ]+$/.test (v) && !/^-?[\d.e]+$/.test (v)))) { return m; }
         a = arm (a);
         b = arm (b);
+        const ua = (litType === '*int64') ? unwrapInt64Ptr (a) : undefined;
+        const ub = (litType === '*int64') ? unwrapInt64Ptr (b) : undefined;
+        if ((ua !== undefined) || (ub !== undefined)) {
+            if (!typedSlot || new RegExp ('\\b' + lhs + 'Val\\b').test (cond + '\n' + a + '\n' + b)) { return m; }
+            const emitArm = (raw: string, unwrapped: string | undefined) => (unwrapped !== undefined)
+                ? body + 'var ' + lhs + 'Val int64 = ' + unwrapped + '\n' + body + lhs + ' = &' + lhs + 'Val'
+                : body + lhs + ' = ' + raw;
+            const decl = (target === undefined) ? ind + 'var ' + lhs + ' ' + (vType ?? litType) + '\n' : '';
+            return decl + ind + 'if ' + cond + ' {\n' + emitArm (a, ua) + '\n' + ind + '} else {\n' + emitArm (b, ub) + '\n' + ind + '}';
+        }
         const decl = (target === undefined) ? ind + 'var ' + lhs + ' ' + (vType ?? litType) + '\n' : '';
         return decl + ind + 'if ' + cond + ' {\n' + body + lhs + ' = ' + a + '\n' + ind + '} else {\n' + body + lhs + ' = ' + b + '\n' + ind + '}';
     });
@@ -5441,7 +5460,13 @@ function goTernaryIifeStatementsCheck (): string[] {
     const src = head + 'func f(side *string, m map[string]any) {\n\ts := func() string {\n\t\tif side != nil && *side == "bid" {\n\t\t\treturn "buy"\n\t\t}\n\t\treturn "sell"\n\t}()\n\tm["k"] = func() bool {\n\t\tif s == "buy" {\n\t\t\treturn true\n\t\t}\n\t\treturn false\n\t}()\n\tvar x any = func() any {\n\t\tif s == "" {\n\t\t\treturn nil\n\t\t}\n\t\treturn s\n\t}()\n}\n';
     const want = head + 'func f(side *string, m map[string]any) {\n\tvar s string\n\tif side != nil && *side == "bid" {\n\t\ts = "buy"\n\t} else {\n\t\ts = "sell"\n\t}\n\tif s == "buy" {\n\t\tm["k"] = true\n\t} else {\n\t\tm["k"] = false\n\t}\n\tvar x any = func() any {\n\t\tif s == "" {\n\t\t\treturn nil\n\t\t}\n\t\treturn s\n\t}()\n}\n';
     const out = goTernaryIifeStatements (src);
-    return (out === want) ? [] : [ 'ternary iife statements: ' + out ];
+    const ptrSrc = head + 'func g(since *int64, limit *int64, cap int64) {\n\tvar limitResolved *int64 = func() *int64 {\n\t\tif since == nil {\n\t\t\treturn Int64PtrTyped(cap)\n\t\t}\n\t\treturn limit\n\t}()\n}\n';
+    const ptrWant = head + 'func g(since *int64, limit *int64, cap int64) {\n\tvar limitResolved *int64\n\tif since == nil {\n\t\tvar limitResolvedVal int64 = cap\n\t\tlimitResolved = &limitResolvedVal\n\t} else {\n\t\tlimitResolved = limit\n\t}\n}\n';
+    const ptrOut = goTernaryIifeStatements (ptrSrc);
+    const errs: string[] = [];
+    if (out !== want) { errs.push ('ternary iife statements: ' + out); }
+    if (ptrOut !== ptrWant) { errs.push ('ternary iife *int64: ' + ptrOut); }
+    return errs;
 }
 
 // `func() T { if c { return a }; return b }()` inside a statement (map value, call arg, `+` operand): when
@@ -12520,11 +12545,18 @@ func (this *${className}) Init(userConfig map[string]any) {
                 [/var (\w+) any = GetValue\((\w+), "asks"\)/gm, '$1 := $2.Asks'],
                 [/assert/g, 'Assert'],
             ]);
+        let cacheLimitIdx = 0;
         this.transpileWsCacheTestFileToGo ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/cache/cache.go`, 'ws cache test', force,
             '// ----------------------------------------------------------------------------', [
                 [/assert/g, 'Assert'],
                 [/GetValue\(cacheSymbolSide4/g, 'GetValue(cacheSymbolSide4.ToArray()' ],
                 [/GetArrayLength\(cacheSymbolSide4\)/g  , 'GetArrayLength(cacheSymbolSide4.ToArray())'],
+                [/\bvar outsideLimit int = (\d+)/g, 'var outsideLimit int64 = $1'],
+                [/\.GetLimit\(([^,\n]+), outsideLimit\)/g, '.GetLimit($1, &outsideLimit)'],
+                [/^([ \t]*)([^\n]*\.GetLimit\([^,\n]+, )(\d+)(\)[^\n]*)$/gm, (_m: string, ind: string, pre: string, n: string, post: string) => {
+                    const name = `limitArg${++cacheLimitIdx}`;
+                    return `${ind}var ${name} int64 = ${n}\n${ind}${pre}&${name}${post}`;
+                }],
             ]);
     }
 
@@ -14565,7 +14597,7 @@ function goNativeStringHelpers (filePath: string, content: string): string { ret
 // The same file declares the callee `<-chan AsyncResult[int64|*int64|float64|*float64]`, so the box round-trip is dropped.
 export function goAsyncInt64Value (content: string): string {
     if ((content.indexOf ('Int64PtrTyped(') < 0) && (content.indexOf ('Float64PtrTyped(') < 0)) { return content; }
-    const re = /^(\t+var \w+ \*(int64|float64) = )(Int64PtrTyped|Float64PtrTyped)\((r\d+)\.Value\)$/gm;
+    const re = /^(\t+var \w+ \*(int64|float64) = )(Int64PtrTyped|Float64PtrTyped)\((r\d*)\.Value\)$/gm;
     return content.replace (re, (line: string, head: string, kind: string, helper: string, recv: string, at: number) => {
         if (helper !== ((kind === 'int64') ? 'Int64PtrTyped' : 'Float64PtrTyped')) { return line; }
         const before = content.slice (0, at);
@@ -14591,6 +14623,8 @@ export function goAsyncInt64ValueCheck (): string[] {
     if (goAsyncInt64Value (use) !== use) { problems.push ('async-int64: unproven callee rewritten'); }
     const nested = use.replace (/\n\t/g, '\n\t\t\t');
     if (!goAsyncInt64Value (sig ('*int64') + nested).includes ('\t\t\tvar n *int64 = r1.Value')) { problems.push ('async-int64: nested *int64 form missing'); }
+    const bareR = use.replace (/r1/g, 'r');
+    if (!goAsyncInt64Value (sig ('int64') + bareR).includes ('var n *int64 = &r.Value')) { problems.push ('async-int64: unnumbered r form missing'); }
     return problems;
 }
 
