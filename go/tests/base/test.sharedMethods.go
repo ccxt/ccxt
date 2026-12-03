@@ -456,12 +456,12 @@ func CheckPrecisionAccuracy(exchange ccxt.ICoreExchange, skippedProperties any, 
 		AssertGreaterOrEqual(exchange, skippedProperties, method, entry, key, "-8") // in real-world cases, there would not be less than that
 	}
 }
-func FetchBestBidAskAsync(exchange ccxt.ICoreExchange, method any, symbol any) <-chan ccxt.AsyncResult[any] {
+func FetchBestBidAskAsync(exchange ccxt.ICoreExchange, method string, symbol string) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
 	go fetchBestBidAskBody(ch, exchange, method, symbol)
 	return ch
 }
-func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method any, symbol any) any {
+func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExchange, method string, symbol string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var logText any = LogTemplate(exchange, method, map[string]any{})
@@ -473,7 +473,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		usedMethodStr := "fetchOrderBook"
 		usedMethod = &usedMethodStr
 
-		r := <-exchange.(ccxt.IFetchOrderBook).FetchOrderBookAsync(StringArg(symbol))
+		r := <-exchange.(ccxt.IFetchOrderBook).FetchOrderBookAsync(symbol)
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -506,7 +506,7 @@ func fetchBestBidAskBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreExcha
 		usedMethodStr3 := "fetchTicker"
 		usedMethod = &usedMethodStr3
 
-		r2 := <-exchange.(ccxt.IFetchTicker).FetchTickerAsync(StringArg(symbol))
+		r2 := <-exchange.(ccxt.IFetchTicker).FetchTickerAsync(symbol)
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
@@ -794,10 +794,10 @@ func TickerExceptionNeedsOhlcv(ex any, exchange ccxt.ICoreExchange, ticker any) 
 	// in the per-lane callers - this tells them whether the probe is needed
 	var eMessage any = exchange.ExceptionMessage(ex, false) // typed string so the php transpile uses mb_strpos, not in_array
 	if (GetIndexOf(eMessage, "percentage should be above") >= 0) || (GetIndexOf(eMessage, "percentage should be below") >= 0) {
-		var symbol any = GetValue(ticker, "symbol")
+		var symbol *string = exchange.SafeString(ticker, "symbol")
 		if symbol != nil {
 			if (!IsEqual(exchange.GetMarkets(), nil)) && (InOp(exchange.GetMarkets(), symbol)) {
-				if !IsEqual(exchange.FeatureValue(StringArg(symbol), "fetchOHLCV"), nil) {
+				if !IsEqual(exchange.FeatureValue(*symbol, "fetchOHLCV"), nil) {
 					return true
 				}
 			}
