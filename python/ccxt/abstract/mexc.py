@@ -111,6 +111,7 @@ class ImplicitAPI:
     contract_public_get_depth_commits_symbol_limit = contractPublicGetDepthCommitsSymbolLimit = Entry[_Dict]('depth_commits/{symbol}/{limit}', ['contract', 'public'], 'GET', {'cost': 2})
     contract_public_get_index_price_symbol = contractPublicGetIndexPriceSymbol = Entry[_Dict]('index_price/{symbol}', ['contract', 'public'], 'GET', {'cost': 2})
     contract_public_get_fair_price_symbol = contractPublicGetFairPriceSymbol = Entry[_Dict]('fair_price/{symbol}', ['contract', 'public'], 'GET', {'cost': 2})
+    contract_public_get_funding_rate = contractPublicGetFundingRate = Entry[_Dict]('funding_rate', ['contract', 'public'], 'GET', {'cost': 2})
     contract_public_get_funding_rate_symbol = contractPublicGetFundingRateSymbol = Entry[_Dict]('funding_rate/{symbol}', ['contract', 'public'], 'GET', {'cost': 2})
     contract_public_get_kline_symbol = contractPublicGetKlineSymbol = Entry[_Dict]('kline/{symbol}', ['contract', 'public'], 'GET', {'cost': 2})
     contract_public_get_kline_index_price_symbol = contractPublicGetKlineIndexPriceSymbol = Entry[_Dict]('kline/index_price/{symbol}', ['contract', 'public'], 'GET', {'cost': 2})

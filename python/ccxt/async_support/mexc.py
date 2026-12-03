@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.mexc import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, IndexType, Int, Leverage, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -96,7 +96,7 @@ class mexc(Exchange, ImplicitAPI):
                 'fetchFundingIntervals': False,
                 'fetchFundingRate': True,
                 'fetchFundingRateHistory': True,
-                'fetchFundingRates': False,
+                'fetchFundingRates': True,
                 'fetchIndexOHLCV': True,
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
@@ -311,6 +311,7 @@ class mexc(Exchange, ImplicitAPI):
                             'depth_commits/{symbol}/{limit}': {'cost': 2},
                             'index_price/{symbol}': {'cost': 2},
                             'fair_price/{symbol}': {'cost': 2},
+                            'funding_rate': {'cost': 2},
                             'funding_rate/{symbol}': {'cost': 2},
                             'kline/{symbol}': {'cost': 2},
                             'kline/index_price/{symbol}': {'cost': 2},
@@ -4441,6 +4442,43 @@ class mexc(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'data', {})
         return self.parse_funding_rate(result, market)
+
+    async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
+        """
+        fetch the current funding rates of multiple swap markets
+
+        https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+
+        :param str[] [symbols]: unified market symbols, all swap markets are returned if not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, 'swap')
+        response = await self.contractPublicGetFundingRate(params)
+        #
+        #     {
+        #         "success": true,
+        #         "code": 0,
+        #         "data": [
+        #             {
+        #                 "symbol": "BTC_USDT",
+        #                 "fundingRate": 0.0001,
+        #                 "maxFundingRate": 0.0018,
+        #                 "minFundingRate": -0.0018,
+        #                 "collectCycle": 8,
+        #                 "nextSettleTime": 1796227200000,
+        #                 "timestamp": 1796216384081,
+        #                 "idxPrice": 60007.2,
+        #                 "fairPrice": 59983.7,
+        #                 "fundingType": 0
+        #             }
+        #         ]
+        #     }
+        #
+        data = self.safe_list(response, 'data', [])
+        return self.parse_funding_rates(data, symbolsNormalized)
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
