@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -21,7 +20,7 @@ public class TestFetchBalance extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchBalance";
-        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object response = (exchange.fetchBalance(new HashMap<String, Object>() {{}})).join();
         TestBalance.testBalance(exchange, skippedProperties, method, response);
         return true;
         });

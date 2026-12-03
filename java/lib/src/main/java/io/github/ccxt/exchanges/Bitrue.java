@@ -977,7 +977,8 @@ public class Bitrue extends BitrueApi
     private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>();
+        List<CompletableFuture<?>> spotPromises = new ArrayList<CompletableFuture<?>>();
+        List<CompletableFuture<?>> contractPromises = new ArrayList<CompletableFuture<?>>();
         Object types = null;
         List<String> defaultTypes = new ArrayList<String>(Arrays.asList("spot", "linear", "inverse"));
         Map<String, Object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", null);
@@ -994,22 +995,23 @@ public class Bitrue extends BitrueApi
             String marketType = this.safeString(types, i, "");
             if (java.util.Objects.equals(marketType, "spot"))
             {
-                promisesRaw.add(this.spotV1PublicGetExchangeInfo(parameters));
+                spotPromises.add(this.spotV1PublicGetExchangeInfo(parameters));
             } else if (java.util.Objects.equals(marketType, "linear"))
             {
-                promisesRaw.add(this.fapiV1PublicGetContracts(parameters));
+                contractPromises.add(this.fapiV1PublicGetContracts(parameters));
             } else if (java.util.Objects.equals(marketType, "inverse"))
             {
-                promisesRaw.add(this.dapiV1PublicGetContracts(parameters));
+                contractPromises.add(this.dapiV1PublicGetContracts(parameters));
             } else
             {
                 throw new ExchangeError((((this.id + " fetchMarkets() this.options fetchMarkets \"") + marketType) + "\" is not a supported market type")) ;
             }
         }
-        List<Object> promises = (CompletableFuture.allOf(promisesRaw.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesRaw.stream().<Object>map(CompletableFuture::join).toList()))).join();
-        List<Object> futureMarkets = this.safeList(promises, 1, new ArrayList<Object>(Arrays.asList()));
-        List<Object> deliveryMarkets = this.safeList(promises, 2, new ArrayList<Object>(Arrays.asList()));
-        List<Object> markets = this.arrayConcat(this.safeList(this.safeDict(promises, 0, null), "symbols", new ArrayList<Object>(Arrays.asList())), futureMarkets);
+        List<Object> spotResponses = (CompletableFuture.allOf(spotPromises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(spotPromises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> contractResponses = (CompletableFuture.allOf(contractPromises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(contractPromises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> futureMarkets = this.safeList(contractResponses, 0, new ArrayList<Object>(Arrays.asList()));
+        List<Object> deliveryMarkets = this.safeList(contractResponses, 1, new ArrayList<Object>(Arrays.asList()));
+        List<Object> markets = this.arrayConcat(this.safeList(this.safeDict(spotResponses, 0, null), "symbols", new ArrayList<Object>(Arrays.asList())), futureMarkets);
         markets = this.arrayConcat(markets, deliveryMarkets);
         //
         // spot

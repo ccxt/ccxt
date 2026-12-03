@@ -82,13 +82,13 @@ public class TestFetchTrades extends BaseTest {
         Object lastTs = null;
         String lastPrice = null;
         Object lastSide = null;
-        Object lastTrade = null;
+        Map<String, Object> lastTrade = null;
         for (var i = 0; i < ((List<?>)trades).size(); i++)
         {
-            Object trade = (trades == null || i < 0 || i >= ((List<?>)trades).size() ? null : ((List<?>)trades).get(i));
-            Object ts = TestHelpers.GetValue(trade, "timestamp");
+            Map<String, Object> trade = exchange.safeDict(trades, i, new HashMap<String, Object>() {{}});
+            Object ts = trade.get("timestamp");
             String price = exchange.safeString(trade, "price");
-            Object side = TestHelpers.GetValue(trade, "side");
+            Object side = trade.get("side");
             //
             Boolean isSameTs = TestHelpers.isEqual(ts, lastTs);
             Boolean isSamePrice = Precise.stringEq(price, lastPrice);
@@ -96,10 +96,9 @@ public class TestFetchTrades extends BaseTest {
             // we are only interested in trades that have: same timestamp, same side, but different(!) price
             if (Boolean.TRUE.equals(isSameTs) && Boolean.TRUE.equals(isSameSide) && !Boolean.TRUE.equals(isSamePrice))
             {
-                Map<String, Object> pair = TestHelpers.newMap(
-                    "previous", lastTrade,
-                    "current", trade
-                );
+                Map<String, Object> pair = new HashMap<String, Object>();
+                pair.put("previous", lastTrade);
+                pair.put("current", trade);
                 Boolean priceIncreasing = Precise.stringGt(price, lastPrice);
                 Boolean priceDecreasing = Precise.stringLt(price, lastPrice);
                 if (Boolean.TRUE.equals(priceIncreasing))

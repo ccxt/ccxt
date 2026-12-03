@@ -1,12 +1,12 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,11 +26,11 @@ public class TestWatchOrders extends BaseTest {
         Long ends = (now + 15000L);
         while ((ends != null && (now == null || now < ends)))
         {
-            Object response = null;
+            List<?> response = null;
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchOrders", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchOrders(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;
@@ -38,7 +38,7 @@ public class TestWatchOrders extends BaseTest {
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -54,9 +54,9 @@ public class TestWatchOrders extends BaseTest {
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (var i = 0; i < TestHelpers.getArrayLength(response); i++)
+                for (var i = 0; i < (response == null ? 0 : response.size()); i++)
                 {
-                    TestOrder.testOrder(exchange, skippedProperties, method, TestHelpers.GetValue(response, i), symbol, now);
+                    TestOrder.testOrder(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }
                 TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, response);
             }

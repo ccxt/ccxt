@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -20,7 +19,7 @@ public class TestTradingFee extends BaseTest {
     public static void testTradingFee(BaseExchange exchange, Map<String, Object> skippedProperties, String method, String symbol, Object entry)
     {
         // prediction-market fee structures are keyed by an outcome handle, not a `symbol`
-        if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             skippedProperties = exchange.extend(new HashMap<String, Object>() {{
                 put( "symbol", true );

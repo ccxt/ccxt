@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -22,7 +21,7 @@ public class TestFetchDepositWithdrawals extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchTransactions";
-        Object transactions = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTransactions", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object transactions = (exchange.fetchTransactions(code, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, transactions, code);
         Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)transactions).size(); i++)

@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -29,11 +28,11 @@ public class TestWatchPositions extends BaseTest {
         Long ends = (now + 15000L);
         while ((ends != null && (now == null || now < ends)))
         {
-            Object response = null;
+            List<?> response = null;
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchPositions(new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;
@@ -41,7 +40,7 @@ public class TestWatchPositions extends BaseTest {
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -57,24 +56,24 @@ public class TestWatchPositions extends BaseTest {
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (var i = 0; i < TestHelpers.getArrayLength(response); i++)
+                for (var i = 0; i < (response == null ? 0 : response.size()); i++)
                 {
-                    TestPosition.testPosition(exchange, skippedProperties, method, TestHelpers.GetValue(response, i), (String) (null), now);
+                    TestPosition.testPosition(exchange, skippedProperties, method, exchange.safeValue(response, i), (String) (null), now);
                 }
                 TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, response);
             }
             //
             // Test with specific symbol
             //
-            Object positionsForSymbols = null;
+            List<?> positionsForSymbols = null;
             Boolean success2 = true;
             try
             {
-                positionsForSymbols = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                positionsForSymbols = (exchange.watchPositions(new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -86,11 +85,11 @@ public class TestWatchPositions extends BaseTest {
             {
                 Assert((positionsForSymbols instanceof List), ((((exchange.id + " ") + method) + " must return an array, returned ") + exchange.json(positionsForSymbols)));
                 // max theoretical 4 positions: two for one-way-mode and two for two-way mode
-                Assert(((List<?>)positionsForSymbols).size() <= 4, ((((exchange.id + " ") + method) + " positions length for particular symbol should be less than 4, returned ") + exchange.json(positionsForSymbols)));
+                Assert(positionsForSymbols.size() <= 4, ((((exchange.id + " ") + method) + " positions length for particular symbol should be less than 4, returned ") + exchange.json(positionsForSymbols)));
                 now = exchange.milliseconds();
-                for (var i = 0; i < ((List<?>)positionsForSymbols).size(); i++)
+                for (var i = 0; i < positionsForSymbols.size(); i++)
                 {
-                    TestPosition.testPosition(exchange, skippedProperties, method, (positionsForSymbols == null || i < 0 || i >= ((List<?>)positionsForSymbols).size() ? null : ((List<?>)positionsForSymbols).get(i)), symbol, now);
+                    TestPosition.testPosition(exchange, skippedProperties, method, (positionsForSymbols == null || i < 0 || i >= positionsForSymbols.size() ? null : positionsForSymbols.get(i)), symbol, now);
                 }
                 TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, positionsForSymbols);
             }

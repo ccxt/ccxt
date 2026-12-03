@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -17,11 +16,11 @@ import java.util.Map;
 
 
 public class TestTrade extends BaseTest {
-    public static void testTrade(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now, Object isPublicTrade)
+    public static void testTrade(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now, boolean isPublicTrade)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
         // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
-        if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             skippedProperties = exchange.extend(new HashMap<String, Object>() {{
                 put( "symbol", true );
@@ -54,7 +53,7 @@ public class TestTrade extends BaseTest {
         TestSharedMethods.AssertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol);
         //
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "side", new ArrayList<Object>(Arrays.asList("buy", "sell")));
-        if (TestHelpers.isTrue(isPublicTrade))
+        if (isPublicTrade)
         {
             // for public trades (fetchTrades & watchTrades), it must be either 'taker' or undefined
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "takerOrMaker", new ArrayList<Object>(Arrays.asList("taker", null)));

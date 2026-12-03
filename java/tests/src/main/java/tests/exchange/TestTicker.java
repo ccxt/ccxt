@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -24,7 +23,7 @@ public class TestTicker extends BaseTest {
         // books where bid==ask and a stale `last` far from the median are normal — skip the
         // crypto-oriented price-relationship checks for them. the PredictionTicker type also
         // omits vwap/previousClose entirely, so their presence must not be Asserted
-        if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             skippedProperties = exchange.extend(new HashMap<String, Object>() {{
                 put( "symbol", true );
@@ -60,7 +59,7 @@ public class TestTicker extends BaseTest {
         // todo: atm, many exchanges fail, so temporarily decrease stict mode
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("timestamp", "datetime", "open", "high", "low", "close", "last", "baseVolume", "quoteVolume", "previousClose", "bidVolume", "askVolume", "vwap", "change", "percentage", "average"));
         // trick csharp-transpiler for string
-        if (!TestHelpers.isTrue((String.valueOf(method).contains("BidsAsks"))))
+        if (!String.valueOf(method).contains("BidsAsks"))
         {
             emptyAllowedFor.add("bid");
             emptyAllowedFor.add("ask");
@@ -69,7 +68,7 @@ public class TestTicker extends BaseTest {
         TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry);
         Object logText = TestSharedMethods.logTemplate(exchange, method, entry);
         // check market
-        Object market = null;
+        Map<String, Object> market = null;
         Boolean isUnrecognizedSymbol = false;
         Boolean isFetchTickerCalled = java.util.Objects.equals(method, "fetchTicker");
         String symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
@@ -86,20 +85,20 @@ public class TestTicker extends BaseTest {
         // temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
         if (!((skippedProperties != null && skippedProperties.containsKey("checkInactiveMarkets"))))
         {
-            if (!java.util.Objects.equals(market, null) && java.util.Objects.equals(((Map<String, Object>)market).get("active"), false))
+            if (!java.util.Objects.equals(market, null) && java.util.Objects.equals(market.get("active"), false))
             {
                 return;
             }
         }
         if ((skippedProperties != null && skippedProperties.containsKey("skipNonActiveMarkets")))
         {
-            if (java.util.Objects.equals(market, null) || (!java.util.Objects.equals(((Map<String, Object>)market).get("active"), true)))
+            if (java.util.Objects.equals(market, null) || (!java.util.Objects.equals(market.get("active"), true)))
             {
                 return;
             }
         }
         // only check "above zero" values if exchange is not supposed to have exotic index markets
-        Boolean isStandardMarket = (!java.util.Objects.equals(market, null) && TestHelpers.isTrue(exchange.inArray(((Map<String, Object>)market).get("type"), new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option")))));
+        Boolean isStandardMarket = (!java.util.Objects.equals(market, null) && exchange.inArray(market.get("type"), new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"))));
         Boolean valuesShouldBePositive = isStandardMarket; // || (market === undefined) atm, no check for index markets
         if (Boolean.TRUE.equals(valuesShouldBePositive) && !((skippedProperties != null && skippedProperties.containsKey("positiveValues"))))
         {
@@ -140,8 +139,8 @@ public class TestTicker extends BaseTest {
             // volumes carry contract-denominated units (e.g. binance DOGEUSD_PERP reports quoteVolume
             // far above baseVolume * high), so the spot-derived invariant does not hold there,
             // see https://github.com/ccxt/ccxt/pull/29563
-            Object isInverse = exchange.safeBool(market, "inverse", false);
-            if ((!java.util.Objects.equals(baseVolume, null)) && (!java.util.Objects.equals(quoteVolume, null)) && (!java.util.Objects.equals(high, null)) && (!java.util.Objects.equals(low, null)) && (!TestHelpers.isTrue(isInverse)))
+            Boolean isInverse = exchange.safeBool(market, "inverse", false);
+            if ((!java.util.Objects.equals(baseVolume, null)) && (!java.util.Objects.equals(quoteVolume, null)) && (!java.util.Objects.equals(high, null)) && (!java.util.Objects.equals(low, null)) && (!Boolean.TRUE.equals(isInverse)))
             {
                 String baseLow = Precise.stringMul(baseVolume, low);
                 String baseHigh = Precise.stringMul(baseVolume, high);
@@ -171,7 +170,7 @@ public class TestTicker extends BaseTest {
                 // 0.01), so we widen the acceptance window by one such step on
                 // each side - big enough to forgive rounding, far too small to
                 // hide a real bug like mismatched units or a wrong-field parse
-                Object quoteVolumeDecimals = exchange.precisionFromString(quoteVolume);
+                int quoteVolumeDecimals = exchange.precisionFromString(quoteVolume);
                 Object quoteQuantum = exchange.parsePrecision(exchange.numberToString(quoteVolumeDecimals));
                 baseLow = Precise.stringSub(baseLow, quoteQuantum);
                 baseHigh = Precise.stringAdd(baseHigh, quoteQuantum);
@@ -192,13 +191,13 @@ public class TestTicker extends BaseTest {
             // safeTicker derived, which needs a part per million of the price, and an
             // exchange's own rounding, which its reported decimals reveal
             String pricePart = Precise.stringDiv(Precise.stringAbs(close), "1000000");
-            Object changeDecimals = exchange.precisionFromString(changeString);
+            int changeDecimals = exchange.precisionFromString(changeString);
             // exponent notation ("1e4") makes `precisionFromString` return a negative
             // count, which `parsePrecision` would turn into a step of 10000 - a string
             // like that reveals no rounding at all, so fall back to the price part
             // instead of letting it widen the window
             String changeWindow = pricePart;
-            if (TestHelpers.isGreaterThanOrEqual(changeDecimals, 0))
+            if ((changeDecimals >= 0))
             {
                 Object changeQuantum = exchange.parsePrecision(exchange.numberToString(changeDecimals));
                 // a change of "0" prints no decimals, so its apparent step is a whole unit
@@ -282,7 +281,7 @@ public class TestTicker extends BaseTest {
         // paradex call at +109055% on its expiry date, mark price equal to
         // intrinsic). the floors stay: a long option cannot lose more than its
         // premium, so percentage >= -100 and change >= -open hold for options too
-        Object isOptionMarket = exchange.safeBool(market, "option", false);
+        Boolean isOptionMarket = exchange.safeBool(market, "option", false);
         if (!((skippedProperties != null && skippedProperties.containsKey("maxIncrease"))) && !Boolean.TRUE.equals(isUnrecognizedSymbol))
         {
             //
@@ -293,7 +292,7 @@ public class TestTicker extends BaseTest {
             {
                 // - should be above -100 and (for non-options) below MAX
                 Assert(Precise.stringGe(percentage, "-100"), ("percentage should be above -100% " + logText));
-                if (!TestHelpers.isTrue(isOptionMarket))
+                if (!Boolean.TRUE.equals(isOptionMarket))
                 {
                     Assert(Precise.stringLe(percentage, Precise.stringMul("+100", maxIncrease)), ((("percentage should be below " + maxIncrease) + "00% ") + logText));
                 }
@@ -306,7 +305,7 @@ public class TestTicker extends BaseTest {
             {
                 // - should be above -price and (for non-options) below +price*maxIncrease
                 Assert(Precise.stringGe(change, Precise.stringNeg(approxValue)), ("change should be above -price " + logText));
-                if (!TestHelpers.isTrue(isOptionMarket))
+                if (!Boolean.TRUE.equals(isOptionMarket))
                 {
                     Assert(Precise.stringLe(change, Precise.stringMul(approxValue, maxIncrease)), ((("change should be below " + maxIncrease) + "x price ") + logText));
                 }

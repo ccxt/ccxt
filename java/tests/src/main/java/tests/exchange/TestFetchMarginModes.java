@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -24,13 +23,13 @@ public class TestFetchMarginModes extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchMarginModes";
-        Object marginModes = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchMarginModes", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+        Object marginModes = (exchange.fetchMarginModes(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, marginModes, symbol);
         List<String> marginModeKeys = new ArrayList<String>(((Map<String, Object>)marginModes).keySet());
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, marginModes, symbol);
         for (var i = 0; i < marginModeKeys.size(); i++)
         {
-            Object marginMode = TestHelpers.GetValue(marginModes, (marginModeKeys == null || i < 0 || i >= marginModeKeys.size() ? null : marginModeKeys.get(i)));
+            Object marginMode = exchange.safeValue(marginModes, (marginModeKeys == null || i < 0 || i >= marginModeKeys.size() ? null : marginModeKeys.get(i)));
             TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, marginMode, symbol);
             TestMarginMode.testMarginMode(exchange, skippedProperties, method, marginMode);
         }

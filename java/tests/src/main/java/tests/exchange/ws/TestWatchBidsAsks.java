@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -45,11 +44,11 @@ public class TestWatchBidsAsks extends BaseTest {
         {
             Boolean success = true;
             Boolean shouldReturn = false;
-            Object response = new HashMap<String, Object>() {{}};
+            Map<String, Object> response = new HashMap<String, Object>() {{}};
             Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchBidsAsks", new Object[]{argSymbols, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchBidsAsks(argSymbols, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
@@ -61,7 +60,7 @@ public class TestWatchBidsAsks extends BaseTest {
                     // todo: provide random symbols to try
                     // return false;
                     shouldReturn = true;
-                } else if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                } else if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -75,17 +74,17 @@ public class TestWatchBidsAsks extends BaseTest {
             if (Boolean.TRUE.equals(success))
             {
                 Assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
-                List<Object> values = TestHelpers.objectValues(response);
-                Object checkedSymbol = null;
+                List<Object> values = (response == null ? new ArrayList<Object>() : new ArrayList<Object>(response.values()));
+                String checkedSymbol = null;
                 if (!java.util.Objects.equals(argSymbols, null) && (argSymbols.size() == 1))
                 {
-                    checkedSymbol = (argSymbols == null || 0 >= ((List<?>)argSymbols).size() ? null : ((List<?>)argSymbols).get(0));
+                    checkedSymbol = (argSymbols == null || 0 >= argSymbols.size() ? null : argSymbols.get(0));
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (var i = 0; i < values.size(); i++)
                 {
                     Object ticker = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
-                    TestTicker.testTicker(exchange, skippedProperties, method, ticker, (String) (checkedSymbol));
+                    TestTicker.testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                 }
                 if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {

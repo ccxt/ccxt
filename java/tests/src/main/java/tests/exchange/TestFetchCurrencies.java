@@ -35,7 +35,7 @@ public class TestFetchCurrencies extends BaseTest {
         boolean isFetchCurrenciesPrivate = Boolean.TRUE.equals(exchange.safeValue(fetchCurrencies, "private", false));
         if (!isFetchCurrenciesPrivate)
         {
-            List<Object> values = new ArrayList<Object>(currencies.values());
+            List<Object> values = (currencies == null ? new ArrayList<Object>() : new ArrayList<Object>(currencies.values()));
             TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values);
             Integer currenciesLength = values.size();
             // ensure exchange returns enough length of currencies
@@ -50,20 +50,20 @@ public class TestFetchCurrencies extends BaseTest {
                 Object currency = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
                 TestCurrency.testCurrency(exchange, skippedProperties, method, (Map<String, Object>) (currency));
                 // detailed check for deposit/withdraw
-                Object active = exchange.safeBool(currency, "active", (Object) null);
+                Boolean active = exchange.safeBool(currency, "active", (Object) null);
                 if (java.util.Objects.equals(active, false))
                 {
                     numInactiveCurrencies = (numInactiveCurrencies + 1L);
                 }
                 // ensure that major currencies are active and enabled for deposit and withdrawal
                 String code = exchange.safeString(currency, "code");
-                boolean withdraw = Boolean.TRUE.equals(exchange.safeBool(currency, "withdraw", (Object) null));
-                boolean deposit = Boolean.TRUE.equals(exchange.safeBool(currency, "deposit", (Object) null));
-                Object isMicaCompliant = exchange.safeBool(exchange.options, "mica", false);
-                Boolean skipUsdtForMica = TestHelpers.isTrue((isMicaCompliant)) && (java.util.Objects.equals(code, "USDT"));
-                if (TestHelpers.isTrue(exchange.inArray(code, requiredActiveCurrencies)) && !Boolean.TRUE.equals(skipMajorCurrencyCheck) && (!Boolean.TRUE.equals(skipUsdtForMica)))
+                Boolean withdraw = exchange.safeBool(currency, "withdraw", (Object) null);
+                Boolean deposit = exchange.safeBool(currency, "deposit", (Object) null);
+                Boolean isMicaCompliant = exchange.safeBool(exchange.options, "mica", false);
+                Boolean skipUsdtForMica = Boolean.TRUE.equals(isMicaCompliant) && (java.util.Objects.equals(code, "USDT"));
+                if (exchange.inArray(code, requiredActiveCurrencies) && !Boolean.TRUE.equals(skipMajorCurrencyCheck) && (!Boolean.TRUE.equals(skipUsdtForMica)))
                 {
-                    Assert((withdraw) && (deposit), ((("Major currency " + code) + " should have withdraw and deposit flags enabled ::: ") + exchange.json(currency)));
+                    Assert((java.util.Objects.equals(withdraw, true)) && (java.util.Objects.equals(deposit, true)), ((("Major currency " + code) + " should have withdraw and deposit flags enabled ::: ") + exchange.json(currency)));
                 }
             }
             // check at least X% of currencies are active
@@ -75,7 +75,7 @@ public class TestFetchCurrencies extends BaseTest {
         });
 
     }
-    public Object detectCurrencyConflicts(BaseExchange exchange, Map<String, Object> currencyValues)
+    public static boolean detectCurrencyConflicts(BaseExchange exchange, Map<String, Object> currencyValues)
     {
         // detect if there are currencies with different ids for the same code
         Map<String, Object> ids = new HashMap<String, Object>() {{}};
@@ -83,15 +83,15 @@ public class TestFetchCurrencies extends BaseTest {
         for (var i = 0; i < keys.size(); i++)
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object currency = (currencyValues == null || key == null ? null : currencyValues.get(key));
-            Object code = TestHelpers.GetValue(currency, "code");
+            Map<String, Object> currency = exchange.safeDict(currencyValues, key, new HashMap<String, Object>() {{}});
+            Object code = currency.get("code");
             if (!((ids != null && code != null && ids.containsKey(code))))
             {
-                ((Map<Object, Object>) (Map<?, ?>) ids).put(code, TestHelpers.GetValue(currency, "id"));
+                ((Map<Object, Object>) (Map<?, ?>) ids).put(code, currency.get("id"));
             } else
             {
-                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), TestHelpers.GetValue(currency, "id"));
-                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchCurrencies() has different ids for the same code: "), code) + " "), (ids == null || !(code instanceof String) ? null : ids.get(code))) + " "), TestHelpers.GetValue(currency, "id")));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(code instanceof String) ? null : ids.get(code)), currency.get("id"));
+                Assert(!Boolean.TRUE.equals(isDifferent), ((((((exchange.id + " fetchCurrencies() has different ids for the same code: ") + code) + " ") + (ids == null || !(code instanceof String) ? null : ids.get(code))) + " ") + currency.get("id")));
             }
         }
         return true;

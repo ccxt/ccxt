@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -27,13 +26,13 @@ public class TestWatchLiquidationsForSymbols extends BaseTest {
         String method = "watchLiquidationsForSymbols";
         // we have to skip some exchanges here due to the frequency of trading
         List<String> skippedExchanges = new ArrayList<String>(Arrays.asList());
-        if (TestHelpers.isTrue(exchange.inArray(exchange.id, skippedExchanges)))
+        if (exchange.inArray(exchange.id, skippedExchanges))
         {
             String m1 = ((((exchange.id + " ") + method) + "() test skipped"));
             System.out.println(m1);
             return false;
         }
-        if (java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), null) || java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), false))
+        if (java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), null) || java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), false))
         {
             String m2 = ((((exchange.id + " does not support ") + method) + "() method"));
             System.out.println(m2);
@@ -46,11 +45,11 @@ public class TestWatchLiquidationsForSymbols extends BaseTest {
         {
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchLiquidationsForSymbols", new Object[]{new ArrayList<Object>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchLiquidationsForSymbols(new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
                 now = System.currentTimeMillis();
                 Boolean isArray = (response instanceof List);
                 Assert(isArray, "response must be an array");
-                String m3 = ((TestHelpers.add((((exchange.id + " ") + method) + "() returned "), ((List<?>)response).size()) + " liquidations"));
+                String m3 = ((((((exchange.id + " ") + method) + "() returned ") + ((List<?>)response).size()) + " liquidations"));
                 System.out.println(m3);
                 // log.noLocate (asTable (response))
                 for (var i = 0; i < ((List<?>)response).size(); i++)

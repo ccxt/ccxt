@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -23,7 +22,7 @@ public class TestPosition extends BaseTest {
         // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
         // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
         // leverage / margin / mark-price / liquidation / pnl fields that don't apply
-        if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             skippedProperties = exchange.extend(new HashMap<String, Object>() {{
                 put( "symbol", true );
@@ -145,12 +144,12 @@ public class TestPosition extends BaseTest {
             if (Boolean.TRUE.equals(hasEntryMargin) && Boolean.TRUE.equals(hasEntryPrice) && Boolean.TRUE.equals(hasLiqPrice) && Boolean.TRUE.equals(hasContracts) && Boolean.TRUE.equals(hasContractSize) && Boolean.TRUE.equals(hasMm))
             {
                 String symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
-                Object market = null;
+                Map<String, Object> market = null;
                 if ((!java.util.Objects.equals(symbolForMarket, null)) && (!java.util.Objects.equals(exchange.markets, null)) && ((exchange.markets != null && exchange.markets.containsKey(symbolForMarket))))
                 {
                     market = exchange.market(symbolForMarket);
                 }
-                Boolean isInverse = (!java.util.Objects.equals(market, null)) && TestHelpers.isTrue(exchange.safeBool(market, "inverse", false));
+                Boolean isInverse = (!java.util.Objects.equals(market, null)) && Boolean.TRUE.equals(exchange.safeBool(market, "inverse", false));
                 String priceDiff = null;
                 if (Boolean.TRUE.equals(isInverse))
                 {

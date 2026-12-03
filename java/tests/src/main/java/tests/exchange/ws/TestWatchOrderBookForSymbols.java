@@ -1,12 +1,12 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchOrderBookForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchOrderBookForSymbols(Exchange exchange, Map<String, Object> skippedProperties, Object symbols)
+    public CompletableFuture<Object> testWatchOrderBookForSymbols(Exchange exchange, Map<String, Object> skippedProperties, List<String> symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -36,12 +36,12 @@ public class TestWatchOrderBookForSymbols extends BaseTest {
             Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchOrderBookForSymbols", new Object[]{symbols, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchOrderBookForSymbols(symbols, (Long) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
                 // interim workaround for InvalidNonce raised by the c# runtime
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)) && !((eCause instanceof InvalidNonce)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause) && !((eCause instanceof InvalidNonce)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

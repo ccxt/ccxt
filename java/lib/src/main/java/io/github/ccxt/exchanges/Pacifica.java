@@ -4627,7 +4627,7 @@ public class Pacifica extends PacificaApi
 
     public Object sortJsonKeys(Object value)
     {
-        if (Boolean.TRUE.equals(this.isDictionary(value)))
+        if (this.isDictionary(value))
         {
             Map<String, Object> result = new HashMap<String, Object>() {{}};
             Map<String, Object> valueCopy = this.extend(new HashMap<String, Object>() {{}}, value);

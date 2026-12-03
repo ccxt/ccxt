@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -24,7 +23,7 @@ public class TestLoadMarkets extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "loadMarkets";
-        Object markets = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "loadMarkets", new Object[]{false, new HashMap<String, Object>() {{}}})).join();
+        Object markets = (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         Assert(exchange.isDictionary(exchange.markets), ".markets is not a dict");
         Assert((exchange.symbols instanceof List), ".symbols is not an array");
         Integer symbolsLength = ((List<?>)exchange.symbols).size();
@@ -34,7 +33,8 @@ public class TestLoadMarkets extends BaseTest {
         Assert((symbolsLength != null && symbolsLength > 0), ".symbols count <= 0 (less than or equal to zero)");
         Assert((marketKeysLength != null && marketKeysLength > 0), ".markets objects keys length <= 0 (less than or equal to zero)");
         Assert(java.util.Objects.equals(symbolsLength, marketKeysLength), "number of .symbols is not equal to the number of .markets");
-        List<Object> marketValues = TestHelpers.objectValues(markets);
+        Map<String, Object> marketsDict = exchange.extend(markets, new HashMap<String, Object>() {{}});
+        List<Object> marketValues = (marketsDict == null ? new ArrayList<Object>() : new ArrayList<Object>(marketsDict.values()));
         for (var i = 0; i < marketValues.size(); i++)
         {
             TestMarket.testMarket(exchange, skippedProperties, method, (Map<String, Object>) ((marketValues == null || i < 0 || i >= marketValues.size() ? null : marketValues.get(i))));
@@ -42,29 +42,29 @@ public class TestLoadMarkets extends BaseTest {
         // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
         List<String> marketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option", "index"));
         List<Object> collectedTypes = new ArrayList<Object>(Arrays.asList());
-        List<Object> allMarkets = TestHelpers.objectValues(exchange.markets);
+        List<Object> allMarkets = (exchange.markets == null ? new ArrayList<Object>() : new ArrayList<Object>(exchange.markets.values()));
         for (var i = 0; i < allMarkets.size(); i++)
         {
-            Object market = (allMarkets == null || i < 0 || i >= allMarkets.size() ? null : allMarkets.get(i));
-            if (!TestHelpers.isTrue(exchange.inArray(TestHelpers.GetValue(market, "type"), collectedTypes)))
+            Map<String, Object> market = exchange.safeDict(allMarkets, i, new HashMap<String, Object>() {{}});
+            if (!exchange.inArray(market.get("type"), collectedTypes))
             {
-                collectedTypes.add(TestHelpers.GetValue(market, "type"));
+                collectedTypes.add(market.get("type"));
             }
         }
         for (var i = 0; i < marketTypes.size(); i++)
         {
-            Object mType = TestHelpers.GetValue(marketTypes, i);
-            if (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), null) && !java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
+            Object mType = (marketTypes == null || i < 0 || i >= marketTypes.size() ? null : marketTypes.get(i));
+            if (!java.util.Objects.equals((exchange.has == null || mType == null ? null : exchange.has.get(mType)), null) && !java.util.Objects.equals((exchange.has == null || mType == null ? null : exchange.has.get(mType)), false))
             {
                 Boolean skipMarketTypes = ((skippedProperties != null && skippedProperties.containsKey("optionsNotLoadedByDefault"))) && java.util.Objects.equals(mType, "option");
-                Assert(TestHelpers.isTrue(exchange.inArray(mType, collectedTypes)) || Boolean.TRUE.equals(skipMarketTypes), (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
-            } else if (java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
+                Assert(exchange.inArray(mType, collectedTypes) || Boolean.TRUE.equals(skipMarketTypes), (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
+            } else if (java.util.Objects.equals((exchange.has == null || mType == null ? null : exchange.has.get(mType)), false))
             {
                 // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
                 // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
                 // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
                 Boolean isKnownException = ((skippedProperties != null && skippedProperties.containsKey(mType)));
-                Assert(!TestHelpers.isTrue(exchange.inArray(mType, collectedTypes)) || Boolean.TRUE.equals(isKnownException), (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
+                Assert(!exchange.inArray(mType, collectedTypes) || Boolean.TRUE.equals(isKnownException), (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
             }
         }
         return true;

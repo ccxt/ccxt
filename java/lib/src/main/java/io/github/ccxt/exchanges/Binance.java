@@ -5044,6 +5044,7 @@ public class Binance extends BinanceApi
     {
 
         List<CompletableFuture<?>> promisesRaw = new ArrayList<CompletableFuture<?>>();
+        List<CompletableFuture<?>> marginPromises = new ArrayList<CompletableFuture<?>>();
         Object rawFetchMarkets = null;
         List<String> defaultTypes = new ArrayList<String>(Arrays.asList("spot", "linear", "inverse"));
         Map<String, Object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", null);
@@ -5090,8 +5091,8 @@ public class Binance extends BinanceApi
                 promisesRaw.add(this.publicGetExchangeInfo(parameters));
                 if (Boolean.TRUE.equals(fetchMargins) && this.checkRequiredCredentials(false) && (!Boolean.TRUE.equals(isDemoEnv)))
                 {
-                    promisesRaw.add(this.sapiGetMarginAllPairs(parameters));
-                    promisesRaw.add(this.sapiGetMarginIsolatedAllPairs(parameters));
+                    marginPromises.add(this.sapiGetMarginAllPairs(parameters));
+                    marginPromises.add(this.sapiGetMarginIsolatedAllPairs(parameters));
                 }
             } else if (java.util.Objects.equals(marketType, "linear"))
             {
@@ -5114,30 +5115,30 @@ public class Binance extends BinanceApi
             }
         }
         List<Object> results = (CompletableFuture.allOf(promisesRaw.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promisesRaw.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> marginResults = (CompletableFuture.allOf(marginPromises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(marginPromises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         List<Object> markets = new ArrayList<Object>(Arrays.asList());
         this.options.put("crossMarginPairsData", new ArrayList<Object>(Arrays.asList()));
         this.options.put("isolatedMarginPairsData", new ArrayList<Object>(Arrays.asList()));
         Boolean crossMarginStored = false;
         for (var i = 0; i < results.size(); i++)
         {
-            Object res = this.safeValue(results, i);
-            if (Boolean.TRUE.equals(fetchMargins) && (res instanceof List))
+            Map<String, Object> res = this.safeDict(results, i, new HashMap<String, Object>() {{}});
+            List<Object> resultMarkets = (List<Object>) this.safeList2(res, "symbols", "optionSymbols", new ArrayList<Object>(Arrays.asList()));
+            markets = this.arrayConcat(markets, resultMarkets);
+        }
+        for (var i = 0; i < marginResults.size(); i++)
+        {
+            List<Object> res = this.safeList(marginResults, i, new ArrayList<Object>(Arrays.asList()));
+            Map<String,Object> resBySymbol = this.indexBy(res, "symbol");
+            List<String> keysList = new ArrayList<String>(resBySymbol.keySet());
+            // first one is the cross-margin promise
+            if (!Boolean.TRUE.equals(crossMarginStored))
             {
-                Map<String,Object> resBySymbol = this.indexBy(res, "symbol");
-                List<String> keysList = new ArrayList<String>(resBySymbol.keySet());
-                // first one is the cross-margin promise
-                if (!Boolean.TRUE.equals(crossMarginStored))
-                {
-                    this.options.put("crossMarginPairsData", keysList);
-                    crossMarginStored = true;
-                } else
-                {
-                    this.options.put("isolatedMarginPairsData", keysList);
-                }
+                this.options.put("crossMarginPairsData", keysList);
+                crossMarginStored = true;
             } else
             {
-                List<Object> resultMarkets = (List<Object>) this.safeList2(res, "symbols", "optionSymbols", new ArrayList<Object>(Arrays.asList()));
-                markets = this.arrayConcat(markets, resultMarkets);
+                this.options.put("isolatedMarginPairsData", keysList);
             }
         }
         //

@@ -5,6 +5,7 @@ import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,9 +23,9 @@ public class TestFetchMarkets extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchMarkets";
-        Object markets = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchMarkets", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        List<Object> markets = (exchange.fetchMarkets(new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, markets);
-        List<Object> marketValues = TestHelpers.objectValues(markets);
+        List<Object> marketValues = (markets == null ? new ArrayList<Object>() : new ArrayList<Object>(markets));
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, marketValues);
         for (var i = 0; i < marketValues.size(); i++)
         {
@@ -35,21 +36,21 @@ public class TestFetchMarkets extends BaseTest {
         });
 
     }
-    public Object detectMarketConflicts(BaseExchange exchange, Object marketValues)
+    public static boolean detectMarketConflicts(BaseExchange exchange, Object marketValues)
     {
         // detect if there are markets with different ids for the same symbol
         Map<String, Object> ids = new HashMap<String, Object>() {{}};
         for (var i = 0; i < ((List<?>)marketValues).size(); i++)
         {
-            Object market = (marketValues == null || i < 0 || i >= ((List<?>)marketValues).size() ? null : ((List<?>)marketValues).get(i));
-            Object symbol = TestHelpers.GetValue(market, "symbol");
+            Map<String, Object> market = exchange.safeDict(marketValues, i, new HashMap<String, Object>() {{}});
+            Object symbol = market.get("symbol");
             if (!((ids != null && symbol != null && ids.containsKey(symbol))))
             {
-                ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, TestHelpers.GetValue(market, "id"));
+                ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, market.get("id"));
             } else
             {
-                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), TestHelpers.GetValue(market, "id"));
-                Assert(!Boolean.TRUE.equals(isDifferent), TestHelpers.add((TestHelpers.add((TestHelpers.add((exchange.id + " fetchMarkets() has different ids for the same symbol: "), symbol) + " "), (ids == null || !(symbol instanceof String) ? null : ids.get(symbol))) + " "), TestHelpers.GetValue(market, "id")));
+                Boolean isDifferent = !TestHelpers.isEqual((ids == null || !(symbol instanceof String) ? null : ids.get(symbol)), market.get("id"));
+                Assert(!Boolean.TRUE.equals(isDifferent), ((((((exchange.id + " fetchMarkets() has different ids for the same symbol: ") + symbol) + " ") + (ids == null || !(symbol instanceof String) ? null : ids.get(symbol))) + " ") + market.get("id")));
             }
         }
         return true;

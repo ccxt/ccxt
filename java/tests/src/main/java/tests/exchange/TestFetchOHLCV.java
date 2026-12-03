@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -28,7 +27,7 @@ public class TestFetchOHLCV extends BaseTest {
         Object logText = TestSharedMethods.logTemplate(exchange, method, new HashMap<String, Object>() {{}});
         Assert(timeframeKeys.size() > 0, ((((exchange.id + " ") + method) + " - no timeframes found") + logText)); // prefer 1m timeframe if available, otherwise return the first one
         String chosenTimeframeKey = "1m";
-        if (!TestHelpers.isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys == null || 0 >= timeframeKeys.size() ? null : timeframeKeys.get(0));
         }
@@ -44,7 +43,7 @@ public class TestFetchOHLCV extends BaseTest {
             for (var j = 0; j < limitsArray.size(); j++)
             {
                 Long limit = (limitsArray == null || j < 0 || j >= limitsArray.size() ? null : limitsArray.get(j));
-                Object ohlcvs = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{symbol, chosenTimeframeKey, sinceCurrent, limit, new HashMap<String, Object>() {{}}})).join();
+                Object ohlcvs = (exchange.fetchOHLCV(symbol, chosenTimeframeKey, sinceCurrent, limit, new HashMap<String, Object>() {{}})).join();
                 // we can't expect array to have values, because requested period might have zero bars for valid reason
                 // TestSharedMethods.AssertNonEmtpyArray (exchange, skippedProperties, method, ohlcvs, symbol);
                 helperFetchOHLCVChecker(exchange, skippedProperties, symbol, ohlcvs, chosenTimeframeKey, sinceCurrent, limit);
@@ -87,30 +86,33 @@ public class TestFetchOHLCV extends BaseTest {
         // else we continue and check timestamps
         for (var i = 0; (barsLength != null && i < barsLength); i++)
         {
-            Object ohlcv = (ohlcvs == null || i < 0 || i >= ((List<?>)ohlcvs).size() ? null : ((List<?>)ohlcvs).get(i));
-            Object barTs = TestHelpers.GetValue(ohlcv, 0);
-            // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
-            if (!((skippedProperties != null && skippedProperties.containsKey("compareTimestampToSince"))))
+            List<Object> ohlcv = exchange.safeList(ohlcvs, i, new ArrayList<Object>(Arrays.asList()));
+            Long barTs = exchange.safeInteger(ohlcv, 0);
+            if (!java.util.Objects.equals(barTs, null))
             {
-                if ((i == 0) && !java.util.Objects.equals(since, null))
+                // if this is the first bar, then ensure its timestamp is not earlier than requested "since"
+                if (!((skippedProperties != null && skippedProperties.containsKey("compareTimestampToSince"))))
                 {
-                    Assert(TestHelpers.isGreaterThanOrEqual(barTs, since), ((((("Returned bars earliest timestamp (" + String.valueOf(barTs)) + ") is before than requested since (") + String.valueOf(since)) + ")") + logText));
-                }
-            }
-            // if this is the last bar, then check if it's <= now
-            if ((i == (barsLength - 1L)))
-            {
-                if (!((skippedProperties != null && skippedProperties.containsKey("compareToNow"))))
-                {
-                    Assert(TestHelpers.isLessThanOrEqual(barTs, now), ((((("Returned bars latest timestamp (" + String.valueOf(barTs)) + ") is after than current timestamp (") + String.valueOf(now)) + ")") + logText));
-                }
-                // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
-                if (!((skippedProperties != null && skippedProperties.containsKey("compareTimestampToLimit"))))
-                {
-                    if (!java.util.Objects.equals(since, null) && !java.util.Objects.equals(limit, null))
+                    if ((i == 0) && !java.util.Objects.equals(since, null))
                     {
-                        Long maxExpectedTs = (since + ((limit * durationMs)));
-                        Assert(TestHelpers.isLessThanOrEqual(barTs, maxExpectedTs), ((((("Returned bars latest timestamp (" + String.valueOf(barTs)) + ") is after than requested since + limit * duration (") + String.valueOf(maxExpectedTs)) + ")") + logText));
+                        Assert((since == null || (barTs != null && barTs >= since)), ((((("Returned bars earliest timestamp (" + String.valueOf(barTs)) + ") is before than requested since (") + String.valueOf(since)) + ")") + logText));
+                    }
+                }
+                // if this is the last bar, then check if it's <= now
+                if ((i == (barsLength - 1L)))
+                {
+                    if (!((skippedProperties != null && skippedProperties.containsKey("compareToNow"))))
+                    {
+                        Assert((barTs == null || (now != null && barTs <= now)), ((((("Returned bars latest timestamp (" + String.valueOf(barTs)) + ") is after than current timestamp (") + String.valueOf(now)) + ")") + logText));
+                    }
+                    // and ensure the last bar's timestamp does not exceed the requested "since + limit * duration" upper bound
+                    if (!((skippedProperties != null && skippedProperties.containsKey("compareTimestampToLimit"))))
+                    {
+                        if (!java.util.Objects.equals(since, null) && !java.util.Objects.equals(limit, null))
+                        {
+                            Long maxExpectedTs = (since + ((limit * durationMs)));
+                            Assert((barTs == null || (maxExpectedTs != null && barTs <= maxExpectedTs)), ((((("Returned bars latest timestamp (" + String.valueOf(barTs)) + ") is after than requested since + limit * duration (") + String.valueOf(maxExpectedTs)) + ")") + logText));
+                        }
                     }
                 }
             }
@@ -120,7 +122,7 @@ public class TestFetchOHLCV extends BaseTest {
                 if (i > 0)
                 {
                     Long barTsInt = exchange.safeInteger(ohlcv, 0);
-                    Long previousBarTs = exchange.safeInteger(TestHelpers.GetValue(ohlcvs, (i - 1L)), 0);
+                    Long previousBarTs = exchange.safeInteger(exchange.safeList(ohlcvs, (i - 1L), null), 0);
                     Assert((!java.util.Objects.equals(barTsInt, null)) && (!java.util.Objects.equals(previousBarTs, null)), ("Bar timestamp should be defined" + logText));
                     if ((!java.util.Objects.equals(barTsInt, null)) && (!java.util.Objects.equals(previousBarTs, null)))
                     {

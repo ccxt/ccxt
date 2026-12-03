@@ -1269,7 +1269,7 @@ public class Bithumb extends BithumbApi
             for (var i = 0; (responsesLength != null && i < responsesLength); i++)
             {
                 Object response = this.safeValue(responses, i);
-                if (Boolean.TRUE.equals(this.isDictionary(response)) && (!java.util.Objects.equals(this.safeValue(response, "data"), null)))
+                if (this.isDictionary(response) && (!java.util.Objects.equals(this.safeValue(response, "data"), null)))
                 {
                     response = this.safeValue(response, "data");
                 }
@@ -1278,7 +1278,7 @@ public class Bithumb extends BithumbApi
                 if ((response instanceof List))
                 {
                     tickers = response;
-                } else if (Boolean.TRUE.equals(this.isDictionary(response)))
+                } else if (this.isDictionary(response))
                 {
                     if ((!java.util.Objects.equals(this.safeString(response, "market"), null)) || (!java.util.Objects.equals(this.safeString(response, "trade_date"), null)) || (!java.util.Objects.equals(this.safeString(response, "trade_timestamp"), null)))
                     {

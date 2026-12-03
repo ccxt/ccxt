@@ -3074,7 +3074,7 @@ public class Whitebit extends WhitebitApi
             String id = (balanceKeys == null || i < 0 || i >= balanceKeys.size() ? null : balanceKeys.get(i));
             String code = this.safeCurrencyCode(id, null);
             Object balance = this.safeValue(response, id);
-            if (!java.util.Objects.equals(balance, null) && Boolean.TRUE.equals(this.isDictionary(balance)))
+            if (!java.util.Objects.equals(balance, null) && this.isDictionary(balance))
             {
                 Map<String, Object> account = this.account();
                 account.put("free", this.safeString2(balance, "available", "main_balance"));

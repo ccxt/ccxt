@@ -29,7 +29,7 @@ public class TestCurrency extends BaseTest {
         // todo: remove fee from empty
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("name", "fee"));
         // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-        Boolean isNative = (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), null)) && (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), false)) && (!java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchCurrencies"), "emulated"));
+        Boolean isNative = (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), null)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), false)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchCurrencies")), "emulated"));
         String currencyType = exchange.safeString(entry, "type");
         if (Boolean.TRUE.equals(isNative))
         {

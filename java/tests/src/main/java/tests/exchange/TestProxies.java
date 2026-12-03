@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -46,8 +45,8 @@ public class TestProxies extends BaseTest {
         String encodedColon = "%3A";
         String encodedSlash = "%2F";
         String ipCheckUrl = (((("https" + encodedColon) + encodedSlash) + encodedSlash) + "api.ipify.org");
-        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
-        Assert(java.util.Objects.equals(response, proxyServerIp), (((TestHelpers.add((((exchange.id + " ") + method) + " test failed. Returned response is "), response) + " while it should be \"") + proxyServerIp) + "\""));
+        Object response = (exchange.fetch(ipCheckUrl)).join();
+        Assert(java.util.Objects.equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
         return true;
@@ -68,8 +67,8 @@ public class TestProxies extends BaseTest {
         var socksProxy = ((List<Object>) proxyUrlhttpProxyhttpsProxysocksProxyVariable).get(3);
         exchange.httpProxy = (("http://" + proxyServerIp) + ":8911");
         String ipCheckUrl = "https://api.ipify.org/";
-        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
-        Assert(java.util.Objects.equals(response, proxyServerIp), (((TestHelpers.add((((exchange.id + " ") + method) + " test failed. Returned response is "), response) + " while it should be \"") + proxyServerIp) + "\""));
+        Object response = (exchange.fetch(ipCheckUrl)).join();
+        Assert(java.util.Objects.equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
         return true;
@@ -95,14 +94,14 @@ public class TestProxies extends BaseTest {
             {
                 if ((j != i))
                 {
-                    Object proxyFirst = TestHelpers.GetValue(possibleOptionsArray, i);
-                    String proxySecond = (String) TestHelpers.GetValue(possibleOptionsArray, j);
+                    Object proxyFirst = (possibleOptionsArray == null || i < 0 || i >= possibleOptionsArray.size() ? null : possibleOptionsArray.get(i));
+                    String proxySecond = (possibleOptionsArray == null || j < 0 || j >= possibleOptionsArray.size() ? null : possibleOptionsArray.get(j));
                     exchange.setProperty(exchange, proxyFirst, "0.0.0.0"); // actual value does not matter
                     exchange.setProperty(exchange, proxySecond, "0.0.0.0"); // actual value does not matter
                     Boolean exceptionCaught = false;
                     try
                     {
-                        ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetch", new Object[]{"http://example.com"})).join(); // url does not matter, it will not be called
+                        (exchange.fetch("http://example.com")).join(); // url does not matter, it will not be called
                     } catch(Exception e)
                     {
                         exceptionCaught = true;

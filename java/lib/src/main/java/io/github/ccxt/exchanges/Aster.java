@@ -5400,7 +5400,7 @@ public class Aster extends AsterApi
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             Object value = (values == null || key == null ? null : values.get(key));
-            Boolean isObj = (value instanceof List) || Boolean.TRUE.equals(this.isDictionary(value));
+            Boolean isObj = (value instanceof List) || this.isDictionary(value);
             Boolean isBool = !java.util.Objects.equals(this.safeBool(values, key, null), null);
             String valueJsonified = "";
             if (Boolean.TRUE.equals(isObj) || Boolean.TRUE.equals(isBool))

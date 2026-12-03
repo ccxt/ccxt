@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -31,7 +30,7 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
         Assert(timeframeKeys.size() > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         String chosenTimeframeKey = "1m";
-        if (!TestHelpers.isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys == null || 0 >= timeframeKeys.size() ? null : timeframeKeys.get(0));
         }
@@ -42,7 +41,7 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
         Boolean idle = false;
         while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
-            Object response = null;
+            Map<String, Object> response = null;
             Boolean success = true;
             Long startTime = exchange.milliseconds();
             try
@@ -55,7 +54,7 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -66,8 +65,8 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
             {
                 String AssertionMessage = ((((((((exchange.id + " ") + method) + " ") + symbol) + " ") + chosenTimeframeKey) + " | ") + exchange.json(response));
                 Assert(exchange.isDictionary(response), ("Response must be a dictionary. " + AssertionMessage));
-                Assert(((Map<?, ?>)response).containsKey(symbol), ("Response should contain the symbol as key. " + AssertionMessage));
-                Object symbolObjRaw = TestHelpers.GetValue(response, symbol);
+                Assert((response != null && response.containsKey(symbol)), ("Response should contain the symbol as key. " + AssertionMessage));
+                Object symbolObjRaw = (response == null || symbol == null ? null : response.get(symbol));
                 Assert(exchange.isDictionary(symbolObjRaw), ("Response.Symbol should be a dictionary. " + AssertionMessage));
                 Map<String, Object> symbolObj = exchange.extend(symbolObjRaw, new HashMap<String, Object>() {{}});
                 Assert((symbolObj != null && symbolObj.containsKey(chosenTimeframeKey)), ("Response.symbol should contain the timeframe key. " + AssertionMessage));

@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
+import io.github.ccxt.types.LedgerEntry;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,12 +22,12 @@ public class TestFetchLedger extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchLedger";
-        Object items = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLedger", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        List<LedgerEntry> items = (exchange.fetchLedger(code, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         Long now = exchange.milliseconds();
-        for (var i = 0; i < ((List<?>)items).size(); i++)
+        for (var i = 0; i < items.size(); i++)
         {
-            TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, (items == null || i < 0 || i >= ((List<?>)items).size() ? null : ((List<?>)items).get(i)), code, now);
+            TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, (items == null || i < 0 || i >= items.size() ? null : items.get(i)), code, now);
         }
         TestSharedMethods.AssertTimestampOrder(exchange, method, code, items);
         return true;

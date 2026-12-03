@@ -26,7 +26,7 @@ public class TestFetchTickers extends BaseTest {
         // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
         // is impractical and the "every active market has a ticker" check doesn't apply — test
         // fetchTickers by the outcome handle instead
-        if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             Object predictionResult = (fetchTickersHelperTest(exchange, skippedProperties, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
             return new ArrayList<Object>(Arrays.asList(predictionResult));
@@ -47,11 +47,12 @@ public class TestFetchTickers extends BaseTest {
         String method = "fetchTickers";
         Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{argSymbols, argParams})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
-        List<Object> values = TestHelpers.objectValues(response);
-        Object checkedSymbol = null;
+        Map<String, Object> responseDict = exchange.extend(response, new HashMap<String, Object>() {{}});
+        List<Object> values = (responseDict == null ? new ArrayList<Object>() : new ArrayList<Object>(responseDict.values()));
+        String checkedSymbol = null;
         if (!java.util.Objects.equals(argSymbols, null) && (argSymbols.size() == 1))
         {
-            checkedSymbol = (argSymbols == null || 0 >= ((List<?>)argSymbols).size() ? null : ((List<?>)argSymbols).get(0));
+            checkedSymbol = (argSymbols == null || 0 >= argSymbols.size() ? null : argSymbols.get(0));
         }
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
         for (var i = 0; i < values.size(); i++)
@@ -60,14 +61,14 @@ public class TestFetchTickers extends BaseTest {
             Object ticker = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
             try
             {
-                TestTicker.testTicker(exchange, skippedProperties, method, ticker, (String) (checkedSymbol));
+                TestTicker.testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
             } catch(Exception ex)
             {
                 Object ohlcv = null;
                 String tickerSymbol = (String) ((Map<String, Object>)ticker).get("symbol");
-                if ((!java.util.Objects.equals(tickerSymbol, null)) && TestHelpers.isTrue(TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
+                if ((!java.util.Objects.equals(tickerSymbol, null)) && TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                 {
-                    ohlcv = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
+                    ohlcv = (exchange.fetchOHLCV(tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}})).join();
                 }
                 TestSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
             }
@@ -78,7 +79,8 @@ public class TestFetchTickers extends BaseTest {
     }
     public static void fetchTickersAmountsTest(BaseExchange exchange, Map<String, Object> skippedProperties, Object tickers)
     {
-        List<Object> tickersValues = TestHelpers.objectValues(tickers);
+        Map<String, Object> tickersDict = exchange.extend(tickers, new HashMap<String, Object>() {{}});
+        List<Object> tickersValues = (tickersDict == null ? new ArrayList<Object>() : new ArrayList<Object>(tickersDict.values()));
         if (!((skippedProperties != null && skippedProperties.containsKey("checkActiveSymbols"))))
         {
             //
@@ -88,7 +90,7 @@ public class TestFetchTickers extends BaseTest {
             Integer notInactiveSymbolsLength = (nonInactiveMarkets == null ? 0 : nonInactiveMarkets.size());
             Integer obtainedTickersLength = tickersValues.size();
             Double minRatio = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-            Assert(TestHelpers.isGreaterThanOrEqual(obtainedTickersLength, (notInactiveSymbolsLength * minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + String.valueOf(obtainedTickersLength)) + " tickers, ") + String.valueOf(notInactiveSymbolsLength)) + " active markets"));
+            Assert((obtainedTickersLength >= (notInactiveSymbolsLength * minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + String.valueOf(obtainedTickersLength)) + " tickers, ") + String.valueOf(notInactiveSymbolsLength)) + " active markets"));
             //
             // ensure tickers length is less than markets length
             //

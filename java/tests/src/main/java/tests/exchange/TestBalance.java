@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -47,9 +46,9 @@ public class TestBalance extends BaseTest {
         {
             Object code = (allCodes == null || i < 0 || i >= ((List<?>)allCodes).size() ? null : ((List<?>)allCodes).get(i));
             // TestSharedMethods.AssertCurrencyCode (exchange, skippedProperties, method, entry, code);
-            Assert((totalDict != null && code != null && totalDict.containsKey(code)), ((TestHelpers.add("code ", code) + " not in total") + logText));
-            Assert((freeDict != null && code != null && freeDict.containsKey(code)), ((TestHelpers.add("code ", code) + " not in free") + logText));
-            Assert((usedDict != null && code != null && usedDict.containsKey(code)), ((TestHelpers.add("code ", code) + " not in used") + logText));
+            Assert((totalDict != null && code != null && totalDict.containsKey(code)), ((("code " + code) + " not in total") + logText));
+            Assert((freeDict != null && code != null && freeDict.containsKey(code)), ((("code " + code) + " not in free") + logText));
+            Assert((usedDict != null && code != null && usedDict.containsKey(code)), ((("code " + code) + " not in used") + logText));
             String total = exchange.safeString(((Map<String, Object>)entry).get("total"), code);
             String free = exchange.safeString(((Map<String, Object>)entry).get("free"), code);
             String used = exchange.safeString(((Map<String, Object>)entry).get("used"), code);

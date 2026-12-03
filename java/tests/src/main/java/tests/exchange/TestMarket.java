@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -86,12 +85,12 @@ public class TestMarket extends BaseTest {
         boolean swap = Boolean.TRUE.equals(market.get("swap"));
         boolean future = Boolean.TRUE.equals(market.get("future"));
         boolean option = Boolean.TRUE.equals(market.get("option"));
-        Object index = exchange.safeBool(market, "index", (Object) null); // todo: unify
-        Boolean isIndex = (!java.util.Objects.equals(index, null)) && TestHelpers.isTrue(index);
+        Boolean index = exchange.safeBool(market, "index", (Object) null); // todo: unify
+        Boolean isIndex = (!java.util.Objects.equals(index, null)) && Boolean.TRUE.equals(index);
         Object linear = market.get("linear");
         Object inverse = market.get("inverse");
-        Object quanto = exchange.safeBool(market, "quanto", (Object) null); // todo: unify
-        Boolean isQuanto = (!java.util.Objects.equals(quanto, null)) && TestHelpers.isTrue(quanto);
+        Boolean quanto = exchange.safeBool(market, "quanto", (Object) null); // todo: unify
+        Boolean isQuanto = (!java.util.Objects.equals(quanto, null)) && Boolean.TRUE.equals(quanto);
         Boolean isInactiveMarket = java.util.Objects.equals(market.get("active"), false);
         //
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("margin"));
@@ -153,8 +152,8 @@ public class TestMarket extends BaseTest {
         List<String> checkedTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
         for (var i = 0; i < checkedTypes.size(); i++)
         {
-            Object type = TestHelpers.GetValue(checkedTypes, i);
-            if (java.util.Objects.equals(TestHelpers.GetValue(market, type), true))
+            Object type = (checkedTypes == null || i < 0 || i >= checkedTypes.size() ? null : checkedTypes.get(i));
+            if (java.util.Objects.equals((market == null || type == null ? null : market.get(type)), true))
             {
                 Assert(java.util.Objects.equals(type, market.get("type")), ((((("market.type (" + market.get("type")) + ") not equal to \"") + type) + "\"") + logText));
             }
@@ -165,8 +164,8 @@ public class TestMarket extends BaseTest {
             List<String> checkedSubTypes = new ArrayList<String>(Arrays.asList("linear", "inverse"));
             for (var i = 0; i < checkedSubTypes.size(); i++)
             {
-                Object subType = TestHelpers.GetValue(checkedSubTypes, i);
-                if (java.util.Objects.equals(TestHelpers.GetValue(market, subType), true))
+                Object subType = (checkedSubTypes == null || i < 0 || i >= checkedSubTypes.size() ? null : checkedSubTypes.get(i));
+                if (java.util.Objects.equals((market == null || subType == null ? null : market.get(subType)), true))
                 {
                     Assert(java.util.Objects.equals(subType, market.get("subType")), ((((("market.subType (" + market.get("subType")) + ") not equal to \"") + subType) + "\"") + logText));
                 }
@@ -288,13 +287,14 @@ public class TestMarket extends BaseTest {
             }
         }
         // check limits
-        List<String> limitsKeys = new ArrayList<String>(((Map<String, Object>)market.get("limits")).keySet());
+        Map<String, Object> limits = exchange.safeDict(market, "limits", new HashMap<String, Object>() {{}});
+        List<String> limitsKeys = (limits == null ? new ArrayList<String>() : new ArrayList<String>(limits.keySet()));
         Integer limitsKeysLength = limitsKeys.size();
         Assert(((limitsKeysLength != null && limitsKeysLength >= 3)), ("limits should have \"amount\", \"price\" and \"cost\" keys at least" + logText));
         for (var i = 0; i < limitsKeys.size(); i++)
         {
             String key = (limitsKeys == null || i < 0 || i >= limitsKeys.size() ? null : limitsKeys.get(i));
-            Object limitEntry = TestHelpers.GetValue(market.get("limits"), key);
+            Object limitEntry = (limits == null || key == null ? null : limits.get(key));
             if (Boolean.TRUE.equals(isInactiveMarket))
             {
                 continue;

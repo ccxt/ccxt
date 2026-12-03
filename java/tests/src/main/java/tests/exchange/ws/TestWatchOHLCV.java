@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -30,7 +29,7 @@ public class TestWatchOHLCV extends BaseTest {
         Assert(timeframeKeys.size() > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         String chosenTimeframeKey = "1m";
-        if (!TestHelpers.isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
             chosenTimeframeKey = (timeframeKeys == null || 0 >= timeframeKeys.size() ? null : timeframeKeys.get(0));
         }
@@ -41,12 +40,12 @@ public class TestWatchOHLCV extends BaseTest {
         Boolean idle = false;
         while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
-            Object response = null;
+            List<?> response = null;
             Boolean success = true;
             Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchOHLCV", new Object[]{symbol, chosenTimeframeKey, since, Long.valueOf(limit), new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchOHLCV(symbol, chosenTimeframeKey, since, Long.valueOf(limit), new HashMap<String, Object>() {{}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;
@@ -54,7 +53,7 @@ public class TestWatchOHLCV extends BaseTest {
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -64,9 +63,9 @@ public class TestWatchOHLCV extends BaseTest {
             if (Boolean.TRUE.equals(success) && (!java.util.Objects.equals(response, null)))
             {
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
-                for (var i = 0; i < TestHelpers.getArrayLength(response); i++)
+                for (var i = 0; i < (response == null ? 0 : response.size()); i++)
                 {
-                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, TestHelpers.GetValue(response, i), symbol, now);
+                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }
                 if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {

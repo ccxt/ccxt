@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -21,9 +20,9 @@ public class TestSignIn extends BaseTest {
         return BaseExchange.supplyAsync(() -> {
 
         String method = "signIn";
-        if (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), null) && !java.util.Objects.equals(TestHelpers.GetValue(exchange.has, method), false))
+        if (!java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), null) && !java.util.Objects.equals((exchange.has == null || method == null ? null : exchange.has.get(method)), false))
         {
-            ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "signIn", new Object[]{new HashMap<String, Object>() {{}}})).join();
+            (exchange.signIn(new HashMap<String, Object>() {{}})).join();
         }
         return true;
         });

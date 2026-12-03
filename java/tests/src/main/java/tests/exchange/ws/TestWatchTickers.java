@@ -1,7 +1,6 @@
 package tests.exchange.ws;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -43,13 +42,13 @@ public class TestWatchTickers extends BaseTest {
         Boolean idle = false;
         while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
-            Object response = new HashMap<String, Object>() {{}};
+            Map<String, Object> response = new HashMap<String, Object>() {{}};
             Boolean success = true;
             Boolean shouldReturn = false;
             Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTickers", new Object[]{argSymbols, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchTickers(argSymbols, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
@@ -63,7 +62,7 @@ public class TestWatchTickers extends BaseTest {
                     // return;
                     // return false;
                     shouldReturn = true;
-                } else if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
+                } else if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -77,11 +76,11 @@ public class TestWatchTickers extends BaseTest {
             if (Boolean.TRUE.equals(success))
             {
                 Assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
-                List<Object> values = TestHelpers.objectValues(response);
-                Object checkedSymbol = null;
+                List<Object> values = (response == null ? new ArrayList<Object>() : new ArrayList<Object>(response.values()));
+                String checkedSymbol = null;
                 if (!java.util.Objects.equals(argSymbols, null) && (argSymbols.size() == 1))
                 {
-                    checkedSymbol = (argSymbols == null || 0 >= ((List<?>)argSymbols).size() ? null : ((List<?>)argSymbols).get(0));
+                    checkedSymbol = (argSymbols == null || 0 >= argSymbols.size() ? null : argSymbols.get(0));
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (var i = 0; i < values.size(); i++)
@@ -89,14 +88,14 @@ public class TestWatchTickers extends BaseTest {
                     Object ticker = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
                     try
                     {
-                        TestTicker.testTicker(exchange, skippedProperties, method, ticker, (String) (checkedSymbol));
+                        TestTicker.testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                     } catch(Exception ex)
                     {
                         Object ohlcv = null;
                         String tickerSymbol = (String) ((Map<String, Object>)ticker).get("symbol");
-                        if ((!java.util.Objects.equals(tickerSymbol, null)) && TestHelpers.isTrue(TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)))
+                        if ((!java.util.Objects.equals(tickerSymbol, null)) && TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                         {
-                            ohlcv = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOHLCV", new Object[]{tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}}})).join();
+                            ohlcv = (exchange.fetchOHLCV(tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}})).join();
                         }
                         TestSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
                     }

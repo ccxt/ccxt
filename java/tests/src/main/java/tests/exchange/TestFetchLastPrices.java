@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -25,18 +24,18 @@ public class TestFetchLastPrices extends BaseTest {
 
         String method = "fetchLastprices";
         // log ('fetching all tickers at once...')
-        Object response = new HashMap<String, Object>() {{}};
+        Map<String, Object> response = new HashMap<String, Object>() {{}};
         String checkedSymbol = null;
         try
         {
-            response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLastPrices", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
+            response = (exchange.fetchLastPrices((List<String>) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLastPrices", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+            response = (exchange.fetchLastPrices(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
             checkedSymbol = symbol;
         }
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, checkedSymbol);
-        List<Object> values = TestHelpers.objectValues(response);
+        List<Object> values = (response == null ? new ArrayList<Object>() : new ArrayList<Object>(response.values()));
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
         Boolean atLeastOnePassed = false;
         for (var i = 0; i < values.size(); i++)

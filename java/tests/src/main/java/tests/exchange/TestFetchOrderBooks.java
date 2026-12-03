@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -26,15 +25,15 @@ public class TestFetchOrderBooks extends BaseTest {
         String method = "fetchOrderBooks";
         List<String> symbols = exchange.symbols;
         Assert(!java.util.Objects.equals(symbols, null), (((exchange.id + " ") + method) + " requires exchange.symbols to be loaded"));
-        Object symbol = (symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0));
-        Object orderBooks = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOrderBooks", new Object[]{new ArrayList<Object>(Arrays.asList(symbol)), (Long) null, new HashMap<String, Object>() {{}}})).join();
+        String symbol = (symbols == null || 0 >= symbols.size() ? null : symbols.get(0));
+        Object orderBooks = (exchange.fetchOrderBooks(new ArrayList<String>(Arrays.asList(symbol)), (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, orderBooks);
         List<Object> orderBookKeys = new ArrayList<Object>(((Map<String, Object>)orderBooks).keySet());
         Assert(orderBookKeys.size() > 0, (((exchange.id + " ") + method) + " returned 0 length data"));
         for (var i = 0; i < orderBookKeys.size(); i++)
         {
             Object symbolInner = (orderBookKeys == null || i < 0 || i >= orderBookKeys.size() ? null : orderBookKeys.get(i));
-            TestOrderBook.testOrderBook(exchange, skippedProperties, method, TestHelpers.GetValue(orderBooks, symbolInner), symbolInner);
+            TestOrderBook.testOrderBook(exchange, skippedProperties, method, exchange.safeValue(orderBooks, symbolInner), symbolInner);
         }
         return true;
         });
