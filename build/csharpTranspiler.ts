@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? csharpTupleReturns (content, path) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h141C05AfterTuple (csharpTupleReturns (content, path), path) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -4529,12 +4529,12 @@ class NewTranspiler {
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
             const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            fs.writeFileSync (csharpExchangeBase, csharpTupleReturns (file, csharpExchangeBase));
+            fs.writeFileSync (csharpExchangeBase, h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
                 const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
                 const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE));
+                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
                 log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
             }
         }
@@ -4566,7 +4566,7 @@ class NewTranspiler {
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
             // method wrappers retired: PascalCase cores on PredictionExchange are the public API
             const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            fs.writeFileSync (predictionBase, csharpTupleReturns (file, predictionBase));
+            fs.writeFileSync (predictionBase, h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase));
             this._predictionBaseWritten = true;
             log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
         }
@@ -5808,20 +5808,20 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
                 '        List<object> results = new List<object>(await Task.WhenAll(tasks));\n        List<object> result = new List<object>() {};\n        for (int i = 0; i < (results?.Count ?? 0); i++)\n        {\n            result = this.arrayConcat(result, results[i]);\n        }\n        IList<object> uniqueResults = this.removeRepeatedElementsFromArray(result);',
                 '        List<T>[] results = await Task.WhenAll(tasks);\n        List<T> result = new List<T>() {};\n        for (int i = 0; i < (results?.Length ?? 0); i++)\n        {\n            if (results[i] != null)\n            {\n                result.AddRange(results[i]);\n            }\n        }\n        IList<T> uniqueResults = this.removeRepeatedElementsFromArray(result);'
             )
-            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(\n        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,\n        AccountsEndpoint<T>? acctEp, ')
-            .replace ('object response = null;\n                if ((method == "fetchAccounts"))', 'IList<object> response = null;\n                if ((method == "fetchAccounts"))')
+            .replace ('public async virtual Task<IList<object>> fetchPaginatedCallCursor(string method, ', 'public async virtual Task<List<T>> fetchPaginatedCallCursorCore<T>(\n        string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,\n        AccountsEndpoint<T>? acctEp, ')
+            .replace ('object response = null;\n                if ((method == "fetchAccounts"))', 'IList<T> response = null;\n                if ((method == "fetchAccounts"))')
             .replace (
                 /if \(\(method == "fetchAccounts"\)\)[\s\S]*?response = await \(\(Task<object>\)callDynamically\(this, method, new object\[\] \{ symbol, since, maxEntriesPerRequestOption, paramsOmitted \}\)\);\n                \}/,
                 [
                     'if (acctEp != null)',
                     '                {',
-                    '                    response = FromTyped(await acctEp(paramsOmitted));',
+                    '                    response = await acctEp(paramsOmitted);',
                     '                } else if (symEp != null)',
                     '                {',
-                    '                    response = FromTyped(await symEp((IList<object>)symbol, paramsOmitted));',
+                    '                    response = await symEp((IList<object>)symbol, paramsOmitted);',
                     '                } else if (symObjEp != null)',
                     '                {',
-                    '                    response = await symObjEp((string)symbol, paramsOmitted);',
+                    '                    response = (IList<T>)(object)await symObjEp((string)symbol, paramsOmitted);',
                     '                } else if (tfEp != null)',
                     '                {',
                     '                    if ((method == "fetchOpenInterestHistory"))',
@@ -5834,17 +5834,17 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
                     '                        {',
                     '                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;',
                     '                        }',
-                    '                        response = FromTyped(await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted));',
+                    '                        response = await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted);',
                     '                    } else',
                     '                    {',
-                    '                        response = FromTyped(await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
+                    '                        response = await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted);',
                     '                    }',
                     '                } else if (symPagedEp != null)',
                     '                {',
-                    '                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
+                    '                    response = await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted);',
                     '                } else',
                     '                {',
-                    '                    response = FromTyped(await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
+                    '                    response = await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted);',
                     '                }',
                 ].join ('\n')
             )
@@ -9283,6 +9283,559 @@ function h141C04TypedCorePass (content: string): string {
                     .replace ('this.safeDict(order, "info", new Dictionary<string, object>() {})', '(order.info ?? new Dictionary<string, object>() {})');
             }
             break;
+        }
+    }
+    return lines.join ('\n');
+}
+// ---- H141-C05: concrete typing for 10-15-site TypedCores converters ----
+function h141C05SingleStructTo (name: string): string | undefined {
+    switch (name) {
+        case 'ToDepositAddresses': return 'DepositAddresses';
+        case 'ToLeverageTiers': return 'LeverageTiers';
+        case 'ToMarginMode': return 'MarginMode';
+        case 'ToOpenInterests': return 'OpenInterests';
+        case 'ToOrderBook': return 'OrderBook';
+        case 'ToPositionModeInfo': return 'PositionModeInfo';
+        case 'ToPredictionOrderBook': return 'PredictionOrderBook';
+        case 'ToPredictionTickers': return 'PredictionTickers';
+        default: return undefined;
+    }
+}
+function h141C05IsDictReturningMethod (fn: string): boolean {
+    return fn === 'extend' || fn === 'parseContractOrderBook' || fn === 'parseLeverageTiers'
+        || fn === 'parseMarginMode' || fn === 'parseMarginModeFromSetting' || fn === 'parseOpenInterests'
+        || fn === 'parseSxbetTickersByHash' || fn === 'safePredictionOrderBook';
+}
+function h141C05MethodBounds (lines: string[], sigIdx: number, indent: string): [ number, number ] | undefined {
+    let open = -1;
+    for (let k = sigIdx + 1; k < Math.min (lines.length, sigIdx + 6); k++) {
+        if (lines[k] === indent + '{') { open = k; break; }
+    }
+    if (open < 0) { return undefined; }
+    for (let k = open + 1; k < lines.length; k++) {
+        if (lines[k] === indent + '}') { return [ open, k ]; }
+    }
+    return undefined;
+}
+function h141C05CollectBindings (methodLines: string[]): Map<string, string[]> {
+    const map = new Map<string, string[]> ();
+    const add = (name: string, type: string) => {
+        const list = map.get (name) ?? [];
+        list.push (type);
+        map.set (name, list);
+    };
+    const declRe = /^\s*(var|object|string\??|bool\??|double\??|Int64\??|int\??|I?List<[\w<>,.? ]*>|I?Dictionary<[\w<>,.? ]*>|ccxt\.[\w.<>?]+)\s+([A-Za-z_]\w*)\s*(?:=[^=]|;)/;
+    for (let k = 1; k < methodLines.length; k++) {
+        const m = declRe.exec (methodLines[k]);
+        if (m !== null) { add (m[2], m[1].trim ()); }
+    }
+    return map;
+}
+function h141C05BalancedCall (expr: string, openIdx: number): boolean {
+    return openIdx >= 0 && csharpMatchingClose (expr, openIdx, '(', ')', '"') === expr.length - 1;
+}
+function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+    const v = expr.trim ();
+    if (v.startsWith ('new Dictionary<string, object>()')) {
+        const brace = v.indexOf ('{');
+        if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
+    }
+    const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
+    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+        const fn = callM[1];
+        if (h141C05IsDictReturningMethod (fn)) { return v; }
+        if (fn === 'indexBy') {
+            const arg0 = /^this\.indexBy\(([A-Za-z_]\w*)\s*,/.exec (v);
+            const argTypes = (arg0 !== null) ? bindings.get (arg0[1]) : undefined;
+            if (argTypes === undefined || (!argTypes.includes ('List<ccxt.DepositAddress>') && !argTypes.includes ('IList<ccxt.DepositAddress>'))) {
+                return v;
+            }
+        }
+        if (helperName === 'ToPredictionTickers' && fn === 'filterByArray' && v.endsWith (', true)')) {
+            return v.slice (0, -7) + ')';
+        }
+    }
+    if (/^[A-Za-z_]\w*$/.test (v)) {
+        const types = bindings.get (v);
+        if (types !== undefined && types.length === 1) {
+            const t = types[0];
+            if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return v; }
+            if (helperName === 'ToOrderBook' && (t === 'ccxt.pro.OrderBook' || t === 'ccxt.pro.IOrderBook' || t === 'IOrderBook')) { return v; }
+        }
+    }
+    if (helperName === 'ToOrderBook') {
+        const lim = /^\(([A-Za-z_]\w*) as (?:ccxt\.pro\.)?IOrderBook\)\.limit\(\)$/.exec (v);
+        if (lim !== null) {
+            const types = bindings.get (lim[1]);
+            if (types !== undefined && types.length === 1 && (types[0] === 'ccxt.pro.IOrderBook' || types[0] === 'IOrderBook')) { return v; }
+        }
+    }
+    return undefined;
+}
+function h141C05RetypeBaseFiles (content: string, path: string): string {
+    if (path.endsWith ('Exchange.BaseMethods.cs')) {
+        const lines = content.split ('\n');
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].includes ('public async virtual Task<List<T>> fetchPaginatedCallCursorCore<T>(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
+                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(response);')
+                            .replace ('IDictionary<string, object> last = this.safeDict(response, (responseLength - 1));', 'T last = response[responseLength - 1];')
+                            .replace ('for (Int64 j = 0; j < responseLength; j++)', 'for (int j = 0; j < responseLength; j++)')
+                            .replace ('Int64 index = ((responseLength - j) - 1);', 'int index = ((responseLength - j) - 1);')
+                            .replace ('IDictionary<string, object> entry = this.safeDict(response, index);', 'T entry = response[index];')
+                            .replace ('IList<object> sorted = this.sortCursorPaginatedResult(result);', 'IList<T> sorted = this.sortCursorPaginatedResult(result);');
+                    }
+                }
+            } else if (lines[i] === '    public virtual IList<object> sortCursorPaginatedResult(IList<object> result)') {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    const replacement = [
+                        '    public virtual IList<T> sortCursorPaginatedResult<T>(IList<T> result)',
+                        '    {',
+                        '        if (result != null && result.Count > 0)',
+                        '        {',
+                        '            T first = result[0];',
+                        '            if (first is IDictionary<string, object> firstDict)',
+                        '            {',
+                        '                if (firstDict.ContainsKey("timestamp"))',
+                        '                {',
+                        '                    return this.sortBy(result, "timestamp", true);',
+                        '                }',
+                        '                if (firstDict.ContainsKey("id"))',
+                        '                {',
+                        '                    return this.sortBy(result, "id", true);',
+                        '                }',
+                        '            }',
+                        '            else',
+                        '            {',
+                        '                if (this.safeValue(first, "timestamp") != null)',
+                        '                {',
+                        '                    return this.sortBy(result, "timestamp", true);',
+                        '                }',
+                        '                if (this.safeValue(first, "id") != null)',
+                        '                {',
+                        '                    return this.sortBy(result, "id", true);',
+                        '                }',
+                        '            }',
+                        '        }',
+                        '        return result;',
+                        '    }',
+                    ];
+                    lines.splice (i, bounds[1] - i + 1, ...replacement);
+                    i += replacement.length - 1;
+                }
+            } else if (lines[i].startsWith ('    public virtual List<object> parseBorrowInterests(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual List<object> parseBorrowInterests(', 'public virtual List<ccxt.BorrowInterest> parseBorrowInterests(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('List<object> interests = new List<object>() {};', 'List<ccxt.BorrowInterest> interests = new List<ccxt.BorrowInterest>() {};')
+                            .replace ('interests.Add(this.parseBorrowInterest(row, market));', 'interests.Add(new ccxt.BorrowInterest(this.parseBorrowInterest(row, market)));');
+                    }
+                }
+            } else if (lines[i].startsWith ('    public virtual object parseOpenInterestsHistory(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual object parseOpenInterestsHistory(', 'public virtual List<ccxt.OpenInterest> parseOpenInterestsHistory(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('List<object> interests = new List<object>() {};', 'List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};')
+                            .replace ('interests.Add(this.parseOpenInterest(response[i], market));', 'interests.Add(new ccxt.OpenInterest(this.parseOpenInterest(response[i], market)));')
+                            .replace ('List<object> sorted = this.sortBy(interests, "timestamp");', 'List<ccxt.OpenInterest> sorted = this.sortBy(interests, "timestamp");');
+                    }
+                }
+            }
+        }
+        return lines.join ('\n');
+    }
+    if (path.endsWith ('PredictionExchange.cs')) {
+        const lines = content.split ('\n');
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].startsWith ('    public virtual object applyEventFetchParams(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual object applyEventFetchParams(', 'public virtual List<ccxt.PredictionEvent> applyEventFetchParams(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        if (lines[j] === '        return result;') {
+                            lines.splice (
+                                j,
+                                1,
+                                '        List<ccxt.PredictionEvent> typedEvents = new List<ccxt.PredictionEvent>();',
+                                '        for (int i = 0; i < (result?.Count ?? 0); i++)',
+                                '        {',
+                                '            typedEvents.Add(new ccxt.PredictionEvent(result[i]));',
+                                '        }',
+                                '        return typedEvents;'
+                            );
+                            break;
+                        }
+                    }
+                }
+            } else if (lines[i].startsWith ('    public virtual List<object> parsePredictionPositions(')) {
+                const bounds = h141C05MethodBounds (lines, i, '    ');
+                if (bounds !== undefined) {
+                    lines[i] = lines[i].replace ('public virtual List<object> parsePredictionPositions(', 'public virtual List<ccxt.PredictionPosition> parsePredictionPositions(');
+                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                        lines[j] = lines[j]
+                            .replace ('List<object> results = new List<object>() {};', 'List<ccxt.PredictionPosition> results = new List<ccxt.PredictionPosition>() {};')
+                            .replace ('results.Add(position);', 'results.Add(new ccxt.PredictionPosition(position));');
+                    }
+                }
+            } else if (lines[i].startsWith ('    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,')) {
+                lines[i] = lines[i].replace ('public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,', 'public virtual List<T> filterByOutcomeSinceLimit<T>(IList<T> array,');
+            }
+        }
+        return lines.join ('\n');
+    }
+    if (path.endsWith ('Exchange.TradingMethods.cs')) {
+        return content
+            .replace (
+                /                (?:Dictionary<string, object>|object) orderBook = ccxt\.BaseExchange\.FromOrderBook\(await this\.FetchOrderBook\(\(\(string\)symbol\), limit, fetchParams\)\);\n                return (?:ccxt\.BaseExchange\.ToOrderBook|new ccxt\.OrderBook)\(orderBook\);/,
+                '                ccxt.OrderBook orderBook = await this.FetchOrderBook(((string)symbol), limit, fetchParams);\n                return orderBook;'
+            )
+            .replace (
+                '        return ccxt.BaseExchange.ToOrderBook(null);',
+                '        return default(ccxt.OrderBook);'
+            );
+    }
+    return content;
+}
+function h141C05LowerParadexCursor (content: string): string {
+    if (!content.includes ('filterTransactionsByKind') && !content.includes ('IList<object> pages = await this.fetchPaginatedCallCursor(')) { return content; }
+    const lines = content.split ('\n');
+    for (let i = 0; i < lines.length; i++) {
+        if (lines[i].includes ('IList<object> transactions = await this.fetchPaginatedCallCursor("fetchDeposits"') || lines[i].includes ('IList<object> transactions = await this.fetchPaginatedCallCursor("fetchWithdrawals"')) {
+            lines[i] = lines[i].replace ('IList<object> transactions =', 'List<ccxt.Transaction> transactions =');
+            for (let k = i + 1; k < Math.min (lines.length, i + 8); k++) {
+                lines[k] = lines[k]
+                    .replace ('List<object> transactionsOfKind = this.filterTransactionsByKind(', 'List<ccxt.Transaction> transactionsOfKind = this.filterTransactionsByKind(')
+                    .replace ('return ccxt.BaseExchange.ToTransactionList(this.filterBySinceLimit(transactionsOfKind, since, limit));', 'return this.filterBySinceLimit(transactionsOfKind, since, limit);');
+            }
+        } else if (lines[i] === '    public virtual List<object> filterTransactionsByKind(IList<object> transactions, string kind)') {
+            const bounds = h141C05MethodBounds (lines, i, '    ');
+            if (bounds !== undefined) {
+                lines[i] = '    public virtual List<ccxt.Transaction> filterTransactionsByKind(IList<ccxt.Transaction> transactions, string kind)';
+                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                    lines[j] = lines[j]
+                        .replace ('List<object> result = new List<object>() {};', 'List<ccxt.Transaction> result = new List<ccxt.Transaction>() {};')
+                        .replace ('IDictionary<string, object> info = this.safeDict(transactions[i], "info");', 'IDictionary<string, object> info = transactions[i].info;');
+                }
+            }
+        } else if (lines[i].includes ('IList<object> pages = await this.fetchPaginatedCallCursor("fetchFundingRateHistory"')) {
+            lines[i] = lines[i].replace ('IList<object> pages =', 'List<ccxt.FundingRateHistory> pages =');
+            for (let k = i + 1; k < Math.min (lines.length, i + 6); k++) {
+                lines[k] = lines[k]
+                    .replace ('List<object> sortedPages = this.sortBy(pages, "timestamp");', 'List<ccxt.FundingRateHistory> sortedPages = this.sortBy(pages, "timestamp");')
+                    .replace ('return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySinceLimit(sortedPages, since, limit));', 'return this.filterBySinceLimit(sortedPages, since, limit);');
+            }
+        }
+    }
+    return lines.join ('\n');
+}
+function h141C05MentionsIn (lines: string[], id: string, from: number, end: number): number[] {
+    const re = new RegExp ('\\b' + id + '\\b');
+    const hits: number[] = [];
+    for (let k = from; k < end; k++) {
+        const t = lines[k];
+        if (t.trim ().startsWith ('//')) { continue; }
+        if (re.test (csharpHelperMaskLine (t))) { hits.push (k); }
+    }
+    return hits;
+}
+function h141C05AfterTuple (content: string, path: string): string {
+    content = h141C05RetypeBaseFiles (content, path);
+    content = h141C05LowerParadexCursor (content);
+    if (content.includes ('public virtual object parseSxbetTickersByHash(')) {
+        content = content
+            .replace ('public virtual object parseSxbetTickersByHash(', 'public virtual Dictionary<string, object> parseSxbetTickersByHash(')
+            .replace ('return ((object)result);', 'return result;');
+    }
+    if (!content.includes ('ccxt.BaseExchange.') && !content.includes ('parseOpenInterestsHistory(') && !content.includes ('parsePredictionPositions(')) { return content; }
+    const lines = content.split ('\n');
+    const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> \w+\(/;
+    for (let i = 0; i < lines.length; i++) {
+        const sig = sigRe.exec (lines[i]);
+        if (sig === null) { continue; }
+        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        if (bounds === undefined) { continue; }
+        const [ bodyStart, bodyEnd ] = bounds;
+        const retType = sig[2];
+        // 1. Strip To<X>List around typed fetchPaginatedCallDeterministic / fetchPaginatedCallCursor returns
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Deterministic|Cursor|CursorSymbols)\(.*)\);$/.exec (lines[j]);
+            if (pm !== null) {
+                const inner = pm[2];
+                if (h141C05BalancedCall (inner, inner.indexOf ('('))) {
+                    lines[j] = `${pm[1]}${inner};`;
+                }
+            }
+        }
+        // 2. FromTransactionList typed-local pipelines
+        if (retType === 'List<ccxt.Transaction>' || retType === 'ccxt.Transaction') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const fm = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j]);
+                if (fm === null) { continue; }
+                const [ , pad, v, awaitExpr ] = fm;
+                const hits = h141C05MentionsIn (lines, v, j + 1, bodyEnd);
+                // 2a. direct pass-through: return ToTransactionList(v) or ToTransactionList(this.toArray(v))
+                if (retType === 'List<ccxt.Transaction>' && hits.length === 1) {
+                    const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((?:this\\.toArray\\(' + v + '\\)|' + v + ')\\);$').exec (lines[hits[0]]);
+                    if (rm !== null) {
+                        lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
+                        lines[hits[0]] = `${rm[1]}return ${v};`;
+                        continue;
+                    }
+                    // 2b. filterByArray(v, ..., false)
+                    const fa = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((this\\.filterByArray\\(' + v + ', .+, false\\))\\);$').exec (lines[hits[0]]);
+                    if (fa !== null) {
+                        lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
+                        lines[hits[0]] = `${fa[1]}return ${fa[2]};`;
+                        continue;
+                    }
+                    // 2c. filterBy(v, ...) -> filterBySinceLimit
+                    const fb = new RegExp ('^(\\s*)(?:List<object>|object) (\\w+) = (this\\.filterBy\\(' + v + ', .+\\));$').exec (lines[hits[0]]);
+                    if (fb !== null) {
+                        const fHits = h141C05MentionsIn (lines, fb[2], hits[0] + 1, bodyEnd);
+                        if (fHits.length === 1) {
+                            const fr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((this\\.filterBySinceLimit\\(' + fb[2] + ', .+\\))\\);$').exec (lines[fHits[0]]);
+                            if (fr !== null) {
+                                lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
+                                lines[hits[0]] = `${fb[1]}List<ccxt.Transaction> ${fb[2]} = ${fb[3]};`;
+                                lines[fHits[0]] = `${fr[1]}return ${fr[2]};`;
+                                continue;
+                            }
+                        }
+                    }
+                    // 2d. pair arrayConcat(v1, v2) -> sortBy -> return
+                    if (j + 1 < bodyEnd) {
+                        const fm2 = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j + 1]);
+                        if (fm2 !== null) {
+                            const v2 = fm2[2];
+                            const hits2 = h141C05MentionsIn (lines, v2, j + 2, bodyEnd);
+                            if (hits2.length === 1 && hits[0] === hits2[0]) {
+                                const cm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.arrayConcat\\(' + v + ', ' + v2 + '\\));$').exec (lines[hits[0]]);
+                                if (cm !== null) {
+                                    const allHits = h141C05MentionsIn (lines, cm[2], hits[0] + 1, bodyEnd);
+                                    if (allHits.length === 1) {
+                                        const sm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + cm[2] + ', "timestamp"\\));$').exec (lines[allHits[0]]);
+                                        if (sm !== null) {
+                                            const sHits = h141C05MentionsIn (lines, sm[2], allHits[0] + 1, bodyEnd);
+                                            if (sHits.length === 1) {
+                                                const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\(' + sm[2] + '\\);$').exec (lines[sHits[0]]);
+                                                if (tr !== null) {
+                                                    lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
+                                                    lines[j + 1] = `${fm2[1]}List<ccxt.Transaction> ${v2} = ${fm2[3]};`;
+                                                    lines[hits[0]] = `${cm[1]}List<ccxt.Transaction> ${cm[2]} = ${cm[3]};`;
+                                                    lines[allHits[0]] = `${sm[1]}List<ccxt.Transaction> ${sm[2]} = ${sm[3]};`;
+                                                    lines[sHits[0]] = `${tr[1]}return ${sm[2]};`;
+                                                    continue;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // 2e. first-element safeDict(v, 0, {}) -> ToTransaction(elem)
+                if (retType === 'ccxt.Transaction' && hits.length === 1) {
+                    const dm = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + v + ', 0, new Dictionary<string, object>\\(\\) \\{\\}\\);$').exec (lines[hits[0]]);
+                    if (dm !== null) {
+                        const eHits = h141C05MentionsIn (lines, dm[2], hits[0] + 1, bodyEnd);
+                        if (eHits.length === 1) {
+                            const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransaction\\(' + dm[2] + '\\);$').exec (lines[eHits[0]]);
+                            if (tr !== null) {
+                                lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
+                                lines[hits[0]] = `${dm[1]}ccxt.Transaction ${dm[2]} = (${v} != null && ${v}.Count > 0) ? ${v}[0] : new ccxt.Transaction(new Dictionary<string, object>() {});`;
+                                lines[eHits[0]] = `${tr[1]}return ${dm[2]};`;
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 3. ToBorrowInterestList pipelines (parseBorrowInterests -> optional sortBy / filterByCurrencySinceLimit -> return)
+        if (retType === 'List<ccxt.BorrowInterest>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const bm = /^(\s*)List<object> (\w+) = (this\.parseBorrowInterests\(.*\));$/.exec (lines[j]);
+                if (bm === null) { continue; }
+                const [ , pad, v, callExpr ] = bm;
+                lines[j] = `${pad}List<ccxt.BorrowInterest> ${v} = ${callExpr};`;
+                let cur = v;
+                for (let k = j + 1; k < bodyEnd; k++) {
+                    const sm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + cur + ', "timestamp"\\));$').exec (lines[k]);
+                    if (sm !== null) { lines[k] = `${sm[1]}List<ccxt.BorrowInterest> ${sm[2]} = ${sm[3]};`; cur = sm[2]; continue; }
+                    const fm = new RegExp ('^(\\s*)I?List<object> (\\w+) = (this\\.filterByCurrencySinceLimit\\(' + cur + ',.+\\));$').exec (lines[k]);
+                    if (fm !== null) { lines[k] = `${fm[1]}List<ccxt.BorrowInterest> ${fm[2]} = ${fm[3]};`; cur = fm[2]; continue; }
+                    const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToBorrowInterestList\\((this\\.filterBy(?:Currency|Symbol)SinceLimit\\(' + cur + ',.+\\))\\);$').exec (lines[k]);
+                    if (rm !== null) { lines[k] = `${rm[1]}return ${rm[2]};`; }
+                }
+            }
+        }
+        // 4. ToOpenInterestList & parseOpenInterestsHistory pipelines
+        if (retType === 'List<ccxt.OpenInterest>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const dm = /^(\s*return )ccxt\.BaseExchange\.ToOpenInterestList\((this\.parseOpenInterestsHistory\(.*\))\);$/.exec (lines[j]);
+                if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+                    lines[j] = `${dm[1]}${dm[2]};`;
+                    continue;
+                }
+                const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
+                if (am === null) { continue; }
+                const [ , pad, acc ] = am;
+                const hits = h141C05MentionsIn (lines, acc, j + 1, bodyEnd);
+                if (hits.length !== 2) { continue; }
+                const addM = new RegExp ('^(\\s*)' + acc + '\\.Add\\((this\\.parseOpenInterestRow\\(.*\\))\\);$').exec (lines[hits[0]]);
+                if (addM === null) { continue; }
+                const directRet = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToOpenInterestList\\((this\\.filterBySymbolSinceLimit\\(this\\.sortBy\\(' + acc + ', "timestamp"\\), .+\\))\\);$').exec (lines[hits[1]]);
+                if (directRet !== null) {
+                    lines[j] = `${pad}List<ccxt.OpenInterest> ${acc} = new List<ccxt.OpenInterest>() {};`;
+                    lines[hits[0]] = `${addM[1]}${acc}.Add(new ccxt.OpenInterest(${addM[2]}));`;
+                    lines[hits[1]] = `${directRet[1]}return ${directRet[2]};`;
+                    continue;
+                }
+                const sortM = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + acc + ', "timestamp"\\));$').exec (lines[hits[1]]);
+                if (sortM !== null) {
+                    const sHits = h141C05MentionsIn (lines, sortM[2], hits[1] + 1, bodyEnd);
+                    if (sHits.length === 1) {
+                        const sRet = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToOpenInterestList\\((this\\.filterBySymbolSinceLimit\\(' + sortM[2] + ', .+\\))\\);$').exec (lines[sHits[0]]);
+                        if (sRet !== null) {
+                            lines[j] = `${pad}List<ccxt.OpenInterest> ${acc} = new List<ccxt.OpenInterest>() {};`;
+                            lines[hits[0]] = `${addM[1]}${acc}.Add(new ccxt.OpenInterest(${addM[2]}));`;
+                            lines[hits[1]] = `${sortM[1]}List<ccxt.OpenInterest> ${sortM[2]} = ${sortM[3]};`;
+                            lines[sHits[0]] = `${sRet[1]}return ${sRet[2]};`;
+                        }
+                    }
+                }
+            }
+        }
+        if (retType === 'ccxt.OpenInterest') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const om = /^(\s*)List<object> (\w+) = \(\(List<object>\)(this\.parseOpenInterestsHistory\(.*\))\);$/.exec (lines[j]);
+                if (om === null) { continue; }
+                const [ , pad, res, callExpr ] = om;
+                lines[j] = `${pad}List<ccxt.OpenInterest> ${res} = ${callExpr};`;
+                for (let k = j + 1; k < bodyEnd; k++) {
+                    const im = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + res + ', (\\w+)\\);$').exec (lines[k]);
+                    if (im !== null) {
+                        const item = im[2];
+                        lines[k] = `${im[1]}ccxt.OpenInterest ${item} = ${res}[${im[3]}];`;
+                        for (let m = k + 1; m < bodyEnd; m++) {
+                            lines[m] = lines[m]
+                                .replace (`this.safeString(${item}, "symbol")`, `${item}.symbol`)
+                                .replace (`return ccxt.BaseExchange.ToOpenInterest(${item});`, `return ${item};`);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        // 4b. ToPredictionEventList around typed applyEventFetchParams
+        if (retType === 'List<ccxt.PredictionEvent>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const em = /^(\s*return )ccxt\.BaseExchange\.ToPredictionEventList\((this\.applyEventFetchParams\(.*\))\);$/.exec (lines[j]);
+                if (em !== null && h141C05BalancedCall (em[2], em[2].indexOf ('('))) {
+                    lines[j] = `${em[1]}${em[2]};`;
+                }
+            }
+        }
+        // 5. ToPredictionPositionList & parsePredictionPositions pipelines
+        if (retType === 'List<ccxt.PredictionPosition>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const dr = /^(\s*return )ccxt\.BaseExchange\.ToPredictionPositionList\((this\.parsePredictionPositions\(.*\))\);$/.exec (lines[j]);
+                if (dr !== null && h141C05BalancedCall (dr[2], dr[2].indexOf ('('))) {
+                    lines[j] = `${dr[1]}${dr[2]};`;
+                    continue;
+                }
+                // 5a. parsePredictionPositions -> filter loop -> ToPredictionPositionList
+                const pm = /^(\s*)List<object> (\w+) = (this\.parsePredictionPositions\(.*\));$/.exec (lines[j]);
+                if (pm !== null) {
+                    const [ , pad, parsed, callExpr ] = pm;
+                    lines[j] = `${pad}List<ccxt.PredictionPosition> ${parsed} = ${callExpr};`;
+                    let acc = '';
+                    let pos = '';
+                    for (let k = j + 1; k < bodyEnd; k++) {
+                        const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[k]);
+                        if (am !== null && acc === '') { acc = am[2]; lines[k] = `${am[1]}List<ccxt.PredictionPosition> ${acc} = new List<ccxt.PredictionPosition>() {};`; continue; }
+                        const im = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = \\(\\(IDictionary<string, object>\\)(?:\\(' + parsed + ' != null && (\\w+) < ' + parsed + '\\.Count \\? ' + parsed + '\\[\\3\\] : null\\)|' + parsed + '\\[(\\w+)\\])\\);$').exec (lines[k]);
+                        if (im !== null) {
+                            pos = im[2];
+                            const idx = im[3] ?? im[4];
+                            lines[k] = `${im[1]}ccxt.PredictionPosition ${pos} = ${parsed}[${idx}];`;
+                            continue;
+                        }
+                        if (pos !== '') {
+                            lines[k] = lines[k]
+                                .replace (`this.safeString(${pos}, "outcome")`, `${pos}.outcome`)
+                                .replace (`this.safeString(${pos}, "outcomeId")`, `${pos}.outcomeId`)
+                                .replace (`this.safeDict(${pos}, "info", new Dictionary<string, object>() {})`, `(${pos}.info ?? new Dictionary<string, object>() {})`);
+                        }
+                        if (acc !== '') {
+                            const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToPredictionPositionList\\(' + acc + '\\);$').exec (lines[k]);
+                            if (rm !== null) { lines[k] = `${rm[1]}return ${acc};`; }
+                        }
+                    }
+                    continue;
+                }
+                // 5b. accumulator List<object> -> Add(dict position) -> return ToPredictionPositionList(acc)
+                const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
+                if (am !== null) {
+                    const [ , pad, acc ] = am;
+                    const hits = h141C05MentionsIn (lines, acc, j + 1, bodyEnd);
+                    if (hits.length === 2) {
+                        const addM = new RegExp ('^(\\s*)' + acc + '\\.Add\\((.+)\\);$').exec (lines[hits[0]]);
+                        const retM = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToPredictionPositionList\\(' + acc + '\\);$').exec (lines[hits[1]]);
+                        if (addM !== null && retM !== null) {
+                            const inner = addM[2].trim ();
+                            const methodBindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+                            const innerIsDict = (/^this\.(?:parsePredictionPosition|parseSxbetV3Position)\(/.test (inner) && h141C05BalancedCall (inner, inner.indexOf ('(')))
+                                || (/^[A-Za-z_]\w*$/.test (inner) && (methodBindings.get (inner)?.length === 1) && methodBindings.get (inner)![0] === 'Dictionary<string, object>');
+                            if (innerIsDict) {
+                                lines[j] = `${pad}List<ccxt.PredictionPosition> ${acc} = new List<ccxt.PredictionPosition>() {};`;
+                                lines[hits[0]] = `${addM[1]}${acc}.Add(new ccxt.PredictionPosition(${inner}));`;
+                                lines[hits[1]] = `${retM[1]}return ${acc};`;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (retType === 'ccxt.PredictionPosition') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const pm = /^(\s*)List<object> (\w+) = (this\.parsePredictionPositions\(.*\));$/.exec (lines[j]);
+                if (pm === null) { continue; }
+                const [ , pad, parsed, callExpr ] = pm;
+                if (j + 2 < bodyEnd) {
+                    const fm = new RegExp ('^(\\s*)IList<object> (\\w+) = (this\\.filterByOutcomeSinceLimit\\(' + parsed + ',.+\\));$').exec (lines[j + 1]);
+                    if (fm !== null) {
+                        const rm = new RegExp ('^(\\s*)return new ccxt\\.PredictionPosition\\(this\\.safeDict\\(' + fm[2] + ', 0\\)\\);$').exec (lines[j + 2]);
+                        if (rm !== null) {
+                            lines[j] = `${pad}List<ccxt.PredictionPosition> ${parsed} = ${callExpr};`;
+                            lines[j + 1] = `${fm[1]}List<ccxt.PredictionPosition> ${fm[2]} = ${fm[3]};`;
+                            lines[j + 2] = `${rm[1]}return (${fm[2]} != null && ${fm[2]}.Count > 0) ? ${fm[2]}[0] : new ccxt.PredictionPosition(new Dictionary<string, object>() {});`;
+                        }
+                    }
+                }
+            }
+        }
+        // 6. Single-struct To* lowering for concrete dictionary / IOrderBook operands
+        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
+            if (tm === null) { continue; }
+            const structName = h141C05SingleStructTo (tm[2]);
+            if (structName === undefined) { continue; }
+            const lowered = h141C05IsConcreteDictExpr (tm[3], tm[2], bindings);
+            if (lowered !== undefined) {
+                lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
+            }
         }
     }
     return lines.join ('\n');

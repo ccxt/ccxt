@@ -271,6 +271,20 @@ function planLocal (s, mask, name, local, ownStruct) {
                 consumed.push ([ p, p + t[0].length + 2 ]);
                 continue;
             }
+            if (fields[t[1]] === 'Fee?') {
+                const afterTern = s.slice (p + t[0].length, p + t[0].length + 40);
+                const feeSub = /^\), "(currency|cost|rate)"\)/.exec (afterTern);
+                const feeH = /this\.(safeString|safeNumber)\(\($/.exec (head);
+                if (feeSub !== null && feeH !== null) {
+                    const fk = feeSub[1];
+                    const repl = (feeH[1] === 'safeString' && fk !== 'currency')
+                        ? 'this.numberToString(' + name + '.' + t[1] + '?.' + fk + ')'
+                        : name + '.' + t[1] + '?.' + fk;
+                    edits.push ([ p - feeH[0].length, p + t[0].length + feeSub[0].length, repl ]);
+                    consumed.push ([ p, p + t[0].length + feeSub[0].length ]);
+                    continue;
+                }
+            }
             edits.push ([ p, p + t[0].length, fieldRead (name, t[1], fields[t[1]]) ]);
             consumed.push ([ p, p + t[0].length ]);
             continue;

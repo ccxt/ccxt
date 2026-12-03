@@ -247,6 +247,16 @@ public partial class BaseExchange
         return outList;
     }
 
+    public List<Transaction> arrayConcat(IList<Transaction> aa, IList<Transaction> bb)
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<Transaction>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
+    }
+
     // public List<object> aggregate(object bidasks)
     // {
     //     var outList = new List<object>();

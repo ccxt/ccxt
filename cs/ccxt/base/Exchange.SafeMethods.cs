@@ -495,8 +495,11 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key != null && key.ToString() == "timestamp" && frh.timestamp != null)
-                    return frh.timestamp;
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "timestamp" && frh.timestamp != null) return frh.timestamp;
+                if (k == "symbol" && frh.symbol != null) return frh.symbol;
+                if (k == "info" && frh.info != null) return frh.info;
             }
             return defaultValue;
         }
@@ -504,8 +507,11 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key != null && key.ToString() == "timestamp" && oi.timestamp != null)
-                    return oi.timestamp;
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "timestamp" && oi.timestamp != null) return oi.timestamp;
+                if (k == "symbol" && oi.symbol != null) return oi.symbol;
+                if (k == "info" && oi.info != null) return oi.info;
             }
             return defaultValue;
         }
@@ -513,8 +519,11 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key != null && key.ToString() == "timestamp" && liq.timestamp != null)
-                    return liq.timestamp;
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "timestamp" && liq.timestamp != null) return liq.timestamp;
+                if (k == "symbol" && liq.symbol != null) return liq.symbol;
+                if (k == "info" && liq.info != null) return liq.info;
             }
             return defaultValue;
         }
@@ -522,11 +531,13 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key == null)
-                    continue;
+                if (key == null) continue;
                 var k = key.ToString();
                 if (k == "id" && !string.IsNullOrEmpty(fh.id)) return fh.id;
                 if (k == "timestamp" && fh.timestamp != null) return fh.timestamp;
+                if (k == "symbol" && fh.symbol != null) return fh.symbol;
+                if (k == "type" && fh.type != null) return fh.type;
+                if (k == "info" && fh.info != null) return fh.info;
             }
             return defaultValue;
         }
@@ -534,11 +545,13 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key == null)
-                    continue;
+                if (key == null) continue;
                 var k = key.ToString();
                 if (k == "id" && !string.IsNullOrEmpty(trade.id)) return trade.id;
                 if (k == "timestamp" && trade.timestamp != null) return trade.timestamp;
+                if (k == "symbol" && trade.symbol != null) return trade.symbol;
+                if (k == "type" && trade.type != null) return trade.type;
+                if (k == "info" && trade.info != null) return trade.info;
             }
             return defaultValue;
         }
@@ -546,11 +559,121 @@ public partial class BaseExchange
         {
             foreach (var key in keys)
             {
-                if (key == null)
-                    continue;
+                if (key == null) continue;
                 var k = key.ToString();
                 if (k == "id" && !string.IsNullOrEmpty(predictionTrade.id)) return predictionTrade.id;
                 if (k == "timestamp" && predictionTrade.timestamp != null) return predictionTrade.timestamp;
+                if (k == "outcome" && predictionTrade.outcome != null) return predictionTrade.outcome;
+                if (k == "outcomeId" && predictionTrade.outcomeId != null) return predictionTrade.outcomeId;
+                if (k == "type" && predictionTrade.type != null) return predictionTrade.type;
+                if (k == "info" && predictionTrade.info != null) return predictionTrade.info;
+            }
+            return defaultValue;
+        }
+        if (obj is BorrowInterest bi)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "timestamp" && bi.timestamp != null) return bi.timestamp;
+                if (k == "currency" && bi.currency != null) return bi.currency;
+                if (k == "symbol" && bi.symbol != null) return bi.symbol;
+                if (k == "info" && bi.info != null) return bi.info;
+            }
+            return defaultValue;
+        }
+        if (obj is Transaction tx)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(tx.id)) return tx.id;
+                if (k == "timestamp" && tx.timestamp != null) return tx.timestamp;
+                if (k == "type" && tx.type != null) return tx.type;
+                if (k == "currency" && tx.currency != null) return tx.currency;
+                if (k == "info" && tx.info != null) return tx.info;
+            }
+            return defaultValue;
+        }
+        if (obj is Order ord)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(ord.id)) return ord.id;
+                if (k == "timestamp" && ord.timestamp != null) return ord.timestamp;
+                if (k == "symbol" && ord.symbol != null) return ord.symbol;
+                if (k == "type" && ord.type != null) return ord.type;
+                if (k == "info" && ord.info != null) return ord.info;
+            }
+            return defaultValue;
+        }
+        if (obj is LedgerEntry le)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(le.id)) return le.id;
+                if (k == "timestamp" && le.timestamp != null) return le.timestamp;
+                if (k == "type" && le.type != null) return le.type;
+                if (k == "currency" && le.currency != null) return le.currency;
+                if (k == "info" && le.info != null) return le.info;
+            }
+            return defaultValue;
+        }
+        if (obj is Position pos)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(pos.id)) return pos.id;
+                if (k == "timestamp" && pos.timestamp != null) return pos.timestamp;
+                if (k == "symbol" && pos.symbol != null) return pos.symbol;
+                if (k == "info" && pos.info != null) return pos.info;
+            }
+            return defaultValue;
+        }
+        if (obj is TransferEntry te)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(te.id)) return te.id;
+                if (k == "timestamp" && te.timestamp != null) return te.timestamp;
+                if (k == "currency" && te.currency != null) return te.currency;
+                if (k == "info" && te.info != null) return te.info;
+            }
+            return defaultValue;
+        }
+        if (obj is Account acc)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(acc.id)) return acc.id;
+                if (k == "type" && acc.type != null) return acc.type;
+                if (k == "info" && acc.info != null) return acc.info;
+            }
+            return defaultValue;
+        }
+        if (obj is PredictionPosition pp)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(pp.id)) return pp.id;
+                if (k == "timestamp" && pp.timestamp != null) return pp.timestamp;
+                if (k == "outcome" && pp.outcome != null) return pp.outcome;
+                if (k == "outcomeId" && pp.outcomeId != null) return pp.outcomeId;
+                if (k == "info" && pp.info != null) return pp.info;
             }
             return defaultValue;
         }

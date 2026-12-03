@@ -642,8 +642,8 @@ public partial class Exchange
         {
             try
             {
-                Dictionary<string, object> orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchOrderBook(((string)symbol), limit, fetchParams));
-                return ccxt.BaseExchange.ToOrderBook(orderBook);
+                ccxt.OrderBook orderBook = await this.FetchOrderBook(((string)symbol), limit, fetchParams);
+                return orderBook;
             } catch(Exception e)
             {
                 if ((((i + 1L)) == fetchSnapshotMaxRetries))
@@ -652,7 +652,7 @@ public partial class Exchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToOrderBook(null);
+        return default(ccxt.OrderBook);
     }
 
     public async virtual Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
@@ -679,7 +679,7 @@ public partial class Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> orderbook = ccxt.BaseExchange.FromOrderBook(await this.FetchOrderBook(symbol, limit, parameters));
-        return ccxt.BaseExchange.ToOrderBook(this.extend(orderbook, new Dictionary<string, object>() {             { "asks", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null)), 0) },             { "bids", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null)), 0, true) },         }));
+        return new ccxt.OrderBook(this.extend(orderbook, new Dictionary<string, object>() {             { "asks", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null)), 0) },             { "bids", this.sortBy(this.aggregate((orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null)), 0, true) },         }));
     }
 
     public async virtual Task<ccxt.Order> EditLimitBuyOrder(string id, string symbol, double amount, double? price = null, IDictionary<string, object> parameters = null)

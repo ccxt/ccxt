@@ -850,9 +850,16 @@ Object.assign (CSHARP_COLLECTION_RETURN_METHODS, {
     'parseFundingHistories': 'IList<object>',
     // single base declaration: returns its unwritten `any[]` input or its `Dict[]` local
     'removeRepeatedElementsFromArray': 'IList<object>',
+    'parseOpenInterests': 'Dictionary<string, object>',
+    'safePredictionOrderBook': 'Dictionary<string, object>',
 });
 // subscribeRequest / unsubscribeRequest: declared only in pro/paradex, each single return a dict literal, so the by-declaration proof retypes it and its object request callers.
-Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, { 'subscribeRequest': 'Dictionary<string, object>', 'unsubscribeRequest': 'Dictionary<string, object>', });
+Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, {
+    'subscribeRequest': 'Dictionary<string, object>',
+    'unsubscribeRequest': 'Dictionary<string, object>',
+    'parseSxbetTickersByHash': 'Dictionary<string, object>',
+    'parseSxbetV3Position': 'Dictionary<string, object>',
+});
 // single-declaration venue helpers whose every return is a dict/list literal, a typed local or a tabled call (safeOutcome), so the by-declaration proof retypes them and their obje...
 Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, {
     'outcomeForToken': 'IDictionary<string, object>',

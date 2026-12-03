@@ -304,15 +304,24 @@ if '--capabilities' in sys.argv:
 RETIRED_TO_FAMILIES = {
     'AllGreeks',
     'Balance',
+    'BorrowInterest',
     'CrossBorrowRates',
+    'DepositAddresses',
     'DepositWithdrawFee',
     'IsolatedBorrowRate',
     'IsolatedBorrowRates',
+    'LeverageTiers',
+    'MarginMode',
+    'OpenInterests',
     'OptionChain',
+    'OrderBook',
     'OrderBookL3',
     'OrderBooks',
+    'PositionModeInfo',
     'PredictionOpenInterest',
+    'PredictionOrderBook',
     'PredictionSettlement',
+    'PredictionTickers',
     'PredictionTradingFee',
 }
 RETIRED_TO_SINGULAR = {
@@ -332,9 +341,18 @@ RETIRED_TO_SINGULAR = {
     'PredictionPosition',
     'PredictionTicker',
 }
-RETIRED_TO_LIST_ONLY = {'ADL', 'Conversion', 'LeverageTier', 'LongShortRatio', 'MarginModification'}
+RETIRED_TO_LIST_ONLY = {
+    'ADL',
+    'Conversion',
+    'LeverageTier',
+    'LongShortRatio',
+    'MarginModification',
+    'OpenInterest',
+    'PredictionEvent',
+    'PredictionPosition',
+}
 RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
-RETIRED_TYPED_FROM_LIST = {'PredictionOrder', 'PredictionPosition'}
+RETIRED_TYPED_FROM_LIST = {'PredictionOrder', 'PredictionPosition', 'Transaction'}
 RETIRED_FROM_FAMILIES = {
     'ADL',
     'CrossBorrowRates',

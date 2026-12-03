@@ -137,7 +137,7 @@ public partial class PredictionExchange : BaseExchange
         throw new ArgumentsRequired ((((this.id + " fetchEvents() requires at least one of query, queries, tags, eventId, slug") + extraNames) + " to scope the search")) ;
     }
 
-    public virtual object applyEventFetchParams(IList<object> events, object parameters = null, IList<object> queries = null)
+    public virtual List<ccxt.PredictionEvent> applyEventFetchParams(IList<object> events, object parameters = null, IList<object> queries = null)
     {
         // applies the unified fetchEvents options client-side (eventId/slug/status/searchIn/sort/limit)
         // so exchanges whose API can't filter natively still support them consistently.
@@ -219,7 +219,12 @@ public partial class PredictionExchange : BaseExchange
             }
             result = this.arraySlice(result, 0, sliceEnd);
         }
-        return result;
+        List<ccxt.PredictionEvent> typedEvents = new List<ccxt.PredictionEvent>();
+        for (int i = 0; i < (result?.Count ?? 0); i++)
+        {
+            typedEvents.Add(new ccxt.PredictionEvent(result[i]));
+        }
+        return typedEvents;
     }
 
     public virtual IList<object> filterEventsByStatus(IList<object> events, string? status = null)
@@ -1792,7 +1797,7 @@ public partial class PredictionExchange : BaseExchange
         return result;
     }
 
-    public virtual object safePredictionOrderBook(object orderbook, object outcomeObj = null)
+    public virtual Dictionary<string, object> safePredictionOrderBook(object orderbook, object outcomeObj = null)
     {
         // normalize a parsed order book to the prediction shape: replace the unified
         // `symbol` with the `outcome` handle and attach the outcome identity fields
@@ -1902,7 +1907,7 @@ public partial class PredictionExchange : BaseExchange
      * @param {object} [params] extra fields to merge into every parsed position
      * @returns {object[]} a list of prediction [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public virtual List<object> parsePredictionPositions(IList<object> positions, IDictionary<string, object> parameters = null)
+    public virtual List<ccxt.PredictionPosition> parsePredictionPositions(IList<object> positions, IDictionary<string, object> parameters = null)
     {
         // prediction-market analogue of the base parsePositions, which resolves its `symbols`
         // argument through marketSymbols() and would throw BadSymbol on outcome handles.
@@ -1910,17 +1915,17 @@ public partial class PredictionExchange : BaseExchange
         // per venue: kalshi positions are market-level, polymarket ones are per token)
         parameters ??= new Dictionary<string, object>();
         IList<object> rows = positions;
-        List<object> results = new List<object>() {};
+        List<ccxt.PredictionPosition> results = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parsePredictionPosition(this.safeDict(rows, i, new Dictionary<string, object>() {}));
             Dictionary<string, object> position = this.extend(parsed, parameters);
-            results.Add(position);
+            results.Add(new ccxt.PredictionPosition(position));
         }
         return results;
     }
 
-    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array, string? outcome = null, Int64? since = null, Int64? limit = null, bool? tail = null)
+    public virtual List<T> filterByOutcomeSinceLimit<T>(IList<T> array, string? outcome = null, Int64? since = null, Int64? limit = null, bool? tail = null)
     {
         tail ??= false;
         return this.filterByValueSinceLimit(array, "outcome", outcome, since, limit, "timestamp", tail);

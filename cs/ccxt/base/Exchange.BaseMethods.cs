@@ -6472,13 +6472,13 @@ public partial class BaseExchange
         return result;
     }
 
-    public virtual List<object> parseBorrowInterests(IList<object> response, IDictionary<string, object> market = null)
+    public virtual List<ccxt.BorrowInterest> parseBorrowInterests(IList<object> response, IDictionary<string, object> market = null)
     {
-        List<object> interests = new List<object>() {};
+        List<ccxt.BorrowInterest> interests = new List<ccxt.BorrowInterest>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
-            interests.Add(this.parseBorrowInterest(row, market));
+            interests.Add(new ccxt.BorrowInterest(this.parseBorrowInterest(row, market)));
         }
         return interests;
     }
@@ -6756,7 +6756,7 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseOpenInterest () is not supported yet")) ;
     }
 
-    public virtual object parseOpenInterests(IList<object> response, IList<object> symbols = null)
+    public virtual Dictionary<string, object> parseOpenInterests(IList<object> response, IList<object> symbols = null)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
@@ -6771,14 +6771,14 @@ public partial class BaseExchange
         return this.indexBy(this.filterByArray(result, "symbol", symbols, false), "symbol");
     }
 
-    public virtual object parseOpenInterestsHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
+    public virtual List<ccxt.OpenInterest> parseOpenInterestsHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)
     {
-        List<object> interests = new List<object>() {};
+        List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};
         for (int i = 0; i < (response?.Count ?? 0); i++)
         {
-            interests.Add(this.parseOpenInterest(response[i], market));
+            interests.Add(new ccxt.OpenInterest(this.parseOpenInterest(response[i], market)));
         }
-        List<object> sorted = this.sortBy(interests, "timestamp");
+        List<ccxt.OpenInterest> sorted = this.sortBy(interests, "timestamp");
         string? symbol = this.safeString(market, "symbol");
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
@@ -7492,7 +7492,7 @@ public partial class BaseExchange
 
     // the 'symbol' slot is forwarded to `this[method]` untouched and is only compared against
     // undefined here, so fetchPositions/fetchPositionsHistory legitimately pass a symbol list
-    public async virtual Task<IList<object>> fetchPaginatedCallCursorCore<T>(
+    public async virtual Task<List<T>> fetchPaginatedCallCursorCore<T>(
         string method, PagedEndpoint<T>? pagedEp, TimeframeEndpoint<T>? tfEp, SymbolsEndpoint<T>? symEp, SymbolsPagedEndpoint<T>? symPagedEp, SymbolObjectEndpoint? symObjEp,
         AccountsEndpoint<T>? acctEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
     {
@@ -7510,7 +7510,7 @@ public partial class BaseExchange
         IDictionary<string, object> paramsMaxEntriesPerRequest = (maxEntriesPerRequestOptionparamsMaxEntriesPerRequestVariable.Item2);
         object cursorValue = null;
         Int64 errors = 0;
-        List<object> result = new List<object>() {};
+        List<T> result = new List<T>() {};
         string? timeframe = this.safeString(paramsMaxEntriesPerRequest, "timeframe");
         Dictionary<string, object> paramsOmitted = this.omit(paramsMaxEntriesPerRequest, "timeframe"); // reading the timeframe from the method arguments to avoid changing the signature
         bool shouldBreak = false;
@@ -7526,16 +7526,16 @@ public partial class BaseExchange
                     }
                     paramsOmitted[(string)cursorSent] = cursorValue;
                 }
-                IList<object> response = null;
+                IList<T> response = null;
                 if (acctEp != null)
                 {
-                    response = FromTyped(await acctEp(paramsOmitted));
+                    response = await acctEp(paramsOmitted);
                 } else if (symEp != null)
                 {
-                    response = FromTyped(await symEp((IList<object>)symbol, paramsOmitted));
+                    response = await symEp((IList<object>)symbol, paramsOmitted);
                 } else if (symObjEp != null)
                 {
-                    response = await symObjEp((string)symbol, paramsOmitted);
+                    response = (IList<T>)(object)await symObjEp((string)symbol, paramsOmitted);
                 } else if (tfEp != null)
                 {
                     if ((method == "fetchOpenInterestHistory"))
@@ -7548,17 +7548,17 @@ public partial class BaseExchange
                         {
                             throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;
                         }
-                        response = FromTyped(await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted));
+                        response = await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted);
                     } else
                     {
-                        response = FromTyped(await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
+                        response = await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted);
                     }
                 } else if (symPagedEp != null)
                 {
-                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
+                    response = await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted);
                 } else
                 {
-                    response = FromTyped(await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));
+                    response = await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted);
                 }
                 errors = 0;
                 if ((response == null))
@@ -7577,17 +7577,17 @@ public partial class BaseExchange
                     shouldBreak = true;
                     break;
                 }
-                result = this.arrayConcat(result, response);
-                IDictionary<string, object> last = this.safeDict(response, (responseLength - 1));
+                result.AddRange(response);
+                T last = response[responseLength - 1];
                 // cursorValue = this.safeValue (last['info'], cursorReceived);
                 cursorValue = null; // search for the cursor
                 // guard instead of break: inside a try block go turns break into a panic that ends the whole iteration
-                for (Int64 j = 0; j < responseLength; j++)
+                for (int j = 0; j < responseLength; j++)
                 {
                     if ((cursorValue == null))
                     {
-                        Int64 index = ((responseLength - j) - 1);
-                        IDictionary<string, object> entry = this.safeDict(response, index);
+                        int index = ((responseLength - j) - 1);
+                        T entry = response[index];
                         IDictionary<string, object> info = this.safeDict(entry, "info");
                         if ((cursorReceived != null))
                         {
@@ -7623,7 +7623,7 @@ public partial class BaseExchange
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
         }
-        IList<object> sorted = this.sortCursorPaginatedResult(result);
+        IList<T> sorted = this.sortCursorPaginatedResult(result);
         object key = ((method == "fetchOHLCV")) ? 0 : "timestamp";
         return this.filterBySinceLimit(sorted, since, limit, key);
     }
@@ -7682,18 +7682,32 @@ public partial class BaseExchange
         return this.filterBySinceLimit(this.sortCursorPaginatedResult(result), since, limit, ((method == "fetchOHLCV")) ? 0 : "timestamp");
     }
 
-    public virtual IList<object> sortCursorPaginatedResult(IList<object> result)
+    public virtual IList<T> sortCursorPaginatedResult<T>(IList<T> result)
     {
-        IDictionary<string, object> first = this.safeDict(result, 0);
-        if ((first != null))
+        if (result != null && result.Count > 0)
         {
-            if (first.ContainsKey("timestamp"))
+            T first = result[0];
+            if (first is IDictionary<string, object> firstDict)
             {
-                return this.sortBy(result, "timestamp", true);
+                if (firstDict.ContainsKey("timestamp"))
+                {
+                    return this.sortBy(result, "timestamp", true);
+                }
+                if (firstDict.ContainsKey("id"))
+                {
+                    return this.sortBy(result, "id", true);
+                }
             }
-            if (first.ContainsKey("id"))
+            else
             {
-                return this.sortBy(result, "id", true);
+                if (this.safeValue(first, "timestamp") != null)
+                {
+                    return this.sortBy(result, "timestamp", true);
+                }
+                if (this.safeValue(first, "id") != null)
+                {
+                    return this.sortBy(result, "id", true);
+                }
             }
         }
         return result;

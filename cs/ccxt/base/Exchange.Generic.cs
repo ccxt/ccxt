@@ -22,8 +22,8 @@ public partial class BaseExchange
 
         if (value1.GetType() == typeof(string))
         {
-            var keyStr = (string)value1;
-            var sortedList2 = list.OrderBy(x => (x is dict d) ? d[keyStr] : SafeValue(x, keyStr), sortKeyComparer).ToList();
+            var key = (string)value1;
+            var sortedList2 = list.OrderBy(x => x is IDictionary<string, object> d ? d[key] : SafeValue(x, key), sortKeyComparer).ToList();
             if (desc)
                 sortedList2.Reverse();
             return sortedList2;
@@ -411,6 +411,39 @@ public partial class BaseExchange
                 outDict[value] = item;
         }
         return outDict;
+    }
+
+    public List<Transaction> filterBy(IList<Transaction> aa, object key, object value)
+    {
+        var outList = new List<Transaction>();
+        if (aa == null)
+            return outList;
+        foreach (var elem in aa)
+        {
+            object cell = SafeValue(elem, key);
+            if (cell?.ToString() == value?.ToString())
+            {
+                outList.Add(elem);
+            }
+        }
+        return outList;
+    }
+
+    public List<Transaction> filterByArray(IList<Transaction> objects, string key, object values, bool indexed)
+    {
+        if (objects == null)
+            return new List<Transaction>();
+        if (values == null || values is false || values is "")
+            return objects as List<Transaction> ?? new List<Transaction>(objects);
+        var results = new List<Transaction>();
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (this.inArray(SafeValue(objects[i], key), values))
+            {
+                results.Add(objects[i]);
+            }
+        }
+        return results;
     }
 
     public Dictionary<string, object> groupBy(object trades, object key2)
