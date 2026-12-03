@@ -2238,8 +2238,8 @@ class NewTranspiler {
         let content = java.content;
         content = this.regexAll(content, [
             [/\s*public\s(?:Object|boolean)\sequals(([^}]|\n)+)+}/gm, ''], // remove equals
-            [/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/gm, `, $1()$2`],
-            [/, (sha1|sha384|sha512|sha256|md5|ed25519|keccak|p256|secp256k1)([,)])/gm, `, $1()$2`], // quick fix to replace twice
+            [/, (sha1|sha256|md5|p256|secp256k1)([,)])/gm, `, $1()$2`],
+            [/, (sha1|sha256|md5|p256|secp256k1)([,)])/gm, `, $1()$2`], // quick fix to replace twice
             [/assert/g, 'Assert'],
         ]).trim()
         const contentLines = content.split('\n');

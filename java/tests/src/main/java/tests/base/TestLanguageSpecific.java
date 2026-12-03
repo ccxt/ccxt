@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -71,15 +72,15 @@ public class TestLanguageSpecific extends BaseTest
         stringKeyed.put("empty", "");
         stringKeyed.put("nullVal", null);
 
-        Assert(equals(ex.safeValue(stringKeyed, "a"), 1));
-        Assert(equals(ex.safeValue(stringKeyed, "b"), "two"));
+        Assert(Objects.equals(ex.safeValue(stringKeyed, "a"), 1));
+        Assert(Objects.equals(ex.safeValue(stringKeyed, "b"), "two"));
         // empty-string and explicit null are treated as misses → defaultValue
-        Assert(equals(ex.safeValue(stringKeyed, "empty", "fallback"), "fallback"));
-        Assert(equals(ex.safeValue(stringKeyed, "nullVal", "fallback"), "fallback"));
-        Assert(equals(ex.safeValue(stringKeyed, "missing", "fallback"), "fallback"));
+        Assert(Objects.equals(ex.safeValue(stringKeyed, "empty", "fallback"), "fallback"));
+        Assert(Objects.equals(ex.safeValue(stringKeyed, "nullVal", "fallback"), "fallback"));
+        Assert(Objects.equals(ex.safeValue(stringKeyed, "missing", "fallback"), "fallback"));
 
         // safeValueN — first non-empty wins in order
-        Assert(equals(ex.safeValueN(stringKeyed,
+        Assert(Objects.equals(ex.safeValueN(stringKeyed,
                 new ArrayList<>(Arrays.asList("missing", "empty", "b"))), "two"));
 
         // Integer-keyed dict (e.g. transpiled `dict[1] = x`) hits the slow
@@ -87,24 +88,24 @@ public class TestLanguageSpecific extends BaseTest
         Map<Object, Object> intKeyed = new HashMap<>();
         intKeyed.put(1, "one");
         intKeyed.put(2, "two");
-        Assert(equals(ex.safeValue(intKeyed, "1"), "one"));
-        Assert(equals(ex.safeValue(intKeyed, 1), "one"));
-        Assert(equals(ex.safeValue(intKeyed, "missing", "x"), "x"));
+        Assert(Objects.equals(ex.safeValue(intKeyed, "1"), "one"));
+        Assert(Objects.equals(ex.safeValue(intKeyed, 1), "one"));
+        Assert(Objects.equals(ex.safeValue(intKeyed, "missing", "x"), "x"));
 
         // LinkedHashMap (used by JsonHelper for ordered parses)
         Map<String, Object> linked = new LinkedHashMap<>();
         linked.put("a", "first");
         linked.put("b", "second");
-        Assert(equals(ex.safeValue(linked, "b"), "second"));
-        Assert(equals(ex.safeValue(linked, "missing", "x"), "x"));
+        Assert(Objects.equals(ex.safeValue(linked, "b"), "second"));
+        Assert(Objects.equals(ex.safeValue(linked, "missing", "x"), "x"));
 
         // List indexing
         List<Object> list = new ArrayList<>(Arrays.asList("zero", "one", "two"));
-        Assert(equals(ex.safeValue(list, 0), "zero"));
-        Assert(equals(ex.safeValue(list, 99, "fallback"), "fallback"));
+        Assert(Objects.equals(ex.safeValue(list, 0), "zero"));
+        Assert(Objects.equals(ex.safeValue(list, 99, "fallback"), "fallback"));
 
         // Null input
-        Assert(equals(ex.safeValue(null, "anything", "fallback"), "fallback"));
+        Assert(Objects.equals(ex.safeValue(null, "anything", "fallback"), "fallback"));
     }
 
     /**

@@ -38,24 +38,8 @@ public class BaseTest {
         return "sha256";
     }
 
-    public static String sha384() {
-        return "sha384";
-    }
-
-    public static String sha512() {
-        return "sha512";
-    }
-
     public static String md5() {
         return "md5";
-    }
-
-    public static String ed25519() {
-        return "ed25519";
-    }
-
-    public static String keccak() {
-        return "keccak";
     }
 
     public static String secp256k1() {
@@ -86,41 +70,6 @@ public class BaseTest {
 
     public static void Assert(Object condition2) {
         Assert(condition2, null);
-    }
-
-    public static boolean equals(Object a, Object b) {
-        if (a == b) return true;
-        // one null, one not
-        if (a == null || b == null) return false;
-
-        // List deep compare
-        if (a instanceof List<?> list1) {
-            if (!(b instanceof List<?> list2)) return false;
-            if (list1.size() != list2.size()) return false;
-
-            for (int i = 0; i < list1.size(); i++) {
-                Object item1 = list1.get(i);
-                Object item2 = list2.get(i);
-                if (!equals(item1, item2)) return false; // recursive
-            }
-            return true;
-        }
-
-        if (a instanceof Map<?, ?> map1) {
-            if (!(b instanceof Map<?, ?> map2)) return false;
-
-            for (Map.Entry<?, ?> e : map1.entrySet()) {
-                Object key = e.getKey();
-                if (!(key instanceof String)) {
-                    return false;
-                }
-                if (!map2.containsKey(key)) return false;
-                if (!equals(e.getValue(), map2.get(key))) return false;
-            }
-            return true;
-        }
-
-        return isEqual(a, b);
     }
 
     public static boolean isEqual(Object a, Object b) {
@@ -169,7 +118,7 @@ public class BaseTest {
         return Crypto.rsa(request, secret, null);
     }
 
-    public static Object ecdsa(
+    public static Map<String, Object> ecdsa(
         Object request,
         Object secret,
         Object alg,
@@ -178,11 +127,11 @@ public class BaseTest {
         return Crypto.Ecdsa(request, secret, alg, stub);
     }
 
-    public static Object ecdsa(Object request, Object secret) {
+    public static Map<String, Object> ecdsa(Object request, Object secret) {
         return Crypto.Ecdsa(request, secret, null, null);
     }
 
-    public static Object ecdsa(Object request, Object secret, Object alg) {
+    public static Map<String, Object> ecdsa(Object request, Object secret, Object alg) {
         return Crypto.Ecdsa(request, secret, alg, null);
     }
 
@@ -311,16 +260,8 @@ public class BaseTest {
         return CompletableFuture.completedFuture(null);
     }
 
-    public static boolean isNullValue(Object value) {
-        return value == null;
-    }
-
     public static Object convertAscii(Object data) {
         return data; // stub for now todo check
-    }
-
-    public static Object jsonStringify(Object data) {
-        return Functions.json(data);
     }
 
     public static BaseExchange setFetchResponse(Object exchange2, Object response) {
@@ -729,38 +670,33 @@ public class BaseTest {
             Object properties,
             boolean ws
     ) {
-        return CompletableFuture.supplyAsync(() -> getTestFilesHelper(properties, ws));
-    }
+        return CompletableFuture.supplyAsync(() -> {
+            final List<String> keys = new ArrayList<>();
 
-
-    public static Map<String, Object> getTestFilesHelper(Object properties, boolean ws) {
-        // Accept either List<?> or any Collection<?>; otherwise treat as empty.
-        final List<String> keys = new ArrayList<>();
-
-        if (properties instanceof Collection<?> c) {
-            for (Object o : c) {
-                if (o != null) keys.add(String.valueOf(o));
+            if (properties instanceof Collection<?> c) {
+                for (Object o : c) {
+                    if (o != null) keys.add(String.valueOf(o));
+                }
             }
-        }
 
-        keys.add("features");
+            keys.add("features");
 
-        final String basePackage = ws ? "tests.exchange.ws" : "tests.exchange";
-        final Map<String, Object> testClasses = new HashMap<>();
+            final String basePackage = ws ? "tests.exchange.ws" : "tests.exchange";
+            final Map<String, Object> testClasses = new HashMap<>();
 
-        for (String key : keys) {
-            if (key == null || key.isBlank()) continue;
+            for (String key : keys) {
+                if (key == null || key.isBlank()) continue;
 
-            // "fetchTicker" -> "TestFetchTicker"
-            String className = basePackage + ".Test" + capitalizeFirst(key);
+                String className = basePackage + ".Test" + capitalizeFirst(key);
 
-            Class<?> clazz = tryLoadClass(className);
-            if (clazz != null) {
-                testClasses.put(key, clazz);
+                Class<?> clazz = tryLoadClass(className);
+                if (clazz != null) {
+                    testClasses.put(key, clazz);
+                }
             }
-        }
 
-        return testClasses;
+            return testClasses;
+        });
     }
 
     private static String capitalizeFirst(String s) {

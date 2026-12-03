@@ -161,9 +161,9 @@ public class TestSafeMethods extends BaseTest
             Assert(TestHelpers.isEqual(exchange.safeValue(inputDict, "i"), 1));
             Assert(TestHelpers.isEqual(exchange.safeValue(inputDict, "f"), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "bool"), true));
-            Assert(equals(exchange.safeValue(inputDict, "list"), compareList));
+            Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "list"), compareList));
             Object dictObject = exchange.safeValue(inputDict, "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "str"), "heLlo"));
             Assert(java.util.Objects.equals(exchange.safeValue(inputDict, "strNumber"), "3"));
             Assert(java.util.Objects.equals(exchange.safeValue(inputList, 0), "Hi"));
@@ -171,9 +171,9 @@ public class TestSafeMethods extends BaseTest
             Assert(TestHelpers.isEqual(exchange.safeValue2(inputDict, "a", "i"), 1));
             Assert(TestHelpers.isEqual(exchange.safeValue2(inputDict, "a", "f"), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "bool"), true));
-            Assert(equals(exchange.safeValue2(inputDict, "a", "list"), compareList));
+            Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "list"), compareList));
             dictObject = exchange.safeValue2(inputDict, "a", "dict");
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "str"), "heLlo"));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputDict, "a", "strNumber"), "3"));
             Assert(java.util.Objects.equals(exchange.safeValue2(inputList, 2, 0), "Hi"));
@@ -181,9 +181,9 @@ public class TestSafeMethods extends BaseTest
             Assert(TestHelpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "i"))), 1));
             Assert(TestHelpers.isEqual(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "f"))), 0.123));
             Assert(java.util.Objects.equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "bool"))), true));
-            Assert(equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "list"))), compareList));
+            Assert(java.util.Objects.equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "list"))), compareList));
             dictObject = exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "dict")));
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             Assert(java.util.Objects.equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "str"))), "heLlo"));
             Assert(java.util.Objects.equals(exchange.safeValueN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "strNumber"))), "3"));
             Assert(java.util.Objects.equals(exchange.safeValueN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 0))), "Hi"));
@@ -200,20 +200,20 @@ public class TestSafeMethods extends BaseTest
             }};
             // safeDict
             Object dictObject = exchange.safeDict(inputDict, "dict", null);
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             Object listObject = exchange.safeDict(inputDict, "list", null);
             Assert(java.util.Objects.equals(listObject, null));
             Assert(java.util.Objects.equals(exchange.safeDict(inputList, 1, null), null));
             // safeDict2
             dictObject = exchange.safeDict2(inputDict, "a", "dict", (Object) null);
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             listObject = exchange.safeDict2(inputDict, "a", "list", (Object) null);
             Assert(java.util.Objects.equals(listObject, null));
             // @ts-expect-error
             Assert(java.util.Objects.equals(exchange.safeDict2(inputList, 2, 1, (Object) null), null));
             // safeDictN
             dictObject = exchange.safeDictN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "dict")), (Object) null);
-            Assert(equals(dictObject, compareDict));
+            Assert(java.util.Objects.equals(dictObject, compareDict));
             listObject = exchange.safeDictN(inputDict, new ArrayList<Object>(Arrays.asList("a", "b", "list")), (Object) null);
             Assert(java.util.Objects.equals(listObject, null));
             Assert(java.util.Objects.equals(exchange.safeDictN(inputList, new ArrayList<Object>(Arrays.asList(3, 2, 1)), (Object) null), null));
@@ -229,7 +229,7 @@ public class TestSafeMethods extends BaseTest
             Assert(java.util.Objects.equals(exchange.safeList(inputDict, "dict", null), null));
             Assert(java.util.Objects.equals(exchange.safeList(inputList, 1, null), null));
             List<Object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts", null);
-            Assert(equals((arrayOfDicts == null || 0 >= arrayOfDicts.size() ? null : arrayOfDicts.get(0)), new HashMap<String, Object>() {{
+            Assert(java.util.Objects.equals((arrayOfDicts == null || 0 >= arrayOfDicts.size() ? null : arrayOfDicts.get(0)), new HashMap<String, Object>() {{
                 put( "a", 1 );
             }}));
             // safeList2

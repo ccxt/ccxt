@@ -26,12 +26,12 @@ public class TestCryptography extends BaseTest {
             Assert(java.util.Objects.equals(hmac(encode("a message"), encode("a secret"), md5(), "hex"), "0bfa503bdbc7358185fcd49b4869e23d"));
             // ---------------------------------------------------------------------------------------------------------------------
             String privateKey = "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a";
-            Assert(equals(ecdsa("1a", privateKey, secp256k1(), sha256()), new HashMap<String, Object>() {{
+            Assert(java.util.Objects.equals(ecdsa("1a", privateKey, secp256k1(), sha256()), new HashMap<String, Object>() {{
                 put( "r", "23dcb2a2a3728a35eb1a35cc01743c4609550d9cceaf2083550f13a9eb135f9f" );
                 put( "s", "317963fcac18e4ec9f7921b97d7ea0c82a873dd6299cbfb6af016e08ef5ed667" );
                 put( "v", 0 );
             }}));
-            Assert(equals(ecdsa(privateKey, privateKey, secp256k1(), null), new HashMap<String, Object>() {{
+            Assert(java.util.Objects.equals(ecdsa(privateKey, privateKey, secp256k1(), null), new HashMap<String, Object>() {{
                 put( "r", "b84a36a6fbabd5277ede578448b93d48e70b38efb5b15b1d4e2a298accf938b1" );
                 put( "s", "66ebfb8221cda925526e699a59cd221bb4cc84bdc563024b1802c4d9e1d8bbe9" );
                 put( "v", 1 );
