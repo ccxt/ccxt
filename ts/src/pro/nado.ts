@@ -144,7 +144,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, params, undefined);
+        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, undefined, params);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         let limitResolved: Int = limit;
@@ -177,7 +177,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, params, undefined);
+        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, undefined, params);
     }
 
     /**
@@ -246,7 +246,7 @@ export default class nado extends nadoRest {
                 this.orderbooks[market['symbol']] = this.orderBook (snapshot, limit);
             }
         }
-        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, params, undefined);
+        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, undefined, params);
         return orderbook.limit ();
     }
 
@@ -273,7 +273,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('orderbook:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, params, undefined);
+        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, undefined, params);
     }
 
     /**
@@ -335,7 +335,7 @@ export default class nado extends nadoRest {
                 'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
             }, params));
         }
-        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = stored.getLimit (resultSymbol, limit);
@@ -388,7 +388,7 @@ export default class nado extends nadoRest {
                 'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
             }, params));
         }
-        return await this.unWatchPublicMultiple ('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        return await this.unWatchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params);
     }
 
     /**
@@ -1163,7 +1163,7 @@ export default class nado extends nadoRest {
         };
     }
 
-    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict, subscriptionParams: Dict[] | undefined) {
+    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}) {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1208,7 +1208,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
 
-    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict, subscriptionParams: Dict[] | undefined): Promise<boolean> {
+    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
