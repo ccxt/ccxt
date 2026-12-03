@@ -29,9 +29,6 @@ function testBalance (exchange: Exchange, skippedProperties: object, method: str
     const freeLength = codesFree.length;
     const usedLength = codesUsed.length;
     assert ((codesLength === freeLength) || (codesLength === usedLength), 'free and total and used codes have different lengths' + logText);
-    const totalDict = exchange.safeDict (entry, 'total', {});
-    const freeDict = exchange.safeDict (entry, 'free', {});
-    const usedDict = exchange.safeDict (entry, 'used', {});
     for (let i = 0; i < allCodes.length; i++) {
         const code = allCodes[i];
         // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
