@@ -389,26 +389,6 @@ func GetValue(collection interface{}, key interface{}) interface{} {
 	return snapshotOrderBook(collection, key, DerefScalar(getValue(collection, key)))
 }
 
-func Subtract(a, b interface{}) interface{} {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
-	if a == nil || b == nil {
-		return nil
-	}
-	aFloat, bFloat := math.NaN(), math.NaN()
-	if f, err := ccxt.ToSafeFloat(a); err == nil {
-		aFloat = f
-	}
-	if f, err := ccxt.ToSafeFloat(b); err == nil {
-		bFloat = f
-	}
-	res := aFloat - bFloat
-	if res == math.Trunc(res) {
-		return int64(res)
-	}
-	return res
-}
-
 func GetArrayLength(value interface{}) int {
 	value = DerefScalar(value)
 	if value == nil {
@@ -909,20 +889,6 @@ func StartsWith(v interface{}, prefix interface{}) bool {
 	return strings.HasPrefix(s, ToString(prefix))
 }
 
-func Contains(v interface{}, substr interface{}) bool {
-	s, ok := v.(string)
-	if !ok {
-		if p, pok := v.(*string); pok && p != nil {
-			s = *p
-			ok = true
-		}
-	}
-	if !ok {
-		return false
-	}
-	return strings.Contains(s, ToString(substr))
-}
-
 func ToString(v interface{}) string {
 	v = DerefScalar(v)
 	switch v := v.(type) {
@@ -1054,32 +1020,12 @@ func SafeBoolPtr(v any) *bool {
 	return ccxt.SafeBoolPtr(v)
 }
 
-func GetArgMap(args []any, index int, def map[string]any) map[string]any {
-	return ccxt.GetArgMap(args, index, def)
-}
-
-func GetArgStringSlice(args []any, index int, def []string) []string {
-	return ccxt.GetArgStringSlice(args, index, def)
-}
-
-func GetArgString(args []any, index int, def string) string {
-	return ccxt.GetArgString(args, index, def)
-}
-
 func GetArgBool(args []any, index int, def bool) bool {
 	return ccxt.GetArgBool(args, index, def)
 }
 
 func GetArgStringPtr(args []any, index int, def *string) *string {
 	return ccxt.GetArgStringPtr(args, index, def)
-}
-
-func GetArgInt64Ptr(args []any, index int, def *int64) *int64 {
-	return ccxt.GetArgInt64Ptr(args, index, def)
-}
-
-func GetArgFloat64Ptr(args []any, index int, def *float64) *float64 {
-	return ccxt.GetArgFloat64Ptr(args, index, def)
 }
 
 // IsInstance reports whether value is a ccxt error of the constructor typ or of one of its subclasses.
@@ -1116,14 +1062,6 @@ func promiseAll(tasksInterface interface{}) <-chan ccxt.AsyncResult[[]any] {
 
 func PromiseAllTyped[T any, R ccxt.TypedOutcome[T]](tasks ...<-chan R) <-chan ccxt.AsyncResult[[]T] {
 	return ccxt.PromiseAllTyped[T, R](tasks...)
-}
-
-func mathAbs(a interface{}) interface{} {
-	aFloat := math.NaN()
-	if f, err := ccxt.ToSafeFloat(DerefScalar(a)); err == nil {
-		aFloat = f
-	}
-	return math.Abs(aFloat)
 }
 
 func OpNeg(value interface{}) interface{} {
