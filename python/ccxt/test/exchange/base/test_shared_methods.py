@@ -594,7 +594,7 @@ def ticker_exception_needs_ohlcv(ex, exchange, ticker):
     # in the per-lane callers - this tells them whether the probe is needed
     e_message = exchange.exception_message(ex, False)  # typed string so the php transpile uses mb_strpos, not in_array
     if 'percentage should be above' in e_message or 'percentage should be below' in e_message:
-        symbol = ticker['symbol']
+        symbol = exchange.safe_string(ticker, 'symbol')
         if symbol is not None:
             if (exchange.markets is not None) and (symbol in exchange.markets):
                 if exchange.feature_value(symbol, 'fetchOHLCV') is not None:
