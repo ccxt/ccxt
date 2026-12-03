@@ -570,7 +570,8 @@ export default class foxbit extends foxbitRest {
         const retryId = this.uuid ();
         subscription['retryId'] = retryId;
         client.subscriptions[messageHash] = subscription;
-        this.delay (step * retryDelay, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
+        const retryAfter = step * retryDelay;
+        this.delay (retryAfter, this.retryOrderBookSnapshot, client.url, requestParams, retryId);
     }
 
     /**
