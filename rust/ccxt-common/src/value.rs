@@ -175,10 +175,6 @@ impl Value {
         Value::Int(n)
     }
 
-    pub fn map(m: HashMap<String, Value>) -> Self {
-        Value::Map(m)
-    }
-
     // ── type checks ───────────────────────────────────────────────────────────
 
     pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }

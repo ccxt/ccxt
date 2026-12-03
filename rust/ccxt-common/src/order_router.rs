@@ -1788,7 +1788,7 @@ impl<V: RouterVenue> OrderRouter<V> {
             let mut scoped = params.as_map().cloned().unwrap_or_default();
             let stored_ids: Vec<String> = self.venues.keys().cloned().collect();
             scoped.insert("exchanges".to_string(), Value::from(stored_ids.join(",")));
-            scoped_params = Value::map(scoped);
+            scoped_params = Value::Map(scoped);
             &scoped_params
         } else {
             params

@@ -2136,7 +2136,7 @@ fn live_option_is_refused(r: &Router) -> Result<(), String> {
         let mut options = execute_options(true, "sequential").as_map().cloned().unwrap_or_default();
         options.shift_remove("dryRun");
         options.insert("live".to_string(), Value::Bool(flag));
-        match block_on(r.execute(&plan, &venues, &Value::map(options))) {
+        match block_on(r.execute(&plan, &venues, &Value::Map(options))) {
             Ok(_) => return Err(format!("options.live = {flag} must be refused, not ignored")),
             Err(error) => {
                 if !error.to_string().contains("options.live is gone") {
