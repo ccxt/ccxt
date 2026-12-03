@@ -2023,12 +2023,13 @@ func (this *Luno) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optionalAr
 	var maxRowBase int64 = *this.SafeInteger(params, "max_row", 0)            // Default to most recent transactions
 	var minRowBase *int64 = this.SafeInteger(params, "min_row", int64(-1000)) // Maximum number of records supported
 	var limitApplies bool = (limit != nil) && (maxRowBase-*minRowBase > *limit)
-	var min_row *int64 = func() *int64 {
-		if limitApplies && (limit != nil) && (maxRowBase <= 0) {
-			return Int64PtrTyped(maxRowBase - *limit)
-		}
-		return minRowBase
-	}()
+	var min_row *int64
+	if limitApplies && (limit != nil) && (maxRowBase <= 0) {
+		var min_rowVal int64 = maxRowBase - *limit
+		min_row = &min_rowVal
+	} else {
+		min_row = minRowBase
+	}
 	var max_row int64 = maxRowBase
 	if limitApplies && (maxRowBase > 0) && (minRowBase != nil && *minRowBase > 0) {
 		max_row = *minRowBase + *limit

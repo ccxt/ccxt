@@ -763,7 +763,7 @@ func (this *Lighter) createSubAccountBody(ch chan AsyncResult[map[string]any], n
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var nonce *int64 = Int64PtrTyped(r.Value)
+	var nonce *int64 = &r.Value
 	var signRaw map[string]any = map[string]any{
 		"nonce":         nonce,
 		"api_key_index": apiKeyIndex,
@@ -1092,7 +1092,7 @@ func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var nonce *int64 = Int64PtrTyped(r.Value)
+	var nonce *int64 = &r.Value
 	var signRaw map[string]any = map[string]any{
 		"pubkey":        this.Encode(publicKey),
 		"nonce":         nonce,

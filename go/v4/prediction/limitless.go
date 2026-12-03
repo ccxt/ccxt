@@ -1061,12 +1061,12 @@ func (this *Limitless) ParseEvent(event map[string]any) map[string]any {
 		eventSlug = &shortenSlugText
 	}
 	var hasEndDate bool = (endDate != nil) && (endDate == nil || *endDate != "")
-	var endTimestamp *int64 = func() *int64 {
-		if hasEndDate {
-			return this.Parse8601(endDate)
-		}
-		return nil
-	}()
+	var endTimestamp *int64
+	if hasEndDate {
+		endTimestamp = this.Parse8601(endDate)
+	} else {
+		endTimestamp = nil
+	}
 	var markets []any = []any{}
 	var rawMarkets, _ = event["markets"].([]any)
 	// aggregate 24h volume across the markets so sort by volume works

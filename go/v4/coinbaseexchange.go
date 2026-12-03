@@ -1807,12 +1807,13 @@ func (this *Coinbaseexchange) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbo
 	if limit != nil {
 		cappedLimit = this.ParseToInt(min(*limit, 300))
 	}
-	var limitResolved *int64 = func() *int64 {
-		if since != nil {
-			return Int64PtrTyped(cappedLimit)
-		}
-		return limit
-	}()
+	var limitResolved *int64
+	if since != nil {
+		var limitResolvedVal int64 = cappedLimit
+		limitResolved = &limitResolvedVal
+	} else {
+		limitResolved = limit
+	}
 	if since != nil {
 		request["start"] = this.Iso8601(since)
 		if until == nil {

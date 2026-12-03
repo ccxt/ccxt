@@ -2313,12 +2313,12 @@ func (this *Gate) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			costLimits["max"] = this.SafeNumber(market, "max_quote_amount")
 		}
 		var buyStart *int64 = this.SafeIntegerProduct(spotMarket, "buy_start", 1000) // buy_start is the trading start time, while sell_start is offline orders start time
-		var createdTs *int64 = func() *int64 {
-			if buyStart == nil || *buyStart != 0 {
-				return buyStart
-			}
-			return nil
-		}()
+		var createdTs *int64
+		if buyStart == nil || *buyStart != 0 {
+			createdTs = buyStart
+		} else {
+			createdTs = nil
+		}
 		var active bool = (tradeStatus != nil && *tradeStatus == "tradable") || (margin && (marginStatus != nil && *marginStatus == 1))
 		result = append(result, map[string]any{
 			"id":             id,

@@ -3836,12 +3836,13 @@ func (this *Extended) createExtendedOrderRequestBody(ch chan AsyncResult[map[str
 	}
 	var now int64 = this.Milliseconds()
 	var expiryEpochMillis *int64 = this.SafeInteger(paramsBuilder, "expiryEpochMillis", now+3600000)
-	var settlementDefault *int64 = func() *int64 {
-		if expiryEpochMillis != nil {
-			return Int64PtrTyped(this.ParseToInt(float64(*expiryEpochMillis+999)/1000) + 1209600)
-		}
-		return nil
-	}()
+	var settlementDefault *int64
+	if expiryEpochMillis != nil {
+		var settlementDefaultVal int64 = this.ParseToInt(float64(*expiryEpochMillis+999)/1000) + 1209600
+		settlementDefault = &settlementDefaultVal
+	} else {
+		settlementDefault = nil
+	}
 	var settlementExpiration *int64 = this.SafeInteger(paramsBuilder, "settlementExpiration", settlementDefault)
 	var nonce *string = this.NumberToString(this.Nonce())
 

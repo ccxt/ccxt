@@ -810,12 +810,13 @@ func (this *Bitbank) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	} else {
 		windowLimit = *limit
 	}
-	var limitResolved *int64 = func() *int64 {
-		if since == nil {
-			return Int64PtrTyped(windowLimit)
-		}
-		return limit
-	}()
+	var limitResolved *int64
+	if since == nil {
+		var limitResolvedVal int64 = windowLimit
+		limitResolved = &limitResolvedVal
+	} else {
+		limitResolved = limit
+	}
 	var duration int64 = this.ParseTimeframe(timeframe)
 	var windowMs int64 = (duration * 1000) * 1000
 	if limit != nil {

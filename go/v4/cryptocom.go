@@ -1115,12 +1115,12 @@ func (this *Cryptocom) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 		var marginBuyEnabled *bool = this.SafeBool(market, "margin_buy_enabled", false)
 		var marginSellEnabled *bool = this.SafeBool(market, "margin_sell_enabled", false)
 		var expiryRaw *int64 = this.SafeInteger(market, "expiry_timestamp_ms")
-		var expiry *int64 = func() *int64 {
-			if expiryRaw != nil && *expiryRaw == 0 {
-				return nil
-			}
-			return expiryRaw
-		}()
+		var expiry *int64
+		if expiryRaw != nil && *expiryRaw == 0 {
+			expiry = nil
+		} else {
+			expiry = expiryRaw
+		}
 		var symbol string = *base + "/" + *quote
 		var typeVar *string = nil
 		var contract any = nil

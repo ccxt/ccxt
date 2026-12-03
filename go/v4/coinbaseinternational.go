@@ -895,12 +895,12 @@ func (this *Coinbaseinternational) ParseMarket(market any) map[string]any {
 	var minTradeAmount *float64 = this.SafeNumber(market, "min_trade_amount")
 	var tickSize *float64 = this.SafeNumber(market, "tick_size")
 	var isFutureOrOption bool = isFuture || isOption
-	var expiry *int64 = func() *int64 {
-		if isFutureOrOption {
-			return this.SafeInteger(market, "expiration_timestamp")
-		}
-		return nil
-	}()
+	var expiry *int64
+	if isFutureOrOption {
+		expiry = this.SafeInteger(market, "expiration_timestamp")
+	} else {
+		expiry = nil
+	}
 	var active *bool = this.SafeBool(market, "is_active")
 	var strike *float64 = this.SafeNumber(market, "strike")
 	var optionType *string = this.SafeString(market, "option_type")

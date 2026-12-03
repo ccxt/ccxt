@@ -341,11 +341,11 @@ func TestWsCache() {
 			"i":      i,
 		})
 	}
-	var outsideLimit int = 5
-	limited = cacheSymbolId3.GetLimit(symbol, outsideLimit)
+	var outsideLimit int64 = 5
+	limited = cacheSymbolId3.GetLimit(symbol, &outsideLimit)
 	Assert(IsEqual(appendItemsLength, limited))
 	outsideLimit = 2 // if limit < newsUpdate that should be returned
-	limited = cacheSymbolId3.GetLimit(symbol, outsideLimit)
+	limited = cacheSymbolId3.GetLimit(symbol, &outsideLimit)
 	Assert(IsEqual(outsideLimit, limited))
 
 	// ----------------------------------------------------------------------------
@@ -376,10 +376,10 @@ func TestWsCache() {
 		})
 	}
 	outsideLimit = 5
-	limited = cacheSymbolId6.GetLimit(symbol, outsideLimit)
+	limited = cacheSymbolId6.GetLimit(symbol, &outsideLimit)
 	Assert(IsEqual(appendItemsLength, limited))
 	outsideLimit = 2 // if limit < newsUpdate that should be returned
-	limited = cacheSymbolId6.GetLimit(symbol, outsideLimit)
+	limited = cacheSymbolId6.GetLimit(symbol, &outsideLimit)
 	Assert(IsEqual(outsideLimit, limited))
 
 	// ----------------------------------------------------------------------------
@@ -405,8 +405,8 @@ func TestWsCache() {
 		"i":      3,
 	})
 	outsideLimit = 5
-	limited = cacheSymbolId7.GetLimit(symbol, outsideLimit)
-	var limited2 any = cacheSymbolId7.GetLimit(nil, outsideLimit)
+	limited = cacheSymbolId7.GetLimit(symbol, &outsideLimit)
+	var limited2 any = cacheSymbolId7.GetLimit(nil, &outsideLimit)
 	Assert(IsEqual(limited, 1))
 	Assert(IsEqual(limited2, 2))
 
@@ -426,10 +426,10 @@ func TestWsCache() {
 		timestampCache2.Append([]any{i * 4, i * 4, i * 4, i * 4})
 	}
 	outsideLimit = 5
-	limited = timestampCache2.GetLimit(nil, outsideLimit)
+	limited = timestampCache2.GetLimit(nil, &outsideLimit)
 	Assert(IsEqual(appendItemsLength, limited))
 	outsideLimit = 2 // if limit < newsUpdate that should be returned
-	limited = timestampCache2.GetLimit(nil, outsideLimit)
+	limited = timestampCache2.GetLimit(nil, &outsideLimit)
 	Assert(IsEqual(outsideLimit, limited))
 
 	// ----------------------------------------------------------------------------
@@ -444,26 +444,26 @@ func TestWsCache() {
 		"id":     "oneId",
 		"i":      3,
 	}) // create first order
-	cacheSymbolId8.GetLimit(nil, outsideLimit) // watch all orders
+	cacheSymbolId8.GetLimit(nil, &outsideLimit) // watch all orders
 	cacheSymbolId8.Append(map[string]any{
 		"symbol": symbol,
 		"id":     "oneId",
 		"i":      4,
 	}) // first order is closed
-	cacheSymbolId8.GetLimit(nil, outsideLimit) // watch all orders
+	cacheSymbolId8.GetLimit(nil, &outsideLimit) // watch all orders
 	cacheSymbolId8.Append(map[string]any{
 		"symbol": symbol,
 		"id":     "twoId",
 		"i":      5,
 	}) // create second order
-	cacheSymbolId8.GetLimit(nil, outsideLimit) // watch all orders
+	cacheSymbolId8.GetLimit(nil, &outsideLimit) // watch all orders
 	cacheSymbolId8.Append(map[string]any{
 		"symbol": symbol,
 		"id":     "twoId",
 		"i":      6,
 	}) // second order is closed
-	limited = cacheSymbolId8.GetLimit(nil, outsideLimit) // watch all orders
-	Assert(IsEqual(limited, 1))                          // one new update
+	limited = cacheSymbolId8.GetLimit(nil, &outsideLimit) // watch all orders
+	Assert(IsEqual(limited, 1))                           // one new update
 
 	// ----------------------------------------------------------------------------
 
@@ -483,8 +483,8 @@ func TestWsCache() {
 		"id":     "two",
 		"i":      1,
 	}) // create second order
-	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, outsideLimit), 2))    // watch all orders
-	Assert(IsEqual(cacheSymbolId9.GetLimit(symbol, outsideLimit), 1)) // watch by symbol
+	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, &outsideLimit), 2))    // watch all orders
+	Assert(IsEqual(cacheSymbolId9.GetLimit(symbol, &outsideLimit), 1)) // watch by symbol
 	cacheSymbolId9.Append(map[string]any{
 		"symbol": symbol,
 		"id":     "one",
@@ -495,8 +495,8 @@ func TestWsCache() {
 		"id":     "two",
 		"i":      2,
 	}) // update second order
-	Assert(IsEqual(cacheSymbolId9.GetLimit(symbol, outsideLimit), 1)) // watch by symbol
-	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, outsideLimit), 2))    // watch all orders
+	Assert(IsEqual(cacheSymbolId9.GetLimit(symbol, &outsideLimit), 1)) // watch by symbol
+	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, &outsideLimit), 2))    // watch all orders
 	cacheSymbolId9.Append(map[string]any{
 		"symbol": symbol2,
 		"id":     "two",
@@ -507,7 +507,7 @@ func TestWsCache() {
 		"id":     "three",
 		"i":      3,
 	}) // create third order
-	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, outsideLimit), 2)) // watch all orders
+	Assert(IsEqual(cacheSymbolId9.GetLimit(nil, &outsideLimit), 2)) // watch all orders
 
 	// ----------------------------------------------------------------------------
 
@@ -526,13 +526,13 @@ func TestWsCache() {
 		"side":      "short",
 		"contracts": 0,
 	}) // first position is closed
-	Assert(IsEqual(cacheSymbolSide.GetLimit(symbol, outsideLimit), 1)) // limit position
+	Assert(IsEqual(cacheSymbolSide.GetLimit(symbol, &outsideLimit), 1)) // limit position
 	cacheSymbolSide.Append(map[string]any{
 		"symbol":    symbol,
 		"side":      "short",
 		"contracts": 1,
 	}) // create first position
-	Assert(IsEqual(cacheSymbolSide.GetLimit(symbol, outsideLimit), 1)) // watch all positions
+	Assert(IsEqual(cacheSymbolSide.GetLimit(symbol, &outsideLimit), 1)) // watch all positions
 
 	// ----------------------------------------------------------------------------
 
@@ -546,19 +546,19 @@ func TestWsCache() {
 		"side":      "short",
 		"contracts": 1,
 	}) // create first position
-	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, outsideLimit), 1)) // watch all positions
+	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, &outsideLimit), 1)) // watch all positions
 	cacheSymbolSide2.Append(map[string]any{
 		"symbol":    symbol,
 		"side":      "short",
 		"contracts": 0,
 	}) // first position is closed
-	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, outsideLimit), 1)) // watch all positions
+	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, &outsideLimit), 1)) // watch all positions
 	cacheSymbolSide2.Append(map[string]any{
 		"symbol":    symbol,
 		"side":      "long",
 		"contracts": 3,
 	}) // create second position
-	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, outsideLimit), 1)) // watch all positions
+	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, &outsideLimit), 1)) // watch all positions
 	cacheSymbolSide2.Append(map[string]any{
 		"symbol":    symbol,
 		"side":      "long",
@@ -569,7 +569,7 @@ func TestWsCache() {
 		"side":      "long",
 		"contracts": 1,
 	}) // second position is reduced
-	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, outsideLimit), 1)) // watch all orders
+	Assert(IsEqual(cacheSymbolSide2.GetLimit(nil, &outsideLimit), 1)) // watch all orders
 
 	// ----------------------------------------------------------------------------
 
@@ -588,8 +588,8 @@ func TestWsCache() {
 		"side":      "long",
 		"contracts": 1,
 	}) // create second position
-	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, outsideLimit), 2))    // watch all positions
-	Assert(IsEqual(cacheSymbolSide3.GetLimit(symbol, outsideLimit), 1)) // watch by symbol
+	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, &outsideLimit), 2))    // watch all positions
+	Assert(IsEqual(cacheSymbolSide3.GetLimit(symbol, &outsideLimit), 1)) // watch by symbol
 	cacheSymbolSide3.Append(map[string]any{
 		"symbol":    symbol,
 		"side":      "short",
@@ -600,14 +600,14 @@ func TestWsCache() {
 		"side":      "long",
 		"contracts": 2,
 	}) // update second position
-	Assert(IsEqual(cacheSymbolSide3.GetLimit(symbol, outsideLimit), 1)) // watch by symbol
-	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, outsideLimit), 2))    // watch all positions
+	Assert(IsEqual(cacheSymbolSide3.GetLimit(symbol, &outsideLimit), 1)) // watch by symbol
+	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, &outsideLimit), 2))    // watch all positions
 	cacheSymbolSide3.Append(map[string]any{
 		"symbol":    symbol2,
 		"side":      "long",
 		"contracts": 3,
 	}) // update second position
-	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, outsideLimit), 1)) // watch all positions
+	Assert(IsEqual(cacheSymbolSide3.GetLimit(nil, &outsideLimit), 1)) // watch all positions
 
 	// ----------------------------------------------------------------------------
 
@@ -664,7 +664,8 @@ func TestWsCache() {
 	})
 	cacheClearById.Clear()
 	Assert((GetArrayLength(cacheClearById) == 0))
-	Assert(IsEqual(cacheClearById.GetLimit(nil, 10), 0)) // no phantom updates
+	var limitArg1 int64 = 10
+	Assert(IsEqual(cacheClearById.GetLimit(nil, &limitArg1), 0)) // no phantom updates
 	cacheClearById.Append(map[string]any{
 		"symbol": "BTC/USDT",
 		"id":     "a",
@@ -696,7 +697,8 @@ func TestWsCache() {
 	cacheClearTimestamp.Append([]any{200, 4, 5, 6})
 	cacheClearTimestamp.Clear()
 	Assert((GetArrayLength(cacheClearTimestamp) == 0))
-	Assert(IsEqual(cacheClearTimestamp.GetLimit(nil, 10), 0)) // no phantom updates
+	var limitArg2 int64 = 10
+	Assert(IsEqual(cacheClearTimestamp.GetLimit(nil, &limitArg2), 0)) // no phantom updates
 	cacheClearTimestamp.Append([]any{100, 7, 8, 9})
 	Assert(Equals(cacheClearTimestamp, []any{[]any{100, 7, 8, 9}}))
 
@@ -948,16 +950,19 @@ func TestWsCache() {
 		"id":     "b",
 		"i":      2,
 	})
-	var symbolScopeFirst any = cacheTwoScopes.GetLimit("BTC/USDT", 100)
+	var limitArg3 int64 = 100
+	var symbolScopeFirst any = cacheTwoScopes.GetLimit("BTC/USDT", &limitArg3)
 	Assert(IsEqual(symbolScopeFirst, 2))
 	cacheTwoScopes.Append(map[string]any{
 		"symbol": "BTC/USDT",
 		"id":     "a",
 		"i":      3,
 	})
-	var globalScope any = cacheTwoScopes.GetLimit(nil, 100)
+	var limitArg4 int64 = 100
+	var globalScope any = cacheTwoScopes.GetLimit(nil, &limitArg4)
 	Assert(IsEqual(globalScope, 2)) // distinct ids a and b since no global poll happened - id a must not double-count
-	var symbolScopeSecond any = cacheTwoScopes.GetLimit("BTC/USDT", 100)
+	var limitArg5 int64 = 100
+	var symbolScopeSecond any = cacheTwoScopes.GetLimit("BTC/USDT", &limitArg5)
 	Assert(IsEqual(symbolScopeSecond, 1)) // id a since the last symbol-scoped poll
 	// the inverse direction: a global poll (and the append that fires its
 	// deferred reset) must not erase the symbol scope's window
@@ -971,14 +976,16 @@ func TestWsCache() {
 		"id":     "e",
 		"i":      5,
 	})
-	var globalScopeSecond any = cacheTwoScopes.GetLimit(nil, 100)
+	var limitArg6 int64 = 100
+	var globalScopeSecond any = cacheTwoScopes.GetLimit(nil, &limitArg6)
 	Assert(IsEqual(globalScopeSecond, 2)) // ids d and e since the first global poll - id a was consumed by it
 	cacheTwoScopes.Append(map[string]any{
 		"symbol": "BTC/USDT",
 		"id":     "d",
 		"i":      6,
 	})
-	var symbolScopeThird any = cacheTwoScopes.GetLimit("BTC/USDT", 100)
+	var limitArg7 int64 = 100
+	var symbolScopeThird any = cacheTwoScopes.GetLimit("BTC/USDT", &limitArg7)
 	Assert(IsEqual(symbolScopeThird, 2)) // ids d, e since the last symbol poll - the global poll in between must not reset this window
 
 	// ----------------------------------------------------------------------------
@@ -996,21 +1003,24 @@ func TestWsCache() {
 		"side":      "short",
 		"contracts": 1,
 	})
-	var sideSymbolFirst any = sideTwoScopes.GetLimit("BTC/USDT:USDT", 100)
+	var limitArg8 int64 = 100
+	var sideSymbolFirst any = sideTwoScopes.GetLimit("BTC/USDT:USDT", &limitArg8)
 	Assert(IsEqual(sideSymbolFirst, 2))
 	sideTwoScopes.Append(map[string]any{
 		"symbol":    "BTC/USDT:USDT",
 		"side":      "long",
 		"contracts": 2,
 	})
-	var sideGlobal any = sideTwoScopes.GetLimit(nil, 100)
+	var limitArg9 int64 = 100
+	var sideGlobal any = sideTwoScopes.GetLimit(nil, &limitArg9)
 	Assert(IsEqual(sideGlobal, 2)) // long and short distinct since no global poll - the re-updated long must not double-count
 	sideTwoScopes.Append(map[string]any{
 		"symbol":    "BTC/USDT:USDT",
 		"side":      "short",
 		"contracts": 2,
 	})
-	var sideSymbolSecond any = sideTwoScopes.GetLimit("BTC/USDT:USDT", 100)
+	var limitArg10 int64 = 100
+	var sideSymbolSecond any = sideTwoScopes.GetLimit("BTC/USDT:USDT", &limitArg10)
 	Assert(IsEqual(sideSymbolSecond, 2)) // long and short since the last symbol poll - the global poll must not reset this window
 
 	// ----------------------------------------------------------------------------
@@ -1035,13 +1045,15 @@ func TestWsCache() {
 		"id":     "c",
 		"i":      3,
 	}) // evicts id a
-	var evictSymbolCount any = cacheEvictSeen.GetLimit("BTC/USDT", 100)
+	var limitArg11 int64 = 100
+	var evictSymbolCount any = cacheEvictSeen.GetLimit("BTC/USDT", &limitArg11)
 	Assert(IsEqual(evictSymbolCount, 2)) // ids b and c - the evicted id a no longer counts
 	cacheEvictSeen.Append(map[string]any{
 		"symbol": "BTC/USDT",
 		"id":     "d",
 		"i":      4,
 	}) // evicts id b
-	var evictGlobalCount any = cacheEvictSeen.GetLimit(nil, 100)
+	var limitArg12 int64 = 100
+	var evictGlobalCount any = cacheEvictSeen.GetLimit(nil, &limitArg12)
 	Assert(IsEqual(evictGlobalCount, 2)) // ids c and d - the counts track distinct ids within the retained window in both scopes
 }
