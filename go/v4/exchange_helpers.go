@@ -733,28 +733,6 @@ func (this *BaseExchange) IsDictionary(value any) bool {
 	}
 }
 
-// NewMapArray converts a generated-code result (usually a []any of map[string]any
-// entries) into a typed []map[string]any; used by the typed wrappers
-func NewMapArray(res any) []map[string]any {
-	if res == nil {
-		return nil
-	}
-	if typed, ok := res.([]map[string]any); ok {
-		return typed
-	}
-	list, ok := res.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]map[string]any, len(list))
-	for i, item := range list {
-		if m, ok := item.(map[string]any); ok {
-			out[i] = m
-		}
-	}
-	return out
-}
-
 // suffix carried by every transpiled channel-returning (async) method; the plain
 // name is the typed sync method. Mirrors GO_ASYNC_SUFFIX in build/goTranspiler.ts.
 const asyncMethodSuffix = "Async"

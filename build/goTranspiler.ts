@@ -2461,7 +2461,7 @@ function goChan3StructRowNilReads (content: string): string { return goChan3Stru
 const GO_CHAN3_STRUCT_LISTS: Record<string, { from: string, to: string, row: string, newArray: string }> = Object.fromEntries ([
     ...[ 'Trade', 'Order', 'OHLCV', 'Position', 'Transaction', 'OpenInterest', 'Conversion', 'Liquidation', 'BorrowInterest', 'LeverageTier', 'MarginModification', 'LongShortRatio', 'ADL', 'Account', 'PredictionOrder', 'PredictionTrade', 'PredictionPosition', 'PredictionEvent', 'PredictionSettlement', 'MarketInterface' ].map ((t) => [ t, { 'from': t + 'sFromList', 'to': t + 'sToList', 'row': (t === 'OHLCV') ? 'OHLCVToList' : (t + 'ToMap'), 'newArray': 'New' + t + 'Array' } ]),
     ...[ [ 'LedgerEntry', 'LedgerEntries' ], [ 'DepositAddress', 'DepositAddresses' ], [ 'TransferEntry', 'TransferEntries' ], [ 'FundingHistory', 'FundingHistories' ], [ 'FundingRateHistory', 'FundingRateHistories' ] ].map (([ t, p ]) => [ t, { 'from': p + 'FromList', 'to': p + 'ToList', 'row': t + 'ToMap', 'newArray': 'New' + t + 'Array' } ]),
-    [ 'map[string]any', { 'from': 'MapSliceFromList', 'to': 'MapSliceToList', 'row': 'MapElementToMap', 'newArray': 'NewMapArray' } ],
+    [ 'map[string]any', { 'from': 'MapSliceFromList', 'to': 'MapSliceToList', 'row': 'MapElementToMap', 'newArray': '' } ],
     [ 'string', { 'from': 'StringSliceFromList', 'to': 'StringSliceToList', 'row': 'StringElementToAny', 'newArray': 'NewStringArray' } ],
 ]);
 
@@ -2575,7 +2575,7 @@ function goChan3StructListPass (content: string, table: Map<string, string>): st
             if (goChan3ListBoxed (before) || goChan3ListSendBefore (before)) { return; } // already boxed / a same-T list send (replay)
             const core = inListCore (at);
             if ((core !== undefined) && /^\t+ch <- (?:ccxt\.)?AsyncResult\[[^\n]*\]\{Value: $/.test (before)) { return; } // the core section above owns sends inside list-of-struct cores
-            const wrap = new RegExp ('(?:^|[^\\w.])((?:ccxt\\.)?' + H.newArray + '\\()$').exec (before);
+            const wrap = H.newArray ? new RegExp ('(?:^|[^\\w.])((?:ccxt\\.)?' + H.newArray + '\\()$').exec (before) : null;
             if ((wrap !== null) && (after[0] === ')')) {
                 edits.push ({ 'start': at - wrap[1].length, 'end': end + 1, 'text': read });
                 return;   // typed wrapper: the slice itself
@@ -10718,7 +10718,7 @@ class NewTranspiler {
                 "asyncStringCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === 'string').map (([ name ]) => name),
                 "asyncStringPtrCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '*string').map (([ name ]) => name),
                 "asyncStringListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]string').map (([ name ]) => name),
-                "asyncListCallees": [ ...goChan3Table () ].filter (([ , type ]) => type === '[]any').map (([ name ]) => name),
+                "asyncListCallees": [ ...goChan3Table () ].filter (([ , type ]) => (type === '[]any') || (type === '[]map[string]any')).map (([ name ]) => name),
                 "asyncMarketListCallees": [ ...goChan3Table () ].filter (([ name, type ]) => (type === '[]MarketInterface') && !name.includes ('.')).map (([ name ]) => name),
                 // struct-list channels (receive is the `*ToList` carrier of maps): names only, read by the h27g08 rule
                 "asyncStructRowListCallees": Object.fromEntries ([ ...goChan3Table () ].filter (([ name, type ]) => /^\[\][A-Z]\w*$/.test (type) && !name.includes ('.')).map (([ name, type ]) => [ name, type ])),
@@ -10854,7 +10854,7 @@ class NewTranspiler {
         if (wrappedType.endsWith('[]')) { isList = true; wrappedType = wrappedType.substring(0, wrappedType.length - 2); }
 
         if ((wrappedType === 'any') || (wrappedType === 'unknown')) {
-            if (isReturn) { return addTaskIfNeeded('map[string]any'); }
+            if (isReturn && !name.startsWith('fetchPaginatedCall')) { return addTaskIfNeeded('map[string]any'); }
             return addTaskIfNeeded('any');
         }
         const primitiveTypes: [ (t: string) => boolean, string ][] = [
@@ -10984,7 +10984,7 @@ class NewTranspiler {
         // handle the typescript type Dict
         if (unwrappedType === 'Dict' || unwrappedType === 'ExchangeOptions' || unwrappedType === 'map[string]any') { return `res.(map[string]any)`; }
 
-        if (unwrappedType === '[]map[string]any') { return `NewMapArray(res)`; } // safe conversion, the runtime value is usually a []any
+        if (unwrappedType === '[]map[string]any' || unwrappedType === '[]any') { return `res`; }
 
         if (unwrappedType === 'map[string]map[string][]OHLCV') {
             // watchOHLCVForSymbols cores send nested map[string]any (createOHLCVObject), never the struct shape
@@ -13647,7 +13647,10 @@ function goSafeBalanceSelfRebind (content: string): string {
 function goNativeAwaitBody (indent: string, valueType: string, converter: string, call: string, emptyValue: string): string[] {
     // an `any` result needs no conversion local: return the received value itself
     const assertion = /^AssertAs\[(.+)\]$/.exec (converter);
-    const tail = (converter === 'Untyped') ? [ `${indent}return raw, nil` ] : (converter === 'ParseInt') ? [
+    const tail = ((converter === 'Untyped') && (valueType === 'any')) ? [ `${indent}return raw, nil` ] : (converter === 'Untyped') ? [
+        `${indent}var res ${valueType} = raw`,
+        `${indent}return res, nil`,
+    ] : (converter === 'ParseInt') ? [
         `${indent}var res ${valueType} = 0`,
         `${indent}if raw != nil {`,
         `${indent}\tres = *raw`,

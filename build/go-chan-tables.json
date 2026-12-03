@@ -702,8 +702,14 @@
         "Zebpay.AddMargin": "MarginModification",
         "Zebpay.ReduceMargin": "MarginModification",
         "Paradex.ResubscribeOrderBook": "bool",
-        "Backpack.FetchSecurities": "[]any",
-        "Backpack.SubscribeWsTickers": "map[string]Ticker"
+        "Backpack.FetchSecurities": "[]map[string]any",
+        "Backpack.SubscribeWsTickers": "map[string]Ticker",
+        "Hyperliquid.FetchApprovedBuilders": "[]string",
+        "Hyperliquid.FetchStakingDelegations": "[]map[string]any",
+        "Hyperliquid.FetchStakingHistory": "[]map[string]any",
+        "Hyperliquid.FetchStakingRewards": "[]map[string]any",
+        "Interactivebrokers.FetchPortfolioAccounts": "[]map[string]any",
+        "Interactivebrokers.FetchSecWithDetails": "[]map[string]any"
     },
     "resolved": [
         "Authenticate",

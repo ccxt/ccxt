@@ -5935,7 +5935,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {string[]} a list of builder addresses
      */
-    async fetchApprovedBuilders (params: Dict = {}): Promise<List> {
+    async fetchApprovedBuilders (params: Dict = {}): Promise<string[]> {
         const userAddress = this.safeString (this.handlePublicAddress ('fetchApprovedBuilders', params), 0);
         const paramsPublicAddress: Dict = this.safeDict (this.handlePublicAddress ('fetchApprovedBuilders', params), 1, {});
         const request: Dict = {
@@ -5946,7 +5946,15 @@ export default class hyperliquid extends Exchange {
         //
         //     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         //
-        return response as List;
+        const rows: List = this.infoList (response);
+        const result: string[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            const item = this.safeString (rows, i);
+            if (item !== undefined) {
+                result.push (item);
+            }
+        }
+        return result;
     }
 
     /**
@@ -5999,7 +6007,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of delegations as returned by the exchange
      */
-    async fetchStakingDelegations (params: Dict = {}): Promise<List> {
+    async fetchStakingDelegations (params: Dict = {}): Promise<Dict[]> {
         const userAddress = this.safeString (this.handlePublicAddress ('fetchStakingDelegations', params), 0);
         const paramsPublicAddress: Dict = this.safeDict (this.handlePublicAddress ('fetchStakingDelegations', params), 1, {});
         const request: Dict = {
@@ -6016,7 +6024,7 @@ export default class hyperliquid extends Exchange {
         //         }
         //     ]
         //
-        return response as List;
+        return this.infoList (response);
     }
 
     /**
@@ -6056,7 +6064,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking events as returned by the exchange
      */
-    async fetchStakingHistory (params: Dict = {}): Promise<List> {
+    async fetchStakingHistory (params: Dict = {}): Promise<Dict[]> {
         const userAddress = this.safeString (this.handlePublicAddress ('fetchStakingHistory', params), 0);
         const paramsPublicAddress: Dict = this.safeDict (this.handlePublicAddress ('fetchStakingHistory', params), 1, {});
         const request: Dict = {
@@ -6079,7 +6087,7 @@ export default class hyperliquid extends Exchange {
         //         }
         //     ]
         //
-        return response as List;
+        return this.infoList (response);
     }
 
     /**
@@ -6091,7 +6099,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking rewards as returned by the exchange
      */
-    async fetchStakingRewards (params: Dict = {}): Promise<List> {
+    async fetchStakingRewards (params: Dict = {}): Promise<Dict[]> {
         const userAddress = this.safeString (this.handlePublicAddress ('fetchStakingRewards', params), 0);
         const paramsPublicAddress: Dict = this.safeDict (this.handlePublicAddress ('fetchStakingRewards', params), 1, {});
         const request: Dict = {
@@ -6108,7 +6116,7 @@ export default class hyperliquid extends Exchange {
         //         }
         //     ]
         //
-        return response as List;
+        return this.infoList (response);
     }
 
     /**

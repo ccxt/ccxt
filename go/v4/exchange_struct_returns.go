@@ -1358,7 +1358,20 @@ func MapSliceFromList(data any) []map[string]any {
 	if data == nil {
 		return nil
 	}
-	return NewMapArray(data)
+	if typed, ok := data.([]map[string]any); ok {
+		return typed
+	}
+	list, ok := data.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]map[string]any, len(list))
+	for i, item := range list {
+		if m, ok := item.(map[string]any); ok {
+			out[i] = m
+		}
+	}
+	return out
 }
 func MapSliceToList(s []map[string]any) []any {
 	if s == nil {
