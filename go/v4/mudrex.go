@@ -299,7 +299,10 @@ func (this *Mudrex) HandleErrors(code int64, reason string, url string, method s
 	}
 	var success *bool = this.SafeBool(response, "success", true)
 	if !(success != nil && *success) {
-		var errors []any = SafeListTyped(response, "errors")
+		var errors []any
+		if responseMap, ok := response.(map[string]any); ok {
+			errors, _ = responseMap["errors"].([]any)
+		}
 		var first map[string]any
 		if 0 < len(errors) {
 			first, _ = errors[0].(map[string]any)

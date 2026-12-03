@@ -1295,7 +1295,10 @@ func (this *Predictfun) ParseTopicMarket(rawMarket any, rawTopic map[string]any)
 		"amount": 0.01,
 		"price":  pricePrecision,
 	}
-	var rawOutcomes []any = ccxt.SafeListTyped(rawMarket, "outcomes")
+	var rawOutcomes []any
+	if rawMarketMap, ok := rawMarket.(map[string]any); ok {
+		rawOutcomes, _ = rawMarketMap["outcomes"].([]any)
+	}
 	var outcomes []any = []any{}
 	var resolvedOutcomeRaw *string = nil
 	var rawOutcomesLength int = len(rawOutcomes)

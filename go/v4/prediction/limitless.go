@@ -798,7 +798,10 @@ func (this *Limitless) ExpandGroupRows(rawRows []any) []any {
 	for i := 0; i < len(rawRows); i++ {
 		var raw any = rawRows[i]
 		var rowType *string = this.SafeString(raw, "marketType")
-		var nestedMarkets []any = ccxt.SafeListTyped(raw, "markets")
+		var nestedMarkets []any
+		if rawMap, ok := raw.(map[string]any); ok {
+			nestedMarkets, _ = rawMap["markets"].([]any)
+		}
 		if (rowType != nil && *rowType == "group") && (nestedMarkets != nil) {
 			var groupSlug *string = this.SafeString(raw, "slug")
 			var groupTitle *string = this.SafeString(raw, "title", groupSlug)
@@ -1067,7 +1070,10 @@ func (this *Limitless) ParseEvent(event map[string]any) map[string]any {
 		// an already-parsed ccxt market row carries the unified 'market' handle + outcomes
 		// with 'symbol' kept as a legacy fallback — don't run it through parseMarket again
 		var marketSymbol *string = this.SafeString2(rawMarket, "market", "symbol")
-		var marketOutcomes []any = ccxt.SafeListTyped(rawMarket, "outcomes")
+		var marketOutcomes []any
+		if rawMarketMap1, ok := rawMarket.(map[string]any); ok {
+			marketOutcomes, _ = rawMarketMap1["outcomes"].([]any)
+		}
 		if (marketSymbol != nil) && (marketOutcomes != nil) {
 			markets = append(markets, rawMarket)
 		} else {
@@ -1359,7 +1365,10 @@ func (this *Limitless) ParsePredictionTicker(ticker map[string]any, optionalArgs
 			}
 		}
 	}
-	var prices []any = ccxt.SafeListTyped(raw, "prices")
+	var prices []any
+	if rawMap, ok := raw.(map[string]any); ok {
+		prices, _ = rawMap["prices"].([]any)
+	}
 	var pricesLength int = len(prices)
 	if (lastStr == nil) && (pricesLength > 0) {
 		if isYes {
@@ -3184,7 +3193,7 @@ func (this *Limitless) cancelOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if canceled == nil {
 		canceled = []any{}
 	}
-	var failed []any = ccxt.SafeListTyped(response, "failed")
+	var failed, _ = r1.Value["failed"].([]any)
 	var failedLethgn int = len(failed)
 	if failedLethgn > 0 {
 		var message string = this.Json(response)

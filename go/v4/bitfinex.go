@@ -5323,14 +5323,15 @@ func (this *Bitfinex) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], 
 	var liquidationsParsed []any = []any{}
 	var liquidationRows []any = this.ToArray(response)
 	for i := 0; i < len(liquidationRows); i++ {
-		liquidationsParsed = append(liquidationsParsed, LiquidationToMap(this.ParseLiquidationRow(this.SafeList(liquidationRows, i, []any{}), market)))
+		var liquidationRow, _ = liquidationRows[i].([]any)
+		liquidationsParsed = append(liquidationsParsed, LiquidationToMap(this.ParseLiquidationRow(liquidationRow, market)))
 	}
 	var sortedLiquidations []any = this.SortBy(liquidationsParsed, "timestamp")
 
 	ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(this.FilterBySymbolSinceLimit(sortedLiquidations, this.SafeString(market, "symbol"), since, limit))}
 	return nil
 }
-func (this *Bitfinex) ParseLiquidationRow(liquidation any, optionalArgs ...any) Liquidation {
+func (this *Bitfinex) ParseLiquidationRow(liquidation []any, optionalArgs ...any) Liquidation {
 	//
 	//     [
 	//         [
@@ -5351,7 +5352,10 @@ func (this *Bitfinex) ParseLiquidationRow(liquidation any, optionalArgs ...any) 
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var entry []any = SafeListTyped(liquidation, 0)
+	var entry []any
+	if 0 < len(liquidation) {
+		entry, _ = liquidation[0].([]any)
+	}
 	var timestamp *int64 = this.SafeInteger(entry, 2)
 	var marketId *string = this.SafeString(entry, 4)
 	var contracts *string = Precise.StringAbs(this.SafeString(entry, 5))

@@ -5401,7 +5401,10 @@ func (this *Blofin) HandleErrors(code int64, reason string, url string, method s
 	//      code: '103003'
 	//  }
 	//
-	var data []any = SafeListTyped(response, "data")
+	var data []any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].([]any)
+	}
 	var first map[string]any
 	if 0 < len(data) {
 		first, _ = data[0].(map[string]any)

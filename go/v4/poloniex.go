@@ -1632,7 +1632,10 @@ func (this *Poloniex) ParseCurrency(currency any) map[string]any {
 	var id *string = this.SafeString(currency, "coin")
 	var code *string = this.SafeCurrencyCode(id)
 	var networks map[string]any = map[string]any{}
-	var chains []any = SafeListTyped(currency, "networkList")
+	var chains []any
+	if currencyMap, ok := currency.(map[string]any); ok {
+		chains, _ = currencyMap["networkList"].([]any)
+	}
 	var chainsLength int = len(chains)
 	for j := 0; j < chainsLength; j++ {
 		var chain, _ = chains[j].(map[string]any)
@@ -3546,7 +3549,10 @@ func (this *Poloniex) ParseBalanceList(response any) map[string]any {
 	var ts *int64 = this.SafeInteger(response, "uTime")
 	result["timestamp"] = ts
 	result["datetime"] = this.Iso8601(ts)
-	var details []any = SafeListTyped(response, "details")
+	var details []any
+	if responseMap, ok := response.(map[string]any); ok {
+		details, _ = responseMap["details"].([]any)
+	}
 	for i := 0; i < len(details); i++ {
 		var balance, _ = details[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "ccy")

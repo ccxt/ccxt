@@ -7906,7 +7906,10 @@ func (this *Mexc) ParseTransactionFee(transaction any, optionalArgs ...any) map[
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var networkList []any = SafeListTyped(transaction, "networkList")
+	var networkList []any
+	if transactionMap, ok := transaction.(map[string]any); ok {
+		networkList, _ = transactionMap["networkList"].([]any)
+	}
 	var result map[string]any = map[string]any{}
 	for j := 0; j < len(networkList); j++ {
 		var networkEntry, _ = networkList[j].(map[string]any)
@@ -8020,7 +8023,10 @@ func (this *Mexc) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[stri
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var networkList []any = SafeListTyped(fee, "networkList")
+	var networkList []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networkList, _ = feeMap["networkList"].([]any)
+	}
 	var result map[string]any = this.DepositWithdrawFee(fee)
 	var networks map[string]any = map[string]any{}
 	for j := 0; j < len(networkList); j++ {

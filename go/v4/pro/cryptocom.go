@@ -339,7 +339,7 @@ func (this *Cryptocom) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[b
 		topics = append(topics, "book."+*this.SafeString(market, "id", "")+"."+strconv.FormatInt(limit, 10))
 	}
 
-	r1 := <-this.UnWatchPublicMultipleAsync("orderbook", symbolsNormalized, messageHashes, subMessageHashes, topics, paramsWithFrequency)
+	r1 := <-this.UnWatchPublicMultipleAsync("orderbook", ccxt.StringSliceToList(symbolsNormalized), messageHashes, subMessageHashes, topics, paramsWithFrequency)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -626,7 +626,7 @@ func (this *Cryptocom) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool
 		topics = append(topics, currentTopic)
 	}
 
-	r1 := <-this.UnWatchPublicMultipleAsync("trades", symbolsNormalized, messageHashes, topics, topics, params)
+	r1 := <-this.UnWatchPublicMultipleAsync("trades", ccxt.StringSliceToList(symbolsNormalized), messageHashes, topics, topics, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
@@ -925,7 +925,7 @@ func (this *Cryptocom) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], option
 		messageHashes = append(messageHashes, "unsubscribe:ticker:"+symbol)
 	}
 
-	r1 := <-this.UnWatchPublicMultipleAsync("ticker", symbolsNormalized, messageHashes, subMessageHashes, subMessageHashes, params)
+	r1 := <-this.UnWatchPublicMultipleAsync("ticker", ccxt.StringSliceToList(symbolsNormalized), messageHashes, subMessageHashes, subMessageHashes, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}

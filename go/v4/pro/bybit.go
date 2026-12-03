@@ -653,7 +653,7 @@ func (this *Bybit) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalAr
 	}
 	var url string = r1.Value
 
-	r2 := <-this.UnWatchTopicsAsync(url, "ticker", symbolsValue, messageHashes, subMessageHashes, topics, params)
+	r2 := <-this.UnWatchTopicsAsync(url, "ticker", ccxt.StringSliceToList(symbolsValue), messageHashes, subMessageHashes, topics, params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -962,7 +962,7 @@ func (this *Bybit) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], optionalA
 	}
 	var url string = r1.Value
 
-	r2 := <-this.UnWatchTopicsAsync(url, "bidsasks", symbolsValue, messageHashes, subMessageHashes, topics, params)
+	r2 := <-this.UnWatchTopicsAsync(url, "bidsasks", ccxt.StringSliceToList(symbolsValue), messageHashes, subMessageHashes, topics, params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1496,7 +1496,7 @@ func (this *Bybit) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 	}
 	var url string = r1.Value
 
-	r2 := <-this.UnWatchTopicsAsync(url, "orderbook", symbolsNormalized, messageHashes, subMessageHashes, topics, paramsOmitted)
+	r2 := <-this.UnWatchTopicsAsync(url, "orderbook", ccxt.StringSliceToList(symbolsNormalized), messageHashes, subMessageHashes, topics, paramsOmitted)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
@@ -1794,7 +1794,7 @@ func (this *Bybit) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool], s
 		subMessageHashes = append(subMessageHashes, "trade:"+symbol)
 	}
 
-	r2 := <-this.UnWatchTopicsAsync(url, "trades", symbolsNormalized, messageHashes, subMessageHashes, topics, params)
+	r2 := <-this.UnWatchTopicsAsync(url, "trades", ccxt.StringSliceToList(symbolsNormalized), messageHashes, subMessageHashes, topics, params)
 	if r2.Err != nil {
 		panic(r2.Err)
 	}

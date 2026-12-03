@@ -5238,7 +5238,10 @@ func (this *Htx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 	dataRows, _ = response["data"].([]any)
 	var data any = this.SafeValue(response, "data")
 	if isMultiAssetMode || (linear && (swap || future)) {
-		var details []any = SafeListTyped(data, "details")
+		var details []any
+		if dataMap, ok := data.(map[string]any); ok {
+			details, _ = dataMap["details"].([]any)
+		}
 		for i := 0; i < len(details); i++ {
 			var balance, _ = details[i].(map[string]any)
 			var currencyId *string = this.SafeString(balance, "currency")
@@ -5279,7 +5282,10 @@ func (this *Htx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs ..
 			}
 			this.SafeBalance(result)
 		} else {
-			var balances []any = SafeListTyped(data, "list")
+			var balances []any
+			if dataMap, ok := data.(map[string]any); ok {
+				balances, _ = dataMap["list"].([]any)
+			}
 			for i := 0; i < len(balances); i++ {
 				var balance any = balances[i]
 				var currencyId *string = this.SafeString(balance, "currency")
@@ -8227,7 +8233,10 @@ func (this *Htx) cancelOrderBody(ch chan AsyncResult[Order], id string, optional
 	var result any = nil
 	if isLinear {
 		if (trigger != nil && *trigger == true) || (stopLossTakeProfit != nil && *stopLossTakeProfit == true) || (trailing != nil && *trailing) {
-			var data []any = SafeListTyped(response, "data")
+			var data []any
+			if responseMap, ok := response.(map[string]any); ok {
+				data, _ = responseMap["data"].([]any)
+			}
 			result = this.SafeDict(data, 0, map[string]any{})
 		} else {
 			result = this.SafeDict(response, "data", map[string]any{})
@@ -9987,7 +9996,10 @@ func (this *Htx) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateHi
 		}
 	} else {
 		var cursor *string = this.SafeString(data, "current_page")
-		var result []any = SafeListTyped(data, "data")
+		var result []any
+		if dataMap, ok := data.(map[string]any); ok {
+			result, _ = dataMap["data"].([]any)
+		}
 		for i := 0; i < len(result); i++ {
 			var entry map[string]any = this.Extend(result[i], map[string]any{
 				"current_page": cursor,
@@ -11208,7 +11220,10 @@ func (this *Htx) fetchPositionBody(ch chan AsyncResult[Position], symbol string,
 		account = this.SafeDict(data, 0)
 	}
 	var omitted any = this.Omit(account, []any{"positions"})
-	var positions []any = SafeListTyped(account, "positions")
+	var positions []any
+	if accountMap, ok := account.(map[string]any); ok {
+		positions, _ = accountMap["positions"].([]any)
+	}
 	var position any = nil
 	if (*this.SafeBool(market, "future", false)) && (*this.SafeBool(market, "inverse", false)) {
 		var marketId *string = this.SafeString(market, "id")
@@ -11488,7 +11503,10 @@ func (this *Htx) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
 	var currencyId *string = this.SafeString(info, "trade_partition")
 	var marketId *string = this.SafeString(info, "contract_code")
 	var tiers []any = []any{}
-	var brackets []any = SafeListTyped(info, "list")
+	var brackets []any
+	if infoMap, ok := info.(map[string]any); ok {
+		brackets, _ = infoMap["list"].([]any)
+	}
 	for i := 0; i < len(brackets); i++ {
 		var item, _ = brackets[i].(map[string]any)
 		var leverage *string = this.SafeString(item, "lever_rate")
@@ -12528,7 +12546,10 @@ func (this *Htx) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[strin
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var chains []any = SafeListTyped(fee, "chains")
+	var chains []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		chains, _ = feeMap["chains"].([]any)
+	}
 	var code *string = this.SafeString(currency, "code")
 	var result map[string]any = this.DepositWithdrawFee(fee)
 	var networks map[string]any = map[string]any{}

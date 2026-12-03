@@ -1367,7 +1367,10 @@ func (this *Bingx) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(rawCurrency, "coin")
 	var code *string = this.SafeCurrencyCode(currencyId)
 	var name *string = this.SafeString(rawCurrency, "name")
-	var networkList []any = SafeListTyped(rawCurrency, "networkList")
+	var networkList []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networkList, _ = rawCurrencyMap["networkList"].([]any)
+	}
 	var networks map[string]any = map[string]any{}
 	for j := 0; j < len(networkList); j++ {
 		var rawNetwork any = networkList[j]

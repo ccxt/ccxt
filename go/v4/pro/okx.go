@@ -1569,7 +1569,10 @@ func (this *Okx) ParseWsMyLiquidation(liquidation any, optionalArgs ...any) map[
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var posData []any = ccxt.SafeListTyped(liquidation, "posData")
+	var posData []any
+	if liquidationMap, ok := liquidation.(map[string]any); ok {
+		posData, _ = liquidationMap["posData"].([]any)
+	}
 	var firstPosData map[string]any
 	if 0 < len(posData) {
 		firstPosData, _ = posData[0].(map[string]any)

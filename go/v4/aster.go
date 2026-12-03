@@ -1405,7 +1405,10 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 		symbol = *base + "/" + *quote
 	}
 	// filters
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var filterNotional map[string]any
 	filterNotional, _ = filtersByType["MIN_NOTIONAL"].(map[string]any)

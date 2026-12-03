@@ -2000,7 +2000,10 @@ func (this *Kraken) ParseWsTrade(trade any, optionalArgs ...any) map[string]any 
 		symbol = this.SafeString(market, "symbol")
 	}
 	var fee map[string]any = nil
-	var fees []any = ccxt.SafeListTyped(trade, "fees")
+	var fees []any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		fees, _ = tradeMap["fees"].([]any)
+	}
 	if fees != nil {
 		var firstFee map[string]any
 		if 0 < len(fees) {

@@ -9352,10 +9352,16 @@ func (this *BaseExchange) CleanUnsubscription(client *Client, subHash *string, u
 }
 func (this *BaseExchange) CleanCache(subscription any) {
 	var topic *string = this.SafeString(subscription, "topic")
-	var symbols []any = SafeListTyped(subscription, "symbols")
+	var symbols []any
+	if subscriptionMap, ok := subscription.(map[string]any); ok {
+		symbols, _ = subscriptionMap["symbols"].([]any)
+	}
 	var symbolsLength int = len(symbols)
 	if topic != nil && *topic == "ohlcv" {
-		var symbolsAndTimeframes []any = SafeListTyped(subscription, "symbolsAndTimeframes")
+		var symbolsAndTimeframes []any
+		if subscriptionMap, ok := subscription.(map[string]any); ok {
+			symbolsAndTimeframes, _ = subscriptionMap["symbolsAndTimeframes"].([]any)
+		}
 		for i := 0; i < len(symbolsAndTimeframes); i++ {
 			var symbolAndTimeFrame any = symbolsAndTimeframes[i]
 			var symbol *string = this.SafeString(symbolAndTimeFrame, 0)

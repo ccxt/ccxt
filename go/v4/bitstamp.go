@@ -4237,7 +4237,10 @@ func (this *Bitstamp) HandleErrors(code int64, reason string, url string, method
 		if _, isStr := reasonInner.(string); isStr {
 			errors = append(errors, reasonInner)
 		} else {
-			var all []any = SafeListTyped(reasonInner, "__all__")
+			var all []any
+			if reasonInnerMap, ok := reasonInner.(map[string]any); ok {
+				all, _ = reasonInnerMap["__all__"].([]any)
+			}
 			for i := 0; i < len(all); i++ {
 				errors = append(errors, all[i])
 			}

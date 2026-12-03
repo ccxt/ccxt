@@ -906,11 +906,17 @@ func (this *Tokocrypto) ParseMarket(market any) map[string]any {
 	}
 	var settle *string = this.SafeCurrencyCode(settleId)
 	var symbol string = *base + "/" + *quote
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var status *string = this.SafeString(market, "spotTradingEnable")
 	var active bool = (status != nil && *status == "1")
-	var permissions []any = SafeListTyped(market, "permissions")
+	var permissions []any
+	if marketMap, ok := market.(map[string]any); ok {
+		permissions, _ = marketMap["permissions"].([]any)
+	}
 	for j := 0; j < len(permissions); j++ {
 		if this.SafeString(permissions, j) != nil && *this.SafeString(permissions, j) == "TRD_GRP_003" {
 			active = false

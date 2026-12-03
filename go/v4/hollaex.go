@@ -605,7 +605,10 @@ func (this *Hollaex) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 	var id *string = this.SafeString(rawCurrency, "symbol")
 	var code *string = this.SafeCurrencyCode(id)
-	var withdrawalLimits []any = SafeListTyped(rawCurrency, "withdrawal_limits")
+	var withdrawalLimits []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		withdrawalLimits, _ = rawCurrencyMap["withdrawal_limits"].([]any)
+	}
 	var rawType *string = this.SafeString(rawCurrency, "type")
 	var typeVar string = "other"
 	if rawType != nil && *rawType == "blockchain" {

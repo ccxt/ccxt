@@ -1152,7 +1152,10 @@ func (this *Revolutx) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 			"data": payload,
 		}
 	}
-	var data []any = SafeListTyped(payload, "data")
+	var data []any
+	if payloadMap, ok := payload.(map[string]any); ok {
+		data, _ = payloadMap["data"].([]any)
+	}
 	var result map[string]any = map[string]any{
 		"info": response,
 	}

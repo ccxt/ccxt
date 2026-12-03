@@ -2308,25 +2308,42 @@ func (this *Kucoin) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	if fetchContractMarkets {
 		contractIndex = nextIndex
 	}
-	var crossData any
+	var crossData map[string]any
 	if requestMarginables {
-		crossData = this.SafeDict(this.SafeDict(responses, crossIndex, map[string]any{}), "data", map[string]any{})
+		if (crossIndex >= 0) && (crossIndex < len(responses)) {
+			if crossDataRow, ok := responses[crossIndex].(map[string]any); ok {
+				crossData, _ = crossDataRow["data"].(map[string]any)
+			}
+		}
+		if crossData == nil {
+			crossData = map[string]any{}
+		}
 	} else {
 		crossData = map[string]any{}
 	}
-	var crossItems []any = SafeListTyped(crossData, "items")
+	var crossItems, _ = crossData["items"].([]any)
 	var crossById map[string]any = this.IndexBy(crossItems, "symbol")
-	var isolatedData any
+	var isolatedData map[string]any
 	if requestMarginables {
-		isolatedData = this.SafeDict(responses, isolatedIndex, map[string]any{})
+		if (isolatedIndex >= 0) && (isolatedIndex < len(responses)) {
+			isolatedData, _ = responses[isolatedIndex].(map[string]any)
+		}
+		if isolatedData == nil {
+			isolatedData = map[string]any{}
+		}
 	} else {
 		isolatedData = map[string]any{}
 	}
-	var isolatedItems []any = SafeListTyped(isolatedData, "data")
+	var isolatedItems, _ = isolatedData["data"].([]any)
 	var isolatedById map[string]any = this.IndexBy(isolatedItems, "symbol")
-	var tickersResponse any
+	var tickersResponse map[string]any
 	if fetchTickersFees == true {
-		tickersResponse = this.SafeDict(responses, tickersIndex, map[string]any{})
+		if (tickersIndex >= 0) && (tickersIndex < len(responses)) {
+			tickersResponse, _ = responses[tickersIndex].(map[string]any)
+		}
+		if tickersResponse == nil {
+			tickersResponse = map[string]any{}
+		}
 	} else {
 		tickersResponse = map[string]any{}
 	}
@@ -3319,7 +3336,10 @@ func (this *Kucoin) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 			},
 			"networks": map[string]any{},
 		}
-		var chains []any = SafeListTyped(fee, "chains")
+		var chains []any
+		if feeMap, ok := fee.(map[string]any); ok {
+			chains, _ = feeMap["chains"].([]any)
+		}
 		var networksNew map[string]any = map[string]any{}
 		for i := 0; i < len(chains); i++ {
 			var chain, _ = chains[i].(map[string]any)

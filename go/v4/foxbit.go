@@ -448,7 +448,10 @@ func (this *Foxbit) ParseCurrency(rawCurrency any) map[string]any {
 	var code *string = this.SafeCurrencyCode(currencyId)
 	var depositInfo map[string]any = SafeMapTyped(rawCurrency, "deposit_info")
 	var withdrawInfo map[string]any = SafeMapTyped(rawCurrency, "withdraw_info")
-	var networks []any = SafeListTyped(rawCurrency, "networks")
+	var networks []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networks, _ = rawCurrencyMap["networks"].([]any)
+	}
 	var typeVar *string = this.SafeStringLower(rawCurrency, "type")
 	var parsedNetworks map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {

@@ -723,7 +723,10 @@ func (this *PredictionExchange) IndexMarketOutcomes(market any) {
 	if this.Outcomes_by_id == nil {
 		this.Outcomes_by_id = map[string]any{}
 	}
-	var outcomesList []any = SafeListTyped(market, "outcomes")
+	var outcomesList []any
+	if marketMap, ok := market.(map[string]any); ok {
+		outcomesList, _ = marketMap["outcomes"].([]any)
+	}
 	for j := 0; j < len(outcomesList); j++ {
 		var oc, _ = outcomesList[j].(map[string]any)
 		if oc == nil {
@@ -824,7 +827,10 @@ func (this *PredictionExchange) IndexEventOutcomes(event any) {
 	if this.Markets == nil {
 		this.Markets = map[string]any{}
 	}
-	var markets []any = SafeListTyped(event, "markets")
+	var markets []any
+	if eventMap, ok := event.(map[string]any); ok {
+		markets, _ = eventMap["markets"].([]any)
+	}
 	var marketsLength int = len(markets)
 	for i := 0; i < marketsLength; i++ {
 		var m any = markets[i]

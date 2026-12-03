@@ -913,7 +913,10 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterf
 	var meta map[string]any = SafeMapTyped(response, 0)
 	var universe []any
 	universe, _ = meta["universe"].([]any)
-	var assetCtxs []any = SafeListTyped(response, 1)
+	var assetCtxs []any
+	if responseList, ok := response.([]any); ok && 1 < len(responseList) {
+		assetCtxs, _ = responseList[1].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(universe); i++ {
 		var data map[string]any = this.Extend(this.SafeDict(universe, i, map[string]any{}), this.SafeDict(assetCtxs, i, map[string]any{}))
@@ -1426,7 +1429,10 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[Balances], optiona
 	//            }
 	//     }
 	//
-	var balances []any = SafeListTyped(response, "balances")
+	var balances []any
+	if responseMap, ok := response.(map[string]any); ok {
+		balances, _ = responseMap["balances"].([]any)
+	}
 	if balances != nil {
 		var spotBalances map[string]any = map[string]any{
 			"info": response,
@@ -1540,7 +1546,10 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symb
 	//         "time": "1704290104840"
 	//     }
 	//
-	var data []any = SafeListTyped(response, "levels")
+	var data []any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["levels"].([]any)
+	}
 	var result map[string]any = map[string]any{
 		"bids": this.SafeList(data, 0, []any{}),
 		"asks": this.SafeList(data, 1, []any{}),
@@ -1835,7 +1844,10 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fu
 	var meta map[string]any = SafeMapTyped(response, 0)
 	var universe []any
 	universe, _ = meta["universe"].([]any)
-	var assetCtxs []any = SafeListTyped(response, 1)
+	var assetCtxs []any
+	if responseList, ok := response.([]any); ok && 1 < len(responseList) {
+		assetCtxs, _ = responseList[1].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(universe); i++ {
 		var data map[string]any = this.Extend(this.SafeDict(universe, i, map[string]any{}), this.SafeDict(assetCtxs, i, map[string]any{}))
@@ -5682,7 +5694,10 @@ func (this *Hyperliquid) fetchPositionsBody(ch chan AsyncResult[[]Position], opt
 	//         "withdrawable": "100.0"
 	//     }
 	//
-	var data []any = SafeListTyped(response, "assetPositions")
+	var data []any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["assetPositions"].([]any)
+	}
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
 		dataDict425555, _ := data[i].(map[string]any)
@@ -5938,8 +5953,14 @@ func (this *Hyperliquid) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTier
 	//         "collateralToken": 0
 	//     }
 	//
-	var universe []any = SafeListTyped(response, "universe")
-	var marginTables []any = SafeListTyped(response, "marginTables")
+	var universe []any
+	if responseMap, ok := response.(map[string]any); ok {
+		universe, _ = responseMap["universe"].([]any)
+	}
+	var marginTables []any
+	if responseMap, ok := response.(map[string]any); ok {
+		marginTables, _ = responseMap["marginTables"].([]any)
+	}
 	var tablesById map[string]any = map[string]any{}
 	for i := 0; i < len(marginTables); i++ {
 		var marginTable, _ = marginTables[i].([]any)
@@ -6003,7 +6024,10 @@ func (this *Hyperliquid) ParseMarketLeverageTiers(info any, optionalArgs ...any)
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var marginTiers []any = SafeListTyped(info, "marginTiers")
+	var marginTiers []any
+	if infoMap, ok := info.(map[string]any); ok {
+		marginTiers, _ = infoMap["marginTiers"].([]any)
+	}
 	var tiers []any = []any{}
 	for i := 0; i < len(marginTiers); i++ {
 		var tier, _ = marginTiers[i].(map[string]any)
@@ -8674,7 +8698,10 @@ func (this *Hyperliquid) fetchBorrowInterestBody(ch chan AsyncResult[[]BorrowInt
 	//         "healthFactor": null
 	//     }
 	//
-	var tokenToState []any = SafeListTyped(response, "tokenToState")
+	var tokenToState []any
+	if responseMap, ok := response.(map[string]any); ok {
+		tokenToState, _ = responseMap["tokenToState"].([]any)
+	}
 	var interests []any = []any{}
 	for i := 0; i < len(tokenToState); i++ {
 		var tokenState, _ = tokenToState[i].([]any)

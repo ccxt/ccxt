@@ -252,8 +252,14 @@ func (this *Xt) GetCacheIndex(orderbook map[string]any, cache []any) int64 {
 }
 func (this *Xt) HandleBookDelta(orderbook ccxt.OrderBookInterface, delta any) {
 	orderbook.SetNonce(this.SafeInteger2(delta, "i", "u"))
-	var obAsks []any = ccxt.SafeListTyped(delta, "a")
-	var obBids []any = ccxt.SafeListTyped(delta, "b")
+	var obAsks []any
+	if deltaMap, ok := delta.(map[string]any); ok {
+		obAsks, _ = deltaMap["a"].([]any)
+	}
+	var obBids []any
+	if deltaMap, ok := delta.(map[string]any); ok {
+		obBids, _ = deltaMap["b"].([]any)
+	}
 	var bids ccxt.IOrderBookSide = orderbook.GetBids()
 	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	for i := 0; i < len(obBids); i++ {
@@ -671,7 +677,7 @@ func (this *Xt) unWatchTickersBody(ch chan ccxt.AsyncResult[bool], optionalArgs 
 	if name != nil {
 		var messageHash string = "unsubscribe::" + *name
 
-		r1 := <-this.UnSubscribeAsync(messageHash, *name, "public", "unWatchTickers", "ticker", nil, symbols, params)
+		r1 := <-this.UnSubscribeAsync(messageHash, *name, "public", "unWatchTickers", "ticker", nil, ccxt.StringSliceToList(symbols), params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}

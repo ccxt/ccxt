@@ -401,7 +401,10 @@ func (this *Binance) completeRawTopicsBody(ch chan ccxt.AsyncResult[[]map[string
 	var rawTopicsLength int = len(rawTopics)
 	for i := 0; i < rawTopicsLength; i++ {
 		var rawTopic any = rawTopics[i]
-		var rawMarkets []any = ccxt.SafeListTyped(rawTopic, "markets")
+		var rawMarkets []any
+		if rawTopicMap, ok := rawTopic.(map[string]any); ok {
+			rawMarkets, _ = rawTopicMap["markets"].([]any)
+		}
 		var rawMarketsLength int = len(rawMarkets)
 		var hasOutcomes bool = false
 		if rawMarketsLength > 0 {
@@ -850,7 +853,10 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic map[string]any) ma
 	}
 	var volume *float64 = this.SafeNumber(rawMarket, "tradeVolume")
 	var liquidity *float64 = this.SafeNumber(rawMarket, "liquidity")
-	var rawOutcomes []any = ccxt.SafeListTyped(rawMarket, "outcomes")
+	var rawOutcomes []any
+	if rawMarketMap, ok := rawMarket.(map[string]any); ok {
+		rawOutcomes, _ = rawMarketMap["outcomes"].([]any)
+	}
 	var outcomes []any = []any{}
 	var resolvedOutcomeRaw any = nil
 	var rawOutcomesLength int = len(rawOutcomes)

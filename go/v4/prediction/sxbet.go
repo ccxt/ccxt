@@ -2669,8 +2669,14 @@ func (this *Sxbet) fetchSxbetBestOddsBody(ch chan ccxt.AsyncResult[[]map[string]
  */
 func (this *Sxbet) ParseSxbetSnapshotBestOdds(snapshot any) map[string]any {
 	// levels arrive sorted best-first; the best level's odds mirror the v2 best-odds fields
-	var oneLevels []any = ccxt.SafeListTyped(snapshot, "outcomeOne")
-	var twoLevels []any = ccxt.SafeListTyped(snapshot, "outcomeTwo")
+	var oneLevels []any
+	if snapshotMap, ok := snapshot.(map[string]any); ok {
+		oneLevels, _ = snapshotMap["outcomeOne"].([]any)
+	}
+	var twoLevels []any
+	if snapshotMap, ok := snapshot.(map[string]any); ok {
+		twoLevels, _ = snapshotMap["outcomeTwo"].([]any)
+	}
 	var bestOne map[string]any
 	if 0 < len(oneLevels) {
 		bestOne, _ = oneLevels[0].(map[string]any)

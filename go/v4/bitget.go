@@ -4652,7 +4652,10 @@ func (this *Bitget) ParseCurrency(rawCurrency any) map[string]any {
 	var entry any = rawCurrency
 	var id *string = this.SafeString(entry, "coin") // we don't use 'coinId' as it has no use. it is 'coin' field that needs to be used in currency related endpoints (deposit, withdraw, etc..)
 	var code *string = this.SafeCurrencyCode(id)
-	var chains []any = SafeListTyped(entry, "chains")
+	var chains []any
+	if entryMap, ok := entry.(map[string]any); ok {
+		chains, _ = entryMap["chains"].([]any)
+	}
 	var networks map[string]any = map[string]any{}
 	var withdraw bool = false
 	var deposit bool = false
@@ -10478,7 +10481,10 @@ func (this *Bitget) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 			return nil
 		}
 	}
-	var dataList []any = SafeListTyped(response, "data")
+	var dataList []any
+	if responseMap, ok := response.(map[string]any); ok {
+		dataList, _ = responseMap["data"].([]any)
+	}
 	var dataListLength int = len(dataList)
 	if dataListLength == 0 {
 		panic(OrderNotFound(this.Id + " fetchOrder() could not find order id " + id + " in " + this.Json(response)))
@@ -14865,7 +14871,10 @@ func (this *Bitget) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var chains []any = SafeListTyped(fee, "chains")
+	var chains []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		chains, _ = feeMap["chains"].([]any)
+	}
 	var chainsLength int = len(chains)
 	var networks map[string]any = map[string]any{}
 	var withdraw map[string]any = map[string]any{

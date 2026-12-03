@@ -5108,7 +5108,10 @@ func (this *Kraken) HandleErrors(code int64, reason string, url string, method s
 	}
 	if this.SafeString(body, 0) != nil && *this.SafeString(body, 0) == "{" {
 		var message string = this.Id + " " + body
-		var errors []any = SafeListTyped(response, "error")
+		var errors []any
+		if responseMap, ok := response.(map[string]any); ok {
+			errors, _ = responseMap["error"].([]any)
+		}
 		if errors != nil {
 			var numErrors int = len(errors)
 			if numErrors > 0 {

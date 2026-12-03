@@ -3049,7 +3049,10 @@ func (this *Myriad) ParseMyriadMarket(raw any, optionalArgs ...any) map[string]a
 	var networkId *string = this.SafeString(raw, "networkId")
 	var marketId *string = this.SafeString(raw, "id")
 	var slug *string = this.SafeString(raw, "slug", marketId)
-	var rawOutcomes []any = ccxt.SafeListTyped(raw, "outcomes")
+	var rawOutcomes []any
+	if rawMap, ok := raw.(map[string]any); ok {
+		rawOutcomes, _ = rawMap["outcomes"].([]any)
+	}
 	var endDate *string = this.SafeString(raw, "expiresAt")
 	var state *string = this.SafeString(raw, "state", "open")
 	var active bool = (state != nil && *state == "open")
@@ -3864,7 +3867,10 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	}
 	// price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
 	var chart any = nil
-	var chartsList []any = ccxt.SafeListTyped(selectedOutcome, "price_charts")
+	var chartsList []any
+	if selectedOutcomeMap, ok := selectedOutcome.(map[string]any); ok {
+		chartsList, _ = selectedOutcomeMap["price_charts"].([]any)
+	}
 	if chartsList != nil {
 		for i := 0; i < len(chartsList); i++ {
 			var chartObj any = chartsList[i]

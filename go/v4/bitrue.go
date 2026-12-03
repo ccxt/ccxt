@@ -1143,7 +1143,10 @@ func (this *Bitrue) ParseMarket(market any) map[string]any {
 	if settle != nil {
 		symbol += ":" + *settle
 	}
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var status *string = this.SafeString(market, "status")
 	// spot markets say TRADING, futures contracts 1 (0 when offline)
@@ -3664,7 +3667,10 @@ func (this *Bitrue) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var chainDetails []any = SafeListTyped(fee, "chainDetail")
+	var chainDetails []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		chainDetails, _ = feeMap["chainDetail"].([]any)
+	}
 	var chainDetailLength int = len(chainDetails)
 	var networks map[string]any = map[string]any{}
 	var result map[string]any = map[string]any{

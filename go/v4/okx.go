@@ -13262,7 +13262,10 @@ func (this *Okx) HandleErrors(code int64, reason string, url string, method stri
 	var codeError *string = this.SafeString(response, "code")
 	if (codeError == nil || *codeError != "0") && (codeError == nil || *codeError != "2") {
 		var feedback string = this.Id + " " + body
-		var data []any = SafeListTyped(response, "data")
+		var data []any
+		if responseMap, ok := response.(map[string]any); ok {
+			data, _ = responseMap["data"].([]any)
+		}
 		for i := 0; i < len(data); i++ {
 			var error, _ = data[i].(map[string]any)
 			var errorCode *string = this.SafeString(error, "sCode")

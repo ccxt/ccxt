@@ -853,7 +853,10 @@ func (this *Kalshi) ParseMarket(raw any) map[string]any {
 	// kalshi exposes the per-market price tick via price_ranges[].step (a dollar value,
 	// e.g. "0.0010" for deci-cent markets, "0.0100" for cent markets); older responses
 	// used tick_size (in cents). amount is a whole number of contracts
-	var priceRanges []any = ccxt.SafeListTyped(raw, "price_ranges")
+	var priceRanges []any
+	if rawMap, ok := raw.(map[string]any); ok {
+		priceRanges, _ = rawMap["price_ranges"].([]any)
+	}
 	var firstRange map[string]any
 	if 0 < len(priceRanges) {
 		firstRange, _ = priceRanges[0].(map[string]any)

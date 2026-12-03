@@ -5154,7 +5154,10 @@ func (this *Hitbtc) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[st
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var networks []any = SafeListTyped(fee, "networks")
+	var networks []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networks, _ = feeMap["networks"].([]any)
+	}
 	var result map[string]any = this.DepositWithdrawFee(fee)
 	var networkFees map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {

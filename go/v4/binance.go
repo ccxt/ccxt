@@ -5420,7 +5420,10 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	}
 	var settle *string = this.SafeCurrencyCode(settleId)
 	var spot bool = !contract
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var status *string = this.SafeString2(market, "status", "contractStatus")
 	var contractSize *float64 = nil
@@ -5471,7 +5474,10 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	}
 	var active any = (status != nil && *status == "TRADING")
 	if spot {
-		var permissions []any = SafeListTyped(market, "permissions")
+		var permissions []any
+		if marketMap, ok := market.(map[string]any); ok {
+			permissions, _ = marketMap["permissions"].([]any)
+		}
 		for j := 0; j < len(permissions); j++ {
 			if this.SafeString(permissions, j) != nil && *this.SafeString(permissions, j) == "TRD_GRP_003" {
 				active = false
@@ -9794,7 +9800,10 @@ func (this *Binance) HandleClientOrderId(params any, api string, path string, me
 			} else {
 				batchClientOrderIdKey = "newClientOrderId"
 			}
-			var batchOrders []any = SafeListTyped(params, "batchOrders")
+			var batchOrders []any
+			if paramsMap, ok := params.(map[string]any); ok {
+				batchOrders, _ = paramsMap["batchOrders"].([]any)
+			}
 			var checkedBatchOrders []any = []any{}
 			for i := 0; i < len(batchOrders); i++ {
 				var batchOrder map[string]any = this.Extend(map[string]any{}, batchOrders[i])
@@ -14090,7 +14099,10 @@ func (this *Binance) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var code *string = this.SafeString(currency, "code")
-	var networkList []any = SafeListTyped(fee, "networkList")
+	var networkList []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networkList, _ = feeMap["networkList"].([]any)
+	}
 	var result map[string]any = this.DepositWithdrawFee(fee)
 	var networks map[string]any = map[string]any{}
 	for j := 0; j < len(networkList); j++ {

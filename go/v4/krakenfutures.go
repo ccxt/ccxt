@@ -4629,7 +4629,10 @@ func (this *Krakenfutures) ParseMarketLeverageTiers(info any, optionalArgs ...an
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var marginLevels []any = SafeListTyped(info, "marginLevels")
+	var marginLevels []any
+	if infoMap, ok := info.(map[string]any); ok {
+		marginLevels, _ = infoMap["marginLevels"].([]any)
+	}
 	var marketId *string = this.SafeString(info, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var tiers []any = []any{}
@@ -5001,7 +5004,10 @@ func (this *Krakenfutures) HandleErrors(code int64, reason string, url string, m
 	if code == 429 {
 		panic(DDoSProtection(this.Id + " " + body))
 	}
-	var errors []any = SafeListTyped(response, "errors")
+	var errors []any
+	if responseMap, ok := response.(map[string]any); ok {
+		errors, _ = responseMap["errors"].([]any)
+	}
 	var firstError map[string]any
 	if 0 < len(errors) {
 		firstError, _ = errors[0].(map[string]any)

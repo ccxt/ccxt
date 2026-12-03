@@ -1339,7 +1339,10 @@ func (this *Xt) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optiona
 	//
 	// note: individual network's full data is available on per-currency endpoint: https://www.xt.com/sapi/v4/balance/public/currency/11
 	//
-	var chainsData []any = SafeListTyped(chainsResponse, "result")
+	var chainsData []any
+	if chainsResponseMap, ok := chainsResponse.(map[string]any); ok {
+		chainsData, _ = chainsResponseMap["result"].([]any)
+	}
 	var currenciesResult map[string]any = SafeMapTyped(currenciesResponse, "result")
 	var currenciesData []map[string]any = this.SafeListMapsTyped(currenciesResult, "currencies")
 	var chainsDataIndexed map[string]any = this.IndexBy(chainsData, "currency")
@@ -1773,7 +1776,10 @@ func (this *Xt) ParseMarket(market any) map[string]any {
 	}
 	var state *string = this.SafeString(market, "state")
 	var symbol string = *base + "/" + *quote
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var minAmount *float64 = nil
 	var maxAmount *float64 = nil
 	var minCost *float64 = nil
@@ -6489,7 +6495,10 @@ func (this *Xt) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tiers []any = []any{}
-	var brackets []any = SafeListTyped(info, "leverageBrackets")
+	var brackets []any
+	if infoMap, ok := info.(map[string]any); ok {
+		brackets, _ = infoMap["leverageBrackets"].([]any)
+	}
 	for i := 0; i < len(brackets); i++ {
 		var tier, _ = brackets[i].(map[string]any)
 		var marketId *string = this.SafeString(info, "symbol")

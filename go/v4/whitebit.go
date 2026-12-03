@@ -5696,7 +5696,10 @@ func (this *Whitebit) ParseConversion(conversion any, optionalArgs ...any) Conve
 	_ = fromCurrency
 	var toCurrency map[string]any = GetArgMap(optionalArgs, 1, nil)
 	_ = toCurrency
-	var path []any = SafeListTyped(conversion, "path")
+	var path []any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		path, _ = conversionMap["path"].([]any)
+	}
 	var first map[string]any
 	if 0 < len(path) {
 		first, _ = path[0].(map[string]any)

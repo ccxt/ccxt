@@ -1747,7 +1747,10 @@ func (this *Bitget) ParseWsTrade(trade any, optionalArgs ...any) map[string]any 
 	}
 	var marketResolved map[string]any = this.SafeMarket(instIdResolved, market, nil, defaultType)
 	var timestamp *int64 = this.SafeIntegerN(trade, []any{"uTime", "cTime", "ts", "T", "execTime"})
-	var feeDetail []any = ccxt.SafeListTyped(trade, "feeDetail")
+	var feeDetail []any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		feeDetail, _ = tradeMap["feeDetail"].([]any)
+	}
 	var first map[string]any
 	if 0 < len(feeDetail) {
 		first, _ = feeDetail[0].(map[string]any)
@@ -2592,7 +2595,10 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 	var timestamp *int64 = this.SafeInteger2(order, "cTime", "createdTime")
 	var symbol string = *this.SafeString(marketResolved, "symbol", "")
 	var rawStatus *string = this.SafeString2(order, "status", "orderStatus")
-	var orderFee []any = ccxt.SafeListTyped(order, "feeDetail")
+	var orderFee []any
+	if orderMap, ok := order.(map[string]any); ok {
+		orderFee, _ = orderMap["feeDetail"].([]any)
+	}
 	var fee map[string]any
 	if 0 < len(orderFee) {
 		fee, _ = orderFee[0].(map[string]any)

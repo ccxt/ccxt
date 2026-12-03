@@ -11310,7 +11310,10 @@ func (this *Bybit) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[str
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var chains []any = SafeListTyped(fee, "chains")
+	var chains []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		chains, _ = feeMap["chains"].([]any)
+	}
 	var chainsLength int = len(chains)
 	var result map[string]any = map[string]any{
 		"info": fee,

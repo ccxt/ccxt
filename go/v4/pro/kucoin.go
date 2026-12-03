@@ -920,7 +920,7 @@ func (this *Kucoin) subscribePublicMultipleUtaBody(ch chan ccxt.AsyncResult[map[
 		"action":    action,
 		"channel":   channel,
 		"tradeType": tradeType,
-		"symbols":   this.MarketIds(symbols),
+		"symbols":   ccxt.StringSliceToList(this.MarketIds(symbols)),
 	}
 	var message map[string]any = this.Extend(request, params)
 	var url *string = this.SafeString(this.UrlsApi["ws"], urlType)

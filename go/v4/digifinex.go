@@ -5847,7 +5847,10 @@ func (this *Digifinex) ParseMarketLeverageTiers(info any, optionalArgs ...any) [
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tiers []any = []any{}
-	var brackets []any = SafeListTyped(info, "open_max_limits")
+	var brackets []any
+	if infoMap, ok := info.(map[string]any); ok {
+		brackets, _ = infoMap["open_max_limits"].([]any)
+	}
 	var marketId *string = this.SafeString(info, "instrument_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	for i := 0; i < len(brackets); i++ {

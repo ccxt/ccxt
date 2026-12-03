@@ -4211,7 +4211,10 @@ func (this *Lbank) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[str
 	_ = currency
 	var result map[string]any = this.DepositWithdrawFee(fee)
 	var code *string = this.SafeString(currency, "code")
-	var networkList []any = SafeListTyped(fee, "networkList")
+	var networkList []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networkList, _ = feeMap["networkList"].([]any)
+	}
 	for j := 0; j < len(networkList); j++ {
 		var networkEntry, _ = networkList[j].(map[string]any)
 		var networkCode *string = this.NetworkIdToCode(this.SafeString(networkEntry, "name"), code)

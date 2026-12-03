@@ -4028,7 +4028,10 @@ func (this *Phemex) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 		}
 		order = this.SafeDict(data, 0, map[string]any{})
 	} else if *this.SafeBool(market, "spot", false) {
-		var rows []any = SafeListTyped(data, "rows")
+		var rows []any
+		if dataMap, ok := data.(map[string]any); ok {
+			rows, _ = dataMap["rows"].([]any)
+		}
 		var numRows int = len(rows)
 		if numRows < 1 {
 			if clientOrderId != nil {

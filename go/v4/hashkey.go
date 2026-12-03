@@ -1223,7 +1223,10 @@ func (this *Hashkey) ParseMarket(market any) map[string]any {
 			subType = &subTypeStr2
 		}
 	}
-	var filtersList []any = SafeListTyped(market, "filters")
+	var filtersList []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filtersList, _ = marketMap["filters"].([]any)
+	}
 	var filters map[string]any = this.IndexBy(filtersList, "filterType")
 	var priceFilter, _ = filters["PRICE_FILTER"].(map[string]any)
 	var amountFilter, _ = filters["LOT_SIZE"].(map[string]any)
@@ -1239,7 +1242,10 @@ func (this *Hashkey) ParseMarket(market any) map[string]any {
 		amountPrecisionString = Precise.StringDiv(amountPrecisionString, contractSizeString)
 		amountMinLimitString = Precise.StringDiv(amountMinLimitString, contractSizeString)
 		amountMaxLimitString = Precise.StringDiv(amountMaxLimitString, contractSizeString)
-		var riskLimits []any = SafeListTyped(market, "riskLimits")
+		var riskLimits []any
+		if marketMap, ok := market.(map[string]any); ok {
+			riskLimits, _ = marketMap["riskLimits"].([]any)
+		}
 		if riskLimits != nil {
 			var first map[string]any
 			if 0 < len(riskLimits) {
@@ -1396,7 +1402,10 @@ func (this *Hashkey) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 func (this *Hashkey) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(rawCurrency, "coinId")
 	var code *string = this.SafeCurrencyCode(currencyId)
-	var networks []any = SafeListTyped(rawCurrency, "chainTypes")
+	var networks []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networks, _ = rawCurrencyMap["chainTypes"].([]any)
+	}
 	var parsedNetworks map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {
 		var network any = networks[j]
@@ -5340,7 +5349,10 @@ func (this *Hashkey) ParseMarketLeverageTiers(info any, optionalArgs ...any) []a
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var riskLimits []any = SafeListTyped(info, "riskLimits")
+	var riskLimits []any
+	if infoMap, ok := info.(map[string]any); ok {
+		riskLimits, _ = infoMap["riskLimits"].([]any)
+	}
 	var marketId *string = this.SafeString(info, "symbol")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var tiers []any = []any{}
@@ -5614,7 +5626,10 @@ func (this *Hashkey) HandleErrors(code int64, reason string, url string, method 
 	var responseCodeString *string = this.SafeString(response, "code")
 	var responseCodeInteger *int64 = this.SafeInteger(response, "code") // some codes in response are returned as '0000' others as 0
 	if responseCodeInteger != nil && *responseCodeInteger == 0 {
-		var result []any = SafeListTyped(response, "result") // for batch methods
+		var result []any // for batch methods
+		if responseMap, ok := response.(map[string]any); ok {
+			result, _ = responseMap["result"].([]any)
+		}
 		for i := 0; i < len(result); i++ {
 			var entry, _ = result[i].(map[string]any)
 			var entryCodeInteger *int64 = this.SafeInteger(entry, "code")

@@ -386,7 +386,10 @@ func (this *Btcturk) ParseMarket(entry any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var filters []any = SafeListTyped(entry, "filters")
+	var filters []any
+	if entryMap, ok := entry.(map[string]any); ok {
+		filters, _ = entryMap["filters"].([]any)
+	}
 	var minPrice *float64 = nil
 	var maxPrice *float64 = nil
 	var minAmount *float64 = nil

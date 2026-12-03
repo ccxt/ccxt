@@ -1345,7 +1345,10 @@ func (this *Deribit) watchMultipleWrapperBody(ch chan ccxt.AsyncResult[any], cha
 		var market map[string]any = nil
 		var currentDescriptor string = ""
 		if isOHLCV {
-			var currentPair []any = ccxt.SafeListTyped(symbolsArray, i)
+			var currentPair []any
+			if symbolsArrayPairs, ok := symbolsArray.([][]any); ok && (i >= 0) && (i < len(symbolsArrayPairs)) {
+				currentPair = symbolsArrayPairs[i]
+			}
 			market = this.Market(this.SafeString(currentPair, 0))
 			var unifiedTf *string = this.SafeString(currentPair, 1)
 			var exchangeTf *string = this.SafeString(this.Timeframes, unifiedTf, unifiedTf)

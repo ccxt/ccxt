@@ -2954,7 +2954,10 @@ func (this *Coinbaseinternational) fetchBalanceWsBody(ch chan ccxt.AsyncResult[c
 		panic(r.Err)
 	}
 	result := r.Value
-	var summaries []any = ccxt.SafeListTyped(result, "summaries")
+	var summaries []any
+	if resultMap, ok := result.(map[string]any); ok {
+		summaries, _ = resultMap["summaries"].([]any)
+	}
 	var balance map[string]any = map[string]any{
 		"info": result,
 	}

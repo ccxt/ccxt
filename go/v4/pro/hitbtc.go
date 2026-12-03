@@ -246,7 +246,7 @@ func (this *Hitbtc) unSubscribePublicBody(ch chan ccxt.AsyncResult[any], name st
 		"id":     requestId,
 		"ch":     name,
 		"params": map[string]any{
-			"symbols": this.MarketIds(symbols),
+			"symbols": ccxt.StringSliceToList(this.MarketIds(symbols)),
 		},
 	}
 	var unsubscription map[string]any = this.Extend(subscription, map[string]any{

@@ -263,7 +263,7 @@ func (this *Poloniex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], name strin
 	var request map[string]any = map[string]any{
 		"event":   "unsubscribe",
 		"channel": []any{name},
-		"symbols": this.MarketIds(symbols),
+		"symbols": ccxt.StringSliceToList(this.MarketIds(symbols)),
 	}
 
 	r := <-this.WatchMultiple(url, messageHashes, this.Extend(request, params), messageHashes)

@@ -2216,7 +2216,12 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 		if i >= 0 && i < len(forexCurrencies) {
 			fxCurrency = forexCurrencies[i]
 		}
-		var pairs []any = SafeListTyped(pairsResponse, fxCurrency)
+		var pairs []any
+		if pairsResponseMap, ok := pairsResponse.(map[string]any); ok {
+			if fxCurrencyStr, ok := fxCurrency.(string); ok {
+				pairs, _ = pairsResponseMap[fxCurrencyStr].([]any)
+			}
+		}
 		for j := 0; j < len(pairs); j++ {
 			var pair, _ = pairs[j].(map[string]any)
 			if pair == nil {
@@ -2271,7 +2276,10 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 		var result, _ = results[i].([]any)
 		for j := 0; j < len(result); j++ {
 			var entry any = result[j]
-			var sections []any = SafeListTyped(entry, "sections")
+			var sections []any
+			if entryMap, ok := entry.(map[string]any); ok {
+				sections, _ = entryMap["sections"].([]any)
+			}
 			for k := 0; k < len(sections); k++ {
 				var secType *string = this.SafeString(sections[k], "secType")
 				if this.InArray(secType, neededSecTypes) {
@@ -2449,7 +2457,10 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	//
 	var entries map[string]any = map[string]any{}
 	for i := 0; i < len(symbols); i++ {
-		var contracts []any = SafeListTyped(response, symbols[i])
+		var contracts []any
+		if responseMap, ok := response.(map[string]any); ok {
+			contracts, _ = responseMap[symbols[i]].([]any)
+		}
 		for j := 0; j < len(contracts); j++ {
 			var contract any = contracts[j]
 			var conid *string = this.SafeString(contract, "conid")
@@ -3436,7 +3447,10 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 	var id *string = this.SafeString(market, "conid")
 	var quoteId *string = this.SafeString(market, "currency")
 	var quote *string = this.SafeCurrencyCode(quoteId)
-	var incrementRules []any = SafeListTyped(market, "incrementRules")
+	var incrementRules []any
+	if marketMap, ok := market.(map[string]any); ok {
+		incrementRules, _ = marketMap["incrementRules"].([]any)
+	}
 	var firstRule map[string]any
 	if 0 < len(incrementRules) {
 		firstRule, _ = incrementRules[0].(map[string]any)

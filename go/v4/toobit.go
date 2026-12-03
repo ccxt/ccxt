@@ -962,7 +962,7 @@ func (this *Toobit) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], opt
 	//            },
 	//          ...
 	//
-	var coins []any = SafeListTyped(response, "coins")
+	var coins, _ = r.Value["coins"].([]any)
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(coins); i++ {
 		var coin any = coins[i]
@@ -1234,7 +1234,10 @@ func (this *Toobit) ParseMarket(market any) map[string]any {
 	var settle *string = this.SafeCurrencyCode(settleId)
 	var status *string = this.SafeString(market, "status")
 	var active bool = (status != nil && *status == "TRADING")
-	var filters []any = SafeListTyped(market, "filters")
+	var filters []any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].([]any)
+	}
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var priceFilter, _ = filtersByType["PRICE_FILTER"].(map[string]any)
 	var lotSizeFilter, _ = filtersByType["LOT_SIZE"].(map[string]any)

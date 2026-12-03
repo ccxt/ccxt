@@ -5994,7 +5994,10 @@ func (this *Paradex) HandleErrors(code int64, reason string, url string, method 
 		//         "orders": [ null ]
 		//     }
 		//
-		var batchErrors []any = SafeListTyped(response, "errors")
+		var batchErrors []any
+		if responseMap, ok := response.(map[string]any); ok {
+			batchErrors, _ = responseMap["errors"].([]any)
+		}
 		for i := 0; i < len(batchErrors); i++ {
 			var batchErrorCode *string = this.SafeString(batchErrors[i], "error")
 			if batchErrorCode != nil {

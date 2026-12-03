@@ -842,7 +842,10 @@ func (this *Coinsph) CalculateRateLimiterCost(api []string, method string, path 
 	} else if _, ok := config["noSymbolAndNoSymbols"]; ok && !hasSymbolParam && !hasSymbolsParam {
 		return config["noSymbolAndNoSymbols"]
 	} else if _, ok := config["byNumberOfSymbols"]; ok && hasSymbolsParam {
-		var symbols []any = SafeListTyped(params, "symbols")
+		var symbols []any
+		if paramsMap, ok := params.(map[string]any); ok {
+			symbols, _ = paramsMap["symbols"].([]any)
+		}
 		var symbolsAmount int = len(symbols)
 		var byNumberOfSymbols, _ = config["byNumberOfSymbols"].([]any)
 		for i := 0; i < len(byNumberOfSymbols); i++ {

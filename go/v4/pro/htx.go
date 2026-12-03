@@ -1885,7 +1885,10 @@ func (this *Htx) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 		}
 	}
 	var avgPrice *string = this.SafeString(order, "trade_avg_price")
-	var rawTrades []any = ccxt.SafeListTyped(order, "trade")
+	var rawTrades []any
+	if orderMap, ok := order.(map[string]any); ok {
+		rawTrades, _ = orderMap["trade"].([]any)
+	}
 	var typeSideParts []string = []string{}
 	var typeVar *string = nil
 	if typeSide != nil {
@@ -2727,9 +2730,9 @@ func (this *Htx) HandleSubscriptionStatus(client ccxt.ClientInterface, message m
 		this.HandleUnSubscription(client, subscription)
 	}
 }
-func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription any) {
+func (this *Htx) HandleUnSubscription(client ccxt.ClientInterface, subscription map[string]any) {
 	var messageHashes []string = this.SafeStringList(subscription, []any{"messageHashes"})
-	var subMessageHashes []any = ccxt.SafeListTyped(subscription, "subMessageHashes")
+	var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 	if messageHashes != nil {
 		for i := 0; i < len(messageHashes); i++ {
 			var unsubHash string = messageHashes[i]

@@ -440,8 +440,14 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.Market
 		panic(r.Err)
 	}
 	response := r.Value
-	var outcomesList []any = ccxt.SafeListTyped(response, "outcomes")
-	var questionsList []any = ccxt.SafeListTyped(response, "questions")
+	var outcomesList []any
+	if responseMap, ok := response.(map[string]any); ok {
+		outcomesList, _ = responseMap["outcomes"].([]any)
+	}
+	var questionsList []any
+	if responseMap, ok := response.(map[string]any); ok {
+		questionsList, _ = responseMap["questions"].([]any)
+	}
 	var outcomesToQuestions map[string]any = map[string]any{}
 	for qi := 0; qi < len(questionsList); qi++ {
 		var question, _ = questionsList[qi].(map[string]any)
@@ -480,10 +486,10 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.Market
 		if linkedQuestion == nil {
 			linkedQuestion = map[string]any{}
 		}
-		var market any = this.ParseOutcomeMarket(outcomeInfo, strconv.FormatInt(*outcomeId, 10), outcomeId, linkedQuestion)
+		var market map[string]any = this.ParseOutcomeMarket(outcomeInfo, strconv.FormatInt(*outcomeId, 10), outcomeId, linkedQuestion)
 		markets = append(markets, market)
 		// Build outcomes dictionary from market outcomes
-		var marketOutcomes []any = ccxt.SafeListTyped(market, "outcomes")
+		var marketOutcomes, _ = market["outcomes"].([]any)
 		for oi := 0; oi < len(marketOutcomes); oi++ {
 			var outcome, _ = marketOutcomes[oi].(map[string]any)
 			if outcome == nil {
@@ -515,7 +521,7 @@ func (this *Hyperliquid) fetchMarketsBody(ch chan ccxt.AsyncResult[[]ccxt.Market
  * @param {object} [question] linked question object from outcomeMeta questions array
  * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
  */
-func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeKey string, outcomeId any, optionalArgs ...any) any {
+func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeKey string, outcomeId any, optionalArgs ...any) map[string]any {
 	var question map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = question
 	var description *string = this.SafeString(outcomeInfo, "description", "")
@@ -659,7 +665,7 @@ func (this *Hyperliquid) ParseOutcomeMarket(outcomeInfo map[string]any, outcomeK
 	})
 	// omit the deprecated 'symbol' key the safeMarketStructure template injects —
 	// prediction market rows carry only the unified 'market' handle
-	return this.Omit(marketRow, "symbol")
+	return this.OmitDict(marketRow, "symbol")
 }
 
 /**
@@ -1027,7 +1033,10 @@ func (this *Hyperliquid) fetchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Predic
 	//     }
 	//
 	var timestamp *int64 = this.SafeInteger(response, "time")
-	var levels []any = ccxt.SafeListTyped(response, "levels")
+	var levels []any
+	if responseMap, ok := response.(map[string]any); ok {
+		levels, _ = responseMap["levels"].([]any)
+	}
 	var rawBids []any
 	if 0 < len(levels) {
 		rawBids, _ = levels[0].([]any)
@@ -1224,7 +1233,10 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var balances []any = ccxt.SafeListTyped(response, "balances")
+	var balances []any
+	if responseMap, ok := response.(map[string]any); ok {
+		balances, _ = responseMap["balances"].([]any)
+	}
 	for i := 0; i < len(balances); i++ {
 		var balance, _ = balances[i].(map[string]any)
 		var coin *string = this.SafeString(balance, "coin")

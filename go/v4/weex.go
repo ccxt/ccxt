@@ -1075,7 +1075,10 @@ func (this *Weex) ParseCurrency(rawCurrency any) map[string]any {
 	var code *string = this.SafeCurrencyCode(currencyId)
 	var name *string = this.SafeString(rawCurrency, "name")
 	var networks map[string]any = map[string]any{}
-	var chains []any = SafeListTyped(rawCurrency, "networkList")
+	var chains []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		chains, _ = rawCurrencyMap["networkList"].([]any)
+	}
 	for j := 0; j < len(chains); j++ {
 		var chain, _ = chains[j].(map[string]any)
 		if chain == nil {

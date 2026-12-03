@@ -767,7 +767,10 @@ func (this *Bitvavo) ParseCurrency(rawCurrency any) map[string]any {
 	var code *string = this.SafeCurrencyCode(id)
 	var isFiat bool = this.InArray(code, fiatCurrencies)
 	var networks map[string]any = map[string]any{}
-	var networksArray []any = SafeListTyped(rawCurrency, "networks")
+	var networksArray []any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networksArray, _ = rawCurrencyMap["networks"].([]any)
+	}
 	var deposit bool = (this.SafeString(rawCurrency, "depositStatus") != nil && *this.SafeString(rawCurrency, "depositStatus") == "OK")
 	var withdrawal bool = (this.SafeString(rawCurrency, "withdrawalStatus") != nil && *this.SafeString(rawCurrency, "withdrawalStatus") == "OK")
 	var active bool = deposit && withdrawal
@@ -3494,7 +3497,10 @@ func (this *Bitvavo) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 		},
 		"networks": map[string]any{},
 	}
-	var networks []any = SafeListTyped(fee, "networks")
+	var networks []any
+	if feeMap, ok := fee.(map[string]any); ok {
+		networks, _ = feeMap["networks"].([]any)
+	}
 	var networkId *string = this.SafeString(networks, 0) // Bitvavo currently only supports one network per currency
 	var currencyCode *string = this.SafeString(currency, "code")
 	if networkId != nil && *networkId == "Mainnet" {
