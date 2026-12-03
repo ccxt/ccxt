@@ -852,8 +852,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         Boolean isPerpetual = (java.util.Objects.equals(settlementPeriod, "perpetual"));
         Boolean isFuture = !Boolean.TRUE.equals(isPerpetual) && (((String)kind).indexOf("future") >= 0);
         Boolean isOption = (((String)kind).indexOf("option") >= 0);
-        Object comboPosition = ((String)kind).indexOf("combo");
-        Boolean isComboMarket = (((Integer) comboPosition) >= 0);
+        Boolean isComboMarket = (((String)kind).indexOf("combo") >= 0);
         String base = this.safeCurrencyCode(baseId, (Map<String, Object>) null);
         String quote = this.safeCurrencyCode(quoteId, (Map<String, Object>) null);
         String settle = this.safeCurrencyCode(settleId, (Map<String, Object>) null);
@@ -881,7 +880,15 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         Boolean inverse = ((Boolean.TRUE.equals(isSpot))) ? null : (!java.util.Objects.equals(settle, quote));
         String marketSettle = ((Boolean.TRUE.equals(isSpot))) ? null : settle;
         String marketSettleId = ((Boolean.TRUE.equals(isSpot))) ? null : settleId;
-        Double minTradeAmount = this.safeNumber(market, "min_trade_amount", (Object) null);
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        String minTradeAmountString = this.safeString(market, "min_trade_amount");
+        String contractSizeString = this.safeString(market, "contract_size");
+        if (!Boolean.TRUE.equals(isSpot) && (!java.util.Objects.equals(minTradeAmountString, null)) && (!java.util.Objects.equals(contractSizeString, null)))
+        {
+            minTradeAmountString = Precise.stringDiv(minTradeAmountString, contractSizeString);
+        }
+        Double minTradeAmount = this.parseNumber(minTradeAmountString);
         Double tickSize = this.safeNumber(market, "tick_size", (Object) null);
         Boolean isFutureOrOption = Boolean.TRUE.equals(isFuture) || Boolean.TRUE.equals(isOption);
         Long expiry = ((Boolean.TRUE.equals(isFutureOrOption))) ? this.safeInteger(market, "expiration_timestamp") : null;
@@ -1226,7 +1233,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters)
@@ -1235,17 +1242,12 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         return BaseExchange.supplyAsync(() -> {
 
             Map<String, Object> paramsResolved = this.handleRouteAndParams("fetchFundingRateHistory", parameters);
-            Object paramsPaginate = paramsResolved;
-            if (this.isNativeDeribitCredentials())
+            Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
+            Boolean paginate = paginateparamsPaginateVariable.first();
+            Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+            if (Boolean.TRUE.equals(paginate))
             {
-                Pair<Boolean, Map<String, Object>> paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
-                Boolean paginate = paginateparamsFinalVariable.first();
-                Map<String, Object> paramsFinal = paginateparamsFinalVariable.second();
-                if (Boolean.TRUE.equals(paginate))
-                {
-                    throw new NotSupported((this.id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")) ;
-                }
-                paramsPaginate = paramsFinal;
+                throw new NotSupported((this.id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")) ;
             }
             if (java.util.Objects.equals(symbol, null))
             {
@@ -1277,11 +1279,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             {
                 request.put("end_timestamp", until);
             }
-            Object paramsOmitted = paramsPaginate;
-            if ((!java.util.Objects.equals(until, null)) || this.isNativeDeribitCredentials())
-            {
-                paramsOmitted = this.omit(paramsPaginate, "until");
-            }
+            Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
             Map<String, Object> response = (this.publicGetGetFundingRateHistory(this.extend(request, paramsOmitted))).join();
             //
             //     {
@@ -2568,19 +2566,20 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @ignore
      * @method
      * @name coinbaseinternational#getOrderAmount
-     * @description converts unified native Deribit contract quantities to exchange amount units
+     * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
      * @param {object} market unified market
      * @param {float} amount unified order quantity
      * @returns {string} precision-formatted exchange order amount
      */
-    public String getOrderAmount(Object market, Object amount)
+    public Object getOrderAmount(Object market, Object amount)
     {
-        String exchangeAmount = this.numberToString(amount);
-        if (this.isNativeDeribitCredentials() && Boolean.TRUE.equals((this.safeBool(market, "contract", false))))
+        String amountString = this.amountToPrecision(((Map<String, Object>)market).get("symbol"), amount);
+        if (Boolean.TRUE.equals(this.safeBool(market, "contract", false)))
         {
-            exchangeAmount = Precise.stringMul(exchangeAmount, this.safeString(market, "contractSize"));
+            return Precise.stringMul(amountString, this.safeString(market, "contractSize"));
         }
-        return this.amountToPrecision(((Map<String, Object>)market).get("symbol"), exchangeAmount);
+        return amountString;
     }
 
     /**
@@ -2594,7 +2593,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2618,22 +2617,18 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                 (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             }
             Map<String, Object> market = this.market(symbol);
-            Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), (Object) null);
+            Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), (Object) null);
             if (java.util.Objects.equals(side, null))
             {
                 throw new ArgumentsRequired((this.id + " createOrder() requires a side argument")) ;
             }
-            if (this.isNativeDeribitCredentials())
+            if ((!java.util.Objects.equals(side, "buy")) && (!java.util.Objects.equals(side, "sell")))
             {
-                triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), (Object) null);
-                if ((!java.util.Objects.equals(side, "buy")) && (!java.util.Objects.equals(side, "sell")))
-                {
-                    throw new ArgumentsRequired((this.id + " createOrder() requires a buy or sell side argument")) ;
-                }
-                if ((!java.util.Objects.equals(this.safeNumber(paramsResolved, "stopLossPrice", (Object) null), null)) || (!java.util.Objects.equals(this.safeNumber(paramsResolved, "takeProfitPrice", (Object) null), null)))
-                {
-                    throw new NotSupported((this.id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")) ;
-                }
+                throw new ArgumentsRequired((this.id + " createOrder() requires a buy or sell side argument")) ;
+            }
+            if ((!java.util.Objects.equals(this.safeNumber(paramsResolved, "stopLossPrice", (Object) null), null)) || (!java.util.Objects.equals(this.safeNumber(paramsResolved, "takeProfitPrice", (Object) null), null)))
+            {
+                throw new NotSupported((this.id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")) ;
             }
             Map<String, Object> request = new HashMap<String, Object>();
             request.put("instrument_name", market.get("id"));
@@ -2648,11 +2643,8 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                 {
                     request.put("type", "stop_market");
                 }
-                request.put("trigger_price", triggerPrice);
-                if (this.isNativeDeribitCredentials())
-                {
-                    request.put("trigger", this.safeString(paramsResolved, "trigger", "last_price"));
-                }
+                request.put("trigger_price", this.numberToString(triggerPrice));
+                request.put("trigger", this.safeString(paramsResolved, "trigger", "last_price"));
             }
             if (java.util.Objects.equals(type, "limit"))
             {
@@ -2660,21 +2652,14 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                 {
                     throw new InvalidOrder((this.id + " createOrder() requires a price parameter for a limit order types")) ;
                 }
-                request.put("price", price);
-                if (this.isNativeDeribitCredentials())
-                {
-                    request.put("price", this.priceToPrecision(symbol, price));
-                }
+                request.put("price", this.priceToPrecision(symbol, price));
             }
             Boolean postOnly = (Boolean) this.safeBool2(paramsResolved, "postOnly", "post_only", (Object) null);
             String timeInForce = this.safeString2(paramsResolved, "tif", "timeInForce");
-            if (this.isNativeDeribitCredentials())
+            Boolean reduceOnly = (Boolean) this.safeBool2(paramsResolved, "reduceOnly", "reduce_only", (Object) null);
+            if (!java.util.Objects.equals(reduceOnly, null))
             {
-                Boolean reduceOnly = (Boolean) this.safeBool2(paramsResolved, "reduceOnly", "reduce_only", (Object) null);
-                if (!java.util.Objects.equals(reduceOnly, null))
-                {
-                    request.put("reduce_only", reduceOnly);
-                }
+                request.put("reduce_only", reduceOnly);
             }
             if (!java.util.Objects.equals(postOnly, null))
             {
@@ -2703,7 +2688,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                     request.put("label", ((brokerId + "-") + this.uuid22()));
                 }
             }
-            if (this.isNativeDeribitCredentials() && ((java.util.Objects.equals(timeInForce, "PO")) || (java.util.Objects.equals(postOnly, true))))
+            if ((java.util.Objects.equals(timeInForce, "PO")) || (java.util.Objects.equals(postOnly, true)))
             {
                 if (java.util.Objects.equals(type, "market"))
                 {
@@ -2713,11 +2698,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                 request.put("reject_post_only", true);
                 request.put("time_in_force", "good_til_cancelled");
             }
-            Map<String, Object> paramsOrder = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price")));
-            if (this.isNativeDeribitCredentials())
-            {
-                paramsOrder = this.omit(paramsOrder, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only")));
-            }
+            Map<String, Object> paramsOrder = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only")));
             (this.authenticateV2(new HashMap<String, Object>() {{}})).join();
             Map<String, Object> response = null;
             if (java.util.Objects.equals(side, "buy"))
@@ -2874,7 +2855,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         Long lastUpdateTimestamp = this.safeInteger(order, "last_update_timestamp");
         Double filled = this.safeNumber(order, "filled_amount", (Object) null);
         Double amount = this.safeNumber(order, "amount", (Object) null);
-        if (this.isNativeDeribitCredentials() && Boolean.TRUE.equals((this.safeBool(marketResolved, "contract", false))))
+        if (Boolean.TRUE.equals(this.safeBool(marketResolved, "contract", false)))
         {
             String contractSize = this.safeString(marketResolved, "contractSize");
             amount = this.parseNumber(this.safeString(order, "contracts", Precise.stringDiv(this.safeString(order, "amount"), contractSize)));
@@ -2893,31 +2874,22 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         if ((!java.util.Objects.equals(filledString, null)) && (!java.util.Objects.equals(averageString, null)))
         {
             cost = this.parseNumber(Precise.stringMul(filledString, averageString));
-            if (this.isNativeDeribitCredentials() && Boolean.TRUE.equals((this.safeBool(marketResolved, "inverse", false))) && (!Boolean.TRUE.equals(this.safeBool(marketResolved, "option", false))))
+            if (Boolean.TRUE.equals((this.safeBool(marketResolved, "inverse", false))) && (!Boolean.TRUE.equals(this.safeBool(marketResolved, "option", false))))
             {
                 cost = this.parseNumber(Precise.stringDiv(filledString, averageString));
             }
         }
-        Long lastTradeTimestamp = lastUpdateTimestamp;
-        Long nativeLastUpdateTimestamp = null;
-        String orderType = this.safeStringLower(order, "order_type");
-        Boolean reduceOnly = false;
-        Map<String, Object> fee = new HashMap<String, Object>() {{}};
-        if (this.isNativeDeribitCredentials())
+        Long lastTradeTimestamp = null;
+        if ((!java.util.Objects.equals(filled, null)) && ((filled != null && filled > 0)))
         {
-            lastTradeTimestamp = null;
-            if ((!java.util.Objects.equals(filled, null)) && ((filled != null && filled > 0)))
-            {
-                lastTradeTimestamp = lastUpdateTimestamp;
-            }
-            nativeLastUpdateTimestamp = lastUpdateTimestamp;
-            orderType = this.safeStringLower2(order, "original_order_type", "order_type");
-            reduceOnly = (Boolean) this.safeBool(order, "reduce_only", false);
-            fee = new HashMap<String, Object>() {{
-                put( "cost", Coinbaseinternational.this.safeNumber(order, "commission", (Object) null) );
-                put( "currency", Coinbaseinternational.this.safeString(marketResolved, "settle", Coinbaseinternational.this.safeString(marketResolved, "quote")) );
-            }};
+            lastTradeTimestamp = lastUpdateTimestamp;
         }
+        String orderType = this.safeStringLower2(order, "original_order_type", "order_type");
+        Boolean reduceOnly = (Boolean) this.safeBool(order, "reduce_only", false);
+        Map<String, Object> fee = new HashMap<String, Object>() {{
+            put( "cost", Coinbaseinternational.this.safeNumber(order, "commission", (Object) null) );
+            put( "currency", Coinbaseinternational.this.safeString(marketResolved, "settle", Coinbaseinternational.this.safeString(marketResolved, "quote")) );
+        }};
         HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
         mapLiteral5.put("info", order);
         mapLiteral5.put("id", this.safeString(order, "order_id"));
@@ -2925,7 +2897,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         mapLiteral5.put("timestamp", timestamp);
         mapLiteral5.put("datetime", this.iso8601(timestamp));
         mapLiteral5.put("lastTradeTimestamp", lastTradeTimestamp);
-        mapLiteral5.put("lastUpdateTimestamp", nativeLastUpdateTimestamp);
+        mapLiteral5.put("lastUpdateTimestamp", lastUpdateTimestamp);
         mapLiteral5.put("symbol", marketResolved.get("symbol"));
         mapLiteral5.put("type", this.parseOrderType(orderType));
         mapLiteral5.put("timeInForce", this.parseTimeInForce(this.safeString(order, "time_in_force")));
@@ -3106,7 +3078,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -3119,9 +3091,9 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         return BaseExchange.supplyAsync(() -> {
 
             Map<String, Object> paramsResolved = this.handleRouteAndParams("editOrder", parameters);
-            if (this.isNativeDeribitCredentials() && (java.util.Objects.equals(amount, null)) && (java.util.Objects.equals(this.safeNumber(paramsResolved, "contracts", (Object) null), null)))
+            if ((java.util.Objects.equals(amount, null)) && (java.util.Objects.equals(this.safeNumber(paramsResolved, "contracts", (Object) null), null)))
             {
-                throw new ArgumentsRequired((this.id + " editOrder() requires amount or params.contracts on Deribit")) ;
+                throw new ArgumentsRequired((this.id + " editOrder() requires amount or params.contracts")) ;
             }
             if (java.util.Objects.equals(this.markets, null))
             {
@@ -3142,7 +3114,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("stopPrice", "stop_price", "triggerPrice")), (Object) null);
             if (!java.util.Objects.equals(triggerPrice, null))
             {
-                request.put("trigger_price", triggerPrice);
+                request.put("trigger_price", this.numberToString(triggerPrice));
             }
             Map<String, Object> paramsOrder = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")));
             (this.authenticateV2(new HashMap<String, Object>() {{}})).join();
@@ -3286,7 +3258,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @param {int} [limit] the maximum number of open order structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
-     * @param {boolean} [params.paginate] native Deribit pagination is not supported
+     * @param {boolean} [params.paginate] pagination is not supported
      * @param {int} [params.offset] offset
      * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3297,17 +3269,12 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         return BaseExchange.supplyAsync(() -> {
 
             Map<String, Object> paramsResolved = this.handleRouteAndParams("fetchOpenOrders", parameters);
-            Object paramsPaginate = paramsResolved;
-            if (this.isNativeDeribitCredentials())
+            Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
+            Boolean paginate = paginateparamsPaginateVariable.first();
+            Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+            if (Boolean.TRUE.equals(paginate))
             {
-                Pair<Boolean, Map<String, Object>> paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
-                Boolean paginate = paginateparamsFinalVariable.first();
-                Map<String, Object> paramsFinal = paginateparamsFinalVariable.second();
-                if (Boolean.TRUE.equals(paginate))
-                {
-                    throw new NotSupported((this.id + " fetchOpenOrders() does not support pagination")) ;
-                }
-                paramsPaginate = paramsFinal;
+                throw new NotSupported((this.id + " fetchOpenOrders() does not support pagination")) ;
             }
             if (java.util.Objects.equals(this.markets, null))
             {
@@ -3321,10 +3288,6 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             Map<String, Object> request = new HashMap<String, Object>() {{
                 put( "instrument_name", market.get("id") );
             }};
-            if (!this.isNativeDeribitCredentials() && (!java.util.Objects.equals(limit, null)))
-            {
-                request.put("count", limit);
-            }
             (this.authenticateV2(new HashMap<String, Object>() {{}})).join();
             Map<String, Object> response = (this.privateGetGetOpenOrdersByInstrument(this.extend(request, paramsPaginate))).join();
             //
@@ -3367,6 +3330,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @name coinbaseinternational#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @param {string} symbol unified market symbol of the trades
@@ -3375,8 +3339,8 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
-     * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {int} [params.until] latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
@@ -3385,17 +3349,12 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         return BaseExchange.supplyAsync(() -> {
 
             Map<String, Object> paramsResolved = this.handleRouteAndParams("fetchMyTrades", parameters);
-            Object paramsPaginate = paramsResolved;
-            if (this.isNativeDeribitCredentials())
+            Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
+            Boolean paginate = paginateparamsPaginateVariable.first();
+            Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+            if (Boolean.TRUE.equals(paginate))
             {
-                Pair<Boolean, Map<String, Object>> paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
-                Boolean paginate = paginateparamsFinalVariable.first();
-                Map<String, Object> paramsFinal = paginateparamsFinalVariable.second();
-                if (Boolean.TRUE.equals(paginate))
-                {
-                    throw new NotSupported((this.id + " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters")) ;
-                }
-                paramsPaginate = paramsFinal;
+                throw new NotSupported((this.id + " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters")) ;
             }
             if (java.util.Objects.equals(this.markets, null))
             {
@@ -3415,21 +3374,14 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
                 request.put("count", limit);
             }
             Long until = this.safeInteger(paramsPaginate, "until");
-            Object paramsOmitted = paramsPaginate;
-            if (this.isNativeDeribitCredentials())
-            {
-                paramsOmitted = this.omit(paramsPaginate, "until");
-            }
+            Map<String, Object> paramsOmitted = this.omit(paramsPaginate, "until");
             (this.authenticateV2(new HashMap<String, Object>() {{}})).join();
             Map<String, Object> response = null;
-            if (this.isNativeDeribitCredentials() && ((!java.util.Objects.equals(since, null)) || (!java.util.Objects.equals(until, null))))
+            if ((!java.util.Objects.equals(since, null)) || (!java.util.Objects.equals(until, null)))
             {
                 request.put("start_timestamp", (((!java.util.Objects.equals(since, null)))) ? since : 0);
                 request.put("end_timestamp", (((!java.util.Objects.equals(until, null)))) ? until : this.milliseconds());
-                if (this.isNativeDeribitCredentials())
-                {
-                    request.remove("include_old");
-                }
+                request.remove("include_old");
                 response = (this.privateGetGetUserTradesByInstrumentAndTime(this.extend(request, paramsOmitted))).join();
             } else
             {
@@ -3553,7 +3505,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         Double price = this.safeNumber(trade, "price", (Object) null);
         Double amount = this.safeNumber(trade, "amount", (Object) null);
         String amountString = this.safeString(trade, "amount");
-        if (this.isNativeDeribitCredentials() && Boolean.TRUE.equals((this.safeBool(marketResolved, "contract", false))))
+        if (Boolean.TRUE.equals(this.safeBool(marketResolved, "contract", false)))
         {
             amount = this.parseNumber(this.safeString(trade, "contracts", Precise.stringDiv(amountString, this.safeString(marketResolved, "contractSize"))));
         }
@@ -3562,7 +3514,7 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
         if ((!java.util.Objects.equals(amountString, null)) && (!java.util.Objects.equals(priceString, null)))
         {
             cost = this.parseNumber(Precise.stringMul(amountString, priceString));
-            if (this.isNativeDeribitCredentials() && Boolean.TRUE.equals((this.safeBool(marketResolved, "inverse", false))) && (!Boolean.TRUE.equals(this.safeBool(marketResolved, "option", false))))
+            if (Boolean.TRUE.equals((this.safeBool(marketResolved, "inverse", false))) && (!Boolean.TRUE.equals(this.safeBool(marketResolved, "option", false))))
             {
                 cost = this.parseNumber(Precise.stringDiv(amountString, priceString));
             }
@@ -3573,15 +3525,11 @@ public class Coinbaseinternational extends CoinbaseinternationalApi
             put( "cost", Coinbaseinternational.this.safeNumber(trade, "fee", (Object) null) );
             put( "currency", feeCurrency );
         }};
-        String takerOrMaker = null;
-        if (this.isNativeDeribitCredentials())
-        {
-            Map<String, Object> liquidities = new HashMap<String, Object>() {{
-                put( "M", "maker" );
-                put( "T", "taker" );
-            }};
-            takerOrMaker = this.safeString(liquidities, this.safeString(trade, "liquidity"));
-        }
+        Map<String, Object> liquidities = new HashMap<String, Object>() {{
+            put( "M", "maker" );
+            put( "T", "taker" );
+        }};
+        String takerOrMaker = this.safeString(liquidities, this.safeString(trade, "liquidity"));
         HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
         mapLiteral7.put("info", trade);
         mapLiteral7.put("id", this.safeString(trade, "trade_id"));

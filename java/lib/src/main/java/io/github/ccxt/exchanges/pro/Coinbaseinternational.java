@@ -1985,7 +1985,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2006,11 +2006,12 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
             request.put("instrument_name", market.get("id"));
             request.put("amount", this.parseNumber(this.getOrderAmount(market, amount)));
             request.put("type", type);
-            Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price")), (Object) null);
+            Double triggerPrice = this.safeNumberN(paramsResolved, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop_price", "trigger_price")), (Object) null);
             if (!java.util.Objects.equals(triggerPrice, null))
             {
                 request.put("type", (((java.util.Objects.equals(type, "limit")))) ? "stop_limit" : "stop_market");
                 request.put("trigger_price", triggerPrice);
+                request.put("trigger", this.safeString(paramsResolved, "trigger", "last_price"));
             }
             if (java.util.Objects.equals(type, "limit"))
             {
@@ -2021,13 +2022,10 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
                 request.put("price", this.parseNumber(this.priceToPrecision(symbol, price)));
             }
             Boolean postOnly = (Boolean) this.safeBool2(paramsResolved, "postOnly", "post_only", (Object) null);
-            if (java.util.Objects.equals(this.isNativeDeribitCredentials(), true))
+            Boolean reduceOnly = (Boolean) this.safeBool2(paramsResolved, "reduceOnly", "reduce_only", (Object) null);
+            if (!java.util.Objects.equals(reduceOnly, null))
             {
-                Boolean reduceOnly = (Boolean) this.safeBool2(paramsResolved, "reduceOnly", "reduce_only", (Object) null);
-                if (!java.util.Objects.equals(reduceOnly, null))
-                {
-                    request.put("reduce_only", reduceOnly);
-                }
+                request.put("reduce_only", reduceOnly);
             }
             if (!java.util.Objects.equals(postOnly, null))
             {
@@ -2057,11 +2055,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
                     request.put("label", ((brokerId + "-") + this.uuid22()));
                 }
             }
-            Map<String, Object> paramsRequest = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price")));
-            if (java.util.Objects.equals(this.isNativeDeribitCredentials(), true))
-            {
-                paramsRequest = this.omit(paramsRequest, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only")));
-            }
+            Map<String, Object> paramsRequest = this.omit(paramsResolved, new ArrayList<Object>(Arrays.asList("clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only")));
             Object result = (this.requestWs(("private/" + side), this.extend(request, paramsRequest), true)).join();
             Map<String, Object> order = this.safeDict(result, "order", new HashMap<String, Object>() {{}});
             order.put("trades", this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList())));
@@ -2080,7 +2074,7 @@ public class Coinbaseinternational extends io.github.ccxt.exchanges.Coinbaseinte
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
