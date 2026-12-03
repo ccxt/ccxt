@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestLoadMarkets extends BaseTest {
-    public CompletableFuture<Object> testLoadMarkets(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testLoadMarkets(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -29,7 +29,7 @@ public class TestLoadMarkets extends BaseTest {
         Assert((exchange.symbols instanceof List), ".symbols is not an array");
         Integer symbolsLength = ((List<?>)exchange.symbols).size();
         Assert(!java.util.Objects.equals(exchange.markets, null), ".markets is undefined");
-        List<Object> marketKeys = TestHelpers.objectKeys(exchange.markets);
+        List<String> marketKeys = (exchange.markets == null ? new ArrayList<String>() : new ArrayList<String>(exchange.markets.keySet()));
         Integer marketKeysLength = marketKeys.size();
         Assert((symbolsLength != null && symbolsLength > 0), ".symbols count <= 0 (less than or equal to zero)");
         Assert((marketKeysLength != null && marketKeysLength > 0), ".markets objects keys length <= 0 (less than or equal to zero)");
@@ -56,14 +56,14 @@ public class TestLoadMarkets extends BaseTest {
             Object mType = TestHelpers.GetValue(marketTypes, i);
             if (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), null) && !java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
             {
-                Boolean skipMarketTypes = (TestHelpers.inOp(skippedProperties, "optionsNotLoadedByDefault")) && java.util.Objects.equals(mType, "option");
+                Boolean skipMarketTypes = ((skippedProperties != null && skippedProperties.containsKey("optionsNotLoadedByDefault"))) && java.util.Objects.equals(mType, "option");
                 Assert(TestHelpers.isTrue(exchange.inArray(mType, collectedTypes)) || Boolean.TRUE.equals(skipMarketTypes), (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
             } else if (java.util.Objects.equals(TestHelpers.GetValue(exchange.has, mType), false))
             {
                 // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
                 // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
                 // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
-                Boolean isKnownException = (TestHelpers.inOp(skippedProperties, mType));
+                Boolean isKnownException = ((skippedProperties != null && skippedProperties.containsKey(mType)));
                 Assert(!TestHelpers.isTrue(exchange.inArray(mType, collectedTypes)) || Boolean.TRUE.equals(isKnownException), (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
             }
         }

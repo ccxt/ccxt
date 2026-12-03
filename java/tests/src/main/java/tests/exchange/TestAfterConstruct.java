@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -17,12 +18,12 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestAfterConstruct extends BaseTest {
-    public CompletableFuture<Object> testAfterConstruct(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testAfterConstruct(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-        if (!(TestHelpers.inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("networks"))))
         {
             testOptionsNetworks(exchange, skippedProperties);
         }
@@ -30,31 +31,31 @@ public class TestAfterConstruct extends BaseTest {
         });
 
     }
-    public static void testOptionsNetworks(BaseExchange exchange, Object skippedProperties)
+    public static void testOptionsNetworks(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
-        if (!(TestHelpers.inOp(skippedProperties, "networks")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("networks"))))
         {
             // only allow these whitelisted unified networkCodes to be repeated
             List<String> allowedUnifiedAliases = new ArrayList<String>(Arrays.asList("BTC", "ERC20", "ETH", "TRX", "TRC20", "BRC20", "CRONOS", "CRC20", "CRO", "BEP20", "BSC", "HECO", "HRC20", "HT", "OP", "OPTIMISM", "SOL", "POLYGON", "MATIC", "CARDANO", "ADA", "ATOM", "COSMOS"));
             // safeDict, not exchange.options['networks']: a direct missing-key access throws
             // KeyError in Python (e.g. an exchange whose options has no 'networks', like the
             // hyperliquid prediction market)
-            Object networks = exchange.safeDict(exchange.options, "networks", null);
+            Map<String, Object> networks = exchange.safeDict(exchange.options, "networks", null);
             if (java.util.Objects.equals(networks, null))
             {
                 return;
             }
             // 1) ensure 'networks' dictionary exists in options
             Assert(exchange.isDictionary(networks), "exchange.options[\"networks\"] is not a dict");
-            if ((((Map<String, Object>)networks).size() == 0))
+            if (((networks == null ? 0 : networks.size()) == 0))
             {
                 return;
             }
             // 2) ensure 'networksById' dictionary exists in options
-            Assert(((Map<?, ?>)exchange.options).containsKey("networksById"), "exchange.options[\"networksById\"] is not set");
+            Assert((exchange.options != null && exchange.options.containsKey("networksById")), "exchange.options[\"networksById\"] is not set");
             Assert(exchange.isDictionary(((Map<String, Object>)exchange.options).get("networksById")), "exchange.options[\"networksById\"] is not a dict");
             //
-            List<Object> networkCodes = TestHelpers.objectKeys(((Map<String, Object>)exchange.options).get("networks"));
+            List<Object> networkCodes = (networks == null ? new ArrayList<Object>() : new ArrayList<Object>(networks.keySet()));
             // 3) ensure that the same network-id is not assigned to multiple networkCodes
             List<Object> collectedNetworkIds = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < networkCodes.size(); i++)
@@ -81,16 +82,17 @@ public class TestAfterConstruct extends BaseTest {
                 Object networkCode = (networkCodes == null || i < 0 || i >= networkCodes.size() ? null : networkCodes.get(i));
                 Object networkId = TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networks"), networkCode);
                 // check networkCodeToId
-                Object networkIdConverted = exchange.networkCodeToId((String) (networkCode), (String) null);
+                String networkIdConverted = exchange.networkCodeToId((String) (networkCode), (String) null);
                 Assert(java.util.Objects.equals(networkId, networkIdConverted), (TestHelpers.add((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\""), networkId) + "\""));
                 // ensure it exists in networksById
-                Assert(TestHelpers.inOp(((Map<String, Object>)exchange.options).get("networksById"), networkId), (TestHelpers.add("exchange.options[\"networksById\"] does not contain networkId \"", networkId) + "\""));
+                Map<String, Object> networksById = exchange.safeDict(exchange.options, "networksById", new HashMap<String, Object>() {{}});
+                Assert((networksById != null && networkId != null && networksById.containsKey(networkId)), (TestHelpers.add("exchange.options[\"networksById\"] does not contain networkId \"", networkId) + "\""));
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
                 if (!TestHelpers.isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
                 {
                     Assert(java.util.Objects.equals(TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId), networkCode), (TestHelpers.add((((TestHelpers.add("exchange.options[\"networksById\"][\"", networkId) + "\"] value is not expected \"") + networkCode) + "\", but: \""), TestHelpers.GetValue(((Map<String, Object>)exchange.options).get("networksById"), networkId)) + "\""));
                     // check networkIdToCode conversion back
-                    Object networkCodeConverted = exchange.networkIdToCode(TestHelpers.toStringArg(networkId), (String) null);
+                    String networkCodeConverted = exchange.networkIdToCode(networkIdConverted, (String) null);
                     Assert(java.util.Objects.equals(networkCode, networkCodeConverted), (((((TestHelpers.add("exchange.networkIdToCode (\"", networkId) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));
                 }
             }

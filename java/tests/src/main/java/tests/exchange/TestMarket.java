@@ -18,7 +18,7 @@ import java.util.Map;
 
 
 public class TestMarket extends BaseTest {
-    public static void testMarket(BaseExchange exchange, Object skippedProperties, String method, Map<String, Object> market)
+    public static void testMarket(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Map<String, Object> market)
     {
         if (java.util.Objects.equals(market, null))
         {
@@ -76,7 +76,7 @@ public class TestMarket extends BaseTest {
             put( "info", new HashMap<String, Object>() {{}} );
         }};
         // temporary: only test QUANTO markets where that prop exists (todo: add in type later)
-        if (market.containsKey("quanto"))
+        if ((market != null && market.containsKey("quanto")))
         {
             ((Map<String, Object>)format).put("quanto", false); // whether the market is QUANTO or not
         }
@@ -212,11 +212,11 @@ public class TestMarket extends BaseTest {
                 Assert(!java.util.Objects.equals(linear, inverse), ("linear and inverse must not be the same" + logText));
             }
             // contract size should be defined
-            Assert(((TestHelpers.inOp(skippedProperties, "contractSize")) || !java.util.Objects.equals(contractSize, null)), ("\"contractSize\" must be defined when \"contract\" is true" + logText));
+            Assert((((skippedProperties != null && skippedProperties.containsKey("contractSize"))) || !java.util.Objects.equals(contractSize, null)), ("\"contractSize\" must be defined when \"contract\" is true" + logText));
             // contract size should be above zero
-            Assert((TestHelpers.inOp(skippedProperties, "contractSize")) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + logText));
+            Assert(((skippedProperties != null && skippedProperties.containsKey("contractSize"))) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + logText));
             // settle should be defined
-            Assert((TestHelpers.inOp(skippedProperties, "settle")) || (!java.util.Objects.equals(market.get("settle"), null) && !java.util.Objects.equals(market.get("settleId"), null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + logText));
+            Assert(((skippedProperties != null && skippedProperties.containsKey("settle"))) || (!java.util.Objects.equals(market.get("settle"), null) && !java.util.Objects.equals(market.get("settleId"), null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + logText));
         } else if (!contract)
         {
             // linear & inverse needs to be undefined
@@ -250,10 +250,10 @@ public class TestMarket extends BaseTest {
             if (option)
             {
                 // strike should be defined
-                Assert(((TestHelpers.inOp(skippedProperties, "strike")) || !java.util.Objects.equals(market.get("strike"), null)), ("\"strike\" must be defined when \"option\" is true" + logText));
+                Assert((((skippedProperties != null && skippedProperties.containsKey("strike"))) || !java.util.Objects.equals(market.get("strike"), null)), ("\"strike\" must be defined when \"option\" is true" + logText));
                 TestSharedMethods.AssertGreater(exchange, skippedProperties, method, market, "strike", "0");
                 // optionType should be defined
-                Assert(((TestHelpers.inOp(skippedProperties, "optionType")) || !java.util.Objects.equals(market.get("optionType"), null)), ("\"optionType\" must be defined when \"option\" is true" + logText));
+                Assert((((skippedProperties != null && skippedProperties.containsKey("optionType"))) || !java.util.Objects.equals(market.get("optionType"), null)), ("\"optionType\" must be defined when \"option\" is true" + logText));
                 TestSharedMethods.AssertInArray(exchange, skippedProperties, method, market, "optionType", new ArrayList<Object>(Arrays.asList("put", "call")));
             } else
             {
@@ -282,7 +282,7 @@ public class TestMarket extends BaseTest {
             {
                 continue;
             }
-            if (!(TestHelpers.inOp(skippedProperties, "precision")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("precision"))))
             {
                 TestSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, market.get("precision"), priceOrAmountKey);
             }
@@ -299,7 +299,7 @@ public class TestMarket extends BaseTest {
             {
                 continue;
             } // check limits
-            if (!(TestHelpers.inOp(skippedProperties, "limits")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("limits"))))
             {
                 // min >= 0
                 TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, limitEntry, "min", "0");
@@ -324,11 +324,11 @@ public class TestMarket extends BaseTest {
         // check ts
         TestSharedMethods.AssertTimestamp(exchange, skippedProperties, method, market, null, "created");
         // margin modes
-        if (!(TestHelpers.inOp(skippedProperties, "marginModes")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("marginModes"))))
         {
-            Object marginModes = exchange.safeDict(market, "marginModes", new HashMap<String, Object>() {{}}); // in future, remove safeDict
-            Assert(((Map<?, ?>)marginModes).containsKey("cross"), ("marginModes should have \"cross\" key" + logText));
-            Assert(((Map<?, ?>)marginModes).containsKey("isolated"), ("marginModes should have \"isolated\" key" + logText));
+            Map<String, Object> marginModes = exchange.safeDict(market, "marginModes", new HashMap<String, Object>() {{}}); // in future, remove safeDict
+            Assert((marginModes != null && marginModes.containsKey("cross")), ("marginModes should have \"cross\" key" + logText));
+            Assert((marginModes != null && marginModes.containsKey("isolated")), ("marginModes should have \"isolated\" key" + logText));
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, marginModes, "cross", new ArrayList<Object>(Arrays.asList(true, false, null)));
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, marginModes, "isolated", new ArrayList<Object>(Arrays.asList(true, false, null)));
         }

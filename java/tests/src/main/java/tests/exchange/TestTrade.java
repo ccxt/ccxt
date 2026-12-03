@@ -17,7 +17,7 @@ import java.util.Map;
 
 
 public class TestTrade extends BaseTest {
-    public static void testTrade(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol, Object now, Object isPublicTrade)
+    public static void testTrade(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now, Object isPublicTrade)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`, and the
         // PredictionTrade type carries a single `fee` but omits the `fees` list entirely
@@ -64,14 +64,15 @@ public class TestTrade extends BaseTest {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "takerOrMaker", new ArrayList<Object>(Arrays.asList("taker", "maker", null)));
         }
         TestSharedMethods.AssertFeeStructure(exchange, skippedProperties, method, entry, "fee");
-        if (!(TestHelpers.inOp(skippedProperties, "fees")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("fees"))))
         {
             // todo: remove undefined check and probably non-empty array check later
-            if (!java.util.Objects.equals(((Map<String, Object>)entry).get("fees"), null))
+            List<Object> fees = exchange.safeList(entry, "fees", null);
+            if (!java.util.Objects.equals(fees, null))
             {
-                for (var i = 0; i < TestHelpers.getArrayLength(((Map<String, Object>)entry).get("fees")); i++)
+                for (var i = 0; i < fees.size(); i++)
                 {
-                    TestSharedMethods.AssertFeeStructure(exchange, skippedProperties, method, ((Map<String, Object>)entry).get("fees"), i);
+                    TestSharedMethods.AssertFeeStructure(exchange, skippedProperties, method, fees, i);
                 }
             }
         }

@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,27 +16,28 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchTicker extends BaseTest {
-    public CompletableFuture<Object> testWatchTicker(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchTicker(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchTicker";
-        Object now = exchange.milliseconds();
-        Object ends = TestHelpers.add(now, 15000);
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
         Integer maxIdleTime = 5000;
         Boolean idle = false;
-        while ((TestHelpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(idle))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
             Object response = null;
             Boolean success = true;
-            Object startTime = exchange.milliseconds();
+            Long startTime = exchange.milliseconds();
             try
             {
                 response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTicker", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -46,7 +48,7 @@ public class TestWatchTicker extends BaseTest {
             {
                 Assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + symbol) + " must return a dictionary. ") + exchange.json(response)));
                 TestTicker.testTicker(exchange, skippedProperties, method, response, symbol);
-                if (TestHelpers.isGreaterThan((TestHelpers.subtract(now, startTime)), maxIdleTime))
+                if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {
                     idle = true;
                 }

@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestAccount extends BaseTest {
-    public static void testAccount(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testAccount(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestBorrowInterest extends BaseTest {
-    public static void testBorrowInterest(BaseExchange exchange, Object skippedProperties, String method, Object entry, String requestedCode, String requestedSymbol)
+    public static void testBorrowInterest(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String requestedCode, String requestedSymbol)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

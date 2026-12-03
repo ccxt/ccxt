@@ -18,7 +18,7 @@ import java.util.Map;
 
 
 public class TestOrderBook extends BaseTest {
-    public static void testOrderBook(BaseExchange exchange, Object skippedProperties, String method, Object orderbook, Object symbol)
+    public static void testOrderBook(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object orderbook, Object symbol)
     {
         // prediction-market structures are keyed by an outcome handle, not a `symbol`
         if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
@@ -46,16 +46,16 @@ public class TestOrderBook extends BaseTest {
         for (var i = 0; (bidsLength != null && i < bidsLength); i++)
         {
             String currentBidString = exchange.safeString((bids == null || i < 0 || i >= ((List<?>)bids).size() ? null : ((List<?>)bids).get(i)), 0);
-            if (!(TestHelpers.inOp(skippedProperties, "compareToNextItem")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("compareToNextItem"))))
             {
-                Object nextI = (((long) i) + 1L);
-                if (TestHelpers.isGreaterThan(bidsLength, nextI))
+                Long nextI = (i + 1L);
+                if ((bidsLength != null && (nextI == null || bidsLength > nextI)))
                 {
                     String nextBidString = exchange.safeString(TestHelpers.GetValue(bids, nextI), 0);
                     Assert(Precise.stringGt(currentBidString, nextBidString), TestHelpers.add(((("current bid should be > than the next one: " + currentBidString) + ">") + nextBidString), logText));
                 }
             }
-            if (!(TestHelpers.inOp(skippedProperties, "compareToZero")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("compareToZero"))))
             {
                 // compare price & volume to zero
                 TestSharedMethods.AssertGreater(exchange, skippedProperties, method, (bids == null || i < 0 || i >= ((List<?>)bids).size() ? null : ((List<?>)bids).get(i)), 0, "0");
@@ -67,23 +67,23 @@ public class TestOrderBook extends BaseTest {
         for (var i = 0; (asksLength != null && i < asksLength); i++)
         {
             String currentAskString = exchange.safeString((asks == null || i < 0 || i >= ((List<?>)asks).size() ? null : ((List<?>)asks).get(i)), 0);
-            if (!(TestHelpers.inOp(skippedProperties, "compareToNextItem")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("compareToNextItem"))))
             {
-                Object nextI = (((long) i) + 1L);
-                if (TestHelpers.isGreaterThan(asksLength, nextI))
+                Long nextI = (i + 1L);
+                if ((asksLength != null && (nextI == null || asksLength > nextI)))
                 {
                     String nextAskString = exchange.safeString(TestHelpers.GetValue(asks, nextI), 0);
                     Assert(Precise.stringLt(currentAskString, nextAskString), TestHelpers.add(((("current ask should be < than the next one: " + currentAskString) + "<") + nextAskString), logText));
                 }
             }
-            if (!(TestHelpers.inOp(skippedProperties, "compareToZero")))
+            if (!((skippedProperties != null && skippedProperties.containsKey("compareToZero"))))
             {
                 // compare price & volume to zero
                 TestSharedMethods.AssertGreater(exchange, skippedProperties, method, (asks == null || i < 0 || i >= ((List<?>)asks).size() ? null : ((List<?>)asks).get(i)), 0, "0");
                 TestSharedMethods.AssertGreater(exchange, skippedProperties, method, (asks == null || i < 0 || i >= ((List<?>)asks).size() ? null : ((List<?>)asks).get(i)), 1, "0");
             }
         }
-        if (!(TestHelpers.inOp(skippedProperties, "spread")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("spread"))))
         {
             if (((bidsLength != null && bidsLength > 0)) && ((asksLength != null && asksLength > 0)))
             {

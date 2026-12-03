@@ -18,13 +18,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchOrderBooks extends BaseTest {
-    public CompletableFuture<Object> testFetchOrderBooks(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchOrderBooks(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchOrderBooks";
-        Object symbols = exchange.symbols;
+        List<String> symbols = exchange.symbols;
         Assert(!java.util.Objects.equals(symbols, null), (((exchange.id + " ") + method) + " requires exchange.symbols to be loaded"));
         Object symbol = (symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0));
         Object orderBooks = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOrderBooks", new Object[]{new ArrayList<Object>(Arrays.asList(symbol)), (Long) null, new HashMap<String, Object>() {{}}})).join();

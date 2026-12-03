@@ -17,7 +17,7 @@ import java.util.Map;
 
 
 public class TestTradingFee extends BaseTest {
-    public static void testTradingFee(BaseExchange exchange, Object skippedProperties, String method, String symbol, Object entry)
+    public static void testTradingFee(BaseExchange exchange, Map<String, Object> skippedProperties, String method, String symbol, Object entry)
     {
         // prediction-market fee structures are keyed by an outcome handle, not a `symbol`
         if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))

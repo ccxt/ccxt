@@ -397,28 +397,30 @@ public class Hollaex extends HollaexApi
      */
     public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters)
     {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object fetchStatusCore(Map<String, Object> parameters)
+    {
 
-            Map<String, Object> response = (this.publicGetHealth(parameters)).join();
-            //
-            //     {
-            //         "name": "HollaEx",
-            //         "version": "2.21.6",
-            //         "host": "https://api.hollaex.com",
-            //         "domain": "https://pro.hollaex.com",
-            //         "basePath": "/v2",
-            //         "uptime": 245160
-            //     }
-            //
-            return new HashMap<String, Object>() {{
-                put( "status", "ok" );
-                put( "updated", null );
-                put( "eta", null );
-                put( "url", null );
-                put( "info", response );
-            }};
-        }).thenApply(Status::new);
+        Map<String, Object> response = (this.publicGetHealth(parameters)).join();
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return new HashMap<String, Object>() {{
+            put( "status", "ok" );
+            put( "updated", null );
+            put( "eta", null );
+            put( "url", null );
+            put( "info", response );
+        }};
 
     }
 
@@ -1259,40 +1261,42 @@ public class Hollaex extends HollaexApi
      * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
      * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public CompletableFuture<Conversion> fetchConvertQuote(Object fromCode, Object toCode, Object amount, Map<String, Object> parameters)
+    public CompletableFuture<Conversion> fetchConvertQuote(String fromCode, String toCode, Double amount, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchConvertQuoteCore(fromCode, toCode, amount, parameters)).thenApply(Conversion::new);
+    }
+
+    private Object fetchConvertQuoteCore(String fromCode, String toCode, Double amount, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
-            Map<String, Object> fromCurrency = this.currency((String) (fromCode));
-            Map<String, Object> toCurrency = this.currency((String) (toCode));
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "spending_currency", fromCurrency.get("id") );
-                put( "receiving_currency", toCurrency.get("id") );
-            }};
-            if (!java.util.Objects.equals(amount, null))
-            {
-                request.put("spending_amount", this.numberToString(amount));
-            }
-            Map<String, Object> response = (this.publicGetQuickTrade(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "spending_currency": "eth",
-            //         "receiving_currency": "xrp",
-            //         "spending_amount": 0.1,
-            //         "receiving_amount": 175.82,
-            //         "quote_amount": 175.82,
-            //         "expiry": "2026-12-02T12:40:35.873Z",
-            //         "source": "chain"
-            //     }
-            //
-            return this.parseConversion(response, fromCurrency, toCurrency);
-        }).thenApply(Conversion::new);
+        (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> fromCurrency = this.currency(fromCode);
+        Map<String, Object> toCurrency = this.currency(toCode);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "spending_currency", fromCurrency.get("id") );
+            put( "receiving_currency", toCurrency.get("id") );
+        }};
+        if (!java.util.Objects.equals(amount, null))
+        {
+            request.put("spending_amount", this.numberToString(amount));
+        }
+        Map<String, Object> response = (this.publicGetQuickTrade(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return this.parseConversion(response, fromCurrency, toCurrency);
 
     }
 
-    public Object parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency)
+    public Map<String, Object> parseConversion(Map<String, Object> conversion, Map<String, Object> fromCurrency, Map<String, Object> toCurrency)
     {
         Long timestamp = this.parse8601(this.safeString(conversion, "expiry"));
         String fromCoin = this.safeString(conversion, "spending_currency");
@@ -1303,9 +1307,9 @@ public class Hollaex extends HollaexApi
             put( "datetime", Hollaex.this.iso8601(timestamp) );
             put( "id", null );
             put( "fromCurrency", Hollaex.this.safeCurrencyCode(fromCoin, fromCurrency) );
-            put( "fromAmount", Hollaex.this.safeNumber(conversion, "spending_amount", (Object) null) );
+            put( "fromAmount", Hollaex.this.safeNumber(conversion, "spending_amount", null) );
             put( "toCurrency", Hollaex.this.safeCurrencyCode(toCoin, toCurrency) );
-            put( "toAmount", Hollaex.this.safeNumber(conversion, "receiving_amount", (Object) null) );
+            put( "toAmount", Hollaex.this.safeNumber(conversion, "receiving_amount", null) );
             put( "price", null );
             put( "fee", null );
         }};

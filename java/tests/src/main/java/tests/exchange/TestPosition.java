@@ -18,7 +18,7 @@ import java.util.Map;
 
 
 public class TestPosition extends BaseTest {
-    public static void testPosition(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol, Object now)
+    public static void testPosition(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now)
     {
         // a prediction position is a simple outcome-share holding keyed by an outcome handle (not a
         // `symbol`), with no opened-at timestamp and none of the derivatives semantics — skip the
@@ -144,9 +144,9 @@ public class TestPosition extends BaseTest {
             Boolean hasMm = (!java.util.Objects.equals(maintenanceMarginString, null)) && Precise.stringGt(maintenanceMarginString, "0");
             if (Boolean.TRUE.equals(hasEntryMargin) && Boolean.TRUE.equals(hasEntryPrice) && Boolean.TRUE.equals(hasLiqPrice) && Boolean.TRUE.equals(hasContracts) && Boolean.TRUE.equals(hasContractSize) && Boolean.TRUE.equals(hasMm))
             {
-                Object symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
+                String symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
                 Object market = null;
-                if ((!java.util.Objects.equals(symbolForMarket, null)) && (!java.util.Objects.equals(exchange.markets, null)) && (((Map<?, ?>)exchange.markets).containsKey(symbolForMarket)))
+                if ((!java.util.Objects.equals(symbolForMarket, null)) && (!java.util.Objects.equals(exchange.markets, null)) && ((exchange.markets != null && exchange.markets.containsKey(symbolForMarket))))
                 {
                     market = exchange.market(symbolForMarket);
                 }

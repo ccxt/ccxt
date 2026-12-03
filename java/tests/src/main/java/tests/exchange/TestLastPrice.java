@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestLastPrice extends BaseTest {
-    public static void testLastPrice(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol)
+    public static void testLastPrice(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

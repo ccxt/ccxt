@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestOpenInterest extends BaseTest {
-    public static void testOpenInterest(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testOpenInterest(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "symbol", "BTC/USDT" );

@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchMyTrades extends BaseTest {
-    public CompletableFuture<Object> testFetchMyTrades(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchMyTrades(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -23,7 +24,7 @@ public class TestFetchMyTrades extends BaseTest {
         String method = "fetchMyTrades";
         Object trades = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchMyTrades", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, trades, symbol);
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)trades).size(); i++)
         {
             TestTrade.testTrade(exchange, skippedProperties, method, (trades == null || i < 0 || i >= ((List<?>)trades).size() ? null : ((List<?>)trades).get(i)), symbol, now, false);

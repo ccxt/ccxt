@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -18,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchLiquidationsForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchLiquidationsForSymbols(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchLiquidationsForSymbols(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -39,9 +40,9 @@ public class TestWatchLiquidationsForSymbols extends BaseTest {
             return false;
         }
         Object response = null;
-        Object now = System.currentTimeMillis();
-        Object ends = TestHelpers.add(now, 10000);
-        while (TestHelpers.isLessThan(now, ends))
+        Long now = System.currentTimeMillis();
+        Long ends = (now + 10000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             try
             {

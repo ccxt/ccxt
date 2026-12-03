@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchTrades extends BaseTest {
-    public CompletableFuture<Object> testFetchTrades(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchTrades(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -28,7 +28,7 @@ public class TestFetchTrades extends BaseTest {
         //
         // test structure
         //
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         Boolean isPublicTrade = true;
         for (var i = 0; i < ((List<?>)trades).size(); i++)
         {
@@ -38,7 +38,7 @@ public class TestFetchTrades extends BaseTest {
         // test if both sides are being returned
         //
         Integer minTradesForBothSidesCheck = 99;
-        if (!(TestHelpers.inOp(skippedProperties, "requireBothSides")) && ((minTradesForBothSidesCheck == null || ((List<?>)trades).size() > minTradesForBothSidesCheck)))
+        if (!((skippedProperties != null && skippedProperties.containsKey("requireBothSides"))) && ((minTradesForBothSidesCheck == null || ((List<?>)trades).size() > minTradesForBothSidesCheck)))
         {
             //
             //  Check whether both "buy" and "sell" are returned from trades, when there are enough trades
@@ -49,11 +49,11 @@ public class TestFetchTrades extends BaseTest {
             Assert((((Map<?, ?>)grouped).containsKey("buy")), msg);
             Assert((((Map<?, ?>)grouped).containsKey("sell")), msg);
         }
-        if (!(TestHelpers.inOp(skippedProperties, "timestampSort")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("timestampSort"))))
         {
             TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, trades);
         }
-        if (!(TestHelpers.inOp(skippedProperties, "side")) && !(TestHelpers.inOp(skippedProperties, "sideSequence")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("side"))) && !((skippedProperties != null && skippedProperties.containsKey("sideSequence"))))
         {
             (helperTestFetchTradesSideSequence(exchange, skippedProperties, symbol, method, trades)).join();
         }
@@ -61,7 +61,7 @@ public class TestFetchTrades extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> helperTestFetchTradesSideSequence(BaseExchange exchange, Object skippedProperties, String symbol, String method, Object trades)
+    public CompletableFuture<Object> helperTestFetchTradesSideSequence(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol, String method, Object trades)
     {
 
         return BaseExchange.supplyAsync(() -> {

@@ -884,10 +884,10 @@ public class Mercado extends MercadoApi
         Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeTimestamp(order, "created_timestamp");
         // the order fee is charged in the base currency on buys and in the quote currency on sells
-        Object feeCurrency = null;
+        String feeCurrency = null;
         if (!java.util.Objects.equals(side, null))
         {
-            feeCurrency = (((java.util.Objects.equals(side, "buy")))) ? marketResolved.get("base") : marketResolved.get("quote");
+            feeCurrency = java.util.Objects.toString((((java.util.Objects.equals(side, "buy")))) ? marketResolved.get("base") : marketResolved.get("quote"), null);
         }
         Map<String, Object> fee = new HashMap<String, Object>();
         fee.put("cost", this.safeString(order, "fee"));

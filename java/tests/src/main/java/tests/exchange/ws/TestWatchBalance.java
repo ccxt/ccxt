@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,15 +16,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchBalance extends BaseTest {
-    public CompletableFuture<Void> testWatchBalance(Exchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Void> testWatchBalance(Exchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchBalance";
-        Object now = exchange.milliseconds();
-        Object ends = TestHelpers.add(now, 15000);
-        while (TestHelpers.isLessThan(now, ends))
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             Object response = new HashMap<String, Object>() {{}};
             Boolean success = true;
@@ -32,7 +33,8 @@ public class TestWatchBalance extends BaseTest {
                 response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchBalance", new Object[]{new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

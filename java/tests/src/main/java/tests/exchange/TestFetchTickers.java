@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchTickers extends BaseTest {
-    public CompletableFuture<Object> testFetchTickers(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchTickers(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -28,29 +28,28 @@ public class TestFetchTickers extends BaseTest {
         // fetchTickers by the outcome handle instead
         if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
         {
-            Object predictionResult = (fetchTickersHelperTest(exchange, skippedProperties, new ArrayList<Object>(Arrays.asList(symbol)))).join();
+            Object predictionResult = (fetchTickersHelperTest(exchange, skippedProperties, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
             return new ArrayList<Object>(Arrays.asList(predictionResult));
         }
-        Object withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, null);
-        Object withSymbol = fetchTickersHelperTest(exchange, skippedProperties, new ArrayList<Object>(Arrays.asList(symbol)));
+        Object withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, null, new HashMap<String, Object>() {{}});
+        Object withSymbol = fetchTickersHelperTest(exchange, skippedProperties, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}});
         Object results = (CompletableFuture.allOf(((CompletableFuture<?>) withoutSymbol), ((CompletableFuture<?>) withSymbol)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) withoutSymbol).join(), ((CompletableFuture<?>) withSymbol).join())))).join();
         fetchTickersAmountsTest(exchange, skippedProperties, ((List<Object>)results).get(0));
         return results;
         });
 
     }
-    public CompletableFuture<Object> fetchTickersHelperTest(BaseExchange exchange, Object skippedProperties, Object argSymbols2, Object... optionalArgs)
+    public CompletableFuture<Object> fetchTickersHelperTest(BaseExchange exchange, Map<String, Object> skippedProperties, List<String> argSymbols2, Map<String, Object> argParams)
     {
-        final Object argSymbols3 = argSymbols2;
+        final List<String> argSymbols3 = argSymbols2;
         return BaseExchange.supplyAsync(() -> {
-            Object argSymbols = argSymbols3;
-        Object argParams = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
+            List<String> argSymbols = argSymbols3;
         String method = "fetchTickers";
-        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{TestHelpers.toStringListArg(argSymbols), TestHelpers.toMapArg(argParams)})).join();
+        Object response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{argSymbols, argParams})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
         List<Object> values = TestHelpers.objectValues(response);
         Object checkedSymbol = null;
-        if (!java.util.Objects.equals(argSymbols, null) && (((List<?>)argSymbols).size() == 1))
+        if (!java.util.Objects.equals(argSymbols, null) && (argSymbols.size() == 1))
         {
             checkedSymbol = (argSymbols == null || 0 >= ((List<?>)argSymbols).size() ? null : ((List<?>)argSymbols).get(0));
         }
@@ -77,28 +76,28 @@ public class TestFetchTickers extends BaseTest {
         });
 
     }
-    public static void fetchTickersAmountsTest(BaseExchange exchange, Object skippedProperties, Object tickers)
+    public static void fetchTickersAmountsTest(BaseExchange exchange, Map<String, Object> skippedProperties, Object tickers)
     {
         List<Object> tickersValues = TestHelpers.objectValues(tickers);
-        if (!(TestHelpers.inOp(skippedProperties, "checkActiveSymbols")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("checkActiveSymbols"))))
         {
             //
             // ensure all "active" symbols have tickers
             //
-            Object nonInactiveMarkets = TestSharedMethods.getActiveMarkets(exchange);
-            Integer notInactiveSymbolsLength = TestHelpers.getArrayLength(nonInactiveMarkets);
+            List<Object> nonInactiveMarkets = TestSharedMethods.getActiveMarkets(exchange);
+            Integer notInactiveSymbolsLength = (nonInactiveMarkets == null ? 0 : nonInactiveMarkets.size());
             Integer obtainedTickersLength = tickersValues.size();
             Double minRatio = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-            Assert(TestHelpers.isGreaterThanOrEqual(obtainedTickersLength, TestHelpers.multiply(notInactiveSymbolsLength, minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + String.valueOf(obtainedTickersLength)) + " tickers, ") + String.valueOf(notInactiveSymbolsLength)) + " active markets"));
+            Assert(TestHelpers.isGreaterThanOrEqual(obtainedTickersLength, (notInactiveSymbolsLength * minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + String.valueOf(obtainedTickersLength)) + " tickers, ") + String.valueOf(notInactiveSymbolsLength)) + " active markets"));
             //
             // ensure tickers length is less than markets length
             //
-            Object allMarkets = exchange.markets;
+            Map<String, Object> allMarkets = exchange.markets;
             if (java.util.Objects.equals(allMarkets, null))
             {
                 return;
             }
-            Integer allMarketsLength = ((Map<String, Object>)allMarkets).size();
+            Integer allMarketsLength = (allMarkets == null ? 0 : allMarkets.size());
             Assert((obtainedTickersLength == null || (allMarketsLength != null && obtainedTickersLength <= allMarketsLength)), (((((((exchange.id + " ") + "fetchTickers") + " must return <= than all markets, but returned: ") + String.valueOf(obtainedTickersLength)) + " tickers, ") + String.valueOf(allMarketsLength)) + " markets"));
         }
     }

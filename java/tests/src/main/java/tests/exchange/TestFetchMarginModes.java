@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchMarginModes extends BaseTest {
-    public CompletableFuture<Object> testFetchMarginModes(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchMarginModes(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {

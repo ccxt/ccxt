@@ -29,7 +29,7 @@ public class TestSharedMethods extends BaseTest {
     }
     public static Object isTemporaryFailure(Object e)
     {
-        return (TestHelpers.isInstance(e, OperationFailed.class)) && (!(TestHelpers.isInstance(e, OnMaintenance.class)));
+        return ((e instanceof OperationFailed)) && (!((e instanceof OnMaintenance)));
     }
     public static Object stringValue(Object value)
     {
@@ -46,9 +46,9 @@ public class TestSharedMethods extends BaseTest {
         }
         return stringVal;
     }
-    public static Object AssertType(BaseExchange exchange, Object skippedProperties, Object entry, Object key, Object format)
+    public static Object AssertType(BaseExchange exchange, Map<String, Object> skippedProperties, Object entry, Object key, Object format)
     {
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return null;
         }
@@ -71,14 +71,14 @@ public class TestSharedMethods extends BaseTest {
         Boolean result = (java.util.Objects.equals(entryKeyVal, null)) || Boolean.TRUE.equals(same_string) || Boolean.TRUE.equals(same_numeric) || Boolean.TRUE.equals(same_boolean) || Boolean.TRUE.equals(same_array) || Boolean.TRUE.equals(same_object);
         return result;
     }
-    public static void AssertStructure(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object format, Object... optionalArgs)
+    public static void AssertStructure(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object format, Object... optionalArgs)
     {
         Object emptyAllowedFor = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object deep = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : false;
         Object logText = logTemplate(exchange, method, entry);
         Assert(!java.util.Objects.equals(entry, null), ("item is null/undefined" + logText));
         // get all expected & predefined keys for this specific item and ensure thos ekeys exist in parsed structure
-        Object allowEmptySkips = exchange.safeList(skippedProperties, "allowNull", new ArrayList<Object>(Arrays.asList()));
+        List<Object> allowEmptySkips = exchange.safeList(skippedProperties, "allowNull", new ArrayList<Object>(Arrays.asList()));
         if (!java.util.Objects.equals(emptyAllowedFor, null))
         {
             emptyAllowedFor = concat(emptyAllowedFor, allowEmptySkips);
@@ -96,7 +96,7 @@ public class TestSharedMethods extends BaseTest {
                 // check when:
                 // - it's not inside "allowe empty values" list
                 // - it's not undefined
-                if ((Boolean.TRUE.equals(emptyAllowedForThisKey) && (java.util.Objects.equals(value, null))) || (TestHelpers.inOp(skippedProperties, i)))
+                if ((Boolean.TRUE.equals(emptyAllowedForThisKey) && (java.util.Objects.equals(value, null))) || ((skippedProperties != null && skippedProperties.containsKey(i))))
                 {
                     continue;
                 }
@@ -108,15 +108,16 @@ public class TestSharedMethods extends BaseTest {
         } else
         {
             Assert(exchange.isDictionary(entry), ("entry is not a dict" + logText));
+            Map<String, Object> entryDict = exchange.extend(entry, new HashMap<String, Object>() {{}});
             List<Object> keys = TestHelpers.objectKeys(format);
             for (var i = 0; i < keys.size(); i++)
             {
                 Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-                if (TestHelpers.inOp(skippedProperties, key))
+                if ((skippedProperties != null && skippedProperties.containsKey(key)))
                 {
                     continue;
                 }
-                Assert(TestHelpers.inOp(entry, key), ((("\"" + stringValue(key)) + "\" key is missing from structure") + logText));
+                Assert((entryDict != null && entryDict.containsKey(key)), ((("\"" + stringValue(key)) + "\" key is missing from structure") + logText));
                 Boolean emptyAllowedForThisKey = (java.util.Objects.equals(emptyAllowedFor, null)) || TestHelpers.isTrue(exchange.inArray(key, emptyAllowedFor));
                 Object value = TestHelpers.GetValue(entry, key);
                 // check when:
@@ -144,7 +145,7 @@ public class TestSharedMethods extends BaseTest {
             }
         }
     }
-    public static void AssertTimestamp(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object... optionalArgs)
+    public static void AssertTimestamp(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object... optionalArgs)
     {
         Object nowToCheck = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object keyNameOrIndex = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "timestamp";
@@ -158,7 +159,8 @@ public class TestSharedMethods extends BaseTest {
         Boolean isDateTimeObject = (keyNameOrIndex instanceof String);
         if (Boolean.TRUE.equals(isDateTimeObject))
         {
-            Assert((TestHelpers.inOp(entry, keyNameOrIndex)), ((("timestamp key \"" + keyNameOrIndex) + "\" is missing from structure") + logText));
+            Map<String, Object> entryDict = exchange.extend(entry, new HashMap<String, Object>() {{}});
+            Assert(((entryDict != null && entryDict.containsKey(keyNameOrIndex))), ((("timestamp key \"" + keyNameOrIndex) + "\" is missing from structure") + logText));
         } else
         {
             // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
@@ -170,18 +172,20 @@ public class TestSharedMethods extends BaseTest {
         {
             Assert((ts instanceof Long || ts instanceof Integer || ts instanceof Float || ts instanceof Double), ("timestamp is not numeric" + logText));
             Assert(((ts instanceof Integer) || (ts instanceof Long)), ("timestamp should be an integer" + logText));
+            Long tsInt = exchange.parseToInt(ts);
             Long minTs = 1230940800000L; // 03 Jan 2009 - first block
             Long maxTs = 2147483648000L; // 19 Jan 2038 - max int
-            Assert(TestHelpers.isGreaterThan(ts, minTs), ((("timestamp is impossible to be before " + String.valueOf(minTs)) + " (03.01.2009)") + logText)); // 03 Jan 2009 - first block
-            Assert(TestHelpers.isLessThan(ts, maxTs), ((("timestamp more than " + String.valueOf(maxTs)) + " (19.01.2038)") + logText)); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+            Assert((tsInt != null && (minTs == null || tsInt > minTs)), ((("timestamp is impossible to be before " + String.valueOf(minTs)) + " (03.01.2009)") + logText)); // 03 Jan 2009 - first block
+            Assert((maxTs != null && (tsInt == null || tsInt < maxTs)), ((("timestamp more than " + String.valueOf(maxTs)) + " (19.01.2038)") + logText)); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
             if (!java.util.Objects.equals(nowToCheck, null))
             {
                 Integer maxMsOffset = 60000; // 1 min
-                Assert(TestHelpers.isLessThan(ts, TestHelpers.add(nowToCheck, maxMsOffset)), ((((("returned item timestamp (" + exchange.iso8601(ts)) + ") is ahead of the current time (") + exchange.iso8601(nowToCheck)) + ")") + logText));
+                Long nowInt = exchange.parseToInt(nowToCheck);
+                Assert(((tsInt == null || tsInt < (nowInt + maxMsOffset))), ((((("returned item timestamp (" + exchange.iso8601(ts)) + ") is ahead of the current time (") + exchange.iso8601(nowToCheck)) + ")") + logText));
             }
         }
     }
-    public static void AssertTimestampAndDatetime(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object... optionalArgs)
+    public static void AssertTimestampAndDatetime(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object... optionalArgs)
     {
         Object nowToCheck = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object keyNameOrIndex = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "timestamp";
@@ -198,8 +202,9 @@ public class TestSharedMethods extends BaseTest {
         if (Boolean.TRUE.equals(isDateTimeObject))
         {
             // we also test 'datetime' here because it's certain sibling of 'timestamp'
-            Assert((TestHelpers.inOp(entry, "datetime")), ("\"datetime\" key is missing from structure" + logText));
-            Object dt = TestHelpers.GetValue(entry, "datetime");
+            Map<String, Object> entryDict = exchange.extend(entry, new HashMap<String, Object>() {{}});
+            Assert(((entryDict != null && entryDict.containsKey("datetime"))), ("\"datetime\" key is missing from structure" + logText));
+            Object dt = entryDict.get("datetime");
             Assert(!java.util.Objects.equals(dt, null) || TestHelpers.isTrue(allowNull), ("timestamp is null" + logText));
             if (!java.util.Objects.equals(dt, null))
             {
@@ -207,27 +212,30 @@ public class TestSharedMethods extends BaseTest {
                 // there are exceptional cases, like getting microsecond-targeted string '2022-08-08T22:03:19.014680Z', so parsed unified timestamp, which carries only 13 digits (millisecond precision) can not be stringified back to microsecond accuracy, causing the bellow Assertion to fail
                 //    Assert (dt === exchange.iso8601 (entry['timestamp']))
                 // so, we have to compare with millisecond accururacy
-                Object dtParsed = exchange.parse8601(dt);
-                Object tsMs = ((Map<String, Object>)entry).get("timestamp");
+                Long dtParsed = exchange.parse8601(dt);
+                Long tsMs = exchange.safeInteger(entry, "timestamp");
                 if (java.util.Objects.equals(dtParsed, null))
                 {
                     Assert(false, (("datetime is not parseable: " + dt) + logText));
                 }
-                Double diff = (Double) TestHelpers.mathAbs(Double.parseDouble(TestHelpers.toString(TestHelpers.subtract(dtParsed, tsMs))));
-                if (TestHelpers.isGreaterThanOrEqual(diff, 500))
+                if (!java.util.Objects.equals(tsMs, null))
                 {
-                    Object dtParsedString = exchange.iso8601(dtParsed);
-                    Object dtEntryString = exchange.iso8601(tsMs);
-                    Assert(false, ((((("datetime is not iso8601 of timestamp:" + dtParsedString) + "(string) != ") + dtEntryString) + "(from ts)") + logText));
+                    Double diff = Math.abs(Double.parseDouble(String.valueOf((dtParsed - tsMs))));
+                    if (TestHelpers.isGreaterThanOrEqual(diff, 500))
+                    {
+                        Object dtParsedString = exchange.iso8601(dtParsed);
+                        Object dtEntryString = exchange.iso8601(tsMs);
+                        Assert(false, ((((("datetime is not iso8601 of timestamp:" + dtParsedString) + "(string) != ") + dtEntryString) + "(from ts)") + logText));
+                    }
                 }
             }
         }
     }
-    public static void AssertCurrencyCode(BaseExchange exchange, Object skippedProperties, String method, Object entry, String actualCode, Object... optionalArgs)
+    public static void AssertCurrencyCode(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String actualCode, Object... optionalArgs)
     {
         Object expectedCode = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object allowNull = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : true;
-        if ((TestHelpers.inOp(skippedProperties, "currency")) || (TestHelpers.inOp(skippedProperties, "currencyIdAndCode")))
+        if (((skippedProperties != null && skippedProperties.containsKey("currency"))) || ((skippedProperties != null && skippedProperties.containsKey("currencyIdAndCode"))))
         {
             return;
         }
@@ -236,18 +244,18 @@ public class TestSharedMethods extends BaseTest {
         if (!java.util.Objects.equals(actualCode, null))
         {
             Assert((actualCode instanceof String), ("currency code should be either undefined or a string" + logText));
-            Assert((((Map<?, ?>)exchange.currencies).containsKey(actualCode)), ((("currency code (\"" + actualCode) + "\") should be present in exchange.currencies") + logText));
+            Assert(((exchange.currencies != null && exchange.currencies.containsKey(actualCode))), ((("currency code (\"" + actualCode) + "\") should be present in exchange.currencies") + logText));
             if (!java.util.Objects.equals(expectedCode, null))
             {
                 Assert(java.util.Objects.equals(actualCode, expectedCode), ((((("currency code in response (\"" + stringValue(actualCode)) + "\") should be equal to expected code (\"") + stringValue(expectedCode)) + "\")") + logText));
             }
         }
     }
-    public static void AssertValidCurrencyIdAndCode(BaseExchange exchange, Object skippedProperties, String method, Object entry, String currencyId, String currencyCode, Object... optionalArgs)
+    public static void AssertValidCurrencyIdAndCode(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String currencyId, String currencyCode, Object... optionalArgs)
     {
         // this is exclusive exceptional key name to be used in `skip-tests.json`, to skip check for currency id and code
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if ((TestHelpers.inOp(skippedProperties, "currency")) || (TestHelpers.inOp(skippedProperties, "currencyIdAndCode")))
+        if (((skippedProperties != null && skippedProperties.containsKey("currency"))) || ((skippedProperties != null && skippedProperties.containsKey("currencyIdAndCode"))))
         {
             return;
         }
@@ -266,11 +274,11 @@ public class TestSharedMethods extends BaseTest {
             Assert(java.util.Objects.equals(((Map<String, Object>)currencyById).get("code"), currencyCode), TestHelpers.add(((("currencyCode " + stringValue(currencyCode)) + " does not match currency of id: ") + stringValue(currencyId)), logText));
         }
     }
-    public static void AssertSymbol(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
+    public static void AssertSymbol(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
     {
         Object expectedSymbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object allowNull = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -287,15 +295,15 @@ public class TestSharedMethods extends BaseTest {
         Boolean definedValues = !java.util.Objects.equals(actualSymbol, null) && !java.util.Objects.equals(expectedSymbol, null);
         Assert(Boolean.TRUE.equals(definedValues) || TestHelpers.isTrue(allowNull), ("symbols are not defined" + logText));
     }
-    public static void AssertSymbolInMarkets(BaseExchange exchange, Object skippedProperties, String method, String symbol)
+    public static void AssertSymbolInMarkets(BaseExchange exchange, Map<String, Object> skippedProperties, String method, String symbol)
     {
         Object logText = logTemplate(exchange, method, new HashMap<String, Object>() {{}});
-        Assert((!java.util.Objects.equals(exchange.markets, null)) && (((Map<?, ?>)exchange.markets).containsKey(symbol)), ("symbol should be present in exchange.symbols" + logText));
+        Assert((!java.util.Objects.equals(exchange.markets, null)) && ((exchange.markets != null && exchange.markets.containsKey(symbol))), ("symbol should be present in exchange.symbols" + logText));
     }
-    public static void AssertGreater(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertGreater(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -307,10 +315,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(Precise.stringGt(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected to be > ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertGreaterOrEqual(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertGreaterOrEqual(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -322,10 +330,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(Precise.stringGe(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected to be >= ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertLess(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertLess(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -337,10 +345,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(Precise.stringLt(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected to be < ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertLessOrEqual(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertLessOrEqual(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -352,10 +360,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(Precise.stringLe(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected to be <= ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertEqual(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertEqual(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -367,10 +375,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(Precise.stringEq(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected to be equal to ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertUnifiedNetworkCode(BaseExchange exchange, Object skippedProperties, String method, Object entry, String networkCode)
+    public static void AssertUnifiedNetworkCode(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String networkCode)
     {
         // returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
-        if ((TestHelpers.inOp(skippedProperties, "network")) || (java.util.Objects.equals(networkCode, null)))
+        if (((skippedProperties != null && skippedProperties.containsKey("network"))) || (java.util.Objects.equals(networkCode, null)))
         {
             return;
         }
@@ -378,10 +386,10 @@ public class TestSharedMethods extends BaseTest {
         String unifiedCode = exchange.safeString(exchange.networkAliases, networkCode, networkCode);
         Assert(java.util.Objects.equals(unifiedCode, networkCode), (((("network code " + networkCode) + " is an alias, expected the unified code ") + unifiedCode) + logText));
     }
-    public static void AssertNonEqual(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
+    public static void AssertNonEqual(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, String compareTo, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -393,10 +401,10 @@ public class TestSharedMethods extends BaseTest {
             Assert(!Precise.stringEq(value, compareTo), TestHelpers.add(((TestHelpers.add((stringValue(key) + " key (with a value of "), stringValue(value)) + ") was expected not to be equal to ") + stringValue(compareTo)), logText));
         }
     }
-    public static void AssertInArray(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, Object expectedArray, Object... optionalArgs)
+    public static void AssertInArray(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, Object expectedArray, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -410,7 +418,7 @@ public class TestSharedMethods extends BaseTest {
             Assert(exchange.inArray(value, expectedArray), ((((((("\"" + stringValue(key)) + "\" key (value \"") + stringValue(value)) + "\") is not from the expected list : [") + stingifiedArrayValue) + "]") + logText));
         }
     }
-    public static void AssertFeeStructure(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
+    public static void AssertFeeStructure(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
         Object logText = logTemplate(exchange, method, entry);
@@ -418,26 +426,28 @@ public class TestSharedMethods extends BaseTest {
         if (TestHelpers.isTrue(((key instanceof Integer) || (key instanceof Long))))
         {
             Assert((entry instanceof List), ("fee container is expected to be an array" + logText));
-            Assert(TestHelpers.isLessThan(key, ((List<?>)entry).size()), ((("fee key " + keyString) + " was expected to be present in entry") + logText));
+            Assert((exchange.parseToInt(key) < ((List<?>)entry).size()), ((("fee key " + keyString) + " was expected to be present in entry") + logText));
         } else
         {
             Assert(exchange.isDictionary(entry), ("fee container is expected to be a dict" + logText));
-            Assert(TestHelpers.inOp(entry, key), ((TestHelpers.add("fee key \"", key) + "\" was expected to be present in entry") + logText));
+            Map<String, Object> entryDict = exchange.extend(entry, new HashMap<String, Object>() {{}});
+            Assert((entryDict != null && key != null && entryDict.containsKey(key)), ((TestHelpers.add("fee key \"", key) + "\" was expected to be present in entry") + logText));
         }
-        Object feeObject = exchange.safeValue(entry, key);
-        Assert(!java.util.Objects.equals(feeObject, null) || TestHelpers.isTrue(allowNull), ("fee object is null" + logText));
+        boolean feeValue = (exchange.safeValue(entry, key)) != null;
+        Assert(feeValue || TestHelpers.isTrue(allowNull), ("fee object is null" + logText));
         // todo: remove undefined check to make stricter
-        if (!java.util.Objects.equals(feeObject, null))
+        if (feeValue)
         {
-            Assert(TestHelpers.inOp(feeObject, "cost"), TestHelpers.add((keyString + " fee object should contain \"cost\" key"), logText));
-            if (java.util.Objects.equals(TestHelpers.GetValue(feeObject, "cost"), null))
+            Map<String, Object> feeObject = exchange.safeDict(entry, key, new HashMap<String, Object>() {{}});
+            Assert((feeObject != null && feeObject.containsKey("cost")), TestHelpers.add((keyString + " fee object should contain \"cost\" key"), logText));
+            if (java.util.Objects.equals(feeObject.get("cost"), null))
             {
                 return;  // todo: remove undefined check to make stricter
             }
-            Assert((TestHelpers.GetValue(feeObject, "cost") instanceof Long || TestHelpers.GetValue(feeObject, "cost") instanceof Integer || TestHelpers.GetValue(feeObject, "cost") instanceof Float || TestHelpers.GetValue(feeObject, "cost") instanceof Double), TestHelpers.add((keyString + " \"cost\" must be numeric type"), logText));
+            Assert((feeObject.get("cost") instanceof Long || feeObject.get("cost") instanceof Integer || feeObject.get("cost") instanceof Float || feeObject.get("cost") instanceof Double), TestHelpers.add((keyString + " \"cost\" must be numeric type"), logText));
             // AssertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
-            Assert(TestHelpers.inOp(feeObject, "currency"), ((("\"" + keyString) + "\" fee object should contain \"currency\" key") + logText));
-            AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (TestHelpers.GetValue(feeObject, "currency")));
+            Assert((feeObject != null && feeObject.containsKey("currency")), ((("\"" + keyString) + "\" fee object should contain \"currency\" key") + logText));
+            AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (feeObject.get("currency")));
         }
     }
     public static void AssertTimestampOrder(BaseExchange exchange, String method, String codeOrSymbol, Object items, Object... optionalArgs)
@@ -447,7 +457,7 @@ public class TestSharedMethods extends BaseTest {
         {
             if (i > 0)
             {
-                Object currentTs = TestHelpers.GetValue(TestHelpers.GetValue(items, (((long) i) - 1L)), "timestamp");
+                Object currentTs = TestHelpers.GetValue(TestHelpers.GetValue(items, (i - 1L)), "timestamp");
                 Object nextTs = TestHelpers.GetValue((items == null || i < 0 || i >= ((List<?>)items).size() ? null : ((List<?>)items).get(i)), "timestamp");
                 if (!java.util.Objects.equals(currentTs, null) && !java.util.Objects.equals(nextTs, null))
                 {
@@ -458,10 +468,10 @@ public class TestSharedMethods extends BaseTest {
             }
         }
     }
-    public static void AssertInteger(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
+    public static void AssertInteger(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key, Object... optionalArgs)
     {
         Object allowNull = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -477,9 +487,9 @@ public class TestSharedMethods extends BaseTest {
             }
         }
     }
-    public static void checkPrecisionAccuracy(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key)
+    public static void checkPrecisionAccuracy(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key)
     {
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -489,7 +499,7 @@ public class TestSharedMethods extends BaseTest {
             AssertGreater(exchange, skippedProperties, method, entry, key, "0");
             // the below array of integers are inexistent tick-sizes (theoretically technically possible, but not in real-world cases), so in our case, such values probably indicate an incorrectly implemented tick-sizes calculation, so we throw new RuntimeException(e)rror
             List<String> decimalNumbers = new ArrayList<String>(Arrays.asList("2", "3", "4", "5", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16"));
-            if (java.util.Objects.equals(key, "amount") && TestHelpers.inOp(skippedProperties, "precisionAmountAbnormal"))
+            if (java.util.Objects.equals(key, "amount") && (skippedProperties != null && skippedProperties.containsKey("precisionAmountAbnormal")))
             {
                 return;
             }
@@ -507,31 +517,31 @@ public class TestSharedMethods extends BaseTest {
             AssertGreaterOrEqual(exchange, skippedProperties, method, entry, key, "-8"); // in real-world cases, there would not be less than that
         }
     }
-    public static CompletableFuture<Object> fetchBestBidAsk(BaseExchange exchange, String method, String symbol)
+    public static CompletableFuture<List<Double>> fetchBestBidAsk(BaseExchange exchange, String method, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         Object logText = logTemplate(exchange, method, new HashMap<String, Object>() {{}});
         // find out best bid/ask price
-        Object bestBid = null;
-        Object bestAsk = null;
+        Double bestBid = null;
+        Double bestAsk = null;
         String usedMethod = null;
         if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchOrderBook"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchOrderBook"), false)))
         {
             usedMethod = "fetchOrderBook";
             Object orderbook = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchOrderBook", new Object[]{symbol, (Long) null, new HashMap<String, Object>() {{}}})).join();
-            Object bids = exchange.safeList(orderbook, "bids", null);
-            Object asks = exchange.safeList(orderbook, "asks", null);
-            Object bestBidArray = exchange.safeList(bids, 0, null);
-            Object bestAskArray = exchange.safeList(asks, 0, null);
+            List<Object> bids = exchange.safeList(orderbook, "bids", null);
+            List<Object> asks = exchange.safeList(orderbook, "asks", null);
+            List<Object> bestBidArray = exchange.safeList(bids, 0, null);
+            List<Object> bestAskArray = exchange.safeList(asks, 0, null);
             bestBid = exchange.safeNumber(bestBidArray, 0, (Object) null);
             bestAsk = exchange.safeNumber(bestAskArray, 0, (Object) null);
         } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBidsAsks"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchBidsAsks"), false)))
         {
             usedMethod = "fetchBidsAsks";
             Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchBidsAsks", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
-            Object ticker = exchange.safeDict(tickers, symbol, null);
+            Map<String, Object> ticker = exchange.safeDict(tickers, symbol, null);
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
         } else if ((!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTicker"), null)) && (!java.util.Objects.equals(TestHelpers.GetValue(exchange.has, "fetchTicker"), false)))
@@ -544,17 +554,17 @@ public class TestSharedMethods extends BaseTest {
         {
             usedMethod = "fetchTickers";
             Object tickers = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchTickers", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
-            Object ticker = exchange.safeDict(tickers, symbol, null);
+            Map<String, Object> ticker = exchange.safeDict(tickers, symbol, null);
             bestBid = exchange.safeNumber(ticker, "bid", (Object) null);
             bestAsk = exchange.safeNumber(ticker, "ask", (Object) null);
         }
         //
         Assert(!java.util.Objects.equals(bestBid, null) && !java.util.Objects.equals(bestAsk, null), ((((((TestHelpers.add((logText + " "), exchange.id) + " could not get best bid/ask for ") + symbol) + " using ") + usedMethod) + " while testing ") + method));
-        return new ArrayList<Object>(Arrays.asList(bestBid, bestAsk));
+        return new ArrayList<Double>(Arrays.asList(bestBid, bestAsk));
         });
 
     }
-    public static CompletableFuture<Object> fetchOrder(BaseExchange exchange, String symbol, String orderId, Object skippedProperties)
+    public static CompletableFuture<Object> fetchOrder(BaseExchange exchange, String symbol, String orderId, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -562,7 +572,7 @@ public class TestSharedMethods extends BaseTest {
         Object fetchedOrder = null;
         String originalId = orderId;
         // set 'since' to 5 minute ago for optimal results
-        Object sinceTime = TestHelpers.subtract(exchange.milliseconds(), ((1000L * 60L) * 5L));
+        Long sinceTime = (exchange.milliseconds() - ((1000L * 60L) * 5L));
         // iterate
         List<String> methods_singular = new ArrayList<String>(Arrays.asList("fetchOrder", "fetchOpenOrder", "fetchClosedOrder", "fetchCanceledOrder"));
         for (var i = 0; i < methods_singular.size(); i++)
@@ -612,7 +622,7 @@ public class TestSharedMethods extends BaseTest {
         });
 
     }
-    public static void AssertOrderState(BaseExchange exchange, Object skippedProperties, String method, Object order, String AssertedStatus, Object strictCheck)
+    public static void AssertOrderState(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object order, String AssertedStatus, Object strictCheck)
     {
         // note, `strictCheck` is `true` only from "fetchOrder" cases
         Object logText = logTemplate(exchange, method, order);
@@ -679,18 +689,18 @@ public class TestSharedMethods extends BaseTest {
             return;
         }
     }
-    public static Object getActiveMarkets(BaseExchange exchange, Object... optionalArgs)
+    public static List<Object> getActiveMarkets(BaseExchange exchange, Object... optionalArgs)
     {
         Object includeUnknown = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        Object filteredActive = exchange.filterBy(exchange.markets, "active", true);
+        List<Object> filteredActive = exchange.filterBy(exchange.markets, "active", true);
         if (TestHelpers.isTrue(includeUnknown))
         {
-            Object filteredUndefined = exchange.filterBy(exchange.markets, "active", null);
+            List<Object> filteredUndefined = exchange.filterBy(exchange.markets, "active", null);
             return exchange.arrayConcat(filteredActive, filteredUndefined);
         }
         return filteredActive;
     }
-    public static Object removeProxyOptions(BaseExchange exchange, Object skippedProperties)
+    public static Object removeProxyOptions(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
         Object proxyUrl = exchange.checkProxyUrlSettings((String) null, (String) null, (Object) null, (Object) null);
         var httpProxyhttpsProxysocksProxyVariable = exchange.checkProxySettings((String) null, (String) null, (Object) null, (Object) null);
@@ -708,7 +718,7 @@ public class TestSharedMethods extends BaseTest {
         exchange.setProperty(exchange, "socks_proxy", null);
         return new ArrayList<Object>(Arrays.asList(proxyUrl, httpProxy, httpsProxy, socksProxy));
     }
-    public static void setProxyOptions(BaseExchange exchange, Object skippedProperties, String proxyUrl, String httpProxy, String httpsProxy, String socksProxy)
+    public static void setProxyOptions(BaseExchange exchange, Map<String, Object> skippedProperties, String proxyUrl, String httpProxy, String httpsProxy, String socksProxy)
     {
         exchange.proxyUrl = proxyUrl;
         exchange.httpProxy = httpProxy;
@@ -759,7 +769,7 @@ public class TestSharedMethods extends BaseTest {
         }
         Assert(TestHelpers.isTrue(exchange.isDictionary(response)) || Boolean.TRUE.equals(isEmptyArrayResponse), (((((exchange.id + " ") + method) + hintText) + " must return a dict. ") + exchange.json(response)));
     }
-    public static void AssertNonEmtpyArray(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object... optionalArgs)
+    public static void AssertNonEmtpyArray(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object... optionalArgs)
     {
         Object hint = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object logText = logTemplate(exchange, method, entry);
@@ -768,15 +778,15 @@ public class TestSharedMethods extends BaseTest {
             logText = ((logText + " ") + hint);
         }
         Assert((entry instanceof List), ("response is expected to be an array" + logText));
-        if (!(TestHelpers.inOp(skippedProperties, "emptyResponse")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("emptyResponse"))))
         {
             return;
         }
         Assert(((List<?>)entry).size() > 0, (("response is expected to be a non-empty array" + logText) + " (add \"emptyResponse\" in skip-tests.json to skip this check)"));
     }
-    public static void AssertRoundMinuteTimestamp(BaseExchange exchange, Object skippedProperties, String method, Object entry, Object key)
+    public static void AssertRoundMinuteTimestamp(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, Object key)
     {
-        if (TestHelpers.inOp(skippedProperties, key))
+        if ((skippedProperties != null && key != null && skippedProperties.containsKey(key)))
         {
             return;
         }
@@ -788,7 +798,7 @@ public class TestSharedMethods extends BaseTest {
     {
         return java.util.Objects.equals(exchange.json(a), exchange.json(b));
     }
-    public static void AssertDeepEqual(BaseExchange exchange, Object skippedProperties, String method, Object a, Object b)
+    public static void AssertDeepEqual(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object a, Object b)
     {
         Object logText = logTemplate(exchange, method, new HashMap<String, Object>() {{}});
         Assert(deepEqual(exchange, a, b), (((("two dicts do not match: " + exchange.json(a)) + " != ") + exchange.json(b)) + logText));
@@ -816,7 +826,7 @@ public class TestSharedMethods extends BaseTest {
             String symbol = exchange.safeString(ticker, "symbol");
             if (!java.util.Objects.equals(symbol, null))
             {
-                if ((!java.util.Objects.equals(exchange.markets, null)) && (((Map<?, ?>)exchange.markets).containsKey(symbol)))
+                if ((!java.util.Objects.equals(exchange.markets, null)) && ((exchange.markets != null && exchange.markets.containsKey(symbol))))
                 {
                     if (!java.util.Objects.equals(exchange.featureValue(symbol, "fetchOHLCV", (String) null, (Object) null), null))
                     {
@@ -840,7 +850,7 @@ public class TestSharedMethods extends BaseTest {
             if (!java.util.Objects.equals(symbol, null))
             {
                 // if it's not in markets, then maybe newly added symbol, so can can compromise there
-                if ((java.util.Objects.equals(exchange.markets, null)) || !((symbol != null && ((Map<?, ?>)exchange.markets).containsKey(symbol))))
+                if ((java.util.Objects.equals(exchange.markets, null)) || !((exchange.markets != null && symbol != null && exchange.markets.containsKey(symbol))))
                 {
                     return;
                 }

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -17,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchClosedOrders extends BaseTest {
-    public CompletableFuture<Object> testFetchClosedOrders(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchClosedOrders(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -25,7 +26,7 @@ public class TestFetchClosedOrders extends BaseTest {
         String method = "fetchClosedOrders";
         Object orders = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchClosedOrders", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol);
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)orders).size(); i++)
         {
             Object order = (orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i));

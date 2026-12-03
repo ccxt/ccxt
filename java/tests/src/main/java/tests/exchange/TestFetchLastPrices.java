@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -17,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLastPrices extends BaseTest {
-    public CompletableFuture<Object> testFetchLastPrices(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchLastPrices(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -25,7 +26,7 @@ public class TestFetchLastPrices extends BaseTest {
         String method = "fetchLastprices";
         // log ('fetching all tickers at once...')
         Object response = new HashMap<String, Object>() {{}};
-        Object checkedSymbol = null;
+        String checkedSymbol = null;
         try
         {
             response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLastPrices", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
@@ -42,7 +43,7 @@ public class TestFetchLastPrices extends BaseTest {
         {
             // todo: symbol check here
             TestLastPrice.testLastPrice(exchange, skippedProperties, method, (values == null || i < 0 || i >= values.size() ? null : values.get(i)), (String) (((String)checkedSymbol)));
-            atLeastOnePassed = Boolean.TRUE.equals(atLeastOnePassed) || (TestHelpers.isGreaterThan(exchange.safeNumber((values == null || i < 0 || i >= values.size() ? null : values.get(i)), "price", (Object) null), 0));
+            atLeastOnePassed = Boolean.TRUE.equals(atLeastOnePassed) || ((java.util.Objects.requireNonNullElse(exchange.safeNumber((values == null || i < 0 || i >= values.size() ? null : values.get(i)), "price", (Object) null), 0.0) > 0));
         }
         Assert(atLeastOnePassed, (((((exchange.id + " ") + method) + " ") + checkedSymbol) + " at least one symbol should pass the test"));
         return true;

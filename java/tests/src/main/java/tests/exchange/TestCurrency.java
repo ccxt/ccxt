@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -17,7 +16,7 @@ import java.util.Map;
 
 
 public class TestCurrency extends BaseTest {
-    public static void testCurrency(BaseExchange exchange, Object skippedProperties, String method, Map<String, Object> entry)
+    public static void testCurrency(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Map<String, Object> entry)
     {
         if (java.util.Objects.equals(entry, null))
         {
@@ -54,11 +53,11 @@ public class TestCurrency extends BaseTest {
             format.put("type", "crypto"); // crypto, fiat, leverage, other
             TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "type", new ArrayList<Object>(Arrays.asList("fiat", "crypto", "leveraged", "other", null))); // todo: remove undefined
             // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-            if (!java.util.Objects.equals(currencyType, "crypto") && (TestHelpers.inOp(skippedProperties, "depositForNonCrypto")))
+            if (!java.util.Objects.equals(currencyType, "crypto") && ((skippedProperties != null && skippedProperties.containsKey("depositForNonCrypto"))))
             {
                 emptyAllowedFor.add("deposit");
             }
-            if (!java.util.Objects.equals(currencyType, "crypto") && (TestHelpers.inOp(skippedProperties, "withdrawForNonCrypto")))
+            if (!java.util.Objects.equals(currencyType, "crypto") && ((skippedProperties != null && skippedProperties.containsKey("withdrawForNonCrypto"))))
             {
                 emptyAllowedFor.add("withdraw");
             }
@@ -70,14 +69,14 @@ public class TestCurrency extends BaseTest {
         //
         TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (entry.get("code")));
         // check if empty networks should be skipped
-        Object networks = exchange.safeDict(entry, "networks", new HashMap<String, Object>() {{}});
-        List<String> networkKeys = new ArrayList<String>(((Map<String, Object>)networks).keySet());
+        Map<String, Object> networks = exchange.safeDict(entry, "networks", new HashMap<String, Object>() {{}});
+        List<String> networkKeys = (networks == null ? new ArrayList<String>() : new ArrayList<String>(networks.keySet()));
         Integer networkKeysLength = networkKeys.size();
         for (var i = 0; (networkKeysLength != null && i < networkKeysLength); i++)
         {
             TestSharedMethods.AssertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (String) ((networkKeys == null || i < 0 || i >= networkKeys.size() ? null : networkKeys.get(i))));
         }
-        if (java.util.Objects.equals(networkKeysLength, 0) && (TestHelpers.inOp(skippedProperties, "skipCurrenciesWithoutNetworks")))
+        if (java.util.Objects.equals(networkKeysLength, 0) && ((skippedProperties != null && skippedProperties.containsKey("skipCurrenciesWithoutNetworks"))))
         {
             return;
         }
@@ -101,7 +100,7 @@ public class TestCurrency extends BaseTest {
         //
         TestSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, entry, "precision");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "fee", "0");
-        if (!(TestHelpers.inOp(skippedProperties, "limits")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("limits"))))
         {
             Object limits = exchange.safeValue(entry, "limits", new HashMap<String, Object>() {{}});
             Object withdrawLimits = exchange.safeValue(limits, "withdraw", new HashMap<String, Object>() {{}});

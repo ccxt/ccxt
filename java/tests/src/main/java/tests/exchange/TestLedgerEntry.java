@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestLedgerEntry extends BaseTest {
-    public static void testLedgerEntry(BaseExchange exchange, Object skippedProperties, String method, Object entry, String requestedCode, Object now)
+    public static void testLedgerEntry(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String requestedCode, Object now)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

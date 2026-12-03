@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -29,7 +30,7 @@ public class TestUnWatchPositions extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> testUnWatchPositions(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testUnWatchPositions(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -48,7 +49,8 @@ public class TestUnWatchPositions extends BaseTest {
             positionsSubscription = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         } catch(Exception e)
         {
-            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }
@@ -74,7 +76,8 @@ public class TestUnWatchPositions extends BaseTest {
             responseAll = (exchange.unWatchPositions((List<String>) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }
@@ -91,7 +94,8 @@ public class TestUnWatchPositions extends BaseTest {
             resubscribeResponse = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{(List<String>) null, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         } catch(Exception e)
         {
-            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
             {
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -18,15 +19,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchMyTrades extends BaseTest {
-    public CompletableFuture<Object> testWatchMyTrades(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchMyTrades(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchMyTrades";
-        Object now = exchange.milliseconds();
-        Object ends = TestHelpers.add(now, 15000);
-        while (TestHelpers.isLessThan(now, ends))
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             Boolean success = true;
             Object response = new ArrayList<Object>(Arrays.asList());
@@ -35,7 +36,8 @@ public class TestWatchMyTrades extends BaseTest {
                 response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchMyTrades", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

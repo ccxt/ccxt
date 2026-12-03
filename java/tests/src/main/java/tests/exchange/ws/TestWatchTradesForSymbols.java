@@ -19,20 +19,20 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchTradesForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchTradesForSymbols(Exchange exchange, Object skippedProperties, Object symbols)
+    public CompletableFuture<Object> testWatchTradesForSymbols(Exchange exchange, Map<String, Object> skippedProperties, Object symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchTradesForSymbols";
         String logText = (((((exchange.id + " ") + method) + " [symbols: ") + exchange.json(symbols)) + "] ");
-        Object now = exchange.milliseconds();
-        Object ends = TestHelpers.add(now, 30000);
+        Long now = exchange.milliseconds();
+        Long ends = (now + 30000L);
         Integer symbolsLength = ((List<?>)symbols).size();
         List<String> returnedSymbols = new ArrayList<String>(Arrays.asList());
         Boolean allReceived = false;
         // keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
-        while ((TestHelpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(allReceived))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(allReceived))
         {
             Object response = null;
             Boolean success = true;
@@ -41,7 +41,8 @@ public class TestWatchTradesForSymbols extends BaseTest {
                 response = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchTradesForSymbols", new Object[]{symbols, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

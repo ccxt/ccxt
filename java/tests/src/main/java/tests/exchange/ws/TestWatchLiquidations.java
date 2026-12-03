@@ -9,6 +9,7 @@ import tests.exchange.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -17,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchLiquidations extends BaseTest {
-    public CompletableFuture<Object> testWatchLiquidations(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchLiquidations(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -39,9 +40,9 @@ public class TestWatchLiquidations extends BaseTest {
             return false;
         }
         Object response = new ArrayList<Object>(Arrays.asList());
-        Object now = System.currentTimeMillis();
-        Object ends = TestHelpers.add(now, 10000);
-        while (TestHelpers.isLessThan(now, ends))
+        Long now = System.currentTimeMillis();
+        Long ends = (now + 10000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             try
             {

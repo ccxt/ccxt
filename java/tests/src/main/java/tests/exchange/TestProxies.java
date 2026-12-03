@@ -8,6 +8,7 @@ import io.github.ccxt.errors.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -16,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestProxies extends BaseTest {
-    public CompletableFuture<Object> testProxies(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxies(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -29,7 +30,7 @@ public class TestProxies extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> testProxyUrl(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxyUrl(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -53,7 +54,7 @@ public class TestProxies extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> testHttpProxy(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testHttpProxy(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -76,7 +77,7 @@ public class TestProxies extends BaseTest {
 
     }
     // with the below method we test out all variations of possible proxy options, so at least 2 of them should be set together, and such cases must throw new RuntimeException(e)xception
-    public CompletableFuture<Object> testProxyForExceptions(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxyForExceptions(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {

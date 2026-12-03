@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestMarginMode extends BaseTest {
-    public static void testMarginMode(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testMarginMode(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

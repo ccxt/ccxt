@@ -228,7 +228,7 @@ public class TestSafeMethods extends BaseTest
             // safeList
             Assert(java.util.Objects.equals(exchange.safeList(inputDict, "dict", null), null));
             Assert(java.util.Objects.equals(exchange.safeList(inputList, 1, null), null));
-            Object arrayOfDicts = exchange.safeList(inputDict, "listOfDicts", null);
+            List<Object> arrayOfDicts = exchange.safeList(inputDict, "listOfDicts", null);
             Assert(equals(TestHelpers.GetValue((List<Object>)(arrayOfDicts), 0), new HashMap<String, Object>() {{
                 put( "a", 1 );
             }}));

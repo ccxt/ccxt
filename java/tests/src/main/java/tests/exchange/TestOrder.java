@@ -17,7 +17,7 @@ import java.util.Map;
 
 
 public class TestOrder extends BaseTest {
-    public static void testOrder(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol, Object now)
+    public static void testOrder(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now)
     {
         // prediction-market orders are keyed by an outcome handle, not a `symbol`
         if (TestHelpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
@@ -67,18 +67,19 @@ public class TestOrder extends BaseTest {
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", (String) (exchange.safeString(entry, "remaining")));
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", (String) (exchange.safeString(entry, "filled")));
-        if (!(TestHelpers.inOp(skippedProperties, "trades")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("trades"))))
         {
-            Object skippedNew = exchange.deepExtend(skippedProperties, new HashMap<String, Object>() {{
+            Map<String, Object> skippedNew = exchange.deepExtend(skippedProperties, new HashMap<String, Object>() {{
                 put( "timestamp", true );
                 put( "datetime", true );
                 put( "side", true );
             }});
-            if (!java.util.Objects.equals(((Map<String, Object>)entry).get("trades"), null))
+            List<Object> trades = exchange.safeList(entry, "trades", null);
+            if (!java.util.Objects.equals(trades, null))
             {
-                for (var i = 0; i < TestHelpers.getArrayLength(((Map<String, Object>)entry).get("trades")); i++)
+                for (var i = 0; i < trades.size(); i++)
                 {
-                    TestTrade.testTrade(exchange, skippedNew, method, TestHelpers.GetValue(((Map<String, Object>)entry).get("trades"), i), symbol, now, false);
+                    TestTrade.testTrade(exchange, skippedNew, method, (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i)), symbol, now, false);
                 }
             }
         }

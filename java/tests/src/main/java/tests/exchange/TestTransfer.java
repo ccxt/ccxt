@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestTransfer extends BaseTest {
-    public static void testTransfer(BaseExchange exchange, Object skippedProperties, String method, Object entry, String requestedCode)
+    public static void testTransfer(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String requestedCode)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

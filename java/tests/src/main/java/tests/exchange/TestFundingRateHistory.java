@@ -13,7 +13,7 @@ import java.util.Map;
 
 
 public class TestFundingRateHistory extends BaseTest {
-    public static void testFundingRateHistory(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol)
+    public static void testFundingRateHistory(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );

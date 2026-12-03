@@ -9,7 +9,6 @@ import io.github.ccxt.base.Precise;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -33,7 +32,7 @@ public class TestCreateOrder extends BaseTest {
         return true;
     }
     // ----------------------------------------------------------------------------
-    public CompletableFuture<Object> testCreateOrder(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testCreateOrder(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -54,27 +53,27 @@ public class TestCreateOrder extends BaseTest {
         Object initialQuoteBalance = TestHelpers.GetValue(TestHelpers.GetValue(balance, TestHelpers.GetValue(market, "quote")), "free");
         Assert(!java.util.Objects.equals(initialQuoteBalance, null), (TestHelpers.add((logPrefix + " - testing account not have balance of"), TestHelpers.GetValue(market, "quote")) + " in fetchBalance() which is required to test"));
         tcoDebug(exchange, symbol, (String) (TestHelpers.add((TestHelpers.add((TestHelpers.add((((("fetched balance for " + symbol) + " : ") + String.valueOf(initialBaseBalance)) + " "), TestHelpers.GetValue(market, "base")) + "/"), initialQuoteBalance) + " "), TestHelpers.GetValue(market, "quote"))));
-        var bestBidbestAskVariable = (TestSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol)).join();
-        var bestBid = ((List<Object>) bestBidbestAskVariable).get(0);
-        var bestAsk = ((List<Object>) bestBidbestAskVariable).get(1);
+        Object bestBidAsk = (TestSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol)).join();
+        Double bestBid = exchange.safeNumber(bestBidAsk, 0, 0);
+        Double bestAsk = exchange.safeNumber(bestBidAsk, 1, 0);
         // **************** [Scenario 1 - START] **************** //
         tcoDebug(exchange, symbol, "### SCENARIO 1 ###");
         // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
-        (tcoCreateUnfillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "buy")).join();
+        (tcoCreateUnfillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "buy", null)).join();
         if (Boolean.TRUE.equals(isSwapFuture))
         {
             // for swap markets, we test sell orders too
-            (tcoCreateUnfillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "sell")).join();
+            (tcoCreateUnfillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "sell", null)).join();
         }
         tcoDebug(exchange, symbol, "### SCENARIO 1 PASSED ###");
         // **************** [Scenario 2 - START] **************** //
         tcoDebug(exchange, symbol, "### SCENARIO 2 ###");
         // create an order which IS GUARANTEED to have a fill (full or partial)
-        (tcoCreateFillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "buy")).join();
+        (tcoCreateFillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "buy", null)).join();
         if (Boolean.TRUE.equals(isSwapFuture))
         {
             // for swap markets, we test sell orders too
-            (tcoCreateFillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "sell")).join();
+            (tcoCreateFillableOrder(exchange, (Map<String, Object>) (market), (String) (logPrefix), skippedProperties, bestBid, bestAsk, limitPriceSafetyMultiplierFromMedian, "sell", null)).join();
         }
         tcoDebug(exchange, symbol, "### SCENARIO 2 PASSED ###");
         // **************** [Scenario 3 - START] **************** //
@@ -83,56 +82,55 @@ public class TestCreateOrder extends BaseTest {
 
     }
     // ----------------------------------------------------------------------------
-    public CompletableFuture<Object> tcoCreateUnfillableOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix2, Object skippedProperties, Object bestBid2, Object bestAsk2, Object limitPriceSafetyMultiplierFromMedian, String buyOrSell2, Object... optionalArgs)
+    public CompletableFuture<Object> tcoCreateUnfillableOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix2, Map<String, Object> skippedProperties, Double bestBid2, Double bestAsk2, Double limitPriceSafetyMultiplierFromMedian, String buyOrSell2, Double predefinedAmount)
     {
         final String logPrefix3 = logPrefix2;
-        final Object bestBid3 = bestBid2;
-        final Object bestAsk3 = bestAsk2;
+        final Double bestBid3 = bestBid2;
+        final Double bestAsk3 = bestAsk2;
         final String buyOrSell3 = buyOrSell2;
         return BaseExchange.supplyAsync(() -> {
             String logPrefix = logPrefix3;
-            Object bestBid = bestBid3;
-            Object bestAsk = bestAsk3;
+            Double bestBid = bestBid3;
+            Double bestAsk = bestAsk3;
             String buyOrSell = buyOrSell3;
-        // below we set limit price, where the order will not be completed.
-        // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
-        // test fetched order object
-        // ensure that order is not filled
-        // ensure that order side matches
-        Object predefinedAmount = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         try
         {
             Object symbol = market.get("symbol");
-            Object minimunPrices = exchange.safeDict(market.get("limits"), "price", new HashMap<String, Object>() {{}});
-            Object minimumPrice = TestHelpers.GetValue(minimunPrices, "min");
-            Object maximumPrice = TestHelpers.GetValue(minimunPrices, "max");
-            Object limitBuyPrice_nonFillable = TestHelpers.divide(bestBid, limitPriceSafetyMultiplierFromMedian);
-            if (!java.util.Objects.equals(minimumPrice, null) && TestHelpers.isLessThan(limitBuyPrice_nonFillable, minimumPrice))
+            Map<String, Object> minimunPrices = exchange.safeDict(market.get("limits"), "price", new HashMap<String, Object>() {{}});
+            Double minimumPrice = exchange.safeNumber(minimunPrices, "min", (Object) null);
+            Double maximumPrice = exchange.safeNumber(minimunPrices, "max", (Object) null);
+            // below we set limit price, where the order will not be completed.
+            // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
+            Double limitBuyPrice_nonFillable = (bestBid / limitPriceSafetyMultiplierFromMedian);
+            if (!java.util.Objects.equals(minimumPrice, null) && (limitBuyPrice_nonFillable < minimumPrice))
             {
                 limitBuyPrice_nonFillable = minimumPrice;
             }
-            Object limitSellPrice_nonFillable = TestHelpers.multiply(bestAsk, limitPriceSafetyMultiplierFromMedian);
-            if (!java.util.Objects.equals(maximumPrice, null) && TestHelpers.isGreaterThan(limitSellPrice_nonFillable, maximumPrice))
+            Double limitSellPrice_nonFillable = (bestAsk * limitPriceSafetyMultiplierFromMedian);
+            if (!java.util.Objects.equals(maximumPrice, null) && (limitSellPrice_nonFillable != null && (maximumPrice == null || limitSellPrice_nonFillable > maximumPrice)))
             {
                 limitSellPrice_nonFillable = maximumPrice;
             }
             Object createdOrder = null;
             if (java.util.Objects.equals(buyOrSell, "buy"))
             {
-                Object orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitBuyPrice_nonFillable, predefinedAmount);
+                Double orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitBuyPrice_nonFillable, predefinedAmount);
                 createdOrder = (tcoCreateOrderSafe(exchange, (String) (symbol), "limit", "buy", orderAmount, limitBuyPrice_nonFillable, new HashMap<String, Object>() {{}}, skippedProperties)).join();
             } else
             {
-                Object orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitSellPrice_nonFillable, predefinedAmount);
+                Double orderAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, limitSellPrice_nonFillable, predefinedAmount);
                 createdOrder = (tcoCreateOrderSafe(exchange, (String) (symbol), "limit", "sell", orderAmount, limitSellPrice_nonFillable, new HashMap<String, Object>() {{}}, skippedProperties)).join();
             }
             Object fetchedOrder = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (((Map<String, Object>)createdOrder).get("id")), skippedProperties)).join();
+            // test fetched order object
             if (!java.util.Objects.equals(fetchedOrder, null))
             {
                 TestOrder.testOrder(exchange, skippedProperties, "createOrder", fetchedOrder, (String) (symbol), exchange.milliseconds());
             }
+            // ensure that order is not filled
             TestSharedMethods.AssertOrderState(exchange, skippedProperties, "createdOrder", createdOrder, "open", false);
             TestSharedMethods.AssertOrderState(exchange, skippedProperties, "fetchedOrder", fetchedOrder, "open", true);
+            // ensure that order side matches
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "createdOrder", createdOrder, "side", new ArrayList<Object>(Arrays.asList(null, buyOrSell)));
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "fetchedOrder", fetchedOrder, "side", new ArrayList<Object>(Arrays.asList(null, buyOrSell)));
             (tcoCancelOrder(exchange, (String) (symbol), ((Map<String, Object>)createdOrder).get("id"))).join();
@@ -144,46 +142,45 @@ public class TestCreateOrder extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> tcoCreateFillableOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix, Object skippedProperties, Object bestBid2, Object bestAsk2, Object limitPriceSafetyMultiplierFromMedian, String buyOrSellString2, Object... optionalArgs)
+    public CompletableFuture<Object> tcoCreateFillableOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix, Map<String, Object> skippedProperties, Double bestBid2, Double bestAsk2, Double limitPriceSafetyMultiplierFromMedian, String buyOrSellString2, Double predefinedAmount)
     {
-        final Object bestBid3 = bestBid2;
-        final Object bestAsk3 = bestAsk2;
+        final Double bestBid3 = bestBid2;
+        final Double bestAsk3 = bestAsk2;
         final String buyOrSellString3 = buyOrSellString2;
         return BaseExchange.supplyAsync(() -> {
-            Object bestBid = bestBid3;
-            Object bestAsk = bestAsk3;
+            Double bestBid = bestBid3;
+            Double bestAsk = bestAsk3;
             String buyOrSellString = buyOrSellString3;
-        //
-        //
-        // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
-        // now, as order is closed/canceled, we can reliably fetch the order information
-        //
-        // ### close the traded position ###
-        //
-        // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
-        Object predefinedAmount = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         try
         {
             Boolean isSwapFuture = (java.util.Objects.equals(market.get("swap"), true)) || (java.util.Objects.equals(market.get("future"), true));
             Boolean isBuy = (java.util.Objects.equals(buyOrSellString, "buy"));
             String entrySide = ((Boolean.TRUE.equals(isBuy))) ? "buy" : "sell";
             String exitSide = ((Boolean.TRUE.equals(isBuy))) ? "sell" : "buy";
-            Object entryorderPrice = ((Boolean.TRUE.equals(isBuy))) ? TestHelpers.multiply(bestAsk, limitPriceSafetyMultiplierFromMedian) : TestHelpers.divide(bestBid, limitPriceSafetyMultiplierFromMedian);
-            Object exitorderPrice = ((Boolean.TRUE.equals(isBuy))) ? TestHelpers.divide(bestBid, limitPriceSafetyMultiplierFromMedian) : TestHelpers.multiply(bestAsk, limitPriceSafetyMultiplierFromMedian); // todo revise: (tcoMininumCost (exchange, market) / amountToClose) / limitPriceSafetyMultiplierFromMedian;
+            Double entryorderPrice = ((Boolean.TRUE.equals(isBuy))) ? (bestAsk * limitPriceSafetyMultiplierFromMedian) : (bestBid / limitPriceSafetyMultiplierFromMedian);
+            Double exitorderPrice = ((Boolean.TRUE.equals(isBuy))) ? (bestBid / limitPriceSafetyMultiplierFromMedian) : (bestAsk * limitPriceSafetyMultiplierFromMedian); // todo revise: (tcoMininumCost (exchange, market) / amountToClose) / limitPriceSafetyMultiplierFromMedian;
+            //
+            //
             Object symbol = market.get("symbol");
-            Object entryAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, entryorderPrice);
+            Double entryAmount = tcoGetMinimumAmountForLimitPrice(exchange, market, entryorderPrice, null);
             Object entryorderFilled = (tcoCreateOrderSafe(exchange, (String) (symbol), "limit", entrySide, entryAmount, entryorderPrice, new HashMap<String, Object>() {{}}, skippedProperties)).join();
+            // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
             (tcoTryCancelOrder(exchange, (String) (symbol), entryorderFilled, skippedProperties)).join();
+            // now, as order is closed/canceled, we can reliably fetch the order information
             Object entryorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (TestHelpers.GetValue(entryorderFilled, "id")), skippedProperties)).join();
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, entryorderFilled, entryorderFetched, entrySide, entryAmount);
-            Object amountToClose = exchange.safeNumber(entryorderFetched, "filled", (Object) null);
+            //
+            // ### close the traded position ###
+            //
+            Double amountToClose = exchange.safeNumber(entryorderFetched, "filled", (Object) null);
             Map<String, Object> parameters = new HashMap<String, Object>() {{}};
+            // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
             if (Boolean.TRUE.equals(isSwapFuture))
             {
                 parameters.put("reduceOnly", true);
             }
-            Object exitorderPriceArg = (((java.util.Objects.equals(market.get("spot"), true)))) ? null : exitorderPrice;
-            Object exitorderFilled = (tcoCreateOrderSafe(exchange, (String) (symbol), "market", exitSide, amountToClose, exitorderPriceArg, parameters, skippedProperties)).join();
+            Double exitorderPriceArg = (((java.util.Objects.equals(market.get("spot"), true)))) ? null : exitorderPrice;
+            Object exitorderFilled = (tcoCreateOrderSafe(exchange, (String) (symbol), "market", exitSide, amountToClose, exitorderPriceArg, (Map<String, Object>) (parameters), skippedProperties)).join();
             Object exitorderFetched = (TestSharedMethods.fetchOrder(exchange, (String) (symbol), (String) (TestHelpers.GetValue(exitorderFilled, "id")), skippedProperties)).join();
             tcoAssertFilledOrder(exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
         } catch(Exception e)
@@ -194,7 +191,7 @@ public class TestCreateOrder extends BaseTest {
         });
 
     }
-    public Object tcoAssertFilledOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix, Object skippedProperties, Object createdOrder, Object fetchedOrder, String requestedSide, Object requestedAmount)
+    public Object tcoAssertFilledOrder(BaseExchange exchange, Map<String, Object> market, String logPrefix, Map<String, Object> skippedProperties, Object createdOrder, Object fetchedOrder, String requestedSide, Double requestedAmount)
     {
         // test filled amount
         String precisionAmount = exchange.safeString(market.get("precision"), "amount");
@@ -216,12 +213,11 @@ public class TestCreateOrder extends BaseTest {
         return true;
     }
     // ----------------------------------------------------------------------------
-    public CompletableFuture<Object> tcoCancelOrder(BaseExchange exchange, String symbol, Object... optionalArgs)
+    public CompletableFuture<Object> tcoCancelOrder(BaseExchange exchange, String symbol, Object orderId2)
     {
-
+        final Object orderId3 = orderId2;
         return BaseExchange.supplyAsync(() -> {
-
-        Object orderId = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
+            Object orderId = orderId3;
         Object logPrefix = TestSharedMethods.logTemplate(exchange, "createOrder", new ArrayList<Object>(Arrays.asList(symbol)));
         String usedMethod = "";
         Object cancelResult = null;
@@ -247,16 +243,13 @@ public class TestCreateOrder extends BaseTest {
     }
     // ----------------------------------------------------------------------------
     // ----------------------------------------------------------------------------
-    public CompletableFuture<Object> tcoCreateOrderSafe(BaseExchange exchange, String symbol, String orderType2, String side, Object amount, Object... optionalArgs)
+    public CompletableFuture<Object> tcoCreateOrderSafe(BaseExchange exchange, String symbol, String orderType2, String side, Double amount, Object price, Map<String, Object> parameters, Map<String, Object> skippedProperties)
     {
         final String orderType3 = orderType2;
         return BaseExchange.supplyAsync(() -> {
             String orderType = orderType3;
-        Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-        Object skippedProperties = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
         tcoDebug(exchange, symbol, (String) (TestHelpers.add((TestHelpers.add((TestHelpers.add((((("Executing createOrder " + orderType) + " ") + side) + " "), amount) + " "), price) + " "), exchange.json(parameters))));
-        Object order = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{symbol, orderType, side, (Double) (amount), (Double) (price), TestHelpers.toMapArg(parameters)})).join();
+        Object order = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "createOrder", new Object[]{symbol, orderType, side, amount, (Double) (price), parameters})).join();
         try
         {
             TestOrder.testOrder(exchange, skippedProperties, "createOrder", order, symbol, System.currentTimeMillis());
@@ -273,43 +266,42 @@ public class TestCreateOrder extends BaseTest {
         });
 
     }
-    public Object tcoMininumAmount(BaseExchange exchange, Map<String, Object> market)
+    public Double tcoMininumAmount(BaseExchange exchange, Map<String, Object> market)
     {
-        Object amountValues = exchange.safeDict(market.get("limits"), "amount", new HashMap<String, Object>() {{}});
-        Object amountMin = exchange.safeNumber(amountValues, "min", (Object) null);
+        Map<String, Object> amountValues = exchange.safeDict(market.get("limits"), "amount", new HashMap<String, Object>() {{}});
+        Double amountMin = exchange.safeNumber(amountValues, "min", (Object) null);
         Assert(!java.util.Objects.equals(amountMin, null), (TestHelpers.add(TestHelpers.add(exchange.id, " "), market.get("symbol")) + " can not determine minimum amount for order"));
         return amountMin;
     }
-    public Object tcoMininumCost(BaseExchange exchange, Map<String, Object> market)
+    public Double tcoMininumCost(BaseExchange exchange, Map<String, Object> market)
     {
-        Object costValues = exchange.safeDict(market.get("limits"), "cost", new HashMap<String, Object>() {{}});
-        Object costMin = exchange.safeNumber(costValues, "min", (Object) null);
+        Map<String, Object> costValues = exchange.safeDict(market.get("limits"), "cost", new HashMap<String, Object>() {{}});
+        Double costMin = exchange.safeNumber(costValues, "min", (Object) null);
         Assert(!java.util.Objects.equals(costMin, null), (TestHelpers.add(TestHelpers.add(exchange.id, " "), market.get("symbol")) + " can not determine minimum cost for order"));
         return costMin;
     }
-    public Object tcoGetMinimumAmountForLimitPrice(BaseExchange exchange, Map<String, Object> market, Object price, Object... optionalArgs)
+    public Double tcoGetMinimumAmountForLimitPrice(BaseExchange exchange, Map<String, Object> market, Double price, Double predefinedAmount)
     {
         // this method calculates the minimum realistic order amount:
         // at first it checks the "minimum hardcap limit" (i.e. 7 DOGE), however, if exchange also has "minimum cost" limits,
         // then we need to calculate the amount using cost, because of price is volatile, today's 7 DOGE cost could be 1$
         // but "minimum cost" requirement could be 5$ (which translates to 35 DOGE amount)
-        Object predefinedAmount = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object minimumAmount = tcoMininumAmount(exchange, market);
-        Object minimumCost = tcoMininumCost(exchange, market);
-        Object finalAmount = minimumAmount;
+        Double minimumAmount = tcoMininumAmount(exchange, market);
+        Double minimumCost = tcoMininumCost(exchange, market);
+        Double finalAmount = minimumAmount;
         if (!java.util.Objects.equals(minimumCost, null))
         {
-            if (TestHelpers.isLessThan(TestHelpers.multiply(finalAmount, price), minimumCost))
+            if (((minimumAmount * price) < minimumCost))
             {
-                finalAmount = TestHelpers.divide(minimumCost, price);
+                finalAmount = (minimumCost / price);
             }
         }
         if (!java.util.Objects.equals(predefinedAmount, null))
         {
-            finalAmount = TestHelpers.mathMax(finalAmount, predefinedAmount);
+            finalAmount = Math.max(finalAmount, predefinedAmount);
         }
         // because it's possible that calculated value might get truncated down in "createOrder" (i.e. 0.129 -> 0.12), we should ensure that final amount * price would bypass minimum cost requirements, by adding the "minimum precision"
-        Object amountPrecision = exchange.safeNumber(market.get("precision"), "amount", (Object) null);
+        Double amountPrecision = exchange.safeNumber(market.get("precision"), "amount", (Object) null);
         Boolean isTickSizePrecision = (exchange.precisionMode == 4);
         if (java.util.Objects.equals(amountPrecision, null))
         {
@@ -319,15 +311,15 @@ public class TestCreateOrder extends BaseTest {
             // todo: remove after TICK_SIZE unification
             if (!Boolean.TRUE.equals(isTickSizePrecision))
             {
-                amountPrecision = TestHelpers.divide(1, Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(TestHelpers.toString(amountPrecision)))); // this converts DECIMAL_PRECISION into TICK_SIZE
+                amountPrecision = (1.0 / Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(amountPrecision)))); // this converts DECIMAL_PRECISION into TICK_SIZE
             }
         }
-        finalAmount = TestHelpers.add(finalAmount, amountPrecision);
-        finalAmount = TestHelpers.multiply(finalAmount, 1.1); // add around 10% to ensure "cost" is enough
+        finalAmount = (finalAmount + amountPrecision);
+        finalAmount = (finalAmount * 1.1); // add around 10% to ensure "cost" is enough
         finalAmount = Double.parseDouble(((String)exchange.decimalToPrecision(finalAmount, 2, TestHelpers.GetValue(market.get("precision"), "amount"), exchange.precisionMode))); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
         return finalAmount;
     }
-    public CompletableFuture<Object> tcoTryCancelOrder(BaseExchange exchange, String symbol, Object order, Object skippedProperties)
+    public CompletableFuture<Object> tcoTryCancelOrder(BaseExchange exchange, String symbol, Object order, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {

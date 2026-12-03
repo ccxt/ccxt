@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLedgerEntry extends BaseTest {
-    public CompletableFuture<Object> testFetchLedgerEntry(BaseExchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Object> testFetchLedgerEntry(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -32,7 +32,7 @@ public class TestFetchLedgerEntry extends BaseTest {
             if (!java.util.Objects.equals(id, null))
             {
                 Object item = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLedgerEntry", new Object[]{id, (String) null, new HashMap<String, Object>() {{}}})).join();
-                Object now = exchange.milliseconds();
+                Long now = exchange.milliseconds();
                 TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, item, code, now);
             }
         }

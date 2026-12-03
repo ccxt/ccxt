@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLedger extends BaseTest {
-    public CompletableFuture<Object> testFetchLedger(BaseExchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Object> testFetchLedger(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -23,7 +24,7 @@ public class TestFetchLedger extends BaseTest {
         String method = "fetchLedger";
         Object items = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchLedger", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, items, code);
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)items).size(); i++)
         {
             TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, (items == null || i < 0 || i >= ((List<?>)items).size() ? null : ((List<?>)items).get(i)), code, now);

@@ -18,32 +18,32 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchCurrencies extends BaseTest {
-    public CompletableFuture<Object> testFetchCurrencies(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchCurrencies(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchCurrencies";
-        Object currencies = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchCurrencies", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Map<String, Object> currencies = (exchange.fetchCurrencies(new HashMap<String, Object>() {{}})).join();
         // todo: try to invent something to avoid undefined undefined, i.e. maybe move into private and force it to have a value
         long numInactiveCurrencies = 0;
-        Object maxInactiveCurrenciesPercentage = exchange.safeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50); // no more than X% currencies should be inactive
+        Long maxInactiveCurrenciesPercentage = exchange.safeInteger(skippedProperties, "maxInactiveCurrenciesPercentage", 50); // no more than X% currencies should be inactive
         List<String> requiredActiveCurrencies = new ArrayList<String>(Arrays.asList("BTC", "ETH", "USDT", "USDC"));
-        Object features = exchange.features;
-        Object featuresSpot = exchange.safeDict(features, "spot", new HashMap<String, Object>() {{}});
-        Object fetchCurrencies = exchange.safeDict(featuresSpot, "fetchCurrencies", new HashMap<String, Object>() {{}});
+        Map<String, Object> features = exchange.features;
+        Map<String, Object> featuresSpot = exchange.safeDict(features, "spot", new HashMap<String, Object>() {{}});
+        Map<String, Object> fetchCurrencies = exchange.safeDict(featuresSpot, "fetchCurrencies", new HashMap<String, Object>() {{}});
         boolean isFetchCurrenciesPrivate = Boolean.TRUE.equals(exchange.safeValue(fetchCurrencies, "private", false));
         if (!isFetchCurrenciesPrivate)
         {
-            List<Object> values = TestHelpers.objectValues(currencies);
+            List<Object> values = new ArrayList<Object>(currencies.values());
             TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values);
             Integer currenciesLength = values.size();
             // ensure exchange returns enough length of currencies
-            Boolean skipAmount = (TestHelpers.inOp(skippedProperties, "amountOfCurrencies"));
+            Boolean skipAmount = ((skippedProperties != null && skippedProperties.containsKey("amountOfCurrencies")));
             Assert(Boolean.TRUE.equals(skipAmount) || (currenciesLength != null && currenciesLength > 5), ((((exchange.id + " ") + method) + " must return at least several currencies, but it returned ") + String.valueOf(currenciesLength)));
             // allow skipped exchanges
-            Boolean skipActive = (TestHelpers.inOp(skippedProperties, "activeCurrenciesQuota"));
-            Boolean skipMajorCurrencyCheck = (TestHelpers.inOp(skippedProperties, "activeMajorCurrencies"));
+            Boolean skipActive = ((skippedProperties != null && skippedProperties.containsKey("activeCurrenciesQuota")));
+            Boolean skipMajorCurrencyCheck = ((skippedProperties != null && skippedProperties.containsKey("activeMajorCurrencies")));
             // loop
             for (var i = 0; (currenciesLength != null && i < currenciesLength); i++)
             {
@@ -67,25 +67,25 @@ public class TestFetchCurrencies extends BaseTest {
                 }
             }
             // check at least X% of currencies are active
-            Object inactiveCurrenciesPercentage = TestHelpers.multiply(((((double) numInactiveCurrencies) / ((double) currenciesLength))), 100);
-            Assert(Boolean.TRUE.equals(skipActive) || (TestHelpers.isLessThan(inactiveCurrenciesPercentage, maxInactiveCurrenciesPercentage)), (((("Percentage of inactive currencies is too high at " + String.valueOf(inactiveCurrenciesPercentage)) + "% that is more than the allowed maximum of ") + String.valueOf(maxInactiveCurrenciesPercentage)) + "%"));
+            Double inactiveCurrenciesPercentage = (((((double) numInactiveCurrencies) / ((double) currenciesLength))) * 100.0);
+            Assert(Boolean.TRUE.equals(skipActive) || ((inactiveCurrenciesPercentage < maxInactiveCurrenciesPercentage)), (((("Percentage of inactive currencies is too high at " + String.valueOf(inactiveCurrenciesPercentage)) + "% that is more than the allowed maximum of ") + String.valueOf(maxInactiveCurrenciesPercentage)) + "%"));
             detectCurrencyConflicts(exchange, currencies);
         }
         return true;
         });
 
     }
-    public Object detectCurrencyConflicts(BaseExchange exchange, Object currencyValues)
+    public Object detectCurrencyConflicts(BaseExchange exchange, Map<String, Object> currencyValues)
     {
         // detect if there are currencies with different ids for the same code
         Map<String, Object> ids = new HashMap<String, Object>() {{}};
-        List<Object> keys = TestHelpers.objectKeys(currencyValues);
+        List<String> keys = (currencyValues == null ? new ArrayList<String>() : new ArrayList<String>(currencyValues.keySet()));
         for (var i = 0; i < keys.size(); i++)
         {
-            Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object currency = TestHelpers.GetValue(currencyValues, key);
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Object currency = (currencyValues == null || key == null ? null : currencyValues.get(key));
             Object code = TestHelpers.GetValue(currency, "code");
-            if (!((code != null && ids.containsKey(code))))
+            if (!((ids != null && code != null && ids.containsKey(code))))
             {
                 ((Map<Object, Object>) (Map<?, ?>) ids).put(code, TestHelpers.GetValue(currency, "id"));
             } else

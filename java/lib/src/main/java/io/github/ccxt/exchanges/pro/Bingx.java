@@ -705,24 +705,12 @@ public class Bingx extends io.github.ccxt.exchanges.Bingx
         {
             request.put("reqType", "sub");
         }
-        Map<String, Object> subscriptionArgs = new HashMap<String, Object>() {{}};
-        if (Boolean.TRUE.equals(this.safeBool(market, "inverse", false)))
-        {
-            subscriptionArgs = new HashMap<String, Object>() {{
-                put( "id", uuid );
-                put( "unsubscribe", false );
-                put( "count", limit );
-                put( "params", paramsSubType );
-            }};
-        } else
-        {
-            subscriptionArgs = new HashMap<String, Object>() {{
-                put( "id", uuid );
-                put( "unsubscribe", false );
-                put( "level", limit );
-                put( "params", paramsSubType );
-            }};
-        }
+        Map<String, Object> subscriptionArgs = new HashMap<String, Object>() {{
+            put( "id", uuid );
+            put( "unsubscribe", false );
+            put( "limit", limit );
+            put( "params", paramsSubType );
+        }};
         io.github.ccxt.ws.WsOrderBook orderbook = (this.<io.github.ccxt.ws.WsOrderBook>watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs)).join();
         return orderbook.limit();
 

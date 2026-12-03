@@ -11941,7 +11941,7 @@ public Map<String, Object> describe()
                 break; // go turns a break inside try into a panic that only ends the iteration
             }
         }
-        Object uniqueResults = result;
+        List<Object> uniqueResults = result;
         if (Boolean.TRUE.equals(removeRepeatedOption))
         {
             uniqueResults = this.removeRepeatedElementsFromArray(result, true);
@@ -12070,7 +12070,7 @@ public Map<String, Object> describe()
         {
             result = this.arrayConcat(result, (results == null || i < 0 || i >= results.size() ? null : results.get(i)));
         }
-        Object uniqueResults = this.removeRepeatedElementsFromArray(result, true);
+        List<Object> uniqueResults = this.removeRepeatedElementsFromArray(result, true);
         Object key = (((java.util.Objects.equals(method, "fetchOHLCV")))) ? 0 : "timestamp";
         return this.filterBySinceLimit(uniqueResults, since, limit, key, false);
 
@@ -12282,13 +12282,13 @@ public Map<String, Object> describe()
         return result;
     }
 
-    public Object removeRepeatedElementsFromArray(Object input, Boolean fallbackToTimestamp)
+    public List<Object> removeRepeatedElementsFromArray(List<Object> input, Boolean fallbackToTimestamp)
     {
         Map<String, Object> uniqueDic = new HashMap<String, Object>() {{}};
         List<Object> uniqueResult = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)input).size(); i++)
+        for (var i = 0; i < input.size(); i++)
         {
-            Object entry = (input == null || i < 0 || i >= ((List<?>)input).size() ? null : ((List<?>)input).get(i));
+            Object entry = (input == null || i < 0 || i >= input.size() ? null : input.get(i));
             String uniqValue = this.safeString(entry, "id");
             if (java.util.Objects.requireNonNullElse(fallbackToTimestamp, true))
             {

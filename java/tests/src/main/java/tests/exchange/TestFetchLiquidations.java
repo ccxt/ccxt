@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLiquidations extends BaseTest {
-    public CompletableFuture<Object> testFetchLiquidations(BaseExchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Object> testFetchLiquidations(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {

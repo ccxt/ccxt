@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -17,13 +18,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchPositions extends BaseTest {
-    public CompletableFuture<Object> testFetchPositions(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchPositions(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchPositions";
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         // without symbol
         Object positions = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "fetchPositions", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, positions, symbol);

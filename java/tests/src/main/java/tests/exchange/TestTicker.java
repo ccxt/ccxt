@@ -18,7 +18,7 @@ import java.util.Map;
 
 
 public class TestTicker extends BaseTest {
-    public static void testTicker(BaseExchange exchange, Object skippedProperties, String method, Object entry, String symbol)
+    public static void testTicker(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol)
     {
         // prediction outcomes are keyed by an outcome handle (not a `symbol`) and trade thin 0..1
         // books where bid==ask and a stale `last` far from the median are normal — skip the
@@ -72,10 +72,10 @@ public class TestTicker extends BaseTest {
         Object market = null;
         Boolean isUnrecognizedSymbol = false;
         Boolean isFetchTickerCalled = java.util.Objects.equals(method, "fetchTicker");
-        Object symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
+        String symbolForMarket = (((!java.util.Objects.equals(symbol, null)))) ? symbol : exchange.safeString(entry, "symbol");
         if (!java.util.Objects.equals(symbolForMarket, null))
         {
-            if ((!java.util.Objects.equals(exchange.markets, null)) && (((Map<?, ?>)exchange.markets).containsKey(symbolForMarket)))
+            if ((!java.util.Objects.equals(exchange.markets, null)) && ((exchange.markets != null && exchange.markets.containsKey(symbolForMarket))))
             {
                 market = exchange.market(symbolForMarket);
             } else
@@ -84,14 +84,14 @@ public class TestTicker extends BaseTest {
             }
         }
         // temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
-        if (!(TestHelpers.inOp(skippedProperties, "checkInactiveMarkets")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("checkInactiveMarkets"))))
         {
             if (!java.util.Objects.equals(market, null) && java.util.Objects.equals(((Map<String, Object>)market).get("active"), false))
             {
                 return;
             }
         }
-        if (TestHelpers.inOp(skippedProperties, "skipNonActiveMarkets"))
+        if ((skippedProperties != null && skippedProperties.containsKey("skipNonActiveMarkets")))
         {
             if (java.util.Objects.equals(market, null) || (!java.util.Objects.equals(((Map<String, Object>)market).get("active"), true)))
             {
@@ -101,7 +101,7 @@ public class TestTicker extends BaseTest {
         // only check "above zero" values if exchange is not supposed to have exotic index markets
         Boolean isStandardMarket = (!java.util.Objects.equals(market, null) && TestHelpers.isTrue(exchange.inArray(((Map<String, Object>)market).get("type"), new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option")))));
         Boolean valuesShouldBePositive = isStandardMarket; // || (market === undefined) atm, no check for index markets
-        if (Boolean.TRUE.equals(valuesShouldBePositive) && !(TestHelpers.inOp(skippedProperties, "positiveValues")))
+        if (Boolean.TRUE.equals(valuesShouldBePositive) && !((skippedProperties != null && skippedProperties.containsKey("positiveValues"))))
         {
             TestSharedMethods.AssertGreater(exchange, skippedProperties, method, entry, "open", "0");
             TestSharedMethods.AssertGreater(exchange, skippedProperties, method, entry, "high", "0");
@@ -133,7 +133,7 @@ public class TestTicker extends BaseTest {
         Object low = exchange.omitZero(exchange.safeString(entry, "low"));
         Object open = exchange.omitZero(exchange.safeString(entry, "open"));
         Object close = exchange.omitZero(exchange.safeString(entry, "close"));
-        if (!(TestHelpers.inOp(skippedProperties, "compareQuoteVolumeBaseVolume")))
+        if (!((skippedProperties != null && skippedProperties.containsKey("compareQuoteVolumeBaseVolume"))))
         {
             // Assert (baseVolumeDefined === quoteVolumeDefined, 'baseVolume or quoteVolume should be either both defined or both undefined' + logText); // No, exchanges might not report both values
             // skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
@@ -146,7 +146,7 @@ public class TestTicker extends BaseTest {
                 String baseLow = Precise.stringMul(baseVolume, low);
                 String baseHigh = Precise.stringMul(baseVolume, high);
                 // to avoid abnormal long precision issues (like https://discord.com/channels/690203284119617602/1338828283902689280/1338846071278927912 )
-                Object mPrecision = exchange.safeDict(market, "precision", null);
+                Map<String, Object> mPrecision = exchange.safeDict(market, "precision", null);
                 String amountPrecision = exchange.safeString(mPrecision, "amount");
                 String tolerance = "1.0001";
                 if (!java.util.Objects.equals(amountPrecision, null))
@@ -186,7 +186,7 @@ public class TestTicker extends BaseTest {
         // percentage is `(change/open) * 100`
         String changeString = exchange.safeString(entry, "change");
         String percentageString = exchange.safeString(entry, "percentage");
-        if ((!java.util.Objects.equals(changeString, null)) && (!java.util.Objects.equals(open, null)) && (!java.util.Objects.equals(close, null)) && !(TestHelpers.inOp(skippedProperties, "compareChange")))
+        if ((!java.util.Objects.equals(changeString, null)) && (!java.util.Objects.equals(open, null)) && (!java.util.Objects.equals(close, null)) && !((skippedProperties != null && skippedProperties.containsKey("compareChange"))))
         {
             // the window is the larger of two roundings: float residue on a change
             // safeTicker derived, which needs a part per million of the price, and an
@@ -211,7 +211,7 @@ public class TestTicker extends BaseTest {
             String difference = Precise.stringAbs(Precise.stringSub(changeString, Precise.stringSub(close, open)));
             Assert(Precise.stringLe(difference, changeWindow), ("`change` should be `last - open`" + logText));
         }
-        if ((!java.util.Objects.equals(changeString, null)) && (!java.util.Objects.equals(percentageString, null)) && (!java.util.Objects.equals(open, null)) && !(TestHelpers.inOp(skippedProperties, "comparePercentage")))
+        if ((!java.util.Objects.equals(changeString, null)) && (!java.util.Objects.equals(percentageString, null)) && (!java.util.Objects.equals(open, null)) && !((skippedProperties != null && skippedProperties.containsKey("comparePercentage"))))
         {
             String derived = Precise.stringMul(Precise.stringDiv(changeString, open), "100");
             // exchanges round the percentage, so allow one part in fifty of the derived
@@ -223,7 +223,7 @@ public class TestTicker extends BaseTest {
             Assert(Precise.stringLe(gap, allowed), ("`percentage` should be `(change/open) * 100`" + logText));
         }
         // open and close should be between High & Low
-        if (!java.util.Objects.equals(high, null) && !java.util.Objects.equals(low, null) && !(TestHelpers.inOp(skippedProperties, "compareOHLC")))
+        if (!java.util.Objects.equals(high, null) && !java.util.Objects.equals(low, null) && !((skippedProperties != null && skippedProperties.containsKey("compareOHLC"))))
         {
             if (!java.util.Objects.equals(open, null))
             {
@@ -259,14 +259,14 @@ public class TestTicker extends BaseTest {
         }
         String askString = exchange.safeString(entry, "ask");
         String bidString = exchange.safeString(entry, "bid");
-        if ((!java.util.Objects.equals(askString, null)) && (!java.util.Objects.equals(bidString, null)) && !(TestHelpers.inOp(skippedProperties, "spread")))
+        if ((!java.util.Objects.equals(askString, null)) && (!java.util.Objects.equals(bidString, null)) && !((skippedProperties != null && skippedProperties.containsKey("spread"))))
         {
             // greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
             TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "ask", (String) (exchange.safeString(entry, "bid")));
         }
         // last price should be within 1% of the bid/ask median price, but let's check only targeted fetchTicker (where tests use major pair like BTC/USDT) to ensure the precision
         String allowedPercentageVariation = "0.01";
-        if (Boolean.TRUE.equals(isFetchTickerCalled) && !java.util.Objects.equals(lastString, null) && !java.util.Objects.equals(bidString, null) && !java.util.Objects.equals(askString, null) && !(TestHelpers.inOp(skippedProperties, "lastBetweenBidAsk")))
+        if (Boolean.TRUE.equals(isFetchTickerCalled) && !java.util.Objects.equals(lastString, null) && !java.util.Objects.equals(bidString, null) && !java.util.Objects.equals(askString, null) && !((skippedProperties != null && skippedProperties.containsKey("lastBetweenBidAsk"))))
         {
             String medianPrice = Precise.stringDiv(Precise.stringAdd(bidString, askString), "2");
             String medianLow = Precise.stringMul(medianPrice, Precise.stringSub("1", allowedPercentageVariation));
@@ -283,7 +283,7 @@ public class TestTicker extends BaseTest {
         // intrinsic). the floors stay: a long option cannot lose more than its
         // premium, so percentage >= -100 and change >= -open hold for options too
         Object isOptionMarket = exchange.safeBool(market, "option", false);
-        if (!(TestHelpers.inOp(skippedProperties, "maxIncrease")) && !Boolean.TRUE.equals(isUnrecognizedSymbol))
+        if (!((skippedProperties != null && skippedProperties.containsKey("maxIncrease"))) && !Boolean.TRUE.equals(isUnrecognizedSymbol))
         {
             //
             // percentage

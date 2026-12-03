@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -18,15 +19,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchPositions extends BaseTest {
-    public CompletableFuture<Object> testWatchPositions(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchPositions(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchPositions";
-        Object now = exchange.milliseconds();
-        Object ends = TestHelpers.add(now, 15000);
-        while (TestHelpers.isLessThan(now, ends))
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             Object response = null;
             Boolean success = true;
@@ -39,7 +40,8 @@ public class TestWatchPositions extends BaseTest {
                 }
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -71,7 +73,8 @@ public class TestWatchPositions extends BaseTest {
                 positionsForSymbols = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, "watchPositions", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
             } catch(Exception e)
             {
-                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestHelpers.isTrue(TestSharedMethods.isTemporaryFailure(eCause)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }

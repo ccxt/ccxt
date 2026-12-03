@@ -7,6 +7,7 @@ import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchTransfers extends BaseTest {
-    public CompletableFuture<Object> testFetchTransfers(BaseExchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Object> testFetchTransfers(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {

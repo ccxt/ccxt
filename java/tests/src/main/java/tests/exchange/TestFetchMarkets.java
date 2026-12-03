@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchMarkets extends BaseTest {
-    public CompletableFuture<Object> testFetchMarkets(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchMarkets(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -43,7 +43,7 @@ public class TestFetchMarkets extends BaseTest {
         {
             Object market = (marketValues == null || i < 0 || i >= ((List<?>)marketValues).size() ? null : ((List<?>)marketValues).get(i));
             Object symbol = TestHelpers.GetValue(market, "symbol");
-            if (!((symbol != null && ids.containsKey(symbol))))
+            if (!((ids != null && symbol != null && ids.containsKey(symbol))))
             {
                 ((Map<Object, Object>) (Map<?, ?>) ids).put(symbol, TestHelpers.GetValue(market, "id"));
             } else

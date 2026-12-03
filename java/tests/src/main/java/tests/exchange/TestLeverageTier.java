@@ -16,7 +16,7 @@ import java.util.Map;
 
 
 public class TestLeverageTier extends BaseTest {
-    public static void testLeverageTier(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testLeverageTier(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "tier", exchange.parseNumber("1") );
