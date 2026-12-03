@@ -1192,7 +1192,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Map<String, Object> market = this.safeMarket(marketId, null, null, marketType);
         String symbol = this.safeString(market, "symbol", "");
         String messageHash = ("orderbook:" + symbol);
-        Object data = this.safeValue(message, "data");
+        List<Object> data = this.safeList(message, "data", null);
         // tokenized stock snapshots arrive as a plain dict instead of a list
         Map<String, Object> rawOrderBook = (Map<String, Object>) this.safeDict(data, 0, this.safeDict(message, "data", null));
         if (java.util.Objects.equals(rawOrderBook, null))

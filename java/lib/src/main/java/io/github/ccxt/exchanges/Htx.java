@@ -7125,7 +7125,6 @@ public class Htx extends HtxApi
         //         "ts": :1682658283024
         //     }
         //
-        Object data = null;
         Map<String, Object> result = null;
         if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
         {
@@ -7153,7 +7152,7 @@ public class Htx extends HtxApi
         {
             if (Boolean.TRUE.equals(isTrigger) || Boolean.TRUE.equals(isTrailingPercentOrder) || Boolean.TRUE.equals(isStopLossTriggerOrder) || Boolean.TRUE.equals(isTakeProfitTriggerOrder))
             {
-                data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+                List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
                 result = this.safeDict(data, 0, new HashMap<String, Object>() {{}});
             } else
             {
@@ -7171,11 +7170,11 @@ public class Htx extends HtxApi
             }});
         } else if (Boolean.TRUE.equals(isStopLossTriggerOrder))
         {
-            data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
+            Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
             result = this.safeDict(data, "sl_order", new HashMap<String, Object>() {{}});
         } else if (Boolean.TRUE.equals(isTakeProfitTriggerOrder))
         {
-            data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
+            Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
             result = this.safeDict(data, "tp_order", new HashMap<String, Object>() {{}});
         } else
         {
