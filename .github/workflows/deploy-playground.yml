@@ -78,9 +78,15 @@ jobs:
           # on the docs box; the box only needs headroom for warm `go run`s, which
           # the 12 GB run cap below covers. To make a language install-only again
           # (e.g. on a small box), add it back: PLAYGROUND_DISABLED=go
+          # PostHog analytics (docs/playground/README.md, "Analytics"): the same repository
+          # variables as docs-fumadocs.yml, so the playground reports to the docs' project.
+          # Unset DOCS_POSTHOG_PROJECT_TOKEN = analytics off (and the egress proxy below keeps
+          # PostHog off its allowlist).
           build-args: |
             NEXT_BASE_PATH=${{ env.BASE_PATH }}
             RUNTIMES_REV=${{ steps.rev.outputs.week }}
+            NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${{ vars.DOCS_POSTHOG_PROJECT_TOKEN }}
+            NEXT_PUBLIC_POSTHOG_HOST=${{ vars.DOCS_POSTHOG_HOST || 'https://eu.i.posthog.com' }}
           # SHA tag enables canary validation + rollback; latest moves only after smoke passes.
           tags: |
             ${{ env.IMAGE }}:latest
@@ -92,6 +98,9 @@ jobs:
           context: docs/playground/proxy
           platforms: linux/amd64
           push: true
+          # Allow the PostHog ingestion host only when the app is built with a token.
+          build-args: |
+            POSTHOG_HOST=${{ vars.DOCS_POSTHOG_PROJECT_TOKEN && (vars.DOCS_POSTHOG_HOST || 'https://eu.i.posthog.com') || '' }}
           tags: |
             ${{ env.IMAGE_PROXY }}:latest
             ${{ env.IMAGE_PROXY }}:${{ github.sha }}
@@ -249,7 +258,8 @@ jobs:
           # container can't route out). Live container is untouched until smoke passes.
           CANARY="${CONTAINER}-canary"
           docker rm -f "$CANARY" 2>/dev/null || true
-          docker run -d --network "$NET_INTERNAL" --ip "$CANARY_IP" $PROXYENV $ENVFILE_ARG $RUNFLAGS $LOGOPTS --name "$CANARY" "$IMAGE:$SHA"
+          # POSTHOG_DISABLED: the smoke runs are not usage, so the canary sends no analytics.
+          docker run -d --network "$NET_INTERNAL" --ip "$CANARY_IP" $PROXYENV $ENVFILE_ARG $RUNFLAGS $LOGOPTS -e POSTHOG_DISABLED=1 --name "$CANARY" "$IMAGE:$SHA"
           if smoke "$CANARY_IP"; then
             docker rm -f "$CANARY"
             docker rm -f "$CONTAINER" 2>/dev/null || true

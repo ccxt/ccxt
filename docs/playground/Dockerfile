@@ -138,6 +138,15 @@ COPY --chown=playground:playground . .
 ARG NEXT_BASE_PATH=""
 ENV NEXT_BASE_PATH=${NEXT_BASE_PATH}
 
+# PostHog analytics (lib/analytics.ts, README "Analytics"). NEXT_PUBLIC_* values are inlined
+# into the browser bundle at build time and also read by the server at runtime. An empty token
+# builds the app with analytics off. The project token is public by design (it only allows
+# sending events). The egress proxy must allow the host: build it with POSTHOG_HOST set.
+ARG NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=""
+ARG NEXT_PUBLIC_POSTHOG_HOST="https://eu.i.posthog.com"
+ENV NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=${NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN} \
+    NEXT_PUBLIC_POSTHOG_HOST=${NEXT_PUBLIC_POSTHOG_HOST}
+
 RUN npm run build
 
 ENV NODE_ENV=production PORT=3000
