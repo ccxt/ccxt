@@ -2246,7 +2246,7 @@ class NewTranspiler {
         const contentIdented = contentLines.map(line => '        ' + line).join('\n');
         const file = [ 'package tests.base;', 'import tests.BaseTest;', 'import io.github.ccxt.Helpers;', '', this.createGeneratedHeader().join('\n'), 'public class TestCryptography extends BaseTest {', contentIdented, '}', ].join('\n')
         log.magenta('→', (csharpFile as any).yellow)
-        overwriteFileAndFolder(csharpFile, routeJavaTestOnlyHelpers(file));
+        overwriteFileAndFolder(csharpFile, file);
     }
     transpileBaseTests(outDir: string, force = true) {
         const baseFolders = { ts: './ts/src/test/base/', };
@@ -2292,7 +2292,7 @@ class NewTranspiler {
                 `public class ${correctedTestName} extends BaseTest`, '{', contentIdented, '}',
             ].join('\n')
             log.magenta('→', (javaFile as any).yellow)
-            overwriteFileAndFolder(javaFile, routeJavaTestOnlyHelpers(nativeJavaTestCoreArgs(file)));
+            overwriteFileAndFolder(javaFile, nativeJavaTestCoreArgs(file));
         }
     }
     capitalize(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -2368,7 +2368,7 @@ class NewTranspiler {
             'package tests.exchange;', 'import io.github.ccxt.Helpers;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.BaseExchange;', 'import tests.BaseTest;',
             'import io.github.ccxt.errors.*;', '', this.createGeneratedHeader().join('\n'), contentIndentend,
         ].join('\n')
-        overwriteFileAndFolder(files.javaFile, routeJavaTestOnlyHelpers(nativeJavaTestCoreArgs(file)));
+        overwriteFileAndFolder(files.javaFile, nativeJavaTestCoreArgs(file));
     }
     async transpileExchangeTests(force = true) {
         const baseFolders = { ts: './ts/src/test/Exchange/', tsBase: './ts/src/test/Exchange/base/', javaBase: EXCHANGE_BASE_FOLDER, java: EXCHANGE_GENERATED_FOLDER, };
@@ -2516,7 +2516,7 @@ class NewTranspiler {
                 ])
                 java = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
             }
-            overwriteFileAndFolder(tests[idx].javaFile, routeJavaTestOnlyHelpers(nativeJavaTestCoreArgs(java)));
+            overwriteFileAndFolder(tests[idx].javaFile, nativeJavaTestCoreArgs(java));
         });
     }
     async transpileTests(force = true) {
@@ -4387,17 +4387,7 @@ export function nativeJavaCoreArgIdentities (content: string): string {
     }
     return changed ? lines.join ('\n') : content;
 }
-// Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges), and a list literal handed to callDynamically alre...
-export function routeJavaTestOnlyHelpers (content: string): string {
-    const re = /\bHelpers\.(callDynamically)\(/g;
-    if (!re.test (content)) return content;
-    re.lastIndex = 0;
-    let out = content.replace (re, 'TestHelpers.$1(');
-    if (!/import\s+tests\.TestHelpers;/.test (out)) {
-        out = out.replace (/import\s+io\.github\.ccxt\.Helpers;/, 'import io.github.ccxt.Helpers;\nimport tests.TestHelpers;');
-    }
-    return out;
-}
+// Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges).
 export function nativeJavaTestCoreArgs (content: string): string {
     content = nativeJavaNestedNewMaps (nativeJavaReassignedNewMap (nativeJavaTopLevelNewMap (content)));
     if (!/Helpers\.(?:toMapArg|toStringListArg)\(/.test (content)) return content;
@@ -4407,10 +4397,7 @@ export function nativeJavaTestCoreArgs (content: string): string {
     const shifted = lines.map ((l, i) => (deep[i] ? l.slice (4) : l)).join ('\n').replace (/\bexchange\.(market|safeMarket)\(/g, 'this.$1(');
     const done = nativeJavaCoreArgIdentities (nativeJavaMapLocalsRetype (shifted)).replace (/\bthis\.(market|safeMarket)\(/g, 'exchange.$1(').split ('\n');
     if (done.length !== lines.length) return content;
-    return done.map ((l, i) => {
-        l = deep[i] ? '    ' + l : l;
-        return l.includes ('Helpers.callDynamically(') ? l.replace (/Helpers\.toStringListArg\((new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\w+\)\))\)/g, '$1') : l;
-    }).join ('\n');
+    return done.map ((l, i) => (deep[i] ? '    ' + l : l)).join ('\n');
 }
 function javaCoreArgIdentitiesSelfTest (): string[] {
     const problems: string[] = [];
