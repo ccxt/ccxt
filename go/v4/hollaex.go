@@ -48,6 +48,7 @@ func (this *Hollaex) Describe() map[string]any {
 			"fetchBorrowRateHistories":       false,
 			"fetchBorrowRateHistory":         false,
 			"fetchClosedOrders":              true,
+			"fetchConvertQuote":              true,
 			"fetchCrossBorrowRate":           false,
 			"fetchCrossBorrowRates":          false,
 			"fetchCurrencies":                true,
@@ -1277,11 +1278,11 @@ func (this *Hollaex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes98119 []any = r1.Value
-		if retRes98119 == nil {
+		var retRes98219 []any = r1.Value
+		if retRes98219 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98119)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes98219)}
 		}
 		return nil
 	}
@@ -1364,6 +1365,87 @@ func (this *Hollaex) ParseBalance(response any) map[string]any {
 		}
 	}
 	return this.SafeBalance(result).(map[string]any)
+}
+
+/**
+ * @method
+ * @name hollaex#fetchConvertQuote
+ * @description fetch a quote for converting from one currency to another
+ * @see https://apidocs.hollaex.com/#convert-quote
+ * @param {string} fromCode the currency that you want to sell and convert from
+ * @param {string} toCode the currency that you want to buy and convert into
+ * @param {float} [amount] how much you want to trade in units of the from currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+ * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+ */
+func (this *Hollaex) FetchConvertQuoteAsync(fromCode string, toCode string, optionalArgs ...any) <-chan AsyncResult[Conversion] {
+	ch := make(chan AsyncResult[Conversion], 1)
+	go this.fetchConvertQuoteBody(ch, fromCode, toCode, optionalArgs...)
+	return ch
+}
+func (this *Hollaex) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fromCode string, toCode string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
+	_ = amount
+	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+
+	r := <-this.LoadMarketsAsync()
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var fromCurrency map[string]any = this.Currency(fromCode)
+	var toCurrency map[string]any = this.Currency(toCode)
+	var request map[string]any = map[string]any{
+		"spending_currency":  fromCurrency["id"],
+		"receiving_currency": toCurrency["id"],
+	}
+	if amount != nil {
+		request["spending_amount"] = this.NumberToString(amount)
+	}
+
+	r1 := <-this.PublicGetQuickTrade(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+
+	//
+	//     {
+	//         "spending_currency": "eth",
+	//         "receiving_currency": "xrp",
+	//         "spending_amount": 0.1,
+	//         "receiving_amount": 175.82,
+	//         "quote_amount": 175.82,
+	//         "expiry": "2026-12-02T12:40:35.873Z",
+	//         "source": "chain"
+	//     }
+	//
+	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(response, fromCurrency, toCurrency)}
+	return nil
+}
+func (this *Hollaex) ParseConversion(conversion any, optionalArgs ...any) Conversion {
+	var fromCurrency map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = fromCurrency
+	var toCurrency map[string]any = GetArgMap(optionalArgs, 1, nil)
+	_ = toCurrency
+	var timestamp *int64 = this.Parse8601(this.SafeString(conversion, "expiry"))
+	var fromCoin *string = this.SafeString(conversion, "spending_currency")
+	var toCoin *string = this.SafeString(conversion, "receiving_currency")
+	return ConversionFromMap(map[string]any{
+		"info":         conversion,
+		"timestamp":    timestamp,
+		"datetime":     this.Iso8601(timestamp),
+		"id":           nil,
+		"fromCurrency": this.SafeCurrencyCode(fromCoin, fromCurrency),
+		"fromAmount":   this.SafeNumber(conversion, "spending_amount"),
+		"toCurrency":   this.SafeCurrencyCode(toCoin, toCurrency),
+		"toAmount":     this.SafeNumber(conversion, "receiving_amount"),
+		"price":        nil,
+		"fee":          nil,
+	})
 }
 
 /**
@@ -1516,11 +1598,11 @@ func (this *Hollaex) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalA
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes114615 []any = OrdersToList(r.Value)
-	if retRes114615 == nil {
+	var retRes120315 []any = OrdersToList(r.Value)
+	if retRes120315 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes114615)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes120315)}
 	}
 	return nil
 }
@@ -1560,11 +1642,11 @@ func (this *Hollaex) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optiona
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes116415 []any = OrdersToList(r.Value)
-	if retRes116415 == nil {
+	var retRes122115 []any = OrdersToList(r.Value)
+	if retRes122115 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes116415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes122115)}
 	}
 	return nil
 }
@@ -3066,6 +3148,33 @@ func (this *Hollaex) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([]
 		return nil, r.Err
 	}
 	var res []OHLCV = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name hollaex#fetchConvertQuote
+ * @description fetch a quote for converting from one currency to another
+ * @see https://apidocs.hollaex.com/#convert-quote
+ * @param {string} fromCode the currency that you want to sell and convert from
+ * @param {string} toCode the currency that you want to buy and convert into
+ * @param {float} [amount] how much you want to trade in units of the from currency
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+ * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+ */
+func (this *Hollaex) FetchConvertQuote(fromCode string, toCode string, options ...FetchConvertQuoteOptions) (Conversion, error) {
+
+	opts := FetchConvertQuoteOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchConvertQuoteAsync(fromCode, toCode, opts.Amount, opts.Params)
+	if r.Err != nil {
+		return Conversion{}, r.Err
+	}
+	var res Conversion = r.Value
 	return res, nil
 }
 
