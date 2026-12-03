@@ -33,7 +33,7 @@ declare class testMainClass {
     importFiles(exchange: Exchange): Promise<boolean>;
     loadCredentialsFromEnv(exchange: Exchange): void;
     expandSettings(exchange: Exchange): void;
-    addPadding(message: string, size: any): string;
+    addPadding(message: string, size: number): string;
     testMethod(methodName: string, exchange: any, args: any[], isPublic: boolean): Promise<boolean>;
     getSkips(exchange: Exchange, methodName: string): string | Dict;
     testSafe(methodName: any, exchange: any, args: any[], isPublic: boolean): Promise<boolean>;

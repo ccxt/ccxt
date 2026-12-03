@@ -97843,6 +97843,14 @@ class Exchange extends _base_Exchange_js__rspack_import_0/* .Exchange */.k5 {
             'cost': 2
         });
     }
+    contractPublicGetFundingRate(params = {}) {
+        return this.request('funding_rate', [
+            'contract',
+            'public'
+        ], 'GET', params, {
+            'cost': 2
+        });
+    }
     contractPublicGetFundingRateSymbol(params = {}) {
         return this.request('funding_rate/{symbol}', [
             'contract',
@@ -187263,7 +187271,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.94');
+_define_property(BaseExchange, "ccxtVersion", '4.5.95');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -243434,6 +243442,7 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
                     'invalid start time': _base_errors_js__rspack_import_1.BadRequest,
                     'invalid end time': _base_errors_js__rspack_import_1.BadRequest,
                     '20003': _base_errors_js__rspack_import_1.ExchangeError,
+                    '25102': _base_errors_js__rspack_import_1.MarketClosed,
                     '01001': _base_errors_js__rspack_import_1.ExchangeError,
                     '40085': _base_errors_js__rspack_import_1.PermissionDenied,
                     '40024': _base_errors_js__rspack_import_1.RestrictedLocation,
@@ -246208,10 +246217,12 @@ class bitget extends _abstract_bitget_js__rspack_import_0/* ["default"] */.A {
             const feeCoin = this.safeString(feeStructure, 'feeCoin');
             const currencyCode = this.safeCurrencyCode(feeCoin);
             const feeCostString = this.safeString2(feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             const deductionString = this.safeString(feeStructure, 'deduction');
-            const deduction = deductionString === 'yes';
+            const shouldNegate = deductionString !== undefined && deductionString !== 'yes';
             let feeCostSigned = feeCostString;
-            if (!deduction) {
+            if (shouldNegate) {
                 feeCostSigned = _base_Precise_js__rspack_import_3/* .Precise.stringNeg */.Y.stringNeg(feeCostString);
             }
             fee = {
@@ -279292,8 +279303,10 @@ class blofin extends _abstract_blofin_js__rspack_import_0/* ["default"] */.A {
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
         const spot = this.safeBool(marketResolved, 'spot', false);
+        const linear = this.safeBool(marketResolved, 'linear', false);
         const quoteVolume = spot ? this.safeString(ticker, 'volCurrency24h') : undefined;
-        const baseVolume = this.safeString(ticker, 'vol24h');
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        const baseVolume = linear ? this.safeString(ticker, 'volCurrency24h') : this.safeString(ticker, 'vol24h');
         const high = this.safeString(ticker, 'high24h');
         const low = this.safeString(ticker, 'low24h');
         return this.safeTicker({
@@ -315343,8 +315356,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         const isPerpetual = settlementPeriod === 'perpetual';
         const isFuture = !isPerpetual && kind.indexOf('future') >= 0;
         const isOption = kind.indexOf('option') >= 0;
-        const comboPosition = kind.indexOf('combo');
-        const isComboMarket = comboPosition >= 0;
+        const isComboMarket = kind.indexOf('combo') >= 0;
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         const settle = this.safeCurrencyCode(settleId);
@@ -315367,7 +315379,14 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         const inverse = isSpot ? undefined : settle !== quote;
         const marketSettle = isSpot ? undefined : settle;
         const marketSettleId = isSpot ? undefined : settleId;
-        const minTradeAmount = this.safeNumber(market, 'min_trade_amount');
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        let minTradeAmountString = this.safeString(market, 'min_trade_amount');
+        const contractSizeString = this.safeString(market, 'contract_size');
+        if (!isSpot && minTradeAmountString !== undefined && contractSizeString !== undefined) {
+            minTradeAmountString = _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(minTradeAmountString, contractSizeString);
+        }
+        const minTradeAmount = this.parseNumber(minTradeAmountString);
         const tickSize = this.safeNumber(market, 'tick_size');
         const isFutureOrOption = isFuture || isOption;
         const expiry = isFutureOrOption ? this.safeInteger(market, 'expiration_timestamp') : undefined;
@@ -315689,17 +315708,13 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */ async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchFundingRateHistory', params);
-        let paramsPaginate = paramsResolved;
-        if (this.isNativeDeribitCredentials()) {
-            const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
-            if (paginate) {
-                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
-            }
-            paramsPaginate = paramsFinal;
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
+        if (paginate) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
         }
         if (symbol === undefined) {
             throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
@@ -315727,10 +315742,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         if (until !== undefined) {
             request['end_timestamp'] = until;
         }
-        let paramsOmitted = paramsPaginate;
-        if (until !== undefined || this.isNativeDeribitCredentials()) {
-            paramsOmitted = this.omit(paramsPaginate, 'until');
-        }
+        const paramsOmitted = this.omit(paramsPaginate, 'until');
         const response = await this.publicGetGetFundingRateHistory(this.extend(request, paramsOmitted));
         //
         //     {
@@ -316882,16 +316894,17 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @ignore
      * @method
      * @name coinbaseinternational#getOrderAmount
-     * @description converts unified native Deribit contract quantities to exchange amount units
+     * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
      * @param {object} market unified market
      * @param {float} amount unified order quantity
      * @returns {string} precision-formatted exchange order amount
      */ getOrderAmount(market, amount) {
-        let exchangeAmount = this.numberToString(amount);
-        if (this.isNativeDeribitCredentials() && this.safeBool(market, 'contract', false)) {
-            exchangeAmount = _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(exchangeAmount, this.safeString(market, 'contractSize'));
+        const amountString = this.amountToPrecision(this.safeString(market, 'symbol'), amount);
+        if (this.safeBool(market, 'contract', false)) {
+            return _base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(amountString, this.safeString(market, 'contractSize'));
         }
-        return this.amountToPrecision(this.safeString(market, 'symbol'), exchangeAmount);
+        return amountString;
     }
     /**
      * @method
@@ -316904,7 +316917,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -316922,27 +316935,20 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let triggerPrice = this.safeNumberN(paramsResolved, [
+        const triggerPrice = this.safeNumberN(paramsResolved, [
             'triggerPrice',
             'stopPrice',
-            'stop_price'
+            'stop_price',
+            'trigger_price'
         ]);
         if (side === undefined) {
             throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
         }
-        if (this.isNativeDeribitCredentials()) {
-            triggerPrice = this.safeNumberN(paramsResolved, [
-                'triggerPrice',
-                'stopPrice',
-                'stop_price',
-                'trigger_price'
-            ]);
-            if (side !== 'buy' && side !== 'sell') {
-                throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a buy or sell side argument');
-            }
-            if (this.safeNumber(paramsResolved, 'stopLossPrice') !== undefined || this.safeNumber(paramsResolved, 'takeProfitPrice') !== undefined) {
-                throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
-            }
+        if (side !== 'buy' && side !== 'sell') {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' createOrder() requires a buy or sell side argument');
+        }
+        if (this.safeNumber(paramsResolved, 'stopLossPrice') !== undefined || this.safeNumber(paramsResolved, 'takeProfitPrice') !== undefined) {
+            throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
         }
         const request = {
             'instrument_name': market['id'],
@@ -316955,27 +316961,20 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             } else {
                 request['type'] = 'stop_market';
             }
-            request['trigger_price'] = triggerPrice;
-            if (this.isNativeDeribitCredentials()) {
-                request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
-            }
+            request['trigger_price'] = this.numberToString(triggerPrice);
+            request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
         }
         if (type === 'limit') {
             if (price === undefined) {
                 throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() requires a price parameter for a limit order types');
             }
-            request['price'] = price;
-            if (this.isNativeDeribitCredentials()) {
-                request['price'] = this.priceToPrecision(symbol, price);
-            }
+            request['price'] = this.priceToPrecision(symbol, price);
         }
         const postOnly = this.safeBool2(paramsResolved, 'postOnly', 'post_only');
         const timeInForce = this.safeString2(paramsResolved, 'tif', 'timeInForce');
-        if (this.isNativeDeribitCredentials()) {
-            const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
-            if (reduceOnly !== undefined) {
-                request['reduce_only'] = reduceOnly;
-            }
+        const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
+        if (reduceOnly !== undefined) {
+            request['reduce_only'] = reduceOnly;
         }
         if (postOnly !== undefined) {
             request['post_only'] = postOnly;
@@ -316999,7 +316998,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
                 request['label'] = brokerId + '-' + this.uuid22();
             }
         }
-        if (this.isNativeDeribitCredentials() && (timeInForce === 'PO' || postOnly === true)) {
+        if (timeInForce === 'PO' || postOnly === true) {
             if (type === 'market') {
                 throw new _base_errors_js__rspack_import_2.InvalidOrder(this.id + ' createOrder() cannot create post-only market orders');
             }
@@ -317007,7 +317006,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             request['reject_post_only'] = true;
             request['time_in_force'] = 'good_til_cancelled';
         }
-        let paramsOrder = this.omit(paramsResolved, [
+        const paramsOrder = this.omit(paramsResolved, [
             'clientOrderId',
             'client_order_id',
             'postOnly',
@@ -317016,14 +317015,10 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             'timeInForce',
             'triggerPrice',
             'stopPrice',
-            'stop_price'
+            'stop_price',
+            'reduceOnly',
+            'reduce_only'
         ]);
-        if (this.isNativeDeribitCredentials()) {
-            paramsOrder = this.omit(paramsOrder, [
-                'reduceOnly',
-                'reduce_only'
-            ]);
-        }
         await this.authenticateV2();
         let response = undefined;
         if (side === 'buy') {
@@ -317174,7 +317169,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         const lastUpdateTimestamp = this.safeInteger(order, 'last_update_timestamp');
         let filled = this.safeNumber(order, 'filled_amount');
         let amount = this.safeNumber(order, 'amount');
-        if (this.isNativeDeribitCredentials() && this.safeBool(marketResolved, 'contract', false)) {
+        if (this.safeBool(marketResolved, 'contract', false)) {
             const contractSize = this.safeString(marketResolved, 'contractSize');
             amount = this.parseNumber(this.safeString(order, 'contracts', _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(this.safeString(order, 'amount'), contractSize)));
             filled = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(this.safeString(order, 'filled_amount'), contractSize));
@@ -317190,28 +317185,20 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         let cost = undefined;
         if (filledString !== undefined && averageString !== undefined) {
             cost = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(filledString, averageString));
-            if (this.isNativeDeribitCredentials() && this.safeBool(marketResolved, 'inverse', false) && !this.safeBool(marketResolved, 'option', false)) {
+            if (this.safeBool(marketResolved, 'inverse', false) && !this.safeBool(marketResolved, 'option', false)) {
                 cost = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(filledString, averageString));
             }
         }
-        let lastTradeTimestamp = lastUpdateTimestamp;
-        let nativeLastUpdateTimestamp = undefined;
-        let orderType = this.safeStringLower(order, 'order_type');
-        let reduceOnly = false;
-        let fee = {};
-        if (this.isNativeDeribitCredentials()) {
-            lastTradeTimestamp = undefined;
-            if (filled !== undefined && filled > 0) {
-                lastTradeTimestamp = lastUpdateTimestamp;
-            }
-            nativeLastUpdateTimestamp = lastUpdateTimestamp;
-            orderType = this.safeStringLower2(order, 'original_order_type', 'order_type');
-            reduceOnly = this.safeBool(order, 'reduce_only', false);
-            fee = {
-                'cost': this.safeNumber(order, 'commission'),
-                'currency': this.safeString(marketResolved, 'settle', this.safeString(marketResolved, 'quote'))
-            };
+        let lastTradeTimestamp = undefined;
+        if (filled !== undefined && filled > 0) {
+            lastTradeTimestamp = lastUpdateTimestamp;
         }
+        const orderType = this.safeStringLower2(order, 'original_order_type', 'order_type');
+        const reduceOnly = this.safeBool(order, 'reduce_only', false);
+        const fee = {
+            'cost': this.safeNumber(order, 'commission'),
+            'currency': this.safeString(marketResolved, 'settle', this.safeString(marketResolved, 'quote'))
+        };
         return this.safeOrder({
             'info': order,
             'id': this.safeString(order, 'order_id'),
@@ -317219,7 +317206,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
-            'lastUpdateTimestamp': nativeLastUpdateTimestamp,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'symbol': marketResolved['symbol'],
             'type': this.parseOrderType(orderType),
             'timeInForce': this.parseTimeInForce(this.safeString(order, 'time_in_force')),
@@ -317374,7 +317361,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -317382,8 +317369,8 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('editOrder', params);
-        if (this.isNativeDeribitCredentials() && amount === undefined && this.safeNumber(paramsResolved, 'contracts') === undefined) {
-            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrder() requires amount or params.contracts on Deribit');
+        if (amount === undefined && this.safeNumber(paramsResolved, 'contracts') === undefined) {
+            throw new _base_errors_js__rspack_import_2.ArgumentsRequired(this.id + ' editOrder() requires amount or params.contracts');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -317404,7 +317391,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             'triggerPrice'
         ]);
         if (triggerPrice !== undefined) {
-            request['trigger_price'] = triggerPrice;
+            request['trigger_price'] = this.numberToString(triggerPrice);
         }
         const paramsOrder = this.omit(paramsResolved, [
             'triggerPrice',
@@ -317539,20 +317526,15 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @param {int} [limit] the maximum number of open order structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
-     * @param {boolean} [params.paginate] native Deribit pagination is not supported
+     * @param {boolean} [params.paginate] pagination is not supported
      * @param {int} [params.offset] offset
      * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchOpenOrders', params);
-        const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchOpenOrders', 'paginate', false);
-        const nativeDeribit = this.isNativeDeribitCredentials();
-        if (nativeDeribit && paginate) {
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchOpenOrders', 'paginate', false);
+        if (paginate) {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchOpenOrders() does not support pagination');
-        }
-        let paramsPaginate = paramsResolved;
-        if (nativeDeribit) {
-            paramsPaginate = paramsFinal;
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -317564,9 +317546,6 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         const request = {
             'instrument_name': market['id']
         };
-        if (!this.isNativeDeribitCredentials() && limit !== undefined) {
-            request['count'] = limit;
-        }
         await this.authenticateV2();
         const response = await this.privateGetGetOpenOrdersByInstrument(this.extend(request, paramsPaginate));
         //
@@ -317606,6 +317585,7 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @name coinbaseinternational#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @param {string} symbol unified market symbol of the trades
@@ -317614,19 +317594,14 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
-     * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {int} [params.until] latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */ async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('fetchMyTrades', params);
-        const [paginate, paramsFinal] = this.handleOptionBoolAndParams(paramsResolved, 'fetchMyTrades', 'paginate', false);
-        const nativeDeribit = this.isNativeDeribitCredentials();
-        if (nativeDeribit && paginate) {
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(paramsResolved, 'fetchMyTrades', 'paginate', false);
+        if (paginate) {
             throw new _base_errors_js__rspack_import_2.NotSupported(this.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters');
-        }
-        let paramsPaginate = paramsResolved;
-        if (nativeDeribit) {
-            paramsPaginate = paramsFinal;
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -317643,18 +317618,13 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             request['count'] = limit;
         }
         const until = this.safeInteger(paramsPaginate, 'until');
-        let paramsOmitted = paramsPaginate;
-        if (this.isNativeDeribitCredentials()) {
-            paramsOmitted = this.omit(paramsPaginate, 'until');
-        }
+        const paramsOmitted = this.omit(paramsPaginate, 'until');
         await this.authenticateV2();
         let response = undefined;
-        if (this.isNativeDeribitCredentials() && (since !== undefined || until !== undefined)) {
+        if (since !== undefined || until !== undefined) {
             request['start_timestamp'] = since !== undefined ? since : 0;
             request['end_timestamp'] = until !== undefined ? until : this.milliseconds();
-            if (this.isNativeDeribitCredentials()) {
-                delete request['include_old'];
-            }
+            delete request['include_old'];
             response = await this.privateGetGetUserTradesByInstrumentAndTime(this.extend(request, paramsOmitted));
         // Documentation example, shared result envelope with get_user_trades_by_instrument.
         // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
@@ -317775,14 +317745,14 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
         const price = this.safeNumber(trade, 'price');
         let amount = this.safeNumber(trade, 'amount');
         const amountString = this.safeString(trade, 'amount');
-        if (this.isNativeDeribitCredentials() && this.safeBool(marketResolved, 'contract', false)) {
+        if (this.safeBool(marketResolved, 'contract', false)) {
             amount = this.parseNumber(this.safeString(trade, 'contracts', _base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(amountString, this.safeString(marketResolved, 'contractSize'))));
         }
         const priceString = this.safeString(trade, 'price');
         let cost = undefined;
         if (amountString !== undefined && priceString !== undefined) {
             cost = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringMul */.Y.stringMul(amountString, priceString));
-            if (this.isNativeDeribitCredentials() && this.safeBool(marketResolved, 'inverse', false) && !this.safeBool(marketResolved, 'option', false)) {
+            if (this.safeBool(marketResolved, 'inverse', false) && !this.safeBool(marketResolved, 'option', false)) {
                 cost = this.parseNumber(_base_Precise_js__rspack_import_3/* .Precise.stringDiv */.Y.stringDiv(amountString, priceString));
             }
         }
@@ -317792,14 +317762,11 @@ class coinbaseinternational extends _abstract_coinbaseinternational_js__rspack_i
             'cost': this.safeNumber(trade, 'fee'),
             'currency': feeCurrency
         };
-        let takerOrMaker = undefined;
-        if (this.isNativeDeribitCredentials()) {
-            const liquidities = {
-                'M': 'maker',
-                'T': 'taker'
-            };
-            takerOrMaker = this.safeString(liquidities, this.safeString(trade, 'liquidity'));
-        }
+        const liquidities = {
+            'M': 'maker',
+            'T': 'taker'
+        };
+        const takerOrMaker = this.safeString(liquidities, this.safeString(trade, 'liquidity'));
         return this.safeTrade({
             'info': trade,
             'id': this.safeString(trade, 'trade_id'),
@@ -388994,6 +388961,7 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
                 'fetchClosedOrders': true,
+                'fetchConvertQuote': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
                 'fetchCurrencies': true,
@@ -389027,6 +388995,7 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
                 'fetchPositions': false,
                 'fetchPositionsRisk': false,
                 'fetchPremiumIndexOHLCV': false,
+                'fetchStatus': true,
                 'fetchTicker': true,
                 'fetchTickers': true,
                 'fetchTrades': true,
@@ -389306,6 +389275,33 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
                 }
             }
         });
+    }
+    /**
+     * @method
+     * @name hollaex#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://apidocs.hollaex.com/#health
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */ async fetchStatus(params = {}) {
+        const response = await this.publicGetHealth(params);
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return {
+            'status': 'ok',
+            'updated': undefined,
+            'eta': undefined,
+            'url': undefined,
+            'info': response
+        };
     }
     /**
      * @method
@@ -390011,6 +390007,59 @@ class hollaex extends _abstract_hollaex_js__rspack_import_0/* ["default"] */.A {
             }
         }
         return this.safeBalance(result);
+    }
+    /**
+     * @method
+     * @name hollaex#fetchConvertQuote
+     * @description fetch a quote for converting from one currency to another
+     * @see https://apidocs.hollaex.com/#convert-quote
+     * @param {string} fromCode the currency that you want to sell and convert from
+     * @param {string} toCode the currency that you want to buy and convert into
+     * @param {float} [amount] how much you want to trade in units of the from currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+     */ async fetchConvertQuote(fromCode, toCode, amount = undefined, params = {}) {
+        await this.loadMarkets();
+        const fromCurrency = this.currency(fromCode);
+        const toCurrency = this.currency(toCode);
+        const request = {
+            'spending_currency': fromCurrency['id'],
+            'receiving_currency': toCurrency['id']
+        };
+        if (amount !== undefined) {
+            request['spending_amount'] = this.numberToString(amount);
+        }
+        const response = await this.publicGetQuickTrade(this.extend(request, params));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return this.parseConversion(response, fromCurrency, toCurrency);
+    }
+    parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
+        const timestamp = this.parse8601(this.safeString(conversion, 'expiry'));
+        const fromCoin = this.safeString(conversion, 'spending_currency');
+        const toCoin = this.safeString(conversion, 'receiving_currency');
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'id': undefined,
+            'fromCurrency': this.safeCurrencyCode(fromCoin, fromCurrency),
+            'fromAmount': this.safeNumber(conversion, 'spending_amount'),
+            'toCurrency': this.safeCurrencyCode(toCoin, toCurrency),
+            'toAmount': this.safeNumber(conversion, 'receiving_amount'),
+            'price': undefined,
+            'fee': undefined
+        };
     }
     /**
      * @method
@@ -404427,6 +404476,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -404508,12 +404558,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         if (trailingTriggerPrice !== undefined) {
             action['activationPx'] = this.priceToPrecision(symbol, trailingTriggerPrice);
         }
-        const signature = this.signL1Action(action, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
+        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -404530,7 +404584,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async createTwapOrder(symbol, side, amount, duration, params = {}) {
@@ -404558,18 +404612,18 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'type': 'twapOrder',
             'twap': orderObj
         };
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
+        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature
         };
-        if (vaultAddress !== undefined) {
-            request['vaultAddress'] = vaultAddress;
-        }
-        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
+        }
+        if (vaultAddress !== undefined) {
+            request['vaultAddress'] = vaultAddress;
         }
         const response = await this.privatePostExchange(request);
         // {
@@ -404604,6 +404658,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async createOrders(orders, params = {}) {
         if (this.markets === undefined) {
@@ -404895,12 +404950,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
                 'f': feeInt
             };
         }
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -404921,6 +404980,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelOrder(id, symbol = undefined, params = {}) {
         if (this.safeBool(params, 'twap', false)) {
@@ -404945,6 +405005,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelOrders(ids, symbol = undefined, params = {}) {
         this.checkRequiredCredentials();
@@ -404991,7 +405052,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelTwapOrder(id, symbol = undefined, params = {}) {
@@ -405011,20 +405072,19 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             't': this.parseToNumeric(id)
         };
         const nonce = this.incrementingNonce();
-        const signature = this.signL1Action(action, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
-        }
-        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        if (expiresAfter !== undefined) {
-            request['expiresAfter'] = expiresAfter;
-            params2 = this.omit(params2, 'expiresAfter');
         }
         const response = await this.privatePostExchange(request);
         //
@@ -405104,9 +405164,13 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         }
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -405124,6 +405188,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */ async cancelOrdersForSymbols(orders, params = {}) {
         this.checkRequiredCredentials();
@@ -405172,9 +405237,13 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         }
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -405206,6 +405275,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} the api result
      */ async cancelAllOrdersAfter(timeout, params = {}) {
         this.checkRequiredCredentials();
@@ -405227,9 +405297,13 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -405380,12 +405454,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const [vaultAddressOption] = this.handleOptionStringAndParams(params2, 'editOrder', 'vaultAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(modifyAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(modifyAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': modifyAction,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -405410,6 +405488,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.vaultAddress] the vault address for order
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -405432,6 +405511,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async editOrders(orders, params = {}) {
         if (this.markets === undefined) {
@@ -406548,6 +406628,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */ async setMarginMode(marginMode, symbol = undefined, params = {}) {
         if (symbol === undefined) {
@@ -406575,12 +406656,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -406778,6 +406863,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */ async setLeverage(leverage, symbol = undefined, params = {}) {
         if (symbol === undefined) {
@@ -406800,12 +406886,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const [vaultAddressOption] = this.handleOptionStringAndParams2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -406831,6 +406921,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */ async addMargin(symbol, amount, params = {}) {
         return await this.modifyMarginHelper(symbol, amount, 'add', params);
@@ -406845,6 +406936,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */ async reduceMargin(symbol, amount, params = {}) {
         return await this.modifyMarginHelper(symbol, amount, 'reduce', params);
@@ -406866,12 +406958,16 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         };
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -408167,7 +408263,15 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         //
         //     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
         //
-        return response;
+        const rows = this.infoList(response);
+        const result = [];
+        for(let i = 0; i < rows.length; i++){
+            const item = this.safeString(rows, i);
+            if (item !== undefined) {
+                result.push(item);
+            }
+        }
+        return result;
     }
     /**
      * @method
@@ -408233,7 +408337,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         //         }
         //     ]
         //
-        return response;
+        return this.infoList(response);
     }
     /**
      * @method
@@ -408292,7 +408396,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         //         }
         //     ]
         //
-        return response;
+        return this.infoList(response);
     }
     /**
      * @method
@@ -408319,7 +408423,7 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         //         }
         //     ]
         //
-        return response;
+        return this.infoList(response);
     }
     /**
      * @method
@@ -408771,9 +408875,13 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
             'side': side,
             'amount': amount,
             'price': price,
-            'params': params2
+            'params': this.omit(params2, 'expiresAfter')
         };
         const globalParams = {};
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        if (expiresAfter !== undefined) {
+            globalParams['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             globalParams['vaultAddress'] = vaultAddress;
         }
@@ -449803,9 +449911,14 @@ class mercado extends _abstract_mercado_js__rspack_import_0/* ["default"] */.A {
         const marketId = this.safeString(order, 'coin_pair');
         const marketResolved = this.safeMarket(marketId, market);
         const timestamp = this.safeTimestamp(order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        let feeCurrency = undefined;
+        if (side !== undefined) {
+            feeCurrency = side === 'buy' ? marketResolved['base'] : marketResolved['quote'];
+        }
         const fee = {
             'cost': this.safeString(order, 'fee'),
-            'currency': marketResolved['quote']
+            'currency': feeCurrency
         };
         const price = this.safeString(order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);
@@ -450270,7 +450383,7 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
                 'fetchFundingIntervals': false,
                 'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
-                'fetchFundingRates': false,
+                'fetchFundingRates': true,
                 'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
@@ -450697,6 +450810,9 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
                                 'cost': 2
                             },
                             'fair_price/{symbol}': {
+                                'cost': 2
+                            },
+                            'funding_rate': {
                                 'cost': 2
                             },
                             'funding_rate/{symbol}': {
@@ -455172,6 +455288,43 @@ class mexc extends _abstract_mexc_js__rspack_import_0/* ["default"] */.A {
         //
         const result = this.safeDict(response, 'data', {});
         return this.parseFundingRate(result, market);
+    }
+    /**
+     * @method
+     * @name mexc#fetchFundingRates
+     * @description fetch the current funding rates of multiple swap markets
+     * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+     * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     */ async fetchFundingRates(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, 'swap');
+        const response = await this.contractPublicGetFundingRate(params);
+        //
+        //     {
+        //         "success": true,
+        //         "code": 0,
+        //         "data": [
+        //             {
+        //                 "symbol": "BTC_USDT",
+        //                 "fundingRate": 0.0001,
+        //                 "maxFundingRate": 0.0018,
+        //                 "minFundingRate": -0.0018,
+        //                 "collectCycle": 8,
+        //                 "nextSettleTime": 1796227200000,
+        //                 "timestamp": 1796216384081,
+        //                 "idxPrice": 60007.2,
+        //                 "fairPrice": 59983.7,
+        //                 "fundingType": 0
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRates(data, symbolsNormalized);
     }
     /**
      * @method
@@ -507964,7 +508117,7 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
                 // a cache miss stays the right trade-off here (the base default is false)
                 'loadAllOutcomes': true,
                 'sandboxMode': false,
-                'outcomeQuoteCurrency': 'USDH',
+                'outcomeQuoteCurrency': 'USDC',
                 'defaultSlippage': 0.05,
                 'zeroAddress': '0x0000000000000000000000000000000000000000',
                 'builderFee': true,
@@ -508336,12 +508489,13 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         const yesLabel = this.safeStringUpper(this.safeDict(sideSpecs, 0, {}), 'name', 'YES');
         const noLabel = this.safeStringUpper(this.safeDict(sideSpecs, 1, {}), 'name', 'NO');
-        const quoteCurrency = this.safeString(this.options, 'outcomeQuoteCurrency', 'USDH');
-        const szDecimals = 4; // outcomes use 4 decimal places
+        const quoteCurrency = this.safeString(outcomeInfo, 'quoteToken', this.safeString(this.options, 'outcomeQuoteCurrency', 'USDC'));
+        const szDecimals = '4'; // outcomes use 4 decimal places
         const active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         const outcomePrecision = {
-            'amount': this.parseNumber(this.parsePrecision(this.numberToString(szDecimals))),
-            'price': 0.0001
+            'amount': this.parseNumber(this.parsePrecision(szDecimals)),
+            'price': this.parseNumber('0.00001')
         };
         const outcomes = [
             {
@@ -508428,8 +508582,8 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
                     'max': undefined
                 },
                 'price': {
-                    'min': 0.0001,
-                    'max': 0.9999
+                    'min': this.parseNumber('0.00001'),
+                    'max': this.parseNumber('0.99999')
                 },
                 'cost': {
                     'min': this.parseNumber('1'),
@@ -509905,8 +510059,8 @@ class hyperliquid extends _abstract_prediction_hyperliquid_js__rspack_import_0/*
     }
     priceToPrecision(outcome, price) {
         const market = this.market(outcome);
-        const prec = this.safeNumber(this.safeDict(market, 'precision', {}), 'price', 0.0001);
-        let decimals = 4;
+        const prec = this.safeNumber(this.safeDict(market, 'precision', {}), 'price', 0.00001);
+        let decimals = 5;
         if (prec === undefined) {
             throw new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' priceToPrecision() missing prec');
         }
@@ -546806,22 +546960,12 @@ class bingx extends _bingx_js__rspack_import_0/* ["default"] */.A {
         if (marketType === 'swap') {
             request['reqType'] = 'sub';
         }
-        let subscriptionArgs = {};
-        if (this.safeBool(market, 'inverse', false)) {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'count': limit,
-                'params': paramsSubType
-            };
-        } else {
-            subscriptionArgs = {
-                'id': uuid,
-                'unsubscribe': false,
-                'level': limit,
-                'params': paramsSubType
-            };
-        }
+        const subscriptionArgs = {
+            'id': uuid,
+            'unsubscribe': false,
+            'limit': limit,
+            'params': paramsSubType
+        };
         const orderbook = await this.watch(url, messageHash, this.deepExtend(request, paramsSubType), subscriptionHash, subscriptionArgs);
         return orderbook.limit();
     }
@@ -571380,7 +571524,7 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -571399,11 +571543,13 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
         const triggerPrice = this.safeNumberN(paramsResolved, [
             'triggerPrice',
             'stopPrice',
-            'stop_price'
+            'stop_price',
+            'trigger_price'
         ]);
         if (triggerPrice !== undefined) {
             request['type'] = type === 'limit' ? 'stop_limit' : 'stop_market';
             request['trigger_price'] = triggerPrice;
+            request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
         }
         if (type === 'limit') {
             if (price === undefined) {
@@ -571412,11 +571558,9 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
             request['price'] = this.parseNumber(this.priceToPrecision(symbol, price));
         }
         const postOnly = this.safeBool2(paramsResolved, 'postOnly', 'post_only');
-        if (this.isNativeDeribitCredentials() === true) {
-            const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
-            if (reduceOnly !== undefined) {
-                request['reduce_only'] = reduceOnly;
-            }
+        const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
+        if (reduceOnly !== undefined) {
+            request['reduce_only'] = reduceOnly;
         }
         if (postOnly !== undefined) {
             request['post_only'] = postOnly;
@@ -571441,7 +571585,7 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
                 request['label'] = brokerId + '-' + this.uuid22();
             }
         }
-        let paramsRequest = this.omit(paramsResolved, [
+        const paramsRequest = this.omit(paramsResolved, [
             'clientOrderId',
             'client_order_id',
             'postOnly',
@@ -571450,14 +571594,10 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
             'tif',
             'triggerPrice',
             'stopPrice',
-            'stop_price'
+            'stop_price',
+            'reduceOnly',
+            'reduce_only'
         ]);
-        if (this.isNativeDeribitCredentials() === true) {
-            paramsRequest = this.omit(paramsRequest, [
-                'reduceOnly',
-                'reduce_only'
-            ]);
-        }
         const result = await this.requestWs('private/' + side, this.extend(request, paramsRequest), true);
         const order = this.safeDict(result, 'order', {});
         order['trades'] = this.safeList(result, 'trades', []);
@@ -571473,7 +571613,7 @@ class coinbaseinternational extends _coinbaseinternational_js__rspack_import_0/*
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -579041,8 +579181,9 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchPositions': true,
-                'unWatchTicker': false,
-                'unWatchTickers': false,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': false,
                 'unWatchOrderBook': true,
@@ -579803,6 +579944,36 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             'method': 'tickers'
         }, params));
     }
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([
+            symbol
+        ], params);
+    }
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchTickers(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchTickers', 'ticker', 'ticker', this.extend({
+            'method': 'tickers'
+        }, params));
+    }
     handleTicker(client, message) {
         //
         //    {
@@ -579836,6 +580007,20 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */ async watchBidsAsks(symbols = undefined, params = {}) {
         return await this.subscribeWatchTickersAndBidsAsks(symbols, 'watchBidsAsks', this.extend({
+            'method': 'book_ticker'
+        }, params));
+    }
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */ async unWatchBidsAsks(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend({
             'method': 'book_ticker'
         }, params));
     }
@@ -579897,6 +580082,38 @@ class gate extends _gate_js__rspack_import_0/* ["default"] */.A {
             return this.filterByArray(this.tickers, 'symbol', symbolsNormalized, true);
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized, true);
+    }
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */ async unSubscribeTickersAndBidsAsks(symbols, callerMethodName, prefix, topic, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const market = this.market(symbolsNormalized[0]);
+        const messageType = this.getTypeByMarket(market);
+        const marketIds = this.marketIds(symbolsNormalized);
+        const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
+        const url = this.getUrlByMarket(market);
+        const channel = messageType + '.' + channelName;
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for(let i = 0; i < symbolsNormalized.length; i++){
+            const symbol = symbolsNormalized[i];
+            subMessageHashes.push(prefix + ':' + symbol);
+            messageHashes.push('unsubscribe:' + prefix + ':' + symbol);
+        }
+        return await this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
     }
     handleTickerAndBidAsk(objectName, client, message) {
         const channel = this.safeString(message, 'channel');
@@ -704200,7 +704417,7 @@ SOFTWARE.
 
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
-const version = '4.5.94';
+const version = '4.5.95';
 //-----------------------------------------------------------------------------
 
 

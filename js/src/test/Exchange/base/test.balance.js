@@ -17,9 +17,12 @@ function testBalance(exchange, skippedProperties, method, entry) {
     testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format);
     const logText = testSharedMethods.logTemplate(exchange, method, entry);
     //
-    const codesTotal = Object.keys(entry['total']);
-    const codesFree = Object.keys(entry['free']);
-    const codesUsed = Object.keys(entry['used']);
+    const totalDict = exchange.safeDict(entry, 'total', {});
+    const freeDict = exchange.safeDict(entry, 'free', {});
+    const usedDict = exchange.safeDict(entry, 'used', {});
+    const codesTotal = Object.keys(totalDict);
+    const codesFree = Object.keys(freeDict);
+    const codesUsed = Object.keys(usedDict);
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesTotal, 'total');
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesFree, 'free');
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesUsed, 'used');
@@ -32,9 +35,9 @@ function testBalance(exchange, skippedProperties, method, entry) {
     for (let i = 0; i < allCodes.length; i++) {
         const code = allCodes[i];
         // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-        assert(code in entry['total'], 'code ' + code + ' not in total' + logText);
-        assert(code in entry['free'], 'code ' + code + ' not in free' + logText);
-        assert(code in entry['used'], 'code ' + code + ' not in used' + logText);
+        assert(code in totalDict, 'code ' + code + ' not in total' + logText);
+        assert(code in freeDict, 'code ' + code + ' not in free' + logText);
+        assert(code in usedDict, 'code ' + code + ' not in used' + logText);
         const total = exchange.safeString(entry['total'], code);
         const free = exchange.safeString(entry['free'], code);
         const used = exchange.safeString(entry['used'], code);

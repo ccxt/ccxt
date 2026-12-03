@@ -31,7 +31,7 @@ function testOptionsNetworks(exchange, skippedProperties) {
         assert('networksById' in exchange.options, 'exchange.options["networksById"] is not set');
         assert(exchange.isDictionary(exchange.options['networksById']), 'exchange.options["networksById"] is not a dict');
         //
-        const networkCodes = Object.keys(exchange.options['networks']);
+        const networkCodes = Object.keys(networks);
         // 3) ensure that the same network-id is not assigned to multiple networkCodes
         const collectedNetworkIds = [];
         for (let i = 0; i < networkCodes.length; i++) {
@@ -57,12 +57,13 @@ function testOptionsNetworks(exchange, skippedProperties) {
             const networkIdConverted = exchange.networkCodeToId(networkCode);
             assert(networkId === networkIdConverted, 'exchange.networkCodeToId ("' + networkCode + '")="' + networkIdConverted + '" does not match exchange.options["networks"]["' + networkCode + '"]="' + networkId + '"');
             // ensure it exists in networksById
-            assert(networkId in exchange.options['networksById'], 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
+            const networksById = exchange.safeDict(exchange.options, 'networksById', {});
+            assert(networkId in networksById, 'exchange.options["networksById"] does not contain networkId "' + networkId + '"');
             // ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if (!exchange.inArray(networkCode, allowedUnifiedAliases)) {
                 assert(exchange.options['networksById'][networkId] === networkCode, 'exchange.options["networksById"]["' + networkId + '"] value is not expected "' + networkCode + '", but: "' + exchange.options['networksById'][networkId] + '"');
                 // check networkIdToCode conversion back
-                const networkCodeConverted = exchange.networkIdToCode(networkId);
+                const networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                 assert(networkCode === networkCodeConverted, 'exchange.networkIdToCode ("' + networkId + '")="' + networkCodeConverted + '" does not match key "' + networkCode + '" of exchange.options["networks"]');
             }
         }

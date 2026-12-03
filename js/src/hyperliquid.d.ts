@@ -957,7 +957,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {string[]} a list of builder addresses
      */
-    fetchApprovedBuilders(params?: Dict): Promise<List>;
+    fetchApprovedBuilders(params?: Dict): Promise<string[]>;
     /**
      * @method
      * @name hyperliquid#fetchVaultDetails
@@ -978,7 +978,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of delegations as returned by the exchange
      */
-    fetchStakingDelegations(params?: Dict): Promise<List>;
+    fetchStakingDelegations(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchStakingSummary
@@ -998,7 +998,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking events as returned by the exchange
      */
-    fetchStakingHistory(params?: Dict): Promise<List>;
+    fetchStakingHistory(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchStakingRewards
@@ -1008,7 +1008,7 @@ export default class hyperliquid extends Exchange {
      * @param {string} [params.user] user address, will default to this.walletAddress if not provided
      * @returns {object[]} a list of staking rewards as returned by the exchange
      */
-    fetchStakingRewards(params?: Dict): Promise<List>;
+    fetchStakingRewards(params?: Dict): Promise<Dict[]>;
     /**
      * @method
      * @name hyperliquid#fetchAccounts

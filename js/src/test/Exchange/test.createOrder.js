@@ -37,7 +37,9 @@ async function testCreateOrder(exchange, skippedProperties, symbol) {
     const initialQuoteBalance = balance[market['quote']]['free'];
     assert(initialQuoteBalance !== undefined, logPrefix + ' - testing account not have balance of' + market['quote'] + ' in fetchBalance() which is required to test');
     tcoDebug(exchange, symbol, 'fetched balance for ' + symbol + ' : ' + initialBaseBalance.toString() + ' ' + market['base'] + '/' + initialQuoteBalance + ' ' + market['quote']);
-    const [bestBid, bestAsk] = await testSharedMethods.fetchBestBidAsk(exchange, 'createOrder', symbol);
+    const bestBidAsk = await testSharedMethods.fetchBestBidAsk(exchange, 'createOrder', symbol);
+    const bestBid = exchange.safeNumber(bestBidAsk, 0, 0);
+    const bestAsk = exchange.safeNumber(bestBidAsk, 1, 0);
     // **************** [Scenario 1 - START] **************** //
     tcoDebug(exchange, symbol, '### SCENARIO 1 ###');
     // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
@@ -69,8 +71,8 @@ async function tcoCreateUnfillableOrder(exchange, market, logPrefix, skippedProp
     try {
         const symbol = market['symbol'];
         const minimunPrices = exchange.safeDict(market['limits'], 'price', {});
-        const minimumPrice = minimunPrices['min'];
-        const maximumPrice = minimunPrices['max'];
+        const minimumPrice = exchange.safeNumber(minimunPrices, 'min');
+        const maximumPrice = exchange.safeNumber(minimunPrices, 'max');
         // below we set limit price, where the order will not be completed.
         // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
         let limitBuyPrice_nonFillable = bestBid / limitPriceSafetyMultiplierFromMedian;
@@ -196,7 +198,7 @@ async function tcoCancelOrder(exchange, symbol, orderId = undefined) {
 }
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-async function tcoCreateOrderSafe(exchange, symbol, orderType, side, amount, price = undefined, params = {}, skippedProperties = {}) {
+async function tcoCreateOrderSafe(exchange, symbol, orderType, side, amount, price, params, skippedProperties) {
     tcoDebug(exchange, symbol, 'Executing createOrder ' + orderType + ' ' + side + ' ' + amount + ' ' + price + ' ' + exchange.json(params));
     const order = await exchange.createOrder(symbol, orderType, side, amount, price, params);
     try {
@@ -232,7 +234,7 @@ function tcoGetMinimumAmountForLimitPrice(exchange, market, price, predefinedAmo
     const minimumCost = tcoMininumCost(exchange, market);
     let finalAmount = minimumAmount;
     if (minimumCost !== undefined) {
-        if (finalAmount * price < minimumCost) {
+        if (minimumAmount * price < minimumCost) {
             finalAmount = minimumCost / price;
         }
     }

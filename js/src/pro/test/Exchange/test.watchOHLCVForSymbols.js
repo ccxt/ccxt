@@ -44,8 +44,9 @@ async function testWatchOHLCVForSymbols(exchange, skippedProperties, symbol) {
             const assertionMessage = exchange.id + ' ' + method + ' ' + symbol + ' ' + chosenTimeframeKey + ' | ' + exchange.json(response);
             assert(exchange.isDictionary(response), 'Response must be a dictionary. ' + assertionMessage);
             assert(symbol in response, 'Response should contain the symbol as key. ' + assertionMessage);
-            const symbolObj = response[symbol];
-            assert(exchange.isDictionary(symbolObj), 'Response.Symbol should be a dictionary. ' + assertionMessage);
+            const symbolObjRaw = response[symbol];
+            assert(exchange.isDictionary(symbolObjRaw), 'Response.Symbol should be a dictionary. ' + assertionMessage);
+            const symbolObj = exchange.extend(symbolObjRaw, {});
             assert(chosenTimeframeKey in symbolObj, 'Response.symbol should contain the timeframe key. ' + assertionMessage);
             const ohlcvs = symbolObj[chosenTimeframeKey];
             assert(Array.isArray(ohlcvs), 'Response.symbol.timeframe should be an array. ' + assertionMessage);
