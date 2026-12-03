@@ -210,7 +210,34 @@ export const CORE_NUMERIC_ARGS = {
     'watchTradesForSymbols': { 1: 'Int64?', 2: 'Int64?' },
     'withdraw': { 1: 'double' },
     'buildOHLCVC': { 2: 'Int64?', 3: 'Int64?' },
+    'fetchDepositsWs': { 1: 'Int64?', 2: 'Int64?' },
+    'fetchOrdersByStatusWs': { 2: 'Int64?', 3: 'Int64?' },
     'fetchPaginatedCallCursor': { 2: 'Int64?' },
+    'fetchPaginatedCallIncremental': { 2: 'Int64?', 3: 'Int64?' },
+    'fetchRestOrderBookSafe': { 1: 'Int64?' },
+    'fetchWithdrawalsWs': { 1: 'Int64?', 2: 'Int64?' },
+    'filterByOutcomesSinceLimit': { 2: 'Int64?', 3: 'Int64?' },
+    'filterBySymbolsSinceLimit': { 2: 'Int64?', 3: 'Int64?' },
+    'parseBorrowRateHistory': { 2: 'Int64?', 3: 'Int64?' },
+    'parseConversions': { 4: 'Int64?', 5: 'Int64?' },
+    'parseFundingRateHistories': { 2: 'Int64?', 3: 'Int64?' },
+    'parseIncomes': { 2: 'Int64?', 3: 'Int64?' },
+    'parseLedger': { 2: 'Int64?', 3: 'Int64?' },
+    'parseLiquidations': { 2: 'Int64?', 3: 'Int64?' },
+    'parseLongShortRatioHistory': { 2: 'Int64?', 3: 'Int64?' },
+    'parseOHLCVs': { 3: 'Int64?', 4: 'Int64?' },
+    'parseOpenInterestsHistory': { 2: 'Int64?', 3: 'Int64?' },
+    'parseOrders': { 2: 'Int64?', 3: 'Int64?' },
+    'parsePredictionOrders': { 2: 'Int64?', 3: 'Int64?' },
+    'parsePredictionTrades': { 2: 'Int64?', 3: 'Int64?' },
+    'parseTrades': { 2: 'Int64?', 3: 'Int64?' },
+    'parseTradesHelper': { 3: 'Int64?', 4: 'Int64?' },
+    'parseTradingViewOHLCV': { 3: 'Int64?', 4: 'Int64?' },
+    'parseTransactions': { 2: 'Int64?', 3: 'Int64?' },
+    'parseTransfers': { 2: 'Int64?', 3: 'Int64?' },
+    'parseWsTrades': { 2: 'Int64?', 3: 'Int64?' },
+    'queryTransactionsByEventType': { 4: 'Int64?', 5: 'Int64?' },
+    'requestWalletHistoryRows': { 3: 'Int64?', 4: 'Int64?' },
 };
 // retype-cs-divide-arith: numeric parameters used in divide(p, N)/divide(N, p) take the C# twin of their TS annotation so the call prints native. Name-keyed, so base and overrides...
 export const RETYPE_CS_DIVIDE_NUMERIC_ARGS = { 'safeDeterministicCall': { 2: 'Int64?', 3: 'Int64?' }, 'fetchPaginatedCallDeterministic': { 2: 'Int64?' }, 'createTwapOrder': { 3: 'double' }, 'fetchPaginatedCallDynamic': { 2: 'Int64?' }, };
@@ -3849,6 +3876,10 @@ function callReturnType (csharp, initializer) {
         const perDeclarationString = CSHARP_STRING_RETURN_METHODS_BY_DECLARATION[methodName];
         if (perDeclarationString !== undefined) { return boundCollectionReturnType (csharp, initializer, methodName, perDeclarationString); }
         // a per-definition numeric helper: same-file proof, no cast (the definition's own signature carries the type, see CSHARP_LOCAL_SAME_FILE_NUMERIC_RETURNS) `this.safeIntegerProduct2...
+        if (methodName === 'requireValue' && initializer.arguments?.length === 2) {
+            const argType = csharpTypeOfValue (csharp, initializer.arguments[0]);
+            if (argType === 'Int64?') { return 'Int64?'; }
+        }
         if (methodName === 'safeIntegerProduct2') { return (initializer.arguments?.length === 4) ? 'Int64?' : undefined; }
         if (methodName === 'filterOutByArray' && initializer.arguments?.length === 3) { return 'Dictionary<string, object>'; }
         const localType = CSHARP_LOCAL_THIS_RETURN_TYPES[methodName];
@@ -4102,6 +4133,8 @@ function conditionalArmType (csharp, node, context) {
     if (omitZeroStringProducer (csharp, node, context)) { return 'string?'; }
     const omitArm = omitDictionaryArmType (csharp, node, context);
     if (omitArm !== undefined) { return omitArm; }
+    const chain = liftedIntegerChain (csharp, node, context);
+    if (chain !== undefined && chain.nullable) { return 'Int64?'; }
     let arm = stripParens (node);
     // the `this.<member>` rule applies to every tier: a read of a base property with a concrete C# declared type has that static type at the arm, prediction tier included
     const memberType = thisMemberArmType (arm);
@@ -7438,6 +7471,7 @@ export const DESTRUCTURED_ELEMENT0_TYPES = {
     'handleOptionBoolAndParams2': 'bool?',
     'handleOptionIntegerAndParams': 'Int64?',
     'handleOptionIntegerAndParams2': 'Int64?',
+    'handleMaxEntriesPerRequestAndParams': 'Int64?',
     'handleNetworkCodeAndParams': 'string?',
     'handleTriggerDirectionAndParams': 'string?',
     'handleParamBool': 'bool?',
@@ -8336,7 +8370,7 @@ function typeFromValueOrWrites (csharp, scope, declaration, varName, initial, co
         // `Int` local writes the printer types natively (int64AnnotatedLocalWriteType)
         written ??= ((type === 'Int64' || type === 'Int64?') && annotationType (declaration) === 'Int64?') ? int64AnnotatedLocalWriteType (csharp, declaration, parent.right, context) : undefined;
         // `x = Math.min (limit, 1000)` printed natively (`Math.Min(limit.Value, 1000)`): a long, the box the object local held
-        written ??= (type === 'Int64' || type === 'Int64?') ? nativeIntegralMinMaxArmType (csharp, stripParens (parent.right)) : undefined;
+        written ??= (type === 'Int64' || type === 'Int64?' || (type === undefined && annotationType (declaration) === 'Int64?')) ? nativeIntegralMinMaxArmType (csharp, stripParens (parent.right)) : undefined;
         if (written === undefined) {
             // `x = c ? D : x` — the default-if-unset ternary write: the value reads this very local, so the write's contribution is the OTHER arm's type (selfTernaryWriteType); the running ty...
             const selfTernaryArm = selfTernaryWriteType (csharp, context, declaration, parent.right);
@@ -8460,7 +8494,7 @@ function destructuredHandleCallName (node) {
 // `const [ x, params ] = this.<helper> (…)`: element 0 of the checkOption*-backed helpers is a string / bool / Int64 box or null on every path, so `var x = tmp[0]` takes that type...
 const DESTRUCTURED_DECLARATION_ELEMENT0 = {
     'handleOptionStringAndParams': 'string?', 'handleOptionStringAndParams2': 'string?', 'handleMarginModeAndParams': 'string?', 'handleOptionBoolAndParams': 'bool?', 'handleOptionBoolAndParams2': 'bool?',
-    'handleOptionIntegerAndParams': 'Int64?', 'handleOptionIntegerAndParams2': 'Int64?',
+    'handleOptionIntegerAndParams': 'Int64?', 'handleOptionIntegerAndParams2': 'Int64?', 'handleMaxEntriesPerRequestAndParams': 'Int64?',
 };
 // the audited string helpers: a caller default that can flow out as element 0 must be a string literal or absent
 function destructuredStringHelperElement0 (call, helper, csharp) {
@@ -10335,7 +10369,6 @@ export const SIGNATURE_ARG_TYPES = {
     'filterByCurrencySinceLimit': { 2: 'Int64?', 3: 'Int64?' },
     'filterByOutcomeSinceLimit': { 2: 'Int64?', 3: 'Int64?' },
     'prepareOrdersByStatusRequest': { 2: 'Int64?', 3: 'Int64?' },
-    'parseOHLCVs': { 4: 'Int64?' },
     'fetchPaginatedCallCursor': { 3: 'Int64?' },
     'fetchPaginatedCallDeterministic': { 3: 'Int64?' },
     'fetchPaginatedCallDynamic': { 3: 'Int64?' },
@@ -12144,7 +12177,7 @@ export const CSHARP_TUPLE_RETURN_ELEMENT0 = {
     'handleOptionStringAndParams': 'string?', 'handleOptionStringAndParams2': 'string?',
     'handleMarginModeAndParams': 'string?', 'handleNetworkCodeAndParams': 'string?',
     'handleOptionBoolAndParams': 'bool?', 'handleOptionBoolAndParams2': 'bool?',
-    'handleOptionIntegerAndParams': 'Int64?', 'handleOptionIntegerAndParams2': 'Int64?',
+    'handleOptionIntegerAndParams': 'Int64?', 'handleOptionIntegerAndParams2': 'Int64?', 'handleMaxEntriesPerRequestAndParams': 'Int64?',
     // venue [Str, Dict] helpers: element 0 a string? and element 1 an IDictionary local on every return
     'getBybitType': 'string?', 'getMarginMode': 'string?',
     // gate [Dict, Dict] request builders: element 0 the `Dictionary` request local on every return
@@ -12157,6 +12190,7 @@ export const CSHARP_TUPLE_RETURN_ELEMENT1 = {
     'handleOptionBoolAndParams': 'IDictionary<string, object>', 'handleOptionBoolAndParams2': 'IDictionary<string, object>', 'getBybitType': 'IDictionary<string, object>',
     'getMarginMode': 'IDictionary<string, object>', 'prepareRequest': 'IDictionary<string, object>', 'spotOrderPrepareRequest': 'IDictionary<string, object>',
     'multiOrderSpotPrepareRequest': 'IDictionary<string, object>', 'getInstType': 'IDictionary<string, object>', 'handleUTAAndParams': 'IDictionary<string, object>',
+    'handleMaxEntriesPerRequestAndParams': 'IDictionary<string, object>',
 };
 const tupleElement1 = (name) => (Object.prototype.hasOwnProperty.call (CSHARP_TUPLE_RETURN_ELEMENT1, name) ? CSHARP_TUPLE_RETURN_ELEMENT1[name] : 'object');
 // venue methods whose every ts/src declaration returns `[ string, Dict ]` built from two locals annotated with those types

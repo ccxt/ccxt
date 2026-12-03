@@ -374,7 +374,7 @@ public partial class BaseExchange
 
 public partial class Exchange
 {
-    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if (!(this.orderbooks != null && symbol is string symbolKey && this.orderbooks.ContainsKey(symbolKey)))

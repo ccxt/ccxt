@@ -207,22 +207,6 @@ public partial class BaseExchange
         return outArgs ?? args;
     }
 
-    // a direct `(Int64?)expr` unbox-cast of a boxed Int32 throws InvalidCastException,
-    // so every generated call site feeding a narrowed numeric core parameter converts
-    // through these instead of casting. null stays null (the parameter is optional).
-    public static Int64? ToInt64Arg(object value)
-    {
-        if (value == null)
-        {
-            return null;
-        }
-        if (value is Int64 l)
-        {
-            return l;
-        }
-        return Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
-
     // reverses the typed-core boundary: hands a typed candle list back to the untyped object
     // pipeline (pagination, arrayConcat, filterBySinceLimit) as plain 6-element rows
     public static object FromOHLCVList(object candles)

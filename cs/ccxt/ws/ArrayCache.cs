@@ -4,13 +4,13 @@ namespace ccxt.pro;
 
 public abstract class BaseCache : SlimConcurrentList<object>
 {
-    public abstract Int64? getLimit(object symbol, object limit);
+    public abstract Int64? getLimit(object symbol, Int64? limit);
 
     public abstract void append(object item);
 
     // typed entry points for receivers only known as object; a null or non-cache receiver
     // throws NullReferenceException, as the reflective callDynamically lookup did
-    public static Int64? getLimitOf(object cache, object symbol, object limit)
+    public static Int64? getLimitOf(object cache, object symbol, Int64? limit)
     {
         if (cache is BaseCache typed)
         {
@@ -269,14 +269,13 @@ public class ArrayCache : BaseCache
     // Int64? (not object/int): the generated `limitVar` shadows receive this through
     // callDynamically and are declared Int64? -- every path must hand back an Int64 box or null,
     // and ToInt64Arg normalises the incoming object without turning a null limit into 0.
-    public override Int64? getLimit(object symbol2, object limit2)
+    public override Int64? getLimit(object symbol2, Int64? limit2)
     {
         return _getLimit(symbol2, limit2);
     }
 
-    private Int64? _getLimit(object symbol2, object limit2)
+    private Int64? _getLimit(object symbol2, Int64? limit2)
     {
-        // var limit = (int)limit2;
         int? newUpdatesValue = null;
 
         if (symbol2 == null)
@@ -299,11 +298,11 @@ public class ArrayCache : BaseCache
 
         if (newUpdatesValue == null)
         {
-            return ccxt.BaseExchange.ToInt64Arg(limit2);
+            return limit2;
         }
         else if (limit2 != null)
         {
-            return Math.Min(Convert.ToInt32(newUpdatesValue), Convert.ToInt32(limit2));
+            return Math.Min((Int64)newUpdatesValue.Value, limit2.Value);
         }
         else
         {
@@ -385,22 +384,19 @@ public class ArrayCacheByTimestamp : BaseCache
 
     // Int64? for the same reason as ArrayCache.getLimit: callDynamically feeds the generated
     // Int64? `limitVar` shadows, so every path hands back an Int64 box or null.
-    public override Int64? getLimit(object symbol, object limit2)
+    public override Int64? getLimit(object symbol, Int64? limit2)
     {
         return _getLimit(symbol, limit2);
     }
 
-    private Int64? _getLimit(object symbol, object limit2)
+    private Int64? _getLimit(object symbol, Int64? limit2)
     {
         this.publishConsumeAll(this.seqAll);
         if (limit2 == null)
         {
             return this.allView.count;
         }
-        // the caller's `limit` is a boxed core argument, now narrowed to Int64 -- an
-        // unbox-cast binds by exact type and throws InvalidCastException on Int64.
-        var limit = Convert.ToInt32(limit2);
-        return Math.Min(this.allView.count, limit);
+        return Math.Min((Int64)this.allView.count, limit2.Value);
     }
 
     public override void append(object item)

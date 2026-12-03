@@ -1372,9 +1372,6 @@ const VENUE_NUMERIC_ARGS: Record<string, Record<number, string>> = {
     'createTpslOrderRequest': { 3: 'double?', 4: 'double?' },
     'editSpotOrderRequest': { 4: 'double?', 5: 'double?' },
     'encodeWithdrawMessage': { 0: 'double?' },
-    'fetchPaginatedCallIncremental': { 2: 'Int64?', 3: 'Int64?' },
-    'filterByOutcomesSinceLimit': { 2: 'Int64?', 3: 'Int64?' },
-    'filterBySymbolsSinceLimit': { 2: 'Int64?', 3: 'Int64?' },
     'fetchOrdersHelper': { 1: 'Int64?', 2: 'Int64?' },
     'getAssetHistoryRows': { 1: 'Int64?', 2: 'Int64?' },
     'getClosestLimit': { 0: 'Int64?' },
@@ -1386,27 +1383,15 @@ const VENUE_NUMERIC_ARGS: Record<string, Record<number, string>> = {
     'orderRequestWs': { 4: 'double?', 5: 'double?' },
     'parseBorrowRateHistories': { 2: 'Int64?', 3: 'Int64?' },
     'parseContractOrderBook': { 2: 'Int64?' },
-    'parseConversions': { 4: 'Int64?', 5: 'Int64?' },
     'parseCreateEditOrderArgs': { 4: 'double?', 5: 'double?' },
     'parseFundingHistories': { 2: 'Int64?', 3: 'Int64?' },
-    'parseFundingRateHistories': { 2: 'Int64?', 3: 'Int64?' },
-    'parseIncomes': { 2: 'Int64?', 3: 'Int64?' },
-    'parseLedger': { 2: 'Int64?', 3: 'Int64?' },
-    'parseLiquidations': { 2: 'Int64?', 3: 'Int64?' },
-    'parseLongShortRatioHistory': { 2: 'Int64?', 3: 'Int64?' },
-    'parsePredictionOrders': { 2: 'Int64?', 3: 'Int64?' },
-    'parsePredictionTrades': { 2: 'Int64?', 3: 'Int64?' },
     'parseSettlements': { 2: 'Int64?', 3: 'Int64?' },
-    'parseTradingViewOHLCV': { 3: 'Int64?' },
     'parseTransactionsByType': { 3: 'Int64?', 4: 'Int64?' },
     'parseWsOHLCVs': { 3: 'Int64?', 4: 'Int64?' },
     'parseWsOrderStatus': { 0: 'Int64?' },
-    'parseWsTrades': { 2: 'Int64?', 3: 'Int64?' },
     'prepareAccountRequest': { 0: 'Int64?' },
     'prepareAccountRequestWithCurrencyCode': { 1: 'Int64?' },
     'priceToPredictionPrecision': { 1: 'double?' },
-    'queryTransactionsByEventType': { 4: 'Int64?', 5: 'Int64?' },
-    'requestWalletHistoryRows': { 4: 'Int64?' },
     'seedOrderBook': { 2: 'Int64?' },
     'signAndCreateOrder': { 5: 'double?' },
     'titleForMarketSymbol': { 2: 'Int64?' },
@@ -1434,7 +1419,7 @@ const CORE_ARG_SHADOW_CALLEES = [
     'parseTimeframe', 'safeString', 'safeString2', 'safeStringN', 'safeBool', 'safeInteger', 'safeNumber', 'safeDict', 'safeValue', 'safeList', 'safeTicker', 'safeOrder', 'safeTrade', 'safeSymbol', 'getValue',
     'GetValue', 'isEqual', 'isTrue', 'isGreaterThan', 'isLessThan', 'isGreaterThanOrEqual', 'isLessThanOrEqual', 'mathMin', 'mathMax', 'subtract', 'multiply', 'divide', 'sum', 'filterBySymbolSinceLimit',
     'filterBySinceLimit', 'filterBySymbol', 'fetchPaginatedCallIncremental', 'fetchPaginatedCallCursor', 'fetchPaginatedCallDynamic', 'fetchPaginatedCallDeterministic', 'unWatchOHLCVForSymbols',
-    'WatchOHLCVForSymbols', 'checkAddress', 'ToInt64Arg', 'ToOHLCVList', 'ToTradeList', 'ToOrderList', 'ToTransactionList', 'ToFundingRateHistoryList',
+    'WatchOHLCVForSymbols', 'checkAddress', 'FetchOrders', 'ToOHLCVList', 'ToTradeList', 'ToOrderList', 'ToTransactionList', 'ToFundingRateHistoryList',
     'ToOpenInterestList', 'ToTransferEntryList', 'FromOHLCVDict', 'FromOHLCVList', 'FromOpenInterests', 'symbol', 'market', 'marketId', 'parseToInt', 'parseOHLCVs', 'parseOrders', 'parseTrades',
     'parseTransactions', 'findNearestCeiling',
 ];
@@ -2610,7 +2595,7 @@ class NewTranspiler {
         if (targetType === 'string') { if (/^"(?:[^"\\]|\\.)*"$/.test (rhs) || /^this\.(?:safeString|symbol)\s*\(/.test (rhs)) return true; }
         const cast = /^\(\(([^()]*)\)/.exec (rhs) || /^\(([\w<>, ?\[\].]+)\)/.exec (rhs);
         if (cast) { const inner = cast[1].trim (); if (inner === targetType) { return true; } }
-        if (targetType !== 'string') { if (/^(?:this|ccxt\.BaseExchange)\.(?:safeInteger|safeFloat|safeNumber|parseToInt|ToInt64Arg)\s*\(/.test (rhs)) { return true; } }
+        if (targetType !== 'string') { if (/^(?:this|ccxt\.BaseExchange)\.(?:safeInteger|safeFloat|safeNumber|parseToInt)\s*\(/.test (rhs)) { return true; } }
         return false;
     }
     // `((T)x)` / `(T)x` immediately wrapping the occurrence at `at`, or null
@@ -5577,8 +5562,8 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
             .replace ('public async virtual Task<object> fetchWebEndpoint(string method, object endpointMethod, ', 'public async virtual Task<object> fetchWebEndpoint<T>(string method, WebApiEndpoint<T> endpointMethod, ')
             .replace ('response = await ((Task<object>)callDynamically(this, endpointMethod, new object[] { new Dictionary<string, object>() {} }));', 'response = await endpointMethod(new Dictionary<string, object>() {});')
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallDynamic(object method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(object method, PagedEndpoint<T> methodEndpoint, ')
-            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, null, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);\n                    object response = FromTyped(typedResponse);')
-            .replace ('object forwardResponse = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);\n                    object forwardResponse = FromTyped(typedResponse);')
+            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, null, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);\n                    object response = FromTyped(typedResponse);')
+            .replace ('object forwardResponse = await ((Task<object>)callDynamically(this, method, new object[] { symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint((string)symbol, paginationTimestamp, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);\n                    object forwardResponse = FromTyped(typedResponse);')
             .replace ('public async virtual Task<object> safeDeterministicCall(object method, ', 'public async virtual Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, ')
             .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, timeframe, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries));')
             .replace ('return await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, limit, paramsMaxRetries }));', 'return FromTyped(await methodEndpoint(symbol, since, limit, paramsMaxRetries));')
@@ -5610,22 +5595,22 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
                     '                        {',
                     '                            throw new ArgumentsRequired ((this.id + " fetchPaginatedCallCursor() requires a timeframe argument")) ;',
                     '                        }',
-                    '                        response = FromTyped(await tfEp((string)symbol, timeframe, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                        response = FromTyped(await tfEp((string)symbol, timeframe, since, maxEntriesPerRequestOption, paramsOmitted));',
                     '                    } else',
                     '                    {',
-                    '                        response = FromTyped(await tfEp(null, (string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                        response = FromTyped(await tfEp(null, (string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
                     '                    }',
                     '                } else if (symPagedEp != null)',
                     '                {',
-                    '                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                    response = FromTyped(await symPagedEp((IList<object>)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
                     '                } else',
                     '                {',
-                    '                    response = FromTyped(await pagedEp((string)symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsOmitted));',
+                    '                    response = FromTyped(await pagedEp((string)symbol, since, maxEntriesPerRequestOption, paramsOmitted));',
                     '                }',
                 ].join ('\n')
             )
             .replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental(string method, ', 'public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(string method, PagedEndpoint<T> methodEndpoint, ')
-            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint(symbol, since, ToInt64Arg(maxEntriesPerRequestOption), paramsMaxEntriesPerRequest);\n                object response = FromTyped(typedResponse);')
+            .replace ('object response = await ((Task<object>)callDynamically(this, method, new object[] { symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest }));', 'List<T> typedResponse = await methodEndpoint(symbol, since, maxEntriesPerRequestOption, paramsMaxEntriesPerRequest);\n                object response = FromTyped(typedResponse);')
             .replace (/(List<T> typedResponse = [^\n]*\n[^\n]*\n(?:[ \t]*errors = 0;\n)?[ \t]*int responseLength = )getArrayLength\((?:response|forwardResponse)\);/g, '$1(typedResponse?.Count ?? 0);')
             .replace ('throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = getArrayLength(response);', 'throw new NullResponse ((this.id + " fetchPaginatedCallCursor() returned empty response")) ;\n                }\n                int responseLength = (response?.Count ?? 0);');
         return content;
