@@ -22,7 +22,8 @@ public partial class BaseExchange
 
         if (value1.GetType() == typeof(string))
         {
-            var sortedList2 = list.OrderBy(x => ((dict)(object)x)[(string)value1], sortKeyComparer).ToList();
+            var keyStr = (string)value1;
+            var sortedList2 = list.OrderBy(x => (x is dict d) ? d[keyStr] : SafeValue(x, keyStr), sortKeyComparer).ToList();
             if (desc)
                 sortedList2.Reverse();
             return sortedList2;
@@ -146,6 +147,46 @@ public partial class BaseExchange
             }
         }
         return outList;
+    }
+
+    public List<T> filterBy<T>(IList<T> aa, object key, object value) where T : struct
+    {
+        var outList = new List<T>();
+        if (aa == null)
+            return outList;
+        foreach (T elem in aa)
+        {
+            object cell = SafeValue(elem, key);
+            if (cell?.ToString() == value?.ToString())
+                outList.Add(elem);
+        }
+        return outList;
+    }
+
+    public List<T> filterByArrayPositions<T>(IList<T> objects, string key, object values = null) where T : struct
+    {
+        if (objects == null)
+            return new List<T>();
+        if (values == null || values is false || values is "")
+            return objects is List<T> typed ? typed : new List<T>(objects);
+        var results = new List<T>();
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (this.inArray(SafeValue(objects[i], key), values))
+                results.Add(objects[i]);
+        }
+        return results;
+    }
+
+    public string? selectNetworkKeyFromNetworks<T>(object currencyCode, object networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
+    {
+        var keysOnly = new Dictionary<string, object>();
+        if (indexedNetworkEntries != null)
+        {
+            foreach (var key in indexedNetworkEntries.Keys)
+                keysOnly[key] = null;
+        }
+        return this.selectNetworkKeyFromNetworks(currencyCode, networkCode, keysOnly, isIndexedByUnifiedNetworkCode);
     }
 
     public Dictionary<string, object> extend(object aa, object bb = null)

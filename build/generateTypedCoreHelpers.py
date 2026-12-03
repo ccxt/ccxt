@@ -99,9 +99,10 @@ SPLAT_TOP_LIST = re.compile(
     r'^\s*(?:this\.)?(?P<f>@?\w+) = new Dictionary<string, List<(?P<t>\w+)>>\(\);\s*\n'
     r'\s*foreach \(var (?P<v>\w+) in (?P<src>\w+)\)\s*\n'
     r'\s*\{\s*\n\s*if \((?P=v)\.Key != "info"\)\s*\n\s*\{\s*\n'
-    r'\s*var (?P<l1>\w+) = \(List<object>\)(?P=v)\.Value;\s*\n'
+    r'(?:\s*var (?P<l1>\w+) = \(List<object>\)(?P=v)\.Value;\s*\n'
     r'\s*var (?P<l2>\w+) = (?P=l1)\.Select\(x => new (?P=t)\(x\)\)\.ToList\(\);\s*\n'
-    r'\s*(?:this\.)?(?P=f)\.Add\((?P=v)\.Key, (?P=l2)\);\s*\n'
+    r'|\s*var (?P<l3>\w+) = (?P=v)\.Value is List<(?P=t)> \w+ \? \w+ : \(\(List<object>\)(?P=v)\.Value\)\.Select\(x => (?:x is (?P=t) \w+ \? \w+ : )?new (?P=t)\(x\)\)\.ToList\(\);\s*\n)'
+    r'\s*(?:this\.)?(?P=f)\.Add\((?P=v)\.Key, (?:\w+)\);\s*\n'
     r'\s*\}\s*\n\s*\}\s*$', re.M)
 
 SPLAT_KEY = re.compile(
@@ -314,15 +315,33 @@ RETIRED_TO_FAMILIES = {
     'PredictionSettlement',
     'PredictionTradingFee',
 }
-RETIRED_TO_SINGULAR = {'ADL', 'Account', 'LedgerEntry', 'MarketInterface', 'PredictionPosition'}
-RETIRED_TO_LIST_ONLY = {'LongShortRatio', 'MarginModification'}
+RETIRED_TO_SINGULAR = {
+    'ADL',
+    'Account',
+    'CrossBorrowRate',
+    'Currencies',
+    'Greeks',
+    'LastPrices',
+    'LedgerEntry',
+    'Leverages',
+    'MarginModes',
+    'MarginModification',
+    'MarketInterface',
+    'Option',
+    'PredictionEvent',
+    'PredictionPosition',
+    'PredictionTicker',
+}
+RETIRED_TO_LIST_ONLY = {'ADL', 'Conversion', 'LeverageTier', 'LongShortRatio', 'MarginModification'}
 RETIRED_TYPED_FROM_SINGULAR = {'LeverageTiers', 'OpenInterests', 'PredictionOrder', 'TradingFees'}
-RETIRED_TYPED_FROM_LIST = {'PredictionPosition'}
+RETIRED_TYPED_FROM_LIST = {'PredictionOrder', 'PredictionPosition'}
 RETIRED_FROM_FAMILIES = {
     'ADL',
     'CrossBorrowRates',
+    'DepositAddresses',
     'DepositWithdrawFee',
     'DepositWithdrawFees',
+    'FundingRates',
     'IsolatedBorrowRates',
     'Leverage',
     'Leverages',

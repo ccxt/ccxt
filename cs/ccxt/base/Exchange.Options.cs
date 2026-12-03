@@ -513,7 +513,7 @@ public partial class BaseExchange
     public static List<object> FromTyped<T>(List<T> value) => (List<object>)FromTyped((object)value);
 
     // Typed list overloads for list-accepting parser overrides (forward to object virtual when not overridden)
-    public virtual List<object> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+    public virtual List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
         => this.parseMarketLeverageTiers((object)info, market);
     public virtual Dictionary<string, object> parseDepositWithdrawFees(IList<object> response, IList<object> codes = null, string? currencyIdKey = null)
         => this.parseDepositWithdrawFees((object)response, codes, currencyIdKey);

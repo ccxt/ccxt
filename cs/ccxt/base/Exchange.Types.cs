@@ -1581,8 +1581,7 @@ public struct LeverageTiers
         {
             if (leverageTier.Key != "info")
             {
-                var leverageTiers = (List<object>)leverageTier.Value;
-                var leverageTiersList = leverageTiers.Select(x => new LeverageTier(x)).ToList();
+                var leverageTiersList = leverageTier.Value is List<LeverageTier> typedTiers ? typedTiers : ((List<object>)leverageTier.Value).Select(x => x is LeverageTier t ? t : new LeverageTier(x)).ToList();
                 this.tiers.Add(leverageTier.Key, leverageTiersList);
             }
         }

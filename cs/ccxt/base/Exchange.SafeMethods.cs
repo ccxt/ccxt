@@ -592,6 +592,54 @@ public partial class BaseExchange
             }
             return defaultValue;
         }
+        if (obj is PredictionOrder predictionOrder)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "id" && !string.IsNullOrEmpty(predictionOrder.id)) return predictionOrder.id;
+                if (k == "timestamp" && predictionOrder.timestamp != null) return predictionOrder.timestamp;
+                if (k == "status" && !string.IsNullOrEmpty(predictionOrder.status)) return predictionOrder.status;
+                if (k == "outcome" && !string.IsNullOrEmpty(predictionOrder.outcome)) return predictionOrder.outcome;
+            }
+            return defaultValue;
+        }
+        if (obj is Conversion conversion)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "timestamp" && conversion.timestamp != null) return conversion.timestamp;
+                if (k == "fromCurrency" && !string.IsNullOrEmpty(conversion.fromCurrency)) return conversion.fromCurrency;
+                if (k == "toCurrency" && !string.IsNullOrEmpty(conversion.toCurrency)) return conversion.toCurrency;
+            }
+            return defaultValue;
+        }
+        if (obj is ADL adl)
+        {
+            foreach (var key in keys)
+            {
+                if (key != null && key.ToString() == "symbol" && !string.IsNullOrEmpty(adl.symbol)) return adl.symbol;
+            }
+            return defaultValue;
+        }
+        if (obj is MarketInterface marketInterface)
+        {
+            foreach (var key in keys)
+            {
+                if (key == null)
+                    continue;
+                var k = key.ToString();
+                if (k == "type" && !string.IsNullOrEmpty(marketInterface.type)) return marketInterface.type;
+                if (k == "symbol" && !string.IsNullOrEmpty(marketInterface.symbol)) return marketInterface.symbol;
+                if (k == "id" && !string.IsNullOrEmpty(marketInterface.id)) return marketInterface.id;
+            }
+            return defaultValue;
+        }
 
         return defaultValue;
     }

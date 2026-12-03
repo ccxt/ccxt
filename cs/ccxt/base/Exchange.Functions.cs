@@ -237,6 +237,16 @@ public partial class BaseExchange
         return null;
     }
 
+    public List<T> arrayConcat<T>(IList<T> aa, IList<T> bb) where T : struct
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<T>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
+    }
+
     // public List<object> aggregate(object bidasks)
     // {
     //     var outList = new List<object>();
