@@ -125,7 +125,7 @@ class testMainClass:
 
     def load_credentials_from_env(self, exchange):
         exchange_id = exchange.id
-        req_creds = get_exchange_prop(exchange, 're' + 'quiredCredentials')  # dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        req_creds = exchange.extend(get_exchange_prop(exchange, 're' + 'quiredCredentials'), {})  # dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
         objkeys = list(req_creds.keys())
         for i in range(0, len(objkeys)):
             credential = objkeys[i]
@@ -378,7 +378,7 @@ class testMainClass:
         return url
 
     def run_public_tests(self, exchange, symbols):
-        primary_symbol = symbols[0]
+        primary_symbol = exchange.safe_string(symbols, 0)
         tests = {
             'features': [],
             'afterConstruct': [],
@@ -488,7 +488,7 @@ class testMainClass:
         keys = list(markets.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            market = markets[key]
+            market = exchange.safe_dict(markets, key, {})
             if spot and (market['spot']):
                 res[market['symbol']] = market
             elif not spot and (market['spot'] is not True):
@@ -583,7 +583,8 @@ class testMainClass:
         quote = exchange.safe_string(default_market, 'quote')
         settle = exchange.safe_string(default_market, 'settle')
         candidates = []
-        ticker_symbols = list(tickers.keys())
+        tickers_dict = exchange.extend(tickers, {})
+        ticker_symbols = list(tickers_dict.keys())
         for i in range(0, len(ticker_symbols)):
             ticker_symbol = ticker_symbols[i]
             market = exchange.safe_dict(exchange.markets, ticker_symbol)
@@ -962,7 +963,7 @@ class testMainClass:
         # mirrors runPublicTests: the caller always passes the selected symbols as an array
         # (even a CLI-provided symbol arrives as a one-element array), and private tests run
         # on the primary symbol per market type
-        symbol = symbols[0]
+        symbol = exchange.safe_string(symbols, 0)
         if exchange.check_required_credentials(False) is not True:
             dump('[INFO] Skipping private tests', 'Keys not found')
             return True
@@ -1223,7 +1224,7 @@ class testMainClass:
     # note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
     # computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     def is_empty_output_value(self, exchange, value):
-        if (value is None) or (value is False) or (value == ''):
+        if (value is None) or is_null_value(value) or (value is False) or (value == ''):
             return True
         if exchange.is_dictionary(value) or isinstance(value, list):
             return False   # a non-empty container, `!value` is false for containers in js
@@ -1231,7 +1232,8 @@ class testMainClass:
             return False   # non-empty string / true, both handled above
         # whatever is left is numeric - compare with inequalities so that int and float zero
         # are both detected in every language
-        return (value <= 0) and (value >= 0)
+        numeric_value = exchange.parse_number(exchange.number_to_string(value))
+        return (numeric_value is not None) and (numeric_value <= 0) and (numeric_value >= 0)
 
     def is_vacant_value(self, exchange, value):
         # C# and Go only. The unified types are structs, so the two sides of the comparison
@@ -1251,9 +1253,10 @@ class testMainClass:
                     return False
             return True
         if exchange.is_dictionary(value):
-            keys = list(value.keys())
+            value_dict = exchange.extend(value, {})
+            keys = list(value_dict.keys())
             for i in range(0, len(keys)):
-                if not self.is_vacant_value(exchange, value[keys[i]]):
+                if not self.is_vacant_value(exchange, exchange.safe_value(value_dict, keys[i])):
                     return False
             return True
         return False
@@ -1265,7 +1268,7 @@ class testMainClass:
         count = 0
         for i in range(0, len(keys)):
             key = keys[i]
-            if not (exchange.in_array(key, other_keys)) and self.is_vacant_value(exchange, target[key]):
+            if not (exchange.in_array(key, other_keys)) and self.is_vacant_value(exchange, exchange.safe_value(target, key)):
                 continue
             count = count + 1
         return count
@@ -1301,28 +1304,30 @@ class testMainClass:
             stored_output = json_parse(stored_output)
             new_output = json_parse(new_output)
         if exchange.is_dictionary(stored_output) and exchange.is_dictionary(new_output):
-            stored_output_keys = list(stored_output.keys())
-            new_output_keys = list(new_output.keys())
+            stored_output_dict = exchange.extend(stored_output, {})
+            new_output_dict = exchange.extend(new_output, {})
+            stored_output_keys = list(stored_output_dict.keys())
+            new_output_keys = list(new_output_dict.keys())
             stored_keys_length = len(stored_output_keys)
             new_keys_length = len(new_output_keys)
             if (self.lang == 'C#') or (self.lang == 'GO'):
                 # the unified types are structs there, so an unpopulated field still
                 # comes back (as an explicit null) and a unified key with no struct
                 # field cannot come back at all; count only the keys that carry data
-                stored_keys_length = self.count_significant_keys(exchange, stored_output, new_output_keys)
-                new_keys_length = self.count_significant_keys(exchange, new_output, stored_output_keys)
+                stored_keys_length = self.count_significant_keys(exchange, stored_output_dict, new_output_keys)
+                new_keys_length = self.count_significant_keys(exchange, new_output_dict, stored_output_keys)
             self.assert_static_error(stored_keys_length == new_keys_length, 'output length mismatch', stored_output, new_output)
             # iterate over the keys
             for i in range(0, len(stored_output_keys)):
                 key = stored_output_keys[i]
                 if not (exchange.in_array(key, new_output_keys)):
-                    if ((self.lang == 'C#') or (self.lang == 'GO')) and self.is_vacant_value(exchange, stored_output[key]):
+                    if ((self.lang == 'C#') or (self.lang == 'GO')) and self.is_vacant_value(exchange, exchange.safe_value(stored_output, key)):
                         continue
                     self.assert_static_error(False, 'output key missing: ' + key, stored_output, new_output)
                 if exchange.in_array(key, skip_keys):
                     continue
-                stored_value = stored_output[key]
-                new_value = new_output[key]
+                stored_value = exchange.safe_value(stored_output, key)
+                new_value = exchange.safe_value(new_output, key)
                 # Recurse into the *inner* (non-try/catch) variant: the
                 # wrapper's try/catch is only for top-level failure
                 # reporting, and in the Rust port it transpiles to a
@@ -1755,14 +1760,15 @@ class testMainClass:
         return True
 
     def test_exchange_ws_statically(self, exchange_name, exchange_data, test_name=None):
-        global_options = {} if exchange_data['options'] is None else exchange_data['options']
-        methods = {} if exchange_data['methods'] is None else exchange_data['methods']
+        exchange = self.init_offline_exchange(exchange_name, True)
+        global_options = exchange.safe_dict(exchange_data, 'options', {})
+        methods = exchange.safe_dict(exchange_data, 'methods', {})
         methods_names = list(methods.keys())
         for i in range(0, len(methods_names)):
             method = methods_names[i]
-            results = methods[method]
+            results = exchange.safe_list(methods, method, [])
             for j in range(0, len(results)):
-                result = results[j]
+                result = exchange.safe_dict(results, j, {})
                 description = result['description']
                 if (test_name is not None) and (test_name != description):
                     continue
@@ -2286,7 +2292,7 @@ class testMainClass:
             create_orders_request = self.urlencoded_to_dict(exchange.last_request_body)
         batch_orders = exchange.safe_list(create_orders_request, 'batchOrders', [])
         for i in range(0, len(batch_orders)):
-            current = batch_orders[i]
+            current = exchange.safe_dict(batch_orders, i, {})
             current_client_order_id = current['newClientOrderId']
             assert current_client_order_id.startswith(swap_id), 'binance createOrders - clientOrderId: ' + current_client_order_id + ' does not start with swapId' + swap_id
         # linear conditional orders cannot be batched
@@ -2757,19 +2763,21 @@ class testMainClass:
             exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             spot_order_request = json_parse(exchange.last_request_body)
-        client_order_id = spot_order_request[0]['clOrdId']  # returns order inside array
+        spot_order = exchange.safe_dict(spot_order_request, 0, {})
+        client_order_id = spot_order['clOrdId']  # returns order inside array
         id_string = str(id)
         assert client_order_id.startswith(id_string), 'okx - spot clientOrderId: ' + client_order_id + ' does not start with id: ' + id_string
-        spot_tag = spot_order_request[0]['tag']
+        spot_tag = spot_order['tag']
         assert spot_tag == id, 'okx - id: ' + id + ' different from spot tag: ' + spot_tag
         swap_order_request = {}
         try:
             exchange.create_order('BTC/USDT:USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             swap_order_request = json_parse(exchange.last_request_body)
-        client_order_id_swap = swap_order_request[0]['clOrdId']
+        swap_order = exchange.safe_dict(swap_order_request, 0, {})
+        client_order_id_swap = swap_order['clOrdId']
         assert client_order_id_swap.startswith(id_string), 'okx - swap clientOrderId: ' + client_order_id_swap + ' does not start with id: ' + id_string
-        swap_tag = swap_order_request[0]['tag']
+        swap_tag = swap_order['tag']
         assert swap_tag == id, 'okx - id: ' + id + ' different from swap tag: ' + swap_tag
         if not is_sync():
             close(exchange)
@@ -2784,7 +2792,8 @@ class testMainClass:
             exchange.create_order('BTC/USDT', 'limit', 'buy', 1, 20000)
         except Exception as e:
             request = json_parse(exchange.last_request_body)
-        broker_id = request['params']['broker_id']
+        request_params = exchange.safe_dict(request, 'params', {})
+        broker_id = request_params['broker_id']
         assert broker_id == id, 'cryptocom - id: ' + id + ' different from  broker_id: ' + broker_id
         if not is_sync():
             close(exchange)
@@ -2896,12 +2905,15 @@ class testMainClass:
         exchange = self.init_offline_exchange('kucoin')
         exchange.options['uta'] = False  # prevents fetching account mode inside createOrder
         req_headers = {}
-        spot_id = exchange.options['partner']['spot']['id']
-        spot_key = exchange.options['partner']['spot']['key']
+        partner = exchange.safe_dict(exchange.options, 'partner', {})
+        partner_spot = exchange.safe_dict(partner, 'spot', {})
+        partner_future = exchange.safe_dict(partner, 'future', {})
+        spot_id = partner_spot['id']
+        spot_key = partner_spot['key']
         assert spot_id == 'ccxt', 'kucoin - id: ' + spot_id + ' not in options'
         assert spot_key == '9e58cc35-5b5e-4133-92ec-166e3f077cb8', 'kucoin - key: ' + spot_key + ' not in options.'
-        future_id = exchange.options['partner']['future']['id']
-        future_key = exchange.options['partner']['future']['key']
+        future_id = partner_future['id']
+        future_key = partner_future['key']
         assert future_id == 'ccxtfutures', 'kucoin - id: ' + future_id + ' not in options.'
         assert future_key == '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoin - key: ' + future_key + ' not in options.'
         try:
@@ -2939,8 +2951,10 @@ class testMainClass:
         exchange = self.init_offline_exchange('kucoinfutures')
         req_headers = {}
         id = 'ccxtfutures'
-        future_id = exchange.options['partner']['future']['id']
-        future_key = exchange.options['partner']['future']['key']
+        partner = exchange.safe_dict(exchange.options, 'partner', {})
+        partner_future = exchange.safe_dict(partner, 'future', {})
+        future_id = partner_future['id']
+        future_key = partner_future['key']
         assert future_id == id, 'kucoinfutures - id: ' + future_id + ' not in options.'
         assert future_key == '1b327198-f30c-4f14-a0ac-918871282f15', 'kucoinfutures - key: ' + future_key + ' not in options.'
         try:
@@ -3099,7 +3113,9 @@ class testMainClass:
             exchange.create_order('SOL/USDC:USDC', 'limit', 'buy', 1, 100)
         except Exception as e:
             request = json_parse(exchange.last_request_body)
-        broker_id = str((request['action']['builder']['b']))
+        action = exchange.safe_dict(request, 'action', {})
+        builder = exchange.safe_dict(action, 'builder', {})
+        broker_id = str((builder['b']))
         assert broker_id == id, 'hyperliquid - brokerId: ' + broker_id + ' does not start with id: ' + id
         if not is_sync():
             close(exchange)

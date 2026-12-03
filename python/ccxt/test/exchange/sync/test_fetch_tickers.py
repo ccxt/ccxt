@@ -33,7 +33,8 @@ def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, arg_par
     method = 'fetchTickers'
     response = exchange.fetch_tickers(arg_symbols, arg_params)
     test_shared_methods.assert_dictionary_response(exchange, method, response, exchange.json(arg_symbols))
-    values = list(response.values())
+    response_dict = exchange.extend(response, {})
+    values = list(response_dict.values())
     checked_symbol = None
     if arg_symbols is not None and len(arg_symbols) == 1:
         checked_symbol = arg_symbols[0]
@@ -53,7 +54,8 @@ def fetch_tickers_helper_test(exchange, skipped_properties, arg_symbols, arg_par
 
 
 def fetch_tickers_amounts_test(exchange, skipped_properties, tickers):
-    tickers_values = list(tickers.values())
+    tickers_dict = exchange.extend(tickers, {})
+    tickers_values = list(tickers_dict.values())
     if not ('checkActiveSymbols' in skipped_properties):
         #
         # ensure all "active" symbols have tickers

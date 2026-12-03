@@ -31,7 +31,7 @@ def detect_market_conflicts(exchange, market_values):
     # detect if there are markets with different ids for the same symbol
     ids = {}
     for i in range(0, len(market_values)):
-        market = market_values[i]
+        market = exchange.safe_dict(market_values, i, {})
         symbol = market['symbol']
         if not (symbol in ids):
             ids[symbol] = market['id']

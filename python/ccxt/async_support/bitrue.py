@@ -844,7 +844,8 @@ class bitrue(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        promisesRaw = []
+        spotPromises = []
+        contractPromises = []
         types = None
         defaultTypes = ['spot', 'linear', 'inverse']
         fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
@@ -856,17 +857,18 @@ class bitrue(Exchange, ImplicitAPI):
         for i in range(0, len(types)):
             marketType = self.safe_string(types, i, '')
             if marketType == 'spot':
-                promisesRaw.append(self.spotV1PublicGetExchangeInfo(params))
+                spotPromises.append(self.spotV1PublicGetExchangeInfo(params))
             elif marketType == 'linear':
-                promisesRaw.append(self.fapiV1PublicGetContracts(params))
+                contractPromises.append(self.fapiV1PublicGetContracts(params))
             elif marketType == 'inverse':
-                promisesRaw.append(self.dapiV1PublicGetContracts(params))
+                contractPromises.append(self.dapiV1PublicGetContracts(params))
             else:
                 raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + marketType + '" is not a supported market type')
-        promises = await asyncio.gather(*promisesRaw)
-        futureMarkets = self.safe_list(promises, 1, [])
-        deliveryMarkets = self.safe_list(promises, 2, [])
-        markets = self.array_concat(self.safe_list(self.safe_dict(promises, 0), 'symbols', []), futureMarkets)
+        spotResponses = await asyncio.gather(*spotPromises)
+        contractResponses = await asyncio.gather(*contractPromises)
+        futureMarkets = self.safe_list(contractResponses, 0, [])
+        deliveryMarkets = self.safe_list(contractResponses, 1, [])
+        markets = self.array_concat(self.safe_list(self.safe_dict(spotResponses, 0), 'symbols', []), futureMarkets)
         markets = self.array_concat(markets, deliveryMarkets)
         #
         # spot

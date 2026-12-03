@@ -26,7 +26,8 @@ def test_load_markets(exchange, skipped_properties):
     assert symbols_length > 0, '.symbols count <= 0 (less than or equal to zero)'
     assert market_keys_length > 0, '.markets objects keys length <= 0 (less than or equal to zero)'
     assert symbols_length == market_keys_length, 'number of .symbols is not equal to the number of .markets'
-    market_values = list(markets.values())
+    markets_dict = exchange.extend(markets, {})
+    market_values = list(markets_dict.values())
     for i in range(0, len(market_values)):
         test_market(exchange, skipped_properties, method, market_values[i])
     # market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
@@ -34,7 +35,7 @@ def test_load_markets(exchange, skipped_properties):
     collected_types = []
     all_markets = list(exchange.markets.values())
     for i in range(0, len(all_markets)):
-        market = all_markets[i]
+        market = exchange.safe_dict(all_markets, i, {})
         if not exchange.in_array(market['type'], collected_types):
             collected_types.append(market['type'])
     for i in range(0, len(market_types)):

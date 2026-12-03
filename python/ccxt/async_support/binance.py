@@ -3411,6 +3411,7 @@ class binance(Exchange, ImplicitAPI):
         :returns dict[]: an array of objects representing market data
         """
         promisesRaw = []
+        marginPromises = []
         rawFetchMarkets = None
         defaultTypes = ['spot', 'linear', 'inverse']
         fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
@@ -3441,8 +3442,8 @@ class binance(Exchange, ImplicitAPI):
             if marketType == 'spot':
                 promisesRaw.append(self.publicGetExchangeInfo(params))
                 if (fetchMargins) and self.check_required_credentials(False) and (not isDemoEnv):
-                    promisesRaw.append(self.sapiGetMarginAllPairs(params))
-                    promisesRaw.append(self.sapiGetMarginIsolatedAllPairs(params))
+                    marginPromises.append(self.sapiGetMarginAllPairs(params))
+                    marginPromises.append(self.sapiGetMarginIsolatedAllPairs(params))
             elif marketType == 'linear':
                 promisesRaw.append(self.fapiPublicGetExchangeInfo(params))
             elif marketType == 'inverse':
@@ -3455,24 +3456,25 @@ class binance(Exchange, ImplicitAPI):
             else:
                 raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + marketType + '" is not a supported market type')
         results = await asyncio.gather(*promisesRaw)
+        marginResults = await asyncio.gather(*marginPromises)
         markets = []
         self.options['crossMarginPairsData'] = []
         self.options['isolatedMarginPairsData'] = []
         crossMarginStored = False
         for i in range(0, len(results)):
-            res = self.safe_value(results, i)
-            if (fetchMargins) and isinstance(res, list):
-                resBySymbol = self.index_by(res, 'symbol')
-                keysList = list(resBySymbol.keys())
-                # first one is the cross-margin promise
-                if not crossMarginStored:
-                    self.options['crossMarginPairsData'] = keysList
-                    crossMarginStored = True
-                else:
-                    self.options['isolatedMarginPairsData'] = keysList
+            res = self.safe_dict(results, i, {})
+            resultMarkets = self.safe_list_2(res, 'symbols', 'optionSymbols', [])
+            markets = self.array_concat(markets, resultMarkets)
+        for i in range(0, len(marginResults)):
+            res = self.safe_list(marginResults, i, [])
+            resBySymbol = self.index_by(res, 'symbol')
+            keysList = list(resBySymbol.keys())
+            # first one is the cross-margin promise
+            if not crossMarginStored:
+                self.options['crossMarginPairsData'] = keysList
+                crossMarginStored = True
             else:
-                resultMarkets = self.safe_list_2(res, 'symbols', 'optionSymbols', [])
-                markets = self.array_concat(markets, resultMarkets)
+                self.options['isolatedMarginPairsData'] = keysList
         #
         # spot / margin
         #

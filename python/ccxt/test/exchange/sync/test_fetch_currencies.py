@@ -65,7 +65,7 @@ def detect_currency_conflicts(exchange, currency_values):
     keys = list(currency_values.keys())
     for i in range(0, len(keys)):
         key = keys[i]
-        currency = currency_values[key]
+        currency = exchange.safe_dict(currency_values, key, {})
         code = currency['code']
         if not (code in ids):
             ids[code] = currency['id']

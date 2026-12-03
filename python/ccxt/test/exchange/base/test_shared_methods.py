@@ -90,14 +90,15 @@ def assert_structure(exchange, skipped_properties, method, entry, format, empty_
     else:
         assert exchange.is_dictionary(entry), 'entry is not a dict' + log_text
         entry_dict = exchange.extend(entry, {})
-        keys = list(format.keys())
+        format_dict = exchange.extend(format, {})
+        keys = list(format_dict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             if key in skipped_properties:
                 continue
             assert key in entry_dict, '"' + string_value(key) + '" key is missing from structure' + log_text
             empty_allowed_for_this_key = (empty_allowed_for is None) or exchange.in_array(key, empty_allowed_for)
-            value = entry[key]
+            value = entry_dict[key]
             # check when:
             # - it's not inside "allowed empty values" list
             # - it's not undefined
@@ -111,7 +112,7 @@ def assert_structure(exchange, skipped_properties, method, entry, format, empty_
                 assert type_assertion, '"' + string_value(key) + '" key is neither undefined, neither of expected type' + log_text
                 if deep:
                     if exchange.is_dictionary(value) or isinstance(value, list):
-                        assert_structure(exchange, skipped_properties, method, value, format[key], empty_allowed_for, deep)
+                        assert_structure(exchange, skipped_properties, method, value, format_dict[key], empty_allowed_for, deep)
 
 
 def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=None, key_name_or_index='timestamp', allow_null=True):
@@ -125,8 +126,8 @@ def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=N
         assert (key_name_or_index in entry_dict), 'timestamp key "' + key_name_or_index + '" is missing from structure' + log_text
     else:
         # if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert not (entry[key_name_or_index] is None), 'timestamp index ' + string_value(key_name_or_index) + ' is undefined' + log_text
-    ts = entry[key_name_or_index]
+        assert not (exchange.safe_value(entry, key_name_or_index) is None), 'timestamp index ' + string_value(key_name_or_index) + ' is undefined' + log_text
+    ts = exchange.safe_value(entry, key_name_or_index)
     assert ts is not None or allow_null, 'timestamp is null' + log_text
     if ts is not None:
         assert isinstance(ts, numbers.Real), 'timestamp is not numeric' + log_text
@@ -329,8 +330,10 @@ def assert_fee_structure(exchange, skipped_properties, method, entry, key, allow
 def assert_timestamp_order(exchange, method, code_or_symbol, items, ascending=True):
     for i in range(0, len(items)):
         if i > 0:
-            current_ts = items[i - 1]['timestamp']
-            next_ts = items[i]['timestamp']
+            current_item = exchange.safe_dict(items, i - 1, {})
+            next_item = exchange.safe_dict(items, i, {})
+            current_ts = exchange.safe_integer(current_item, 'timestamp')
+            next_ts = exchange.safe_integer(next_item, 'timestamp')
             if current_ts is not None and next_ts is not None:
                 ascending_or_descending = 'ascending' if ascending else 'descending'
                 comparison = (current_ts <= next_ts) if ascending else (current_ts >= next_ts)
@@ -419,7 +422,7 @@ def fetch_order(exchange, symbol, order_id, skipped_properties):
         if (exchange.has[singular_fetch_name] is not None) and (exchange.has[singular_fetch_name] is not False):
             current_order = exchange[singular_fetch_name](original_id, symbol)
             # if there is an id inside the order, it means the order was fetched successfully
-            if current_order['id'] == original_id:
+            if exchange.safe_string(current_order, 'id') == original_id:
                 fetched_order = current_order
                 break
     #
@@ -429,11 +432,14 @@ def fetch_order(exchange, symbol, order_id, skipped_properties):
         for i in range(0, len(methods_plural)):
             plural_fetch_name = methods_plural[i]
             if (exchange.has[plural_fetch_name] is not None) and (exchange.has[plural_fetch_name] is not False):
-                orders = exchange[plural_fetch_name](symbol, since_time)
+                orders_raw = exchange[plural_fetch_name](symbol, since_time)
+                orders = exchange.safe_list({
+                    'orders': orders_raw,
+                }, 'orders', [])
                 found = False
                 for j in range(0, len(orders)):
-                    current_order = orders[j]
-                    if current_order['id'] == original_id:
+                    current_order = exchange.safe_value(orders, j)
+                    if exchange.safe_string(current_order, 'id') == original_id:
                         fetched_order = current_order
                         found = True
                         break
@@ -449,10 +455,11 @@ def assert_order_state(exchange, skipped_properties, method, order, asserted_sta
     filled = exchange.safe_string(order, 'filled')
     amount = exchange.safe_string(order, 'amount')
     # shorthand variables
-    status_undefined = (order['status'] is None)
-    status_open = (order['status'] == 'open')
-    status_closed = (order['status'] == 'closed')
-    status_clanceled = (order['status'] == 'canceled')
+    status = exchange.safe_string(order, 'status')
+    status_undefined = (status is None)
+    status_open = (status == 'open')
+    status_closed = (status == 'closed')
+    status_clanceled = (status == 'canceled')
     filled_defined = (filled is not None)
     amount_defined = (amount is not None)
     condition = None
@@ -616,13 +623,16 @@ def validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv=None):
     # per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
     e_message = exchange.exception_message(ex, False)  # typed string so the php transpile uses mb_strpos, not in_array
     if 'percentage should be above' in e_message or 'percentage should be below' in e_message:
-        symbol = ticker['symbol']
+        symbol = exchange.safe_string(ticker, 'symbol')
         if symbol is not None:
             # if it's not in markets, then maybe newly added symbol, so can can compromise there
             if (exchange.markets is None) or not (symbol in exchange.markets):
                 return
             if ohlcv is not None:
-                ohlcv_length = len(ohlcv)
+                ohlcv_list = exchange.safe_list({
+                    'ohlcv': ohlcv,
+                }, 'ohlcv', [])
+                ohlcv_length = len(ohlcv_list)
                 if ohlcv_length <= 1:
                     # if only 1 day of listing, then allow it
                     return
