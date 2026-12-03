@@ -306,6 +306,31 @@ receivers:
         if: 'attributes.nginx_level != nil'
         field: attributes.nginx_level
 
+  # ---------------------------------------------------------------- logs: service log files
+  # The router units and the AI proxy run with StandardOutput=append:/var/log/<unit>.log, so their
+  # output never reaches the journal. Read through the read-only /hostfs mount; the file name is
+  # the service name. order-router-audit.log is deliberately not read.
+  file_log/services:
+    include:
+      - /hostfs/var/log/order-router.log
+      - /hostfs/var/log/order-router-web.log
+      - /hostfs/var/log/order-router-ingest.log
+      - /hostfs/var/log/ccxt-ai-proxy.log
+    start_at: end
+    storage: file_storage
+    include_file_name: true
+    attributes:
+      log.source: service.file
+    operators:
+      - type: regex_parser
+        parse_from: attributes["log.file.name"]
+        regex: '^(?P<svc>[a-z0-9-]+)\.log$'
+        on_error: send_quiet
+      - type: move
+        if: 'attributes.svc != nil'
+        from: attributes.svc
+        to: resource["service.name"]
+
   # ---------------------------------------------------------------- logs: systemd units
   # Needs journalctl, which the stock collector image does not ship: hence ../Dockerfile.
   journald/units:
@@ -446,6 +471,8 @@ processors:
       - set(log.severity_number, SEVERITY_NUMBER_FATAL) where log.attributes["level"] == 60 or log.attributes["level"] == "fatal"
       - set(log.body, log.attributes["msg"]) where log.attributes["msg"] != nil
       - set(log.body, log.attributes["message"]) where log.attributes["msg"] == nil and log.attributes["message"] != nil
+      # the AI proxy's own lines: {"ts":..., "kind":"ai_proxy", ...}
+      - set(log.body, log.attributes["kind"]) where log.attributes["msg"] == nil and log.attributes["message"] == nil and log.attributes["kind"] != nil
       - delete_matching_keys(log.attributes, "^(level|msg|message|time|pid|hostname|v)$")
       # hosted MCP server: "[ccxt-mcp] [warning] ..."
       - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where IsString(log.body) and IsMatch(log.body, "^\\[ccxt-mcp\\] \\[debug\\]")
@@ -535,7 +562,7 @@ service:
       processors: [memory_limiter, resourcedetection, resource, batch]
       exporters: [otlp_http/posthog]
     logs:
-      receivers: [file_log/nginx_access, file_log/nginx_error, journald/units, file_log/docker, otlp]
+      receivers: [file_log/nginx_access, file_log/nginx_error, file_log/services, journald/units, file_log/docker, otlp]
       processors: [memory_limiter, resourcedetection, resource, transform/parse, filter/logs, transform/scrub, batch]
       exporters: [otlp_http/posthog]
     traces:

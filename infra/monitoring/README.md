@@ -14,7 +14,7 @@ Logs and Metrics over OTLP/HTTP.
 | Order router API (127.0.0.1:8080/metrics) and ingest (127.0.0.1:9109/metrics), prom-client | `prometheus/router` | metrics | |
 | The collector's own pipeline health | `prometheus/self` | metrics | |
 | nginx access and error logs | `file_log/nginx_*` | logs | `nginx` |
-| `order-router`, `order-router-web`, `order-router-ingest`, `ccxt-ai-proxy` | `journald/units` | logs | the unit name |
+| `order-router`, `order-router-web`, `order-router-ingest`, `ccxt-ai-proxy` | `file_log/services` (`/var/log/<unit>.log`, where the units send their output) and `journald/units` (systemd's own messages about them) | logs | the file or unit name |
 | Docker container stdout and stderr | `file_log/docker` | logs | `ccxt-docs`, `ccxt-mcp-hosted`, `ccxt-playground`, `router-postgres`, … |
 | Anything on the box that speaks OTLP (127.0.0.1:4317/4318) | `otlp` | logs, metrics, traces | the sender's |
 
@@ -291,7 +291,7 @@ to stop scraping the router. The Docker log tag in `daemon.json` is harmless to 
 - **`journalctl … No journal boot entry found` / no unit logs.** The box has no persistent
   journal. Run `mkdir -p /var/log/journal && systemd-tmpfiles --create --prefix /var/log/journal
   && systemctl restart systemd-journald`, or set `Storage=persistent` in `journald.conf`.
-- **A unit's logs are missing.** The unit list is in `journald/units` in `otelcol/config.yaml`.
+- **A unit's logs are missing.** Units that set `StandardOutput=append:/var/log/<unit>.log` (all four on the docs box) are read from that file by `file_log/services`; the others from the journal, listed in `journald/units`. Both lists are in `otelcol/config.yaml`.
   Check the exact names with `systemctl list-units 'order-router*' 'ccxt-*'`.
 - **`docker_stats` errors with `client version … is too new/old`.** Set `DOCKER_API_VERSION` to
   the daemon's API version.

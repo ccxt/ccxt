@@ -1,0 +1,2 @@
+{"level":30,"time":1796337153713,"pid":2368598,"hostname":"vm3","reqId":"req-2rg","req":{"method":"GET","url":"/router/api/quote?key=s3cr3t","host":"docs.ccxt.com","remoteAddress":"203.0.113.80","remotePort":49225},"msg":"incoming request"}
+{"level":50,"time":1796337153714,"pid":2368598,"hostname":"vm3","err":{"type":"Error","message":"upstream failed for 198.51.100.44"},"msg":"route failed"}

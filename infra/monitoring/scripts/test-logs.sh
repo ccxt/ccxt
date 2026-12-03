@@ -16,6 +16,7 @@ docker run -d --name ccxt-otelcol-logtest --user 0:0 --tmpfs /hostfs \
     -v "$dir/test/logs-overlay.yaml:/etc/otelcol/overlay.yaml:ro" \
     -v "$dir/test/fixtures/nginx:/var/log/nginx:ro" \
     -v "$dir/test/fixtures/docker:/var/lib/docker/containers:ro" \
+    -v "$dir/test/fixtures/services:/hostfs/var/log:ro" \
     -v "$out:/out" \
     "$image" --config=/etc/otelcol/config.yaml --config=/etc/otelcol/overlay.yaml >/dev/null
 
@@ -65,6 +66,13 @@ check "mcp service name + WARN"         'any(.[]; .service=="ccxt-mcp-hosted" an
 check "pino msg + ERROR + service"      'any(.[]; .service=="ccxt-docs" and .sev=="ERROR" and .body=="request failed")'
 check "debug lines dropped"             'all(.[]; (.body // "") | test("debug") | not)'
 check "untagged container -> docker"    'any(.[]; .service=="docker" and (.body | test("autoheal")))'
+nope "no IP in service file attributes"  "203.0.113.80"
+nope "no IP in service file error"       "198.51.100.44"
+nope "no IP in ai proxy line"            "203.0.113.90"
+nope "no query string in service url"   "s3cr3t"
+check "router file -> service.name"     'any(.[]; .service=="order-router-web" and .body=="incoming request" and .sev=="INFO")'
+check "router error is ERROR"           'any(.[]; .service=="order-router-web" and .sev=="ERROR" and .body=="route failed")'
+check "ai proxy kind becomes body"      'any(.[]; .service=="ccxt-ai-proxy" and .body=="ai_proxy")'
 grep -qF '"deployment.environment"' <<<"$raw" && echo "PASS  deployment.environment present" || { echo "FAIL  deployment.environment missing"; fail=1; }
 
 exit "$fail"

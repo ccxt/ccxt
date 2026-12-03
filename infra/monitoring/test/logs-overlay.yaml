@@ -8,6 +8,8 @@ receivers:
     start_at: beginning
   file_log/docker:
     start_at: beginning
+  file_log/services:
+    start_at: beginning
 
 exporters:
   file/test:
@@ -16,7 +18,7 @@ exporters:
 service:
   pipelines:
     logs:
-      receivers: [file_log/nginx_access, file_log/nginx_error, file_log/docker]
+      receivers: [file_log/nginx_access, file_log/nginx_error, file_log/services, file_log/docker]
       exporters: [file/test]
     metrics:
       receivers: [otlp]
