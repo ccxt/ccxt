@@ -14,6 +14,7 @@ import io.github.ccxt.types.DepositWithdrawFees;
 import io.github.ccxt.types.FundingHistory;
 import io.github.ccxt.types.FundingRate;
 import io.github.ccxt.types.FundingRateHistory;
+import io.github.ccxt.types.FundingRates;
 import io.github.ccxt.types.Leverage;
 import io.github.ccxt.types.LeverageTiers;
 import io.github.ccxt.types.MarginModification;
@@ -115,7 +116,7 @@ public class Mexc extends MexcApi
                 put( "fetchFundingIntervals", false );
                 put( "fetchFundingRate", true );
                 put( "fetchFundingRateHistory", true );
-                put( "fetchFundingRates", false );
+                put( "fetchFundingRates", true );
                 put( "fetchIndexOHLCV", true );
                 put( "fetchIsolatedBorrowRate", false );
                 put( "fetchIsolatedBorrowRates", false );
@@ -537,6 +538,9 @@ public class Mexc extends MexcApi
                                 put( "cost", 2 );
                             }} );
                             put( "fair_price/{symbol}", new HashMap<String, Object>() {{
+                                put( "cost", 2 );
+                            }} );
+                            put( "funding_rate", new HashMap<String, Object>() {{
                                 put( "cost", 2 );
                             }} );
                             put( "funding_rate/{symbol}", new HashMap<String, Object>() {{
@@ -5381,6 +5385,52 @@ public class Mexc extends MexcApi
             Map<String, Object> result = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
             return this.parseFundingRate(result, market);
         }).thenApply(FundingRate::new);
+
+    }
+
+    /**
+     * @method
+     * @name mexc#fetchFundingRates
+     * @description fetch the current funding rates of multiple swap markets
+     * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+     * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     */
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters)
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            if (java.util.Objects.equals(this.markets, null))
+            {
+                (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+            }
+            List<String> symbolsNormalized = this.marketSymbols(symbols, "swap", true, false, false);
+            Map<String, Object> response = (this.contractPublicGetFundingRate(parameters)).join();
+            //
+            //     {
+            //         "success": true,
+            //         "code": 0,
+            //         "data": [
+            //             {
+            //                 "symbol": "BTC_USDT",
+            //                 "fundingRate": 0.0001,
+            //                 "maxFundingRate": 0.0018,
+            //                 "minFundingRate": -0.0018,
+            //                 "collectCycle": 8,
+            //                 "nextSettleTime": 1796227200000,
+            //                 "timestamp": 1796216384081,
+            //                 "idxPrice": 60007.2,
+            //                 "fairPrice": 59983.7,
+            //                 "fundingType": 0
+            //             }
+            //         ]
+            //     }
+            //
+            List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            return this.parseFundingRates(data, symbolsNormalized);
+        }).thenApply(FundingRates::new);
 
     }
 
