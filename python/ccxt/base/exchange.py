@@ -300,6 +300,7 @@ class BaseExchange(object):
     accounts = None
     positions = None
     positionsByType = None
+    futuresOldSymbolsMap = None
 
     status = None
 
@@ -380,6 +381,7 @@ class BaseExchange(object):
         self.liquidations = None if self.liquidations is None else self.liquidations
         self.myLiquidations = None if self.myLiquidations is None else self.myLiquidations
         self.currencies = dict() if self.currencies is None else self.currencies
+        self.futuresOldSymbolsMap = dict() if self.futuresOldSymbolsMap is None else self.futuresOldSymbolsMap
         self.options = self.get_default_options() if self.options is None else self.options  # Python does not allow to define properties in run-time with setattr
         self.decimal_to_precision = decimal_to_precision
         self.number_to_string = number_to_string

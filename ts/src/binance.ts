@@ -3822,7 +3822,15 @@ export default class binance extends Exchange {
             if (swap) {
                 symbol = base + '/' + quote + ':' + settle;
             } else if (future) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry);
+                let deliveryPrefix = '';
+                if (contractType === 'CURRENT_QUARTER' || contractType === 'NEXT_QUARTER') {
+                    deliveryPrefix = 'Q';
+                } else if (contractType === 'CURRENT_MONTH' || contractType === 'NEXT_MONTH') {
+                    deliveryPrefix = 'M';
+                }
+                const oldSymbol = symbol + ':' + settle + '-' + this.yymmdd (expiry);
+                symbol = base + '/' + quote + ':' + settle + '-' + deliveryPrefix + this.yymmdd (expiry);
+                this.futuresOldSymbolsMap[oldSymbol] = symbol;
             } else if (option) {
                 strike = this.numberToString (this.parseToNumeric (this.safeString (market, 'strikePrice')));
                 symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry) + '-' + strike + '-' + this.safeString (optionParts, 3);

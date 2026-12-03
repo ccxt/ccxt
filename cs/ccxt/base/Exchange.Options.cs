@@ -264,6 +264,7 @@ public partial class BaseExchange
     public ccxt.pro.ArrayCache myLiquidations;
     private IDictionary<string, object> tradesState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
     private IDictionary<string, object> orderbooksState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
+    public object futuresOldSymbolsMap = new dict();
 
     public IDictionary<string, object> trades
     {

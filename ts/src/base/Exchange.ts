@@ -355,6 +355,7 @@ export class BaseExchange {
     myTrades: ArrayCache | undefined;
     positions: ArrayCache | undefined = undefined;
     positionsByType: Dictionary<ArrayCache> = {};
+    futuresOldSymbolsMap: Dictionary<string>  = {};
     urls!: {
         logo?: string;
         api: Dict;
@@ -645,6 +646,7 @@ export class BaseExchange {
         this.myTrades = undefined;
         this.positions = undefined;
         this.positionsByType = {};
+        this.futuresOldSymbolsMap = {};
         // web3 and cryptography flags
         this.requiresWeb3 = false;
         // response handling flags and properties
@@ -7814,6 +7816,10 @@ export class BaseExchange {
                 if (this.safeBool (market, defaultType, false)) {
                     return market;
                 }
+            }
+            if (symbol in this.futuresOldSymbolsMap) {
+                const newSymbol = this.futuresOldSymbolsMap[symbol];
+                return markets[newSymbol];
             }
             return marketsList[0];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
