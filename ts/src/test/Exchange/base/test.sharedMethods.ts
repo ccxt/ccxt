@@ -83,7 +83,8 @@ function assertStructure (exchange: Exchange, skippedProperties: object, method:
     } else {
         assert (exchange.isDictionary (entry), 'entry is not a dict' + logText);
         const entryDict = exchange.extend (entry, {});
-        const keys = Object.keys (format);
+        const formatDict = exchange.extend (format, {});
+        const keys = Object.keys (formatDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (key in skippedProperties) {
@@ -370,8 +371,8 @@ function assertFeeStructure (exchange: Exchange, skippedProperties: object, meth
 function assertTimestampOrder (exchange: Exchange, method: Str, codeOrSymbol: string, items: any[], ascending = true) {
     for (let i = 0; i < items.length; i++) {
         if (i > 0) {
-            const currentTs = items[i - 1]['timestamp'];
-            const nextTs = items[i]['timestamp'];
+            const currentTs = exchange.safeInteger (items[i - 1], 'timestamp');
+            const nextTs = exchange.safeInteger (items[i], 'timestamp');
             if (currentTs !== undefined && nextTs !== undefined) {
                 const ascendingOrDescending = ascending ? 'ascending' : 'descending';
                 const comparison = ascending ? (currentTs <= nextTs) : (currentTs >= nextTs);
@@ -485,7 +486,8 @@ async function fetchOrder (exchange: any, symbol: Str, orderId: Str, skippedProp
         for (let i = 0; i < methods_plural.length; i++) {
             const pluralFetchName = methods_plural[i];
             if ((exchange.has[pluralFetchName] !== undefined) && (exchange.has[pluralFetchName] !== false)) {
-                const orders = await exchange[pluralFetchName] (symbol, sinceTime);
+                const ordersRaw = await exchange[pluralFetchName] (symbol, sinceTime);
+                const orders = exchange.safeList ({ 'orders': ordersRaw }, 'orders', []);
                 let found = false;
                 for (let j = 0; j < orders.length; j++) {
                     const currentOrder = orders[j];
@@ -703,7 +705,8 @@ function validateTickerExceptionForPercentage (ex: any, exchange: Exchange, tick
                 return;
             }
             if (ohlcv !== undefined) {
-                const ohlcvLength = ohlcv.length;
+                const ohlcvList = exchange.safeList ({ 'ohlcv': ohlcv }, 'ohlcv', []);
+                const ohlcvLength = ohlcvList.length;
                 if (ohlcvLength <= 1) {
                     // if only 1 day of listing, then allow it
                     return;

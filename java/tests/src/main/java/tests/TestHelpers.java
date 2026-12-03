@@ -16,14 +16,6 @@ import io.github.ccxt.Helpers;
 @SuppressWarnings({"unchecked", "rawtypes"})
 public class TestHelpers {
 
-    public static HashMap<String, Object> newMap(Object... keysAndValues) {
-        HashMap<String, Object> map = new HashMap<>();
-        for (int i = 0; i + 1 < keysAndValues.length; i += 2) {
-            map.put((String) keysAndValues[i], keysAndValues[i + 1]);
-        }
-        return map;
-    }
-
     private static Object normalizeIntIfNeeded(Object a) {
         if (a == null) return null;
         if (a instanceof Integer) {
@@ -91,24 +83,6 @@ public class TestHelpers {
         }
     }
 
-    private static boolean compareGreaterThan(Object a, Object b) {
-        if (a != null && b == null) return true;
-        if (a == null || b == null) return false;
-        a = normalizeIntIfNeeded(a);
-        b = normalizeIntIfNeeded(b);
-        if (a instanceof Long && b instanceof Long) {
-            return ((Long) a) > ((Long) b);
-        } else if (a instanceof Integer && b instanceof Integer) {
-            return ((Integer) a) > ((Integer) b);
-        } else if (isNumber(a) || isNumber(b)) {
-            return toDouble(a) > toDouble(b);
-        } else if (a instanceof String && b instanceof String) {
-            return ((String) a).compareTo((String) b) > 0;
-        } else {
-            return false;
-        }
-    }
-
     private static Long toLong(Object o) {
         if (o instanceof Long) return (Long) o;
         if (o instanceof Integer) return ((Integer) o).longValue();
@@ -167,14 +141,6 @@ public class TestHelpers {
         }
     }
 
-    public static boolean isGreaterThanOrEqual(Object a, Object b) {
-        return compareGreaterThan(a, b) || isEqual(a, b);
-    }
-
-    public static boolean isLessThanOrEqual(Object a, Object b) {
-        return !compareGreaterThan(a, b) || isEqual(a, b);
-    }
-
     public static Object add(Object a, Object b) {
         a = normalizeIntIfNeeded(a);
         b = normalizeIntIfNeeded(b);
@@ -196,29 +162,6 @@ public class TestHelpers {
 
     public static String add(String a, Object b) {
         return a + String.valueOf(b);
-    }
-
-    public static int getArrayLength(Object value) {
-        if (value == null) return 0;
-        if (value instanceof List<?>) {
-            return ((List<?>) value).size();
-        } else if (value instanceof String) {
-            return ((String) value).length();
-        } else if (value.getClass().isArray()) {
-            return java.lang.reflect.Array.getLength(value);
-        } else {
-            return 0;
-        }
-    }
-
-    public static List<Object> objectKeys(Object target) {
-        if (target instanceof Map<?, ?> m) return new ArrayList<>(m.keySet());
-        return new ArrayList<>();
-    }
-
-    public static List<Object> objectValues(Object target) {
-        if (target instanceof Map<?, ?> m) return new ArrayList<>(m.values());
-        return new ArrayList<>();
     }
 
     public static Object callDynamically(Object obj, Object methodName, Object[] args) {
@@ -379,59 +322,4 @@ public class TestHelpers {
         return Integer.parseInt(String.valueOf(o));
     }
 
-    @SuppressWarnings("unchecked")
-    public static void addElementToObject(Object target, Object... args) {
-        if (target instanceof Map<?, ?> map) {
-            if (args.length != 2)
-                throw new IllegalArgumentException("Map requires (key, value)");
-            Map<Object, Object> m = (Map<Object, Object>) map;
-            if (args[1] != null || args[0] == null) {
-                m.put(args[0], args[1]);
-            } else {
-                try {
-                    m.put(args[0], null);
-                } catch (NullPointerException nullFree) {
-                    m.remove(args[0]);
-                }
-            }
-            return;
-        }
-        if (target instanceof List<?> list) {
-            List<Object> l = (List<Object>) list;
-            if (args.length == 1) {
-                l.add(args[0]);
-                return;
-            }
-            if (args.length == 2 && isInteger(args[0])) {
-                int i = toIntIndex(args[0]);
-                if (i < 0 || i > l.size()) {
-                    throw new IndexOutOfBoundsException("Index " + i + " out of bounds [0," + l.size() + "]");
-                }
-                if (i == l.size()) {
-                    l.add(args[1]);
-                } else {
-                    l.set(i, args[1]);
-                }
-                return;
-            }
-            throw new IllegalArgumentException(
-                "List requires (value) to append or (index(Integer), value) to insert");
-        }
-        if (args.length == 2 && args[0] instanceof String fieldName) {
-            try {
-                Field field = target.getClass().getField(fieldName);
-                field.setAccessible(true);
-                field.set(target, args[1]);
-                return;
-            } catch (NoSuchFieldException e) {
-                try {
-                    String setter = "set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1);
-                    Method method = target.getClass().getMethod(setter, Object.class);
-                    method.invoke(target, args[1]);
-                    return;
-                } catch (Exception e2) { /* fall through */ }
-            } catch (Exception e) { /* fall through */ }
-        }
-        throw new IllegalArgumentException("Target is neither Map nor List: " + ((target == null) ? "null" : target.getClass().getName()));
-    }
 }

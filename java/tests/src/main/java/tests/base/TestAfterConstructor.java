@@ -54,11 +54,12 @@ public class TestAfterConstructor extends BaseTest
         public void helperTestInitSandbox()
         {
             // todo: sandbox for real exchanges
-            Object opts = new java.util.HashMap<String, Object>() {{
+            java.util.Map<String, Object> sandboxOptions = new java.util.HashMap<String, Object>() {{
+                put( "sandbox", false );
+            }};
+            java.util.Map<String, Object> opts = new java.util.HashMap<String, Object>() {{
                 put( "id", "sampleexchange" );
-                put( "options", new java.util.HashMap<String, Object>() {{
-                    put( "sandbox", false );
-                }} );
+                put( "options", sandboxOptions );
                 put( "urls", new java.util.HashMap<String, Object>() {{
                     put( "api", new java.util.HashMap<String, Object>() {{
                         put( "public", "https://example.com" );
@@ -78,7 +79,7 @@ public class TestAfterConstructor extends BaseTest
             //
             // CASE B: when sandbox is enabled
             //
-            TestHelpers.addElementToObject(TestHelpers.GetValue(opts, "options"), "sandbox", true);
+            sandboxOptions.put("sandbox", true);
             var exchange4 = new Exchange(opts);
             helperTestSandboxState(exchange4, true);
             exchange4.setSandboxMode(false);

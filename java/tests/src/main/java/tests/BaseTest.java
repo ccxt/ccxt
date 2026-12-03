@@ -128,14 +128,6 @@ public class BaseTest {
         return TestHelpers.GetValue(a, b);
     }
 
-    public static boolean isGreaterThanOrEqual(Object a, Object b) {
-        return TestHelpers.isGreaterThanOrEqual(a, b);
-    }
-
-    public static boolean isLessThanOrEqual(Object a, Object b) {
-        return TestHelpers.isLessThanOrEqual(a, b);
-    }
-
     public static Object add(Object a, Object b) {
         return TestHelpers.add(a, b);
     }

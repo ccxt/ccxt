@@ -193,7 +193,7 @@ class testMainClass {
 
     loadCredentialsFromEnv (exchange: Exchange) {
         const exchangeId = exchange.id;
-        const reqCreds = getExchangeProp (exchange, 're' + 'quiredCredentials'); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        const reqCreds = exchange.extend (getExchangeProp (exchange, 're' + 'quiredCredentials'), {}); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
         const objkeys = Object.keys (reqCreds);
         for (let i = 0; i < objkeys.length; i++) {
             const credential = objkeys[i];
@@ -820,7 +820,8 @@ class testMainClass {
         const quote = exchange.safeString (defaultMarket, 'quote');
         const settle = exchange.safeString (defaultMarket, 'settle');
         const candidates = [];
-        const tickerSymbols = Object.keys (tickers);
+        const tickersDict = exchange.extend (tickers, {});
+        const tickerSymbols = Object.keys (tickersDict);
         for (let i = 0; i < tickerSymbols.length; i++) {
             const tickerSymbol = tickerSymbols[i];
             const market = exchange.safeDict (exchange.markets, tickerSymbol);
@@ -1601,7 +1602,7 @@ class testMainClass {
     // note: a plain `value === 0` is not enough, php's strict comparison says `0.0 !== 0`, so a
     // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     isEmptyOutputValue (exchange: Exchange, value: any) {
-        if ((value === undefined) || (value === false) || (value === '')) {
+        if ((value === undefined) || isNullValue (value) || (value === false) || (value === '')) {
             return true;
         }
         if (exchange.isDictionary (value) || Array.isArray (value)) {
@@ -1612,7 +1613,8 @@ class testMainClass {
         }
         // whatever is left is numeric - compare with inequalities so that int and float zero
         // are both detected in every language
-        return (value <= 0) && (value >= 0);
+        const numericValue = exchange.parseNumber (exchange.numberToString (value));
+        return (numericValue !== undefined) && (numericValue <= 0) && (numericValue >= 0);
     }
 
     isVacantValue (exchange: Exchange, value: any) {
@@ -1637,9 +1639,10 @@ class testMainClass {
             return true;
         }
         if (exchange.isDictionary (value)) {
-            const keys = Object.keys (value);
+            const valueDict = exchange.extend (value, {});
+            const keys = Object.keys (valueDict);
             for (let i = 0; i < keys.length; i++) {
-                if (!this.isVacantValue (exchange, value[keys[i]])) {
+                if (!this.isVacantValue (exchange, valueDict[keys[i]])) {
                     return false;
                 }
             }
@@ -1706,16 +1709,18 @@ class testMainClass {
         }
 
         if (exchange.isDictionary (storedOutput) && exchange.isDictionary (newOutput)) {
-            const storedOutputKeys = Object.keys (storedOutput);
-            const newOutputKeys = Object.keys (newOutput);
+            const storedOutputDict = exchange.extend (storedOutput, {});
+            const newOutputDict = exchange.extend (newOutput, {});
+            const storedOutputKeys = Object.keys (storedOutputDict);
+            const newOutputKeys = Object.keys (newOutputDict);
             let storedKeysLength = storedOutputKeys.length;
             let newKeysLength = newOutputKeys.length;
             if ((this.lang === 'C#') || (this.lang === 'GO')) {
                 // the unified types are structs there, so an unpopulated field still
                 // comes back (as an explicit null) and a unified key with no struct
                 // field cannot come back at all; count only the keys that carry data
-                storedKeysLength = this.countSignificantKeys (exchange, storedOutput, newOutputKeys);
-                newKeysLength = this.countSignificantKeys (exchange, newOutput, storedOutputKeys);
+                storedKeysLength = this.countSignificantKeys (exchange, storedOutputDict, newOutputKeys);
+                newKeysLength = this.countSignificantKeys (exchange, newOutputDict, storedOutputKeys);
             }
             this.assertStaticError (storedKeysLength === newKeysLength, 'output length mismatch', storedOutput, newOutput);
             // iterate over the keys
@@ -2265,12 +2270,13 @@ class testMainClass {
     }
 
     async testExchangeWsStatically (exchangeName: string, exchangeData: Dict, testName: Str = undefined) {
-        const globalOptions = exchangeData['options'] === undefined ? {} : exchangeData['options'];
-        const methods = exchangeData['methods'] === undefined ? {} : exchangeData['methods'];
+        let exchange = this.initOfflineExchange (exchangeName, true);
+        const globalOptions = exchange.safeDict (exchangeData, 'options', {});
+        const methods = exchange.safeDict (exchangeData, 'methods', {});
         const methodsNames = Object.keys (methods);
         for (let i = 0; i < methodsNames.length; i++) {
             const method = methodsNames[i];
-            const results = methods[method];
+            const results = exchange.safeList (methods, method, []);
             for (let j = 0; j < results.length; j++) {
                 const result = results[j];
                 const description = result['description'];
@@ -2280,7 +2286,7 @@ class testMainClass {
                 // a fresh exchange per entry: ws caches (trades, orderbooks,
                 // ohlcvs) and request-id counters survive between watch calls
                 // and would leak state across entries otherwise
-                const exchange = this.initOfflineExchange (exchangeName, true);
+                exchange = this.initOfflineExchange (exchangeName, true);
                 const isDisabled = exchange.safeBool (result, 'disabled', false);
                 if (isDisabled) {
                     continue;
