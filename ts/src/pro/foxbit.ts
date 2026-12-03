@@ -55,6 +55,7 @@ export default class foxbit extends foxbitRest {
                     'emptySnapshotRetries': 3,
                     'emptySnapshotRetryDelay': 1000,
                     'untrustedSnapshotRetries': 10,
+                    'resyncRetries': 10,
                     'maxSequenceRegression': 1000,
                     'maxStaleUpdates': 10,
                     'maxBufferedUpdates': 1000,
@@ -284,7 +285,7 @@ export default class foxbit extends foxbitRest {
     /**
      * @method
      * @name foxbit#watchOrderBook
-     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, a snapshot that is not ready is asked again options.watchOrderBook.emptySnapshotRetries times and then taken as an empty book, and after a restart of the sequence a snapshot the update stream does not back is asked again up to untrustedSnapshotRetries times before the watch rejects with InvalidNonce
+     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data, a snapshot that is not ready is asked again options.watchOrderBook.emptySnapshotRetries times and then taken as an empty book, a snapshot the update stream does not back (after a restart of the sequence, or far ahead of the buffered updates) is asked again up to untrustedSnapshotRetries times, and a gap no snapshot fits is resynced up to resyncRetries times, before the watch rejects with InvalidNonce
      * @see https://docs.foxbit.com.br/ws/v3/#tag/orderbook
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] not used by foxbit watchOrderBook, the book keeps the snapshot levels and the updates at any depth, so levels below the snapshot depth may be incomplete
@@ -411,11 +412,7 @@ export default class foxbit extends foxbitRest {
         }
         const untrusted = aheadOfStream || (!notReady && !this.isOrderBookSnapshotTrusted (sequenceId, pending, deadEpochNonce));
         if ((subscription !== undefined) && untrusted && (untrustedSnapshots >= untrustedRetries)) {
-            this.forgetSubscription (client, messageHash);
-            orderbook.reset ({});
-            orderbook['nonce'] = undefined;
-            orderbook.cache = [];
-            client.reject (new InvalidNonce (this.id + ' watchOrderBook() got ' + this.numberToString (untrustedRetries) + ' snapshots of ' + symbol + ' that the update stream does not back, the exchange may still be serving the book from before a restart of the sequence'), messageHash);
+            this.dropOrderBook (client, orderbook, messageHash, new InvalidNonce (this.id + ' watchOrderBook() got ' + this.numberToString (untrustedRetries) + ' snapshots of ' + symbol + ' that the update stream does not back, the exchange may still be serving the book from before a restart of the sequence'));
             return;
         }
         if ((subscription !== undefined) && ((notReady && (emptySnapshots < emptyRetries)) || untrusted)) {
@@ -579,6 +576,24 @@ export default class foxbit extends foxbitRest {
     /**
      * @ignore
      * @method
+     * @name foxbit#dropOrderBook
+     * @description gives up on an orderbook that cannot be synced: rejects the watch, forgets the subscription and empties the book, so that the next watch subscribes again
+     * @param {object} client the public websocket client
+     * @param {object} orderbook the stored orderbook
+     * @param {string} messageHash the message hash of the orderbook
+     * @param {object} error the error the watch rejects with
+     */
+    dropOrderBook (client: Client, orderbook: any, messageHash: string, error: any) {
+        this.forgetSubscription (client, messageHash);
+        orderbook.reset ({});
+        orderbook['nonce'] = undefined;
+        orderbook.cache = [];
+        client.reject (error, messageHash);
+    }
+
+    /**
+     * @ignore
+     * @method
      * @name foxbit#resyncOrderBook
      * @description resets the orderbook and asks for a new snapshot on the same connection, at once the first time and then with the snapshot retry backoff until a snapshot is applied
      * @param {object} client the public websocket client
@@ -588,7 +603,8 @@ export default class foxbit extends foxbitRest {
      * @param {boolean} epochReset true if the stream restarted or ran behind the book, so that a snapshot of the previous epoch is not accepted
      */
     resyncOrderBook (client: Client, orderbook: any, requestParams: Dict, seed: any, epochReset: boolean) {
-        const messageHash = 'orderbook:' + this.safeSymbol (this.safeString (requestParams, 'market_symbol'));
+        const symbol = this.safeSymbol (this.safeString (requestParams, 'market_symbol'));
+        const messageHash = 'orderbook:' + symbol;
         const subscription = this.safeDict (client.subscriptions, messageHash);
         let resyncs = 0;
         if (subscription !== undefined) {
@@ -598,6 +614,12 @@ export default class foxbit extends foxbitRest {
                 subscription['deadEpochNonce'] = nonce;
             }
             resyncs = this.safeInteger (subscription, 'resyncs', 0);
+            const bookOptions = this.safeDict (this.options, 'watchOrderBook', {});
+            const resyncRetries = this.safeInteger (bookOptions, 'resyncRetries', 10);
+            if (resyncs >= resyncRetries) {
+                this.dropOrderBook (client, orderbook, messageHash, new InvalidNonce (this.id + ' watchOrderBook() resynced ' + this.numberToString (resyncRetries) + ' times without a snapshot of ' + symbol + ' that the update stream fits'));
+                return;
+            }
             subscription['resyncs'] = this.sum (resyncs, 1);
             subscription['staleUpdates'] = 0;
             client.subscriptions[messageHash] = subscription;
