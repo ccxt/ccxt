@@ -55,18 +55,6 @@ func SafeBoolTyped(m any, key any) *bool {
 	return nil
 }
 
-// SafeMapTyped reads a free-form dictionary member (TS `Dict`), nil when absent or not a map.
-func SafeMapTyped(m any, key any) map[string]any {
-	res := SafeValue(m, key, nil)
-	if res == nil {
-		return nil
-	}
-	if asMap, ok := res.(map[string]any); ok {
-		return asMap
-	}
-	return nil
-}
-
 // SafeList2Typed mirrors SafeList2's admit-set for a local declared []any: the first member
 // key1/key2 holds that is neither nil nor a non-array, the caller's default otherwise.
 func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {

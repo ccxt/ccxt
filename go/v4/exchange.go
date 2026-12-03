@@ -99,7 +99,7 @@ type BaseExchange struct {
 	Status               map[string]interface{}
 	ReduceFees           bool
 
-	AccountsById any
+	AccountsById map[string]any
 	Accounts     []any
 
 	// timestamps
