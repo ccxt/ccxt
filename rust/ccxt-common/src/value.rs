@@ -196,7 +196,6 @@ impl Value {
     pub fn is_null(&self)   -> bool { matches!(self, Value::Null) }
     pub fn is_str(&self)    -> bool { matches!(self, Value::Str(_)) }
     pub fn is_int(&self)    -> bool { matches!(self, Value::Int(_)) }
-    pub fn is_float(&self)  -> bool { matches!(self, Value::Float(_)) }
     pub fn is_bool(&self)   -> bool { matches!(self, Value::Bool(_)) }
     pub fn is_map(&self)    -> bool { matches!(self, Value::Dict(_)) }
     pub fn is_truthy(&self) -> bool {
