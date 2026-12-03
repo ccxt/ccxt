@@ -1661,15 +1661,15 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let err = |id: &Value| Value::Str(format!(
             "[ExchangeError] {} loadOrderBook() failed to synchronize",
             match id { Value::Str(s) => s.as_ref(), _ => "" }).into());
+        let client_handle = crate::pro::ws_client::ClientHandle::from_value(&client);
         if !crate::pro::cache::CacheStore::has(&self.orderbooks, &symbol) {
-            crate::pro::ws_client::value_reject(&client, err(&self.id), message_hash.as_str());
+            client_handle.reject(err(&self.id), message_hash.as_str());
             return;
         }
         let max_retries: i64 = 3;
         let mut tries = 0;
         while tries < max_retries {
-            let book: Option<crate::pro::order_book::Book> = crate::pro::cache::CacheStore::at(&self.orderbooks, &symbol);
-            let mut stored = Value::from(&book);
+            let mut book: Option<crate::pro::order_book::Book> = crate::pro::cache::CacheStore::at(&self.orderbooks, &symbol);
             let snapshot = self
                 .dispatch_to_derived("fetch_rest_order_book_safe",
                     &[symbol.clone(), limit.clone(), params.clone()])
@@ -1682,17 +1682,18 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                 .await;
             let idx = match index { Some(Value::Int(n)) => n, _ => -1 };
             if idx >= 0 {
-                stored.reset(snapshot);
+                crate::pro::order_book::BookSlot::reset(&mut book, snapshot);
                 let items = crate::pro::order_book::BookSlot::cache_items(&book);
                 let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
+                let stored = Value::from(&book);
                 self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
-                stored.set_book_meta("cache", Value::from(Vec::<Value>::new()));
-                crate::pro::ws_client::value_resolve(&client, stored.clone(), message_hash.as_str());
+                crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
+                crate::pro::ws_client::value_resolve(&client, stored, message_hash.as_str());
                 return;
             }
             tries += 1;
         }
-        crate::pro::ws_client::value_reject(&client, err(&self.id), message_hash.as_str());
+        client_handle.reject(err(&self.id), message_hash.as_str());
     } }
 
     fn watch<'a>(

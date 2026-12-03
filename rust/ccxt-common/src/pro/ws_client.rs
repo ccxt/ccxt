@@ -700,7 +700,7 @@ impl ClientState {
             for h in c.futures.iter() {
                 // Each entry is a future *handle* carrying the url + its own hash, so
                 // transpiled `client.futures[hash].resolve(x)` (bitget/cryptocom auth)
-                // routes back to this client — see value_resolve/value_reject.
+                // routes back to this client — see value_resolve / Flight::reject.
                 let mut fh = indexmap::IndexMap::new();
                 fh.insert("url".to_string(), Value::Str(url.clone().into()));
                 fh.insert("__ws_future_hash".to_string(), Value::Str(h.clone().into()));
@@ -1194,7 +1194,18 @@ impl ClientHandle {
     pub fn is_current(&self) -> bool { self.url.as_str().is_some_and(|u| get_client(u).is_some()) }
 
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_resolve(&self.value, value.into(), hash.into()) }
-    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value { value_reject(&self.value, err.into(), hash.into()) }
+    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
+        let err = err.into();
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                match hash.into() {
+                    Some(h) => c.reject(h, err.clone()),
+                    None => c.reject_pending_futures(err.clone()),
+                }
+            }
+        }
+        err
+    }
     pub fn resolve_ohlcv<'k>(&self, tick: OhlcvTick, hash: impl Into<Option<&'k str>>) {
         if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_ohlcv(h, tick); } }
     }
@@ -1202,13 +1213,45 @@ impl ClientHandle {
         if let (Value::Str(u), Some(h)) = (&self.url, hash.into()) { if let Some(c) = get_client(u) { c.resolve_list(h, list); } }
     }
     pub fn resolve_dict<'k>(&self, dict: Dict, hash: impl Into<Option<&'k str>>) { value_resolve_dict(&self.value, dict, hash.into()) }
-    pub fn send(&self, args: &[Value]) -> Value { value_send(&self.value, args) }
-    pub fn reset(&self, error: impl Into<Value>) -> Value { value_reset(&self.value, error.into()) }
+    pub fn send(&self, args: &[Value]) -> Value {
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                let payload = match args.get(0) {
+                    Some(Value::Str(s)) => s.to_string(),
+                    Some(v) => serde_json::Value::from(v).to_string(),
+                    None => String::new(),
+                };
+                c.send_text(payload);
+            }
+        }
+        Value::Null
+    }
+    pub fn reset(&self, error: impl Into<Value>) -> Value {
+        let error = error.into();
+        if let Value::Str(u) = &self.url {
+            if let Some(c) = get_client(u) {
+                if matches!(error, Value::Null) {
+                    c.reset();
+                } else {
+                    c.reset_with_error(error);
+                }
+            }
+        }
+        Value::Null
+    }
     pub fn on_pong(&self) {
         if let Value::Str(u) = &self.url { if let Some(c) = get_client(u) { c.on_pong(); } }
     }
-    pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) { value_set_last_pong(&self.value, ts); }
-    pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) { value_set_keep_alive(&self.value, ms); }
+    pub fn set_last_pong(&self, ts: impl crate::value::ScalarArg) {
+        if let (Value::Str(u), Some(ms)) = (&self.url, scalar_as_i64(ts)) {
+            if let Some(c) = get_client(u) { c.set_last_pong(ms); }
+        }
+    }
+    pub fn set_keep_alive(&self, ms: impl crate::value::ScalarArg) {
+        if let (Value::Str(u), Some(ka)) = (&self.url, scalar_as_i64(ms)) {
+            if let Some(c) = get_client(u) { c.set_keep_alive(ka); }
+        }
+    }
     pub fn as_map(&self) -> Option<&indexmap::IndexMap<String, Value>> {
         self.value.as_map()
     }
@@ -1341,12 +1384,26 @@ pub struct Flight {
 }
 
 impl Flight {
+    pub fn from_value(v: &Value) -> Flight { Flight::from(v) }
     /// Settles through the same routing as the boxed handle (an entry settles its own hash).
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
         value_resolve(&Value::from(self), value.into(), hash.into())
     }
     pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        value_reject(&Value::from(self), err.into(), hash.into())
+        let err = err.into();
+        if let Some(u) = self.url.as_deref() {
+            if let Some(c) = get_client(u) {
+                if self.entry {
+                    if let Some(h) = self.hash.as_deref() { c.reject(h, err.clone()); }
+                } else {
+                    match hash.into() {
+                        Some(h) => c.reject(h, err.clone()),
+                        None => c.reject_pending_futures(err.clone()),
+                    }
+                }
+            }
+        }
+        err
     }
 }
 
@@ -1525,58 +1582,6 @@ fn future_hash_of(client: &Value) -> Option<String> {
     }
 }
 
-/// `client.reject(error, messageHash)` routed by URL.
-pub fn value_reject(client: &Value, err: Value, hash: Option<&str>) -> Value {
-    // `client.futures[hash].reject(error)` — future handle carries its own hash.
-    if let Some(hash) = future_hash_of(client) {
-        if let Some(url) = url_of(client) {
-            if let Some(c) = get_client(&url) { c.reject(&hash, err.clone()); }
-        }
-        return err;
-    }
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            match hash {
-                Some(hash) => c.reject(hash, err.clone()),
-                // reject with no hash → reject every pending future.
-                None => c.reject_pending_futures(err.clone()),
-            }
-        }
-    }
-    err
-}
-
-/// `client.send(message)` routed by URL. Serialises non-string payloads to JSON.
-pub fn value_send(client: &Value, args: &[Value]) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            let payload = match args.get(0) {
-                Some(Value::Str(s)) => s.to_string(),
-                Some(v) => serde_json::Value::from(v).to_string(),
-                None => String::new().into(),
-            };
-            c.send_text(payload);
-        }
-    }
-    Value::Null
-}
-
-/// `client.reset(...)` routed by URL. An arg-less `client.reset()` reaches
-/// here with `Value::Null` — there is no error to deliver, so fall back to
-/// the internal wipe rather than rejecting every waiter with a null error.
-pub fn value_reset(client: &Value, error: Value) -> Value {
-    if let Some(url) = url_of(client) {
-        if let Some(c) = get_client(&url) {
-            if matches!(error, Value::Null) {
-                c.reset();
-            } else {
-                c.reset_with_error(error);
-            }
-        }
-    }
-    Value::Null
-}
-
 fn scalar_as_i64(arg: impl crate::value::ScalarArg) -> Option<i64> {
     match arg.scalar() {
         crate::value::ScalarRef::Num(Value::Int(n)) => Some(n),
@@ -1584,24 +1589,6 @@ fn scalar_as_i64(arg: impl crate::value::ScalarArg) -> Option<i64> {
         crate::value::ScalarRef::Str(s) => s.parse::<i64>().ok()
             .or_else(|| s.parse::<f64>().ok().filter(|f| f.is_finite()).map(|f| f as i64)),
         _ => None,
-    }
-}
-
-/// `client.lastPong = ts` routed by URL.
-pub fn value_set_last_pong(client: &Value, ts: impl crate::value::ScalarArg) {
-    if let (Some(url), Some(ms)) = (url_of(client), scalar_as_i64(ts)) {
-        if let Some(c) = get_client(&url) {
-            c.set_last_pong(ms);
-        }
-    }
-}
-
-/// `client.keepAlive = ms` routed by URL.
-pub fn value_set_keep_alive(client: &Value, ms: impl crate::value::ScalarArg) {
-    if let (Some(url), Some(ka)) = (url_of(client), scalar_as_i64(ms)) {
-        if let Some(c) = get_client(&url) {
-            c.set_keep_alive(ka);
-        }
     }
 }
 
@@ -1668,22 +1655,22 @@ mod tests {
         format!("ws://{addr}")
     }
 
-    // The transpiled `client.reset(error)` path (`value_reset` →
-    // `reset_with_error`): a pending watch hash must observe the error (not
-    // hang), a delivered-but-not-taken value must survive the reset, and an
-    // arg-less `client.reset()` (error = `Value::Null`) must fall back to the
+    // The transpiled `client.reset(error)` path (`ClientHandle::reset` →
+    // `reset_with_error`) rejects pending futures while keeping already-delivered
+    // values intact so a watcher about to wake does not lose its payload.
+    // An arg-less `client.reset()` arrives with `Value::Null` and falls back to a
     // silent wipe instead of rejecting waiters with a null error.
     #[test]
-    fn value_reset_rejects_pending_futures() {
+    fn handle_reset_rejects_pending_futures() {
         let url = "ws://reset-with-error.test";
         mock_setup(url);
         let client = get_client(url).expect("mock client");
         client.note_futures(&["pending".to_string(), "delivered".to_string()]);
         client.resolve("delivered", Value::Str("payload".into()));
 
-        let handle = client_value(url);
+        let handle = ClientHandle::from_value(&client_value(url));
         let error = Value::Str("[InvalidNonce] gap detected".into());
-        value_reset(&handle, error.clone());
+        handle.reset(error.clone());
 
         // The pending waiter fails fast with the reset error…
         assert_eq!(
@@ -1699,7 +1686,7 @@ mod tests {
 
         // Arg-less reset: silent wipe, nothing settled with a null error.
         client.note_futures(&["pending2".to_string()]);
-        value_reset(&handle, Value::Null);
+        handle.reset(Value::Null);
         assert_eq!(client.take_settled(&["pending2".to_string()]), None);
         assert!(!client.has_pending_futures());
 
@@ -1711,17 +1698,16 @@ mod tests {
         let url = "ws://last-pong-keep-alive.test";
         mock_setup(url);
         let client = get_client(url).expect("mock client");
-        let val = client_value(url);
-        val.set_last_pong(1_700_000_123_i64);
+        let handle = ClientHandle::from_value(&client_value(url));
+        handle.set_last_pong(1_700_000_123_i64);
         assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_123_i64);
-        let handle = ClientHandle::from_value(&val);
         handle.set_last_pong(&Value::Str("1700000456".into()));
         assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
         handle.set_last_pong(&Value::Null);
         assert_eq!(client.with(|c| c.last_pong_ms), 1_700_000_456_i64);
         handle.set_keep_alive(&Value::Int(18_000));
         assert_eq!(client.with(|c| c.keep_alive_ms), Some(18_000));
-        val.set_keep_alive(25_000_i64);
+        handle.set_keep_alive(25_000_i64);
         assert_eq!(client.with(|c| c.keep_alive_ms), Some(25_000));
         drop_client(url);
     }
@@ -1833,7 +1819,7 @@ mod tests {
         client.reject_pending_futures(err());
         assert_eq!(client.take_settled_as::<OhlcvTick>(&h), Some(Err(err())));
         client.note_futures(&h);
-        value_reset(&client_value(url), err());
+        ClientHandle::from_value(&client_value(url)).reset(err());
         assert_eq!(client.take_settled_as::<OhlcvTick>(&h), Some(Err(err())));
         drop_client(url);
     }

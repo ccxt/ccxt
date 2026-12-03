@@ -158,6 +158,7 @@ impl CountedOrderBook {
 pub struct Book(Value);
 
 impl Book {
+    pub fn from_value(v: Value) -> Book { Book(v) }
     /// `book.limit()`: trim both sides to the book depth; the result is the same shared book.
     pub fn limit(&mut self) -> Book { Book(self.0.limit()) }
     /// `book.reset(snapshot)`: reseed sides and meta from the snapshot.

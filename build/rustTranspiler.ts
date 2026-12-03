@@ -6270,7 +6270,7 @@ function moveClientSettleOperands(content: string): string {
     const fnStarts = rustFnStarts(content);
     const edits: [number, number, string][] = [];
     let fi = -1;
-    for (const m of content.matchAll(/\bclient\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
+    for (const m of content.matchAll(/\b(?:client|__ch|future)\.(?:reject|resolve)\(([A-Za-z_]\w*)\.clone\(\), /g)) {
         const name = m[1], pos = (m.index as number) + m[0].indexOf('(') + 1, end = pos + name.length + 8;
         if (name === 'self') continue;
         while (fi + 1 < fnStarts.length && fnStarts[fi + 1] <= pos) fi++;
@@ -11158,7 +11158,12 @@ ${isBase
             const frameArg = frameHandler.endsWith('*str') ? 'args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default()'
                 : frameHandler.endsWith('*list') ? 'match args.get(1) { Some(crate::Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => Default::default() }' : 'args.get(1).cloned().unwrap_or(crate::Value::Null)';
             const handler = frameHandler.replace(/\*(?:str|list)$/, '');
-            arms.push(`                "${handler}" => { self.${handler}(args.get(0).cloned().unwrap_or(crate::Value::Null), ${frameArg}); crate::Value::Null },`);
+            const frameClient = new RegExp(`\\bfn\\s+${handler}\\(&(?:mut )?self, client: &mut crate::pro::ws_client::ClientHandle\\b`).test(content)
+                ? rustDispatch.arg('mutclient', 0)
+                : new RegExp(`\\bfn\\s+${handler}\\(&(?:mut )?self, client: &crate::pro::ws_client::ClientHandle\\b`).test(content)
+                ? rustDispatch.arg('client', 0)
+                : 'args.get(0).cloned().unwrap_or(crate::Value::Null)';
+            arms.push(`                "${handler}" => { self.${handler}(${frameClient}, ${frameArg}); crate::Value::Null },`);
         }
         arms.sort();
         const fallthrough = parentCore
@@ -11415,7 +11420,7 @@ ${arms.join('\n')}
         // Hoist `self.extend(...)` and other `&self` sub-calls out of arg lists for `self.<mut>(... )` so the two borrows don't conflict at the call site.
         content = this.hoistSelfArgFromMutCall(content);
         // Wrap `error.clone()` in a `Value::from(...)` when it appears inside a Value-slice arg to `client.reject(...)`. The TS sites pass `new ExchangeError(...)` directly; in Rust the l...
-        content = content.replace( /(client\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
+        content = content.replace( /((?:client|__ch)\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
         // JS `method.call(this, ...)` passes the `this` value as the first arg. In our Value-shaped stub the receiver is irrelevant — drop `self` from the slice so the remaining Value-typ...
         content = content.replace( /(\w+\.call\(&\[)self,\s*/g, '$1', );
         // `<methodRef>.call(&[client, message])` — the WS handler-dispatch pattern. `<methodRef>` is now a name string (see rewriteMethodRefs); route it to the real sync handler via the g...
@@ -11991,7 +11996,7 @@ impl std::ops::DerefMut for ${coreName} {
             basePart = this.boxRecursiveAsyncCalls(basePart, /* isTrait */ true);
         }
         // Same regex shims as createRustExchange: wrap `error.clone()` in `Value::from(error.clone())` inside `client.reject(...)` arg slices (`error` is an `ExchangeError` local that can...
-        basePart = basePart.replace( /(client\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
+        basePart = basePart.replace( /((?:client|__ch)\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
         // Route Exchange.ts virtual methods through the derived dispatcher (Go-style: this.parseTicker(...) → this.DerivedExchange.ParseTicker(...)).
         basePart = this.injectAsyncDispatchPreamble(basePart);
         // Collision disambiguation (ExchangeBase trait only). ~33 base method names (parse_ticker, parse_order, sign, handle_errors, …) also name a `DerivedExchange` trait method, so a ba...

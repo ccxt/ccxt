@@ -168,12 +168,6 @@ impl Value {
     // `Value::Null` and are placeholders for richer dispatch.
 
     pub fn describe(&self) -> Value { Value::Null }
-    /// `client.reject(error, messageHash)` — stores a rejection the `watch`
-    /// drive loop delivers to the awaiting caller. Routes by the client
-    /// handle's `url` to the WS registry (no-op on a non-client Value).
-    pub fn reject<'k>(&self, err: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
-        crate::pro::ws_client::value_reject(self, err.into(), hash.into())
-    }
     /// `client.resolve(value, messageHash)` — stores the resolved value the
     /// `watch` drive loop returns. Routes by the client handle's `url`.
     pub fn resolve<'k>(&self, value: impl Into<Value>, hash: impl Into<Option<&'k str>>) -> Value {
@@ -203,19 +197,6 @@ impl Value {
         crate::pro::ws_client::Flight { url, hash: Some(hash), led, entry: false }
     }
 
-    /// `client.send(payload)` — queues a frame on the WS connection (routed by
-    /// the client handle's `url`). No-op on a non-client Value.
-    pub fn send(&self, args: &[Value]) -> Value {
-        crate::pro::ws_client::value_send(self, args)
-    }
-    /// `client.lastPong = ts` — records the latest pong timestamp on the live WS client.
-    pub fn set_last_pong(&self, ts: impl ScalarArg) {
-        crate::pro::ws_client::value_set_last_pong(self, ts);
-    }
-    /// `client.keepAlive = ms` — sets the keep-alive interval on the live WS client.
-    pub fn set_keep_alive(&self, ms: impl ScalarArg) {
-        crate::pro::ws_client::value_set_keep_alive(self, ms);
-    }
     /// Lifts this snapshot's `options` + `currencies` onto a throwaway base
     /// `Exchange` so the *transpiled* conversion methods can run against it.
     /// The afterConstruct test transpiles its call sites with `exchange:
@@ -2288,22 +2269,6 @@ impl Value {
     /// match the `-> Value` signature.
     pub fn limit(&mut self) -> Value {
         book_limit(self);
-        self.clone()
-    }
-
-    /// `book.reset(snapshot)` — wipe + reseed bids/asks + metadata.
-    /// Returns self for the same reason as `limit()`. A bare
-    /// `book.reset()` is also valid (matches the TS `OrderBook` shape);
-    /// when called without a snapshot, we just rebind the existing one
-    /// (effectively a no-op metadata refresh).
-    pub fn reset(&mut self, snapshot: Value) -> Value {
-        // `client.reset(error)` — a WS client handle (carries "url") rejects its
-        // pending futures with the error; everything else is an OrderBook
-        // snapshot reset.
-        if matches!(&self, Value::Dict(d) if d.contains_key("url") && d.contains_key("subscriptions")) {
-            return crate::pro::ws_client::value_reset(self, snapshot);
-        }
-        book_reset(self, snapshot);
         self.clone()
     }
 
