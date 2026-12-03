@@ -1618,7 +1618,7 @@ public partial class limitless : PredictionExchange
         //         }
         //     ]
         //
-        object responseRows = new List<object>() {};
+        IList<object> responseRows = new List<object>() {};
         if ((response is IList<object> hxList74769))
         {
             responseRows = hxList74769;

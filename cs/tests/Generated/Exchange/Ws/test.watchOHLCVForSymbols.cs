@@ -52,10 +52,11 @@ public partial class testMainClass : BaseTest
                 object assertionMessage = add(add(add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " "), chosenTimeframeKey), " | "), exchange.json(response));
                 assert(exchange.isDictionary(response), ("Response must be a dictionary. " + (assertionMessage)));
                 assert(inOp(response, symbol), ("Response should contain the symbol as key. " + (assertionMessage)));
-                object symbolObj = getValue(response, symbol);
-                assert(exchange.isDictionary(symbolObj), ("Response.Symbol should be a dictionary. " + (assertionMessage)));
-                assert(inOp(symbolObj, chosenTimeframeKey), ("Response.symbol should contain the timeframe key. " + (assertionMessage)));
-                object ohlcvs = getValue(symbolObj, chosenTimeframeKey);
+                object symbolObjRaw = getValue(response, symbol);
+                assert(exchange.isDictionary(symbolObjRaw), ("Response.Symbol should be a dictionary. " + (assertionMessage)));
+                Dictionary<string, object> symbolObj = exchange.extend(symbolObjRaw, new Dictionary<string, object>() {});
+                assert((symbolObj != null && chosenTimeframeKey is string inOpKey0 && symbolObj.ContainsKey(inOpKey0)), ("Response.symbol should contain the timeframe key. " + (assertionMessage)));
+                object ohlcvs = (symbolObj != null && chosenTimeframeKey != null && symbolObj.ContainsKey((string)chosenTimeframeKey) ? symbolObj[(string)chosenTimeframeKey] : null);
                 assert(((ohlcvs is IList<object>) || (ohlcvs is not null && ohlcvs.GetType().IsGenericType && ohlcvs.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("Response.symbol.timeframe should be an array. " + (assertionMessage)));
                 for (int i = 0; i < getArrayLength(ohlcvs); i++)
                 {

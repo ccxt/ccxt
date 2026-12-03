@@ -586,7 +586,7 @@ public partial class apex : ccxt.apex
             limitResolved = stored.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     public virtual void handleOHLCV(WebSocketClient client, Dictionary<string, object> message)

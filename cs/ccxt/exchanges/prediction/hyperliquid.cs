@@ -114,7 +114,7 @@ public partial class hyperliquid : PredictionExchange
                 { "defaultType", "prediction" },
                 { "loadAllOutcomes", true },
                 { "sandboxMode", false },
-                { "outcomeQuoteCurrency", "USDH" },
+                { "outcomeQuoteCurrency", "USDC" },
                 { "defaultSlippage", 0.05 },
                 { "zeroAddress", "0x0000000000000000000000000000000000000000" },
                 { "builderFee", true },
@@ -564,12 +564,13 @@ public partial class hyperliquid : PredictionExchange
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         string? yesLabel = this.safeStringUpper(this.safeDict(sideSpecs, 0, new Dictionary<string, object>() {}), "name", "YES");
         string? noLabel = this.safeStringUpper(this.safeDict(sideSpecs, 1, new Dictionary<string, object>() {}), "name", "NO");
-        string? quoteCurrency = this.safeString(this.options, "outcomeQuoteCurrency", "USDH");
-        int szDecimals = 4; // outcomes use 4 decimal places
+        string? quoteCurrency = this.safeString(outcomeInfo, "quoteToken", this.safeString(this.options, "outcomeQuoteCurrency", "USDC"));
+        string szDecimals = "4"; // outcomes use 4 decimal places
         bool active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         Dictionary<string, object> outcomePrecision = new Dictionary<string, object>() {
-            { "amount", this.parseNumber(this.parsePrecision(this.numberToString(szDecimals))) },
-            { "price", 0.0001 },
+            { "amount", this.parseNumber(this.parsePrecision(szDecimals)) },
+            { "price", this.parseNumber("0.00001") },
         };
         List<object> outcomes = new List<object>() {new Dictionary<string, object>() {
     { "id", this.outcomeCoin(yesEncoding) },
@@ -653,8 +654,8 @@ public partial class hyperliquid : PredictionExchange
                     { "max", null },
                 } },
                 { "price", new Dictionary<string, object>() {
-                    { "min", 0.0001 },
-                    { "max", 0.9999 },
+                    { "min", this.parseNumber("0.00001") },
+                    { "max", this.parseNumber("0.99999") },
                 } },
                 { "cost", new Dictionary<string, object>() {
                     { "min", this.parseNumber("1") },
@@ -2317,8 +2318,8 @@ public partial class hyperliquid : PredictionExchange
     public override string? priceToPrecision(string outcome, object price)
     {
         Dictionary<string, object> market = this.market(outcome);
-        double? prec = this.safeNumber(this.safeDict(market, "precision", new Dictionary<string, object>() {}), "price", 0.0001);
-        int decimals = 4;
+        double? prec = this.safeNumber(this.safeDict(market, "precision", new Dictionary<string, object>() {}), "price", 0.00001);
+        int decimals = 5;
         if ((prec == null))
         {
             throw new ExchangeError ((this.id + " priceToPrecision() missing prec")) ;
@@ -2644,9 +2645,9 @@ public partial class hyperliquid : PredictionExchange
     public virtual List<object> infoList(object response)
     {
         object result = new List<object>() {};
-        if ((response is IList<object> hxList108302))
+        if ((response is IList<object> hxList108472))
         {
-            result = hxList108302;
+            result = hxList108472;
         }
         return ((List<object>)((object)(result)));
     }

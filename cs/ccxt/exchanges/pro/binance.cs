@@ -1990,7 +1990,7 @@ public partial class binance : ccxt.binance
                 stockLimit = stockCandles.getLimit(stockSymbol, limit);
             }
             IList<object> stockFiltered = this.filterBySinceLimit(stockCandles, since, stockLimit, 0, true);
-            return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(stockSymbol,stockTimeframe, stockFiltered));
+            return this.createOHLCVObject(stockSymbol,stockTimeframe, stockFiltered);
         }
         IList<object> klineTypeparamsChannelVariable = (IList<object>)this.handleParamString2(paramsStock, "channel", "name", "kline");
         string? klineType = (string)klineTypeparamsChannelVariable[0];
@@ -2067,7 +2067,7 @@ public partial class binance : ccxt.binance
             limitResolved = candles.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**

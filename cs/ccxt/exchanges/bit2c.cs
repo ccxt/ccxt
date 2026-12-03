@@ -990,7 +990,7 @@ public partial class bit2c : Exchange
         //         }
         //     ]
         //
-        IList<object> responseList = response;
+        List<object> responseList = response;
         return this.parseTrades(responseList, market, since, limit);
     }
 

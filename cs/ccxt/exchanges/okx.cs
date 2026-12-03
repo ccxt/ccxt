@@ -3070,7 +3070,7 @@ public partial class okx : Exchange
                     currencyType = "fiat";
                 }
                 List<object> idParts = networkId.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-                IList<object> parts = this.arraySlice(idParts, 1);
+                List<object> parts = this.arraySlice(idParts, 1);
                 string chainPart = String.Join("-", parts.ToArray());
                 string? networkCode = this.networkIdToCode(chainPart, code);
                 if ((networkCode != null))
@@ -7452,7 +7452,7 @@ public partial class okx : Exchange
         if ((chain != null))
         {
             List<object> chainParts = chain.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
-            IList<object> networkParts = this.arraySlice(chainParts, 1);
+            List<object> networkParts = this.arraySlice(chainParts, 1);
             string networkId = String.Join("-", networkParts.ToArray());
             network = this.networkIdToCode(networkId, code);
         }

@@ -810,8 +810,7 @@ public partial class coinbaseinternational : Exchange
         bool isPerpetual = (settlementPeriod == "perpetual");
         bool isFuture = !isPerpetual && ((kind?.IndexOf("future", StringComparison.Ordinal) ?? -1) >= 0);
         bool isOption = ((kind?.IndexOf("option", StringComparison.Ordinal) ?? -1) >= 0);
-        int comboPosition = (kind?.IndexOf("combo", StringComparison.Ordinal) ?? -1);
-        bool isComboMarket = comboPosition >= 0;
+        bool isComboMarket = ((kind?.IndexOf("combo", StringComparison.Ordinal) ?? -1) >= 0);
         string? bs = this.safeCurrencyCode(baseId);
         string? quote = this.safeCurrencyCode(quoteId);
         string? settle = this.safeCurrencyCode(settleId);
@@ -839,7 +838,15 @@ public partial class coinbaseinternational : Exchange
         bool? inverse = isSpot ? null : ((settle != quote));
         string? marketSettle = isSpot ? null : settle;
         string? marketSettleId = isSpot ? null : settleId;
-        double? minTradeAmount = this.safeNumber(market, "min_trade_amount");
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        string? minTradeAmountString = this.safeString(market, "min_trade_amount");
+        string? contractSizeString = this.safeString(market, "contract_size");
+        if (!isSpot && ((minTradeAmountString != null)) && ((contractSizeString != null)))
+        {
+            minTradeAmountString = Precise.stringDiv(minTradeAmountString, contractSizeString);
+        }
+        double? minTradeAmount = this.parseNumber(minTradeAmountString);
         double? tickSize = this.safeNumber(market, "tick_size");
         bool isFutureOrOption = isFuture || isOption;
         Int64? expiry = isFutureOrOption ? this.safeInteger(market, "expiration_timestamp") : null;
@@ -1181,24 +1188,19 @@ public partial class coinbaseinternational : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {int} [params.until] timestamp in ms of the latest funding rate
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchFundingRateHistory", parameters);
-        IDictionary<string, object> paramsPaginate = paramsResolved;
-        if (this.isNativeDeribitCredentials())
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
+        bool? paginate = paginateparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        if ((paginate == true))
         {
-            (bool?, IDictionary<string, object>) paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchFundingRateHistory", "paginate", false);
-            bool? paginate = paginateparamsFinalVariable.Item1;
-            IDictionary<string, object> paramsFinal = (paginateparamsFinalVariable.Item2);
-            if ((paginate == true))
-            {
-                throw new NotSupported ((this.id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")) ;
-            }
-            paramsPaginate = paramsFinal;
+            throw new NotSupported ((this.id + " fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until")) ;
         }
         if ((symbol == null))
         {
@@ -1231,11 +1233,7 @@ public partial class coinbaseinternational : Exchange
         {
             request["end_timestamp"] = until;
         }
-        IDictionary<string, object> paramsOmitted = paramsPaginate;
-        if (((until != null)) || this.isNativeDeribitCredentials())
-        {
-            paramsOmitted = this.omit(paramsPaginate, "until");
-        }
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "until");
         Dictionary<string, object> response = await this.publicGetGetFundingRateHistory(this.extend(request, paramsOmitted));
         //
         //     {
@@ -2476,19 +2474,20 @@ public partial class coinbaseinternational : Exchange
      * @ignore
      * @method
      * @name coinbaseinternational#getOrderAmount
-     * @description converts unified native Deribit contract quantities to exchange amount units
+     * @description converts unified contract quantities to exchange amount units (USD for inverse futures, the base currency otherwise)
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
      * @param {object} market unified market
      * @param {float} amount unified order quantity
      * @returns {string} precision-formatted exchange order amount
      */
     public virtual string? getOrderAmount(IDictionary<string, object> market, double? amount)
     {
-        string? exchangeAmount = this.numberToString(amount);
-        if (this.isNativeDeribitCredentials() && (this.safeBool(market, "contract", false) == true))
+        string? amountString = this.amountToPrecision(this.safeString(market, "symbol"), amount);
+        if ((this.safeBool(market, "contract", false) == true))
         {
-            exchangeAmount = Precise.stringMul(exchangeAmount, this.safeString(market, "contractSize"));
+            return ((string?)((object)(Precise.stringMul(amountString, this.safeString(market, "contractSize")))));
         }
-        return this.amountToPrecision(this.safeString(market, "symbol"), exchangeAmount);
+        return amountString;
     }
 
     /**
@@ -2502,7 +2501,7 @@ public partial class coinbaseinternational : Exchange
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price to fulfill the order, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -2524,22 +2523,18 @@ public partial class coinbaseinternational : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        double? triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price"});
+        double? triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price", "trigger_price"});
         if ((side == null))
         {
             throw new ArgumentsRequired ((this.id + " createOrder() requires a side argument")) ;
         }
-        if (this.isNativeDeribitCredentials())
+        if (((side != "buy")) && ((side != "sell")))
         {
-            triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price", "trigger_price"});
-            if (((side != "buy")) && ((side != "sell")))
-            {
-                throw new ArgumentsRequired ((this.id + " createOrder() requires a buy or sell side argument")) ;
-            }
-            if ((!(this.safeNumber(paramsResolved, "stopLossPrice") == null)) || (!(this.safeNumber(paramsResolved, "takeProfitPrice") == null)))
-            {
-                throw new NotSupported ((this.id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")) ;
-            }
+            throw new ArgumentsRequired ((this.id + " createOrder() requires a buy or sell side argument")) ;
+        }
+        if ((!(this.safeNumber(paramsResolved, "stopLossPrice") == null)) || (!(this.safeNumber(paramsResolved, "takeProfitPrice") == null)))
+        {
+            throw new NotSupported ((this.id + " createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice")) ;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "instrument_name", (market.ContainsKey("id") ? market["id"] : null) },
@@ -2555,11 +2550,8 @@ public partial class coinbaseinternational : Exchange
             {
                 request["type"] = "stop_market";
             }
-            request["trigger_price"] = triggerPrice;
-            if (this.isNativeDeribitCredentials())
-            {
-                request["trigger"] = this.safeString(paramsResolved, "trigger", "last_price");
-            }
+            request["trigger_price"] = this.numberToString(triggerPrice);
+            request["trigger"] = this.safeString(paramsResolved, "trigger", "last_price");
         }
         if ((type == "limit"))
         {
@@ -2567,21 +2559,14 @@ public partial class coinbaseinternational : Exchange
             {
                 throw new InvalidOrder ((this.id + " createOrder() requires a price parameter for a limit order types")) ;
             }
-            request["price"] = price;
-            if (this.isNativeDeribitCredentials())
-            {
-                request["price"] = this.priceToPrecision(symbol, price);
-            }
+            request["price"] = this.priceToPrecision(symbol, price);
         }
         bool? postOnly = this.safeBool2(paramsResolved, "postOnly", "post_only");
         string? timeInForce = this.safeString2(paramsResolved, "tif", "timeInForce");
-        if (this.isNativeDeribitCredentials())
+        bool? reduceOnly = this.safeBool2(paramsResolved, "reduceOnly", "reduce_only");
+        if ((reduceOnly != null))
         {
-            bool? reduceOnly = this.safeBool2(paramsResolved, "reduceOnly", "reduce_only");
-            if ((reduceOnly != null))
-            {
-                request["reduce_only"] = reduceOnly;
-            }
+            request["reduce_only"] = reduceOnly;
         }
         if ((postOnly != null))
         {
@@ -2610,7 +2595,7 @@ public partial class coinbaseinternational : Exchange
                 request["label"] = ((brokerId + "-") + this.uuid22());
             }
         }
-        if (this.isNativeDeribitCredentials() && ((timeInForce == "PO") || ((postOnly == true))))
+        if ((timeInForce == "PO") || ((postOnly == true)))
         {
             if ((type == "market"))
             {
@@ -2620,11 +2605,7 @@ public partial class coinbaseinternational : Exchange
             request["reject_post_only"] = true;
             request["time_in_force"] = "good_til_cancelled";
         }
-        Dictionary<string, object> paramsOrder = this.omit(paramsResolved, new List<object>() {"clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price"});
-        if (this.isNativeDeribitCredentials())
-        {
-            paramsOrder = this.omit(paramsOrder, new List<object>() {"reduceOnly", "reduce_only"});
-        }
+        Dictionary<string, object> paramsOrder = this.omit(paramsResolved, new List<object>() {"clientOrderId", "client_order_id", "postOnly", "post_only", "tif", "timeInForce", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"});
         await this.authenticateV2();
         Dictionary<string, object> response = null;
         if ((side == "buy"))
@@ -2779,7 +2760,7 @@ public partial class coinbaseinternational : Exchange
         Int64? lastUpdateTimestamp = this.safeInteger(order, "last_update_timestamp");
         double? filled = this.safeNumber(order, "filled_amount");
         double? amount = this.safeNumber(order, "amount");
-        if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, "contract", false) == true))
+        if ((this.safeBool(marketResolved, "contract", false) == true))
         {
             string? contractSize = this.safeString(marketResolved, "contractSize");
             amount = this.parseNumber(this.safeString(order, "contracts", Precise.stringDiv(this.safeString(order, "amount"), contractSize)));
@@ -2798,31 +2779,22 @@ public partial class coinbaseinternational : Exchange
         if (((filledString != null)) && ((averageString != null)))
         {
             cost = this.parseNumber(Precise.stringMul(filledString, averageString));
-            if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, "inverse", false) == true) && (!(this.safeBool(marketResolved, "option", false) == true)))
+            if ((this.safeBool(marketResolved, "inverse", false) == true) && (!(this.safeBool(marketResolved, "option", false) == true)))
             {
                 cost = this.parseNumber(Precise.stringDiv(filledString, averageString));
             }
         }
-        Int64? lastTradeTimestamp = lastUpdateTimestamp;
-        Int64? nativeLastUpdateTimestamp = null;
-        string? orderType = this.safeStringLower(order, "order_type");
-        bool? reduceOnly = false;
-        Dictionary<string, object> fee = new Dictionary<string, object>() {};
-        if (this.isNativeDeribitCredentials())
+        Int64? lastTradeTimestamp = null;
+        if (((filled != null)) && ((filled > 0)))
         {
-            lastTradeTimestamp = null;
-            if (((filled != null)) && ((filled > 0)))
-            {
-                lastTradeTimestamp = lastUpdateTimestamp;
-            }
-            nativeLastUpdateTimestamp = lastUpdateTimestamp;
-            orderType = this.safeStringLower2(order, "original_order_type", "order_type");
-            reduceOnly = this.safeBool(order, "reduce_only", false);
-            fee = new Dictionary<string, object>() {
-                { "cost", this.safeNumber(order, "commission") },
-                { "currency", this.safeString(marketResolved, "settle", this.safeString(marketResolved, "quote")) },
-            };
+            lastTradeTimestamp = lastUpdateTimestamp;
         }
+        string? orderType = this.safeStringLower2(order, "original_order_type", "order_type");
+        bool? reduceOnly = this.safeBool(order, "reduce_only", false);
+        Dictionary<string, object> fee = new Dictionary<string, object>() {
+            { "cost", this.safeNumber(order, "commission") },
+            { "currency", this.safeString(marketResolved, "settle", this.safeString(marketResolved, "quote")) },
+        };
         return this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "id", this.safeString(order, "order_id") },
@@ -2830,7 +2802,7 @@ public partial class coinbaseinternational : Exchange
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
             { "lastTradeTimestamp", lastTradeTimestamp },
-            { "lastUpdateTimestamp", nativeLastUpdateTimestamp },
+            { "lastUpdateTimestamp", lastUpdateTimestamp },
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
             { "type", this.parseOrderType(orderType) },
             { "timeInForce", this.parseTimeInForce(this.safeString(order, "time_in_force")) },
@@ -3003,7 +2975,7 @@ public partial class coinbaseinternational : Exchange
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -3014,9 +2986,9 @@ public partial class coinbaseinternational : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("editOrder", parameters);
-        if (this.isNativeDeribitCredentials() && ((amount == null)) && ((this.safeNumber(paramsResolved, "contracts") == null)))
+        if (((amount == null)) && ((this.safeNumber(paramsResolved, "contracts") == null)))
         {
-            throw new ArgumentsRequired ((this.id + " editOrder() requires amount or params.contracts on Deribit")) ;
+            throw new ArgumentsRequired ((this.id + " editOrder() requires amount or params.contracts")) ;
         }
         if ((this.markets == null))
         {
@@ -3037,7 +3009,7 @@ public partial class coinbaseinternational : Exchange
         double? triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"stopPrice", "stop_price", "triggerPrice"});
         if ((triggerPrice != null))
         {
-            request["trigger_price"] = triggerPrice;
+            request["trigger_price"] = this.numberToString(triggerPrice);
         }
         Dictionary<string, object> paramsOrder = this.omit(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price"});
         await this.authenticateV2();
@@ -3175,7 +3147,7 @@ public partial class coinbaseinternational : Exchange
      * @param {int} [limit] the maximum number of open order structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
-     * @param {boolean} [params.paginate] native Deribit pagination is not supported
+     * @param {boolean} [params.paginate] pagination is not supported
      * @param {int} [params.offset] offset
      * @param {string} [params.event_type] The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
@@ -3184,18 +3156,12 @@ public partial class coinbaseinternational : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchOpenOrders", parameters);
-        (bool?, IDictionary<string, object>) paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
-        bool? paginate = paginateparamsFinalVariable.Item1;
-        IDictionary<string, object> paramsFinal = (paginateparamsFinalVariable.Item2);
-        bool nativeDeribit = this.isNativeDeribitCredentials();
-        if (nativeDeribit && (paginate == true))
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchOpenOrders", "paginate", false);
+        bool? paginate = paginateparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        if ((paginate == true))
         {
             throw new NotSupported ((this.id + " fetchOpenOrders() does not support pagination")) ;
-        }
-        IDictionary<string, object> paramsPaginate = paramsResolved;
-        if (nativeDeribit)
-        {
-            paramsPaginate = paramsFinal;
         }
         if ((this.markets == null))
         {
@@ -3209,10 +3175,6 @@ public partial class coinbaseinternational : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "instrument_name", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        if (!this.isNativeDeribitCredentials() && ((limit != null)))
-        {
-            request["count"] = limit;
-        }
         await this.authenticateV2();
         Dictionary<string, object> response = await this.privateGetGetOpenOrdersByInstrument(this.extend(request, paramsPaginate));
         //
@@ -3253,6 +3215,7 @@ public partial class coinbaseinternational : Exchange
      * @name coinbaseinternational#fetchMyTrades
      * @description fetch all trades made by the user
      * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+     * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
      * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
      * @param {string} symbol unified market symbol of the trades
@@ -3261,26 +3224,20 @@ public partial class coinbaseinternational : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @param {boolean} [params.historical] native Deribit indexed history, excludes recent trades
-     * @param {int} [params.until] native Deribit latest time in ms to fetch trades for
-     * @param {boolean} [params.paginate] native Deribit automatic pagination is not supported
+     * @param {int} [params.until] latest time in ms to fetch trades for
+     * @param {boolean} [params.paginate] automatic pagination is not supported
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchMyTrades", parameters);
-        (bool?, IDictionary<string, object>) paginateparamsFinalVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
-        bool? paginate = paginateparamsFinalVariable.Item1;
-        IDictionary<string, object> paramsFinal = (paginateparamsFinalVariable.Item2);
-        bool nativeDeribit = this.isNativeDeribitCredentials();
-        if (nativeDeribit && (paginate == true))
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsResolved, "fetchMyTrades", "paginate", false);
+        bool? paginate = paginateparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        if ((paginate == true))
         {
             throw new NotSupported ((this.id + " fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters")) ;
-        }
-        IDictionary<string, object> paramsPaginate = paramsResolved;
-        if (nativeDeribit)
-        {
-            paramsPaginate = paramsFinal;
         }
         if ((this.markets == null))
         {
@@ -3300,21 +3257,14 @@ public partial class coinbaseinternational : Exchange
             request["count"] = limit;
         }
         Int64? until = this.safeInteger(paramsPaginate, "until");
-        IDictionary<string, object> paramsOmitted = paramsPaginate;
-        if (this.isNativeDeribitCredentials())
-        {
-            paramsOmitted = this.omit(paramsPaginate, "until");
-        }
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "until");
         await this.authenticateV2();
         Dictionary<string, object> response = null;
-        if (this.isNativeDeribitCredentials() && (((since != null)) || ((until != null))))
+        if (((since != null)) || ((until != null)))
         {
             request["start_timestamp"] = ((since != null)) ? since : 0;
             request["end_timestamp"] = ((until != null)) ? until : this.milliseconds();
-            if (this.isNativeDeribitCredentials())
-            {
-                request.Remove("include_old");
-            }
+            request.Remove("include_old");
             response = await this.privateGetGetUserTradesByInstrumentAndTime(this.extend(request, paramsOmitted));
         } else
         {
@@ -3436,7 +3386,7 @@ public partial class coinbaseinternational : Exchange
         double? price = this.safeNumber(trade, "price");
         double? amount = this.safeNumber(trade, "amount");
         string? amountString = this.safeString(trade, "amount");
-        if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, "contract", false) == true))
+        if ((this.safeBool(marketResolved, "contract", false) == true))
         {
             amount = this.parseNumber(this.safeString(trade, "contracts", Precise.stringDiv(amountString, this.safeString(marketResolved, "contractSize"))));
         }
@@ -3445,7 +3395,7 @@ public partial class coinbaseinternational : Exchange
         if (((amountString != null)) && ((priceString != null)))
         {
             cost = this.parseNumber(Precise.stringMul(amountString, priceString));
-            if (this.isNativeDeribitCredentials() && (this.safeBool(marketResolved, "inverse", false) == true) && (!(this.safeBool(marketResolved, "option", false) == true)))
+            if ((this.safeBool(marketResolved, "inverse", false) == true) && (!(this.safeBool(marketResolved, "option", false) == true)))
             {
                 cost = this.parseNumber(Precise.stringDiv(amountString, priceString));
             }
@@ -3456,15 +3406,11 @@ public partial class coinbaseinternational : Exchange
             { "cost", this.safeNumber(trade, "fee") },
             { "currency", feeCurrency },
         };
-        string? takerOrMaker = null;
-        if (this.isNativeDeribitCredentials())
-        {
-            Dictionary<string, object> liquidities = new Dictionary<string, object>() {
-                { "M", "maker" },
-                { "T", "taker" },
-            };
-            takerOrMaker = this.safeString(liquidities, this.safeString(trade, "liquidity"));
-        }
+        Dictionary<string, object> liquidities = new Dictionary<string, object>() {
+            { "M", "maker" },
+            { "T", "taker" },
+        };
+        string? takerOrMaker = this.safeString(liquidities, this.safeString(trade, "liquidity"));
         return this.safeTrade(new Dictionary<string, object>() {
             { "info", trade },
             { "id", this.safeString(trade, "trade_id") },

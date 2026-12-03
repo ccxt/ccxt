@@ -2212,7 +2212,7 @@ public partial class mexc : Exchange
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "interval", timeframeValue },
         };
-        IList<object> candles = new List<object>() {};
+        List<object> candles = new List<object>() {};
         Int64? until = this.safeInteger2(paramsPaginate, "until", "endTime");
         bool omitUntil = ((until != null)) && ((since == null));
         IDictionary<string, object> paramsUntil = paramsPaginate;

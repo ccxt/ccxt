@@ -1726,7 +1726,7 @@ public partial class hashkey : Exchange
         //         ...
         //     ]
         //
-        IList<object> ohlcvs = response;
+        List<object> ohlcvs = response;
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(ohlcvs, market,timeframeValue, since, limit));
     }
 
@@ -4031,7 +4031,7 @@ public partial class hashkey : Exchange
         //     ]
         //
         List<object> rates = new List<object>() {};
-        IList<object> rows = response;
+        List<object> rows = response;
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)rows[i]);

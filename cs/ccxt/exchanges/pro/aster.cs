@@ -1352,7 +1352,7 @@ public partial class aster : ccxt.aster
             limitResolved = stored.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**

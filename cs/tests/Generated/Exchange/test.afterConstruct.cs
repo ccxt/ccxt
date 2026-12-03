@@ -39,7 +39,7 @@ public partial class testMainClass : BaseTest
             assert(inOp(exchange.options, "networksById"), "exchange.options[\"networksById\"] is not set");
             assert(exchange.isDictionary(getValue(exchange.options, "networksById")), "exchange.options[\"networksById\"] is not a dict");
             //
-            List<object> networkCodes = new List<object>(((IDictionary<string,object>)getValue(exchange.options, "networks")).Keys);
+            List<object> networkCodes = new List<object>(((IDictionary<string,object>)networks).Keys);
             // 3) ensure that the same network-id is not assigned to multiple networkCodes
             List<object> collectedNetworkIds = new List<object>() {};
             for (int i = 0; i < networkCodes.Count; i++)
@@ -69,13 +69,14 @@ public partial class testMainClass : BaseTest
                 string? networkIdConverted = exchange.networkCodeToId(networkCode);
                 assert(isEqual(networkId, networkIdConverted), (((((((("exchange.networkCodeToId (\"" + networkCode) + "\")=\"") + networkIdConverted) + "\" does not match exchange.options[\"networks\"][\"") + networkCode) + "\"]=\"") + (networkId)) + "\""));
                 // ensure it exists in networksById
-                assert(inOp(getValue(exchange.options, "networksById"), networkId), (("exchange.options[\"networksById\"] does not contain networkId \"" + (networkId)) + "\""));
+                IDictionary<string, object> networksById = exchange.safeDict(exchange.options, "networksById", new Dictionary<string, object>() {});
+                assert((networksById != null && networkId is string inOpKey0 && networksById.ContainsKey(inOpKey0)), (("exchange.options[\"networksById\"] does not contain networkId \"" + (networkId)) + "\""));
                 // ensure networkCode matches for networksById (however, it only works if one mapping is set)
                 if (!isTrue(exchange.inArray(networkCode, allowedUnifiedAliases)))
                 {
                     assert(isEqual(getValue(getValue(exchange.options, "networksById"), networkId), networkCode), (((((("exchange.options[\"networksById\"][\"" + (networkId)) + "\"] value is not expected \"") + networkCode) + "\", but: \"") + (getValue(getValue(exchange.options, "networksById"), networkId))) + "\""));
                     // check networkIdToCode conversion back
-                    string? networkCodeConverted = exchange.networkIdToCode(networkId);
+                    string? networkCodeConverted = exchange.networkIdToCode(networkIdConverted);
                     assert((networkCode == networkCodeConverted), (((((("exchange.networkIdToCode (\"" + (networkId)) + "\")=\"") + networkCodeConverted) + "\" does not match key \"") + networkCode) + "\" of exchange.options[\"networks\"]"));
                 }
             }

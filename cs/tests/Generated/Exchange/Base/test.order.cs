@@ -64,11 +64,12 @@ public partial class testMainClass : BaseTest
                 { "datetime", true },
                 { "side", true },
             });
-            if (!(getValue(entry, "trades") == null))
+            List<object> trades = exchange.safeList(entry, "trades");
+            if ((trades != null))
             {
-                for (int i = 0; i < getArrayLength(getValue(entry, "trades")); i++)
+                for (int i = 0; i < (trades?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedNew, method, getValue(getValue(entry, "trades"), i), symbol, now, false);
+                    testTrade(exchange, skippedNew, method, trades[i], symbol, now, false);
                 }
             }
         }

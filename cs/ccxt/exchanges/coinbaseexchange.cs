@@ -824,7 +824,7 @@ public partial class coinbaseexchange : Exchange
         //     ]
         //
         List<object> result = new List<object>() {};
-        IList<object> rawMarkets = response;
+        List<object> rawMarkets = response;
         for (int i = 0; i < (rawMarkets?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[i]);
@@ -931,7 +931,7 @@ public partial class coinbaseexchange : Exchange
         //         },
         //     ]
         //
-        IList<object> accounts = response;
+        List<object> accounts = response;
         return ccxt.BaseExchange.ToAccountList(this.parseAccounts(accounts, parameters));
     }
 
@@ -2211,7 +2211,7 @@ public partial class coinbaseexchange : Exchange
         }
         Dictionary<string, object> paramsUntil = this.omit(parameters, new List<object>() {"until"});
         List<object> response = await this.privateGetAccountsIdLedger(this.extend(request, paramsUntil));
-        IList<object> entries = response;
+        List<object> entries = response;
         List<object> entriesWithCurrency = new List<object>() {};
         for (int i = 0; i < (entries?.Count ?? 0); i++)
         {
@@ -2300,7 +2300,7 @@ public partial class coinbaseexchange : Exchange
             //        }
             //    ]
             //
-            IList<object> transferRows = transfers;
+            List<object> transferRows = transfers;
             response = new List<object>() {};
             for (int i = 0; i < (transferRows?.Count ?? 0); i++)
             {
@@ -2339,7 +2339,7 @@ public partial class coinbaseexchange : Exchange
             //        }
             //    ]
             //
-            IList<object> transferRows = accountTransfers;
+            List<object> transferRows = accountTransfers;
             response = new List<object>() {};
             for (int i = 0; i < (transferRows?.Count ?? 0); i++)
             {

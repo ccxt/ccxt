@@ -2618,11 +2618,11 @@ public partial class kalshi : PredictionExchange
             this.markets = this.createSafeDictionary();
         }
         string? eventId = this.safeString2(paramsOmitted, "eventId", "slug");
-        List<object> rawEvents = new List<object>() {};
+        IReadOnlyList<object> rawEvents = new List<object>() {};
         if (queriesLength > 0)
         {
             // free-text search: ranked events from the search endpoint, top `fetchCap` fetched canonically
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchEventsByQuery(queries, fetchCap, rest));
+            rawEvents = await this.FetchEventsByQuery(queries, fetchCap, rest);
         } else if ((eventId != null))
         {
             // kalshi's event id (and slug) is the event_ticker — fetch it directly
@@ -2637,7 +2637,7 @@ public partial class kalshi : PredictionExchange
             {
                 this.requireEventQuery(paramsOmitted);
             }
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchSeriesEvents(seriesTickers, status, fetchCap, rest));
+            rawEvents = await this.FetchSeriesEvents(seriesTickers, status, fetchCap, rest);
         }
         int rawEventsLength = (rawEvents?.Count ?? 0);
         List<object> result = new List<object>() {};

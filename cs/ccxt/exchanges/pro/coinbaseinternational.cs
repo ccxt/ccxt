@@ -1114,7 +1114,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             limitResolved = ohlcv.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol, timeframe, filtered));
+        return this.createOHLCVObject(symbol, timeframe, filtered);
     }
 
     /**

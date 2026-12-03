@@ -3186,6 +3186,7 @@ public partial class bitget : Exchange
                     { "invalid start time", typeof(BadRequest) },
                     { "invalid end time", typeof(BadRequest) },
                     { "20003", typeof(ExchangeError) },
+                    { "25102", typeof(MarketClosed) },
                     { "01001", typeof(ExchangeError) },
                     { "40085", typeof(PermissionDenied) },
                     { "40024", typeof(RestrictedLocation) },
@@ -6165,10 +6166,12 @@ public partial class bitget : Exchange
             string? feeCoin = this.safeString(feeStructure, "feeCoin");
             string? currencyCode = this.safeCurrencyCode(feeCoin);
             string? feeCostString = this.safeString2(feeStructure, "totalFee", "fee");
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
             string? deductionString = this.safeString(feeStructure, "deduction");
-            bool deduction = (deductionString == "yes");
+            bool shouldNegate = ((deductionString != null)) && (deductionString != "yes");
             string? feeCostSigned = feeCostString;
-            if (!deduction)
+            if (shouldNegate)
             {
                 feeCostSigned = Precise.stringNeg(feeCostString);
             }
@@ -6967,9 +6970,9 @@ public partial class bitget : Exchange
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
         // an empty-string response (a newly listed token) reads as no candles below
         IList<object> candles = new List<object>() {};
-        if ((response is IList<object> hxList302232))
+        if ((response is IList<object> hxList302689))
         {
-            candles = hxList302232;
+            candles = hxList302689;
         } else
         {
             candles = this.safeList(response, "data", new List<object>() {});
@@ -9498,9 +9501,9 @@ public partial class bitget : Exchange
         //         }
         //     }
         //
-        if ((!(uta is true)) && ((response is string)))
+        if ((!(uta is true)) && ((response is string hxStr417652)))
         {
-            response = parseJson(response);
+            response = JsonHelper.Deserialize(hxStr417652);
         }
         IDictionary<string, object> data = this.safeDict(response, "data");
         if (((data != null)))
@@ -10405,9 +10408,9 @@ public partial class bitget : Exchange
             List<object> entrustedList = this.safeList(data, "entrustedList");
             return this.parseOrders(entrustedList, market, sinceResolved, limit);
         }
-        if ((response is string))
+        if ((response is string hxStr459146))
         {
-            response = parseJson(response);
+            response = JsonHelper.Deserialize(hxStr459146);
         }
         List<object> orders = this.safeList(response, "data", new List<object>() {});
         return this.parseOrders(orders, market, sinceResolved, limit);

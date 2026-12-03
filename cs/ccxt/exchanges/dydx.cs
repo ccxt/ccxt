@@ -2133,8 +2133,8 @@ public partial class dydx : Exchange
         {
             currency = this.currency(code);
         }
-        List<object> rows = new List<object>() {};
-        rows = ccxt.BaseExchange.FromDictList(await this.FetchTransactionsHelper("fetchLedger", code, since, limit, this.omit(parameters, "methodName")));
+        IReadOnlyList<object> rows = new List<object>() {};
+        rows = await this.FetchTransactionsHelper("fetchLedger", code, since, limit, this.omit(parameters, "methodName"));
         return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(rows, currency, since, limit));
     }
 

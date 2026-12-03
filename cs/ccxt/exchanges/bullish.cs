@@ -1506,7 +1506,7 @@ public partial class bullish : Exchange
         }, marketResolved);
     }
 
-    public async override Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async override Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         (Int64?, object) maxRetriesparamsMaxRetriesVariable = this.handleOptionIntegerAndParams(parameters, method, "maxRetries", 3);
@@ -1530,17 +1530,17 @@ public partial class bullish : Exchange
                     {
                         throw new ArgumentsRequired ((this.id + " market() requires a symbol argument")) ;
                     }
-                    return ccxt.BaseExchange.FromOHLCVList(await this.FetchOHLCV(symbol,timeframe, since, limit, paramsOmitted));
+                    return await methodTimeframeEndpoint(symbol,timeframe, since, limit, paramsOmitted);
                 } else if ((method is "fetchFundingRateHistory"))
                 {
-                    return ccxt.BaseExchange.FromFundingRateHistoryList(await this.FetchFundingRateHistory(symbol, since, limit, paramsOmitted));
+                    return await methodEndpoint(symbol, since, limit, paramsOmitted);
                 } else
                 {
                     if ((symbol == null))
                     {
                         throw new ArgumentsRequired ((this.id + " market() requires a symbol argument")) ;
                     }
-                    return ccxt.BaseExchange.FromTradeList(await this.FetchTrades(symbol, since, limit, paramsOmitted));
+                    return await methodEndpoint(symbol, since, limit, paramsOmitted);
                 }
             } catch(Exception e)
             {
@@ -1555,7 +1555,7 @@ public partial class bullish : Exchange
                 }
             }
         }
-        return new List<object>() {};
+        return new List<T>() {};
     }
 
     /**
@@ -1703,7 +1703,7 @@ public partial class bullish : Exchange
         //     ]
         //
         List<object> rates = new List<object>() {};
-        IList<object> result = response;
+        List<object> result = response;
         for (int i = 0; i < (result?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)result[i]);
@@ -2613,7 +2613,7 @@ public partial class bullish : Exchange
         if ((tradingAccountId == null))
         {
             List<object> response = await this.privateGetV1AccountsTradingAccounts(paramsTradingAccountId);
-            IList<object> accounts = response;
+            List<object> accounts = response;
             for (int i = 0; i < (accounts?.Count ?? 0); i++)
             {
                 IDictionary<string, object> account = this.safeDict(accounts, i);
@@ -2768,7 +2768,7 @@ public partial class bullish : Exchange
         //         }
         //     ]
         //
-        IList<object> safeResponse = response;
+        List<object> safeResponse = response;
         int length = (safeResponse?.Count ?? 0);
         IDictionary<string, object> data = this.safeDict(safeResponse, 0, new Dictionary<string, object>() {});
         (string?, object) networkAndParams = this.handleNetworkCodeAndParams(parameters);

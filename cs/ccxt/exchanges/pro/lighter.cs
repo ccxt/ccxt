@@ -1373,12 +1373,12 @@ public partial class lighter : ccxt.lighter
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        var txTypetxInfoorderVariable = await this.signAndCreateOrder("createOrderWs", symbol, type, side, amount, price, parameters);
-        var txType = ((IList<object>) txTypetxInfoorderVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoorderVariable)[1];
-        var order = ((IList<object>) txTypetxInfoorderVariable)[2];
+        (byte?, string?, Dictionary<string, object>) txTypetxInfoorderVariable = await this.signAndCreateOrder("createOrderWs", symbol, type, side, amount, price, parameters);
+        byte? txType = txTypetxInfoorderVariable.Item1;
+        string? txInfo = txTypetxInfoorderVariable.Item2;
+        Dictionary<string, object> order = txTypetxInfoorderVariable.Item3;
         Dictionary<string, object> market = this.market(symbol);
-        object parsedTx = this.parseJson(txInfo);
+        object parsedTx = JsonHelper.Deserialize(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {
@@ -1414,11 +1414,11 @@ public partial class lighter : ccxt.lighter
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        var txTypetxInfoVariable = await this.signAndCancelOrder("cancelOrderWs", id, symbol, parameters);
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
+        (byte, string) txTypetxInfoVariable = await this.signAndCancelOrder("cancelOrderWs", id, symbol, parameters);
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
         Dictionary<string, object> market = this.market(symbol);
-        object parsedTx = this.parseJson(txInfo);
+        object parsedTx = JsonHelper.Deserialize(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {
@@ -1453,10 +1453,10 @@ public partial class lighter : ccxt.lighter
         // the venue takes a string request id
         string requestId = nextId.ToString();
         string messageHash = ("jsonapi/sendtx:" + requestId);
-        var txTypetxInfoVariable = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
-        object parsedTx = this.parseJson(txInfo);
+        (byte, string) txTypetxInfoVariable = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
+        object parsedTx = JsonHelper.Deserialize(txInfo);
         Dictionary<string, object> message = new Dictionary<string, object>() {
             { "type", "jsonapi/sendtx" },
             { "data", new Dictionary<string, object>() {

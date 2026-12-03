@@ -3782,7 +3782,7 @@ public partial class kraken : Exchange
         // we pass it as is, otherwise we take the 'network' unified param
         if ((depositMethod == null))
         {
-            List<object> depositMethods = ccxt.BaseExchange.FromDictList(await this.FetchDepositMethods(codeResolved));
+            List<Dictionary<string, object>> depositMethods = await this.FetchDepositMethods(codeResolved);
             if ((network != null))
             {
                 // find best matching deposit method, or fallback to the first one

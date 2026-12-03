@@ -1201,10 +1201,10 @@ public partial class BaseExchange
         throw new NotSupported ((this.id + " parseCurrency() is not supported yet")) ;
     }
 
-    public virtual Dictionary<string, object> parseCurrencies(IList<object> rawCurrencies)
+    public virtual Dictionary<string, object> parseCurrencies(IReadOnlyList<object> rawCurrencies)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> arr = rawCurrencies;
+        IReadOnlyList<object> arr = rawCurrencies;
         for (int i = 0; i < (arr?.Count ?? 0); i++)
         {
             Dictionary<string, object> parsed = this.parseCurrency(arr[i]);
@@ -3483,7 +3483,7 @@ public partial class BaseExchange
             }
             if ((returnAsJson is true))
             {
-                object jsoned = this.parseJson(((string)content).Trim()); // content should be trimmed before json parsing
+                object jsoned = JsonHelper.Deserialize(((string)content).Trim()); // content should be trimmed before json parsing
                 if (((jsoned != null)) && ((jsoned != null)))
                 {
                     return jsoned;  // if parsing was not successfull, exception should be thrown
@@ -4517,11 +4517,11 @@ public partial class BaseExchange
         return this.filterByCurrencySinceLimit(result,code, since, limit);
     }
 
-    public virtual IList<object> parseLedger(IList<object> data, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    public virtual IList<object> parseLedger(IReadOnlyList<object> data, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> result = new List<object>() {};
-        IList<object> arrayData = data;
+        IReadOnlyList<object> arrayData = data;
         for (int i = 0; i < (arrayData?.Count ?? 0); i++)
         {
             Dictionary<string, object> entry = this.parseLedgerEntry(this.safeDict(arrayData, i, new Dictionary<string, object>() {}), currency);
@@ -5553,26 +5553,7 @@ public partial class BaseExchange
         return this.handleOptionStringAndParams(parameters, methodName, "marginMode", defaultValue);
     }
 
-    public virtual void throwExactlyMatchedException(IDictionary<string, object> exact, object str, object message)
-    {
-        if ((str == null))
-        {
-            return;
-        }
-        if ((exact != null && str is string inOpKey5 && exact.ContainsKey(inOpKey5)))
-        {
-            throwDynamicException((exact != null && str != null && exact.ContainsKey((string)str) ? exact[(string)str] : null), message);
-        }
-    }
 
-    public virtual void throwBroadlyMatchedException(IDictionary<string, object> broad, object str, object message)
-    {
-        string? broadKey = this.findBroadlyMatchedKey(broad, str);
-        if ((broadKey != null))
-        {
-            throwDynamicException((broad != null && broadKey != null && broad.ContainsKey(broadKey) ? broad[broadKey] : null), message);
-        }
-    }
 
     public virtual string? findBroadlyMatchedKey(object broad, object errorString)
     {
@@ -6031,10 +6012,10 @@ public partial class BaseExchange
             throw new ExchangeError ((this.id + " markets not loaded")) ;
         }
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((markets != null && symbol is string inOpKey6 && markets.ContainsKey(inOpKey6)))
+        if ((markets != null && symbol is string inOpKey5 && markets.ContainsKey(inOpKey5)))
         {
             return ccxt.BaseExchange.ToDict((markets != null && symbol != null && markets.ContainsKey((string)symbol) ? markets[(string)symbol] : null));
-        } else if (((marketsById != null)) && ((marketsById != null && symbol is string inOpKey7 && marketsById.ContainsKey(inOpKey7))))
+        } else if (((marketsById != null)) && ((marketsById != null && symbol is string inOpKey6 && marketsById.ContainsKey(inOpKey6))))
         {
             List<object> marketsList = (marketsById != null && symbol != null && marketsById.ContainsKey((string)symbol) ? marketsById[(string)symbol] : null);
             string? defaultType = this.safeString2(this.options, "defaultType", "defaultSubType", "spot");
@@ -6637,7 +6618,7 @@ public partial class BaseExchange
         */
         allowEmpty ??= false;
         string? triggerDirection = this.safeString(parameters, "triggerDirection");
-        bool exchangeSpecificDefined = ((exchangeSpecificKey != null)) && ((parameters != null && exchangeSpecificKey is string inOpKey8 && parameters.ContainsKey(inOpKey8)));
+        bool exchangeSpecificDefined = ((exchangeSpecificKey != null)) && ((parameters != null && exchangeSpecificKey is string inOpKey7 && parameters.ContainsKey(inOpKey7)));
         IDictionary<string, object> paramsOmitted = ((triggerDirection != null)) ? this.omit(parameters, "triggerDirection") : parameters;
         // throw exception if:
         // A) if provided value is not unified (support old "up/down" strings too)
@@ -6979,7 +6960,7 @@ public partial class BaseExchange
         }
         IDictionary<string, object> markets = this.markets;
         IDictionary<string, List<object>> marketsById = this.markets_by_id;
-        if ((((markets != null)) && ((markets != null && account is string inOpKey9 && markets.ContainsKey(inOpKey9)))) || (((marketsById != null)) && ((marketsById != null && account is string inOpKey10 && marketsById.ContainsKey(inOpKey10)))))
+        if ((((markets != null)) && ((markets != null && account is string inOpKey8 && markets.ContainsKey(inOpKey8)))) || (((marketsById != null)) && ((marketsById != null && account is string inOpKey9 && marketsById.ContainsKey(inOpKey9)))))
         {
             Dictionary<string, object> market = this.market(account);
             return ((string?)((object)(this.safeString(market, "id", account))));
@@ -7240,11 +7221,11 @@ public partial class BaseExchange
         return this.filterByArray(objects,key, values, false);
     }
 
-    public virtual Dictionary<string, object> createOHLCVObject(object symbol, string timeframe, IList<object> data)
+    public virtual Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> createOHLCVObject(string? symbol, string timeframe, IList<object> data)
     {
-        Dictionary<string, object> res = new Dictionary<string, object>() {};
-        Dictionary<string, object> inner = new Dictionary<string, object>() {};
-        inner[timeframe] = data;
+        Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> res = new Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>() {};
+        Dictionary<string, List<ccxt.OHLCV>> inner = new Dictionary<string, List<ccxt.OHLCV>>() {};
+        inner[timeframe] = ccxt.BaseExchange.ToOHLCVList(data);
         res[(string)symbol] = inner;
         return res;
     }
@@ -7395,7 +7376,7 @@ public partial class BaseExchange
         return this.filterBySinceLimit(sortedRes, since, limit, key);
     }
 
-    public async virtual Task<object> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<List<T>> safeDeterministicCall<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, string symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxRetries = 3;
@@ -7409,10 +7390,10 @@ public partial class BaseExchange
             {
                 if (((timeframe != null) && (timeframe != "")) && !(method is "fetchFundingRateHistory"))
                 {
-                    return FromTyped(await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries));
+                    return await methodTimeframeEndpoint(symbol, timeframe, since, limit, paramsMaxRetries);
                 } else
                 {
-                    return FromTyped(await methodEndpoint(symbol, since, limit, paramsMaxRetries));
+                    return await methodEndpoint(symbol, since, limit, paramsMaxRetries);
                 }
             } catch(Exception e)
             {
@@ -7427,10 +7408,10 @@ public partial class BaseExchange
                 }
             }
         }
-        return new List<object>() {};
+        return new List<T>() {};
     }
 
-    public async virtual Task<IList<object>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+    public async virtual Task<List<T>> fetchPaginatedCallDeterministicCore<T>(object method, PagedEndpoint<T>? methodEndpoint, TimeframeEndpoint<T>? methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
     {
         parameters ??= new Dictionary<string, object>();
         int maxCalls = 10;
@@ -7446,7 +7427,7 @@ public partial class BaseExchange
         // unrecognized param into the underlying exchange request (e.g. binance -1104 errors)
         Dictionary<string, object> paramsOmitted = this.omit(paramsMaxEntriesPerRequest, "paginationDirection");
         Int64 current = this.milliseconds();
-        List<object> tasks = new List<object>() {};
+        List<Task<List<T>>> tasks = new List<Task<List<T>>>() {};
         Int64 time = (this.parseTimeframe(timeframe) * 1000L);
         Int64? maxEntriesPerRequestValue = this.requireValue(maxEntriesPerRequestOption, "fetchPaginatedCallDeterministic() maxEntriesPerRequest is required");
         Int64? step = (time * this.parseToInt(maxEntriesPerRequestValue));
@@ -7495,13 +7476,16 @@ public partial class BaseExchange
             // this.sum keeps it numeric in PHP, where the regex transpiler turns `a + b` into string concatenation
             currentSince = (this.sum(currentSince, step) - 1);
         }
-        List<object> results = await promiseAll(tasks);
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (results?.Count ?? 0); i++)
+        List<T>[] results = await Task.WhenAll(tasks);
+        List<T> result = new List<T>() {};
+        for (int i = 0; i < (results?.Length ?? 0); i++)
         {
-            result = this.arrayConcat(result, results[i]);
+            if (results[i] != null)
+            {
+                result.AddRange(results[i]);
+            }
         }
-        IList<object> uniqueResults = this.removeRepeatedElementsFromArray(result);
+        IList<T> uniqueResults = this.removeRepeatedElementsFromArray(result);
         object key = ((method is "fetchOHLCV")) ? 0 : "timestamp";
         return this.filterBySinceLimit(uniqueResults, since, limit, key);
     }
@@ -7715,14 +7699,14 @@ public partial class BaseExchange
         return result;
     }
 
-    public virtual IList<object> removeRepeatedElementsFromArray(IList<object> input, bool? fallbackToTimestamp = null)
+    public virtual IList<T> removeRepeatedElementsFromArray<T>(IList<T> input, bool? fallbackToTimestamp = null)
     {
         fallbackToTimestamp ??= true;
         Dictionary<string, object> uniqueDic = new Dictionary<string, object>() {};
-        List<object> uniqueResult = new List<object>() {};
+        List<T> uniqueResult = new List<T>() {};
         for (int i = 0; i < (input?.Count ?? 0); i++)
         {
-            object entry = input[i];
+            T entry = input[i];
             string? uniqValue = this.safeString(entry, "id");
             if (fallbackToTimestamp == true)
             {
@@ -8195,7 +8179,7 @@ public partial class BaseExchange
     public virtual void cleanUnsubscription(WebSocketClient client, object subHash, object unsubHash, bool? subHashIsPrefix = null)
     {
         subHashIsPrefix ??= false;
-        if (((unsubHash != null)) && ((client.subscriptions != null && unsubHash is string inOpKey11 && client.subscriptions.ContainsKey(inOpKey11))))
+        if (((unsubHash != null)) && ((client.subscriptions != null && unsubHash is string inOpKey10 && client.subscriptions.ContainsKey(inOpKey10))))
         {
             ((IDictionary<string,object>)client.subscriptions).Remove((string)unsubHash);
         }
@@ -8203,7 +8187,7 @@ public partial class BaseExchange
         {
             if (subHashIsPrefix != true)
             {
-                if ((client.subscriptions != null && subHash is string inOpKey12 && client.subscriptions.ContainsKey(inOpKey12)))
+                if ((client.subscriptions != null && subHash is string inOpKey11 && client.subscriptions.ContainsKey(inOpKey11)))
                 {
                     ((IDictionary<string,object>)client.subscriptions).Remove((string)subHash);
                 }

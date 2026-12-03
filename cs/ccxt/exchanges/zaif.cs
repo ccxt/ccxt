@@ -623,7 +623,7 @@ public partial class zaif : Exchange
         //          }, ...
         //      ]
         //
-        IList<object> trades = response;
+        List<object> trades = response;
         int numTrades = (trades?.Count ?? 0);
         if ((numTrades == 1))
         {

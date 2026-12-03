@@ -1137,7 +1137,7 @@ public partial class bitstamp : Exchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> response = ccxt.BaseExchange.FromDictList(await this.FetchMarketsFromCache(parameters));
+        List<Dictionary<string, object>> response = await this.FetchMarketsFromCache(parameters);
         //
         //    [
         //
@@ -1368,7 +1368,7 @@ public partial class bitstamp : Exchange
     public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> response = ccxt.BaseExchange.FromDictList(await this.FetchMarketsFromCache(parameters));
+        List<Dictionary<string, object>> response = await this.FetchMarketsFromCache(parameters);
         //
         //     [
         //         {
@@ -1386,14 +1386,14 @@ public partial class bitstamp : Exchange
         return this.parseCurrencies(response);
     }
 
-    public override Dictionary<string, object> parseCurrencies(IList<object> rawCurrencies)
+    public override Dictionary<string, object> parseCurrencies(IReadOnlyList<object> rawCurrencies)
     {
         // each market row yields two currencies so the accumulation happens
         // in a local dictionary here instead of a temp key inside this.options
         // because the shared scratch key raced between concurrent
         // fetchCurrencies invocations in the multi threaded runtimes
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> arr = rawCurrencies;
+        IReadOnlyList<object> arr = rawCurrencies;
         for (int i = 0; i < (arr?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = this.safeDict(arr, i, new Dictionary<string, object>() {});

@@ -1023,7 +1023,7 @@ public partial class bigone : Exchange
         bool isSpot = (type == "spot");
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        IList<object> data = null;
+        List<object> data = null;
         if (isSpot)
         {
             if ((symbolsNormalized != null))

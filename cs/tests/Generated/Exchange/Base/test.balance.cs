@@ -18,9 +18,12 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format);
         object logText = testSharedMethods.logTemplate(exchange, method, entry);
         //
-        List<object> codesTotal = new List<object>(((IDictionary<string,object>)getValue(entry, "total")).Keys);
-        List<object> codesFree = new List<object>(((IDictionary<string,object>)getValue(entry, "free")).Keys);
-        List<object> codesUsed = new List<object>(((IDictionary<string,object>)getValue(entry, "used")).Keys);
+        IDictionary<string, object> totalDict = exchange.safeDict(entry, "total", new Dictionary<string, object>() {});
+        IDictionary<string, object> freeDict = exchange.safeDict(entry, "free", new Dictionary<string, object>() {});
+        IDictionary<string, object> usedDict = exchange.safeDict(entry, "used", new Dictionary<string, object>() {});
+        List<object> codesTotal = new List<object>(((IDictionary<string,object>)totalDict).Keys);
+        List<object> codesFree = new List<object>(((IDictionary<string,object>)freeDict).Keys);
+        List<object> codesUsed = new List<object>(((IDictionary<string,object>)usedDict).Keys);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesTotal, "total");
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesFree, "free");
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, codesUsed, "used");
@@ -34,9 +37,9 @@ public partial class testMainClass : BaseTest
         {
             object code = allCodes[i];
             // testSharedMethods.assertCurrencyCode (exchange, skippedProperties, method, entry, code);
-            assert(inOp(getValue(entry, "total"), code), ((("code " + (code)) + " not in total") + (logText)));
-            assert(inOp(getValue(entry, "free"), code), ((("code " + (code)) + " not in free") + (logText)));
-            assert(inOp(getValue(entry, "used"), code), ((("code " + (code)) + " not in used") + (logText)));
+            assert((totalDict != null && code is string inOpKey0 && totalDict.ContainsKey(inOpKey0)), ((("code " + (code)) + " not in total") + (logText)));
+            assert((freeDict != null && code is string inOpKey1 && freeDict.ContainsKey(inOpKey1)), ((("code " + (code)) + " not in free") + (logText)));
+            assert((usedDict != null && code is string inOpKey2 && usedDict.ContainsKey(inOpKey2)), ((("code " + (code)) + " not in used") + (logText)));
             string? total = exchange.safeString(getValue(entry, "total"), code);
             string? free = exchange.safeString(getValue(entry, "free"), code);
             string? used = exchange.safeString(getValue(entry, "used"), code);

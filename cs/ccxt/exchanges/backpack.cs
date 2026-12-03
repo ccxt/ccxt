@@ -2001,7 +2001,7 @@ public partial class backpack : Exchange
             request["priceType"] = this.capitalize(price);
         }
         List<object> response = await this.publicGetApiV1Klines(this.extend(request, paramsOmitted));
-        IList<object> ohlcvs = response;
+        List<object> ohlcvs = response;
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(ohlcvs, market,timeframeVar, since, limitResolved));
     }
 
@@ -2185,7 +2185,7 @@ public partial class backpack : Exchange
         //     ]
         //
         List<object> rates = new List<object>() {};
-        IList<object> rawRates = response;
+        List<object> rawRates = response;
         for (int i = 0; i < (rawRates?.Count ?? 0); i++)
         {
             IDictionary<string, object> rate = ((IDictionary<string, object>)rawRates[i]);
@@ -2358,7 +2358,7 @@ public partial class backpack : Exchange
             request["fillType"] = "User"; // default
         }
         List<object> response = await this.privateGetWapiV1HistoryFills(this.extend(paramsOmitted, request));
-        IList<object> responseList = response;
+        List<object> responseList = response;
         return this.parseTrades(responseList, market, since, limit);
     }
 

@@ -97,6 +97,7 @@ public partial class testMainClass : BaseTest
             } else
             {
                 assert(exchange.isDictionary(entry), ("entry is not a dict" + (logText)));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
                 List<object> keys = new List<object>(((IDictionary<string,object>)format).Keys);
                 for (int i = 0; i < keys.Count; i++)
                 {
@@ -105,7 +106,7 @@ public partial class testMainClass : BaseTest
                     {
                         continue;
                     }
-                    assert(inOp(entry, key), ((("\"" + (stringValue(key))) + "\" key is missing from structure") + (logText)));
+                    assert(((key != null) && (entryDict?.ContainsKey(key) == true)), ((("\"" + (stringValue(key))) + "\" key is missing from structure") + (logText)));
                     bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || isTrue(exchange.inArray(key, emptyAllowedFor));
                     object value = getValue(entry, key);
                     // check when:
@@ -146,7 +147,8 @@ public partial class testMainClass : BaseTest
             bool isDateTimeObject = (keyNameOrIndex is string);
             if (isDateTimeObject)
             {
-                assert((inOp(entry, keyNameOrIndex)), ((("timestamp key \"" + (keyNameOrIndex)) + "\" is missing from structure") + (logText)));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert(((entryDict != null && keyNameOrIndex is string inOpKey0 && entryDict.ContainsKey(inOpKey0))), ((("timestamp key \"" + (keyNameOrIndex)) + "\" is missing from structure") + (logText)));
             } else
             {
                 // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
@@ -158,14 +160,16 @@ public partial class testMainClass : BaseTest
             {
                 assert((ts is Int64 || ts is int || ts is float || ts is double), ("timestamp is not numeric" + (logText)));
                 assert(((ts is int) || (ts is long) || (ts is Int32) || (ts is Int64)), ("timestamp should be an integer" + (logText)));
+                Int64? tsInt = exchange.parseToInt(ts);
                 Int64? minTs = 1230940800000; // 03 Jan 2009 - first block
                 Int64? maxTs = 2147483648000; // 19 Jan 2038 - max int
-                assert(isGreaterThan(ts, minTs), ((("timestamp is impossible to be before " + ((object)minTs).ToString()) + " (03.01.2009)") + (logText))); // 03 Jan 2009 - first block
-                assert(isLessThan(ts, maxTs), ((("timestamp more than " + ((object)maxTs).ToString()) + " (19.01.2038)") + (logText))); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+                assert(tsInt > minTs.GetValueOrDefault(), ((("timestamp is impossible to be before " + ((object)minTs).ToString()) + " (03.01.2009)") + (logText))); // 03 Jan 2009 - first block
+                assert((maxTs != null && (tsInt == null || tsInt < maxTs)), ((("timestamp more than " + ((object)maxTs).ToString()) + " (19.01.2038)") + (logText))); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
                 if ((nowToCheck != null))
                 {
                     int maxMsOffset = 60000; // 1 min
-                    assert(isLessThan(ts, add(nowToCheck, maxMsOffset)), ((((("returned item timestamp (" + exchange.iso8601(ts)) + ") is ahead of the current time (") + exchange.iso8601(nowToCheck)) + ")") + (logText)));
+                    Int64? nowInt = exchange.parseToInt(nowToCheck);
+                    assert(isLessThan(tsInt, (nowInt + maxMsOffset)), ((((("returned item timestamp (" + exchange.iso8601(ts)) + ") is ahead of the current time (") + exchange.iso8601(nowToCheck)) + ")") + (logText)));
                 }
             }
         }
@@ -185,8 +189,9 @@ public partial class testMainClass : BaseTest
             if (isDateTimeObject)
             {
                 // we also test 'datetime' here because it's certain sibling of 'timestamp'
-                assert((inOp(entry, "datetime")), ("\"datetime\" key is missing from structure" + (logText)));
-                object dt = getValue(entry, "datetime");
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert((entryDict.ContainsKey("datetime")), ("\"datetime\" key is missing from structure" + (logText)));
+                object dt = (entryDict != null && entryDict.ContainsKey("datetime") ? entryDict["datetime"] : null);
                 assert((dt != null) || isTrue(allowNull), ("timestamp is null" + (logText)));
                 if ((dt != null))
                 {
@@ -195,17 +200,20 @@ public partial class testMainClass : BaseTest
                     //    assert (dt === exchange.iso8601 (entry['timestamp']))
                     // so, we have to compare with millisecond accururacy
                     Int64? dtParsed = exchange.parse8601(dt);
-                    object tsMs = getValue(entry, "timestamp");
+                    Int64? tsMs = exchange.safeInteger(entry, "timestamp");
                     if ((dtParsed == null))
                     {
                         assert(false, (("datetime is not parseable: " + (dt)) + (logText)));
                     }
-                    double diff = Math.Abs(Convert.ToDouble(subtract(dtParsed, tsMs)));
-                    if ((diff >= 500))
+                    if ((tsMs != null))
                     {
-                        string? dtParsedString = exchange.iso8601(dtParsed);
-                        string? dtEntryString = exchange.iso8601(tsMs);
-                        assert(false, ((((("datetime is not iso8601 of timestamp:" + dtParsedString) + "(string) != ") + dtEntryString) + "(from ts)") + (logText)));
+                        double diff = Math.Abs(Convert.ToDouble(subtract(dtParsed, tsMs)));
+                        if ((diff >= 500))
+                        {
+                            string? dtParsedString = exchange.iso8601(dtParsed);
+                            string? dtEntryString = exchange.iso8601(tsMs);
+                            assert(false, ((((("datetime is not iso8601 of timestamp:" + dtParsedString) + "(string) != ") + dtEntryString) + "(from ts)") + (logText)));
+                        }
                     }
                 }
             }
@@ -403,26 +411,28 @@ public partial class testMainClass : BaseTest
             if (((key is int) || (key is long) || (key is Int32) || (key is Int64)))
             {
                 assert(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ("fee container is expected to be an array" + (logText)));
-                assert(isLessThan(key, getArrayLength(entry)), ((("fee key " + (keyString)) + " was expected to be present in entry") + (logText)));
+                assert(isLessThan(exchange.parseToInt(key), getArrayLength(entry)), ((("fee key " + (keyString)) + " was expected to be present in entry") + (logText)));
             } else
             {
                 assert(exchange.isDictionary(entry), ("fee container is expected to be a dict" + (logText)));
-                assert(inOp(entry, key), ((("fee key \"" + (key)) + "\" was expected to be present in entry") + (logText)));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert((entryDict != null && key is string inOpKey1 && entryDict.ContainsKey(inOpKey1)), ((("fee key \"" + (key)) + "\" was expected to be present in entry") + (logText)));
             }
-            object feeObject = exchange.safeValue(entry, key);
-            assert((feeObject != null) || isTrue(allowNull), ("fee object is null" + (logText)));
+            object feeValue = exchange.safeValue(entry, key);
+            assert((feeValue != null) || isTrue(allowNull), ("fee object is null" + (logText)));
             // todo: remove undefined check to make stricter
-            if ((feeObject != null))
+            if ((feeValue != null))
             {
-                assert(inOp(feeObject, "cost"), ((object)(keyString == null ? null : keyString + " fee object should contain \"cost\" key" + (string)(object)(logText))));
-                if ((getValue(feeObject, "cost") == null))
+                IDictionary<string, object> feeObject = exchange.safeDict(entry, key, new Dictionary<string, object>() {});
+                assert(feeObject.ContainsKey("cost"), ((object)(keyString == null ? null : keyString + " fee object should contain \"cost\" key" + (string)(object)(logText))));
+                if (((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) == null))
                 {
                     return;  // todo: remove undefined check to make stricter
                 }
-                assert((getValue(feeObject, "cost") is Int64 || getValue(feeObject, "cost") is int || getValue(feeObject, "cost") is float || getValue(feeObject, "cost") is double), ((object)(keyString == null ? null : keyString + " \"cost\" must be numeric type" + (string)(object)(logText))));
+                assert(((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is Int64 || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is int || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is float || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is double), ((object)(keyString == null ? null : keyString + " \"cost\" must be numeric type" + (string)(object)(logText))));
                 // assertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
-                assert(inOp(feeObject, "currency"), ((("\"" + (keyString)) + "\" fee object should contain \"currency\" key") + (logText)));
-                assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(feeObject, "currency"));
+                assert(feeObject.ContainsKey("currency"), ((("\"" + (keyString)) + "\" fee object should contain \"currency\" key") + (logText)));
+                assertCurrencyCode(exchange, skippedProperties, method, entry, (feeObject != null && feeObject.ContainsKey("currency") ? feeObject["currency"] : null));
             }
         }
         public void assertTimestampOrder(BaseExchange exchange, object method, object codeOrSymbol, object items, object ascending = null)
@@ -719,9 +729,9 @@ public partial class testMainClass : BaseTest
             // there, so an empty array response is shape indeterminate and accepted, observed
             // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
             bool isEmptyArrayResponse = false;
-            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen34421))
+            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen34935))
             {
-                int responseLength = hxLen34421.Count;
+                int responseLength = hxLen34935.Count;
                 isEmptyArrayResponse = ((responseLength == 0));
             }
             string hintText = "";

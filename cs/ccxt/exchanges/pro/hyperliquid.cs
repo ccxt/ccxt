@@ -2031,7 +2031,7 @@ public partial class hyperliquid : ccxt.hyperliquid
                 // the requested state is already reached, so the unWatch call resolves through the
                 // regular unsubscription handler, the subscription is echoed only inside the text
                 int subscriptionStart = (ret_msg?.IndexOf("{", StringComparison.Ordinal) ?? -1);
-                object subscription = this.parseJson(((ret_msg == null) ? null : ret_msg.Substring(Math.Max(Math.Min((subscriptionStart < 0 ? ret_msg.Length + (subscriptionStart) : subscriptionStart), ret_msg.Length), 0))));
+                object subscription = JsonHelper.Deserialize(((ret_msg == null) ? null : ret_msg.Substring(Math.Max(Math.Min((subscriptionStart < 0 ? ret_msg.Length + (subscriptionStart) : subscriptionStart), ret_msg.Length), 0))));
                 if ((subscription != null))
                 {
                     this.handleUnsubscription(client, subscription);

@@ -337,7 +337,7 @@ public partial class binance : PredictionExchange
      * @param {object[]} rawTopics raw market topic objects
      * @returns {object[]} raw market topic objects with usable nested markets
      */
-    public async virtual Task<List<Dictionary<string, object>>> CompleteRawTopics(IList<object> rawTopics)
+    public async virtual Task<List<Dictionary<string, object>>> CompleteRawTopics(IReadOnlyList<object> rawTopics)
     {
         List<Dictionary<string, object>> result = new List<Dictionary<string, object>>() {};
         int rawTopicsLength = rawTopics?.Count ?? 0;
@@ -428,10 +428,10 @@ public partial class binance : PredictionExchange
         {
             this.markets = this.createSafeDictionary();
         }
-        List<object> rawTopics = new List<object>() {};
+        IReadOnlyList<object> rawTopics = new List<object>() {};
         if (allQueriesLength > 0)
         {
-            rawTopics = ccxt.BaseExchange.FromDictList(await this.FetchEventsByQuery(allQueries, fetchCap, rest));
+            rawTopics = await this.FetchEventsByQuery(allQueries, fetchCap, rest);
         } else if ((eventId != null))
         {
             Dictionary<string, object> detail = await this.FetchRawTopicDetail(eventId, rest);
@@ -468,8 +468,8 @@ public partial class binance : PredictionExchange
                     postOmitKeys.Add("sortBy");
                 }
             }
-            List<object> listed = ccxt.BaseExchange.FromDictList(await this.FetchRawTopics(fetchCap, this.extend(listingRequest, rest)));
-            rawTopics = ccxt.BaseExchange.FromDictList(await this.CompleteRawTopics(listed));
+            List<Dictionary<string, object>> listed = await this.FetchRawTopics(fetchCap, this.extend(listingRequest, rest));
+            rawTopics = await this.CompleteRawTopics(listed);
         }
         int rawTopicsLength = (rawTopics?.Count ?? 0);
         List<object> result = new List<object>() {};
@@ -560,7 +560,7 @@ public partial class binance : PredictionExchange
                 }
             }
         }
-        IList<object> capped = collected;
+        List<object> capped = collected;
         int collectedLength = (collected?.Count ?? 0);
         if (((limitResolved == null || collectedLength > limitResolved)))
         {

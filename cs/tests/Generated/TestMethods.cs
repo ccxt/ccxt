@@ -206,7 +206,7 @@ public partial class testMainClass
             localSettings = ioFileRead(keysLocal);
         }
         object allSettings = exchange.deepExtend(globalSettings, localSettings);
-        object exchangeSettings = exchange.safeValue(allSettings, exchangeId, new Dictionary<string, object>() {});
+        object exchangeSettings = exchange.safeDict(allSettings, exchangeId, new Dictionary<string, object>() {});
         if ((exchangeSettings != null))
         {
             List<object> settingKeys = new List<object>(((IDictionary<string,object>)exchangeSettings).Keys);
@@ -253,7 +253,7 @@ public partial class testMainClass
             exchange.wsProxy = exchange.safeString(skippedSettingsForExchange, "wsProxy");
             exchange.wssProxy = exchange.safeString(skippedSettingsForExchange, "wssProxy");
         }
-        this.skippedMethods = exchange.safeValue(skippedSettingsForExchange, "skipMethods", new Dictionary<string, object>() {});
+        this.skippedMethods = exchange.safeDict(skippedSettingsForExchange, "skipMethods", new Dictionary<string, object>() {});
         this.checkedPublicTests = new Dictionary<string, object>() {};
     }
 
@@ -655,7 +655,7 @@ public partial class testMainClass
         }
         for (int i = 0; i < getArrayLength(symbols); i++)
         {
-            object s = getValue(symbols, i);
+            object s = exchange.safeString(symbols, i);
             object market = exchange.safeValue(exchange.markets, s);
             if ((market != null))
             {
@@ -741,7 +741,11 @@ public partial class testMainClass
             List<object> activeSymbols = new List<object>() {};
             for (int i = 0; i < getArrayLength(activeMarkets); i++)
             {
-                activeSymbols.Add(getValue(getValue(activeMarkets, i), "symbol"));
+                object activeSymbol = exchange.safeString(getValue(activeMarkets, i), "symbol");
+                if ((activeSymbol != null))
+                {
+                    activeSymbols.Add(activeSymbol);
+                }
             }
             symbol = this.getTestSymbol(exchange, spot, activeSymbols);
         }
@@ -754,7 +758,7 @@ public partial class testMainClass
                 object first = (values != null && 0 < values.Count ? values[0] : null);
                 if ((first != null))
                 {
-                    symbol = getValue(first, "symbol");
+                    symbol = exchange.safeString(first, "symbol");
                 }
             }
         }
@@ -1503,7 +1507,9 @@ public partial class testMainClass
         {
             assert(isEqual(exchange.hostname, null) || isEqual(exchange.hostname, ""), "binance.com hostname should be empty");
             assert(isEqual(getValue(getValue(exchange.urls, "api"), "public"), "https://api.binance.com/api/v3"), ("https://api.binance.com/api/v3 does not match: " + (getValue(getValue(exchange.urls, "api"), "public"))));
-            assert((inOp(getValue(getValue(exchange.api, "sapi"), "get"), "lending/union/account")), ("SAPI should contain the endpoint lending/union/account, " + (jsonStringify(getValue(getValue(exchange.api, "sapi"), "get")))));
+            object sapiApi = exchange.safeDict(exchange.api, "sapi", new Dictionary<string, object>() {});
+            object sapiGet = exchange.safeDict(sapiApi, "get", new Dictionary<string, object>() {});
+            assert((inOp(sapiGet, "lending/union/account")), ("SAPI should contain the endpoint lending/union/account, " + (jsonStringify(sapiGet))));
         } else if (isEqual(exchange.id, "binanceus"))
         {
             assert(isEqual(exchange.hostname, "binance.us"), ("binance.us hostname does not match " + (exchange.hostname)));
@@ -1520,7 +1526,7 @@ public partial class testMainClass
         exchange.returnResponseHeaders = true;
         object ticker = await exchange.FetchTicker("BTC/USDT");
         object info = getValue(ticker, "info");
-        object headers = getValue(info, "responseHeaders");
+        object headers = exchange.safeDict(info, "responseHeaders", new Dictionary<string, object>() {});
         List<object> headersKeys = new List<object>(((IDictionary<string,object>)headers).Keys);
         assert(headersKeys.Count > 0, "Response headers should not be empty");
         List<object> headerValues = new List<object>(((IDictionary<string,object>)headers).Values);
@@ -1770,11 +1776,11 @@ public partial class testMainClass
         {
             return true;
         }
-        if ((value is System.Collections.IList hxList79944 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+        if ((value is System.Collections.IList hxList80260 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
-            for (int i = 0; i < hxList79944.Count; i++)
+            for (int i = 0; i < hxList80260.Count; i++)
             {
-                if (!isTrue(this.isVacantValue(exchange, hxList79944[i])))
+                if (!isTrue(this.isVacantValue(exchange, hxList80260[i])))
                 {
                     return false;
                 }
@@ -2200,12 +2206,12 @@ public partial class testMainClass
     {
         if ((isEqual(method, "fetchPosition")) || (isEqual(method, "fetchPositions")) || (isEqual(method, "fetchPositionsForSymbol")) || (isEqual(method, "fetchPositionsRisk")))
         {
-            if ((output is System.Collections.IList hxList101676 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((output is System.Collections.IList hxList101992 && ((output is IList<object>) || (output.GetType().IsGenericType && output.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
-                int outputLength = hxList101676.Count;
+                int outputLength = hxList101992.Count;
                 for (int i = 0; i < outputLength; i++)
                 {
-                    this.assertStaticIsolatedPosition(exchange, (i < hxList101676.Count ? hxList101676[i] : null));
+                    this.assertStaticIsolatedPosition(exchange, (i < hxList101992.Count ? hxList101992[i] : null));
                 }
             } else if (isTrue(exchange.isDictionary(output)))
             {
@@ -2252,12 +2258,13 @@ public partial class testMainClass
         }
         try
         {
+            object inputArgs = exchange.safeList(data, "input");
             if (!isTrue(isSync()))
             {
-                await callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(getValue(data, "input")));
+                await callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(inputArgs));
             } else
             {
-                callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(getValue(data, "input")));
+                callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(inputArgs));
             }
         } catch(Exception e)
         {
@@ -2319,14 +2326,15 @@ public partial class testMainClass
         }
         try
         {
+            object inputArgs = exchange.safeList(data, "input");
             if (!isTrue(isSync()))
             {
-                object unifiedResult = await callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(getValue(data, "input")));
+                object unifiedResult = await callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(inputArgs));
                 this.assertStaticResponseOutput(mockedExchange, skipKeys, unifiedResult, expectedResult);
                 this.assertStaticIsolatedPositions(mockedExchange, method, expectedResult);
             } else
             {
-                object unifiedResultSync = callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(getValue(data, "input")));
+                object unifiedResultSync = callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(inputArgs));
                 this.assertStaticResponseOutput(mockedExchange, skipKeys, unifiedResultSync, expectedResult);
                 this.assertStaticIsolatedPositions(mockedExchange, method, expectedResult);
             }
@@ -2484,7 +2492,7 @@ public partial class testMainClass
         try
         {
             object messages = exchange.safeList(data, "messages", new List<object>() {});
-            object input = this.sanitizeDataInput(getValue(data, "input"));
+            object input = this.sanitizeDataInput(exchange.safeList(data, "input"));
             object expectedResults = exchange.safeList(data, "parsedResponses");
             if ((expectedResults != null))
             {
@@ -2774,12 +2782,12 @@ public partial class testMainClass
         }
         // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
         exchange.extendExchangeOptions(globalOptions);
-        object methods = exchange.safeValue(exchangeData, "methods", new Dictionary<string, object>() {});
+        object methods = exchange.safeDict(exchangeData, "methods", new Dictionary<string, object>() {});
         List<object> methodsNames = new List<object>(((IDictionary<string,object>)methods).Keys);
         for (int i = 0; i < methodsNames.Count; i++)
         {
             string? method = ((string)methodsNames[i]);
-            object results = getValue(methods, method);
+            object results = exchange.safeList(methods, method, new List<object>() {});
             for (int j = 0; j < getArrayLength(results); j++)
             {
                 object result = getValue(results, j);
@@ -2864,7 +2872,7 @@ public partial class testMainClass
             // c# to string requirement
             exchange.walletAddress = ((object)((string)walletAddress)).ToString();
         }
-        object methods = exchange.safeValue(exchangeData, "methods", new Dictionary<string, object>() {});
+        object methods = exchange.safeDict(exchangeData, "methods", new Dictionary<string, object>() {});
         object options = exchange.safeValue(exchangeData, "options", new Dictionary<string, object>() {});
         // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
         exchange.extendExchangeOptions(options);
@@ -2872,7 +2880,7 @@ public partial class testMainClass
         for (int i = 0; i < methodsNames.Count; i++)
         {
             string? method = ((string)methodsNames[i]);
-            object results = getValue(methods, method);
+            object results = exchange.safeList(methods, method, new List<object>() {});
             for (int j = 0; j < getArrayLength(results); j++)
             {
                 object result = getValue(results, j);
@@ -2936,12 +2944,12 @@ public partial class testMainClass
             return 1;
         }
         object sum = 0;
-        object methods = getValue(exchangeData, "methods");
+        object methods = exchange.safeDict(exchangeData, "methods", new Dictionary<string, object>() {});
         List<object> methodsNames = new List<object>(((IDictionary<string,object>)methods).Keys);
         for (int i = 0; i < methodsNames.Count; i++)
         {
             string? method = ((string)methodsNames[i]);
-            object results = getValue(methods, method);
+            object results = exchange.safeList(methods, method, new List<object>() {});
             int resultsLength = getArrayLength(results);
             sum = exchange.sum(sum, resultsLength);
         }
@@ -3285,7 +3293,7 @@ public partial class testMainClass
         {
             createOrdersRequest = this.urlencodedToDict(exchange.last_request_body);
         }
-        object batchOrders = getValue(createOrdersRequest, "batchOrders");
+        object batchOrders = exchange.safeList(createOrdersRequest, "batchOrders", new List<object>() {});
         for (int i = 0; i < getArrayLength(batchOrders); i++)
         {
             object current = getValue(batchOrders, i);

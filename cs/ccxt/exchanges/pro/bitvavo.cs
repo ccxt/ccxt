@@ -586,7 +586,7 @@ public partial class bitvavo : ccxt.bitvavo
             limitResolved = candles.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**

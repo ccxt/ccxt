@@ -57,11 +57,12 @@ public partial class testMainClass : BaseTest
         if (!(inOp(skippedProperties, "fees")))
         {
             // todo: remove undefined check and probably non-empty array check later
-            if (!(getValue(entry, "fees") == null))
+            List<object> fees = exchange.safeList(entry, "fees");
+            if ((fees != null))
             {
-                for (int i = 0; i < getArrayLength(getValue(entry, "fees")); i++)
+                for (int i = 0; i < (fees?.Count ?? 0); i++)
                 {
-                    testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, getValue(entry, "fees"), i);
+                    testSharedMethods.assertFeeStructure(exchange, skippedProperties, method, fees, i);
                 }
             }
         }

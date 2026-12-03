@@ -1341,7 +1341,7 @@ public partial class okx : ccxt.okx
             limitResolved = candles.getLimit(symbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**
@@ -3015,7 +3015,7 @@ public partial class okx : ccxt.okx
                 if ((msg != null) && msg.StartsWith("Illegal request: {"))
                 {
                     string stringifiedJson = msg.Replace("Illegal request: ", (string)"");
-                    object parsedJson = this.parseJson(stringifiedJson);
+                    object parsedJson = JsonHelper.Deserialize(stringifiedJson);
                     id = this.safeString(parsedJson, "id");
                 }
             }

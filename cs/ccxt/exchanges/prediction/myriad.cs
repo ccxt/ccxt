@@ -279,13 +279,13 @@ public partial class myriad : PredictionExchange
         List<object> queries = this.parseSearchQueries(parameters);
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries"});
         int queriesLength = (queries?.Count ?? 0);
-        List<object> rawMarkets = new List<object>() {};
+        IReadOnlyList<object> rawMarkets = new List<object>() {};
         if (queriesLength > 0)
         {
-            rawMarkets = ccxt.BaseExchange.FromDictList(await this.FetchRawMarketsBySearch(queries, rest));
+            rawMarkets = await this.FetchRawMarketsBySearch(queries, rest);
         } else
         {
-            rawMarkets = ccxt.BaseExchange.FromDictList(await this.FetchRawMarketsList(rest));
+            rawMarkets = await this.FetchRawMarketsList(rest);
         }
         List<object> flatMarkets = new List<object>() {};
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
@@ -3394,17 +3394,18 @@ public partial class myriad : PredictionExchange
         // always fetch fresh from the API (never serve the possibly-cold cache): a query searches,
         // an eventId does a direct lookup, and tags map to server-side keyword searches (the
         // markets listing ignores tag filter params, but tag slugs match through keyword=)
-        List<object> rawMarkets = new List<object>() {};
-        List<object> rawQuestions = new List<object>() {};
+        IReadOnlyList<object> rawMarkets = new List<object>() {};
+        IReadOnlyList<object> rawQuestions = new List<object>() {};
         if (queriesLength > 0)
         {
             // some markets are only discoverable through the questions search endpoint
             var hxauTask154893_0 = this.FetchRawMarketsBySearch(queries, rest);
             var hxauTask154893_1 = this.FetchRawQuestionsBySearch(queries, rest);
             await Task.WhenAll(hxauTask154893_0, hxauTask154893_1);
-            List<object> responses = new List<object> { hxauTask154893_0.Result, hxauTask154893_1.Result };
-            rawMarkets = this.safeList(responses, 0, new List<object>() {});
-            rawQuestions = this.safeList(responses, 1, new List<object>() {});
+            rawMarkets = hxauTask154893_0.Result ?? new List<Dictionary<string, object>>() {};
+            rawQuestions = hxauTask154893_1.Result ?? new List<Dictionary<string, object>>() {};
+
+
         } else if ((eventId != null))
         {
             if (eventId.IndexOf(":", StringComparison.Ordinal) > -1)
@@ -3426,9 +3427,10 @@ public partial class myriad : PredictionExchange
                 var hxauTask155871_0 = this.FetchRawMarketsList(rest);
                 var hxauTask155871_1 = this.FetchRawQuestionsList(rest);
                 await Task.WhenAll(hxauTask155871_0, hxauTask155871_1);
-                List<object> listResponses = new List<object> { hxauTask155871_0.Result, hxauTask155871_1.Result };
-                rawMarkets = this.safeList(listResponses, 0, new List<object>() {});
-                rawQuestions = this.safeList(listResponses, 1, new List<object>() {});
+                rawMarkets = hxauTask155871_0.Result ?? new List<Dictionary<string, object>>() {};
+                rawQuestions = hxauTask155871_1.Result ?? new List<Dictionary<string, object>>() {};
+
+
             } else
             {
                 List<object> tagQueries = new List<object>() {};
@@ -3443,9 +3445,10 @@ public partial class myriad : PredictionExchange
                 var hxauTask156684_0 = this.FetchRawMarketsBySearch(tagQueries, rest);
                 var hxauTask156684_1 = this.FetchRawQuestionsBySearch(tagQueries, rest);
                 await Task.WhenAll(hxauTask156684_0, hxauTask156684_1);
-                List<object> responses = new List<object> { hxauTask156684_0.Result, hxauTask156684_1.Result };
-                rawMarkets = this.safeList(responses, 0, new List<object>() {});
-                rawQuestions = this.safeList(responses, 1, new List<object>() {});
+                rawMarkets = hxauTask156684_0.Result ?? new List<Dictionary<string, object>>() {};
+                rawQuestions = hxauTask156684_1.Result ?? new List<Dictionary<string, object>>() {};
+
+
             }
         }
         if ((this.markets == null))

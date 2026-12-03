@@ -4142,13 +4142,13 @@ public partial class bingx : Exchange
         //         }
         //     }
         //
-        if ((response is string))
+        if ((response is string hxStr175371))
         {
             // broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
-            response = this.fixStringifiedJsonMembers(response);
-            object parsedResponse = this.parseJson(response);
+            hxStr175371 = this.fixStringifiedJsonMembers(hxStr175371);
+            object parsedResponse = JsonHelper.Deserialize(hxStr175371);
             response = parsedResponse;
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
@@ -4174,12 +4174,12 @@ public partial class bingx : Exchange
         // so we need trick to check if it's non-parsed string yet
         if (((stopLossDict == null)) && ((stopLoss != null)) && ((stopLoss.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
-            fixedMembers["stopLoss"] = this.parseJson(stopLoss);
+            fixedMembers["stopLoss"] = JsonHelper.Deserialize(stopLoss);
         }
         string? takeProfit = this.safeString(result, "takeProfit");
         if (((takeProfit != null)) && ((takeProfit.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
-            fixedMembers["takeProfit"] = this.parseJson(takeProfit);
+            fixedMembers["takeProfit"] = JsonHelper.Deserialize(takeProfit);
         }
         return this.parseOrder(this.extend(result, fixedMembers), market);
     }
@@ -4289,13 +4289,13 @@ public partial class bingx : Exchange
         //         }
         //     }
         //
-        if ((response is string))
+        if ((response is string hxStr181707))
         {
             // broken api engine : order-ids are too long numbers (i.e. 1742930526912864656)
             // and JSON.parse can not handle them in JS, so we have to use .parseJson
             // however, when order has an attached SL/TP, their value types need extra parsing
-            response = this.fixStringifiedJsonMembers(response);
-            object parsedResponse = this.parseJson(response);
+            hxStr181707 = this.fixStringifiedJsonMembers(hxStr181707);
+            object parsedResponse = JsonHelper.Deserialize(hxStr181707);
             response = parsedResponse;
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
@@ -4668,7 +4668,7 @@ public partial class bingx : Exchange
         object stopLossPrice = this.omitZero(this.safeString(this.safeDict(orderData, "stopLoss", new Dictionary<string, object>() {}), "stopPrice"));
         if (!stopLossIsDict && ((stopLossString != null)) && ((stopLossString.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
-            stopLossPrice = this.omitZero(this.safeString(this.parseJson(stopLossString), "stopPrice"));
+            stopLossPrice = this.omitZero(this.safeString(JsonHelper.Deserialize(stopLossString), "stopPrice"));
         }
         // the venue sends takeProfit as a dict, as stringified json or as a number (no price)
         string? takeProfitString = this.safeString(orderData, "takeProfit");
@@ -4676,7 +4676,7 @@ public partial class bingx : Exchange
         object takeProfitPrice = this.omitZero(this.safeString(this.safeDict(orderData, "takeProfit", new Dictionary<string, object>() {}), "stopPrice"));
         if (!takeProfitIsDict && ((takeProfitString != null)) && ((takeProfitString.IndexOf("{", StringComparison.Ordinal) == 0)))
         {
-            takeProfitPrice = this.omitZero(this.safeString(this.parseJson(takeProfitString), "stopPrice"));
+            takeProfitPrice = this.omitZero(this.safeString(JsonHelper.Deserialize(takeProfitString), "stopPrice"));
         }
         string rawType = this.safeStringLower2(orderData, "type", "o");
         string? stopPrice = ((string)this.omitZero(this.safeString2(orderData, "StopPrice", "stopPrice")));

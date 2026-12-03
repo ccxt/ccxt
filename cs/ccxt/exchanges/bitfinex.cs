@@ -1237,7 +1237,7 @@ public partial class bitfinex : Exchange
         bool isDerivative = requestedType == "derivatives";
         Dictionary<string, object> query = this.omit(parameters, "type");
         List<object> response = await this.privatePostAuthRWallets(query);
-        IList<object> balances = response;
+        List<object> balances = response;
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
         };
@@ -1467,7 +1467,7 @@ public partial class bitfinex : Exchange
             { "nonce", null },
         };
         int priceIndex = ((this.safeString(fullRequest, "precision") == "R0")) ? 1 : 0;
-        IList<object> orders = orderbook;
+        List<object> orders = orderbook;
         for (int i = 0; i < (orders?.Count ?? 0); i++)
         {
             object order = orders[i];
@@ -1852,7 +1852,7 @@ public partial class bitfinex : Exchange
         //         ]
         //     ]
         //
-        IList<object> rawTrades = response;
+        List<object> rawTrades = response;
         List<object> trades = this.sortBy(rawTrades, 1);
         List<object> tradesList = new List<object>() {};
         for (int i = 0; i < (trades?.Count ?? 0); i++)
@@ -2785,7 +2785,7 @@ public partial class bitfinex : Exchange
         };
         // valid for trades up to 10 days old
         List<object> response = await this.privatePostAuthROrderSymbolIdTrades(this.extend(request, parameters));
-        IList<object> rawTrades = response;
+        List<object> rawTrades = response;
         List<object> tradesList = new List<object>() {};
         for (int i = 0; i < (rawTrades?.Count ?? 0); i++)
         {
@@ -3254,7 +3254,7 @@ public partial class bitfinex : Exchange
         {
             request["limit"] = limit; // max 1000
         }
-        IList<object> response = null;
+        List<object> response = null;
         if ((code != null))
         {
             currency = this.currency(code);
@@ -3458,7 +3458,7 @@ public partial class bitfinex : Exchange
         //         ]
         //     ]
         //
-        IList<object> rawPositions = response;
+        List<object> rawPositions = response;
         List<object> positionsList = new List<object>() {};
         for (int i = 0; i < (rawPositions?.Count ?? 0); i++)
         {
@@ -3849,7 +3849,7 @@ public partial class bitfinex : Exchange
         //   ]
         //
         Dictionary<string, object> fundingRates = new Dictionary<string, object>() {};
-        IList<object> fundingRows = response;
+        List<object> fundingRows = response;
         for (int i = 0; i < (fundingRows?.Count ?? 0); i++)
         {
             string? rateSymbol = this.safeSymbol(this.safeString(this.safeList(fundingRows, i, new List<object>() {}), 0));
@@ -3934,7 +3934,7 @@ public partial class bitfinex : Exchange
         //       ]
         //   ]
         //
-        IList<object> rawRatesData = response;
+        List<object> rawRatesData = response;
         List<object> rates = new List<object>() {};
         for (int i = 0; i < (rawRatesData?.Count ?? 0); i++)
         {
@@ -4104,7 +4104,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         Dictionary<string, object> openInterests = new Dictionary<string, object>() {};
-        IList<object> interestRows = response;
+        List<object> interestRows = response;
         for (int i = 0; i < (interestRows?.Count ?? 0); i++)
         {
             string? interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, new List<object>() {}), 0), null, null, "swap");
@@ -4248,7 +4248,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         List<object> interests = new List<object>() {};
-        IList<object> historyRows = response;
+        List<object> historyRows = response;
         for (int i = 0; i < (historyRows?.Count ?? 0); i++)
         {
             List<object> historyRow = this.safeList(historyRows, i, new List<object>() {});
@@ -4394,7 +4394,7 @@ public partial class bitfinex : Exchange
         //     ]
         //
         List<object> liquidationsParsed = new List<object>() {};
-        IList<object> liquidationRows = response;
+        List<object> liquidationRows = response;
         for (int i = 0; i < (liquidationRows?.Count ?? 0); i++)
         {
             liquidationsParsed.Add(this.parseLiquidationRow(this.safeList(liquidationRows, i, new List<object>() {}), market));

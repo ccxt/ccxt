@@ -1033,7 +1033,7 @@ public partial class independentreserve : Exchange
         //     ]
         //
         Dictionary<string, object> fees = new Dictionary<string, object>() {};
-        IList<object> rows = response;
+        List<object> rows = response;
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
             IDictionary<string, object> fee = ((IDictionary<string, object>)rows[i]);

@@ -1980,7 +1980,7 @@ public partial class grvt : Exchange
         string? metaData = ((string)this.omitZero(this.safeString(transaction, "transfer_metadata")));
         if ((metaData != null))
         {
-            object parsedMeta = this.parseJson(metaData);
+            object parsedMeta = JsonHelper.Deserialize(metaData);
             direction = this.safeStringLower(parsedMeta, "direction");
             txId = this.safeString(parsedMeta, "provider_tx_id");
             networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
@@ -2105,7 +2105,7 @@ public partial class grvt : Exchange
             if ((onlyMainAccount == true && fromAccount == "0" && toAccount == "0") || (onlyMainAccount != true && (fromAccount != "0" || toAccount != "0")))
             {
                 string? metadata = this.safeString(this.safeDict(transfer, "info", new Dictionary<string, object>() {}), "transfer_metadata");
-                object parsedMetadata = this.parseJson(metadata);
+                object parsedMetadata = JsonHelper.Deserialize(metadata);
                 string? direction = this.safeString(parsedMetadata, "direction");
                 if ((direction == transferType))
                 {

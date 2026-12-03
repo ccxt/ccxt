@@ -788,7 +788,7 @@ public partial class lighter : Exchange
     {
         string? hashMessage = this.hashMessage(message);
         string signature = this.signHash(hashMessage, privateKey);
-        Dictionary<string, object> decTxInfo = this.extend(new Dictionary<string, object>() {}, this.parseJson(txInfo));
+        Dictionary<string, object> decTxInfo = this.extend(new Dictionary<string, object>() {}, JsonHelper.Deserialize(txInfo));
         decTxInfo["L1Sig"] = signature;
         return this.json(decTxInfo);
     }
@@ -1156,7 +1156,7 @@ public partial class lighter : Exchange
     public async virtual Task<Int64> FetchNonce(object accountIndex, object apiKeyIndex, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        if (((accountIndex == null)) || ((apiKeyIndex == null)))
+        if (((((object)(accountIndex)) == null)) || ((((object)(apiKeyIndex)) == null)))
         {
             throw new ArgumentsRequired ((this.id + " fetchNonce() requires accountIndex and apiKeyIndex.")) ;
         }
@@ -1182,7 +1182,7 @@ public partial class lighter : Exchange
         return this.parseToInt(this.safeInteger(response, "nonce")) ?? 0;
     }
 
-    public async virtual Task<object> signAndCreateOrder(string method, string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<(byte?, string?, Dictionary<string, object>)> signAndCreateOrder(string method, string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1224,13 +1224,13 @@ public partial class lighter : Exchange
         {
             order["nonce"] = await this.FetchNonce(accountIndex, apiKeyIndex);
         }
-        object txType = null;
-        object txInfo = null;
+        byte? txType = null;
+        string? txInfo = null;
         if (totalOrderRequests < 2)
         {
-            var txTypetxInfoVariable = this.lighterSignCreateOrder(signer, order);
-            txType = ((IList<object>)txTypetxInfoVariable)[0];
-            txInfo = ((IList<object>)txTypetxInfoVariable)[1];
+            (byte, string, string?) txTypetxInfoVariable = this.lighterSignCreateOrder(signer, order);
+            txType = txTypetxInfoVariable.Item1;
+            txInfo = txTypetxInfoVariable.Item2;
         } else
         {
             // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
@@ -1260,11 +1260,11 @@ public partial class lighter : Exchange
                 signingPayload["integrator_taker_fee"] = this.safeInteger(order, "integrator_taker_fee");
                 signingPayload["integrator_maker_fee"] = this.safeInteger(order, "integrator_maker_fee");
             }
-            var txTypetxInfoVariable = this.lighterSignCreateGroupedOrders(signer, signingPayload);
-            txType = ((IList<object>)txTypetxInfoVariable)[0];
-            txInfo = ((IList<object>)txTypetxInfoVariable)[1];
+            (byte, string, string?) txTypetxInfoVariable = this.lighterSignCreateGroupedOrders(signer, signingPayload);
+            txType = txTypetxInfoVariable.Item1;
+            txInfo = txTypetxInfoVariable.Item2;
         }
-        return new List<object>() {txType, txInfo, order};
+        return (txType, txInfo, order);
     }
 
     /**
@@ -1290,10 +1290,10 @@ public partial class lighter : Exchange
     public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        var txTypetxInfoorderVariable = await this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, parameters);
-        var txType = ((IList<object>) txTypetxInfoorderVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoorderVariable)[1];
-        var order = ((IList<object>) txTypetxInfoorderVariable)[2];
+        (byte?, string?, Dictionary<string, object>) txTypetxInfoorderVariable = await this.signAndCreateOrder("createOrder", symbol, type, side, amount, price, parameters);
+        byte? txType = txTypetxInfoorderVariable.Item1;
+        string? txInfo = txTypetxInfoorderVariable.Item2;
+        Dictionary<string, object> order = txTypetxInfoorderVariable.Item3;
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },
@@ -3717,7 +3717,7 @@ public partial class lighter : Exchange
         return ((Dictionary<string, object>)((object)(await this.publicPostSendTx(request))));
     }
 
-    public async virtual Task<object> signAndCancelOrder(string method, string? id, string? symbol = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<(byte, string)> signAndCancelOrder(string method, string? id, string? symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3757,10 +3757,10 @@ public partial class lighter : Exchange
         {
             throw new ArgumentsRequired ((((this.id + " ") + method) + " requires order id or client order id")) ;
         }
-        var txTypetxInfoVariable = this.lighterSignCancelOrder(signer, this.extend(signRaw, paramsOmitted));
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
-        return new List<object>() {txType, txInfo};
+        (byte, string, string?) txTypetxInfoVariable = this.lighterSignCancelOrder(signer, this.extend(signRaw, paramsOmitted));
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
+        return (txType, txInfo);
     }
 
     /**
@@ -3777,9 +3777,9 @@ public partial class lighter : Exchange
     public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        var txTypetxInfoVariable = await this.signAndCancelOrder("cancelOrder", id, symbol, parameters);
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
+        (byte, string) txTypetxInfoVariable = await this.signAndCancelOrder("cancelOrder", id, symbol, parameters);
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },
@@ -3789,7 +3789,7 @@ public partial class lighter : Exchange
         return this.parseOrder(response, market);
     }
 
-    public async virtual Task<object> signAndCancelAllOrders(string method, string? symbol = null, IDictionary<string, object> parameters = null)
+    public async virtual Task<(byte, string)> signAndCancelAllOrders(string method, string? symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3818,10 +3818,10 @@ public partial class lighter : Exchange
             Dictionary<string, object> market = this.market(symbol);
             signRaw["cancel_all_market_index"] = this.parseToInt((market.ContainsKey("id") ? market["id"] : null));
         }
-        var txTypetxInfoVariable = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
-        return new List<object>() {txType, txInfo};
+        (byte, string, string?) txTypetxInfoVariable = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
+        return (txType, txInfo);
     }
 
     /**
@@ -3837,9 +3837,9 @@ public partial class lighter : Exchange
     public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        var txTypetxInfoVariable = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
+        (byte, string) txTypetxInfoVariable = await this.signAndCancelAllOrders("cancelAllOrdersWs", symbol, parameters);
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },
             { "tx_info", txInfo },
@@ -3896,9 +3896,9 @@ public partial class lighter : Exchange
             { "api_key_index", apiKeyIndex },
             { "account_index", accountIndex },
         };
-        var txTypetxInfoVariable = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
-        var txType = ((IList<object>) txTypetxInfoVariable)[0];
-        var txInfo = ((IList<object>) txTypetxInfoVariable)[1];
+        (byte, string, string?) txTypetxInfoVariable = this.lighterSignCancelAllOrders(signer, this.extend(signRaw, paramsAccountIndex));
+        byte txType = txTypetxInfoVariable.Item1;
+        string txInfo = txTypetxInfoVariable.Item2;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "tx_type", txType },
             { "tx_info", txInfo },

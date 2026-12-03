@@ -4323,7 +4323,7 @@ public partial class aster : Exchange
         //         }
         //     ]
         //
-        IList<object> rawPositions = response;
+        List<object> rawPositions = response;
         List<object> result = new List<object>() {};
         for (int i = 0; i < (rawPositions?.Count ?? 0); i++)
         {
@@ -4691,7 +4691,7 @@ public partial class aster : Exchange
             //                ...
             //
             this.options["leverageBrackets"] = this.createSafeDictionary();
-            IList<object> entries = response;
+            List<object> entries = response;
             for (int i = 0; i < (entries?.Count ?? 0); i++)
             {
                 IDictionary<string, object> entry = this.safeDict(entries, i);
@@ -5172,7 +5172,7 @@ public partial class aster : Exchange
         //        }
         //    ]
         //
-        IList<object> approvedBuilders = result;
+        List<object> approvedBuilders = result;
         int length = (approvedBuilders?.Count ?? 0);
         bool found = false;
         string? builderAddress = this.safeString(this.options, "builder");

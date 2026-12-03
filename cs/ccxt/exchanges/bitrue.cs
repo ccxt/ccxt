@@ -3648,7 +3648,7 @@ public partial class bitrue : Exchange
             string? messageInner = this.safeString(response, "msg");
             if ((messageInner != null))
             {
-                parsedMessage = this.parseJson(messageInner);
+                parsedMessage = JsonHelper.Deserialize(messageInner);
             }
         }
         object errorResponse = ((parsedMessage != null)) ? parsedMessage : response;

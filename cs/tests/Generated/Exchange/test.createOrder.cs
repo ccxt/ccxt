@@ -39,9 +39,9 @@ public partial class testMainClass : BaseTest
         object initialQuoteBalance = getValue(getValue(balance, getValue(market, "quote")), "free");
         assert((initialQuoteBalance != null), ((object)(logPrefix == null ? null : logPrefix + " - testing account not have balance of" + (string)(object)(getValue(market, "quote")) + " in fetchBalance() which is required to test")));
         tcoDebug(exchange, symbol, ((((((((("fetched balance for " + (symbol)) + " : ") + ((object)initialBaseBalance).ToString()) + " ") + (getValue(market, "base"))) + "/") + (initialQuoteBalance)) + " ") + (getValue(market, "quote"))));
-        var bestBidbestAskVariable = await testSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol);
-        var bestBid = ((IList<object>) bestBidbestAskVariable)[0];
-        var bestAsk = ((IList<object>) bestBidbestAskVariable)[1];
+        object bestBidAsk = await testSharedMethods.fetchBestBidAsk(exchange, "createOrder", symbol);
+        object bestBid = exchange.safeNumber(bestBidAsk, 0, 0);
+        object bestAsk = exchange.safeNumber(bestBidAsk, 1, 0);
         // **************** [Scenario 1 - START] **************** //
         tcoDebug(exchange, symbol, "### SCENARIO 1 ###");
         // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
@@ -72,8 +72,8 @@ public partial class testMainClass : BaseTest
         {
             object symbol = getValue(market, "symbol");
             object minimunPrices = exchange.safeDict(getValue(market, "limits"), "price", new Dictionary<string, object>() {});
-            object minimumPrice = getValue(minimunPrices, "min");
-            object maximumPrice = getValue(minimunPrices, "max");
+            object minimumPrice = exchange.safeNumber(minimunPrices, "min");
+            object maximumPrice = exchange.safeNumber(minimunPrices, "max");
             // below we set limit price, where the order will not be completed.
             // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
             object limitBuyPrice_nonFillable = divide(bestBid, limitPriceSafetyMultiplierFromMedian);
@@ -202,10 +202,8 @@ public partial class testMainClass : BaseTest
     }
     // ----------------------------------------------------------------------------
     // ----------------------------------------------------------------------------
-    async static public Task<object> tcoCreateOrderSafe(BaseExchange exchange, object symbol, object orderType, object side, object amount, object price = null, object parameters = null, object skippedProperties = null)
+    async static public Task<object> tcoCreateOrderSafe(BaseExchange exchange, object symbol, object orderType, object side, object amount, object price, object parameters, object skippedProperties)
     {
-        parameters ??= new Dictionary<string, object>();
-        skippedProperties ??= new Dictionary<string, object>();
         tcoDebug(exchange, symbol, ((((((((("Executing createOrder " + (orderType)) + " ") + (side)) + " ") + (amount)) + " ") + (price)) + " ") + (exchange.json(parameters))));
         object order = await invokeExchangeDynamically(exchange, "createOrder", symbol, orderType, side, amount, price, parameters);
         try
@@ -247,7 +245,7 @@ public partial class testMainClass : BaseTest
         object finalAmount = minimumAmount;
         if ((minimumCost != null))
         {
-            if (isLessThan(multiply(finalAmount, price), minimumCost))
+            if (isLessThan(multiply(minimumAmount, price), minimumCost))
             {
                 finalAmount = divide(minimumCost, price);
             }

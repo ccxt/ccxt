@@ -379,7 +379,7 @@ public partial class nado : ccxt.nado
             limitResolved = stored.getLimit(resultSymbol, limit);
         }
         IList<object> filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(resultSymbol,resultTimeframe, filtered));
+        return this.createOHLCVObject(resultSymbol,resultTimeframe, filtered);
     }
 
     /**

@@ -371,7 +371,7 @@ public partial class predictfun : PredictionExchange
         {
             this.markets = this.createSafeDictionary();
         }
-        IList<object> rawTopics = new List<object>() {};
+        List<object> rawTopics = new List<object>() {};
         if ((slug != null))
         {
             Dictionary<string, object> response = await this.predictfunGetV1CategoriesSlug(this.extend(new Dictionary<string, object>() {

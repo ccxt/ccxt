@@ -1306,7 +1306,7 @@ public partial class coinsph : Exchange
         //         ]
         //     ]
         //
-        IList<object> ohlcvs = response;
+        List<object> ohlcvs = response;
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(ohlcvs, market,timeframeVar, since, limitResolved));
     }
 
@@ -2140,7 +2140,7 @@ public partial class coinsph : Exchange
         //     ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> fees = response;
+        List<object> fees = response;
         for (int i = 0; i < (fees?.Count ?? 0); i++)
         {
             IDictionary<string, object> feeRow = this.safeDict(fees, i, new Dictionary<string, object>() {});

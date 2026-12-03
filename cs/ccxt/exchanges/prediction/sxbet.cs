@@ -1320,7 +1320,7 @@ public partial class sxbet : PredictionExchange
                 end = this.parseToInt(idsLength);
             }
             List<object> orderItems = new List<object>() {};
-            IList<object> chunkIds = this.arraySlice(ids, start, end);
+            List<object> chunkIds = this.arraySlice(ids, start, end);
             int chunkIdsLength = (chunkIds?.Count ?? 0);
             for (int i = 0; i < chunkIdsLength; i++)
             {
@@ -2202,7 +2202,7 @@ public partial class sxbet : PredictionExchange
             {
                 end = this.parseToInt(hashesLength);
             }
-            IList<object> chunk = this.arraySlice(hashesOrder, start, end);
+            List<object> chunk = this.arraySlice(hashesOrder, start, end);
             List<object> rows = await this.fetchSxbetBestOdds(chunk, parameters);
             int rowsLength = (rows?.Count ?? 0);
             for (int j = 0; j < rowsLength; j++)
@@ -2349,8 +2349,8 @@ public partial class sxbet : PredictionExchange
         Dictionary<string, object> response = await this.sxbetPublicGetOrderbookV3Snapshot(this.extend(request, parameters));
         IDictionary<string, object> snapshot = this.safeDict(response, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> sides = this.parseSxbetV3BookSides(snapshot, isOutcomeOne);
-        IList<object> sortedBids = this.safeList(sides, "bids", new List<object>() {});
-        IList<object> sortedAsks = this.safeList(sides, "asks", new List<object>() {});
+        List<object> sortedBids = this.safeList(sides, "bids", new List<object>() {});
+        List<object> sortedAsks = this.safeList(sides, "asks", new List<object>() {});
         if ((limit != null))
         {
             int bidsLength = (sortedBids?.Count ?? 0);

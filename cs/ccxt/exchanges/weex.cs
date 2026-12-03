@@ -4021,7 +4021,7 @@ public partial class weex : Exchange
             var requestUntil = requestUntilparamsUntilVariable[0];
             IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
             List<object> billsResponse = await this.privatePostApiV3AccountBills(this.extend(requestUntil, paramsUntil));
-            IList<object> billsItems = billsResponse;
+            List<object> billsItems = billsResponse;
             return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(billsItems, currency, since, limit));
         }
     }

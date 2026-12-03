@@ -2095,7 +2095,7 @@ public partial class cex : Exchange
             } else if (body.StartsWith("{"))
             {
                 string? fixedVar = ((string)this.fixStringifiedJsonMembers(body));
-                responseFixed = this.parseJson(fixedVar);
+                responseFixed = JsonHelper.Deserialize(fixedVar);
             } else
             {
                 throw new NullResponse (((this.id + " returned unparsed response: ") + body)) ;

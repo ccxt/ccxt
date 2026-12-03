@@ -12850,7 +12850,7 @@ public partial class binance : Exchange
         //  ]
         //
         Dictionary<string, object> withdrawFees = new Dictionary<string, object>() {};
-        IList<object> coins = response;
+        List<object> coins = response;
         for (int i = 0; i < (coins?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = this.safeDict(coins, i);
@@ -14606,7 +14606,7 @@ public partial class binance : Exchange
         //     ]
         //
         List<object> result = new List<object>() {};
-        IList<object> positions = response;
+        List<object> positions = response;
         for (int i = 0; i < (positions?.Count ?? 0); i++)
         {
             result.Add(this.parseOptionPosition(positions[i], market));
@@ -17504,7 +17504,7 @@ public partial class binance : Exchange
         //         },
         //     ]
         //
-        object liquidationsList = new List<object>() {};
+        IList<object> liquidationsList = new List<object>() {};
         List<object> rows = this.safeList(response, "rows");
         if ((rows != null))
         {
@@ -17514,7 +17514,7 @@ public partial class binance : Exchange
             // linear and inverse return the bare array, margin wraps it in 'rows'
             liquidationsList = hxList804269;
         }
-        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(this.toArray(liquidationsList), market, since, limit));
+        return ccxt.BaseExchange.ToLiquidationList(this.parseLiquidations(liquidationsList, market, since, limit));
     }
 
     public override Dictionary<string, object> parseLiquidation(object liquidation, IDictionary<string, object> market = null)
@@ -18126,7 +18126,7 @@ public partial class binance : Exchange
         //     ]
         //
         Dictionary<string, object> result = new Dictionary<string, object>() {};
-        IList<object> assets = response;
+        List<object> assets = response;
         for (int i = 0; i < (assets?.Count ?? 0); i++)
         {
             IDictionary<string, object> entry = ((IDictionary<string, object>)assets[i]);

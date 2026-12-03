@@ -4127,7 +4127,7 @@ public partial class btse : Exchange
             if ((status != null))
             {
                 string? rowMessage = this.safeString(row, "message");
-                object embedded = this.parseJson(rowMessage);
+                object embedded = JsonHelper.Deserialize(rowMessage);
                 if ((embedded != null))
                 {
                     rowMessage = this.safeString(embedded, "default_msg", rowMessage);

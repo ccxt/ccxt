@@ -583,13 +583,13 @@ public partial class polymarket : PredictionExchange
         List<object> queries = this.parseSearchQueries(parameters);
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries"});
         int queriesLength = (queries?.Count ?? 0);
-        List<object> rawEvents = new List<object>() {};
+        IReadOnlyList<object> rawEvents = new List<object>() {};
         if (queriesLength > 0)
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsBySearch(queries, rest));
+            rawEvents = await this.FetchRawEventsBySearch(queries, rest);
         } else
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsList(rest));
+            rawEvents = await this.FetchRawEventsList(rest);
         }
         List<object> flatMarkets = new List<object>() {};
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
@@ -3020,7 +3020,7 @@ public partial class polymarket : PredictionExchange
             throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
         }
         int queriesLength = (queries?.Count ?? 0);
-        List<object> rawEvents = new List<object>() {};
+        IReadOnlyList<object> rawEvents = new List<object>() {};
         if (((requestedEventId != null)) || ((requestedSlug != null)))
         {
             // direct lookup by event id or slug via the events endpoint (returns a list)
@@ -3041,10 +3041,10 @@ public partial class polymarket : PredictionExchange
             rawEvents = this.arrayConcat(rawEvents, lookupPage);
         } else if (queriesLength > 0)
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsBySearch(queries, rest));
+            rawEvents = await this.FetchRawEventsBySearch(queries, rest);
         } else
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsList(rest));
+            rawEvents = await this.FetchRawEventsList(rest);
         }
         // Parse and merge into class-level caches
         if ((this.events == null))

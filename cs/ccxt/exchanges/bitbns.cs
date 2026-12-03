@@ -357,7 +357,7 @@ public partial class bitbns : Exchange
         //     ]
         //
         List<object> result = new List<object>() {};
-        IList<object> rawMarkets = response;
+        List<object> rawMarkets = response;
         for (int i = 0; i < (rawMarkets?.Count ?? 0); i++)
         {
             IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[i]);

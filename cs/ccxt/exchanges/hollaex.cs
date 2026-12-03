@@ -1161,12 +1161,12 @@ public partial class hollaex : Exchange
      * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
      * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
      */
-    public async override Task<ccxt.Conversion> FetchConvertQuote(object fromCode, object toCode, double? amount = null, IDictionary<string, object> parameters = null)
+    public async override Task<ccxt.Conversion> FetchConvertQuote(string fromCode, string toCode, double? amount = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        Dictionary<string, object> fromCurrency = this.currency(((string)fromCode));
-        Dictionary<string, object> toCurrency = this.currency(((string)toCode));
+        Dictionary<string, object> fromCurrency = this.currency(fromCode);
+        Dictionary<string, object> toCurrency = this.currency(toCode);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "spending_currency", (fromCurrency != null && fromCurrency.ContainsKey("id") ? fromCurrency["id"] : null) },
             { "receiving_currency", (toCurrency != null && toCurrency.ContainsKey("id") ? toCurrency["id"] : null) },
@@ -1190,7 +1190,7 @@ public partial class hollaex : Exchange
         return ccxt.BaseExchange.ToConversion(this.parseConversion(response, fromCurrency, toCurrency));
     }
 
-    public override object parseConversion(object conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
+    public override Dictionary<string, object> parseConversion(IDictionary<string, object> conversion, IDictionary<string, object> fromCurrency = null, IDictionary<string, object> toCurrency = null)
     {
         Int64? timestamp = this.parse8601(this.safeString(conversion, "expiry"));
         string? fromCoin = this.safeString(conversion, "spending_currency");
