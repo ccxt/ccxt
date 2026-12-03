@@ -15,46 +15,6 @@ import (
 // goroutine (the markets book owner or the ws dispatch loop), and no writer anywhere
 // takes a helper lock, so a read-side mutex was never a synchronization edge.
 
-// CurrencyTyped normalizes currency rows so every top-level value reads plain (no typed pointer
-// or typed-nil container). A row still holding such a value is copied, never written in place.
-func CurrencyTyped(v any) map[string]any {
-	var row map[string]any
-	if asMap, ok := derefScalar(v).(map[string]any); ok {
-		row = asMap
-	}
-	var plain map[string]any
-	for key, value := range row {
-		if marketValueIsPlain(value) {
-			continue
-		}
-		if plain == nil {
-			plain = make(map[string]any, len(row))
-			for k, e := range row {
-				plain[k] = e
-			}
-		}
-		plain[key] = derefScalar(value)
-	}
-	if plain != nil {
-		return plain
-	}
-	return row
-}
-
-func marketValueIsPlain(v any) bool {
-	switch p := v.(type) {
-	case *string, *int64, *float64, *bool, *int, *[]string, *[]any, *map[string]any, *any:
-		return false
-	case map[string]any:
-		return p != nil
-	case []any:
-		return p != nil
-	case []string:
-		return p != nil
-	}
-	return true
-}
-
 type Dict map[string]any
 
 // joinElemStrings is the per-element string conversion of a []any (nil for a nil slice)
