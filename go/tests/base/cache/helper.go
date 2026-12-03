@@ -104,18 +104,6 @@ func GetValue(collection any, key any) any {
 	return base.GetValue(collection, key)
 }
 
-func IsLessThan(a any, b any) bool {
-	return !base.IsGreaterThan(a, b) && !base.IsEqual(a, b)
-}
-
-// the generated base ws tests emit the full comparison family, mirror the
-// remaining delegates from github.com/ccxt/tests/base test.helpers.go so a
-// test assertion using >, >= or <= does not break the build,
-// see https://github.com/ccxt/ccxt/pull/29749
-func IsGreaterThan(a any, b any) bool {
-	return base.IsGreaterThan(a, b)
-}
-
 func IsEqual(a any, b any) bool {
 	return base.IsEqual(a, b)
 }
@@ -124,10 +112,6 @@ func IsEqual(a any, b any) bool {
 // packages keep the emitted code free of a package qualifier through this local wrapper
 func DerefScalar(v any) any {
 	return base.DerefScalar(v)
-}
-
-func IsTrue(value any) bool {
-	return base.IsTrue(value)
 }
 
 func GetArrayLength(value any) int {

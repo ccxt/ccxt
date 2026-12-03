@@ -24,12 +24,18 @@ func (this *BaseExchange) GetRequiredCredentials() map[string]any {
 	return this.RequiredCredentials
 }
 
-func (this *BaseExchange) GetLast_request_url() any {
-	return this.readRequestBook().requestUrl
+func (this *BaseExchange) GetLast_request_url() string {
+	if u, ok := derefScalar(this.readRequestBook().requestUrl).(string); ok {
+		return u
+	}
+	return ""
 }
 
-func (this *BaseExchange) GetLast_request_body() any {
-	return this.readRequestBook().requestBody
+func (this *BaseExchange) GetLast_request_body() *string {
+	if b, ok := derefScalar(this.readRequestBook().requestBody).(string); ok {
+		return &b
+	}
+	return nil
 }
 
 func (this *BaseExchange) SetProxyUrl(proxyUrl any) {

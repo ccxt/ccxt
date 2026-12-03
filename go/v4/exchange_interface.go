@@ -179,8 +179,8 @@ type IBaseExchange interface {
 	SetApiKey(apiKey any)
 	SetAccounts(account any)
 	SetVerbose(verbose any)
-	GetLast_request_url() any
-	GetLast_request_body() any
+	GetLast_request_url() string
+	GetLast_request_body() *string
 	GetLast_request_headers() map[string]any
 	GetLast_response_headers() map[string]any
 	GetLastResponseHeaders() map[string]any
@@ -239,8 +239,8 @@ type ICoreExchange interface {
 	SetApiKey(apiKey any)
 	SetAccounts(account any)
 	SetVerbose(verbose any)
-	GetLast_request_url() any
-	GetLast_request_body() any
+	GetLast_request_url() string
+	GetLast_request_body() *string
 	GetLast_request_headers() map[string]any
 	SetFetchHistoryCacheSize(size any)
 	GetFetchCache() []any

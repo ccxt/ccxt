@@ -1577,8 +1577,11 @@ class testMainClass {
         return res;
     }
 
-    urlencodedToDict (url: string) {
+    urlencodedToDict (url: Str) {
         const result: Dict = {};
+        if (url === undefined) {
+            return result;
+        }
         const parts = url.split ('&');
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
@@ -1878,7 +1881,7 @@ class testMainClass {
         return newString;
     }
 
-    assertStaticRequestOutput (exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: any) {
+    assertStaticRequestOutput (exchange: any, type: Str, skipKeys: string[], storedUrl: string, requestUrl: string, storedOutput: any, newOutput: Str, storedOutputStr: Str) {
         if (storedUrl !== requestUrl) {
             // remove the host part from the url
             const firstPath = this.removeHostnamefromUrl (storedUrl);
@@ -1891,8 +1894,8 @@ class testMainClass {
             if ((storedUrl !== undefined) && (requestUrl !== undefined)) {
                 const storedUrlParts = storedUrl.split ('?');
                 const newUrlParts = requestUrl.split ('?');
-                const storedUrlQuery = exchange.safeValue (storedUrlParts, 1);
-                const newUrlQuery = exchange.safeValue (newUrlParts, 1);
+                const storedUrlQuery = exchange.safeString (storedUrlParts, 1);
+                const newUrlQuery = exchange.safeString (newUrlParts, 1);
                 if ((storedUrlQuery === undefined) && (newUrlQuery === undefined)) {
                     // might be a get request without any query parameters
                     // example: https://api.gateio.ws/api/v4/delivery/usdt/positions
@@ -1905,27 +1908,31 @@ class testMainClass {
             }
         // body is defined
         }
+        let newOutputVal: any = undefined;
+        if (newOutput !== undefined) {
+            newOutputVal = newOutput;
+        }
         if (type === 'json' && (storedOutput !== undefined) && (newOutput !== undefined)) {
             if (typeof storedOutput === 'string') {
                 storedOutput = jsonParse (storedOutput);
             }
             if (typeof newOutput === 'string') {
-                newOutput = jsonParse (newOutput);
+                newOutputVal = jsonParse (newOutput);
             }
         } else if (type === 'urlencoded' && (storedOutput !== undefined) && (newOutput !== undefined)) {
-            storedOutput = this.urlencodedToDict (storedOutput);
-            newOutput = this.urlencodedToDict (newOutput);
+            storedOutput = this.urlencodedToDict (storedOutputStr);
+            newOutputVal = this.urlencodedToDict (newOutput);
         } else if (type === 'both') {
-            if ((storedOutput.startsWith ('{') === true) || (storedOutput.startsWith ('[') === true)) {
+            if ((storedOutputStr !== undefined) && ((storedOutputStr.startsWith ('{') === true) || (storedOutputStr.startsWith ('[') === true))) {
                 storedOutput = jsonParse (storedOutput);
-                newOutput = jsonParse (newOutput);
+                newOutputVal = jsonParse (newOutput);
             } else {
-                storedOutput = this.urlencodedToDict (storedOutput);
-                newOutput = this.urlencodedToDict (newOutput);
+                storedOutput = this.urlencodedToDict (storedOutputStr);
+                newOutputVal = this.urlencodedToDict (newOutput);
 
             }
         }
-        this.assertNewAndStoredOutput (exchange, skipKeys, newOutput, storedOutput);
+        this.assertNewAndStoredOutput (exchange, skipKeys, newOutputVal, storedOutput);
         return true;
     }
 
@@ -2046,7 +2053,9 @@ class testMainClass {
         }
         try {
             const callOutput = exchange.safeValue (data, 'output');
-            this.assertStaticRequestOutput (exchange, type, skipKeys, data['url'], requestUrl as string, callOutput, output);
+            const callOutputStr = exchange.safeString (data, 'output');
+            const storedUrl = exchange.safeString (data, 'url');
+            this.assertStaticRequestOutput (exchange, type, skipKeys, storedUrl as string, requestUrl as string, callOutput, output, callOutputStr);
             // optional per-test header pinning. only the keys the fixture lists are compared, so a
             // fixture can pin one auth header without freezing the whole header set. this is the
             // only cross-language assertion on header *names*, which the php transpiler can
@@ -3688,7 +3697,8 @@ class testMainClass {
             const url = exchange.last_request_url as string;
             const urlParts = url.split ('?');
             assert (urlParts.length > 1, 'last_request_url has no query string: ' + url);
-            const query = this.urlencodedToDict (urlParts[1]);
+            const queryStr = exchange.safeString (urlParts, 1);
+            const query = this.urlencodedToDict (queryStr);
             clientOrderId = query['label'];
         }
         // the label is built as "<brokerId>-<uuid22>", so assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id

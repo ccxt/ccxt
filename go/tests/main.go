@@ -28,7 +28,7 @@ func main() {
 
 	argvExchange := base.GetCliPositionalArg(0)
 	argvSymbol := base.GetCliPositionalArg(1)
-	argvMethod := base.GetCliPositionalArg(2)
+	argvMethod := base.GetCliPositionalArgString(2)
 
 	res := <-tests.InitAsync(argvExchange, argvSymbol, argvMethod)
 	fmt.Printf("Got res: %v\n", res.Value)

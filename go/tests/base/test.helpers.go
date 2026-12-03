@@ -170,10 +170,6 @@ func Add(a interface{}, b interface{}) interface{} {
 	return nil
 }
 
-func IsTrue(a interface{}) bool {
-	return EvalTruthy(a)
-}
-
 func EvalTruthy(val interface{}) bool {
 	val = DerefScalar(val)
 	if val == nil {
@@ -440,59 +436,6 @@ func GetArrayLength(value interface{}) int {
 		}
 	}
 	return 0
-}
-
-func IsGreaterThan(a, b interface{}) bool {
-	a = DerefScalar(a)
-	b = DerefScalar(b)
-	if a != nil && b == nil {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-	switch aVal := a.(type) {
-	case int:
-		switch bVal := b.(type) {
-		case int:
-			return aVal > bVal
-		case int64:
-			return int64(aVal) > bVal
-		case float64:
-			return float64(aVal) > bVal
-		}
-	case int64:
-		switch bVal := b.(type) {
-		case int:
-			return aVal > int64(bVal)
-		case int64:
-			return aVal > bVal
-		case float64:
-			return float64(aVal) > bVal
-		}
-	case float64:
-		switch bVal := b.(type) {
-		case int:
-			return aVal > float64(bVal)
-		case int64:
-			return aVal > float64(bVal)
-		case float64:
-			return aVal > bVal
-		}
-	}
-	return false
-}
-
-func IsLessThan(a, b interface{}) bool {
-	return !IsGreaterThan(a, b) && !IsEqual(a, b)
-}
-
-func IsGreaterThanOrEqual(a, b interface{}) bool {
-	return IsGreaterThan(a, b) || IsEqual(a, b)
-}
-
-func IsLessThanOrEqual(a, b interface{}) bool {
-	return IsLessThan(a, b) || IsEqual(a, b)
 }
 
 func IsEqual(a, b interface{}) bool {
@@ -777,40 +720,6 @@ func InOp(dict interface{}, key interface{}) bool {
 	return false
 }
 
-func GetIndexOf(str interface{}, target interface{}) int {
-	str = DerefScalar(str)
-	target = DerefScalar(target)
-	switch v := str.(type) {
-	case []string:
-		t, ok := target.(string)
-		if !ok {
-			return -1
-		}
-		for i, s := range v {
-			if s == t {
-				return i
-			}
-		}
-	case []int:
-		t, ok := target.(int)
-		if !ok {
-			return -1
-		}
-		for i, n := range v {
-			if n == t {
-				return i
-			}
-		}
-	case string:
-		t, ok := target.(string)
-		if !ok {
-			return -1
-		}
-		return strings.Index(v, t)
-	}
-	return -1
-}
-
 func IsBool(v interface{}) bool {
 	v = DerefScalar(v)
 	if v == nil {
@@ -847,18 +756,6 @@ func IsNumber(v interface{}) bool {
 		return true
 	}
 	return false
-}
-
-func ToLower(v interface{}) string {
-	switch s := v.(type) {
-	case string:
-		return strings.ToLower(s)
-	case *string:
-		if s != nil {
-			return strings.ToLower(*s)
-		}
-	}
-	return ""
 }
 
 func IsInt(v interface{}) bool {
@@ -939,18 +836,6 @@ func ToString(v interface{}) string {
 			return fmt.Sprintf("%v", v)
 		}
 	}
-}
-
-func Split(str interface{}, sep interface{}) []string {
-	s, ok := str.(string)
-	if !ok {
-		p, pok := str.(*string)
-		if !pok || p == nil {
-			return nil
-		}
-		s = *p
-	}
-	return strings.Split(s, ToString(sep))
 }
 
 func ObjectKeys(v interface{}) []string {

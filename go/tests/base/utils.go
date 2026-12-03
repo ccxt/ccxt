@@ -181,6 +181,21 @@ func GetCliPositionalArg(index int) any {
 	return nil
 }
 
+func GetCliPositionalArgString(index int) *string {
+	index++
+	var filteredArgs []string
+	for _, arg := range os.Args {
+		if !strings.HasPrefix(arg, "--") {
+			filteredArgs = append(filteredArgs, arg)
+		}
+	}
+	if len(filteredArgs) > index {
+		val := filteredArgs[index]
+		return &val
+	}
+	return nil
+}
+
 func ConvertAscii(input any) any {
 	return input
 }
