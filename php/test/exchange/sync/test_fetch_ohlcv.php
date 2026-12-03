@@ -89,12 +89,16 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
         // we compare bar durations below (unless skipped), to ensure current bar's timestamp >= previous bar + one duration
         if (!(is_array($skipped_properties) && array_key_exists('compareDuration', $skipped_properties))) {
             if ($i > 0) {
-                $previous_bar_ts = $ohlcvs[$i - 1][0];
-                $diff_between_current_and_previous = $bar_ts - $previous_bar_ts;
-                assert($diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' . ((string) $bar_ts) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') should be positive' . $log_text);
-                // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
-                $is_round_number = $exchange->is_round_number($diff_between_current_and_previous / $duration_ms);
-                assert($is_round_number, 'Difference between current bar timestamp (' . ((string) $bar_ts) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') is not multiplier of duration (' . ((string) $duration_ms) . ')' . $log_text);
+                $bar_ts_int = $exchange->safe_integer($ohlcv, 0);
+                $previous_bar_ts = $exchange->safe_integer($ohlcvs[$i - 1], 0);
+                assert(($bar_ts_int !== null) && ($previous_bar_ts !== null), 'Bar timestamp should be defined' . $log_text);
+                if (($bar_ts_int !== null) && ($previous_bar_ts !== null)) {
+                    $diff_between_current_and_previous = $bar_ts_int - $previous_bar_ts;
+                    assert($diff_between_current_and_previous > 0, 'Difference between current bar timestamp (' . ((string) $bar_ts_int) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') should be positive' . $log_text);
+                    // ensure that the difference is one duration or its multiplier (i.e. current minute bar timestamp should be 60*X seconds more than last bar's timestamp)
+                    $is_round_number = $exchange->is_round_number($diff_between_current_and_previous / $duration_ms);
+                    assert($is_round_number, 'Difference between current bar timestamp (' . ((string) $bar_ts_int) . ') and previous bar timestamp (' . ((string) $previous_bar_ts) . ') is not multiplier of duration (' . ((string) $duration_ms) . ')' . $log_text);
+                }
             }
         }
     }
