@@ -760,6 +760,13 @@ public partial class mexc : Exchange
         return await this.callAsync<Dictionary<string, object>> ("contractPublicGetFairPriceSymbol",parameters);
     }
 
+    /// <summary>Calls the contractPublicGetFundingRate endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> contractPublicGetFundingRate (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("contractPublicGetFundingRate",parameters);
+    }
+
     /// <summary>Calls the contractPublicGetFundingRateSymbol endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> contractPublicGetFundingRateSymbol (object parameters = null)
