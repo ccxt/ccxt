@@ -5603,7 +5603,6 @@ export default class htx extends Exchange {
         //         "ts": :1682658283024
         //     }
         //
-        let data: NullableDict = undefined;
         let result: NullableDict = undefined;
         if (this.safeBool (market, 'spot', false)) {
             return this.safeOrder ({
@@ -5628,7 +5627,7 @@ export default class htx extends Exchange {
             }, market) as Order;
         } else if (this.safeBool (market, 'linear', false)) {
             if (isTrigger || isTrailingPercentOrder || isStopLossTriggerOrder || isTakeProfitTriggerOrder) {
-                data = this.safeList (response, 'data', []);
+                const data = this.safeList (response, 'data', []);
                 result = this.safeDict (data, 0, {});
             } else {
                 result = this.safeDict (response, 'data', {});
@@ -5643,10 +5642,10 @@ export default class htx extends Exchange {
                 'amount': amount,
             }) as Order;
         } else if (isStopLossTriggerOrder) {
-            data = this.safeDict (response, 'data', {});
+            const data = this.safeDict (response, 'data', {});
             result = this.safeDict (data, 'sl_order', {});
         } else if (isTakeProfitTriggerOrder) {
-            data = this.safeDict (response, 'data', {});
+            const data = this.safeDict (response, 'data', {});
             result = this.safeDict (data, 'tp_order', {});
         } else {
             result = this.safeDict (response, 'data', {});

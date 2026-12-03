@@ -9847,6 +9847,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? goTypedEndpointRawLocals (content) : content;
     content = path.endsWith ('.go') ? goLateNativeInOp (content) : content;  // receivers typed by the three passes above
     content = path.endsWith ('.go') ? goLateNativeMapWrite (content) : content;  // `x := rN.Raw` values exist only from here
+    content = path.endsWith ('.go') ? goTypeSafeDictMapContainers (content) : content;
     content = path.endsWith ('.go') ? goLateTypedListRowReads (goLateTypedMapRowReads (content)) : content;  // SafeMapTyped / SafeListTyped on a map local the passes above typed
     content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, content) : content;  // SafeDictMap on containers typed by the passes above
     content = path.endsWith ('.go') ? goNativeKeysAndRemove (content) : content;  // ObjectKeys of the late-typed map locals
@@ -9857,7 +9858,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = /[\\/]pro[\\/][^\\/]+\.go$/.test (path) ? goMapTypedOfMapLocal (goLateIndexReads (goLateTypedListReads (goTypedMapDerefArgReads (nativeLoopBoundedSliceReads (content))))) : content;
     // struct rows and their key loops are typed only by the struct-returns and late index passes above
     content = path.endsWith ('.go') ? goTypedIsEqualNative (goGetLimitLocalRetype (goPlainMapValueIsEqual (content))) : content;
-    content = path.endsWith ('.go') ? h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content)))) : content;
+    content = path.endsWith ('.go') ? goLateNativeSafeDictMapReads (path, h105g04SafeDictMapNative (h105g04EndpointRawListAndAnyRecv (h105g04StructBoxToMap (h105g04StructMapReads (content))))) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -12803,6 +12804,7 @@ async function runMain () {
             goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
             [ 'late typed list row reads: ', goLateTypedListRowReadsCheck ],
+            [ 'safe dict map containers: ', goSafeDictMapZeroSelfTest, true ],
         ].flatMap ((selfTest) => (typeof selfTest === 'function') ? selfTest () : runSelfTest (selfTest[0], selfTest[1], selfTest[2]));
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
@@ -13867,7 +13869,7 @@ export function goTypedDictNarrowers (content: string, qual: string): string {
         content = content.replace (/\nfunc [\s\S]*?\n\}/g, ((fn: string) => fn.replace (new RegExp ('\\n(\\t+)var (\\w+) any = (this\\.' + name + '\\(\\w+\\))\\n', 'g'), ((m: string, ind: string, local: string, call: string) => {
             const code = fn.replace (/"(?:[^"\\\n]|\\.)*"/g, '""');
             const mentions = code.match (new RegExp ('(?<![.\\w])' + local + '(?!\\w)', 'g')) ?? [];
-            const reads = fn.match (new RegExp ('this\\.SafeDict\\(' + local + ', "\\w+", ' + local + '\\)', 'g')) ?? [];
+            const reads = fn.match (new RegExp ('this\\.SafeDict(?:Map)?\\(' + local + ', "\\w+", ' + local + '\\)', 'g')) ?? [];
             return (mentions.length === 1 + 2 * reads.length) ? '\n' + ind + 'var ' + local + ' map[string]any = ' + call + '\n' : m;
         }) as any)) as any);
     }
@@ -19512,6 +19514,20 @@ function h105g03GoDeclType (maskedFunc: string, header: string, lines: string[],
     const d = goAccessSingleDeclaration (maskedFunc, header, ident) ?? goAccessPairSlot0Declaration (maskedFunc, header, ident, lines);
     if (d?.type !== undefined) { return d.type; }
     if (new RegExp ('\\bfor\\s+' + goAccessEscape (ident) + '\\s*:=\\s*0\\s*;').test (maskedFunc)) { return 'int'; }
+    const n = goAccessEscape (ident);
+    const sigBody = header.substring (header.indexOf ('(', header.startsWith ('func (') ? header.indexOf (')') + 1 : 0));
+    if (new RegExp ('[(,]\\s*' + n + '\\s+[^,()]+?\\s*[,)]').test (sigBody)) { return undefined; }
+    const assertM = new RegExp ('^\\t+' + n + ', \\w+ := [^\\n]+\\.\\((map\\[string\\]any|\\[\\]any)\\)$', 'gm');
+    const asserts = [ ...maskedFunc.matchAll (assertM) ];
+    if ((asserts.length === 1) && !new RegExp ('\\bvar\\s+' + n + '\\b').test (maskedFunc)) {
+        const stripped = maskedFunc.replace (asserts[0][0], ' '.repeat (asserts[0][0].length));
+        if (!new RegExp ('(?:^|[^\\w.])' + n + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + n + '\\s*(?:,\\s*\\w+\\s*)*:=|\\bfunc\\s*\\([^()]*\\b' + n + '\\b').test (stripped)) {
+            return asserts[0][1];
+        }
+    }
+    if (new RegExp ('(?:^|[^\\w.])' + n + '\\s*(?:,\\s*\\w+\\s*)*:=|,\\s*' + n + '\\s*(?:,\\s*\\w+\\s*)*:=|\\bfunc\\s*\\([^()]*\\b' + n + '\\b').test (maskedFunc)) { return undefined; }
+    const vars = [ ...maskedFunc.matchAll (new RegExp ('\\bvar\\s+' + n + '\\s+([^=\\n]+?)\\s*(?:=|\\n)', 'g')) ];
+    if ((vars.length > 1) && vars.every ((v) => v[1].trim () === vars[0][1].trim ())) { return vars[0][1].trim (); }
     return undefined;
 }
 
@@ -19623,6 +19639,40 @@ function h105g03GoLowerCall (
         if (rawD === 'map[string]any{}') { out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}'); }
         return { 'lines': out };
     }
+    // `this.SafeValue(mapIdent, "nonNumLit")` read at index 0
+    const svM = /^this\.SafeValue\((\w+), ("[^"\\\n]+")\)$/.exec (rawC);
+    if (isDecl && (svM !== null) && !/^"\d+"$/.test (svM[2]) && (rawK === '0') && (rawD === undefined)
+        && (h105g03GoDeclType (maskedFunc, header, lines, svM[1]) === 'map[string]any')) {
+        const tmp = h105g03GoFreshName (maskedFunc, 'valList');
+        return {
+            'lines': [
+                ind + 'var ' + targetName + ' map[string]any',
+                ind + 'if ' + tmp + ', ok := ' + svM[1] + '[' + svM[2] + '].([]any); ok && 0 < len(' + tmp + ') {',
+                ind1 + targetName + ', _ = ' + tmp + '[0].(map[string]any)',
+                ind + '}',
+            ],
+        };
+    }
+    // `sliceIdent[idx]` read with a non-numeric string literal key
+    const elemM = /^(\w+)\[(\w+)\]$/.exec (rawC);
+    if (isDecl && (elemM !== null) && /^"[^"\\\n]+"$/.test (rawK) && !/^"\d+"$/.test (rawK)
+        && ((rawD === undefined) || (rawD === 'map[string]any{}'))
+        && (h105g03GoDeclType (maskedFunc, header, lines, elemM[1]) === '[]any')) {
+        const idx = elemM[2];
+        const isLitIdx = /^\d+$/.test (idx);
+        const isIntIdx = !isLitIdx && (h105g03GoDeclType (maskedFunc, header, lines, idx) === 'int');
+        if (isLitIdx || isIntIdx) {
+            const rowTmp = h105g03GoFreshName (maskedFunc, targetName + 'Dict');
+            const out = [ ind + 'var ' + targetName + ' map[string]any' ];
+            if (isLitIdx) {
+                out.push (ind + 'if ' + idx + ' < len(' + elemM[1] + ') {', ind1 + 'if ' + rowTmp + ', ok := ' + elemM[1] + '[' + idx + '].(map[string]any); ok {', ind + '\t\t' + targetName + ', _ = ' + rowTmp + '[' + rawK + '].(map[string]any)', ind1 + '}', ind + '}');
+            } else {
+                out.push (ind + 'if ' + rowTmp + ', ok := ' + elemM[1] + '[' + idx + '].(map[string]any); ok {', ind1 + targetName + ', _ = ' + rowTmp + '[' + rawK + '].(map[string]any)', ind + '}');
+            }
+            if (rawD === 'map[string]any{}') { out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}'); }
+            return { 'lines': out };
+        }
+    }
     let containerKind: 'map' | 'mapOfMap' | 'slice' | undefined;
     let containerText = rawC;
     let bindIsArr: { ifLine: number, arrName: string } | undefined;
@@ -19658,7 +19708,47 @@ function h105g03GoLowerCall (
                         }
                     }
                 }
+                // Existing shallow copy `var <d> map[string]any = this.Extend(map[string]any{}, <rawC>)` or `hasNMap, _ := <rawC>.(map[string]any)`
+                if ((containerKind === undefined) && (ct === 'any')) {
+                    const nEsc = goAccessEscape (rawC);
+                    const assignRe = new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*=(?!=)');
+                    for (let j = k - 1; j >= 1; j--) {
+                        if (assignRe.test (masked[j])) { break; }
+                        const extM = new RegExp ('^\\t+var (\\w+) map\\[string\\]any = this\\.Extend\\(map\\[string\\]any\\{\\}, ' + nEsc + '\\)$').exec (lines[j]);
+                        if ((extM !== null) && !new RegExp ('(?:^|[^\\w.&*])' + goAccessEscape (extM[1]) + '\\s*=(?!=)').test (maskedFunc)) {
+                            const extInd = (/^(\t*)/.exec (lines[j])?.[1] ?? '').length;
+                            if (extInd <= ind.length) { containerKind = 'map'; containerText = extM[1]; break; }
+                        }
+                        const mapGuardM = new RegExp ('^(\\t+)(\\w+), _ := ' + nEsc + '\\.\\(map\\[string\\]any\\)$').exec (lines[j]);
+                        if ((mapGuardM !== null) && (mapGuardM[1].length <= ind.length) && /^"[^"\\\n]+"$/.test (rawK) && !/^"\d+"$/.test (rawK)) {
+                            containerKind = 'map';
+                            containerText = mapGuardM[2];
+                            break;
+                        }
+                    }
+                }
             }
+        }
+    }
+    // Non-numeric string literal key on an `any` local/param: only map[string]any can match
+    if ((containerKind === undefined) && /^\w+$/.test (rawC) && /^"[^"\\\n]+"$/.test (rawK) && !/^"\d+"$/.test (rawK)) {
+        const ct = h105g03GoDeclType (maskedFunc, header, lines, rawC);
+        const dTrim = rawD?.trim ();
+        if ((ct === 'any') && ((dTrim === undefined) || (dTrim === 'map[string]any{}') || (dTrim === rawC))) {
+            const mapTmp = h105g03GoFreshName (maskedFunc, rawC + 'Map');
+            const out: string[] = [];
+            if (isDecl) { out.push (ind + 'var ' + targetName + ' map[string]any'); }
+            else if (!alreadyNil) { out.push (ind + targetName + ' = nil'); }
+            out.push (ind + 'if ' + mapTmp + ', ok := ' + rawC + '.(map[string]any); ok {');
+            out.push (ind1 + targetName + ', _ = ' + mapTmp + '[' + rawK + '].(map[string]any)');
+            if (dTrim === rawC) {
+                out.push (ind1 + 'if ' + targetName + ' == nil {', ind + '\t\t' + targetName + ' = ' + mapTmp, ind1 + '}');
+            }
+            out.push (ind + '}');
+            if (dTrim === 'map[string]any{}') {
+                out.push (ind + 'if ' + targetName + ' == nil {', ind1 + targetName + ' = map[string]any{}', ind + '}');
+            }
+            return { 'lines': out };
         }
     }
     if (containerKind === undefined) { return undefined; }
@@ -20096,7 +20186,9 @@ function h105g04EndpointRawListAndAnyRecv (content: string): string {
         const afterRaw = fnRaw.slice (offsetInFn);
         const rawCalls = [ ...afterRaw.matchAll (new RegExp ('this\\.SafeDictMap\\(' + name + ', "([^"\\\\\\n]+)"(?:, map\\[string\\]any\\{\\})?\\)', 'g')) ];
         if ((rawCalls.length === 0) || rawCalls.some ((c) => /^\d+$/.test (c[1]))) { continue; }
-        const rest = afterMasked.replace (new RegExp ('this\\.SafeDictMap\\(' + name + ', (?:"[^"\\\\\\n]*"| +)(?:, map\\[string\\]any\\{\\})?\\)', 'g'), '');
+        const rawListCalls = [ ...afterRaw.matchAll (new RegExp ('this\\.SafeList\\(' + name + ', "([^"\\\\\\n]+)"(?:, \\[\\]any\\{\\})?\\)', 'g')) ];
+        if (rawListCalls.some ((c) => /^\d+$/.test (c[1]))) { continue; }
+        const rest = afterMasked.replace (new RegExp ('this\\.(?:SafeDictMap\\(' + name + ', (?:"[^"\\\\\\n]*"| +)(?:, map\\[string\\]any\\{\\})?|SafeList\\(' + name + ', (?:"[^"\\\\\\n]*"| +)(?:, \\[\\]any\\{\\})?)\\)', 'g'), '');
         if (new RegExp ('(?<![\\w.])' + name + '\\b').test (rest)) { continue; }
         const start = m.index + 1 + ind.length;
         edits.push ({ start, 'end': start + name.length + 4 + r.length + 6, 'text': name + ', _ := ' + r + '.Value.(map[string]any)' });
@@ -20109,15 +20201,25 @@ function h105g04SafeDictMapNative (content: string): string {
     if (!content.includes ('this.SafeDictMap(')) { return content; }
     const isPrediction = /^package (?:ccxt)?prediction\b/m.test (content) || content.includes ('*PredictionExchange');
     const fileMasked = goMaskGoCode (content);
-    return goRewriteFuncBlocks (content, (fn, start) => {
-        if (!fn.includes ('this.SafeDictMap(')) { return fn; }
-        const masked = fileMasked.slice (start, start + fn.length);
-        const header = masked.replace (/^\n/, '').split ('\n')[0];
-        const used = new Set<string> (fn.match (/[A-Za-z_]\w*/g) || []);
-        const lines = fn.split ('\n');
-        const mLines = masked.split ('\n');
-        let changed = false;
-        for (let i = 1; i < lines.length; i++) {
+    const parts: string[] = [];
+    let from = 0;
+    let changedFile = false;
+    for (let at = content.indexOf ('\nfunc '); ; at = content.indexOf ('\nfunc ', at + 1)) {
+        const next = (at < 0) ? content.length : at;
+        if (from === 0) {
+            parts.push (content.slice (0, next));
+        } else {
+            const fn = content.slice (from, next);
+            if (!fn.includes ('this.SafeDictMap(')) {
+                parts.push (fn);
+            } else {
+                const masked = fileMasked.slice (from, next);
+                const header = masked.replace (/^\n/, '').split ('\n')[0];
+                const used = new Set<string> (fn.match (/[A-Za-z_]\w*/g) || []);
+                const lines = fn.split ('\n');
+                const mLines = masked.split ('\n');
+                let changed = false;
+                for (let i = 1; i < lines.length; i++) {
             const line = lines[i];
             const mLine = mLines[i];
             if (!mLine.includes ('this.SafeDictMap(')) { continue; }
@@ -20225,8 +20327,13 @@ function h105g04SafeDictMapNative (content: string): string {
                 }
             }
         }
-        return changed ? lines.join ('\n') : fn;
-    });
+                if (changed) { changedFile = true; parts.push (lines.join ('\n')); } else { parts.push (fn); }
+            }
+        }
+        if (at < 0) { break; }
+        from = at;
+    }
+    return changedFile ? parts.join ('') : content;
 }
 
 function h105g04SelfTest (ok: SelfTestOk): void {
@@ -20266,4 +20373,244 @@ function goLateTypedListRowReadsCheck (ok: SelfTestOk): void {
     ok (f ('p any', '\tvar r map[string]any = nil\n\tif p != nil {\n\t\tr := map[string]any{}\n\t\tthis.U(r)\n\t}\n\tvar xs []any = SafeListTyped(r, "data")\n').includes ('SafeListTyped(r, "data")'), 'shadowed receiver keeps the wrap');
     const deref = nativeGuardedListElementReads ('func (this *X) g(info map[string]any) any {\n\tvar ids, _ = info["alias_to"].([]any)\n\tif len(ids) > 0 {\n\t\treturn func() any {\n\t\t\tif 0 >= 0 && 0 < len(ids) {\n\t\t\t\treturn DerefScalar(ids[0])\n\t\t\t}\n\t\t\treturn nil\n\t\t}()\n\t}\n\treturn nil\n}\n');
     ok (deref.includes ('return ids[0]') && !deref.includes ('DerefScalar'), 'comma-ok SafeList unbox drops DerefScalar: ' + deref);
+}
+
+// ---- H107: type remaining SafeDictMap containers before native lowering ----
+function goTypeSafeDictMapContainers (content: string): string {
+    if (!content.includes ('this.SafeDictMap(') && !content.includes ('GetOrderResponseFromParams(') && !content.includes ('HandleWsError(')) { return content; }
+    // 1) Pure-map helper return: GetOrderResponseFromParams returns only map[string]any or nil
+    if (content.includes ('func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) any {')) {
+        content = content.replace (
+            'func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) any {',
+            'func (this *Myriad) GetOrderResponseFromParams(id string, optionalArgs ...any) map[string]any {'
+        );
+    }
+    const stubs = goChan3ReceiverStubs ();
+    // 2) Per-function container typing
+    content = goRewriteFuncBlocks (content, (fn, start, full) => {
+        let cur = fn;
+        // 2a) `var x any = this.HandleOption(...)` read only by `this.SafeDictMap(x, ...)`
+        if (cur.includes ('this.HandleOption(') && cur.includes ('this.SafeDictMap(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const hoRe = /^(\t+)var (\w+) any = (this\.HandleOption\([^\n]+\))$/gm;
+            const edits: Edit[] = [];
+            for (let m = hoRe.exec (cur); m !== null; m = hoRe.exec (cur)) {
+                const [ ind, name, call ] = [ m[1], m[2], m[3] ];
+                const d = goAccessSingleDeclaration (masked, header, name);
+                if (d?.type !== 'any') { continue; }
+                const rest = masked.slice (m.index + m[0].length).replace (new RegExp ('this\\.SafeDictMap\\(' + goAccessEscape (name) + ', ', 'g'), '');
+                if (new RegExp ('(?<![\\w.])' + goAccessEscape (name) + '\\b').test (rest)) { continue; }
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + name + ', _ := ' + call + '.(map[string]any)' });
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2b) `var x any = map[string]any{}` assigned only `rN.Raw` from `E:map[string]any` stubs
+        if (cur.includes (' = map[string]any{}') && cur.includes ('.Raw') && cur.includes ('this.SafeDictMap(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const recv = goChan3EnclosingReceiver (full, start + 1);
+            const mapInitRe = /^(\t+)var (\w+) any = map\[string\]any\{\}$/gm;
+            const edits: Edit[] = [];
+            for (let m = mapInitRe.exec (cur); m !== null; m = mapInitRe.exec (cur)) {
+                const [ ind, name ] = [ m[1], m[2] ];
+                if (recv === undefined) { continue; }
+                const d = goAccessSingleDeclaration (masked, header, name);
+                if (d?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailStart = m.index + m[0].length;
+                const tailMasked = masked.slice (tailStart);
+                if (new RegExp (nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                const writes = [ ...tailMasked.matchAll (new RegExp ('^(\\t+)' + nEsc + ' = ([^\\n]+)$', 'gm')) ];
+                if (writes.length === 0) { continue; }
+                let allMapRaw = true;
+                const rawEdits: Edit[] = [];
+                for (const w of writes) {
+                    const rm = /^(r\d*)\.Raw$/.exec (w[2].trim ());
+                    if (rm === null) { allMapRaw = false; break; }
+                    const rv = rm[1];
+                    const binds = masked.match (new RegExp ('\\n\\t+' + rv + ' := <-this\\.(\\w+)\\(', 'g')) || [];
+                    const ep = (binds.length === 1) ? /<-this\.(\w+)\($/.exec (binds[0])?.[1] : undefined;
+                    if ((ep === undefined) || (stubs.get (recv + '.' + ep) !== 'E:map[string]any')) { allMapRaw = false; break; }
+                    rawEdits.push ({ 'start': tailStart + w.index, 'end': tailStart + w.index + w[0].length, 'text': w[1] + name + ' = ' + rv + '.Value' });
+                }
+                if (!allMapRaw) { continue; }
+                // ensure no other assignment to name
+                const strippedWrites = tailMasked.replace (new RegExp ('^\\t+' + nEsc + ' = r\\d*\\.Raw$', 'gm'), '');
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))').test (strippedWrites)) { continue; }
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' map[string]any = map[string]any{}' });
+                edits.push (...rawEdits);
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2c) `var x any = this.GetOrderResponseFromParams(...)` + `x = r.Raw` from `E:map[string]any`
+        if (cur.includes ('this.GetOrderResponseFromParams(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const recv = goChan3EnclosingReceiver (full, start + 1);
+            const grpRe = /^(\t+)var (\w+) any = (this\.GetOrderResponseFromParams\([^\n]+\))$/gm;
+            const edits: Edit[] = [];
+            for (let m = grpRe.exec (cur); m !== null; m = grpRe.exec (cur)) {
+                const [ ind, name, call ] = [ m[1], m[2], m[3] ];
+                if (recv === undefined) { continue; }
+                const d = goAccessSingleDeclaration (masked, header, name);
+                if (d?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailStart = m.index + m[0].length;
+                const tailMasked = masked.slice (tailStart);
+                if (new RegExp (nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                const writes = [ ...tailMasked.matchAll (new RegExp ('^(\\t+)' + nEsc + ' = ([^\\n]+)$', 'gm')) ];
+                let ok = true;
+                const rawEdits: Edit[] = [];
+                for (const w of writes) {
+                    const rm = /^(r\d*)\.Raw$/.exec (w[2].trim ());
+                    if (rm === null) { ok = false; break; }
+                    const rv = rm[1];
+                    const binds = masked.match (new RegExp ('\\n\\t+' + rv + ' := <-this\\.(\\w+)\\(', 'g')) || [];
+                    const ep = (binds.length === 1) ? /<-this\.(\w+)\($/.exec (binds[0])?.[1] : undefined;
+                    if ((ep === undefined) || (stubs.get (recv + '.' + ep) !== 'E:map[string]any')) { ok = false; break; }
+                    rawEdits.push ({ 'start': tailStart + w.index, 'end': tailStart + w.index + w[0].length, 'text': w[1] + name + ' = ' + rv + '.Value' });
+                }
+                if (!ok) { continue; }
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' map[string]any = ' + call });
+                edits.push (...rawEdits);
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2d) `var rows any = this.SafeList(sliceIdent, "nonNumLit", sliceIdent)` -> `var rows []any = sliceIdent`
+        if (cur.includes ('this.SafeList(') && cur.includes ('this.SafeDictMap(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const slRe = /^(\t+)var (\w+) any = this\.SafeList\((\w+), "([^"\\\n]+)", \3\)$/gm;
+            const edits: Edit[] = [];
+            for (let m = slRe.exec (cur); m !== null; m = slRe.exec (cur)) {
+                const [ ind, name, src, key ] = [ m[1], m[2], m[3], m[4] ];
+                if (/^\d+$/.test (key)) { continue; }
+                if (goAccessSingleDeclaration (masked, header, src)?.type !== '[]any') { continue; }
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' []any = ' + src });
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2e) `if _, isArr := x.([]any); !isArr { ... panic(...) }` before `this.SafeDictMap(x, 0, ...)`
+        if (cur.includes ('if _, isArr := ') && cur.includes ('this.SafeDictMap(')) {
+            const lines = cur.split ('\n');
+            const masked = goMaskGoCode (cur).split ('\n');
+            let changed = false;
+            for (let i = 1; i < lines.length; i++) {
+                const gm = /^(\t+)if _, isArr := (\w+)\.\(\[\]any\); !isArr \{$/.exec (lines[i]);
+                if (gm === null) { continue; }
+                const [ ind, name ] = [ gm[1], gm[2] ];
+                let closeIdx = -1;
+                let depth = 0;
+                for (let j = i; j < lines.length; j++) {
+                    for (const ch of masked[j]) { depth += (ch === '{') ? 1 : ((ch === '}') ? -1 : 0); }
+                    if (depth === 0) { closeIdx = j; break; }
+                }
+                if ((closeIdx < 0) || !/^\t+panic\(/.test (lines[closeIdx - 1])) { continue; }
+                const listVar = name + 'List';
+                if (new RegExp ('\\b' + goAccessEscape (listVar) + '\\b').test (cur)) { continue; }
+                const callLine = closeIdx + 1;
+                if ((callLine < lines.length) && lines[callLine].includes ('this.SafeDictMap(' + name + ', 0,')) {
+                    lines[i] = ind + listVar + ', isArr := ' + name + '.([]any)\n' + ind + 'if !isArr {';
+                    lines[callLine] = lines[callLine].replace ('this.SafeDictMap(' + name + ', 0,', 'this.SafeDictMap(' + listVar + ', 0,');
+                    changed = true;
+                }
+            }
+            if (changed) { cur = lines.join ('\n'); }
+        }
+        // 2f) `var rawOrder any = this.SafeDict(mapA, "nonNumLit", mapB)` where all writes are map[string]any
+        if (cur.includes ('this.SafeDict(') && cur.includes ('this.SafeDictMap(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const sdRe = /^(\t+)var (\w+) any = this\.SafeDict\((\w+), "([^"\\\n]+)", (\w+)\)$/gm;
+            const edits: Edit[] = [];
+            for (let m = sdRe.exec (cur); m !== null; m = sdRe.exec (cur)) {
+                const [ ind, name, mA, key, mB ] = [ m[1], m[2], m[3], m[4], m[5] ];
+                if (/^\d+$/.test (key)) { continue; }
+                if ((goAccessSingleDeclaration (masked, header, mA)?.type !== 'map[string]any') || (goAccessSingleDeclaration (masked, header, mB)?.type !== 'map[string]any')) { continue; }
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp (nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                const writes = [ ...tailMasked.matchAll (new RegExp ('^\\t+' + nEsc + ' = (\\w+)$', 'gm')) ];
+                if (!writes.every ((w) => goAccessSingleDeclaration (masked, header, w[1])?.type === 'map[string]any')) { continue; }
+                const stripped = tailMasked.replace (new RegExp ('^\\t+' + nEsc + ' = \\w+$', 'gm'), '');
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))').test (stripped)) { continue; }
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ', _ = ' + mA + '["' + key + '"].(map[string]any)\n' + ind + 'if ' + name + ' == nil {\n' + ind + '\t' + name + ' = ' + mB + '\n' + ind + '}' });
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2g) `var x any = this.SafeDict(this.Options["k1"], "k2")` -> typed map[string]any
+        if (cur.includes ('this.SafeDict(this.Options[') && cur.includes ('this.SafeDictMap(')) {
+            const masked = goMaskGoCode (cur);
+            const header = masked.replace (/^\n/, '').split ('\n')[0];
+            const optRe = /^(\t+)var (\w+) any = this\.SafeDict\(this\.Options\[("[^"\\\n]+")\], ("[^"\\\n]+")\)$/gm;
+            const edits: Edit[] = [];
+            for (let m = optRe.exec (cur); m !== null; m = optRe.exec (cur)) {
+                const [ ind, name, k1, k2 ] = [ m[1], m[2], m[3], m[4] ];
+                if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                const nEsc = goAccessEscape (name);
+                const tailMasked = masked.slice (m.index + m[0].length);
+                if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                const tmp = h105g03GoFreshName (masked, name + 'Parent');
+                edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': ind + 'var ' + name + ' map[string]any\n' + ind + 'if ' + tmp + ', ok := this.Options[' + k1 + '].(map[string]any); ok {\n' + ind + '\t' + name + ', _ = ' + tmp + '[' + k2 + '].(map[string]any)\n' + ind + '}' });
+            }
+            if (edits.length) { cur = goChan3Splice (cur, edits); }
+        }
+        // 2h) Map-join chains (`var m3 any; if c { m3 = SafeDict(m, "k", m) } else { m3 = m }` and `var m2 any; if x != nil { m2 = x } else { m2 = y }`)
+        if (cur.includes ('this.SafeDictMap(')) {
+            for (let pass = 0; pass < 4; pass++) {
+                let progressed = false;
+                const masked = goMaskGoCode (cur);
+                const header = masked.replace (/^\n/, '').split ('\n')[0];
+                const chain1 = /^(\t+)var (\w+) any\n\1if ([^\n]+) \{\n\1\t\2 = this\.SafeDict\((\w+), "([^"\\\n]+)", \4\)\n\1\} else \{\n\1\t\2 = \4\n\1\}$/gm;
+                const edits: Edit[] = [];
+                for (let m = chain1.exec (cur); m !== null; m = chain1.exec (cur)) {
+                    const [ ind, name, cond, src, key ] = [ m[1], m[2], m[3], m[4], m[5] ];
+                    if (/^\d+$/.test (key)) { continue; }
+                    if (goAccessSingleDeclaration (masked, header, src)?.type !== 'map[string]any') { continue; }
+                    if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                    const nEsc = goAccessEscape (name);
+                    const tailMasked = masked.slice (m.index + m[0].length);
+                    if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                    edits.push ({
+                        'start': m.index, 'end': m.index + m[0].length,
+                        'text': ind + 'var ' + name + ' map[string]any\n' + ind + 'if ' + cond + ' {\n' + ind + '\t' + name + ', _ = ' + src + '["' + key + '"].(map[string]any)\n' + ind + '\tif ' + name + ' == nil {\n' + ind + '\t\t' + name + ' = ' + src + '\n' + ind + '\t}\n' + ind + '} else {\n' + ind + '\t' + name + ' = ' + src + '\n' + ind + '}',
+                    });
+                }
+                const chain2 = /^(\t+)var (\w+) any\n\1if (\w+) != nil \{\n\1\t\2 = \3\n\1\} else \{\n\1\t\2 = (\w+)\n\1\}$/gm;
+                for (let m = chain2.exec (cur); m !== null; m = chain2.exec (cur)) {
+                    const [ ind, name, a, b ] = [ m[1], m[2], m[3], m[4] ];
+                    if ((goAccessSingleDeclaration (masked, header, a)?.type !== 'map[string]any') || (goAccessSingleDeclaration (masked, header, b)?.type !== 'map[string]any')) { continue; }
+                    if (goAccessSingleDeclaration (masked, header, name)?.type !== 'any') { continue; }
+                    const nEsc = goAccessEscape (name);
+                    const tailMasked = masked.slice (m.index + m[0].length);
+                    if (new RegExp ('(?:^|[^\\w.&*])' + nEsc + '\\s*(?::=|=(?!=))|' + nEsc + '\\.\\(|&' + nEsc + '\\b').test (tailMasked)) { continue; }
+                    edits.push ({ 'start': m.index, 'end': m.index + ind.length + 4 + name.length + 4, 'text': ind + 'var ' + name + ' map[string]any' });
+                }
+                if (edits.length) { cur = goChan3Splice (cur, edits); progressed = true; }
+                if (!progressed) { break; }
+            }
+        }
+        return cur;
+    });
+    return content;
+}
+
+function goSafeDictMapZeroSelfTest (ok: SelfTestOk): void {
+    const f = (body: string) => goLateNativeSafeDictMapReads ('go/v4/x.go', goTypeSafeDictMapContainers ('package ccxt\n' + GO_CONTRIBUTING_HEADER () + '\n\n' + body));
+    const ho = f ('func (this *X) f(mt string) {\n\tvar tf map[string]any = nil\n\tvar opt any = this.HandleOption("fetchOHLCV", "timeframes")\n\ttf = this.SafeDictMap(opt, "uta")\n\ttf = this.SafeDictMap(opt, mt)\n\t_ = tf\n}\n');
+    ok (!ho.includes ('SafeDictMap') && ho.includes ('opt, _ := this.HandleOption("fetchOHLCV", "timeframes").(map[string]any)'), 'HandleOption dict local: ' + ho);
+    const sl = f ('func (this *X) f(response []any) {\n\tvar rows any = this.SafeList(response, "data", response)\n\tvar feeInfo map[string]any = this.SafeDictMap(rows, 0, map[string]any{})\n\t_ = feeInfo\n}\n');
+    ok (!sl.includes ('SafeDictMap') && sl.includes ('var rows []any = response'), 'SafeList slice identity: ' + sl);
+    const guard = f ('func (this *X) f(current any) {\n\tif _, isArr := current.([]any); !isArr {\n\t\tpanic(nil)\n\t}\n\tvar first map[string]any = this.SafeDictMap(current, 0, map[string]any{})\n\t_ = first\n}\n');
+    ok (!guard.includes ('SafeDictMap') && guard.includes ('currentList, isArr := current.([]any)'), 'isArr guard hoist: ' + guard);
+    const chain = f ('func (this *X) f(message map[string]any, sw *string) {\n\tvar m3 any\n\tif sw != nil {\n\t\tm3 = this.SafeDict(message, "data", message)\n\t} else {\n\t\tm3 = message\n\t}\n\tvar e map[string]any = this.SafeDictMap(m3, "event")\n\tvar m2 any\n\tif e != nil {\n\t\tm2 = e\n\t} else {\n\t\tm2 = m3\n\t}\n\tvar d map[string]any = this.SafeDictMap(m2, "data")\n\t_ = d\n}\n');
+    ok (!chain.includes ('SafeDictMap') && chain.includes ('var m3 map[string]any') && chain.includes ('var m2 map[string]any'), 'map join chain: ' + chain);
+    const anyParam = f ('func (this *X) ParseTrade(trade any) {\n\tvar fee map[string]any = this.SafeDictMap(trade, "feeMaker", map[string]any{})\n\t_ = fee\n}\n');
+    ok (!anyParam.includes ('SafeDictMap') && anyParam.includes ('if tradeMap, ok := trade.(map[string]any); ok {'), 'any param non-numeric literal key: ' + anyParam);
 }
