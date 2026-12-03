@@ -422,7 +422,10 @@ func (this *Luno) HandleBookDelta(orderbook ccxt.OrderBookInterface, message any
 			}
 		}
 	}
-	var createUpdate map[string]any = ccxt.SafeMapTyped(message, "create_update")
+	var createUpdate map[string]any
+	if messageMap, ok := message.(map[string]any); ok {
+		createUpdate, _ = messageMap["create_update"].(map[string]any)
+	}
 	if createUpdate != nil {
 		var bidAskArray []any = this.CustomParseBidAsk(createUpdate, "price", "volume", "order_id")
 		var typeVar *string = this.SafeString(createUpdate, "type")
@@ -432,7 +435,10 @@ func (this *Luno) HandleBookDelta(orderbook ccxt.OrderBookInterface, message any
 			bidsOrderSide.StoreArray(bidAskArray)
 		}
 	}
-	var deleteUpdate map[string]any = ccxt.SafeMapTyped(message, "delete_update")
+	var deleteUpdate map[string]any
+	if messageMap, ok := message.(map[string]any); ok {
+		deleteUpdate, _ = messageMap["delete_update"].(map[string]any)
+	}
 	if deleteUpdate != nil {
 		var orderId *string = this.SafeString(deleteUpdate, "order_id")
 		asksOrderSide.StoreArray([]any{0, 0, orderId})

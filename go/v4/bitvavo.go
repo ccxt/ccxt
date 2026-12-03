@@ -1240,7 +1240,10 @@ func (this *Bitvavo) ParseTradingFees(fees any, optionalArgs ...any) map[string]
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var feesValue map[string]any = SafeMapTyped(fees, "fees")
+	var feesValue map[string]any
+	if feesMap, ok := fees.(map[string]any); ok {
+		feesValue, _ = feesMap["fees"].(map[string]any)
+	}
 	var maker *float64 = this.SafeNumber(feesValue, "maker")
 	var taker *float64 = this.SafeNumber(feesValue, "taker")
 	var result map[string]any = map[string]any{}

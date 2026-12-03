@@ -787,7 +787,10 @@ func (this *Coincheck) ParseTrade(trade any, optionalArgs ...any) Trade {
 			takerOrMakerStr2 := "maker"
 			takerOrMaker = &takerOrMakerStr2
 		}
-		var funds map[string]any = SafeMapTyped(trade, "funds")
+		var funds map[string]any
+		if tradeMap, ok := trade.(map[string]any); ok {
+			funds, _ = tradeMap["funds"].(map[string]any)
+		}
 		amountString = this.SafeString(funds, baseId)
 		costString = this.SafeString(funds, quoteId)
 		fee = map[string]any{

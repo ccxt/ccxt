@@ -1044,7 +1044,10 @@ func (this *Lbank) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var orderUpdate map[string]any = ccxt.SafeMapTyped(order, "orderUpdate")
+	var orderUpdate map[string]any
+	if orderMap, ok := order.(map[string]any); ok {
+		orderUpdate, _ = orderMap["orderUpdate"].(map[string]any)
+	}
 	var rawType string = *this.SafeString(orderUpdate, "type", "")
 	var typeParts []string = strings.Split(rawType, "_")
 	var side *string = this.SafeString(typeParts, 0)

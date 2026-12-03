@@ -214,7 +214,10 @@ func (this *Pacifica) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], sy
 	} else {
 		status = "open"
 	}
-	var order map[string]any = ccxt.SafeMapTyped(response, "data")
+	var order map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		order, _ = responseMap["data"].(map[string]any)
+	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
 
@@ -312,7 +315,10 @@ func (this *Pacifica) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id s
 	} else {
 		status = "open"
 	}
-	var order map[string]any = ccxt.SafeMapTyped(response, "data")
+	var order map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		order, _ = responseMap["data"].(map[string]any)
+	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
 
@@ -408,7 +414,10 @@ func (this *Pacifica) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order],
 	//   "type": "batch_orders"
 	// }
 	//
-	var data map[string]any = ccxt.SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	var results, _ = data["results"].([]any)
 	var ordersToReturn []any = []any{}
 	for i := 0; i < len(results); i++ {
@@ -521,7 +530,10 @@ func (this *Pacifica) cancelOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id
 	} else {
 		status = "open"
 	}
-	var order map[string]any = ccxt.SafeMapTyped(response, "data")
+	var order map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		order, _ = responseMap["data"].(map[string]any)
+	}
 	var orderId *string = this.SafeString(order, "i")
 	var clientOrderId *string = this.SafeString(order, "I")
 

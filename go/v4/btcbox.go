@@ -284,7 +284,10 @@ func (this *Btcbox) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 	response1 := response1response2Variable[0]
 	response2 := response1response2Variable[1]
 	//
-	var result2Data map[string]any = SafeMapTyped(response2, "data")
+	var result2Data map[string]any
+	if response2Map, ok := response2.(map[string]any); ok {
+		result2Data, _ = response2Map["data"].(map[string]any)
+	}
 	var tickersById map[string]any = this.Extend(map[string]any{}, response1)
 	var marketIds []string = nil
 	if tickersById != nil {

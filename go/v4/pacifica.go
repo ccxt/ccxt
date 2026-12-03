@@ -1219,7 +1219,10 @@ func (this *Pacifica) fetchLeverageBody(ch chan AsyncResult[Leverage], symbol st
 			settings = r2.Value
 		}
 	}
-	var setting map[string]any = SafeMapTyped(settings, symbol)
+	var setting map[string]any
+	if settingsMap, ok := settings.(map[string]any); ok {
+		setting, _ = settingsMap[symbol].(map[string]any)
+	}
 	if setting == nil {
 
 		// NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
@@ -1418,7 +1421,10 @@ func (this *Pacifica) fetchMarginModeBody(ch chan AsyncResult[MarginMode], symbo
 	//       "updated_at": 1758086074002
 	//    },
 	// }
-	var setting map[string]any = SafeMapTyped(settings, symbol)
+	var setting map[string]any
+	if settingsMap, ok := settings.(map[string]any); ok {
+		setting, _ = settingsMap[symbol].(map[string]any)
+	}
 	if setting == nil {
 
 		// NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.

@@ -3282,7 +3282,10 @@ func (this *Bybit) fetchFutureMarketsBody(ch chan AsyncResult[[]MarketInterface]
 	//         "time": 1672712495660
 	//     }
 	//
-	var preLaunchData map[string]any = SafeMapTyped(preLaunchMarkets, "result")
+	var preLaunchData map[string]any
+	if preLaunchMarketsMap, ok := preLaunchMarkets.(map[string]any); ok {
+		preLaunchData, _ = preLaunchMarketsMap["result"].(map[string]any)
+	}
 	var preLaunchMarketsList []any
 	preLaunchMarketsList, _ = preLaunchData["list"].([]any)
 	if preLaunchMarketsList == nil {

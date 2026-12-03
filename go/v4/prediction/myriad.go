@@ -3068,12 +3068,18 @@ func (this *Myriad) ParseMyriadMarket(raw any, optionalArgs ...any) map[string]a
 	// eventSlug may be undefined (single-market load) — slugToMarketSymbol accepts a nullable slug.
 	var marketSymbol string = this.SlugToMarketSymbol(eventSlug, slug)
 	// the collateral token (outcome + address + decimals) is per-market; carry it for on-chain trading
-	var tokenObj map[string]any = ccxt.SafeMapTyped(raw, "token")
+	var tokenObj map[string]any
+	if rawMap1, ok := raw.(map[string]any); ok {
+		tokenObj, _ = rawMap1["token"].(map[string]any)
+	}
 	var tokenAddress *string = this.SafeString(tokenObj, "address")
 	var tokenDecimals *int64 = this.SafeInteger(tokenObj, "decimals", 18)
 	var quoteCurrency *string = this.SafeString(tokenObj, "symbol", "USDC")
 	// per-side fees: buys are charged the taker fee, sells the maker fee (mirrors fetchTradingFee)
-	var feesObj map[string]any = ccxt.SafeMapTyped(raw, "fees")
+	var feesObj map[string]any
+	if rawMap1, ok := raw.(map[string]any); ok {
+		feesObj, _ = rawMap1["fees"].(map[string]any)
+	}
 	var buyFees, _ = feesObj["buy"].(map[string]any)
 	var sellFees, _ = feesObj["sell"].(map[string]any)
 	var takerFee *float64 = this.SafeNumber(buyFees, "fee", 0.01)
@@ -3880,7 +3886,10 @@ func (this *Myriad) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 			}
 		}
 	} else {
-		var chartsDict map[string]any = ccxt.SafeMapTyped(selectedOutcome, "price_charts")
+		var chartsDict map[string]any
+		if selectedOutcomeMap1, ok := selectedOutcome.(map[string]any); ok {
+			chartsDict, _ = selectedOutcomeMap1["price_charts"].(map[string]any)
+		}
 		chart = this.SafeDict(chartsDict, bucketKey)
 	}
 	var points []any
@@ -4029,8 +4038,11 @@ func (this *Myriad) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pr
 	var promises []any = []any{}
 	for i := 0; i < len(marketKeys); i++ {
 		var key string = marketKeys[i]
-		var grouped any = outcomesByMarket[key]
-		var firstOutcome map[string]any = ccxt.SafeMapTyped(grouped, 0)
+		var grouped, _ = outcomesByMarket[key].([]any)
+		var firstOutcome map[string]any
+		if 0 < len(grouped) {
+			firstOutcome, _ = grouped[0].(map[string]any)
+		}
 		var info, _ = firstOutcome["info"].(map[string]any)
 		promises = append(promises, this.MyriadPublicGetMarketsId(this.Extend(map[string]any{
 			"id":         this.SafeString(info, "marketId"),

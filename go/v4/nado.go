@@ -4297,7 +4297,10 @@ func (this *Nado) CalculateRateLimiterCost(api []string, method string, path str
 				if (rowsPerWeight == nil) || (*rowsPerWeight <= 0) {
 					return baseWeight
 				}
-				var query map[string]any = SafeMapTyped(params, queryName)
+				var query map[string]any
+				if paramsMap, ok := params.(map[string]any); ok {
+					query, _ = paramsMap[queryName].(map[string]any)
+				}
 				var rows *int64 = this.SafeInteger(query, "limit", 100) // the archive default page
 				var nestedLimit, _ = query["limit"].(map[string]any)    // the events query sends { 'raw': 100 }
 				if nestedLimit != nil {

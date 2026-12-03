@@ -446,8 +446,14 @@ func (this *Foxbit) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(rawCurrency, "symbol")
 	var name *string = this.SafeString(rawCurrency, "name")
 	var code *string = this.SafeCurrencyCode(currencyId)
-	var depositInfo map[string]any = SafeMapTyped(rawCurrency, "deposit_info")
-	var withdrawInfo map[string]any = SafeMapTyped(rawCurrency, "withdraw_info")
+	var depositInfo map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		depositInfo, _ = rawCurrencyMap1["deposit_info"].(map[string]any)
+	}
+	var withdrawInfo map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		withdrawInfo, _ = rawCurrencyMap1["withdraw_info"].(map[string]any)
+	}
 	var networks []any
 	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
 		networks, _ = rawCurrencyMap["networks"].([]any)
@@ -2426,9 +2432,15 @@ func (this *Foxbit) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 }
 func (this *Foxbit) ParseMarket(market any) map[string]any {
 	var id *string = this.SafeString(market, "symbol")
-	var baseAssets map[string]any = SafeMapTyped(market, "base")
+	var baseAssets map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		baseAssets, _ = marketMap["base"].(map[string]any)
+	}
 	var baseId *string = this.SafeString(baseAssets, "symbol")
-	var quoteAssets map[string]any = SafeMapTyped(market, "quote")
+	var quoteAssets map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		quoteAssets, _ = marketMap["quote"].(map[string]any)
+	}
 	var quoteId *string = this.SafeString(quoteAssets, "symbol")
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
@@ -2436,7 +2448,10 @@ func (this *Foxbit) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var symbol string = *base + "/" + *quote
-	var fees map[string]any = SafeMapTyped(market, "default_fees")
+	var fees map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		fees, _ = marketMap["default_fees"].(map[string]any)
+	}
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         symbol,
@@ -2889,7 +2904,10 @@ func (this *Foxbit) HandleErrors(code int64, reason string, url string, method s
 	if response == nil {
 		return nil
 	}
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	var codeError *string = this.SafeString(error, "code")
 	var details, _ = error["details"].([]any)
 	var message *string = this.SafeString(error, "message", "")

@@ -989,7 +989,10 @@ func (this *Alpaca) HandleAuthenticate(client ccxt.ClientInterface, message any)
 	//    }
 	//
 	var T *string = this.SafeString(message, "T")
-	var data map[string]any = ccxt.SafeMapTyped(message, "data")
+	var data map[string]any
+	if messageMap, ok := message.(map[string]any); ok {
+		data, _ = messageMap["data"].(map[string]any)
+	}
 	var status *string = this.SafeString(data, "status")
 	if (T != nil && *T == "success") || (status != nil && *status == "authorized") {
 		var promise *ccxt.Future = client.GetFutures()["authenticated"]

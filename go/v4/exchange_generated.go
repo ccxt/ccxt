@@ -2483,7 +2483,10 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 			} else {
 				defaultCurrencyPrecision = this.ParseNumber("1e-8")
 			}
-			var marketPrecision map[string]any = SafeMapTyped(market, "precision")
+			var marketPrecision map[string]any
+			if marketMap, ok := market.(map[string]any); ok {
+				marketPrecision, _ = marketMap["precision"].(map[string]any)
+			}
 			has2Map, _ := market.(map[string]any)
 			_, has2 := has2Map["base"]
 			if has2 {

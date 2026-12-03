@@ -1129,7 +1129,10 @@ func (this *Woofipro) ParseCurrency(rawCurrency any) map[string]any {
 	var currencyId *string = this.SafeString(token, "token")
 	var networks []map[string]any = this.SafeListMapsTyped(token, "chain_details")
 	var code *string = this.SafeCurrencyCode(currencyId)
-	var indexedChains map[string]any = SafeMapTyped(rawCurrency, "_indexedChains")
+	var indexedChains map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		indexedChains, _ = rawCurrencyMap1["_indexedChains"].(map[string]any)
+	}
 	var resultingNetworks map[string]any = map[string]any{}
 	for j := 0; j < len(networks); j++ {
 		var networkEntry map[string]any = networks[j]

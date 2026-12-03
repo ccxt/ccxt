@@ -5124,7 +5124,10 @@ func (this *Kraken) HandleErrors(code int64, reason string, url string, method s
 			}
 		}
 		// handleCreateOrdersErrors:
-		var result map[string]any = SafeMapTyped(response, "result")
+		var result map[string]any
+		if responseMap1, ok := response.(map[string]any); ok {
+			result, _ = responseMap1["result"].(map[string]any)
+		}
 		if result != nil {
 			if _, ok := result["orders"]; ok {
 				var orders, _ = result["orders"].([]any)

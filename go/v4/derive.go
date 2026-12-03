@@ -1242,7 +1242,10 @@ func (this *Derive) ParseMarket(market any) map[string]any {
 		option = true
 		marketTypeStr3 := "option"
 		marketType = &marketTypeStr3
-		var optionDetails map[string]any = SafeMapTyped(market, "option_details")
+		var optionDetails map[string]any
+		if marketMap, ok := market.(map[string]any); ok {
+			optionDetails, _ = marketMap["option_details"].(map[string]any)
+		}
 		expiry = this.SafeTimestamp(optionDetails, "expiry")
 		strike = this.SafeNumber(optionDetails, "strike") // strikes can be fractional, e.g. XRP-20261225-0_5-P is a 0.5 strike
 		optionLetter = this.SafeString(optionDetails, "option_type")
@@ -1486,7 +1489,10 @@ func (this *Derive) ParseOpenInterest(interest any, optionalArgs ...any) OpenInt
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timestamp *int64 = this.SafeInteger(interest, "t")
-	var stats map[string]any = SafeMapTyped(interest, "stats")
+	var stats map[string]any
+	if interestMap, ok := interest.(map[string]any); ok {
+		stats, _ = interestMap["stats"].(map[string]any)
+	}
 	var amount *string = this.SafeString(stats, "oi")
 	var value *string = nil
 	var isOption *bool = this.SafeBool(market, "option", false)
@@ -5109,7 +5115,10 @@ func (this *Derive) ParseBorrowRate(info any, optionalArgs ...any) map[string]an
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
 	var timestamp *int64 = this.SafeInteger(info, "timestamp")
-	var borrowApy map[string]any = SafeMapTyped(info, "borrow_apy")
+	var borrowApy map[string]any
+	if infoMap, ok := info.(map[string]any); ok {
+		borrowApy, _ = infoMap["borrow_apy"].(map[string]any)
+	}
 	return map[string]any{
 		"currency":  this.SafeCurrencyCode(nil, currency),
 		"rate":      this.SafeNumber(borrowApy, "close"),
@@ -5630,7 +5639,10 @@ func (this *Derive) HandleErrors(code int64, reason string, url string, method s
 	if response == nil {
 		return nil // fallback to default error handler
 	}
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error != nil {
 		var errorCode *string = this.SafeString(error, "code")
 		var feedback string = this.Id + " " + this.Json(response)

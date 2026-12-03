@@ -910,7 +910,10 @@ func (this *Hyperliquid) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterf
 	//     ]
 	//
 	//
-	var meta map[string]any = SafeMapTyped(response, 0)
+	var meta map[string]any
+	if responseList1, ok := response.([]any); ok && 0 < len(responseList1) {
+		meta, _ = responseList1[0].(map[string]any)
+	}
 	var universe []any
 	universe, _ = meta["universe"].([]any)
 	var assetCtxs []any
@@ -1049,7 +1052,10 @@ func (this *Hyperliquid) fetchSpotMarketsBody(ch chan AsyncResult[[]MarketInterf
 	//     ]
 	// ]
 	//
-	var first map[string]any = SafeMapTyped(response, 0)
+	var first map[string]any
+	if responseList, ok := response.([]any); ok && 0 < len(responseList) {
+		first, _ = responseList[0].(map[string]any)
+	}
 	var second []any
 	if secondList, ok := response.([]any); ok && len(secondList) > 1 {
 		second, _ = secondList[1].([]any)
@@ -1459,7 +1465,10 @@ func (this *Hyperliquid) fetchBalanceBody(ch chan AsyncResult[Balances], optiona
 		ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.SafeBalance(spotBalances).(map[string]any))}
 		return nil
 	}
-	var data map[string]any = SafeMapTyped(response, "marginSummary")
+	var data map[string]any
+	if responseMap1, ok := response.(map[string]any); ok {
+		data, _ = responseMap1["marginSummary"].(map[string]any)
+	}
 	var usdcBalance map[string]any = map[string]any{
 		"total": this.SafeNumber(data, "accountValue"),
 	}
@@ -1841,7 +1850,10 @@ func (this *Hyperliquid) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fu
 	//     ]
 	//
 	//
-	var meta map[string]any = SafeMapTyped(response, 0)
+	var meta map[string]any
+	if responseList1, ok := response.([]any); ok && 0 < len(responseList1) {
+		meta, _ = responseList1[0].(map[string]any)
+	}
 	var universe []any
 	universe, _ = meta["universe"].([]any)
 	var assetCtxs []any
@@ -8891,7 +8903,10 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 	} else if error != nil {
 		message = error
 	} else {
-		var responsePayload map[string]any = SafeMapTyped(response, "response")
+		var responsePayload map[string]any
+		if responseMap, ok := response.(map[string]any); ok {
+			responsePayload, _ = responseMap["response"].(map[string]any)
+		}
 		var data, _ = responsePayload["data"].(map[string]any)
 		var statuses, _ = data["statuses"].([]any)
 		for i := 0; i < len(statuses); i++ {

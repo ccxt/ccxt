@@ -1595,7 +1595,10 @@ func (this *Bitbank) HandleErrors(code int64, reason string, url string, method 
 		return nil
 	}
 	var success *int64 = this.SafeInteger(response, "success")
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	if ((success == nil) || (success != nil && *success == 0)) || (data == nil) {
 		var errorMessages map[string]any = map[string]any{
 			"10000": "URL does not exist",

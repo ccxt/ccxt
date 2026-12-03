@@ -3316,7 +3316,10 @@ func (this *Upbit) HandleErrors(code int64, reason string, url string, method st
 	//   { 'error': { 'message': "잘못된 엑세스 키입니다.", 'name': "invalid_access_key" } },
 	//   { 'error': { 'message': "Jwt 토큰 검증에 실패했습니다.", 'name': "jwt_verification" } }
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error != nil {
 		var message *string = this.SafeString(error, "message")
 		var name *string = this.SafeString(error, "name")

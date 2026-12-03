@@ -418,7 +418,10 @@ func (this *P2b) ParseMarket(market any) map[string]any {
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var limits map[string]any = SafeMapTyped(market, "limits")
+	var limits map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		limits, _ = marketMap["limits"].(map[string]any)
+	}
 	var maxAmount *string = this.SafeString(limits, "max_amount")
 	var maxPrice *string = this.SafeString(limits, "max_price")
 	return map[string]any{

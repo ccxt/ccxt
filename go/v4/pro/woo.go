@@ -2125,8 +2125,8 @@ func (this *Woo) HandleBalance(client ccxt.ClientInterface, message map[string]a
 	//
 	//    }
 	//
-	var data any = this.SafeDict(message, "data")
-	var balances map[string]any = ccxt.SafeMapTyped(data, "balances")
+	var data, _ = message["data"].(map[string]any)
+	var balances, _ = data["balances"].(map[string]any)
 	var keys []string = nil
 	if balances != nil {
 		keys = make([]string, 0, len(balances))

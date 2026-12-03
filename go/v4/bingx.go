@@ -4832,7 +4832,10 @@ func (this *Bingx) createOrderBody(ch chan AsyncResult[Order], symbol string, ty
 	}
 	// when the response arrives as an already-parsed dict, the attached SL/TP members are still stringified json
 	var fixedMembers map[string]any = map[string]any{}
-	var stopLossDict map[string]any = SafeMapTyped(result, "stopLoss")
+	var stopLossDict map[string]any
+	if resultMap, ok := result.(map[string]any); ok {
+		stopLossDict, _ = resultMap["stopLoss"].(map[string]any)
+	}
 	var stopLoss *string = this.SafeString(result, "stopLoss")
 	// for py fix, the SL is already parsed as object (instead of stringified, as it's provided)
 	// so we need trick to check if it's non-parsed string yet
@@ -4979,7 +4982,10 @@ func (this *Bingx) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[s
 		var parsedResponse any = this.ParseJson(response)
 		response = parsedResponse
 	}
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	var result []any
 	result, _ = data["orders"].([]any)
 	if result == nil {

@@ -2369,13 +2369,19 @@ func (this *Gate) HandlePositions(client ccxt.ClientInterface, message map[strin
 			if symbol == nil {
 				continue
 			}
-			var prevLongPosition map[string]any = ccxt.SafeMapTyped(cache, *symbol+"long")
+			var prevLongPosition map[string]any
+			if cacheMap, ok := any(cache).(map[string]any); ok {
+				prevLongPosition, _ = cacheMap[*symbol+"long"].(map[string]any)
+			}
 			if prevLongPosition != nil {
 				position["side"] = prevLongPosition["side"]
 				newPositions = append(newPositions, position)
 				cache.Append(position)
 			}
-			var prevShortPosition map[string]any = ccxt.SafeMapTyped(cache, *symbol+"short")
+			var prevShortPosition map[string]any
+			if cacheMap, ok := any(cache).(map[string]any); ok {
+				prevShortPosition, _ = cacheMap[*symbol+"short"].(map[string]any)
+			}
 			if prevShortPosition != nil {
 				position["side"] = prevShortPosition["side"]
 				newPositions = append(newPositions, position)

@@ -455,7 +455,10 @@ func (this *Cex) ParseCurrency(rawCurrency any) map[string]any {
 	}
 	var currencyPrecision *float64 = this.ParseNumber(this.ParsePrecision(this.SafeString(rawCurrency, "precision")))
 	var networks map[string]any = map[string]any{}
-	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "blockchains")
+	var rawNetworks map[string]any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		rawNetworks, _ = rawCurrencyMap["blockchains"].(map[string]any)
+	}
 	var keys []string = nil
 	if rawNetworks != nil {
 		keys = make([]string, 0, len(rawNetworks))
@@ -2633,7 +2636,10 @@ func (this *Cex) HandleErrors(code int64, reason string, url string, method stri
 	}
 	// check errors in order-engine (the responses are not standard, so we parse here)
 	if strings.Index(url, "do_my_new_order") >= 0 {
-		var data map[string]any = SafeMapTyped(responseParsed, "data")
+		var data map[string]any
+		if responseParsedMap, ok := responseParsed.(map[string]any); ok {
+			data, _ = responseParsedMap["data"].(map[string]any)
+		}
 		var rejectReason *string = this.SafeString(data, "rejectReason")
 		if rejectReason != nil {
 			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, rejectReason, rejectReason)

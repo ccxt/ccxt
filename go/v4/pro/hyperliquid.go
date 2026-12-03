@@ -124,7 +124,10 @@ func (this *Hyperliquid) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(r1.Err)
 	}
 	response := r1.Value
-	var responseOjb map[string]any = ccxt.SafeMapTyped(response, "response")
+	var responseOjb map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		responseOjb, _ = responseMap["response"].(map[string]any)
+	}
 	var data, _ = responseOjb["data"].(map[string]any)
 	var statuses any = this.SafeList(data, "statuses", []any{})
 
@@ -250,7 +253,10 @@ func (this *Hyperliquid) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], i
 	}
 	response := r1.Value
 	// response is the same as in this.editOrder
-	var responseObject map[string]any = ccxt.SafeMapTyped(response, "response")
+	var responseObject map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		responseObject, _ = responseMap["response"].(map[string]any)
+	}
 	var dataObject, _ = responseObject["data"].(map[string]any)
 	var statuses, _ = dataObject["statuses"].([]any)
 	var first map[string]any
@@ -313,7 +319,10 @@ func (this *Hyperliquid) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		panic(r1.Err)
 	}
 	response := r1.Value
-	var responseObj map[string]any = ccxt.SafeMapTyped(response, "response")
+	var responseObj map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		responseObj, _ = responseMap["response"].(map[string]any)
+	}
 	var data, _ = responseObj["data"].(map[string]any)
 	var statuses, _ = data["statuses"].([]any)
 	var orders []any = []any{}

@@ -1209,7 +1209,10 @@ func (this *Deepcoin) HandleOrderBookMessage(client ccxt.ClientInterface, messag
 	}
 }
 func (this *Deepcoin) HandleBookDelta(orderbook ccxt.OrderBookInterface, entry any) {
-	var data map[string]any = ccxt.SafeMapTyped(entry, "d")
+	var data map[string]any
+	if entryMap, ok := entry.(map[string]any); ok {
+		data, _ = entryMap["d"].(map[string]any)
+	}
 	var bids ccxt.IOrderBookSide = orderbook.GetBids()
 	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	var side *string = this.SafeString(data, "D")

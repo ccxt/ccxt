@@ -1580,7 +1580,10 @@ func (this *Poloniex) HandleOrder(client ccxt.ClientInterface, message map[strin
 				var parsed map[string]any = this.ParseWsOrder(order)
 				orders.Append(parsed)
 			} else {
-				var previousOrders map[string]any = ccxt.SafeMapTyped(orders.(*ccxt.ArrayCache).Hashmap, symbol)
+				var previousOrders map[string]any
+				if symbol != nil {
+					previousOrders = orders.(*ccxt.ArrayCache).Hashmap[*symbol]
+				}
 				var previousOrder map[string]any
 				if orderId != nil {
 					previousOrder, _ = previousOrders[*orderId].(map[string]any)

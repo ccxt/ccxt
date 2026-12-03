@@ -820,7 +820,10 @@ func (this *Bithumb) ParseBalanceList(response any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	var balances map[string]any = SafeMapTyped(response, "data")
+	var balances map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		balances, _ = responseMap["data"].(map[string]any)
+	}
 	if balances != nil {
 		var codes []string = nil
 		if this.Currencies != nil {
@@ -4386,7 +4389,10 @@ func (this *Bithumb) HandleErrors(code int64, reason string, url string, method 
 	//
 	//     {"error":{"name":400,"message":"Missing request parameter error. Check the required parameters!"}}
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error != nil {
 		var errorName *string = this.SafeString(error, "name")
 		var message *string = this.SafeString(error, "message")

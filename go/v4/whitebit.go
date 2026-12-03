@@ -1015,7 +1015,10 @@ func (this *Whitebit) ParseCurrency(rawCurrency any) map[string]any {
 	_, has1 := has1Map["providers"]
 	var hasProvider bool = has1
 	var networks map[string]any = map[string]any{}
-	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "networks")
+	var rawNetworks map[string]any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		rawNetworks, _ = rawCurrencyMap["networks"].(map[string]any)
+	}
 	var depositsNetworks []any
 	depositsNetworks, _ = rawNetworks["deposits"].([]any)
 	if depositsNetworks == nil {
@@ -1026,7 +1029,10 @@ func (this *Whitebit) ParseCurrency(rawCurrency any) map[string]any {
 	if withdrawsNetworks == nil {
 		withdrawsNetworks = []any{}
 	}
-	var networkLimits map[string]any = SafeMapTyped(rawCurrency, "limits")
+	var networkLimits map[string]any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		networkLimits, _ = rawCurrencyMap["limits"].(map[string]any)
+	}
 	var depositLimits, _ = networkLimits["deposit"].(map[string]any)
 	var withdrawLimits, _ = networkLimits["withdraw"].(map[string]any)
 	var allNetworks []any = this.ArrayConcat(depositsNetworks, withdrawsNetworks)
@@ -1336,7 +1342,7 @@ func (this *Whitebit) ParseDepositWithdrawFees(response any, optionalArgs ...any
 		var entry string = currencyIds[i]
 		var splitEntry []string = strings.Split(entry, " ")
 		var currencyId *string = &splitEntry[0]
-		var feeInfo any = this.SafeDict(feesById, entry)
+		var feeInfo, _ = feesById[entry].(map[string]any)
 		var code *string = this.SafeCurrencyCode(currencyId)
 		if (code != nil) && ((codesValue == nil) || (this.InArray(code, codesValue))) {
 			var depositWithdrawFee map[string]any
@@ -1361,8 +1367,8 @@ func (this *Whitebit) ParseDepositWithdrawFees(response any, optionalArgs ...any
 			feeEntryInfo[entry] = feeInfo
 			feeEntry["info"] = feeEntryInfo
 			var networkId *string = this.SafeString(splitEntry, 1)
-			var withdraw map[string]any = SafeMapTyped(feeInfo, "withdraw")
-			var deposit map[string]any = SafeMapTyped(feeInfo, "deposit")
+			var withdraw, _ = feeInfo["withdraw"].(map[string]any)
+			var deposit, _ = feeInfo["deposit"].(map[string]any)
 			var withdrawFee *float64 = this.SafeNumber(withdraw, "fixed")
 			var depositFee *float64 = this.SafeNumber(deposit, "fixed")
 			var withdrawResult map[string]any = map[string]any{
@@ -1587,7 +1593,7 @@ func (this *Whitebit) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 	}
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
-		var market any = this.SafeDict(this.Markets, marketId)
+		var market, _ = this.Markets[marketId].(map[string]any)
 		var marketSymbol *string = this.SafeString(market, "symbol")
 		if (market == nil) || (marketSymbol == nil) || (marketSymbol != nil && *marketSymbol == "") {
 			continue
@@ -1600,7 +1606,7 @@ func (this *Whitebit) fetchTradingLimitsBody(ch chan AsyncResult[map[string]any]
 			}
 		}
 		// Extract trading limits
-		var limits map[string]any = SafeMapTyped(market, "limits")
+		var limits, _ = market["limits"].(map[string]any)
 		var amountLimits, _ = limits["amount"].(map[string]any)
 		var priceLimits, _ = limits["price"].(map[string]any)
 		var costLimits, _ = limits["cost"].(map[string]any)
@@ -6199,7 +6205,10 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 		// For cases where we have a meaningful status
 		// {"response":null,"status":422,"errors":{"orderId":["Finished order id 435453454535 not found on your account"]},"notification":null,"warning":"Finished order id 435453454535 not found on your account","_token":null}
 		var status *string = this.SafeString(response, "status")
-		var errors map[string]any = SafeMapTyped(response, "errors")
+		var errors map[string]any
+		if responseMap, ok := response.(map[string]any); ok {
+			errors, _ = responseMap["errors"].(map[string]any)
+		}
 		// {"code":10,"message":"Unauthorized request."}
 		var message *string = this.SafeString(response, "message")
 		// For these cases where we have a generic code variable error key
@@ -6212,7 +6221,10 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 			if hasErrorStatus {
 				errorInfo = status
 			} else {
-				var errorObject map[string]any = SafeMapTyped(response, "errors")
+				var errorObject map[string]any
+				if responseMap, ok := response.(map[string]any); ok {
+					errorObject, _ = responseMap["errors"].(map[string]any)
+				}
 				var errorKeys []string = nil
 				if errorObject != nil {
 					errorKeys = make([]string, 0, len(errorObject))
@@ -6237,7 +6249,10 @@ func (this *Whitebit) HandleErrors(code int64, reason string, url string, method
 		// {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
 		var success *bool = this.SafeBool(response, "success", true)
 		if !(success != nil && *success) {
-			var errMsg map[string]any = SafeMapTyped(response, "message")
+			var errMsg map[string]any
+			if responseMap, ok := response.(map[string]any); ok {
+				errMsg, _ = responseMap["message"].(map[string]any)
+			}
 			var errKeys []string = nil
 			if errMsg != nil {
 				errKeys = make([]string, 0, len(errMsg))

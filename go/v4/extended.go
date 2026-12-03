@@ -724,7 +724,10 @@ func (this *Extended) ParseMarket(market any) map[string]any {
 	//       "createdAt": 1752829532673
 	//     }
 	//
-	var tradingConfig map[string]any = SafeMapTyped(market, "tradingConfig")
+	var tradingConfig map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		tradingConfig, _ = marketMap["tradingConfig"].(map[string]any)
+	}
 	var marketId *string = this.SafeString(market, "name")
 	var baseId *string = this.SafeString(market, "assetName", "")
 	if strings.Index(*baseId, "SPOT") >= 0 {
@@ -5029,7 +5032,10 @@ func (this *Extended) HandleErrors(code int64, reason string, url string, method
 	//
 	var status *string = this.SafeStringLower(response, "status")
 	if status != nil && *status == "error" {
-		var error map[string]any = SafeMapTyped(response, "error")
+		var error map[string]any
+		if responseMap, ok := response.(map[string]any); ok {
+			error, _ = responseMap["error"].(map[string]any)
+		}
 		var errorCode *string = this.SafeString(error, "code")
 		var feedback string = this.Id + " " + this.Json(response)
 		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, &body, feedback)

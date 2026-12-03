@@ -5564,7 +5564,10 @@ func (this *Deribit) HandleErrors(code int64, reason string, url string, method 
 	//         "usDiff": 36
 	//     }
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error != nil {
 		var errorCode *string = this.SafeString(error, "code")
 		var feedback string = this.Id + " " + body

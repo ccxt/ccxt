@@ -729,7 +729,10 @@ func (this *Coinbaseexchange) ParseCurrency(rawCurrency any) map[string]any {
 	var id *string = this.SafeString(rawCurrency, "id")
 	var name *string = this.SafeString(rawCurrency, "name")
 	var code *string = this.SafeCurrencyCode(id)
-	var details map[string]any = SafeMapTyped(rawCurrency, "details")
+	var details map[string]any
+	if rawCurrencyMap, ok := rawCurrency.(map[string]any); ok {
+		details, _ = rawCurrencyMap["details"].(map[string]any)
+	}
 	var networks map[string]any = map[string]any{}
 	var supportedNetworks []map[string]any = this.SafeListMapsTyped(rawCurrency, "supported_networks")
 	for j := 0; j < len(supportedNetworks); j++ {
@@ -2825,7 +2828,10 @@ func (this *Coinbaseexchange) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[
 		for i := 0; i < len(transferRows); i++ {
 			var row map[string]any = this.Extend(map[string]any{}, transferRows[i])
 			var account_id *string = this.SafeString(row, "account_id")
-			var account map[string]any = SafeMapTyped(this.AccountsById, account_id)
+			var account map[string]any
+			if account_id != nil {
+				account, _ = this.AccountsById[*account_id].(map[string]any)
+			}
 			row["currency"] = this.SafeString(account, "code")
 			response = append(response, row)
 		}

@@ -1792,7 +1792,10 @@ func (this *Hashkey) ParseTrade(trade any, optionalArgs ...any) Trade {
 	}
 	var feeCost *string = this.SafeString(trade, "commission")
 	var feeCurrncyId *string = this.SafeString(trade, "commissionAsset")
-	var feeInfo map[string]any = SafeMapTyped(trade, "fee")
+	var feeInfo map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		feeInfo, _ = tradeMap["fee"].(map[string]any)
+	}
 	var fee map[string]any = nil
 	if feeInfo != nil {
 		feeCost = this.SafeString(feeInfo, "fee")

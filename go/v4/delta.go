@@ -1850,7 +1850,10 @@ func (this *Delta) ParseTrade(trade any, optionalArgs ...any) Trade {
 	timestamp = this.SafeIntegerProduct(trade, "timestamp", 0.001, timestamp)
 	var priceString *string = this.SafeString(trade, "price")
 	var amountString *string = this.SafeString(trade, "size")
-	var product map[string]any = SafeMapTyped(trade, "product")
+	var product map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		product, _ = tradeMap["product"].(map[string]any)
+	}
 	var marketId *string = this.SafeString(product, "symbol")
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var sellerRole *string = this.SafeString(trade, "seller_role")
@@ -1865,7 +1868,10 @@ func (this *Delta) ParseTrade(trade any, optionalArgs ...any) Trade {
 		}
 	}
 	var takerOrMaker *string = this.SafeString(trade, "role")
-	var metaData map[string]any = SafeMapTyped(trade, "meta_data")
+	var metaData map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		metaData, _ = tradeMap["meta_data"].(map[string]any)
+	}
 	var typeVar *string = this.SafeString(metaData, "order_type")
 	if typeVar != nil {
 		typeVarStr := strings.Replace(*typeVar, "_order", "", 1)
@@ -5338,7 +5344,10 @@ func (this *Delta) HandleErrors(code int64, reason string, url string, method st
 	//
 	// {"error":{"code":"insufficient_margin","context":{"available_balance":"0.000000000000000000","required_additional_balance":"1.618626000000000000000000000"}},"success":false}
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	var errorCode *string = this.SafeString(error, "code")
 	if errorCode != nil {
 		var feedback string = this.Id + " " + body

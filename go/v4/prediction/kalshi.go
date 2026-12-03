@@ -729,7 +729,10 @@ func (this *Kalshi) HandleErrors(code int64, reason string, url string, method s
 	if response == nil {
 		return nil
 	}
-	var error map[string]any = ccxt.SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error != nil {
 		var errorCode *string = this.SafeString(error, "code")
 		var feedback string = this.Id + " " + body
@@ -1769,7 +1772,10 @@ func (this *Kalshi) ParseOHLCV(ohlcv any, optionalArgs ...any) ccxt.OHLCV {
 	//
 	var market map[string]any = ccxt.GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var price map[string]any = ccxt.SafeMapTyped(ohlcv, "price")
+	var price map[string]any
+	if ohlcvMap, ok := ohlcv.(map[string]any); ok {
+		price, _ = ohlcvMap["price"].(map[string]any)
+	}
 	// no-trade periods carry only previous_dollars (last trade price) → flat candle
 	var previous *float64 = this.SafeNumber(price, "previous_dollars")
 	// the raw candle exposes only the period END (`end_period_ts`); subtract the candle duration

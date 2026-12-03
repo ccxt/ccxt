@@ -844,8 +844,11 @@ func (this *Predictfun) fetchRawTopicsByQueriesBody(ch chan ccxt.AsyncResult[[]m
 		var orphanSlug string = orphanSlugs[i]
 		if _, ok := seenSlugs[orphanSlug]; !ok {
 			seenSlugs[orphanSlug] = true
-			var markets any = orphanMarkets[orphanSlug]
-			var first map[string]any = ccxt.SafeMapTyped(markets, 0)
+			var markets, _ = orphanMarkets[orphanSlug].([]any)
+			var first map[string]any
+			if 0 < len(markets) {
+				first, _ = markets[0].(map[string]any)
+			}
 			// the market row's 'status' is the registration enum ('REGISTERED' /
 			// 'DEREGISTERED'), while parseEvent () reads the topic vocabulary ('OPEN' /
 			// 'RESOLVED') - copying it verbatim would report resolved: false for a resolved hit
@@ -1655,8 +1658,14 @@ func (this *Predictfun) ParsePredictionTicker(ticker map[string]any, optionalArg
 		panic(ccxt.BadSymbol(this.Id + " fetchTicker() did not find " + requested + " among the outcomes of its market"))
 	}
 	// the venue quotes each outcome on its own side of the book, so no complement is needed
-	var bestBid map[string]any = ccxt.SafeMapTyped(rawOutcome, "bestBid")
-	var bestAsk map[string]any = ccxt.SafeMapTyped(rawOutcome, "bestAsk")
+	var bestBid map[string]any
+	if rawOutcomeMap, ok := rawOutcome.(map[string]any); ok {
+		bestBid, _ = rawOutcomeMap["bestBid"].(map[string]any)
+	}
+	var bestAsk map[string]any
+	if rawOutcomeMap, ok := rawOutcome.(map[string]any); ok {
+		bestAsk, _ = rawOutcomeMap["bestAsk"].(map[string]any)
+	}
 	return this.SafePredictionTicker(map[string]any{
 		"outcome":     this.SafeOutcomeSymbol(nil, market),
 		"outcomeId":   this.SafeString(market, "outcomeId"),
@@ -1901,7 +1910,10 @@ func (this *Predictfun) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 			}
 			for j := 0; j < makersLength; j++ {
 				var maker any = makers[j]
-				var makerOutcome map[string]any = ccxt.SafeMapTyped(maker, "outcome")
+				var makerOutcome map[string]any
+				if makerMap, ok := maker.(map[string]any); ok {
+					makerOutcome, _ = makerMap["outcome"].(map[string]any)
+				}
 				var makerIndexSet *int64 = this.SafeInteger(makerOutcome, "indexSet")
 				if makerIndexSet == outcomeIndexSet || (makerIndexSet != nil && outcomeIndexSet != nil && *makerIndexSet == *outcomeIndexSet) {
 					partyToParse = maker
@@ -4345,7 +4357,10 @@ func (this *Predictfun) OutcomesByMarketId(marketId *string) []any {
 	var handlesLength int = len(handles)
 	for i := 0; i < handlesLength; i++ {
 		var outcomeObj any = cached[handles[i]]
-		var info map[string]any = ccxt.SafeMapTyped(outcomeObj, "info")
+		var info map[string]any
+		if outcomeObjMap, ok := outcomeObj.(map[string]any); ok {
+			info, _ = outcomeObjMap["info"].(map[string]any)
+		}
 		if this.SafeString(info, "marketId") == marketId || (this.SafeString(info, "marketId") != nil && marketId != nil && *this.SafeString(info, "marketId") == *marketId) {
 			result = append(result, outcomeObj)
 		}
@@ -4585,7 +4600,10 @@ func (this *Predictfun) WalletEventOutcome(details map[string]any) any {
 	var outcomesLength int = len(outcomes)
 	for i := 0; i < outcomesLength; i++ {
 		var candidate any = outcomes[i]
-		var info map[string]any = ccxt.SafeMapTyped(candidate, "info")
+		var info map[string]any
+		if candidateMap, ok := candidate.(map[string]any); ok {
+			info, _ = candidateMap["info"].(map[string]any)
+		}
 		var candidateIndexSet *int64 = this.SafeInteger(info, "indexSet")
 		if candidateIndexSet == outcomeIndex || (candidateIndexSet != nil && outcomeIndex != nil && *candidateIndexSet == *outcomeIndex) {
 			return candidate

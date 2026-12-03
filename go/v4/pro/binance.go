@@ -7971,7 +7971,10 @@ func (this *Binance) HandleMessage(client ccxt.ClientInterface, message map[stri
 		messageValue = messageValue2
 	}
 	var status *string = this.SafeString(messageValue, "status")
-	var error map[string]any = ccxt.SafeMapTyped(messageValue, "error")
+	var error map[string]any
+	if messageValueMap, ok := messageValue.(map[string]any); ok {
+		error, _ = messageValueMap["error"].(map[string]any)
+	}
 	if (error != nil) || ((status != nil) && (status == nil || *status != "200")) {
 		this.HandleWsError(client, messageValue)
 		return

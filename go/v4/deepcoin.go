@@ -4460,7 +4460,10 @@ func (this *Deepcoin) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 }
 func (this *Deepcoin) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	var msg *string = this.SafeString(response, "msg")
 	var messageCode *string = this.SafeString(response, "code")
 	var sCode *string = this.SafeString(data, "sCode")

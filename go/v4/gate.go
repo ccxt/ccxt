@@ -3925,7 +3925,10 @@ func (this *Gate) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[stri
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var withdrawFixOnChains map[string]any = SafeMapTyped(fee, "withdraw_fix_on_chains")
+	var withdrawFixOnChains map[string]any
+	if feeMap, ok := fee.(map[string]any); ok {
+		withdrawFixOnChains, _ = feeMap["withdraw_fix_on_chains"].(map[string]any)
+	}
 	var result map[string]any = map[string]any{
 		"info": fee,
 		"withdraw": map[string]any{
@@ -10010,7 +10013,10 @@ func (this *Gate) Sign(path string, optionalArgs ...any) map[string]any {
 	if containsSettle && (strings.HasSuffix(path, "batch_cancel_orders")) {
 		// special case where we need to extract the settle from the path
 		// but the body is an array of strings
-		var settle map[string]any = SafeMapTyped(params, 0)
+		var settle map[string]any
+		if paramsList1, ok := params.([]any); ok && 0 < len(paramsList1) {
+			settle, _ = paramsList1[0].(map[string]any)
+		}
 		pathImploded = this.ImplodeParams(path, settle)
 		// remove the first element from params
 		var anyParams []any = this.ToArray(params)

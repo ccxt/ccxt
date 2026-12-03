@@ -4165,7 +4165,10 @@ func (this *Polymarket) CalculateRateLimiterCost(api []string, method string, pa
 		return 20
 	}
 	if (path == "trade/orders") || (path == "trade/orders-coid") {
-		var op map[string]any = SafeMapTyped(params, "op")
+		var op map[string]any
+		if paramsMap, ok := params.(map[string]any); ok {
+			op, _ = paramsMap["op"].(map[string]any)
+		}
 		var args, _ = op["args"].([]any)
 		return 1 + this.ParseToInt(float64(len(args))/20)
 	}

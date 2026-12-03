@@ -5195,7 +5195,7 @@ func (this *Aster) ParseAccountPositions(account map[string]any, optionalArgs ..
 		var position, _ = positions[i].(map[string]any)
 		var marketId *string = this.SafeString(position, "symbol")
 		var market map[string]any = this.SafeMarket(marketId, nil, nil, "contract")
-		var code any = nil
+		var code *string = nil
 		if *this.SafeBool(market, "linear", false) {
 			code = this.SafeString(market, "quote")
 		} else {
@@ -5206,7 +5206,10 @@ func (this *Aster) ParseAccountPositions(account map[string]any, optionalArgs ..
 		var isPositionOpen bool = (maintenanceMargin == nil || *maintenanceMargin != "0") && (maintenanceMargin == nil || *maintenanceMargin != "0.00000000")
 		if !(filterClosed == true) || isPositionOpen {
 			// sometimes not all the codes are correctly returned...
-			var balance map[string]any = SafeMapTyped(balances, code)
+			var balance map[string]any
+			if code != nil {
+				balance, _ = balances[*code].(map[string]any)
+			}
 			if balance != nil {
 				var parsed any = this.ParseAccountPosition(this.Extend(positions[i], map[string]any{
 					"crossMargin":        this.SafeString(balance, "crossMargin"),

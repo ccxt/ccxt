@@ -5303,7 +5303,10 @@ func (this *Hitbtc) HandleErrors(code int64, reason string, url string, method s
 	//       }
 	//     }
 	//
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	var errorCode *string = this.SafeString(error, "code")
 	if errorCode != nil {
 		var feedback string = this.Id + " " + body

@@ -614,7 +614,10 @@ func (this *Hollaex) ParseCurrency(rawCurrency any) map[string]any {
 	if rawType != nil && *rawType == "blockchain" {
 		typeVar = "crypto"
 	}
-	var rawNetworks map[string]any = SafeMapTyped(rawCurrency, "withdrawal_fees")
+	var rawNetworks map[string]any
+	if rawCurrencyMap1, ok := rawCurrency.(map[string]any); ok {
+		rawNetworks, _ = rawCurrencyMap1["withdrawal_fees"].(map[string]any)
+	}
 	var networks map[string]any = map[string]any{}
 	var networkIds []string = nil
 	if rawNetworks != nil {
@@ -793,7 +796,12 @@ func (this *Hollaex) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	//         // ...
 	//     }
 	//
-	var orderbook map[string]any = SafeMapTyped(response, market["id"])
+	var orderbook map[string]any
+	if orderbookKey, ok := market["id"].(string); ok {
+		orderbook, _ = response[orderbookKey].(map[string]any)
+	} else if orderbookKeyPtr, ok := market["id"].(*string); ok && orderbookKeyPtr != nil {
+		orderbook, _ = response[*orderbookKeyPtr].(map[string]any)
+	}
 	var timestamp *int64 = this.Parse8601(this.SafeString(orderbook, "timestamp"))
 
 	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderbook, market["symbol"], timestamp))}
@@ -2665,7 +2673,10 @@ func (this *Hollaex) ParseDepositWithdrawFee(fee any, optionalArgs ...any) map[s
 			"percentage": false,
 		}
 	}
-	var withdrawalFees map[string]any = SafeMapTyped(fee, "withdrawal_fees")
+	var withdrawalFees map[string]any
+	if feeMap, ok := fee.(map[string]any); ok {
+		withdrawalFees, _ = feeMap["withdrawal_fees"].(map[string]any)
+	}
 	if withdrawalFees != nil {
 		var keys []string = nil
 		if withdrawalFees != nil {

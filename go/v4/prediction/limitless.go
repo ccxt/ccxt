@@ -583,7 +583,10 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 	var groupId *string = this.SafeStringN(raw, []any{"groupSlug", "groupId"}, slug)
 	// CTF condition id — needed to redeem a resolved winning position
 	var conditionId *string = this.SafeString(raw, "conditionId")
-	var tokens map[string]any = ccxt.SafeMapTyped(raw, "tokens")
+	var tokens map[string]any
+	if rawMap, ok := raw.(map[string]any); ok {
+		tokens, _ = rawMap["tokens"].(map[string]any)
+	}
 	// the listing exposes `expired` + `status` (FUNDED/RESOLVED/…), not an `active` flag; a
 	// market is tradeable only while it is FUNDED and not yet expired
 	var isExpired *bool = this.SafeBool(raw, "expired", false)
@@ -600,7 +603,10 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 	var marketSymbol string = this.SlugToMarketSymbol(groupId, slug)
 	// amount precision comes from the collateral token decimals (USDC, 6); limitless does not
 	// expose a price tick, so 0.001 is the platform convention
-	var collateralToken map[string]any = ccxt.SafeMapTyped(raw, "collateralToken")
+	var collateralToken map[string]any
+	if rawMap, ok := raw.(map[string]any); ok {
+		collateralToken, _ = rawMap["collateralToken"].(map[string]any)
+	}
 	var collateralDecimals *int64 = this.SafeInteger(collateralToken, "decimals", this.SafeInteger(this.Options, "usdcDecimals", 6))
 	var precision map[string]any = map[string]any{
 		"amount": this.ParseNumber(this.ParsePrecision(this.NumberToString(collateralDecimals))),

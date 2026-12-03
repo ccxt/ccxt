@@ -1096,7 +1096,10 @@ func (this *Backpack) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var symbol string = *base + "/" + *quote
-	var filters map[string]any = SafeMapTyped(market, "filters")
+	var filters map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		filters, _ = marketMap["filters"].(map[string]any)
+	}
 	var priceFilter, _ = filters["price"].(map[string]any)
 	var maxPrice *float64 = this.SafeNumber(priceFilter, "maxPrice")
 	var minPrice *float64 = this.SafeNumber(priceFilter, "minPrice")
@@ -1108,7 +1111,10 @@ func (this *Backpack) ParseMarket(market any) map[string]any {
 	var typeVar string
 	var rawType *string = this.SafeString(market, "marketType")
 	var rfq bool = (rawType != nil && *rawType == "RFQ")
-	var security map[string]any = SafeMapTyped(market, "security")
+	var security map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		security, _ = marketMap["security"].(map[string]any)
+	}
 	var baseSymbol string = *this.SafeString(market, "baseSymbol", "")
 	var stock bool = (this.SafeString(market, "rwaMarketType") != nil && *this.SafeString(market, "rwaMarketType") == "STOCK") || (security != nil) || strings.HasSuffix(baseSymbol, ".US") || strings.HasSuffix(baseSymbol, ".HK")
 	var typeOfMarket *string = this.ParseMarketType(rawType)
@@ -1394,7 +1400,10 @@ func (this *Backpack) ParseConversion(order any, optionalArgs ...any) Conversion
 	var fromIsBase bool = (fromCode == this.SafeString(market, "base") || (fromCode != nil && this.SafeString(market, "base") != nil && *fromCode == *this.SafeString(market, "base")))
 	var filled *float64 = this.SafeNumber(order, "filled")
 	var cost *float64 = this.SafeNumber(order, "cost")
-	var fee map[string]any = SafeMapTyped(order, "fee")
+	var fee map[string]any
+	if orderMap, ok := order.(map[string]any); ok {
+		fee, _ = orderMap["fee"].(map[string]any)
+	}
 	var timestamp *int64 = this.SafeInteger(order, "timestamp")
 	var literal111915 map[string]any = map[string]any{
 		"info":         this.SafeDict(order, "info"),
@@ -1504,7 +1513,10 @@ func (this *Backpack) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 	}
 	if !fromIsBase {
 		var quoteQuantity *string = this.SafeString(quote, "quoteQuantity")
-		var quantityFilter map[string]any = SafeMapTyped(quote, "quantityFilter")
+		var quantityFilter map[string]any
+		if quoteMap, ok := quote.(map[string]any); ok {
+			quantityFilter, _ = quoteMap["quantityFilter"].(map[string]any)
+		}
 		var stepSize *string = this.SafeString(quantityFilter, "stepSize")
 		if (quoteQuantity != nil) && (stepSize != nil) && Precise.StringGt(quoteQuantity, this.NumberToString(amount)) {
 			var reducedQuantity *string = Precise.StringSub(amountString, stepSize)

@@ -918,7 +918,12 @@ func (this *Bit2c) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArg
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var orders map[string]any = SafeMapTyped(response, market["id"])
+	var orders map[string]any
+	if ordersKey, ok := market["id"].(string); ok {
+		orders, _ = response[ordersKey].(map[string]any)
+	} else if ordersKeyPtr, ok := market["id"].(*string); ok && ordersKeyPtr != nil {
+		orders, _ = response[*ordersKeyPtr].(map[string]any)
+	}
 	var asks []any
 	asks, _ = orders["ask"].([]any)
 	if asks == nil {

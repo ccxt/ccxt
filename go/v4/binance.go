@@ -4795,7 +4795,14 @@ func (this *Binance) ParseCurrenciesCustom(responseCurrencies []any, marginables
 		if parsed == nil {
 			panic(ExchangeError(this.Id + " parseCurrenciesCustom() could not resolve parsed"))
 		}
-		var marginEntry map[string]any = SafeMapTyped(marginablesById, parsed["id"])
+		var marginEntry map[string]any
+		if marginablesByIdMap, ok := marginablesById.(map[string]any); ok {
+			if marginEntryKey, ok := parsed["id"].(string); ok {
+				marginEntry, _ = marginablesByIdMap[marginEntryKey].(map[string]any)
+			} else if marginEntryKeyPtr, ok := parsed["id"].(*string); ok && marginEntryKeyPtr != nil {
+				marginEntry, _ = marginablesByIdMap[*marginEntryKeyPtr].(map[string]any)
+			}
+		}
 		if parsed == nil {
 			panic(ExchangeError(this.Id + " parseCurrenciesCustom() could not resolve parsed"))
 		}
@@ -5427,7 +5434,7 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	var filtersByType map[string]any = this.IndexBy(filters, "filterType")
 	var status *string = this.SafeString2(market, "status", "contractStatus")
 	var contractSize *float64 = nil
-	var fees any = this.Fees
+	var fees map[string]any = this.Fees
 	var linear any = nil
 	var inverse any = nil
 	var subType *string = nil
@@ -5470,7 +5477,10 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 		if linear == true {
 			feesType = "linear"
 		}
-		fees = this.SafeDict(this.Fees, feesType, map[string]any{})
+		fees, _ = this.Fees[feesType].(map[string]any)
+		if fees == nil {
+			fees = map[string]any{}
+		}
 	}
 	var active any = (status != nil && *status == "TRADING")
 	if spot {
@@ -5525,7 +5535,7 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 			active = true
 		}
 	}
-	var feesTrading map[string]any = SafeMapTyped(fees, "trading")
+	var feesTrading, _ = fees["trading"].(map[string]any)
 	var precision map[string]any = map[string]any{
 		"amount": this.ParseNumber(this.ParsePrecision(this.SafeString2(market, "quantityPrecision", "quantityScale"))),
 		"price":  this.ParseNumber(this.ParsePrecision(this.SafeString2(market, "pricePrecision", "priceScale"))),

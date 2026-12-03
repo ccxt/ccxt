@@ -3500,7 +3500,10 @@ func (this *Dydx) HandleErrors(code int64, reason string, url string, method str
 	// rest response
 	// { "code": 123 }
 	//
-	var result map[string]any = SafeMapTyped(response, "result")
+	var result map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		result, _ = responseMap["result"].(map[string]any)
+	}
 	var errorCode *string = this.SafeString(result, "code")
 	if (errorCode == nil) || (errorCode != nil && *errorCode == "") {
 		errorCode = this.SafeString(response, "code")

@@ -545,7 +545,10 @@ func (this *Bitteam) ParseMarket(market any) map[string]any {
 	var currenciesValuedInUsd any = this.HandleOption("fetchMarkets", "currenciesValuedInUsd", map[string]any{})
 	var quoteInUsd *bool = this.SafeBool(currenciesValuedInUsd, quote, false)
 	if quoteInUsd != nil && *quoteInUsd {
-		var settings map[string]any = SafeMapTyped(market, "settings")
+		var settings map[string]any
+		if marketMap, ok := market.(map[string]any); ok {
+			settings, _ = marketMap["settings"].(map[string]any)
+		}
 		minCost = this.SafeNumber(settings, "limit_usd")
 	}
 	return this.SafeMarketStructure(map[string]any{
@@ -762,7 +765,10 @@ func (this *Bitteam) ParseCurrency(currency any) map[string]any {
 	var code *string = this.SafeCurrencyCode(id)
 	var active *bool = this.SafeBool(currency, "active", false)
 	var precision *float64 = this.ParseNumber(this.ParsePrecision(this.SafeString(currency, "precision")))
-	var txLimits map[string]any = SafeMapTyped(currency, "txLimits")
+	var txLimits map[string]any
+	if currencyMap, ok := currency.(map[string]any); ok {
+		txLimits, _ = currencyMap["txLimits"].(map[string]any)
+	}
 	var minWithdraw *string = this.SafeString(txLimits, "minWithdraw")
 	var maxWithdraw *string = this.SafeString(txLimits, "maxWithdraw")
 	var minDeposit *string = this.SafeString(txLimits, "minDeposit")

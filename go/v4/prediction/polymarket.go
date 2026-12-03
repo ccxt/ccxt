@@ -2335,7 +2335,10 @@ func (this *Polymarket) fetchOrderTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Pre
 	var result []any = []any{}
 	for i := 0; i < len(trades); i++ {
 		var trade any = trades[i]
-		var info map[string]any = ccxt.SafeMapTyped(trade, "info")
+		var info map[string]any
+		if tradeMap, ok := trade.(map[string]any); ok {
+			info, _ = tradeMap["info"].(map[string]any)
+		}
 		var belongs bool = (this.SafeString(trade, "order") != nil && *this.SafeString(trade, "order") == id) || (this.SafeString(info, "taker_order_id") != nil && *this.SafeString(info, "taker_order_id") == id)
 		var makerOrders, _ = info["maker_orders"].([]any)
 		for j := 0; j < len(makerOrders); j++ {

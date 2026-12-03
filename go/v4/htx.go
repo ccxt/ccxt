@@ -7191,7 +7191,12 @@ func (this *Htx) createSpotOrderRequestBody(ch chan AsyncResult[map[string]any],
 	}
 	var orderType string = strings.Replace(*typeStr, "buy-", "", 1)
 	orderType = strings.Replace(orderType, "sell-", "", 1)
-	var options map[string]any = SafeMapTyped(this.Options, market["type"])
+	var options map[string]any
+	if optionsKey, ok := market["type"].(string); ok {
+		options, _ = this.Options[optionsKey].(map[string]any)
+	} else if optionsKeyPtr, ok := market["type"].(*string); ok && optionsKeyPtr != nil {
+		options, _ = this.Options[*optionsKeyPtr].(map[string]any)
+	}
 	var triggerPrice *string = this.SafeStringN(paramsMarginMode, []any{"triggerPrice", "stopPrice", "stop-price"})
 	if triggerPrice == nil {
 		var stopOrderTypes, _ = options["stopOrderTypes"].(map[string]any)
@@ -10637,7 +10642,10 @@ func (this *Htx) HandleErrors(code int64, reason string, url string, method stri
 		var codeError *string = responseCode
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, codeError, feedback)
 	}
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	var errorsList, _ = data["errors"].([]any)
 	if errorsList != nil {
 		var first map[string]any

@@ -1183,7 +1183,10 @@ func (this *Onetrading) HandleAccountUpdate(client ccxt.ClientInterface, message
 		var orderId *string = this.SafeString(update, "order_id")
 		var datetime *string = this.SafeString2(update, "time", "timestamp")
 		var previousOrderArray any = this.FilterByArray(this.Orders, "id", orderId, false)
-		var previousOrder map[string]any = ccxt.SafeMapTyped(previousOrderArray, 0)
+		var previousOrder map[string]any
+		if previousOrderArrayList, ok := previousOrderArray.([]any); ok && 0 < len(previousOrderArrayList) {
+			previousOrder, _ = previousOrderArrayList[0].(map[string]any)
+		}
 		symbol = this.SafeString(previousOrder, "symbol")
 		var filled *string = this.SafeString(update, "filled_amount")
 		var status *string = this.ParseWsOrderStatus(updateType)

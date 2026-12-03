@@ -648,8 +648,14 @@ func (this *Onetrading) ParseMarket(market any) map[string]any {
 	//      "contract_duration": "5Y"
 	//  }
 	//
-	var baseAsset map[string]any = SafeMapTyped(market, "base")
-	var quoteAsset map[string]any = SafeMapTyped(market, "quote")
+	var baseAsset map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		baseAsset, _ = marketMap["base"].(map[string]any)
+	}
+	var quoteAsset map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		quoteAsset, _ = marketMap["quote"].(map[string]any)
+	}
 	var baseId *string = this.SafeString(baseAsset, "code")
 	var quoteId *string = this.SafeString(quoteAsset, "code")
 	var id *string = this.SafeString(market, "id")
@@ -1356,7 +1362,10 @@ func (this *Onetrading) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var granularity map[string]any = SafeMapTyped(ohlcv, "granularity")
+	var granularity map[string]any
+	if ohlcvMap, ok := ohlcv.(map[string]any); ok {
+		granularity, _ = ohlcvMap["granularity"].(map[string]any)
+	}
 	var unit *string = this.SafeString(granularity, "unit")
 	var period *string = this.SafeString(granularity, "period")
 	var units map[string]any = map[string]any{
@@ -1511,7 +1520,10 @@ func (this *Onetrading) ParseTrade(trade any, optionalArgs ...any) Trade {
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var feeInfo map[string]any = SafeMapTyped(trade, "fee")
+	var feeInfo map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		feeInfo, _ = tradeMap["fee"].(map[string]any)
+	}
 	var tradeValue any = this.SafeDict(trade, "trade", trade)
 	var timestamp *int64 = this.SafeInteger(tradeValue, "trade_timestamp")
 	if timestamp == nil {

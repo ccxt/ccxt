@@ -8310,7 +8310,10 @@ func (this *Bitget) ParseOrder(order map[string]any, optionalArgs ...any) Order 
 	var uta bool = (category != nil)
 	if uta {
 		var feeDetail any = this.SafeValue(order, "feeDetail")
-		var feeResult map[string]any = SafeMapTyped(feeDetail, 0)
+		var feeResult map[string]any
+		if feeDetailList, ok := feeDetail.([]any); ok && 0 < len(feeDetailList) {
+			feeResult, _ = feeDetailList[0].(map[string]any)
+		}
 		var utaFee *string = this.SafeString(feeResult, "fee")
 		fee = map[string]any{
 			"cost":     this.ParseNumber(Precise.StringNeg(utaFee)),
@@ -11531,7 +11534,10 @@ func (this *Bitget) fetchCanceledAndClosedOrdersBody(ch chan AsyncResult[[]Order
 	//         }
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		data, _ = responseMap["data"].(map[string]any)
+	}
 	if marketType != nil && *marketType == "spot" {
 		if (marginMode != nil) || (trigger != nil && *trigger == true) {
 			var orderList []any

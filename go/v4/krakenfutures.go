@@ -1546,8 +1546,14 @@ func (this *Krakenfutures) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var marketId *string = this.SafeString(trade, "symbol")
 	var side *string = this.SafeString(trade, "side")
 	var rawType *string = nil
-	var priorEdit map[string]any = SafeMapTyped(trade, "orderPriorEdit")
-	var priorExecution map[string]any = SafeMapTyped(trade, "orderPriorExecution")
+	var priorEdit map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		priorEdit, _ = tradeMap["orderPriorEdit"].(map[string]any)
+	}
+	var priorExecution map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		priorExecution, _ = tradeMap["orderPriorExecution"].(map[string]any)
+	}
 	if priorExecution != nil {
 		order = this.SafeString(priorExecution, "orderId")
 		marketId = this.SafeString(priorExecution, "symbol")

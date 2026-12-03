@@ -1174,7 +1174,10 @@ func (this *Poloniex) ParseSpotMarket(market any) map[string]any {
 	}
 	var state *string = this.SafeString(market, "state")
 	var active bool = (state != nil && *state == "NORMAL")
-	var symbolTradeLimit map[string]any = SafeMapTyped(market, "symbolTradeLimit")
+	var symbolTradeLimit map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		symbolTradeLimit, _ = marketMap["symbolTradeLimit"].(map[string]any)
+	}
 	// these are known defaults
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,

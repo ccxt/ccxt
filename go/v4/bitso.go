@@ -2425,7 +2425,10 @@ func (this *Bitso) ParseDepositWithdrawFees(response any, optionalArgs ...any) m
 	_ = currencyIdKey
 	var result map[string]any = map[string]any{}
 	var depositResponse []map[string]any = this.SafeListMapsTyped(response, "deposit_fees")
-	var withdrawalResponse map[string]any = SafeMapTyped(response, "withdrawal_fees")
+	var withdrawalResponse map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		withdrawalResponse, _ = responseMap["withdrawal_fees"].(map[string]any)
+	}
 	for i := 0; i < len(depositResponse); i++ {
 		var entry map[string]any = depositResponse[i]
 		var currencyId *string = this.SafeString(entry, "currency")
@@ -2782,7 +2785,10 @@ func (this *Bitso) HandleErrors(code int64, reason string, url string, method st
 		var success *bool = this.SafeBool(response, "success", false)
 		if !(success != nil && *success) {
 			var feedback string = this.Id + " " + this.Json(response)
-			var error map[string]any = SafeMapTyped(response, "error")
+			var error map[string]any
+			if responseMap, ok := response.(map[string]any); ok {
+				error, _ = responseMap["error"].(map[string]any)
+			}
 			if error == nil {
 				panic(ExchangeError(feedback))
 			}

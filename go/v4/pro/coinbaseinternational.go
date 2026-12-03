@@ -2248,7 +2248,10 @@ func (this *Coinbaseinternational) HandleHeartbeatAsync(client ccxt.ClientInterf
 func (this *Coinbaseinternational) handleHeartbeatBody(ch chan ccxt.AsyncResult[any], client ccxt.ClientInterface, message any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var params map[string]any = ccxt.SafeMapTyped(message, "params")
+	var params map[string]any
+	if messageMap, ok := message.(map[string]any); ok {
+		params, _ = messageMap["params"].(map[string]any)
+	}
 	var data *string = this.SafeString(params, "data")
 	if data != nil && *data == "test_request" {
 

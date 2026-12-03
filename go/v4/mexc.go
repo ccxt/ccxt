@@ -2438,7 +2438,12 @@ func (this *Mexc) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, op
 		return nil
 	}
 	var options, _ = this.Options["timeframes"].(map[string]any)
-	var timeframes map[string]any = SafeMapTyped(options, market["type"])
+	var timeframes map[string]any
+	if timeframesKey, ok := market["type"].(string); ok {
+		timeframes, _ = options[timeframesKey].(map[string]any)
+	} else if timeframesKeyPtr, ok := market["type"].(*string); ok && timeframesKeyPtr != nil {
+		timeframes, _ = options[*timeframesKeyPtr].(map[string]any)
+	}
 	var timeframeValue *string = this.SafeString(timeframes, timeframe)
 	var duration int64 = this.ParseTimeframe(timeframe) * 1000
 	var request map[string]any = map[string]any{

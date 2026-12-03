@@ -1343,7 +1343,10 @@ func (this *Xt) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], optiona
 	if chainsResponseMap, ok := chainsResponse.(map[string]any); ok {
 		chainsData, _ = chainsResponseMap["result"].([]any)
 	}
-	var currenciesResult map[string]any = SafeMapTyped(currenciesResponse, "result")
+	var currenciesResult map[string]any
+	if currenciesResponseMap, ok := currenciesResponse.(map[string]any); ok {
+		currenciesResult, _ = currenciesResponseMap["result"].(map[string]any)
+	}
 	var currenciesData []map[string]any = this.SafeListMapsTyped(currenciesResult, "currencies")
 	var chainsDataIndexed map[string]any = this.IndexBy(chainsData, "currency")
 	var result map[string]any = map[string]any{}
@@ -7992,7 +7995,10 @@ func (this *Xt) HandleErrors(code int64, reason string, url string, method strin
 	var status *string = this.SafeStringUpper2(response, "msgInfo", "mc")
 	if (status != nil) && (status == nil || *status != "SUCCESS") {
 		var feedback string = this.Id + " " + body
-		var error map[string]any = SafeMapTyped(response, "error")
+		var error map[string]any
+		if responseMap, ok := response.(map[string]any); ok {
+			error, _ = responseMap["error"].(map[string]any)
+		}
 		var spotErrorCode *string = this.SafeString(response, "mc")
 		var errorCode *string = this.SafeString(error, "code", spotErrorCode)
 		var spotMessage *string = this.SafeString(response, "msgInfo")

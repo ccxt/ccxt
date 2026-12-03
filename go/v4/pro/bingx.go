@@ -1223,7 +1223,12 @@ func (this *Bingx) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol strin
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var options map[string]any = ccxt.SafeMapTyped(this.Options, market["type"])
+	var options map[string]any
+	if optionsKey, ok := market["type"].(string); ok {
+		options, _ = this.Options[optionsKey].(map[string]any)
+	} else if optionsKeyPtr, ok := market["type"].(*string); ok && optionsKeyPtr != nil {
+		options, _ = this.Options[*optionsKeyPtr].(map[string]any)
+	}
 	var timeframes, _ = options["timeframes"].(map[string]any)
 	var rawTimeframe *string = this.SafeString(timeframes, timeframe, timeframe)
 	var subMessageHash string = *this.SafeString(market, "id", "") + "@kline_" + *rawTimeframe

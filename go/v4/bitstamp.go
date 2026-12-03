@@ -2438,7 +2438,10 @@ func (this *Bitstamp) ParseTransactionFees(response any, optionalArgs ...any) ma
 	}
 	for i := 0; i < len(ids); i++ {
 		var id string = ids[i]
-		var fees map[string]any = SafeMapTyped(response, i)
+		var fees map[string]any
+		if responseList, ok := response.([]any); ok && (i >= 0) && (i < len(responseList)) {
+			fees, _ = responseList[i].(map[string]any)
+		}
 		var code *string = this.SafeCurrencyCode(&id)
 		if (codes != nil) && !this.InArray(code, codes) {
 			continue

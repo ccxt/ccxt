@@ -343,7 +343,10 @@ func (this *Bit2me) ParseWsTrade(trade any, optionalArgs ...any) map[string]any 
 		takerOrMaker = &takerOrMakerStr
 	}
 	var fee map[string]any = nil
-	var rawFee map[string]any = ccxt.SafeMapTyped(trade, "fee")
+	var rawFee map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		rawFee, _ = tradeMap["fee"].(map[string]any)
+	}
 	if rawFee != nil {
 		var feeRate *string = nil
 		var feePercentage *string = this.SafeString(rawFee, "rate")

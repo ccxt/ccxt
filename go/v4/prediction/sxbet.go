@@ -1447,7 +1447,7 @@ func (this *Sxbet) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
  * @param {object} response the raw DELETE /orders-v3 response
  * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
  */
-func (this *Sxbet) ParseSxbetCancelResponse(response map[string]any) any {
+func (this *Sxbet) ParseSxbetCancelResponse(response map[string]any) []any {
 	var data, _ = response["data"].(map[string]any)
 	var result []any = []any{}
 	// by-id cancels report 'cancelled'; the /all and /event paths submit asynchronously and
@@ -1517,8 +1517,11 @@ func (this *Sxbet) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrder
 		panic(r.Err)
 	}
 	var response map[string]any = r.Value
-	var orders any = this.ParseSxbetCancelResponse(response)
-	var first map[string]any = ccxt.SafeMapTyped(orders, 0)
+	var orders []any = this.ParseSxbetCancelResponse(response)
+	var first map[string]any
+	if 0 < len(orders) {
+		first, _ = orders[0].(map[string]any)
+	}
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionOrder]{Value: ccxt.PredictionOrderFromMap(first)}
 	return nil
@@ -2333,7 +2336,10 @@ func (this *Sxbet) ParseSxbetV3Position(raw any) any {
 	var outcomeObj map[string]any = this.SafeOutcome(&outcomeId)
 	var oneDenom string = "100000000000000000000"
 	var usdcDecimals string = "1000000"
-	var odds map[string]any = ccxt.SafeMapTyped(raw, "odds")
+	var odds map[string]any
+	if rawMap, ok := raw.(map[string]any); ok {
+		odds, _ = rawMap["odds"].(map[string]any)
+	}
 	var ownOdds *string = nil
 	if isOutcomeOneMaxWin != nil && *isOutcomeOneMaxWin {
 		ownOdds = this.SafeString(odds, "outcomeOne")

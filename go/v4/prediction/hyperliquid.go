@@ -3019,7 +3019,10 @@ func (this *Hyperliquid) HandleErrors(code int64, reason string, url string, met
 		panic(ccxt.ExchangeError(feedback))
 	}
 	// Check for error statuses in order responses
-	var responsePayload map[string]any = ccxt.SafeMapTyped(response, "response")
+	var responsePayload map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		responsePayload, _ = responseMap["response"].(map[string]any)
+	}
 	var data, _ = responsePayload["data"].(map[string]any)
 	var statuses, _ = data["statuses"].([]any)
 	for i := 0; i < len(statuses); i++ {

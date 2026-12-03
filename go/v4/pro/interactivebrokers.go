@@ -1963,8 +1963,18 @@ func (this *Interactivebrokers) HandleMyTrades(client ccxt.ClientInterface, mess
 			continue
 		}
 		if skipDuplicates != nil && *skipDuplicates {
-			var cachedBySymbol map[string]any = ccxt.SafeMapTyped(trades.(*ccxt.ArrayCache).Hashmap, trade["symbol"])
-			var cached map[string]any = ccxt.SafeMapTyped(cachedBySymbol, trade["id"])
+			var cachedBySymbol map[string]any
+			if cachedBySymbolKey, ok := trade["symbol"].(string); ok {
+				cachedBySymbol = trades.(*ccxt.ArrayCache).Hashmap[cachedBySymbolKey]
+			} else if cachedBySymbolKeyPtr, ok := trade["symbol"].(*string); ok && cachedBySymbolKeyPtr != nil {
+				cachedBySymbol = trades.(*ccxt.ArrayCache).Hashmap[*cachedBySymbolKeyPtr]
+			}
+			var cached map[string]any
+			if cachedKey, ok := trade["id"].(string); ok {
+				cached, _ = cachedBySymbol[cachedKey].(map[string]any)
+			} else if cachedKeyPtr, ok := trade["id"].(*string); ok && cachedKeyPtr != nil {
+				cached, _ = cachedBySymbol[*cachedKeyPtr].(map[string]any)
+			}
 			if cached != nil {
 				var cachedInfo map[string]any
 				cachedInfo, _ = cached["info"].(map[string]any)

@@ -7863,7 +7863,10 @@ func (this *Okx) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress], co
 	}
 	var response map[string]any = StructResultMap(r1.Value, DepositAddressMapToMap)
 	if network != nil {
-		var result map[string]any = SafeMapTyped(response, network)
+		var result map[string]any
+		if network != nil {
+			result, _ = response[*network].(map[string]any)
+		}
 		if result == nil {
 			panic(InvalidAddress(this.Id + " fetchDepositAddress() cannot find " + *network + " deposit address for " + *codeValue))
 		}

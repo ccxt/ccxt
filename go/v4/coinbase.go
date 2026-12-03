@@ -1784,10 +1784,22 @@ func (this *Coinbase) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var symbol any = nil
-	var totalObject map[string]any = SafeMapTyped(trade, "total")
-	var amountObject map[string]any = SafeMapTyped(trade, "amount")
-	var subtotalObject map[string]any = SafeMapTyped(trade, "subtotal")
-	var feeObject map[string]any = SafeMapTyped(trade, "fee")
+	var totalObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		totalObject, _ = tradeMap["total"].(map[string]any)
+	}
+	var amountObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		amountObject, _ = tradeMap["amount"].(map[string]any)
+	}
+	var subtotalObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		subtotalObject, _ = tradeMap["subtotal"].(map[string]any)
+	}
+	var feeObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		feeObject, _ = tradeMap["fee"].(map[string]any)
+	}
 	var marketId *string = this.SafeString(trade, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
 	if marketResolved != nil {
@@ -3415,7 +3427,10 @@ func (this *Coinbase) ParseTicker(ticker map[string]any, optionalArgs ...any) Ti
 func (this *Coinbase) ParseCustomBalance(response any, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var summary map[string]any = SafeMapTyped(response, "balance_summary")
+	var summary map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		summary, _ = responseMap["balance_summary"].(map[string]any)
+	}
 	var totalUsdBalanceData, _ = summary["total_usd_balance"].(map[string]any)
 	var futuresBuyingPowerData, _ = summary["futures_buying_power"].(map[string]any)
 	var totalUsdBalance *string = this.SafeString(totalUsdBalanceData, "value")
@@ -6815,8 +6830,14 @@ func (this *Coinbase) ParseConversion(conversion any, optionalArgs ...any) Conve
 	var fromCode *string = this.SafeCurrencyCode(fromCoin, fromCurrency)
 	var to *string = this.SafeString(conversion, "target_currency")
 	var toCode *string = this.SafeCurrencyCode(to, toCurrency)
-	var fromAmountStructure map[string]any = SafeMapTyped(conversion, "user_entered_amount")
-	var feeStructure map[string]any = SafeMapTyped(conversion, "total_fee")
+	var fromAmountStructure map[string]any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		fromAmountStructure, _ = conversionMap["user_entered_amount"].(map[string]any)
+	}
+	var feeStructure map[string]any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		feeStructure, _ = conversionMap["total_fee"].(map[string]any)
+	}
 	var feeAmountStructure, _ = feeStructure["amount"].(map[string]any)
 	return ConversionFromMap(map[string]any{
 		"info":         conversion,
@@ -7584,7 +7605,10 @@ func (this *Coinbase) HandleErrors(code int64, reason string, url string, method
 		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
-	var errorResponse map[string]any = SafeMapTyped(response, "error_response")
+	var errorResponse map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		errorResponse, _ = responseMap["error_response"].(map[string]any)
+	}
 	if errorResponse != nil {
 		var errorMessageInner *string = this.SafeString2(errorResponse, "preview_failure_reason", "preview_failure_reason")
 		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessageInner, feedback)

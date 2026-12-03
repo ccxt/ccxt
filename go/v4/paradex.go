@@ -1087,7 +1087,12 @@ func (this *Paradex) ParseMarket(market any) map[string]any {
 		expireDatetime = this.Iso8601(expiry)
 	}
 	// the fee an api order pays, the market falls back to the default schedule of its type
-	var apiFee map[string]any = SafeMapTyped(this.SafeDict(market, "fee_config", map[string]any{}), "api_fee")
+	var apiFee map[string]any
+	if marketMap, ok := market.(map[string]any); ok {
+		if apiFeeParent, ok := marketMap["fee_config"].(map[string]any); ok {
+			apiFee, _ = apiFeeParent["api_fee"].(map[string]any)
+		}
+	}
 	var defaultFees map[string]any
 	defaultFees, _ = this.Fees[typeVar].(map[string]any)
 	var makerFee *float64 = this.SafeNumber(this.SafeDict(apiFee, "maker_fee", map[string]any{}), "fee", this.SafeNumber(defaultFees, "maker"))

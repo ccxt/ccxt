@@ -2571,7 +2571,10 @@ func (this *Bit2me) HandleErrors(httpCode int64, reason string, url string, meth
 	if responseMap, ok := response.(map[string]any); ok {
 		errorsList, _ = responseMap["errors"].([]any)
 	}
-	var errorPayload map[string]any = SafeMapTyped(response, "errorPayload")
+	var errorPayload map[string]any
+	if responseMap1, ok := response.(map[string]any); ok {
+		errorPayload, _ = responseMap1["errorPayload"].(map[string]any)
+	}
 	var payloadCode *string = this.SafeString(errorPayload, "code")
 	if (errorCode != nil) || (errorsList != nil) || (payloadCode != nil) {
 		var message *string = this.SafeStringN(response, []any{"message", "description", "error"})

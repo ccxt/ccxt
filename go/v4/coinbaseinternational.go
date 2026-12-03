@@ -4540,7 +4540,10 @@ func (this *Coinbaseinternational) HandleErrors(code int64, reason string, url s
 	if response == nil {
 		return nil // fallback to default error handler
 	}
-	var error map[string]any = SafeMapTyped(response, "error")
+	var error map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		error, _ = responseMap["error"].(map[string]any)
+	}
 	if error == nil {
 		return nil
 	}
