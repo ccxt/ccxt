@@ -141,7 +141,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        trades = await self.watch_public_multiple('trade', markets, messageHashes, params)
+        trades = await self.watch_public_multiple('trade', markets, messageHashes, None, params)
         first = self.safe_dict(trades, 0)
         tradeSymbol = self.safe_string(first, 'symbol')
         limitResolved = limit
@@ -170,7 +170,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('trade:' + market['symbol'])
-        return await self.un_watch_public_multiple('trade', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('trade', markets, messageHashes, None, params)
 
     async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -232,7 +232,7 @@ class nado(ccxt.async_support.nado):
             if not (market['symbol'] in self.orderbooks):
                 snapshot = await self.fetch_order_book(symbol, limit)
                 self.orderbooks[market['symbol']] = self.order_book(snapshot, limit)
-        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, params)
+        orderbook = await self.watch_public_multiple('book_depth', markets, messageHashes, None, params)
         return orderbook.limit()
 
     async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
@@ -256,7 +256,7 @@ class nado(ccxt.async_support.nado):
             market = self.market(symbolsNormalized[i])
             markets.append(market)
             messageHashes.append('orderbook:' + market['symbol'])
-        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, params)
+        return await self.un_watch_public_multiple('book_depth', markets, messageHashes, None, params)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -313,7 +313,7 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        resultSymbol, resultTimeframe, stored = await self.watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = stored.getLimit(resultSymbol, limit)
@@ -361,7 +361,7 @@ class nado(ccxt.async_support.nado):
             subscriptionParams.append(self.extend({
                 'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
             }, params))
-        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, params, subscriptionParams)
+        return await self.un_watch_public_multiple('latest_candlestick', markets, messageHashes, subscriptionParams, params)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1062,7 +1062,7 @@ class nado(ccxt.async_support.nado):
             'id': id,
         }
 
-    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None):
+    async def watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}):
         url = self.safe_string(self.urls['api']['ws'], 'subscriptions')
         client = self.client(url)
         for i in range(0, len(messageHashes)):
@@ -1102,7 +1102,7 @@ class nado(ccxt.async_support.nado):
         }
         return await self.watch(url, unsubscribeHash, request, unsubscribeHash, subscription)
 
-    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], params: dict = {}, subscriptionParams: list[dict] | None = None) -> bool:
+    async def un_watch_public_multiple(self, streamType: Str, markets: list[Market], messageHashes: list[str], subscriptionParams: list[dict] | None, params: dict = {}) -> bool:
         url = self.safe_string(self.urls['api']['ws'], 'subscriptions')
         client = self.client(url)
         for i in range(0, len(messageHashes)):
