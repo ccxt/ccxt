@@ -994,14 +994,11 @@ public class Independentreserve extends IndependentreserveApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Long pageIndex = this.safeInteger(parameters, "pageIndex", 1);
-        Long limitResolved = java.util.Objects.requireNonNullElse(limit, 50L);
-        if (java.util.Objects.equals(limitResolved, null))
-        {
-            limitResolved = 50L;
-        }
-        Map<String, Object> request = new HashMap<String, Object>();
-        request.put("pageIndex", pageIndex);
-        request.put("pageSize", limitResolved);
+        Long limitResolved = (((java.util.Objects.equals(limit, null)))) ? 50 : limit;
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "pageIndex", pageIndex );
+            put( "pageSize", limitResolved );
+        }};
         Map<String, Object> response = (this.privatePostGetTrades(this.extend(request, parameters))).join();
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))

@@ -1774,7 +1774,7 @@ public class Phemex extends PhemexApi
                 int candleDuration = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
                 if (!java.util.Objects.equals(since, null))
                 {
-                    Long fromSeconds = Math.round(Double.parseDouble(String.valueOf((((double) since) / ((double) 1000)))));
+                    Long fromSeconds = this.parseToInt(Math.round(Double.parseDouble(String.valueOf((((double) since) / ((double) 1000))))));
                     sinceSeconds = fromSeconds;
                     request.put("from", fromSeconds);
                     if (!java.util.Objects.equals(until, null))
@@ -1790,7 +1790,7 @@ public class Phemex extends PhemexApi
                 } else if (!java.util.Objects.equals(until, null))
                 {
                     // when 'to' is defined since is mandatory
-                    Long untilSeconds = Math.round(Double.parseDouble(String.valueOf((((double) until) / ((double) 1000)))));
+                    Long untilSeconds = this.parseToInt(Math.round(Double.parseDouble(String.valueOf((((double) until) / ((double) 1000))))));
                     sinceSeconds = (untilSeconds - ((((long) maxLimit) * ((long) candleDuration))));
                     request.put("from", sinceSeconds);
                     request.put("to", untilSeconds);
