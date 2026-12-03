@@ -2212,6 +2212,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {float} [params.trailingPercent] *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingAmount] *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
      * @param {float} [params.trailingTriggerPrice] *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
@@ -2292,12 +2293,16 @@ class hyperliquid extends hyperliquid$1["default"] {
         if (trailingTriggerPrice !== undefined) {
             action['activationPx'] = this.priceToPrecision(symbol, trailingTriggerPrice);
         }
-        const signature = this.signL1Action(action, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
+        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
             'nonce': nonce,
             'signature': signature,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -2314,7 +2319,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {bool} [params.randomize] whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals)
      * @param {bool} [params.reduceOnly] true or false whether the order is reduce-only
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -2343,19 +2348,19 @@ class hyperliquid extends hyperliquid$1["default"] {
             'type': 'twapOrder',
             'twap': orderObj,
         };
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
+        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
-        if (vaultAddress !== undefined) {
-            request['vaultAddress'] = vaultAddress;
-        }
-        const expiresAfter = this.safeInteger(paramsVault, 'expiresAfter');
         if (expiresAfter !== undefined) {
             request['expiresAfter'] = expiresAfter;
+        }
+        if (vaultAddress !== undefined) {
+            request['vaultAddress'] = vaultAddress;
         }
         const response = await this.privatePostExchange(request);
         // {
@@ -2387,6 +2392,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.priorityFee] the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrders(orders, params = {}) {
@@ -2663,13 +2669,17 @@ class hyperliquid extends hyperliquid$1["default"] {
             }
             orderAction['builder'] = { 'b': wallet, 'f': feeInt };
         }
-        const signature = this.signL1Action(orderAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(orderAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -2690,6 +2700,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.twap] whether the order to cancel is a twap order, (default is false)
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelOrder(id, symbol = undefined, params = {}) {
@@ -2713,6 +2724,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelOrders(ids, symbol = undefined, params = {}) {
@@ -2760,7 +2772,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.expiresAfter] time in ms after which the twap order expires
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @param {string} [params.vaultAddress] the vault address for order
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -2781,21 +2793,20 @@ class hyperliquid extends hyperliquid$1["default"] {
             't': this.parseToNumeric(id),
         };
         const nonce = this.incrementingNonce();
-        const signature = this.signL1Action(action, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(action, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': action,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
-        }
-        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
-        if (expiresAfter !== undefined) {
-            request['expiresAfter'] = expiresAfter;
-            params2 = this.omit(params2, 'expiresAfter');
         }
         const response = await this.privatePostExchange(request);
         //
@@ -2872,9 +2883,13 @@ class hyperliquid extends hyperliquid$1["default"] {
         let vaultAddress = undefined;
         [vaultAddress, params2] = this.handleOptionStringAndParams2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress');
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -2892,6 +2907,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
      * @param {boolean} [params.fast] whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false)
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelOrdersForSymbols(orders, params = {}) {
@@ -2942,9 +2958,13 @@ class hyperliquid extends hyperliquid$1["default"] {
         }
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -2972,6 +2992,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} the api result
      */
     async cancelAllOrdersAfter(timeout, params = {}) {
@@ -2993,9 +3014,13 @@ class hyperliquid extends hyperliquid$1["default"] {
         let vaultAddress = undefined;
         [vaultAddress, params2] = this.handleOptionStringAndParams2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress');
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        const signature = this.signL1Action(cancelAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(cancelAction, nonce, vaultAddress, expiresAfter);
         request['action'] = cancelAction;
         request['signature'] = signature;
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -3131,13 +3156,17 @@ class hyperliquid extends hyperliquid$1["default"] {
         let vaultAddress = undefined;
         [vaultAddress, params2] = this.handleOptionStringAndParams(params2, 'editOrder', 'vaultAddress');
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        const signature = this.signL1Action(modifyAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(modifyAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': modifyAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -3162,6 +3191,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} [params.clientOrderId] client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
      * @param {string} [params.vaultAddress] the vault address for order
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
@@ -3183,6 +3213,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#modify-multiple-orders
      * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrders(orders, params = {}) {
@@ -4316,6 +4347,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} [params.leverage] the rate of leverage, is required if setting trade mode (symbol)
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
     async setMarginMode(marginMode, symbol = undefined, params = {}) {
@@ -4343,13 +4375,17 @@ class hyperliquid extends hyperliquid$1["default"] {
         let vaultAddress = undefined;
         [vaultAddress, params2] = this.handleOptionStringAndParams2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress');
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -4542,6 +4578,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] margin mode must be either [isolated, cross], default is cross
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} response from the exchange
      */
     async setLeverage(leverage, symbol = undefined, params = {}) {
@@ -4566,13 +4603,17 @@ class hyperliquid extends hyperliquid$1["default"] {
         let vaultAddress = undefined;
         [vaultAddress, params2] = this.handleOptionStringAndParams2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress');
         vaultAddress = this.formatVaultAddress(vaultAddress);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             params2 = this.omit(params2, 'vaultAddress');
             request['vaultAddress'] = vaultAddress;
@@ -4598,6 +4639,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     async addMargin(symbol, amount, params = {}) {
@@ -4613,6 +4655,7 @@ class hyperliquid extends hyperliquid$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.vaultAddress] the vault address
      * @param {string} [params.subAccountAddress] sub account user address
+     * @param {int} [params.expiresAfter] timestamp in ms after which the request is rejected by the exchange
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     async reduceMargin(symbol, amount, params = {}) {
@@ -4635,13 +4678,17 @@ class hyperliquid extends hyperliquid$1["default"] {
         };
         const vaultAddressOption = this.handleOptionStringAndParams2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0];
         const vaultAddress = this.formatVaultAddress(vaultAddressOption);
-        const signature = this.signL1Action(updateAction, nonce, vaultAddress);
+        const expiresAfter = this.safeInteger(params, 'expiresAfter');
+        const signature = this.signL1Action(updateAction, nonce, vaultAddress, expiresAfter);
         const request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             // 'vaultAddress': vaultAddress,
         };
+        if (expiresAfter !== undefined) {
+            request['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             request['vaultAddress'] = vaultAddress;
         }
@@ -6472,9 +6519,13 @@ class hyperliquid extends hyperliquid$1["default"] {
             'side': side,
             'amount': amount,
             'price': price,
-            'params': params2,
+            'params': this.omit(params2, 'expiresAfter'),
         };
         const globalParams = {};
+        const expiresAfter = this.safeInteger(params2, 'expiresAfter');
+        if (expiresAfter !== undefined) {
+            globalParams['expiresAfter'] = expiresAfter;
+        }
         if (vaultAddress !== undefined) {
             globalParams['vaultAddress'] = vaultAddress;
         }
