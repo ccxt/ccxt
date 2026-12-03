@@ -78,7 +78,7 @@
                         "stopLossPrice": 383.508
                     }
                 ],
-                "output": "{\"action\":\"open\",\"transaction\":\"sellShort\",\"instrumentId\":1001,\"settlementType\":\"cfd\",\"limitRate\":362.202,\"orderType\":\"limitIOC\",\"units\":0.04,\"stopLossRate\":383.508}"
+                "output": "{\"action\":\"open\",\"transaction\":\"sellShort\",\"instrumentId\":1001,\"settlementType\":\"cfd\",\"limitRate\":362.202,\"orderType\":\"limitIOC\",\"units\":0.04,\"leverage\":5,\"stopLossRate\":383.508}"
             },
             {
                 "description": "spot market buy by cost",
@@ -362,7 +362,7 @@
                         "stopLossPrice": 400
                     }
                 ],
-                "output": "{\"action\":\"open\",\"transaction\":\"sellShort\",\"instrumentId\":1001,\"settlementType\":\"cfd\",\"orderType\":\"mkt\",\"amount\":14,\"orderCurrency\":\"usd\",\"stopLossRate\":400}"
+                "output": "{\"action\":\"open\",\"transaction\":\"sellShort\",\"instrumentId\":1001,\"settlementType\":\"cfd\",\"orderType\":\"mkt\",\"amount\":14,\"orderCurrency\":\"usd\",\"leverage\":5,\"stopLossRate\":400}"
             }
         ],
         "editOrder": [

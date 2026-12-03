@@ -275,7 +275,7 @@ export default class etoro extends Exchange {
                 },
                 'createOrder': {
                     'leverage': 5,
-                }
+                },
             },
             'features': {
                 'default': {
@@ -525,9 +525,9 @@ export default class etoro extends Exchange {
      * @name etoro#fetchInstrumentsSearchData
      * @description fetches conversion rates and listing status of all instruments, indexed by instrument id
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-instruments.md
-     * @returns {object} a dictionary of search entries indexed by instrument id
+     * @returns {object[]} a list of search entries
      */
-    async fetchInstrumentsSearchData (): Promise<Dict> {
+    async fetchInstrumentsSearchData (): Promise<any[]> {
         const pageSize = 5000;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
         const maxPages = this.safeInteger (fetchMarketOptions, 'maxPagesForSearch', 10);
@@ -557,10 +557,11 @@ export default class etoro extends Exchange {
             //
             const items = this.safeList (response, 'items', []);
             const totalItems = this.safeInteger (response, 'totalItems', 0);
-            result = result.concat (items);
+            result = this.arrayConcat (result, items);
             const itemsLength = items.length;
+            const resultLength = result.length;
             const failureBufferNum = 10;
-            if (itemsLength < pageSize - failureBufferNum || result.length >= totalItems) {
+            if ((itemsLength < pageSize - failureBufferNum) || (resultLength >= totalItems)) {
                 break;
             }
         }
@@ -571,11 +572,11 @@ export default class etoro extends Exchange {
      * @ignore
      * @method
      * @name etoro#fetchFuturesInstruments
-     * @description fetches the expiry and multiplier of CME futures instruments, indexed by instrument id
+     * @description fetches the expiry and multiplier of CME futures instruments
      * @see https://api-portal.etoro.com/api-reference/market-data/search-for-securities-instruments-by-id-or-symbol.md
-     * @returns {object} a dictionary of futures instruments indexed by instrument id
+     * @returns {object[]} a list of futures instruments
      */
-    async fetchFuturesInstruments (): Promise<Dict> {
+    async fetchFuturesInstruments (): Promise<any[]> {
         let result: any[] = [];
         let pageToken: Str = undefined;
         const fetchMarketOptions = this.safeDict (this.options, 'fetchMarkets', {});
@@ -1291,56 +1292,130 @@ export default class etoro extends Exchange {
     /**
      * @method
      * @name etoro#fetchBalance
-     * @description query for balance and get the amount of funds available for trading or funds locked in orders and positions
+     * @description query for balance and get the amount of funds available for trading or funds locked in orders and positions, the real (unleveraged) holdings of stocks, etfs and crypto are returned as balances of their base currency
      * @see https://api-portal.etoro.com/api-reference/trading--real/get-a-filtered-aggregated-portfolio-snapshot.md
      * @see https://api-portal.etoro.com/api-reference/trading--demo/get-a-filtered-aggregated-portfolio-snapshot.md
+     * @see https://api-portal.etoro.com/api-reference/trading--real/get-instrument-breakdown.md
+     * @see https://api-portal.etoro.com/api-reference/trading--demo/get-instrument-breakdown-demo.md
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [balance structure](https://docs.ccxt.com/?id=balance-structure)
+     * @returns {object} a [balance structure](https://docs.ccxt.com/?id=balance-structure), info is the composite { aggregatePortfolio, instrumentBreakdown } of both raw responses
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
-        let response = undefined;
+        // the two calls stay sequential, the static request test records the first request only
+        let portfolio = undefined;
         if (this.isSandboxModeEnabled) {
-            response = await this.privateGetV1TradingInfoDemoAggregatePortfolio (params);
+            portfolio = await this.privateGetV1TradingInfoDemoAggregatePortfolio (params);
         } else {
-            response = await this.privateGetV1TradingInfoAggregatePortfolio (params);
+            portfolio = await this.privateGetV1TradingInfoAggregatePortfolio (params);
         }
+        // the aggregate portfolio does not tell real holdings from cfd positions, the breakdown has the settlement type of each position
+        const breakdownRequest: Dict = {
+            'positionLevel': 'Normal',
+            'orderLevel': 'None',
+        };
+        const breakdown = await this.fetchInstrumentBreakdown (breakdownRequest);
+        const response: Dict = {
+            'aggregatePortfolio': portfolio,
+            'instrumentBreakdown': breakdown,
+        };
         return this.parseBalance (response);
     }
 
     override parseBalance (response: Dict): Balances {
         //
         //     {
-        //         "cid": 34374239,
-        //         "timestamp": "2026-11-27T10:05:52.527",
-        //         "accountCurrency": "USD",
-        //         "accountTotals": {
-        //             "accountAvailableCash": 99969.01,
-        //             "accountAvailableMargin": 99969.01,
-        //             "cryptoAvailableMargin": 99969.01,
-        //             "accountFrozenCash": 15,
-        //             "accountCurrentPnl": 0,
-        //             "accountTotalValue": 99984.01,
-        //             "accountTotalUsedMargin": 15,
-        //             "accountBalance": 99984.01
+        //         "aggregatePortfolio": {
+        //             "cid": 32932628,
+        //             "timestamp": "2026-12-02T19:43:52.4627227Z",
+        //             "accountCurrency": "USD",
+        //             "tradingFundingType": "cash",
+        //             "accountTotals": {
+        //                 "accountAvailableCash": 154.36,
+        //                 "accountAvailableMargin": 154.36,
+        //                 "cryptoAvailableMargin": 154.36,
+        //                 "accountFrozenCash": 0,
+        //                 "accountCurrentPnl": 1.53,
+        //                 "accountTotalValue": 214.01,
+        //                 "accountTotalUsedMargin": 58.12,
+        //                 "accountBalance": 154.36
+        //             },
+        //             "instrumentAggregates": [ { "instrumentId": 1001, "netUnits": 0.08, "totalMarginAccountCurrency": 28.12, ... } ],
+        //             "mirrors": []
         //         },
-        //         "instrumentAggregates": [ ... ],
-        //         "mirrors": []
+        //         "instrumentBreakdown": {
+        //             "accountCurrency": "USD",
+        //             "timestamp": "2026-12-02T19:43:53.1182264Z",
+        //             "instruments": [
+        //                 {
+        //                     "instrumentId": 1001,
+        //                     "symbol": "AAPL",
+        //                     "positions": [ { "positionId": 3652075230, "instrumentId": 1001, "settlementType": "real", "direction": "long", "units": 0.08, "marginAcctCcy": 28.12, ... } ]
+        //                 }
+        //             ]
+        //         }
         //     }
         //
-        const timestamp = this.parse8601 (this.safeString (response, 'timestamp'));
+        const portfolio = this.safeDict (response, 'aggregatePortfolio', response);
+        const breakdown = this.safeDict (response, 'instrumentBreakdown', {});
+        const timestamp = this.parse8601 (this.safeString (portfolio, 'timestamp'));
         const result: Dict = {
             'info': response,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
-        const totals = this.safeDict (response, 'accountTotals', {});
-        const code = this.safeString (response, 'accountCurrency', 'USD');
+        // the real (settled) positions are owned assets, they become balances of their base currency
+        const holdings: Dict = {};
+        let holdingsMargin: Str = '0';
+        const instruments = this.safeList (breakdown, 'instruments', []);
+        for (let i = 0; i < instruments.length; i++) {
+            const instrument = instruments[i];
+            const positions = this.safeList (instrument, 'positions', []);
+            for (let j = 0; j < positions.length; j++) {
+                const position = positions[j];
+                if (this.safeStringLower (position, 'settlementType') !== 'real') {
+                    continue; // cfd, futures and margin positions are not owned, their margin stays in the account currency
+                }
+                const instrumentId = this.safeString (position, 'instrumentId', this.safeString (instrument, 'instrumentId'));
+                const market = this.safeEtoroMarket (instrumentId, 'real');
+                let holdingCode = this.safeString (market, 'base');
+                if (holdingCode === undefined) {
+                    holdingCode = this.safeCurrencyCode (this.safeString (position, 'symbol', this.safeString (instrument, 'symbol')));
+                }
+                if (holdingCode === undefined) {
+                    continue;
+                }
+                const units = this.safeString (position, 'units', '0');
+                const previous = this.safeString (holdings, holdingCode, '0');
+                holdings[holdingCode] = Precise.stringAdd (previous, units);
+                holdingsMargin = Precise.stringAdd (holdingsMargin, this.safeString (position, 'marginAcctCcy', '0'));
+            }
+        }
+        const totals = this.safeDict (portfolio, 'accountTotals', {});
+        const code = this.safeString (portfolio, 'accountCurrency', 'USD');
+        // the used margin covers the pending orders, the cfd and copy trading margins and the money invested into the real holdings,
+        // the latter is listed as the holdings themselves, so it is subtracted, the frozen cash of the pending orders is a lower bound
+        const usedMargin = this.safeString (totals, 'accountTotalUsedMargin', '0');
+        const frozenCash = this.safeString (totals, 'accountFrozenCash', '0');
+        const used = Precise.stringMax (Precise.stringSub (usedMargin, holdingsMargin), frozenCash);
+        const free = this.safeString (totals, 'accountAvailableCash');
         const account = this.account ();
-        // the total value includes the cash, the pending orders and the current value of the open positions
-        account['free'] = this.safeString (totals, 'accountAvailableCash');
-        account['total'] = this.safeString (totals, 'accountTotalValue');
+        account['free'] = free;
+        account['used'] = used;
+        account['total'] = Precise.stringAdd (free, used);
         result[code] = account;
+        const holdingCodes = Object.keys (holdings);
+        for (let i = 0; i < holdingCodes.length; i++) {
+            const holdingCode = holdingCodes[i];
+            if (holdingCode in result) {
+                continue;
+            }
+            const holding = this.account ();
+            holding['free'] = holdings[holdingCode];
+            holding['used'] = '0';
+            holding['total'] = holdings[holdingCode];
+            result[holdingCode] = holding;
+        }
         return this.safeBalance (result);
     }
 
