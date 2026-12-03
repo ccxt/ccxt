@@ -175,10 +175,6 @@ impl Value {
         Value::Int(n)
     }
 
-    pub fn float(f: f64) -> Self {
-        Value::Float(f)
-    }
-
     pub fn bool(b: bool) -> Self {
         Value::Bool(b)
     }

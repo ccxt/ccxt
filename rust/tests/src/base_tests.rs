@@ -64,7 +64,7 @@ fn test_precise_to_precision() -> Result<(), String> {
 fn test_value_basics() -> Result<(), String> {
     let s = Value::str("hi");
     let i = Value::int(42);
-    let f = Value::float(1.5);
+    let f = Value::Float(1.5);
     let b = Value::bool(true);
     let n = Value::Null;
     assert_true!(matches!(s, Value::Str(_)) && s.as_str()  == Some("hi"), "Value::Str");
