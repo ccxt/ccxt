@@ -2354,9 +2354,9 @@ public partial class bitget : ccxt.bitget
         bool isSpot = !((order != null && ((IDictionary<string, object>)order).ContainsKey("posMode")));
         bool isMargin = ((order != null && ((IDictionary<string, object>)order).ContainsKey("loanType")));
         string? category = this.safeStringLower(order, "category");
-        if (category == "spot")
+        if ((category != null))
         {
-            isSpot = true;
+            isSpot = (category == "spot") || (category == "margin");
         }
         if (category == "margin")
         {
@@ -2448,6 +2448,13 @@ public partial class bitget : ccxt.bitget
             }
         }
         remaining = Precise.stringSub(totalAmount, totalFilled);
+        string? timeInForce = this.safeStringUpper2(order, "force", "timeInForce");
+        bool? postOnly = null;
+        if (timeInForce == "POST_ONLY")
+        {
+            postOnly = true;
+            timeInForce = "PO";
+        }
         return this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "symbol", symbol },
@@ -2457,8 +2464,8 @@ public partial class bitget : ccxt.bitget
             { "datetime", this.iso8601(timestamp) },
             { "lastTradeTimestamp", this.safeInteger2(order, "uTime", "updatedTime") },
             { "type", type },
-            { "timeInForce", this.safeStringUpper2(order, "force", "timeInForce") },
-            { "postOnly", null },
+            { "timeInForce", timeInForce },
+            { "postOnly", postOnly },
             { "side", side },
             { "price", price },
             { "triggerPrice", triggerPrice },
