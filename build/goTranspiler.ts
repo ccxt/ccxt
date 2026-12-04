@@ -23110,7 +23110,7 @@ function h145g06StrengthenedMethods (): Record<string, Record<string, string>> {
         'Dydx': { 'RetrieveCredentials': 'map[string]any', 'SignOnboardingAction': 'map[string]any' },
         'Extended': { 'GetExtendedStarkAmount': '*string', 'GetExtendedDomainHash': '*string' },
         'Bitrue': { 'ConvertFromRawQuantity': '*float64', 'FindSwapMarketByWsBaseQuote': 'map[string]any' },
-        'Binance': { 'GetStockUnifiedSymbol': '*string', 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
+        'Binance': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
         'Kucoin': { 'GetCurrentPosition': 'map[string]any' },
         'Aster': { 'ParseAccountPosition': 'map[string]any', 'ParseAccountPositions': '[]any' },
         'Bigone': { 'ParseContractBidsAsks': '[]any' },
@@ -23166,7 +23166,6 @@ function h145g06CallReturnTypes (): Record<string, string> {
         'GetExtendedDomainHash': '*string',
         'ConvertFromRawQuantity': '*float64',
         'FindSwapMarketByWsBaseQuote': 'map[string]any',
-        'GetStockUnifiedSymbol': '*string',
         'GetCurrentPosition': 'map[string]any',
         'ParseAccountPosition': 'map[string]any',
         'ParseAccountPositions': '[]any',
@@ -23261,9 +23260,6 @@ function h145g06StrengthenMethodReturns (content: string): string {
         } else if ((recv === 'Bitrue') && (meth === 'ConvertFromRawQuantity')) {
             if (!/^\treturn \(\*rawQuantity \* \*contractSize\)$/m.test (body) || /\bres\b/.test (body)) { continue; }
             body = body.replace (/^(\t)return (\(\*rawQuantity \* \*contractSize\))$/m, '$1res := $2\n$1return &res');
-        } else if ((recv === 'Binance') && (meth === 'GetStockUnifiedSymbol')) {
-            if (!/^\treturn \*stockSymbol \+ "\/" \+ quote$/m.test (body) || /\bres\b/.test (body)) { continue; }
-            body = body.replace (/^(\t)return (\*stockSymbol \+ "\/" \+ quote)$/m, '$1res := $2\n$1return &res');
         } else if ((recv === 'Nado') && (meth === 'CreateOrderAppendix')) {
             if (!/^\tvar appendix any = "1"(?: \/\/[^\n]*)?$/m.test (body) || /\bappendixStr\b/.test (body)) { continue; }
             body = body.replace (/^(\t)var appendix any = "1"([^\n]*)$/m, '$1appendixStr := "1"$2\n$1var appendix *string = &appendixStr');
@@ -23303,9 +23299,10 @@ function h145g06FreshName (fnText: string, base: string, used: Set<string>): str
     return cand;
 }
 
-function h145g06SplitTrailingComment (rawLine: string, maskedLine: string): [ string, string ] {
-    const codeLen = maskedLine.trimEnd ().length;
-    const code = rawLine.slice (0, codeLen).trimEnd ();
+function h145g06SplitTrailingComment (rawLine: string, _maskedLine: string): [ string, string ] {
+    const noStr = goMaskGoCode (rawLine, false);
+    const cIdx = noStr.indexOf ('//');
+    const code = (cIdx >= 0 ? rawLine.slice (0, cIdx) : rawLine).trimEnd ();
     const trail = rawLine.slice (code.length);
     return [ code, trail ];
 }
@@ -23361,6 +23358,9 @@ function h145g06TypedGoLocals (path: string, content: string): string {
             const badOpRx = new RegExp ('&' + lhs + '\\b|\\*' + lhs + '\\b|\\[' + lhs + '\\]|(?<![\\w.])' + lhs + '\\[|(?<![\\w.])' + lhs + '\\s*\\(');
             const safeStrRx = new RegExp ('this\\.Safe\\w+\\(' + lhs + ',\\s*"');
             const safeIntRx = new RegExp ('this\\.Safe\\w+\\(' + lhs + ',\\s*\\d+\\b');
+            const safeNDictRx = new RegExp ('this\\.Safe\\w+N\\(' + lhs + ',\\s*\\[\\]any\\{[^}]*"');
+            const safeNListRx = new RegExp ('this\\.Safe\\w+N\\(' + lhs + ',\\s*\\[\\]any\\{[^}]*\\b\\d+\\b');
+            const dynamicTypeRx = new RegExp ('this\\.(?:IsArray|IsDictionary|ToArray)\\(' + lhs + '\\)');
             const parseArgRx = new RegExp ('\\(' + lhs + '(?:,|\\))');
             let safe = true;
             let seenUse = false;
@@ -23370,12 +23370,12 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                 const ml = masked[j];
                 if (!word.test (ml)) { continue; }
                 seenUse = true;
-                if (redeclRx.test (ml) || assertRx.test (ml) || goTextWritesName (ml, lhs) || multiWriteRx.test (ml) || badOpRx.test (ml) || h145g06HasNonNilEq (ml, lhs)) {
+                if (redeclRx.test (ml) || assertRx.test (ml) || goTextWritesName (ml, lhs) || multiWriteRx.test (ml) || badOpRx.test (ml) || dynamicTypeRx.test (ml) || h145g06HasNonNilEq (ml, lhs)) {
                     safe = false; break;
                 }
                 const rawCode = h145g06SplitTrailingComment (lines[j], ml)[0];
-                if (safeStrRx.test (rawCode)) { hasDict = true; }
-                if (safeIntRx.test (rawCode)) { hasList = true; }
+                if (safeStrRx.test (rawCode) || safeNDictRx.test (rawCode)) { hasDict = true; }
+                if (safeIntRx.test (rawCode) || safeNListRx.test (rawCode)) { hasList = true; }
                 if (dictParseRe.test (ml) && parseArgRx.test (ml)) { hasDict = true; }
                 if (listParseRe.test (ml) && parseArgRx.test (ml)) { hasList = true; }
             }
@@ -23591,7 +23591,7 @@ function h145g06TypedGoLocals (path: string, content: string): string {
                 const switchRx = new RegExp ('\\bswitch\\s+(?:\\w+\\s*:=\\s*)?' + name + '\\b');
                 const nilCmpRx = new RegExp ('(?<![\\w.])' + name + '\\s*[!=]=\\s*nil\\b|\\bnil\\s*[!=]=\\s*' + name + '\\b');
                 const mapKeyRx = new RegExp ('\\[' + name + '\\]');
-                const singleWriteRx = new RegExp ('^(\\t+)' + name + ' = (.+)$');
+                const singleWriteRx = new RegExp ('^(\\t+)' + name + ' =(.*)$');
                 const tupleWriteRx = new RegExp ('^(\\t+)(\\w+),\\s*(\\w+) = this\\.(\\w+)\\(');
                 const queryLenAssertRx = new RegExp ('^(\\t+)if (\\w+), _ := ' + name + '\\.\\(map\\[string\\]any\\); len\\(\\2\\) > 0 \\{$');
 
@@ -23709,6 +23709,11 @@ function h145g06TypedGoLocalsSelfTest (ok: SelfTestOk): void {
     const mapLitFn = 'package ccxt\n\nfunc (this *Ex) F(params map[string]any) {\n\tvar query any = map[string]any{}\n\tquery = this.Omit(params, "a")\n\tif queryMap, _ := query.(map[string]any); len(queryMap) > 0 {\n\t\t_ = query\n\t}\n}\n';
     const mapLitOut = h145g06TypedGoLocals ('go/v4/ex.go', mapLitFn);
     ok (mapLitOut.includes ('var query map[string]any = map[string]any{}') && mapLitOut.includes ('query = this.OmitDict(params, "a")') && mapLitOut.includes ('if len(query) > 0 {'), 'mapLit OmitDict + len simplify: ' + mapLitOut);
-    const asserted = 'package ccxt\n\nfunc (this *Binance) F(stock *string) {\n\tvar symbol any = this.GetStockUnifiedSymbol(stock, "USDC")\n\tif wsKey, ok := symbol.(string); ok {\n\t\t_ = wsKey\n\t}\n}\n';
-    ok (h145g06TypedGoLocals ('go/v4/pro/binance.go', asserted) === asserted, 'type-asserted call local stays any');
+    const idxMixedN = 'package ccxt\n\nfunc (this *BaseExchange) F(input []any) {\n\tfor i := 0; i < len(input); i++ {\n\t\tvar entry any = input[i]\n\t\tvar u *string = this.SafeString(entry, "id")\n\t\tu = this.SafeStringN(entry, []any{"id", "timestamp", 0})\n\t\t_ = u\n\t}\n}\n';
+    ok (h145g06TypedGoLocals ('go/v4/exchange_generated.go', idxMixedN) === idxMixedN, 'mixed SafeStringN dict+list indexed row stays any');
+    const strLitWrite = 'package ccxt\n\nfunc (this *Bithumb) F(order map[string]any) {\n\tvar remaining any = this.FixCommaNumber(this.SafeString(order, "r"))\n\tif remaining == nil {\n\t\tremaining = "0"\n\t}\n\t_ = remaining\n}\n';
+    const strLitOut = h145g06TypedGoLocals ('go/v4/bithumb.go', strLitWrite);
+    ok (strLitOut.includes ('var remaining *string = this.FixCommaNumber(') && strLitOut.includes ('remainingVal := "0"\n\t\tremaining = &remainingVal'), 'string literal write wrapped to *string: ' + strLitOut);
+    const asserted = 'package ccxt\n\nfunc (this *Phemex) F(ep *string) {\n\tvar p any = this.FromEp(ep)\n\tif s, ok := p.(string); ok {\n\t\t_ = s\n\t}\n}\n';
+    ok (h145g06TypedGoLocals ('go/v4/phemex.go', asserted) === asserted, 'type-asserted call local stays any');
 }
