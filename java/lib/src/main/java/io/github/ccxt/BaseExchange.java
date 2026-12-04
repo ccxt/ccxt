@@ -96,7 +96,7 @@ public class BaseExchange implements SharedExchangeSurface {
     // exponential reconnect backoff with rng-free jitter, mirrors ts/src/base/Exchange.ts
     // calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
     public int calculateWsBackoffDelay(String urlKey) {
-        Object backoff = this.safeValue(this.safeValue(this.options, "ws"), "backoff");
+        Map<String, Object> backoff = this.safeDict(this.safeDict(this.options, "ws", null), "backoff", null);
         long base = this.safeInteger(backoff, "base", 1000L);
         long factor = this.safeInteger(backoff, "factor", 2L);
         long maxDelay = this.safeInteger(backoff, "max", 60000L);
@@ -618,7 +618,7 @@ public class BaseExchange implements SharedExchangeSurface {
     public Object triggerOrders;
     public boolean newUpdates;
     public Object positions;
-    public Map<String, Object> positionsByType = new ConcurrentHashMap<>();
+    public Map<String, io.github.ccxt.ws.ArrayCache> positionsByType = new ConcurrentHashMap<>();
 
     // properties that had { get; set; } in C#
     // public Object wssProxy = null;
@@ -761,8 +761,8 @@ public class BaseExchange implements SharedExchangeSurface {
 
         this.commonCurrencies = (Map<String, Object>) this.safeValue(extendedProperties, "commonCurrencies");
 
-        Object subVal = this.safeValue(extendedProperties, "substituteCommonCurrencyCodes", Boolean.TRUE);
-        this.substituteCommonCurrencyCodes = (subVal != null) ? (Boolean) subVal : true;
+        Boolean subVal = this.safeBool(extendedProperties, "substituteCommonCurrencyCodes", true);
+        this.substituteCommonCurrencyCodes = (subVal != null) ? subVal : true;
 
         // this.name       = SafeMethods.SafeStringTyped(extendedProperties, "name", "");
         this.httpsProxy = SafeMethods.SafeString(extendedProperties, "httpsProxy");
@@ -1446,6 +1446,12 @@ public class BaseExchange implements SharedExchangeSurface {
     // SafeValue / SafeValueN
     public Object safeValue(Object obj, Object key, Object... defaultValue) {
         return SafeMethods.SafeValue(obj, key, defaultValue);
+    }
+
+    // Typed map values (e.g. clients, positionsByType, orderbooks) preserve their value type on 2-arg reads
+    @SuppressWarnings("unchecked")
+    public <T> T safeValue(java.util.Map<String, T> obj, Object key) {
+        return (T) SafeMethods.SafeValue(obj, key);
     }
 
     public Object safeValue2(Object obj, Object key1, Object key2, Object... defaultValue) {
@@ -2315,7 +2321,7 @@ public class BaseExchange implements SharedExchangeSurface {
     @SuppressWarnings("unchecked")
     public Client client(String url) {
         return this.clientsMap().computeIfAbsent(url, u -> {
-                    Object wsOptions = this.safeValue(this.safeValue(this.options, "ws", new java.util.HashMap<String, Object>()), "options", new java.util.HashMap<String, Object>());
+                    Map<String, Object> wsOptions = this.safeDict(this.safeDict(this.options, "ws", new java.util.HashMap<String, Object>()), "options", new java.util.HashMap<String, Object>());
                     long keepAlive = 30000;
                     if (this.safeValue(wsOptions, "keepAlive") instanceof Number n) keepAlive = n.longValue();
                     boolean decompressBin = true;
@@ -4539,7 +4545,7 @@ public class BaseExchange implements SharedExchangeSurface {
         // routed methods like "watchTrades > watchTradesForSymbols" (handleParamString of callerMethodName)
         String callerMethodName = this.safeString(parameters, "callerMethodName", java.util.Objects.toString(methodName, null));
         java.util.Map<String, Object> paramsCallerMethodName = (callerMethodName != null) ? this.omit(parameters, "callerMethodName") : parameters;
-        Object exchangeWideMethodOptions = this.safeValue(this.options, callerMethodName);
+        Map<String, Object> exchangeWideMethodOptions = this.safeDict(this.options, callerMethodName, null);
         if (exchangeWideMethodOptions != null) {
             value = this.safeValue2(exchangeWideMethodOptions, optionName, defaultOptionName);
         }
@@ -4711,6 +4717,29 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public Boolean safeBoolN(Object dictionaryOrList, Object keys, Object defaultValue) {
         return this.safeValueN(dictionaryOrList, keys, defaultValue) instanceof Boolean value ? value : (defaultValue instanceof Boolean fallback ? fallback : null);
+    }
+
+    // Dict-only subclasses override the Map overload; list-capable subclasses override this Object front directly
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters) {
+        if (parameters == null || parameters instanceof Map<?, ?>) {
+            return this.sign(path, api, method, (Map<String, Object>) parameters);
+        }
+        return new HashMap<String, Object>() {{
+            put("url", null);
+            put("method", null);
+            put("headers", null);
+            put("body", null);
+        }};
+    }
+
+    protected Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters) {
+        return new HashMap<String, Object>() {{
+            put("url", null);
+            put("method", null);
+            put("headers", null);
+            put("body", null);
+        }};
     }
 
     // ------------------------------------------------------------------------

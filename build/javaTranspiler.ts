@@ -78,6 +78,8 @@ import { installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJa
 import { installJavaH143J05Locals, nativeJavaH143J05SumNumberLocals } from './java-local-types.js';
 // ---- H143-J06: paren-expr and null-init concrete Java locals
 import { installJavaH143J06ParenAndNullLocals } from './java-local-types.js';
+// ---- H144-J05: typed Java safeValue, omit, safeDict, safeList & container locals
+import { installJavaH144J05SafeAndContainerLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -196,6 +198,8 @@ const JAVA_HAND_WRITTEN_PAIR_METHODS = [
     'throwExactlyMatchedException', 'throwBroadlyMatchedException',
     // hand-written: each credential is read from its own declared field
     'checkRequiredCredentials',
+    // hand-written: Object front dispatches Map arguments to the typed Map overload
+    'sign',
 ];
 // Exchange is the thin concrete tier over BaseExchange. The 62 symbol-based trading methods (createOrder/fetchTicker/fetchOrders/editOrder/... + watch*) live in the TS `export def...
 const EXCHANGE_METHODS_FILE = './java/lib/src/main/java/io/github/ccxt/Exchange.java';
@@ -1086,6 +1090,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH143J04ContainerLocals,
     installJavaH143J05Locals,
     installJavaH143J06ParenAndNullLocals,
+    installJavaH144J05SafeAndContainerLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
