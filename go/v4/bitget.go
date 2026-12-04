@@ -8175,7 +8175,7 @@ func (this *Bitget) ParseOrder(order any, optionalArgs ...any) Order {
 		var feeResult map[string]any = SafeMapTyped(feeDetail, 0)
 		var utaFee *string = this.SafeString(feeResult, "fee")
 		fee = map[string]any{
-			"cost":     this.ParseNumber(Precise.StringNeg(utaFee)),
+			"cost":     this.ParseNumber(utaFee),
 			"currency": marketResolved["settle"],
 		}
 	} else {

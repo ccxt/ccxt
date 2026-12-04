@@ -2558,8 +2558,8 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 	var isSpot bool = !(ccxt.InOp(order, "posMode"))
 	var isMargin bool = (ccxt.InOp(order, "loanType"))
 	var category *string = this.SafeStringLower(order, "category")
-	if category != nil && *category == "spot" {
-		isSpot = true
+	if category != nil {
+		isSpot = (category != nil && *category == "spot") || (category != nil && *category == "margin")
 	}
 	if category != nil && *category == "margin" {
 		isMargin = true
@@ -2642,6 +2642,12 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		}
 	}
 	remaining = ccxt.Precise.StringSub(totalAmount, totalFilled)
+	var timeInForce *string = this.SafeStringUpper2(order, "force", "timeInForce")
+	var postOnly any = nil
+	if timeInForce != nil && *timeInForce == "POST_ONLY" {
+		postOnly = true
+		timeInForce = ccxt.SafeStringPtr("PO")
+	}
 	return ccxt.OrderToMap(this.SafeOrder(map[string]any{
 		"info":               order,
 		"symbol":             symbol,
@@ -2651,8 +2657,8 @@ func (this *Bitget) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 		"datetime":           this.Iso8601(timestamp),
 		"lastTradeTimestamp": this.SafeInteger2(order, "uTime", "updatedTime"),
 		"type":               typeVar,
-		"timeInForce":        this.SafeStringUpper2(order, "force", "timeInForce"),
-		"postOnly":           nil,
+		"timeInForce":        timeInForce,
+		"postOnly":           postOnly,
 		"side":               side,
 		"price":              price,
 		"triggerPrice":       triggerPrice,
