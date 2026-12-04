@@ -18827,7 +18827,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
         const declRe = /^([ \t]*)let (mut )?params = get_arg\(optional_args, (\d+), Value::Map\(\{\n[ \t]*let m = indexmap::IndexMap::new\(\);\n[ \t]*m\n[ \t]*\}\)\);$/gm;
         const allEdits: H143R05Edit[] = [];
         const grown = new Map<number, number>();
-        const intoValCalleeRe = /^self\.(?:parent\.)?(?:check_type_param|check_intx_portfolio_param|handle_param_string2?|handle_option_(?:(?:string|bool|integer)_)?and_params2?|handle_trigger_prices_and_params|handle_public_address|get_network_code_for_currency|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)$/;
+        const intoValCalleeRe = /^self\.(?:parent\.)?(?:handle_param_string2?|handle_option_(?:(?:string|bool|integer)_)?and_params2?|handle_trigger_prices_and_params|omit(?:_t|_o)?|extend(?:_t)?|safe_[a-z0-9_]+)$/; 
         const immediateCallee = (str: string, at: number): string => {
             let depth = 0;
             for (let j = at - 1; j >= 0; j--) {
@@ -18908,7 +18908,7 @@ function h145r06MovesAndParamsPromotion(content: string): string {
                     edits.push({ start: abs, end: abs + 6, text: '&params' });
                     continue;
                 }
-                if (/\b(?:self\.(?:parent\.)?(?:extend(?:_t)?|omit(?:_t|_o)?|handle_param_string2?|handle_option_(?:(?:string|bool|integer)_)?and_params2?|handle_trigger_prices_and_params|handle_public_address|get_network_code_for_currency)|Value::from)\($/.test(preM) && /^[,)]/.test(afterM)) continue;
+                if (/\b(?:self\.(?:parent\.)?(?:extend(?:_t)?|omit(?:_t|_o)?|handle_param_string2?|handle_option_(?:(?:string|bool|integer)_)?and_params2?|handle_trigger_prices_and_params)|Value::from)\($/.test(preM) && /^[,)]/.test(afterM)) continue;
                 if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^\s*[,);\]}]/.test(afterM)) {
                     edits.push({ start: abs, end: abs + 6, text: 'Value::Dict(params)' });
                     continue;
