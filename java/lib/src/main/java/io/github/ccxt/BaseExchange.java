@@ -4731,13 +4731,19 @@ public class BaseExchange implements SharedExchangeSurface {
     private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Boolean> SIGN_HAS_MAP_OVERRIDE = new java.util.concurrent.ConcurrentHashMap<>();
 
     private boolean hasMapSignOverride() {
-        return SIGN_HAS_MAP_OVERRIDE.computeIfAbsent(this.getClass(), cls -> {
-            try {
-                return cls.getMethod("sign", String.class, List.class, String.class, Map.class).getDeclaringClass() != BaseExchange.class;
-            } catch (NoSuchMethodException e) {
-                return false;
-            }
-        });
+        Class<?> cls = this.getClass();
+        Boolean cached = SIGN_HAS_MAP_OVERRIDE.get(cls);
+        if (cached != null) {
+            return cached;
+        }
+        boolean result;
+        try {
+            result = cls.getMethod("sign", String.class, List.class, String.class, Map.class).getDeclaringClass() != BaseExchange.class;
+        } catch (NoSuchMethodException e) {
+            result = false;
+        }
+        SIGN_HAS_MAP_OVERRIDE.put(cls, result);
+        return result;
     }
 
     // Dict-only subclasses override the Map overload; list-capable subclasses override this Object front directly

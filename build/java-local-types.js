@@ -22021,7 +22021,8 @@ function h144j05IdentDeclaredType (printer, id, typed) {
     try { decl = printer.getChecker ().getSymbolAtLocation (id)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
     if (decl !== undefined) {
         const own = typed.get (decl) ?? PAIR_BOUND_TYPES.get (decl) ?? HANDLE_TYPED_BINDINGS.get (decl)
-            ?? printer.javaDeclaredLocalTypeResolver?.(decl) ?? printer.javaDeclaredLocalType?.(decl);
+            ?? printer.javaDeclaredLocalTypeResolver?.(decl) ?? printer.javaDeclaredLocalType?.(decl)
+            ?? printer._javaUninitializedDeclaredTypes?.get (decl);
         if (own !== undefined) { return own; }
         if (ts.isParameterDeclaration (decl)) {
             return decl.initializer !== undefined
@@ -22047,11 +22048,23 @@ function h144j05ParamHasNoBadWrites (printer, param) {
     }
     return true;
 }
+const H144J05_MAP_AS_NAMES = new Set ([ 'Dict', 'NullableDict', 'Market', 'MarketInterface', ]);
+function h144j05UnwrapMapAs (node) {
+    let v = unwrapParens (node);
+    while (v !== undefined && ts.isAsExpression (v)) {
+        const t = v.type;
+        const name = ts.isTypeReferenceNode (t) && ts.isIdentifier (t.typeName) ? t.typeName.text : undefined;
+        if (!H144J05_MAP_AS_NAMES.has (name)) { break; }
+        v = unwrapParens (v.expression);
+    }
+    return v;
+}
 function h144j05MapExpr (printer, node, declaration, typed, depth = 0) {
     if (depth > 4) { return false; }
-    const v = h143j04UnwrapDictAs (node);
+    const v = h144j05UnwrapMapAs (node);
     if (v === undefined) { return false; }
     if (isNullishInitializer (v)) { return 'NULL'; }
+    if (v.kind === ts.SyntaxKind.AwaitExpression && h143j04NormType (awaitedThisCallType (v)) === 'Map<String,Object>') { return true; }
     if (ts.isObjectLiteralExpression (v)) { return literalObjectLiteralIsPlain (v); }
     if (javaBaseMapField (printer, v)) { return true; }
     if (ts.isIdentifier (v)) {
@@ -22076,12 +22089,15 @@ function h144j05MapExpr (printer, node, declaration, typed, depth = 0) {
             const file = resolved?.getSourceFile?.()?.fileName;
             if (file !== undefined && COLLECTION_SOURCE_FILE.test (file) && h144j05MapExpr (printer, v.arguments[0], declaration, typed, depth + 1) === true) { return true; }
         }
+        const col = collectionCallInfo (printer, v);
+        if (col !== undefined && !col.cast && h143j04NormType (col.type) === 'Map<String,Object>') { return true; }
     }
     return false;
 }
 function h144j05AwaitedListExpr (printer, node) {
     const v = unwrapParens (node);
     if (v === undefined || v.kind !== ts.SyntaxKind.AwaitExpression) { return false; }
+    if (h143j04NormType (awaitedThisCallType (v)) === 'List<Object>') { return true; }
     const call = unwrapParens (v.expression);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call)) { return false; }
     const name = String (call.expression.name.text);
@@ -22110,6 +22126,9 @@ function h144j05ListExpr (printer, node, declaration, typed, depth = 0) {
                 return fallback === undefined || Boolean (h144j05ListExpr (printer, fallback, declaration, typed, depth + 1));
             }
         }
+        if (name === 'arraysConcat' && resolvesToBaseOrStrippedAccessor (printer, v, name)) { return true; }
+        const col = collectionCallInfo (printer, v);
+        if (col !== undefined && !col.cast && h143j04NormType (col.type) === 'List<Object>') { return true; }
     }
     return false;
 }
