@@ -86,6 +86,8 @@ import { installJavaH144J04ParenAwaitAndIndexLocals } from './java-local-types.j
 import { installJavaH144J05SafeAndContainerLocals } from './java-local-types.js';
 // ---- H144-J06: null-init, 0-init, Objects.equals-ternary and promise concrete locals
 import { installJavaH144J06NullZeroAndTernaryLocals } from './java-local-types.js';
+// ---- H145-J06: null-init, 0/empty-init, ident copy & split-string concrete locals
+import { installJavaH145J06NullIdentOptLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1102,6 +1104,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH144J04ParenAwaitAndIndexLocals,
     installJavaH144J05SafeAndContainerLocals,
     installJavaH144J06NullZeroAndTernaryLocals,
+    installJavaH145J06NullIdentOptLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
