@@ -22150,9 +22150,9 @@ function isH142G01ConcreteFetchMethod (methodName: string): boolean {
 // ---- H143-G06: Go typed map receives for nil-safe StructBox ToMap locals ----
 // Fold `var x any = nil; if !StructAbsent(r.Value) { x = StructBox(r.Value, TToMap) }` into
 // `var x map[string]any = StructResultMap(r.Value, TToMap)` when every use is nil-map-safe.
-const H143_G06_STRUCTBOX_SAFE_CALLS = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|ParsePrediction(?:Order|Orders|Ticker|Tickers|Trade|Trades|OpenInterest)|SafePredictionOrderBook)\(/;
 function h143g06TypedStructBoxLocals (content: string): string {
     if (content.startsWith ('package base\n') || !/StructBox\(/.test (content)) { return content; }
+    const safeCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|ParsePrediction(?:Order|Orders|Ticker|Tickers|Trade|Trades|OpenInterest)|SafePredictionOrderBook)\(/;
     const masked = goMaskGoCode (content);
     const re = /\n(\t+)var (\w+) any = nil\n\1if !((?:ccxt\.)?)StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = \3StructBox\(\4\.Value, ((?:ccxt\.)?\w+ToMap)\)\n\1\}(?=\n)/g;
     const edits: Edit[] = [];
@@ -22183,7 +22183,7 @@ function h143g06TypedStructBoxLocals (content: string): string {
             }
             if (openAt < 0) { safe = false; break; }
             const calleeStart = before.slice (0, openAt + 1).match (/((?:this\.|ccxt\.)?\w+\()$/);
-            if ((calleeStart === null) || !H143_G06_STRUCTBOX_SAFE_CALLS.test (calleeStart[1]) || !/^[,)]/.test (after.trimStart ())) {
+            if ((calleeStart === null) || !safeCalls.test (calleeStart[1]) || !/^[,)]/.test (after.trimStart ())) {
                 safe = false;
             }
         }
