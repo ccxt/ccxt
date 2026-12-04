@@ -17917,8 +17917,6 @@ function h145r06CrossFileSpecs(): Array<{ struct: string, fn: string, argIdx: nu
         { struct: 'Kucoin', fn: 'parse_spot_or_uta_ticker', argIdx: 0, kind: 'dict' },
         { struct: 'Lighter', fn: 'handle_account_index', argIdx: 0, kind: 'dict' },
         { struct: 'Pacifica', fn: 'handle_origin_and_single_address', argIdx: 1, kind: 'dict' },
-        { struct: 'Toobit', fn: 'parse_balance_list', argIdx: 0, kind: 'list' },
-        { struct: 'Weex', fn: 'parse_balance_list', argIdx: 0, kind: 'list' },
     ];
 }
 function h145r06InLoopOrClosureSince(masked: string, declEnd: number, usePos: number): boolean {
@@ -19115,5 +19113,8 @@ function h145r06SelfTest(): string[] {
     const exclIn = '    pub fn f(&self, mut request: Vec<Value>) {\n        if a { g(Value::from(request.clone())); } else { h(Value::from(request)); }\n    }\n';
     const exclOut = h145r06MovesAndParamsPromotion(exclIn);
     ok(exclOut.includes('g(Value::from(request))') && !exclOut.includes('request.clone()'), 'exclusiveBranchMove');
+    const unionIn = 'use crate::Value;\npub struct Toobit {}\nimpl Toobit {\n    pub fn parse_balance_list(&self, response: impl Into<crate::Value>) -> crate::value::Dict {\n        let response: Value = response.into();\n        let balances = self.safe_list_k_or(&response, "balances", &response);\n        Default::default()\n    }\n}\n';
+    const unionOut = h145r06TightenVenueIntoParams(unionIn);
+    ok(unionOut.includes('response: impl Into<crate::Value>'), 'keepDictOrListUnionParam');
     return problems;
 }
