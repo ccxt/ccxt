@@ -22240,10 +22240,10 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
                     let cmp = '';
                     try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
                     if (javaType === 'Number') {
-                        if (!cmp.includes ('Helpers.isEqual(')) { return false; }
+                        if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
                     } else if (other?.kind === ts.SyntaxKind.NumericLiteral) {
                         const ot = h144j06ExprJavaType (printer, other, scope, typed);
-                        if (h143j06BoxType (ot) !== javaType && !cmp.includes ('Helpers.isEqual(')) { return false; }
+                        if (h143j06BoxType (ot) !== javaType) { return false; }
                     } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
                         return false;
                     }
@@ -22487,6 +22487,58 @@ export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J06Patched) { return; }
     printer._javaH144J06Patched = true;
     const typed = new WeakMap ();
+    if (typeof printer.printPrefixUnaryExpression === 'function') {
+        const upstreamPrefix = printer.printPrefixUnaryExpression.bind (printer);
+        printer.printPrefixUnaryExpression = function (node, identation) {
+            const out = upstreamPrefix (node, identation);
+            if (node?.operator !== ts.SyntaxKind.MinusToken || typeof out !== 'string' || !out.startsWith ('Helpers.opNeg(') || !out.endsWith (')')) { return out; }
+            const leftSide = out.slice ('Helpers.opNeg('.length, -1);
+            const operand = node.operand;
+            if (operand === undefined || !ts.isIdentifier (operand) || leftSide !== operand.text) { return out; }
+            try {
+                const declaration = printer.javaDeclarationOfIdentifier?. (operand);
+                if (declaration === undefined || !ts.isVariableDeclaration (declaration) || printer.javaLocalHasWriteAtAll?. (declaration.name)) { return out; }
+                const box = printer.javaDeclaredTypeOfDeclaration?. (declaration);
+                if (box !== 'Long' && box !== 'Double') { return out; }
+                if (printer.javaNullGuardAdmitsRead?. (operand)) { return `${box}.valueOf(-${leftSide})`; }
+                const cur = unwrapParensUp (node);
+                const cond = cur.parent;
+                if (cond !== undefined && ts.isConditionalExpression (cond) && (cond.whenTrue === cur || cond.whenFalse === cur)) {
+                    const other = unwrapParens (cond.whenTrue === cur ? cond.whenFalse : cond.whenTrue);
+                    if (other !== undefined && ts.isIdentifier (other)) {
+                        const otherDecl = printer.javaDeclarationOfIdentifier?. (other);
+                        if (otherDecl !== undefined && ts.isVariableDeclaration (otherDecl)
+                            && !printer.javaLocalHasWriteAtAll?. (otherDecl.name)
+                            && printer.javaDeclaredTypeOfDeclaration?. (otherDecl) === box) {
+                            return `(${leftSide} == null ? null : ${box}.valueOf(-${leftSide}))`;
+                        }
+                    }
+                }
+            } catch (e) { /* fall through */ }
+            return out;
+        };
+    }
+    if (typeof printer.printNativePromiseAllCall === 'function') {
+        const upstreamPromiseAll = printer.printNativePromiseAllCall.bind (printer);
+        printer.printNativePromiseAllCall = function (node) {
+            const out = upstreamPromiseAll (node);
+            if (typeof out !== 'string') { return out; }
+            const elements = node?.arguments?.[0]?.elements;
+            if (!Array.isArray (elements) || !printer.PROMISE_TYPE_KEYWORD) { return out; }
+            const futureCast = `((${printer.PROMISE_TYPE_KEYWORD}<?>) `;
+            let res = out;
+            for (const el of elements) {
+                if (el === undefined || !ts.isIdentifier (el)) { continue; }
+                try {
+                    const declared = printer.javaDeclaredTypeOf?. (el);
+                    if (typeof declared !== 'string' || !/^(?:java\.util\.concurrent\.)?CompletableFuture</.test (declared.trim ())) { continue; }
+                    const printedEl = printer.printNode (el, 0);
+                    res = res.split (`${futureCast}${printedEl})`).join (printedEl);
+                } catch (e) { /* ignore */ }
+            }
+            return res;
+        };
+    }
     const upstream = printer.printVariableDeclarationList.bind (printer);
     printer.printVariableDeclarationList = function (node, identation) {
         const printed = upstream (node, identation);
