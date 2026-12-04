@@ -515,7 +515,7 @@ export default class hitbtc extends hitbtcRest {
         //
         const data = this.safeDict (message, 'data', {});
         const marketIds = Object.keys (data);
-        const result: Ticker[] = [];
+        const result: Dict = {};
         const topic = 'tickers';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -523,7 +523,7 @@ export default class hitbtc extends hitbtcRest {
             const symbol = this.safeSymbol (marketId, market);
             const ticker = this.parseWsTicker (this.safeDict (data, marketId, {}), market);
             this.tickers[symbol] = ticker;
-            result.push (ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve (ticker, messageHash);
         }
@@ -647,7 +647,7 @@ export default class hitbtc extends hitbtcRest {
         //
         const data = this.safeDict (message, 'data', {});
         const marketIds = Object.keys (data);
-        const result: Ticker[] = [];
+        const result: Dict = {};
         const topic = 'bidask';
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
@@ -655,7 +655,7 @@ export default class hitbtc extends hitbtcRest {
             const symbol = this.safeSymbol (marketId, market);
             const ticker = this.parseWsBidAsk (this.safeDict (data, marketId, {}), market);
             this.bidsasks[symbol] = ticker;
-            result.push (ticker);
+            result[symbol] = ticker;
             const messageHash = topic + '::' + symbol;
             client.resolve (ticker, messageHash);
         }

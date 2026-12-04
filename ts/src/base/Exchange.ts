@@ -6800,7 +6800,7 @@ export class BaseExchange {
     }
 
     getSymbolsForMarketType (marketType: Str = undefined, subType: Str = undefined, symbolWithActiveStatus: boolean = true, symbolWithUnknownStatus: boolean = true): string[] {
-        let filteredMarkets = this.markets;
+        let filteredMarkets: Dict[] = this.toArray (this.markets);
         if (marketType !== undefined) {
             filteredMarkets = this.filterBy (filteredMarkets, 'type', marketType);
         }
@@ -6808,15 +6808,18 @@ export class BaseExchange {
             this.checkRequiredArgument ('getSymbolsForMarketType', subType, 'subType', [ 'linear', 'inverse', 'quanto' ]);
             filteredMarkets = this.filterBy (filteredMarkets, 'subType', subType);
         }
-        const activeStatuses: Bool[] = [];
-        if (symbolWithActiveStatus) {
-            activeStatuses.push (true);
+        const results: string[] = [];
+        for (let i = 0; i < filteredMarkets.length; i++) {
+            const market = this.safeDict (filteredMarkets, i, {});
+            const active = this.safeBool (market, 'active');
+            if ((symbolWithActiveStatus && (active === true)) || (symbolWithUnknownStatus && (active === undefined))) {
+                const symbol = this.safeString (market, 'symbol');
+                if (symbol !== undefined) {
+                    results.push (symbol);
+                }
+            }
         }
-        if (symbolWithUnknownStatus) {
-            activeStatuses.push (undefined);
-        }
-        filteredMarkets = this.filterByArray (filteredMarkets, 'active', activeStatuses, false);
-        return this.getListFromObjectValues (filteredMarkets, 'symbol');
+        return results;
     }
 
     filterByArray (objects: Dictionary<any> | object[] | undefined, key: string, values: any = undefined, indexed = true): any {
