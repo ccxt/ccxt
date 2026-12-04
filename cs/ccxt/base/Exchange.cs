@@ -596,7 +596,7 @@ public partial class BaseExchange
             return ((IDictionary<string, object>)((object)(this.markets)));
         }
 
-        object currencies = null;
+        IDictionary<string, object> currencies = null;
         var has = this.has as dict;
         if (has["fetchCurrencies"] != null)
         {

@@ -204,7 +204,7 @@ public partial class BaseExchange
     public object safeIntegerProduct2(object obj, object key1, object key2, object multiplier = null, object defaultValue = null)
     {
         var result = safeValueN(obj, new List<object> { key1, key2 }, defaultValue);
-        object parsedValue = null;
+        Int64? parsedValue = null;
         try
         {
             parsedValue = Convert.ToInt64((Convert.ToDouble(result) * Convert.ToDouble(multiplier)));
@@ -228,7 +228,7 @@ public partial class BaseExchange
         var result = safeValueN(obj, keys, defaultValue);
         if (result == null)
             return defaultValue;
-        object parsedValue = null;
+        Int64? parsedValue = null;
         try
         {
             parsedValue = Convert.ToInt64((Convert.ToDouble(result) * Convert.ToDouble(multiplier)));
