@@ -4107,7 +4107,10 @@ function rustTypedParsePositionFamilies (content: string): string {
     return content.split (Q).join ('');
 }
 // The `parseTransaction` / `parseOrder` / `parseIncome` / `parseAccount` / `parseMarginMode` / `parseLedgerEntry` / `parsePosition` / `parseTransfer` / `parseDepositAddress` / `pa...
-const RUST_BORROWED_VENUE_ROWS: string[] = [ 'parse_option', 'parse_isolated_borrow_rate', 'parse_long_short_ratio', 'parse_ws_order_trade', 'parse_funding_history', ];
+const RUST_BORROWED_VENUE_ROWS: string[] = [
+    'parse_option', 'parse_isolated_borrow_rate', 'parse_long_short_ratio', 'parse_ws_order_trade', 'parse_funding_history',
+    'parse_ws_order', 'parse_ws_trade', 'parse_trading_fee', 'parse_ws_ticker', 'parse_ws_position', 'parse_ws_liquidation', 'parse_margin_loan',
+];
 // a venue whose own caller lends a local that is not a `Dict` (a boxed `Value` parameter) keeps the `Value` slot
 function rustBorrowedRowBoxedCaller (content: string, f: string): boolean {
     const call = new RegExp ('(?<![\\w.:])self\\.' + f + '\\(&?(\\w+)(?:\\.clone\\(\\))?[,)]', 'g');
@@ -4133,17 +4136,20 @@ function rustBorrowedParseRows (content: string): string {
     optFns.push ('parse_funding_rate_history');
     optFns.push ('parse_margin_modification');
     // an inherent override borrows `Option<&Dict>` too; its `self.X(` callers and dispatch arm in the same file lend
-    const venue = RUST_BORROWED_VENUE_ROWS.filter ((f) => content.includes ('\n    pub fn ' + f + '(&self, ') && !rustBorrowedRowBoxedCaller (content, f));
+    const venue = RUST_BORROWED_VENUE_ROWS.filter ((f) => content.includes ('\n    pub fn ' + f + '(&self, ') && !rustBorrowedRowBoxedCaller (content, f) && h143r05VenueRowEligible (content, f));
     // only the `impl Into<Value>` slot is borrowed; a `mut x: Value` slot (a `Dict` declaration) keeps its callers boxed
     venue.splice (0, venue.length, ...venue.filter ((f) => !new RegExp ('\\n    pub fn ' + f + '\\(&self, mut \\w+: Value,').test (content)));
     for (const f of venue) {
-        content = content.replace (new RegExp ('(\\n    pub fn ' + f + '\\(&self, (\\w+): )impl Into<crate::Value>(,[^\\n]*\\{\\n        let (?:mut )?\\2: Value = )\\2\\.into\\(\\);', 'g'), '$1Option<&crate::value::Dict>$3$2.into();');
+        content = content.replace (new RegExp ('(\\n    pub fn ' + f + '\\(&self, (\\w+): )impl Into<crate::Value>([,)][^\\n]*\\{\\n        let (?:mut )?\\2: Value = )\\2\\.into\\(\\);', 'g'), '$1Option<&crate::value::Dict>$3$2.into();');
         optFns.push (f);
     }
     optFns.push ('parse_prediction_trade');
     optFns.push ('parse_prediction_position');
     optFns.push ('parse_prediction_ticker');
     optFns.push ('parse_prediction_open_interest');
+    optFns.push ('parse_open_interest');
+    optFns.push ('parse_conversion');
+    optFns.push ('parse_deposit_withdraw_fee');
     const fns = optFns.join ('|');
     const slot = (fn: string) => optFns.includes (fn) ? 'Option<&crate::value::Dict>' : '&crate::value::Dict';
     content = content.replace (new RegExp ('\\n    fn (' + fns + ')\\(&self, (\\w+): impl Into<crate::Value>([,)])', 'g'), (_m, f: string, x: string, e: string) => '\n    fn ' + f + '(&self, ' + x + ': ' + slot (f) + e);
@@ -4171,9 +4177,11 @@ function rustBorrowedParseRows (content: string): string {
         const ref = /^&(\w+)$/.exec (arg);
         if (ref !== null) {
             const fnAt = content.lastIndexOf ('\n    fn ', m.index), pubAt = content.lastIndexOf ('\n    pub ', m.index);
-            const decl = content.slice (Math.max (fnAt, pubAt), m.index).match (new RegExp ('\\blet (?:mut )?' + ref[1] + ': ([^=\\n]+?) =', 'g'));
-            const ty = decl === null ? '' : decl[decl.length - 1];
-            if (ty.includes ('Option<crate::value::Dict>')) lent = ref[1] + (opt ? '.as_ref()' : '.as_ref().unwrap_or(&Default::default())');
+            const scope = content.slice (Math.max (fnAt, pubAt, 0), m.index);
+            const decl = scope.match (new RegExp ('\\blet (?:mut )?' + ref[1] + ': ([^=\\n]+?) =', 'g'));
+            const ty = decl === null ? (scope.includes (ref[1] + ': &crate::value::Dict') ? '&crate::value::Dict' : '') : decl[decl.length - 1];
+            if (ty === '&crate::value::Dict') lent = opt ? 'Some(' + ref[1] + ')' : ref[1];
+            else if (ty.includes ('Option<crate::value::Dict>')) lent = ref[1] + (opt ? '.as_ref()' : '.as_ref().unwrap_or(&Default::default())');
             else if (!ty.includes ('crate::value::Dict')) lent = fromBody (ref[1] + '.clone()'); else if (opt) lent = 'Some(' + arg + ')';
         } else if (/^Value::Dict\(\w+\)$/.test (arg)) lent = (opt ? 'Some(&' : '&') + arg.slice ('Value::Dict('.length, -1) + (opt ? ')' : '');
         // a bare local bound to a typed map (`extend_t`, a `Dict` local) is lent as it is
@@ -8160,6 +8168,9 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     // re-run: the moves above leave a defaulted list read handed straight to its list local
     rustTypedListReads,
     rustH105TypedDictReturns,
+    h143r05DropConcreteParamCopies,
+    h143r05TypedValueFromLocals,
+    h143r05TypedValueNullLocals,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -13586,6 +13597,7 @@ function rustPassesSelfTest(): string[] {
     ok(fieldPush('append_to_array(&mut get_value(&d, &Value::Str("bids".into())), f(x, y));') === 'append_to_array(get_value_mut(&mut d, &Value::Str("bids".into())), f(x, y));', 'rewriteInlineFieldAppends: field push hops through the container');
     ok(fieldPush('append_to_array(&mut get_value(&d, k), v);') === 'append_to_array(get_value_mut(&mut d, &Value::from(k)), v);', 'rewriteInlineFieldAppends: unboxed key');
     ok(fieldPush('append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);') === 'append_to_array(&mut get_value(&book, &Value::Str("cache".into())), v);', 'rewriteInlineFieldAppends: cache handle keeps the read form');
+    for (const p of h143r05SelfTest()) problems.push(`h143r05: ${p}`);
     return problems;
 }
 if (isMainEntry(import.meta.url) && process.argv.includes('--self-test')) {
@@ -13944,4 +13956,764 @@ function h141r07RewriteTestValueFieldAccess(content: string, mode: 'base' | 'exc
         i++;
     }
     return out;
+}
+// ---- H143-R05: concrete Rust typing for .into(), Value::from, and Value::Null locals ----
+type H143R05Edit = { start: number, end: number, text: string };
+function h143r05Mask(s: string): string {
+    const out: string[] = [];
+    let i = 0;
+    const n = s.length;
+    while (i < n) {
+        const c = s[i];
+        if (c === '/' && i + 1 < n && s[i + 1] === '/') {
+            const nl = s.indexOf('\n', i);
+            const end = nl < 0 ? n : nl;
+            out.push(' '.repeat(end - i));
+            i = end;
+        } else if (c === '/' && i + 1 < n && s[i + 1] === '*') {
+            const end = s.indexOf('*/', i + 2);
+            const stop = end < 0 ? n : end + 2;
+            out.push(s.slice(i, stop).replace(/[^\n]/g, ' '));
+            i = stop;
+        } else if (c === '"') {
+            let j = i + 1;
+            while (j < n) {
+                if (s[j] === '\\') j += 2;
+                else if (s[j] === '"') { j++; break; }
+                else j++;
+            }
+            out.push('"' + ' '.repeat(Math.max(0, j - i - 2)) + '"');
+            i = j;
+        } else {
+            out.push(c);
+            i++;
+        }
+    }
+    return out.join('');
+}
+function h143r05FindClose(s: string, openIdx: number, openCh: string, closeCh: string): number {
+    let depth = 0;
+    for (let i = openIdx; i < s.length; i++) {
+        const c = s[i];
+        if (c === openCh) depth++;
+        else if (c === closeCh) { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+}
+function h143r05ScopeEnd(masked: string, from: number): number {
+    let depth = 1;
+    for (let i = from; i < masked.length; i++) {
+        if (masked[i] === '{') depth++;
+        else if (masked[i] === '}') { depth--; if (depth === 0) return i; }
+    }
+    return masked.length;
+}
+function h143r05LineGrowthOk(content: string, edits: H143R05Edit[], grown: Map<number, number>): boolean {
+    const delta = new Map<number, number>();
+    for (const e of edits) {
+        const ls = content.lastIndexOf('\n', e.start) + 1;
+        delta.set(ls, (delta.get(ls) ?? 0) + e.text.length - (e.end - e.start));
+    }
+    for (const [ls, g] of delta) {
+        if (g <= 0) continue;
+        let le = content.indexOf('\n', ls);
+        if (le < 0) le = content.length;
+        const cur = le - ls + (grown.get(ls) ?? 0);
+        if (cur <= 400 && cur + g > 400) return false;
+    }
+    for (const [ls, g] of delta) grown.set(ls, (grown.get(ls) ?? 0) + g);
+    return true;
+}
+function h143r05ApplyEdits(content: string, edits: H143R05Edit[]): string {
+    if (edits.length === 0) return content;
+    edits.sort((a, b) => a.start - b.start || a.end - b.end);
+    let out = '', last = 0;
+    for (const e of edits) {
+        if (e.start < last) continue;
+        out += content.slice(last, e.start) + e.text;
+        last = e.end;
+    }
+    return out + content.slice(last);
+}
+function h143r05HasShadow(body: string, name: string): boolean {
+    return new RegExp('\\b(?:let|for|fn)\\s+(?:mut\\s+)?' + name + '\\b|\\bSome\\((?:mut\\s+)?' + name + '\\b|\\blet\\s+\\([^);\\n]*\\b' + name + '\\b|(?<!\\|)\\|[^|\\n]*\\b' + name + '\\b[^|\\n]*\\|(?!\\|)').test(body);
+}
+function h143r05FormatSpans(masked: string): Array<[number, number, boolean]> {
+    const spans: Array<[number, number, boolean]> = [];
+    const re = /format!\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(masked)) !== null) {
+        const open = m.index + m[0].length - 1;
+        const close = h143r05FindClose(masked, open, '(', ')');
+        if (close > open) spans.push([open, close, false]);
+    }
+    return spans;
+}
+function h143r05InFormatArg(raw: string, masked: string, spans: Array<[number, number, boolean]>, at: number, name: string): boolean {
+    const hits = spans.filter(([s, e]) => at > s && at < e);
+    if (hits.length === 0) return false;
+    const [s, e] = hits.reduce((a, b) => (b[0] > a[0] ? b : a));
+    if (raw.slice(s + 1, e).includes(':?')) return false;
+    const prev = masked[at - 1], next = masked[at + name.length];
+    return (prev === ' ' || prev === ',') && (next === ',' || next === ')');
+}
+// Guard per-venue borrowed row candidates: require impl Into<Value>, no array indexing, and <=400 caller lines.
+function h143r05VenueRowEligible(content: string, f: string): boolean {
+    const dm = new RegExp('\\n    pub fn ' + f + '\\(&self, (\\w+): impl Into<crate::Value>([,)])').exec(content);
+    if (dm === null) return false;
+    const pname = dm[1];
+    const brace = content.indexOf('{', dm.index);
+    if (brace < 0) return false;
+    const masked = h143r05Mask(content);
+    const end = h143r05ScopeEnd(masked, brace + 1);
+    const body = content.slice(brace + 1, end);
+    if (new RegExp('self\\.safe_\\w+\\(&?' + pname + '(?:\\.clone\\(\\))?,\\s*Value::Int\\(').test(body)) return false;
+    if (new RegExp('matches!\\(&' + pname + ',\\s*Value::Arr|\\b' + pname + '\\.as_array\\(\\)').test(body)) return false;
+    const callRe = new RegExp('(?<![\\w.:])self\\.' + f + '\\(', 'g');
+    let cm: RegExpExecArray | null;
+    while ((cm = callRe.exec(content)) !== null) {
+        const ls = content.lastIndexOf('\n', cm.index) + 1;
+        let le = content.indexOf('\n', cm.index);
+        if (le < 0) le = content.length;
+        if (le - ls <= 400 && le - ls + 76 > 400) return false;
+    }
+    return true;
+}
+// Drop redundant `let [mut] x: Value = x.into()` copies on concretely typed parameters.
+function h143r05DropConcreteParamCopies(content: string): string {
+    if (!content.includes('use crate::Value;')) return content;
+    const masked = h143r05Mask(content);
+    const bindRe = /^([ \t]*)let (mut )?([A-Za-z_][A-Za-z0-9_]*): Value = (?:\3\.into\(\)|Value::from\(\3\));\n/gm;
+    const allEdits: H143R05Edit[] = [];
+    const grown = new Map<number, number>();
+    let m: RegExpExecArray | null;
+    while ((m = bindRe.exec(masked)) !== null) {
+        const name = m[3];
+        let head = m.index;
+        while (head > 0) {
+            const prev = masked.lastIndexOf('\n', head - 2) + 1;
+            if (!/^[ \t]*let (?:mut )?\w+: Value = (?:\w+\.into\(\)|Value::from\(\w+\));\n$/.test(masked.slice(prev, head))) { head = prev; break; }
+            head = prev;
+        }
+        const sig = masked.slice(head, masked.indexOf('\n', head));
+        if (!/\bfn \w+(?:<[^>]*>)?\(.*\{$/.test(sig)) continue;
+        const tm = new RegExp('[(,] ?' + name + ': (&str|i64|f64|bool|Option<(?:&str|i64|f64|&crate::value::Dict)>)[,)]').exec(sig);
+        if (tm === null) continue;
+        const ptype = tm[1];
+        const row = ptype === 'Option<&crate::value::Dict>';
+        const opt = ptype.startsWith('Option<');
+        const inner = opt ? ptype.slice(7, -1) : ptype;
+        const bodyStart = m.index + m[0].length;
+        const bodyEnd = h143r05ScopeEnd(masked, bodyStart);
+        const bodyM = masked.slice(bodyStart, bodyEnd);
+        const bodyR = content.slice(bodyStart, bodyEnd);
+        // Immediate map-view shadow on Option<&Dict>: map directly without Value intermediate.
+        if (row) {
+            const sh = new RegExp('^([ \t]*let __' + name + '_empty = indexmap::IndexMap::new\\(\\);\\n[ \t]*let ' + name + ' = )' + name + '\\.as_map\\(\\)(\\.unwrap_or\\(&__' + name + '_empty\\);\\n)').exec(bodyR);
+            if (sh !== null) {
+                const e: H143R05Edit[] = [
+                    { start: m.index, end: bodyStart, text: '' },
+                    { start: bodyStart + sh[1].length, end: bodyStart + sh[1].length + name.length + '.as_map()'.length, text: `${name}.map(|__d| __d.as_ref())` },
+                ];
+                if (h143r05LineGrowthOk(content, e, grown)) allEdits.push(...e);
+                continue;
+            }
+        }
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const fSpans = !row && inner === '&str' && !opt ? h143r05FormatSpans(bodyM) : [];
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        const local: H143R05Edit[] = [];
+        let ok = true;
+        let u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + name.length, abs = bodyStart + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s);
+            const afterM = bodyM.slice(e);
+            const afterR = bodyR.slice(e);
+            let g: RegExpExecArray | null;
+            if (/&mut\s*$/.test(preM) || (/^\s*=(?!=)/.test(afterM) && !/[!<>=&|]\s*$/.test(preM))) { ok = false; break; }
+            if (row) {
+                if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&?$/.test(preM) && afterM.startsWith(',')) {
+                    if (bodyM[s - 1] === '&') local.push({ start: abs - 1, end: abs, text: '' });
+                    continue;
+                }
+                if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\($/.test(preM) && afterM.startsWith('.clone(),')) {
+                    local.push({ start: abs, end: abs + name.length + 8, text: name });
+                    useRe.lastIndex = e + 8;
+                    continue;
+                }
+                if (preM.endsWith('matches!(&') && afterM.startsWith(', Value::Dict(__d) if __d.contains_key(')) {
+                    local.push({ start: abs - 1, end: abs + name.length + ', Value::Dict(__d)'.length, text: `${name}, Some(__d)` });
+                    continue;
+                }
+                if (afterM.startsWith('.as_map()')) {
+                    local.push({ start: abs, end: abs + name.length + 9, text: `${name}.map(|__d| __d.as_ref())` });
+                    useRe.lastIndex = e + 9;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) {
+                    local.push({ start: abs, end: abs + name.length + g[0].length, text: `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` });
+                    useRe.lastIndex = e + g[0].length;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                    local.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name})` });
+                    useRe.lastIndex = e + 8;
+                    continue;
+                }
+                if (bodyM[s - 1] === '&' && /(?:[(,\[]\s*&)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    local.push({ start: abs, end: abs + name.length, text: `Value::from(${name})` });
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && /(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    local.push({ start: abs, end: abs + name.length, text: `Value::from(${name})` });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (inner === 'i64') {
+                if (afterM.startsWith('.as_f64().unwrap_or(f64::NAN)')) {
+                    local.push({ start: abs, end: abs + name.length + 29, text: opt ? `${name}.map_or(f64::NAN, |__n| __n as f64)` : `(${name} as f64)` });
+                    useRe.lastIndex = e + 29;
+                    continue;
+                }
+                if (afterM.startsWith('.as_f64()')) {
+                    local.push({ start: abs, end: abs + name.length + 9, text: opt ? `${name}.map(|__n| __n as f64)` : `Some(${name} as f64)` });
+                    useRe.lastIndex = e + 9;
+                    continue;
+                }
+                if (afterM.startsWith('.as_i64()')) {
+                    local.push({ start: abs, end: abs + name.length + 9, text: opt ? name : `Some(${name})` });
+                    useRe.lastIndex = e + 9;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) {
+                    local.push({ start: abs, end: abs + name.length + g[0].length, text: opt ? `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` : (g[1] === '=' ? 'false' : 'true') });
+                    useRe.lastIndex = e + g[0].length;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                    local.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name})` });
+                    useRe.lastIndex = e + 8;
+                    continue;
+                }
+                if (/(?:[(,\[{=]\s*&?|&\()$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    local.push({ start: abs, end: abs + name.length, text: `Value::from(${name})` });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (inner === '&str') {
+                if (!opt && h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+                if (!opt && (g = /^\.as_str\(\) ([=!]=) Some\(("(?:[^"\\\n]|\\.)*")\)/.exec(afterR)) !== null) {
+                    local.push({ start: abs, end: abs + name.length + g[0].length, text: `${name} ${g[1]} ${g[2]}` });
+                    useRe.lastIndex = e + g[0].length;
+                    continue;
+                }
+                if (afterM.startsWith('.as_str().unwrap_or_default().to_string()')) {
+                    local.push({ start: abs, end: abs + name.length + 41, text: opt ? `${name}.unwrap_or_default().to_string()` : `${name}.to_string()` });
+                    useRe.lastIndex = e + 41;
+                    continue;
+                }
+                if (afterM.startsWith('.as_str().unwrap_or_default()')) {
+                    local.push({ start: abs, end: abs + name.length + 29, text: opt ? `${name}.unwrap_or_default()` : name });
+                    useRe.lastIndex = e + 29;
+                    continue;
+                }
+                if (afterR.startsWith('.as_str().unwrap_or("")')) {
+                    local.push({ start: abs, end: abs + name.length + 23, text: opt ? `${name}.unwrap_or("")` : name });
+                    useRe.lastIndex = e + 23;
+                    continue;
+                }
+                if (afterM.startsWith('.as_str().map(str::to_owned)')) {
+                    local.push({ start: abs, end: abs + name.length + 28, text: opt ? `${name}.map(str::to_owned)` : `Some(${name}.to_string())` });
+                    useRe.lastIndex = e + 28;
+                    continue;
+                }
+                if (afterM.startsWith('.as_str()')) {
+                    local.push({ start: abs, end: abs + name.length + 9, text: opt ? name : `Some(${name})` });
+                    useRe.lastIndex = e + 9;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) {
+                    local.push({ start: abs, end: abs + name.length + g[0].length, text: opt ? `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` : (g[1] === '=' ? 'false' : 'true') });
+                    useRe.lastIndex = e + g[0].length;
+                    continue;
+                }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                    local.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name})` });
+                    useRe.lastIndex = e + 8;
+                    continue;
+                }
+                if (/(?:[(,\[{=]\s*&?|&\()$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    local.push({ start: abs, end: abs + name.length, text: `Value::from(${name})` });
+                    continue;
+                }
+                ok = false; break;
+            }
+            ok = false; break;
+        }
+        if (!ok) continue;
+        const group: H143R05Edit[] = [{ start: m.index, end: bodyStart, text: '' }, ...local];
+        if (h143r05LineGrowthOk(content, group, grown)) allEdits.push(...group);
+    }
+    return h143r05ApplyEdits(content, allEdits);
+}
+// Type Value::from(...) locals: Option<&Dict> field refs, Dict aliases, List vec literals, and scalar String/Option<String>/Option<i64>.
+function h143r05TypedValueFromLocals(content: string): string {
+    if (!content.includes('use crate::Value;')) return content;
+    const masked = h143r05Mask(content);
+    const allEdits: H143R05Edit[] = [];
+    const grown = new Map<number, number>();
+    const usedSpans: Array<[number, number]> = [];
+    const claim = (s: number, e: number): boolean => !usedSpans.some(([a, b]) => s < b && e > a);
+    const commit = (edits: H143R05Edit[], s: number, e: number) => {
+        if (claim(s, e) && h143r05LineGrowthOk(content, edits, grown)) { allEdits.push(...edits); usedSpans.push([s, e]); }
+    };
+    // 1. Immutable Option<&Dict> field refs: `let x: Value = Value::from(&self.markets|markets_by_id|currencies_by_id|exchange.outcomes);`
+    const fieldRe = /^([ \t]*)let ([A-Za-z_][A-Za-z0-9_]*): Value = Value::from\(&(self\.(?:markets|markets_by_id|currencies_by_id|exchange\.outcomes))\);$/gm;
+    let m: RegExpExecArray | null;
+    while ((m = fieldRe.exec(content)) !== null) {
+        const [, ind, name, field] = m;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, end);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        const edits: H143R05Edit[] = [];
+        let ok = true, u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + name.length, abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e);
+            let g: RegExpExecArray | null;
+            if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) {
+                edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` });
+                useRe.lastIndex = e + g[0].length;
+            } else if (afterM.startsWith('.as_map()')) {
+                edits.push({ start: abs, end: abs + name.length + 9, text: `${name}.map(|__d| __d.as_ref())` });
+                useRe.lastIndex = e + 9;
+            } else if (preM.endsWith('matches!((&') && (g = /^, ([^)]+)\), \(Value::Dict\(__d\),/.exec(content.slice(abs + name.length, abs + name.length + 120))) !== null) {
+                edits.push({ start: abs - 1, end: abs, text: '' });
+                const vd = content.indexOf('(Value::Dict(__d),', abs + name.length);
+                edits.push({ start: vd, end: vd + '(Value::Dict(__d),'.length, text: '(Some(__d),' });
+            } else if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&$/.test(preM) && afterM.startsWith(',')) {
+                edits.push({ start: abs - 1, end: abs, text: '' });
+            } else { ok = false; }
+        }
+        if (ok) commit([{ start: m.index, end: stmtEnd, text: `${ind}let ${name}: Option<&crate::value::Dict> = ${field}.as_ref();` }, ...edits], m.index, end);
+    }
+    // 2. Mutable Dict aliases: `let mut x: Value = Value::from(&dictLocal);`
+    const aliasRe = /^([ \t]*)let mut ([A-Za-z_][A-Za-z0-9_]*): Value = Value::from\(&([A-Za-z_][A-Za-z0-9_]*)\);$/gm;
+    while ((m = aliasRe.exec(content)) !== null) {
+        const [, ind, name, src] = m;
+        const fnAt = Math.max(content.lastIndexOf('\n    fn ', m.index), content.lastIndexOf('\n    pub ', m.index), 0);
+        const before = content.slice(fnAt, m.index);
+        if (!new RegExp('\\blet (?:mut )?' + src + ': crate::value::Dict =').test(before)) continue;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, end);
+        const bodyR = content.slice(stmtEnd, end);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        const edits: H143R05Edit[] = [];
+        let ok = true, u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + name.length, abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e);
+            if (/&mut\s*$/.test(preM)) { ok = false; break; }
+            if (/^\s*=(?!=)\s*/.test(afterM) && !/[!<>=&|]\s*$/.test(preM)) {
+                const eqLen = /^\s*=\s*/.exec(afterM)![0].length;
+                const rhsAt = e + eqLen;
+                const rhsR = bodyR.slice(rhsAt);
+                const callM = /^self\.(extend|omit|keysort)\(/.exec(rhsR);
+                if (callM !== null) {
+                    const open = rhsAt + callM[0].length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        const fnName = callM[1];
+                        edits.push({ start: stmtEnd + rhsAt + 5, end: stmtEnd + rhsAt + 5 + fnName.length, text: `${fnName}_t` });
+                        continue;
+                    }
+                }
+                if (rhsR.startsWith('Value::Dict(')) {
+                    const open = rhsAt + 'Value::Dict('.length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: '' });
+                        edits.push({ start: stmtEnd + close, end: stmtEnd + close + 1, text: '' });
+                        continue;
+                    }
+                }
+                ok = false; break;
+            }
+            if (afterM.startsWith('.as_map()')) {
+                edits.push({ start: abs, end: abs + name.length + 9, text: `Some(${name}.as_ref())` });
+                useRe.lastIndex = e + 9;
+                continue;
+            }
+            if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(&${name})` });
+                useRe.lastIndex = e + 8;
+                continue;
+            }
+            if (bodyM[s - 1] === '&') {
+                if (/\b(?:self\.(?:safe_[a-z0-9_]+|omit(?:_t)?|extend(?:_t)?|rawencode|urlencode)|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
+                if (/\bself\.extend(?:_t)?\([^\n;]*&\[&$/.test(preM) && afterM.startsWith('])')) continue;
+                if (/(?:[(,\[]\s*&)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` });
+                continue;
+            }
+            ok = false;
+        }
+        if (ok) commit([{ start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: crate::value::Dict = std::sync::Arc::clone(&${src});` }, ...edits], m.index, end);
+    }
+    // 3. List vec literals: `let [mut] x: Value = Value::from(vec![...]);`
+    const vecRe = /^([ \t]*)let (mut )?([A-Za-z_][A-Za-z0-9_]*): Value = Value::from\((vec!\[[^\n;]*\])\);$/gm;
+    while ((m = vecRe.exec(content)) !== null) {
+        const [, ind, mutKw, name, vecExpr] = m;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, end);
+        const bodyR = content.slice(stmtEnd, end);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        const edits: H143R05Edit[] = [];
+        let ok = true, u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + name.length, abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e);
+            // `if let Value::Arr(__a) = &mut x { std::sync::Arc::make_mut(__a).push(...); }`
+            if (preM.endsWith('if let Value::Arr(__a) = &mut ') && afterM.startsWith(' { std::sync::Arc::make_mut(__a).push(')) {
+                const braceOpen = bodyM.indexOf('{', e);
+                const braceClose = h143r05FindClose(bodyM, braceOpen, '{', '}');
+                if (braceClose > braceOpen) {
+                    edits.push({ start: abs - 'if let Value::Arr(__a) = &mut '.length, end: stmtEnd + braceOpen + '{ std::sync::Arc::make_mut(__a)'.length, text: `std::sync::Arc::make_mut(&mut ${name})` });
+                    edits.push({ start: stmtEnd + braceClose - 1, end: stmtEnd + braceClose + 1, text: '' });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (/&mut\s*$/.test(preM)) { ok = false; break; }
+            if (/^\s*=(?!=)\s*/.test(afterM) && !/[!<>=&|]\s*$/.test(preM)) {
+                const eqLen = /^\s*=\s*/.exec(afterM)![0].length;
+                const rhsAt = e + eqLen;
+                const rhsR = bodyR.slice(rhsAt);
+                if (rhsR.startsWith('Value::from(vec![')) {
+                    const open = rhsAt + 'Value::from('.length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'std::sync::Arc::new(' });
+                        continue;
+                    }
+                }
+                if (rhsR.startsWith('Value::Arr(')) {
+                    const open = rhsAt + 'Value::Arr('.length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: '' });
+                        edits.push({ start: stmtEnd + close, end: stmtEnd + close + 1, text: '' });
+                        continue;
+                    }
+                }
+                if (rhsR.startsWith('Value::Array(')) {
+                    const open = rhsAt + 'Value::Array('.length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'std::sync::Arc::new(' });
+                        continue;
+                    }
+                }
+                if (rhsR.startsWith('self.array_concat(')) {
+                    const open = rhsAt + 'self.array_concat('.length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';') {
+                        edits.push({ start: stmtEnd + rhsAt + 'self.array_concat'.length, end: stmtEnd + rhsAt + 'self.array_concat'.length, text: '_t' });
+                        continue;
+                    }
+                }
+                const slk = /^self\.safe_list_k\(/.exec(rhsR);
+                if (slk !== null) {
+                    const open = rhsAt + slk[0].length - 1;
+                    const close = h143r05FindClose(bodyM, open, '(', ')');
+                    if (close > open && bodyM[close + 1] === ';' && bodyR.slice(close - ', &[Value::from(vec![])]'.length, close) === ', &[Value::from(vec![])]') {
+                        edits.push({ start: stmtEnd + rhsAt + 'self.safe_list_k'.length, end: stmtEnd + rhsAt + 'self.safe_list_k'.length, text: '_t' });
+                        edits.push({ start: stmtEnd + close - ', &[Value::from(vec![])]'.length, end: stmtEnd + close, text: '' });
+                        continue;
+                    }
+                }
+                ok = false; break;
+            }
+            if (afterM.startsWith('.len()')) continue;
+            if (afterM.startsWith('.as_array()')) {
+                edits.push({ start: abs, end: abs + name.length + 11, text: `Some(${name}.as_ref())` });
+                useRe.lastIndex = e + 11;
+                continue;
+            }
+            if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) {
+                edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(&${name})` });
+                useRe.lastIndex = e + 8;
+                continue;
+            }
+            if (bodyM[s - 1] === '&') {
+                if (/\bself\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&$/.test(preM) && afterM.startsWith(',')) continue;
+                if (/(?:[(,\[]\s*&)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                    edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` });
+                    continue;
+                }
+                ok = false; break;
+            }
+            if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) {
+                edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` });
+                continue;
+            }
+            ok = false;
+        }
+        if (ok) commit([{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}${name}: crate::value::List = std::sync::Arc::new(${vecExpr});` }, ...edits], m.index, end);
+    }
+    // 4. Scalar Value::from(expr) locals: String / Option<String> / Option<i64> (immutable).
+    const scalarRe = /^([ \t]*)let (mut )?([A-Za-z_][A-Za-z0-9_]*): Value = Value::from\(([^\n;]+)\);$/gm;
+    while ((m = scalarRe.exec(content)) !== null) {
+        const [, ind, mutKw, name, inner] = m;
+        const innerM = h143r05Mask(inner);
+        const openP = innerM.indexOf('(');
+        const closeP = openP >= 0 ? h143r05FindClose(innerM, openP, '(', ')') : -1;
+        if (closeP < 0) continue;
+        const tailP = inner.slice(closeP + 1);
+        let kind: 'String' | 'Option<String>' | 'Option<i64>' | undefined;
+        if (/^(?:self\.(?:hash|rawencode|urlencode|string_to_base64|binary_to_base58|int_to_base16)\(|precise\.to_string\(\)|format!\()/.test(inner) && /^(?:|\.to_(?:upper|lower)case\(\))$/.test(tailP)) kind = 'String';
+        else if (/^(?:client\.url\(\)|self\.(?:amount_to_precision|number_to_string|network_id_to_code)\()/.test(inner) && tailP === '') kind = 'Option<String>';
+        else if (/^(?:self\.(?:parse_to_int|parse8601)\(|orders\.get_limit\()/.test(inner) && tailP === '') kind = 'Option<i64>';
+        if (kind === undefined) continue;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, end);
+        const bodyR = content.slice(stmtEnd, end);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const fSpans = kind === 'String' ? h143r05FormatSpans(bodyM) : [];
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        const edits: H143R05Edit[] = [];
+        let ok = true, u: RegExpExecArray | null;
+        while (ok && (u = useRe.exec(bodyM)) !== null) {
+            const s = u.index, e = s + name.length, abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e), afterR = bodyR.slice(e);
+            let g: RegExpExecArray | null;
+            if (/&mut\s*$/.test(preM) || (/^\s*=(?!=)/.test(afterM) && !/[!<>=&|]\s*$/.test(preM))) { ok = false; break; }
+            if (kind === 'String') {
+                if (h143r05InFormatArg(bodyR, bodyM, fSpans, s, name)) continue;
+                if (afterR.startsWith('.as_str().unwrap_or("")')) { edits.push({ start: abs, end: abs + name.length + 23, text: `${name}.as_str()` }); useRe.lastIndex = e + 23; continue; }
+                if (afterM.startsWith('.as_str().unwrap_or_default()')) { edits.push({ start: abs, end: abs + name.length + 29, text: `${name}.as_str()` }); useRe.lastIndex = e + 29; continue; }
+                if (afterM.startsWith('.as_str().map(str::to_owned)')) { edits.push({ start: abs, end: abs + name.length + 28, text: `Some(${name}.to_string())` }); useRe.lastIndex = e + 28; continue; }
+                if (afterM.startsWith('.as_str()')) { edits.push({ start: abs, end: abs + name.length + 9, text: `Some(${name}.as_str())` }); useRe.lastIndex = e + 9; continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name}.as_str())` }); useRe.lastIndex = e + 8; continue; }
+                if (/(?:[(,\[{=]\s*&?|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(${name}.as_str())` }); continue; }
+                ok = false; break;
+            }
+            if (kind === 'Option<String>') {
+                if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) { edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` }); useRe.lastIndex = e + g[0].length; continue; }
+                if (afterR.startsWith('.as_str().unwrap_or("")')) { edits.push({ start: abs, end: abs + name.length + 23, text: `${name}.as_deref().unwrap_or("")` }); useRe.lastIndex = e + 23; continue; }
+                if (afterM.startsWith('.as_str().unwrap_or_default()')) { edits.push({ start: abs, end: abs + name.length + 29, text: `${name}.as_deref().unwrap_or_default()` }); useRe.lastIndex = e + 29; continue; }
+                if (afterM.startsWith('.as_str().map(str::to_owned)')) { edits.push({ start: abs, end: abs + name.length + 28, text: `${name}.as_deref().map(str::to_owned)` }); useRe.lastIndex = e + 28; continue; }
+                if (afterM.startsWith('.as_str()')) { edits.push({ start: abs, end: abs + name.length + 9, text: `${name}.as_deref()` }); useRe.lastIndex = e + 9; continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name}.as_deref())` }); useRe.lastIndex = e + 8; continue; }
+                if (/(?:[(,\[{=]\s*&?|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(${name}.as_deref())` }); continue; }
+                ok = false; break;
+            }
+            if (kind === 'Option<i64>') {
+                if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) { edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` }); useRe.lastIndex = e + g[0].length; continue; }
+                if (afterM.startsWith('.as_f64().unwrap_or(f64::NAN)')) { edits.push({ start: abs, end: abs + name.length + 29, text: `${name}.map_or(f64::NAN, |__n| __n as f64)` }); useRe.lastIndex = e + 29; continue; }
+                if (afterM.startsWith('.as_f64()')) { edits.push({ start: abs, end: abs + name.length + 9, text: `${name}.map(|__n| __n as f64)` }); useRe.lastIndex = e + 9; continue; }
+                if (afterM.startsWith('.as_i64()')) { edits.push({ start: abs, end: abs + name.length + 9, text: name }); useRe.lastIndex = e + 9; continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name})` }); useRe.lastIndex = e + 8; continue; }
+                if (/(?:[(,\[{=]\s*&?|&\(|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(${name})` }); continue; }
+                ok = false; break;
+            }
+        }
+        if (ok) commit([{ start: m.index, end: stmtEnd, text: `${ind}let ${mutKw ?? ''}${name}: ${kind} = ${inner};` }, ...edits], m.index, end);
+    }
+    return h143r05ApplyEdits(content, allEdits);
+}
+// Type `let mut x: Value = Value::Null;` locals whose writes prove Option<Dict>, Option<List>, or Option<String>.
+function h143r05TypedValueNullLocals(content: string): string {
+    if (!content.includes('use crate::Value;')) return content;
+    const masked = h143r05Mask(content);
+    const declRe = /^([ \t]*)let mut ([A-Za-z_][A-Za-z0-9_]*): Value = Value::Null;$/gm;
+    const allEdits: H143R05Edit[] = [];
+    const grown = new Map<number, number>();
+    const usedSpans: Array<[number, number]> = [];
+    let m: RegExpExecArray | null;
+    while ((m = declRe.exec(content)) !== null) {
+        const [, ind, name] = m;
+        const stmtEnd = m.index + m[0].length;
+        const end = h143r05ScopeEnd(masked, stmtEnd);
+        if (usedSpans.some(([a, b]) => m!.index < b && end > a)) continue;
+        const bodyM = masked.slice(stmtEnd, end);
+        const bodyR = content.slice(stmtEnd, end);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const useRe = new RegExp('(?<![\\w.:$])' + name + '(?![\\w$])', 'g');
+        let kind: 'dict' | 'list' | 'str' | undefined;
+        let writes = 0;
+        let ok = true;
+        const rawUses: Array<{ s: number, e: number }> = [];
+        let u: RegExpExecArray | null;
+        while ((u = useRe.exec(bodyM)) !== null) rawUses.push({ s: u.index, e: u.index + name.length });
+        // Pass 1: classify all writes to prove a single concrete Option<T> kind.
+        for (const { s, e } of rawUses) {
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e);
+            if (/^\s*=(?!=)\s*/.test(afterM) && !/[!<>=&|]\s*$/.test(preM)) {
+                const eqLen = /^\s*=\s*/.exec(afterM)![0].length;
+                const rhsAt = e + eqLen, rhsR = bodyR.slice(rhsAt);
+                let wk: 'dict' | 'list' | 'str' | 'null' | undefined;
+                if (/^Value::Null\s*;/.test(rhsR)) wk = 'null';
+                else if (/^(?:Value::(?:Dict|Map)\(|self\.(?:extend|omit)\()/.test(rhsR) || /^\w+\.map_or\(Value::Null, Value::Dict\);/.test(rhsR) || /^self\.safe_dict_k\([^\n;]+, &\[\]\);/.test(rhsR)) wk = 'dict';
+                else if (/^(?:Value::Arr\(|Value::from\(vec!\[)/.test(rhsR) || /^\w+(?:\.clone\(\))?\.map_or\(Value::Null, Value::Arr\);/.test(rhsR) || /^self\.safe_list_k\([^\n;]+, &\[Value::from\(vec!\[\]\)\]\);/.test(rhsR)) wk = 'list';
+                else if (/^(?:Value::Str\("(?:[^"\\]|\\.)*"\.into\(\)\);|self\.safe_string_k\([^\n;]+, &\[\]\);|Value::from\(self\.urlencode\([^\n;]+\)\);)/.test(rhsR)) wk = 'str';
+                if (wk === undefined) { ok = false; break; }
+                if (wk !== 'null') { if (kind !== undefined && kind !== wk) { ok = false; break; } kind = wk; writes++; }
+            }
+        }
+        if (!ok || kind === undefined || writes === 0) continue;
+        // Pass 2: verify and rewrite every write and read for the proven kind.
+        const edits: H143R05Edit[] = [];
+        for (const { s, e } of rawUses) {
+            const abs = stmtEnd + s;
+            const preM = bodyM.slice(Math.max(0, s - 80), s), afterM = bodyM.slice(e), afterR = bodyR.slice(e);
+            let g: RegExpExecArray | null;
+            if (kind === 'dict' && preM.endsWith('if let Value::Dict(') && /^\s*\)\s*=\s*&mut\s+$/.test('') === false) { /* handled below */ }
+            if (kind === 'dict' && /if let Value::Dict\(__\w+\) = &mut $/.test(preM)) {
+                const kw = preM.lastIndexOf('Value::Dict(');
+                const shift = preM.length - kw;
+                edits.push({ start: abs - shift, end: abs - shift + 'Value::Dict'.length, text: 'Some' });
+                continue;
+            }
+            if (/&mut\s*$/.test(preM)) { ok = false; break; }
+            if (/^\s*=(?!=)\s*/.test(afterM) && !/[!<>=&|]\s*$/.test(preM)) {
+                const eqLen = /^\s*=\s*/.exec(afterM)![0].length;
+                const rhsAt = e + eqLen, rhsR = bodyR.slice(rhsAt);
+                if (/^Value::Null\s*;/.test(rhsR)) { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + 'Value::Null'.length, text: 'None' }); continue; }
+                if (kind === 'dict') {
+                    if (rhsR.startsWith('Value::Dict(')) {
+                        const open = rhsAt + 'Value::Dict('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'Some(' }); continue; }
+                    } else if (rhsR.startsWith('Value::Map(')) {
+                        const open = rhsAt + 'Value::Map('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'Some(std::sync::Arc::new(' }); edits.push({ start: stmtEnd + close, end: stmtEnd + close + 1, text: '))' }); continue; }
+                    } else if (/^self\.(extend|omit)\(/.test(rhsR)) {
+                        const fnName = /^self\.(extend|omit)\(/.exec(rhsR)![1];
+                        const open = rhsAt + 5 + fnName.length, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + 5 + fnName.length, text: `Some(self.${fnName}_t` }); edits.push({ start: stmtEnd + close + 1, end: stmtEnd + close + 1, text: ')' }); continue; }
+                    } else if ((g = /^(\w+)\.map_or\(Value::Null, Value::Dict\);/.exec(rhsR)) !== null) {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + g[0].length - 1, text: g[1] }); continue;
+                    } else if (rhsR.startsWith('self.safe_dict_k(')) {
+                        const open = rhsAt + 'self.safe_dict_k('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';' && bodyR.slice(close - ', &[]'.length, close) === ', &[]') {
+                            edits.push({ start: stmtEnd + rhsAt + 'self.safe_dict_k'.length, end: stmtEnd + rhsAt + 'self.safe_dict_k'.length, text: '_o' });
+                            edits.push({ start: stmtEnd + close - ', &[]'.length, end: stmtEnd + close, text: '' });
+                            continue;
+                        }
+                    }
+                } else if (kind === 'list') {
+                    if (rhsR.startsWith('Value::Arr(')) {
+                        const open = rhsAt + 'Value::Arr('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'Some(' }); continue; }
+                    } else if (rhsR.startsWith('Value::from(vec![')) {
+                        const open = rhsAt + 'Value::from('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') { edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'Some(std::sync::Arc::new(' }); edits.push({ start: stmtEnd + close, end: stmtEnd + close + 1, text: '))' }); continue; }
+                    } else if ((g = /^(\w+(?:\.clone\(\))?)\.map_or\(Value::Null, Value::Arr\);/.exec(rhsR)) !== null) {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + g[0].length - 1, text: g[1] }); continue;
+                    } else if (rhsR.startsWith('self.safe_list_k(')) {
+                        const open = rhsAt + 'self.safe_list_k('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';' && bodyR.slice(close - ', &[Value::from(vec![])]'.length, close) === ', &[Value::from(vec![])]') {
+                            edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + 'self.safe_list_k'.length, text: 'Some(self.safe_list_k_t' });
+                            edits.push({ start: stmtEnd + close - ', &[Value::from(vec![])]'.length, end: stmtEnd + close + 1, text: '))' });
+                            continue;
+                        }
+                    }
+                } else if (kind === 'str') {
+                    if ((g = /^Value::Str\(("(?:[^"\\]|\\.)*")\.into\(\)\);/.exec(rhsR)) !== null) {
+                        edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + rhsAt + g[0].length - 1, text: `Some(${g[1]}.to_string())` }); continue;
+                    } else if (rhsR.startsWith('self.safe_string_k(')) {
+                        const open = rhsAt + 'self.safe_string_k('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') {
+                            edits.push({ start: stmtEnd + rhsAt + 'self.safe_string_k'.length, end: stmtEnd + rhsAt + 'self.safe_string_k'.length, text: '_opt' });
+                            continue;
+                        }
+                    } else if (rhsR.startsWith('Value::from(self.urlencode(')) {
+                        const open = rhsAt + 'Value::from('.length - 1, close = h143r05FindClose(bodyM, open, '(', ')');
+                        if (close > open && bodyM[close + 1] === ';') {
+                            edits.push({ start: stmtEnd + rhsAt, end: stmtEnd + open + 1, text: 'Some(' });
+                            continue;
+                        }
+                    }
+                }
+                ok = false; break;
+            }
+            if (bodyM[s - 1] !== '&' && (g = /^ ([=!])= Value::Null(?![\w:(])/.exec(afterM)) !== null) {
+                edits.push({ start: abs, end: abs + name.length + g[0].length, text: `${name}.${g[1] === '=' ? 'is_none' : 'is_some'}()` }); continue;
+            }
+            if (kind === 'dict') {
+                if (afterM.startsWith('.as_map()')) { edits.push({ start: abs, end: abs + name.length + 9, text: `${name}.as_deref()` }); continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(&${name})` }); continue; }
+                if (bodyM[s - 1] === '&') {
+                    if (/\b(?:self\.(?:safe_[a-z0-9_]+|omit(?:_t)?|extend(?:_t)?)|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
+                    if (/\bself\.extend(?:_t)?\([^\n;]*&\[&$/.test(preM) && afterM.startsWith('])')) continue;
+                    if (/(?:[(,\[]\s*&)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` }); continue; }
+                    ok = false; break;
+                }
+                if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` }); continue; }
+                ok = false; break;
+            }
+            if (kind === 'list') {
+                if (afterM.startsWith('.len()')) { edits.push({ start: abs, end: abs + name.length + 6, text: `${name}.as_deref().map_or(0, Vec::len)` }); continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(&${name})` }); continue; }
+                if (bodyM[s - 1] === '&') {
+                    if (/\b(?:self\.safe_[a-z0-9_]+|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
+                    if (/(?:[(,\[]\s*&)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` }); continue; }
+                    ok = false; break;
+                }
+                if (/(?:[(,\[{=]\s*|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(&${name})` }); continue; }
+                ok = false; break;
+            }
+            if (kind === 'str') {
+                if (afterR.startsWith('.as_str().unwrap_or("")')) { edits.push({ start: abs, end: abs + name.length + 23, text: `${name}.as_deref().unwrap_or("")` }); continue; }
+                if (afterM.startsWith('.as_str().map(str::to_owned)')) { edits.push({ start: abs, end: abs + name.length + 28, text: `${name}.as_deref().map(str::to_owned)` }); continue; }
+                if (afterM.startsWith('.as_str()')) { edits.push({ start: abs, end: abs + name.length + 9, text: `${name}.as_deref()` }); continue; }
+                if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^[,);\].}]/.test(afterM.slice(8))) { edits.push({ start: abs, end: abs + name.length + 8, text: `Value::from(${name}.as_deref())` }); continue; }
+                if (/(?:[(,\[{=]\s*&?|return\s+)$/.test(preM) && /^[,);\]}]/.test(afterM)) { edits.push({ start: abs, end: abs + name.length, text: `Value::from(${name}.as_deref())` }); continue; }
+                ok = false; break;
+            }
+        }
+        if (!ok) continue;
+        const rustTy = kind === 'dict' ? 'Option<crate::value::Dict>' : (kind === 'list' ? 'Option<crate::value::List>' : 'Option<String>');
+        const group: H143R05Edit[] = [{ start: m.index, end: stmtEnd, text: `${ind}let mut ${name}: ${rustTy} = None;` }, ...edits];
+        if (h143r05LineGrowthOk(content, group, grown)) { allEdits.push(...group); usedSpans.push([m.index, end]); }
+    }
+    return h143r05ApplyEdits(content, allEdits);
+}
+function h143r05SelfTest(): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
+    const hdr = 'use crate::Value;\n';
+    const rowTwoInfo = hdr + '    fn parse_order(&self, order: Option<&crate::value::Dict>) -> Value {\n        let order: Value = order.into();\n        if true { m.insert("info".to_string(), order.clone()); }\n        m.insert("info".to_string(), order);\n        self.safe_string_k(&order, "id", &[])\n    }\n';
+    const rowOut = h143r05DropConcreteParamCopies(rowTwoInfo);
+    ok(!rowOut.includes(': Value = order.into()') && !rowOut.includes('order.clone()') && rowOut.includes('self.safe_string_k(order, "id"'), 'dropConcreteParamCopies: multi-info Option<&Dict>');
+    const rowMut = hdr + '    fn f(&self, order: Option<&crate::value::Dict>) {\n        let mut order: Value = order.into();\n        order = Value::Null;\n    }\n';
+    ok(h143r05DropConcreteParamCopies(rowMut) === rowMut, 'dropConcreteParamCopies: mutated param kept');
+    const vfField = hdr + '    fn f(&self) {\n        let markets: Value = Value::from(&self.markets);\n        if (markets == Value::Null) { return; }\n        let ks = markets.as_map();\n    }\n';
+    const vfOut = h143r05TypedValueFromLocals(vfField);
+    ok(vfOut.includes('let markets: Option<&crate::value::Dict> = self.markets.as_ref();') && vfOut.includes('markets.is_none()'), 'typedValueFromLocals: self.markets ref');
+    const vfVec = hdr + '    fn f(&self) -> Value {\n        let mut xs: Value = Value::from(vec![]);\n        if let Value::Arr(__a) = &mut xs { std::sync::Arc::make_mut(__a).push(Value::Int(1)); }\n        return xs;\n    }\n';
+    const vfVecOut = h143r05TypedValueFromLocals(vfVec);
+    ok(vfVecOut.includes('let mut xs: crate::value::List = std::sync::Arc::new(vec![]);') && vfVecOut.includes('std::sync::Arc::make_mut(&mut xs).push(Value::Int(1));'), 'typedValueFromLocals: vec![]');
+    const vnDict = hdr + '    fn f(&self, x: crate::value::Dict) -> Value {\n        let mut d: Value = Value::Null;\n        d = Value::Dict(x);\n        if let Value::Dict(__m) = &mut d { std::sync::Arc::make_mut(__m).insert("a".into(), Value::Int(1)); }\n        return d;\n    }\n';
+    const vnOut = h143r05TypedValueNullLocals(vnDict);
+    ok(vnOut.includes('let mut d: Option<crate::value::Dict> = None;') && vnOut.includes('if let Some(__m) = &mut d {'), 'typedValueNullLocals: Option<Dict>');
+    const vnMix = hdr + '    fn f(&self, x: crate::value::Dict) {\n        let mut d: Value = Value::Null;\n        d = Value::Dict(x);\n        d = Value::Int(1);\n    }\n';
+    ok(h143r05TypedValueNullLocals(vnMix) === vnMix, 'typedValueNullLocals: mixed writes kept');
+    return problems;
 }
