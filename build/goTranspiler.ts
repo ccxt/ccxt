@@ -20098,7 +20098,7 @@ function goLateNativeSafeDictMapRewriteFunc (fn: string, pkgs: Set<string>, file
     const replacements = new Map<number, { end: number, out: string[] }> ();
     for (let k = 1; k < lines.length; k++) {
         // Nested `OrderToMap(this.DerivedExchange.ParseOrder(this.SafeDictMap(orders, i, map[string]any{}), market))` inside `if ordersList, isArr := orders.([]any); isArr`
-        const nestedM = /^(\t+)var (\w+) map\[string\]any = OrderToMap\(this\.DerivedExchange\.ParseOrder\(this\.SafeDictMap\((\w+), (\w+), map\[string\]any\{\}\), (\w+)\)\)$/.exec (lines[k]);
+        const nestedM = /^(\t+)var (\w+) map\[string\]any = OrderToMap\(this\.DerivedExchange\.ParseOrder\(this\.SafeDictMap\((\w+), (\w+), map\[string\]any\{\}\), (\w+)\)\)([ \t]*\/\/[^\n]*)?$/.exec (lines[k]);
         if (nestedM !== null) {
             const arr = h105g03GoEnclosingIsArr (lines, masked, k, nestedM[3]);
             if ((arr !== undefined) && lines[arr.ifLine].includes (arr.arrName + ', ')) {
@@ -20114,7 +20114,7 @@ function goLateNativeSafeDictMapRewriteFunc (fn: string, pkgs: Set<string>, file
                         ind + 'if ' + tmp + ' == nil {',
                         ind + '\t' + tmp + ' = map[string]any{}',
                         ind + '}',
-                        ind + 'var ' + nestedM[2] + ' map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(' + tmp + ', ' + nestedM[5] + '))',
+                        ind + 'var ' + nestedM[2] + ' map[string]any = OrderToMap(this.DerivedExchange.ParseOrder(' + tmp + ', ' + nestedM[5] + '))' + (nestedM[6] || ''),
                     ],
                 });
                 continue;
