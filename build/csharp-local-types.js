@@ -21084,7 +21084,7 @@ const H144C02_NON_NULLABLE_VALUE_TYPES = new Set ([ 'int', 'Int64', 'double', 'b
 const H144C02_STRING_TYPES = new Set ([ 'string', 'string?' ]);
 const H144C02_BOOL_TYPES = new Set ([ 'bool', 'bool?' ]);
 const H144C02_NUMERIC_TYPES = new Set ([ 'int', 'Int64', 'Int64?', 'double', 'double?' ]);
-const H144C02_BARE_STRING_CALLS = new Set ([ 'hash', 'hmac', 'jwt', 'ecdsa', 'rsa', 'eddsa', 'convertAscii' ]);
+const H144C02_BARE_STRING_CALLS = new Set ([ 'hmac', 'jwt', 'rsa', 'eddsa', 'convertAscii' ]);
 function h144C02TestParamType (param) {
     const fn = param?.parent;
     const name = fn?.name?.text;
@@ -21237,7 +21237,11 @@ function h144C02ExprType (csharp, node, seen = new Map ()) {
         if (callee?.kind === ts.SyntaxKind.Identifier && !h142C01IsShadowed (csharp, callee)) {
             if (H144C02_BARE_STRING_CALLS.has (callee.text)) { return 'string'; }
             if (callee.text === 'crc32') { return 'Int64'; }
-            if (callee.text === 'getExchangeProp') { return 'object'; }
+            if (callee.text === 'getExchangeProp' || callee.text === 'hash') { return 'object'; }
+            if (callee.text === 'parseFloat' && (u.arguments?.length ?? 0) === 1
+                    && (h144C02IntLiteralText (u.arguments[0]) !== undefined || h144C02FloatLiteralText (u.arguments[0]) !== undefined)) {
+                return 'double';
+            }
         }
     }
     if (u.kind === ts.SyntaxKind.Identifier) {
