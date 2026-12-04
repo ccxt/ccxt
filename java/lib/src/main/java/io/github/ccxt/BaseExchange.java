@@ -1370,7 +1370,7 @@ public class BaseExchange implements SharedExchangeSurface {
         return io.github.ccxt.base.Generic.deepExtend(objs);
     }
 
-    public Object extend(Object... objs) {
+    public java.util.Map<String, Object> extend(Object... objs) {
         return io.github.ccxt.base.Generic.deepExtend(objs);
     }
 
@@ -1692,6 +1692,11 @@ public class BaseExchange implements SharedExchangeSurface {
     @SuppressWarnings("rawtypes")
     public java.util.List safeList(Object dictionaryOrList, Object key, java.util.List<Object> defaultValue) {
         return (java.util.List) this.safeList(dictionaryOrList, key, (Object) defaultValue);
+    }
+    // a List default: the transpiled safeList2 hands back a List value or this default, so the result is a List
+    @SuppressWarnings("rawtypes")
+    public java.util.List safeList2(Object dictionaryOrList, Object key1, Object key2, java.util.List<Object> defaultValue) {
+        return (java.util.List) this.safeList2(dictionaryOrList, key1, key2, (Object) defaultValue);
     }
     // ----- END OF WRAPPERS ----- //
     // when true, sleep() blocks the calling thread and returns an already
