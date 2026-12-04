@@ -143,6 +143,27 @@ public partial class BaseExchange
         return (dict)omit((object)a, k);
     }
 
+    // Multi-key varargs overloads for dictionary receivers so 3+ arg omits keep Dictionary return type.
+    public Dictionary<string, object> omit(Dictionary<string, object> a, params object[] parameters)
+    {
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
+        {
+            keys.Add(parameter);
+        }
+        return omit(a, (object)keys);
+    }
+
+    public Dictionary<string, object> omit(IDictionary<string, object> a, params object[] parameters)
+    {
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
+        {
+            keys.Add(parameter);
+        }
+        return omit(a, (object)keys);
+    }
+
     // Concatenate two IList instances into a fresh List<object>, or return null.
     public List<object> arrayConcat(object aa, object bb)
     {
