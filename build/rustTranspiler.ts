@@ -18094,7 +18094,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
         },
         {
             re: /^([ \t]*)\{ let __d = &mut self\.balance; std::sync::Arc::make_mut\(__d\)\.insert\("timestamp"\.into\(\), timestamp\.clone\(\)\); \}\n([ \t]*)\{ let __be_tmp = self\.iso8601\(timestamp\); \{ let __d = &mut self\.balance; std::sync::Arc::make_mut\(__d\)\.insert\("datetime"\.into\(\), __be_tmp\); \} \}$/gm,
-            build: m => `${m[1]}let __dt = self.iso8601(&timestamp);\n${m[1]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), timestamp); }\n${m[2]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }`,
+            build: m => `${m[1]}let __dt = self.iso8601(&timestamp);\n${m[1]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }\n${m[2]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }`,
         },
     ];
     for (const { re, build } of tsPairPatterns) {
@@ -18548,6 +18548,7 @@ function h145r05BorrowCopiedStringLocals(content: string): string {
                     continue;
                 }
                 if (/\bcrate::precise::Precise::string\w+\([^\n;]*&$/.test(pre) && /^[,)]/.test(after)) {
+                    localEdits.push([abs, abs + dst.length, `Value::from(${dst})`]);
                     continue;
                 }
                 ok = false; break;
