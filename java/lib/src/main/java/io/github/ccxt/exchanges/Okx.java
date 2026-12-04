@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.OkxApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -6338,7 +6337,7 @@ public class Okx extends OkxApi
             request.put("instId", market.get("id"));
         }
         String type = null;
-        Object query = null;
+        Map<String, Object> query = null;
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("fetchCanceledOrders", market, parameters, null);
         type = typequeryVariable.first();
         query = typequeryVariable.second();
@@ -6388,7 +6387,7 @@ public class Okx extends OkxApi
                 query = this.omit(query, new ArrayList<Object>(Arrays.asList("until")));
             }
         }
-        Object send = this.omit(query, new ArrayList<Object>(Arrays.asList("method", "stop", "trigger", "trailing")));
+        Map<String, Object> send = this.omit(query, new ArrayList<Object>(Arrays.asList("method", "stop", "trigger", "trailing")));
         Map<String, Object> response = null;
         if (java.util.Objects.equals(method, "privateGetTradeOrdersAlgoHistory"))
         {
@@ -6549,7 +6548,7 @@ public class Okx extends OkxApi
             request.put("instId", market.get("id"));
         }
         String type = null;
-        Object query = null;
+        Map<String, Object> query = null;
         Pair<String, Map<String, Object>> typequeryVariable = this.handleMarketTypeAndParams("fetchClosedOrders", market, paramsPaginate, null);
         type = typequeryVariable.first();
         query = typequeryVariable.second();
@@ -6593,7 +6592,7 @@ public class Okx extends OkxApi
             }
             request.put("state", "filled");
         }
-        Object send = this.omit(query, new ArrayList<Object>(Arrays.asList("method", "stop", "trigger", "trailing")));
+        Map<String, Object> send = this.omit(query, new ArrayList<Object>(Arrays.asList("method", "stop", "trigger", "trailing")));
         Map<String, Object> response = null;
         if (java.util.Objects.equals(method, "privateGetTradeOrdersAlgoHistory"))
         {

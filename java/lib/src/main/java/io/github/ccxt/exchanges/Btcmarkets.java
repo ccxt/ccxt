@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BtcmarketsApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
@@ -674,7 +673,7 @@ public class Btcmarkets extends BtcmarketsApi
             return null;
         }
         String symbol = ((base + "/") + quote);
-        Object fees = this.safeDict(this.safeDict(this.options, "fees", new HashMap<String, Object>() {{}}), quote, this.fees);
+        Map<String, Object> fees = this.safeDict(this.safeDict(this.options, "fees", new HashMap<String, Object>() {{}}), quote, this.fees);
         Double pricePrecision = this.parseNumber(this.parsePrecision(this.safeString(market, "priceDecimals")));
         Double minAmount = this.safeNumber(market, "minOrderAmount", null);
         Double maxAmount = this.safeNumber(market, "maxOrderAmount", null);

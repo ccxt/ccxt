@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1166,7 +1165,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         mapLiteral1.put("limit", limit);
         Long limitParam = this.safeInteger(mapLiteral1, "limit");
         Integer limitDefault = ((Boolean.TRUE.equals((this.safeBool(market, "option", false))))) ? 100 : 50;
-        Object limitValue = (((java.util.Objects.equals(limitParam, null)))) ? limitDefault : limitParam;
+        Number limitValue = (((java.util.Objects.equals(limitParam, null)))) ? limitDefault : limitParam;
         String topicPrefix = (("orderbook." + String.valueOf(limitValue)) + ".");
         List<String> topics = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -1216,7 +1215,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
             Map<String, Object> firstMarket = this.market((symbolsNormalized == null || 0 >= ((List<?>)symbolsNormalized).size() ? null : ((List<?>)symbolsNormalized).get(0)));
             defaultLimit = ((Boolean.TRUE.equals((this.safeBool(firstMarket, "spot", false))))) ? 50 : 500;
         }
-        Object limit = (((java.util.Objects.equals(limitParam, null)))) ? defaultLimit : limitParam;
+        Number limit = (((java.util.Objects.equals(limitParam, null)))) ? defaultLimit : limitParam;
         channel = (channel + String.valueOf(limit));
         List<String> subMessageHashes = new ArrayList<String>(Arrays.asList());
         List<String> messageHashes = new ArrayList<String>(Arrays.asList());
@@ -1954,7 +1953,7 @@ public class Bybit extends io.github.ccxt.exchanges.Bybit
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         List<Object> newPositions = (List<Object>) (this.watchTopics(url, new ArrayList<Object>(Arrays.asList(messageHash)), new ArrayList<Object>(Arrays.asList("position")), parameters)).join();

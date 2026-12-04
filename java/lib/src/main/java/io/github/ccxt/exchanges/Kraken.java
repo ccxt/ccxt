@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.KrakenApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -4438,7 +4437,7 @@ public class Kraken extends KrakenApi
                 bodySigned = this.urlencodeNested(this.extend(mapLiteral16, parameters));
             }
             byte[] auth = this.encode((nonce + bodySigned));
-            Object hash = this.hash(auth, sha256(), "binary");
+            byte[] hash = this.hashBinary(auth, sha256());
             byte[] binary = this.encode(url);
             byte[] binhash = this.binaryConcat(binary, hash);
             byte[] secret = this.base64ToBinary(this.secret);

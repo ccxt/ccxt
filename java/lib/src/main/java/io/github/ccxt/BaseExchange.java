@@ -6340,7 +6340,7 @@ public Map<String, Object> describe()
         defaultBucket.put("algorithm", algorithm);
         defaultBucket.put("windowSize", this.rollingWindowSize);
         defaultBucket.put("rateLimit", this.rateLimit);
-        Object existingBucket = (((java.util.Objects.equals(this.tokenBucket, null)))) ? new HashMap<String, Object>() {{}} : this.tokenBucket;
+        Map<String, Object> existingBucket = (((java.util.Objects.equals(this.tokenBucket, null)))) ? new HashMap<String, Object>() {{}} : this.tokenBucket;
         this.tokenBucket = this.extend(defaultBucket, existingBucket);
         this.initThrottler();
     }
@@ -7636,7 +7636,7 @@ public Map<String, Object> describe()
     public Object parsedFeeAndFees(Object container)
     {
         List<Object> parsedFees = new ArrayList<Object>(Arrays.asList());
-        Object fee = this.safeDict(container, "fee", null);
+        Map<String, Object> fee = (Map<String, Object>) this.safeDict(container, "fee", null);
         Boolean feeDefined = !java.util.Objects.equals(fee, null);
         Boolean feesDefined = !java.util.Objects.equals(this.safeList(container, "fees", null), null);
         // parsing only if at least one of them is defined
@@ -7680,7 +7680,7 @@ public Map<String, Object> describe()
         return new ArrayList<Object>(Arrays.asList(this.extend(new HashMap<String, Object>() {{}}, fee), parsedFees));
     }
 
-    public Object parseFeeNumeric(Object fee)
+    public Map<String, Object> parseFeeNumeric(Object fee)
     {
         Map<String, Object> result = this.extend(new HashMap<String, Object>() {{}}, fee);
         result.put("cost", BaseExchange.this.safeNumber(result, "cost", null)); // ensure numeric
@@ -9382,7 +9382,7 @@ public Map<String, Object> describe()
 
     public Object getSymbolsForMarketType(String marketType, String subType, Boolean symbolWithActiveStatus, Boolean symbolWithUnknownStatus)
     {
-        Object filteredMarkets = this.markets;
+        List<Object> filteredMarkets = this.toArray(this.markets);
         if (!java.util.Objects.equals(marketType, null))
         {
             filteredMarkets = this.filterBy(filteredMarkets, "type", marketType);
@@ -9392,17 +9392,21 @@ public Map<String, Object> describe()
             this.checkRequiredArgument("getSymbolsForMarketType", subType, "subType", new ArrayList<Object>(Arrays.asList("linear", "inverse", "quanto")));
             filteredMarkets = this.filterBy(filteredMarkets, "subType", subType);
         }
-        List<Object> activeStatuses = new ArrayList<Object>(Arrays.asList());
-        if (java.util.Objects.requireNonNullElse(symbolWithActiveStatus, true))
+        List<Object> results = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < filteredMarkets.size(); i++)
         {
-            activeStatuses.add(true);
+            Map<String, Object> market = this.safeDict(filteredMarkets, i, new HashMap<String, Object>() {{}});
+            Boolean active = this.safeBool(market, "active", null);
+            if ((java.util.Objects.requireNonNullElse(symbolWithActiveStatus, true) && (java.util.Objects.equals(active, true))) || (java.util.Objects.requireNonNullElse(symbolWithUnknownStatus, true) && (java.util.Objects.equals(active, null))))
+            {
+                String symbol = this.safeString(market, "symbol");
+                if (!java.util.Objects.equals(symbol, null))
+                {
+                    results.add(symbol);
+                }
+            }
         }
-        if (java.util.Objects.requireNonNullElse(symbolWithUnknownStatus, true))
-        {
-            activeStatuses.add(null);
-        }
-        filteredMarkets = this.filterByArray(filteredMarkets, "active", activeStatuses, false);
-        return this.getListFromObjectValues(filteredMarkets, "symbol");
+        return results;
     }
 
     public Object filterByArray(Object objects, String key, Object values, Boolean indexed)
@@ -9537,7 +9541,7 @@ public Map<String, Object> describe()
                     {
                         if (this.verbose)
                         {
-                            Object index = (((long) i) + 1L);
+                            Long index = (((long) i) + 1L);
                             this.log((((((("Request failed with the error: " + String.valueOf(e)) + ", retrying ") + String.valueOf(index)) + " of ") + String.valueOf(retriesMaxRetriesOnFailure)) + "..."));
                         }
                         if ((!java.util.Objects.equals(retryDelayMaxRetriesOnFailureDelay, null)) && ((retryDelayMaxRetriesOnFailureDelay == null || retryDelayMaxRetriesOnFailureDelay != 0)))
@@ -12639,7 +12643,7 @@ public Map<String, Object> describe()
         String year = (date == null ? null : ((String)date).substring(0, Math.min(2, ((String)date).length())));
         String monthRaw = (date == null ? null : ((String)date).substring(Math.min(2, ((String)date).length()), Math.min(4, ((String)date).length())));
         String month = null;
-        Object day = (date == null ? null : ((String)date).substring(Math.min(4, ((String)date).length()), Math.min(6, ((String)date).length())));
+        String day = (date == null ? null : ((String)date).substring(Math.min(4, ((String)date).length()), Math.min(6, ((String)date).length())));
         if (java.util.Objects.equals(monthRaw, "01"))
         {
             month = "JAN";
@@ -12715,7 +12719,7 @@ public Map<String, Object> describe()
         String year = (datePadded == null ? null : ((String)datePadded).substring(0, Math.min(2, ((String)datePadded).length())));
         String monthName = (datePadded == null ? null : ((String)datePadded).substring(Math.min(2, ((String)datePadded).length()), Math.min(5, ((String)datePadded).length())));
         String month = this.safeString(monthMappping, monthName);
-        Object day = (datePadded == null ? null : ((String)datePadded).substring(Math.min(5, ((String)datePadded).length()), Math.min(7, ((String)datePadded).length())));
+        String day = (datePadded == null ? null : ((String)datePadded).substring(Math.min(5, ((String)datePadded).length()), Math.min(7, ((String)datePadded).length())));
         if (java.util.Objects.equals(month, null))
         {
             throw new BadSymbol(((this.id + " invalid expiry date ") + date)) ;

@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.XtApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -1556,7 +1555,7 @@ public class Xt extends XtApi
     {
 
         List<CompletableFuture<?>> marketsFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.publicLinearGetFutureMarketV1PublicSymbolList(parameters), this.publicInverseGetFutureMarketV1PublicSymbolList(parameters)));
-        Object markets = (CompletableFuture.allOf(marketsFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(marketsFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> markets = (CompletableFuture.allOf(marketsFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(marketsFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
         //
         //     {
         //         "returnCode": 0,

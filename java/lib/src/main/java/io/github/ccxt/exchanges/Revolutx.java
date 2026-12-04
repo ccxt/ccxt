@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.RevolutxApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
@@ -1589,14 +1588,14 @@ public class Revolutx extends RevolutxApi
             request.put("order_states", String.join(",", orderStates));
         }
         Boolean trigger = this.safeBool(parameters, "trigger", false);
-        Object orderTypes = this.safeList2(parameters, "orderTypes", "order_types", null);
+        List<String> orderTypes = this.safeList2(parameters, "orderTypes", "order_types", null);
         if ((java.util.Objects.equals(orderTypes, null)) && Boolean.TRUE.equals(trigger))
         {
-            orderTypes = new ArrayList<Object>(Arrays.asList("conditional", "tpsl"));
+            orderTypes = new ArrayList<String>(Arrays.asList("conditional", "tpsl"));
         }
         if (!java.util.Objects.equals(orderTypes, null))
         {
-            request.put("order_types", String.join(",", (List<String>)orderTypes));
+            request.put("order_types", String.join(",", orderTypes));
         }
         String side = this.safeString(parameters, "side");
         if (!java.util.Objects.equals(side, null))
@@ -1688,14 +1687,14 @@ public class Revolutx extends RevolutxApi
             request.put("order_states", String.join(",", orderStates));
         }
         Boolean trigger = this.safeBool(parameters, "trigger", false);
-        Object orderTypes = this.safeList2(parameters, "orderTypes", "order_types", null);
+        List<String> orderTypes = this.safeList2(parameters, "orderTypes", "order_types", null);
         if ((java.util.Objects.equals(orderTypes, null)) && Boolean.TRUE.equals(trigger))
         {
-            orderTypes = new ArrayList<Object>(Arrays.asList("conditional", "tpsl"));
+            orderTypes = new ArrayList<String>(Arrays.asList("conditional", "tpsl"));
         }
         if (!java.util.Objects.equals(orderTypes, null))
         {
-            request.put("order_types", String.join(",", (List<String>)orderTypes));
+            request.put("order_types", String.join(",", orderTypes));
         }
         Map<String, Object> response = (this.privateGet10OrdersHistorical(this.extend(request, this.omit(parameters, new ArrayList<Object>(Arrays.asList("until", "cursor", "orderStates", "order_states", "orderTypes", "order_types", "trigger")))))).join();
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));

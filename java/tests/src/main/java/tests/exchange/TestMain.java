@@ -1,5 +1,4 @@
 package tests.exchange;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.BaseExchange;
@@ -1591,14 +1590,16 @@ public class TestMain extends BaseTest
         if (java.util.Objects.equals(exchange.id, "binance"))
         {
             Assert(java.util.Objects.equals(exchange.hostname, null) || java.util.Objects.equals(exchange.hostname, ""), "binance.com hostname should be empty");
-            Assert(java.util.Objects.equals(((Map<String, Object>)(exchange.urls == null ? null : exchange.urls.get("api"))).get("public"), "https://api.binance.com/api/v3"), ("https://api.binance.com/api/v3 does not match: " + ((Map<String, Object>)(exchange.urls == null ? null : exchange.urls.get("api"))).get("public")));
+            Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new HashMap<String, Object>() {{}});
+            Assert(java.util.Objects.equals(apiUrls.get("public"), "https://api.binance.com/api/v3"), ("https://api.binance.com/api/v3 does not match: " + apiUrls.get("public")));
             Map<String, Object> sapiApi = exchange.safeDict(exchange.api, "sapi", new HashMap<String, Object>() {{}});
             Map<String, Object> sapiGet = exchange.safeDict(sapiApi, "get", new HashMap<String, Object>() {{}});
             Assert(((sapiGet != null && sapiGet.containsKey("lending/union/account"))), ("SAPI should contain the endpoint lending/union/account, " + io.github.ccxt.base.Functions.json(sapiGet)));
         } else if (java.util.Objects.equals(exchange.id, "binanceus"))
         {
             Assert(java.util.Objects.equals(exchange.hostname, "binance.us"), ("binance.us hostname does not match " + exchange.hostname));
-            Assert(java.util.Objects.equals(((Map<String, Object>)(exchange.urls == null ? null : exchange.urls.get("api"))).get("public"), "https://api.binance.us/api/v3"), ("https://api.binance.us/api/v3 does not match: " + ((Map<String, Object>)(exchange.urls == null ? null : exchange.urls.get("api"))).get("public")));
+            Map<String, Object> apiUrlsUs = exchange.safeDict(exchange.urls, "api", new HashMap<String, Object>() {{}});
+            Assert(java.util.Objects.equals(apiUrlsUs.get("public"), "https://api.binance.us/api/v3"), ("https://api.binance.us/api/v3 does not match: " + apiUrlsUs.get("public")));
         }
     }
 
@@ -1831,7 +1832,7 @@ public class TestMain extends BaseTest
             if ((!java.util.Objects.equals(value, null)) && ((((String)value).startsWith("[")) || (((String)value).startsWith("{"))))
             {
                 // some exchanges might return something like this: timestamp=1699382693405&batchOrders=[{\"symbol\":\"LTCUSDT\",\"side\":\"BUY\",\"newClientOrderI
-                value = jsonParse(value);
+                value = io.github.ccxt.base.JsonHelper.deserialize((keyValue == null || 1 >= keyValue.size() ? null : keyValue.get(1)));
             }
             result.put(key, value);
         }
@@ -1965,8 +1966,8 @@ public class TestMain extends BaseTest
         // if needed convert stringified jsons to objects
         if (((storedOutput instanceof String)) && ((newOutput instanceof String)) && ((String)storedOutput).startsWith("{") && ((String)newOutput).startsWith("{"))
         {
-            storedOutput = jsonParse(storedOutput);
-            newOutput = jsonParse(newOutput);
+            storedOutput = exchange.parseJson(storedOutput);
+            newOutput = exchange.parseJson(newOutput);
         }
         if (exchange.isDictionary(storedOutput) && exchange.isDictionary(newOutput))
         {
@@ -2210,11 +2211,11 @@ public class TestMain extends BaseTest
         {
             if ((storedOutput instanceof String))
             {
-                storedOutput = jsonParse(storedOutput);
+                storedOutput = exchange.parseJson(storedOutput);
             }
             if ((newOutput instanceof String))
             {
-                newOutputVal = jsonParse(newOutput);
+                newOutputVal = io.github.ccxt.base.JsonHelper.deserialize(newOutput);
             }
         } else if (java.util.Objects.equals(type, "urlencoded") && (!java.util.Objects.equals(storedOutput, null)) && (!java.util.Objects.equals(newOutput, null)))
         {
@@ -2224,8 +2225,8 @@ public class TestMain extends BaseTest
         {
             if ((!java.util.Objects.equals(storedOutputStr, null)) && ((java.util.Objects.equals(storedOutputStr.startsWith("{"), true)) || (java.util.Objects.equals(storedOutputStr.startsWith("["), true))))
             {
-                storedOutput = jsonParse(storedOutput);
-                newOutputVal = jsonParse(newOutput);
+                storedOutput = exchange.parseJson(storedOutput);
+                newOutputVal = io.github.ccxt.base.JsonHelper.deserialize(newOutput);
             } else
             {
                 storedOutput = this.urlencodedToDict(storedOutputStr);
@@ -2563,7 +2564,7 @@ public class TestMain extends BaseTest
                     // ws structures can be live typed objects (e.g. orderbooks) in some
                     // runtimes — roundtrip through json so the deep-compare sees plain
                     // dicts in every language
-                    Object unifiedResult = jsonParse(io.github.ccxt.base.Functions.json(result));
+                    Object unifiedResult = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json(result));
                     this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, (expectedResults == null || i < 0 || i >= ((List<?>)expectedResults).size() ? null : ((List<?>)expectedResults).get(i)));
                 }
             } catch(Exception e)
@@ -2598,7 +2599,7 @@ public class TestMain extends BaseTest
         Assert(java.util.Objects.equals(sentLength, expectedLength), ((((("sent ws messages count mismatch: sent " + String.valueOf(sentLength)) + ", expected ") + String.valueOf(expectedLength)) + " ") + io.github.ccxt.base.Functions.json(sentMessages)));
         for (var i = 0; (expectedLength != null && i < expectedLength); i++)
         {
-            Object unifiedSent = jsonParse(io.github.ccxt.base.Functions.json((sentMessages == null || i < 0 || i >= sentMessages.size() ? null : sentMessages.get(i))));
+            Object unifiedSent = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json((sentMessages == null || i < 0 || i >= sentMessages.size() ? null : sentMessages.get(i))));
             this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, (expectedSent == null || i < 0 || i >= expectedSent.size() ? null : expectedSent.get(i)));
         }
     }
@@ -2644,7 +2645,7 @@ public class TestMain extends BaseTest
                     // after the first resolution, so serialize only at the end
                     List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(callExchangeMethodDynamically(exchange, method, input), this.injectWsMessages(exchange, url, messages, false)));
                     List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
-                    Object unifiedResult = jsonParse(io.github.ccxt.base.Functions.json((results == null || 0 >= results.size() ? null : results.get(0))));
+                    Object unifiedResult = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json((results == null || 0 >= results.size() ? null : results.get(0))));
                     this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, data.get("parsedResponse"));
                     this.AssertWsSentMessages(exchange, url, data);
                 }
@@ -2930,7 +2931,7 @@ public class TestMain extends BaseTest
                 List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
                 for (var j = 0; j < results.size(); j++)
                 {
-                    Object result = (results == null || j < 0 || j >= results.size() ? null : results.get(j));
+                    Map<String, Object> result = exchange.safeDict(results, j, new HashMap<String, Object>() {{}});
                     Map<String, Object> oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -2972,7 +2973,7 @@ public class TestMain extends BaseTest
                     }
                     String type = exchange.safeString(exchangeData, "outputType");
                     Object skipKeys = this.effectiveSkipKeys(exchange, exchangeData, result);
-                    (this.testRequestStatically(exchange, method, (Map<String, Object>) (result), type, skipKeys)).join();
+                    (this.testRequestStatically(exchange, method, result, type, skipKeys)).join();
                     // reset options
                     exchange.options = exchange.convertToSafeDictionary(exchange.deepExtend(oldExchangeOptions, new HashMap<String, Object>() {{}}));
                 }
@@ -3028,7 +3029,7 @@ public class TestMain extends BaseTest
                 List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
                 for (var j = 0; j < results.size(); j++)
                 {
-                    Object result = (results == null || j < 0 || j >= results.size() ? null : results.get(j));
+                    Map<String, Object> result = exchange.safeDict(results, j, new HashMap<String, Object>() {{}});
                     Object description = exchange.safeValue(result, "description");
                     Map<String, Object> oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
@@ -3069,7 +3070,7 @@ public class TestMain extends BaseTest
                         continue;
                     }
                     Object skipKeys = this.effectiveSkipKeys(exchange, exchangeData, result);
-                    (this.testResponseStatically(exchange, method, skipKeys, (Map<String, Object>) (result))).join();
+                    (this.testResponseStatically(exchange, method, skipKeys, result)).join();
                     // reset options
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, {});
                     exchange.extendExchangeOptions(exchange.deepExtend(oldExchangeOptions, new HashMap<String, Object>() {{}}));
@@ -3314,7 +3315,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderId = ((Map<String, Object>)request).get("clientOrderId");
             Assert(((String)clientOrderId).startsWith((id + "-")), ((("bit2me - clientOrderId: " + clientOrderId) + " does not start with the broker id ") + id));
@@ -3325,7 +3326,7 @@ public class TestMain extends BaseTest
                 }})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object customClientOrderId = ((Map<String, Object>)request).get("clientOrderId");
             Assert(java.util.Objects.equals(customClientOrderId, "my-order"), (("bit2me - custom clientOrderId: " + customClientOrderId) + " should be sent as given, the broker id is only added when none is provided"));
@@ -4043,7 +4044,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Map<String, Object> spotOrder = exchange.safeDict(spotOrderRequest, 0, new HashMap<String, Object>() {{}});
             Object clientOrderId = spotOrder.get("clOrdId"); // returns order inside array
@@ -4057,7 +4058,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Map<String, Object> swapOrder = exchange.safeDict(swapOrderRequest, 0, new HashMap<String, Object>() {{}});
             Object clientOrderIdSwap = swapOrder.get("clOrdId");
@@ -4087,7 +4088,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Map<String, Object> requestParams = exchange.safeDict(request, "params", new HashMap<String, Object>() {{}});
             Object brokerId = requestParams.get("broker_id");
@@ -4204,7 +4205,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), builderId), ((("extended - builderId: " + ((Map<String, Object>)request).get("builderId")) + " different from options: ") + builderId));
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), builderFeeRate), ((("extended - builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " different from options: ") + builderFeeRate));
@@ -4218,7 +4219,7 @@ public class TestMain extends BaseTest
                 }})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), "0.0002"), (("extended - builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " does not take the params value 0.0002"));
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), builderId), (("extended - builderId: " + ((Map<String, Object>)request).get("builderId")) + " changed by a builderFeeRate param"));
@@ -4231,7 +4232,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Assert(!(((Map<?, ?>)request).containsKey("builderId")), "extended - sandbox attached builderId from options");
             request = new HashMap<String, Object>() {{}};
@@ -4243,7 +4244,7 @@ public class TestMain extends BaseTest
                 }})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), "999"), (("extended - sandbox builderId: " + ((Map<String, Object>)request).get("builderId")) + " does not take the params value 999"));
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), "0.0003"), (("extended - sandbox builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " does not take the params value 0.0003"));
@@ -4431,7 +4432,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderId = ((Map<String, Object>)spotOrderRequest).get("client-order-id");
             String idString = String.valueOf(id);
@@ -4443,7 +4444,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object swapInverseOrderRequest = new HashMap<String, Object>() {{}};
             try
@@ -4451,7 +4452,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapInverseOrderRequest = jsonParse(exchange.last_request_body);
+                swapInverseOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderIdSwap = ((Map<String, Object>)swapOrderRequest).get("channel_code");
             Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(idString), true), ((("htx - swap channel_code " + clientOrderIdSwap) + " does not start with id: ") + idString));
@@ -4480,7 +4481,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object brokerId = ((Map<String, Object>)spotOrderRequest).get("broker_id");
             String idString = String.valueOf(id);
@@ -4494,7 +4495,7 @@ public class TestMain extends BaseTest
                 }})).join();
             } catch(Exception e)
             {
-                stopOrderRequest = jsonParse(exchange.last_request_body);
+                stopOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderIdStop = ((Map<String, Object>)stopOrderRequest).get("brokerId");
             Assert(java.util.Objects.equals(((String)clientOrderIdStop).startsWith(idString), true), ((("woo - brokerId: " + clientOrderIdStop) + " does not start with id: ") + idString));
@@ -4547,7 +4548,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderId = ((Map<String, Object>)request).get("clOrdID");
             String idString = String.valueOf(id);
@@ -4574,7 +4575,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("LTC/USDT:USDT", "market", "buy", 1.0, (Double) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object brokerId = ((Map<String, Object>)request).get("brokerId");
             String idString = String.valueOf(id);
@@ -4602,7 +4603,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("SOL/USDC:USDC", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Map<String, Object> action = exchange.safeDict(request, "action", new HashMap<String, Object>() {{}});
             Map<String, Object> builder = exchange.safeDict(action, "builder", new HashMap<String, Object>() {{}});
@@ -4672,7 +4673,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderId = ((Map<String, Object>)request).get("client_order_id");
             Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)String.valueOf(id))), true), "clientOrderId does not start with id");
@@ -4704,7 +4705,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object brokerId = ((Map<String, Object>)request).get("order_tag");
             Assert(java.util.Objects.equals(brokerId, id), ((("woofipro - id: " + id) + " different from  broker_id: ") + brokerId));
@@ -4730,7 +4731,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object spotMedia = ((Map<String, Object>)spotOrderRequest).get("media");
             Assert(java.util.Objects.equals(spotMedia, id), ((("xt - id: " + id) + " different from swap tag: ") + spotMedia));
@@ -4740,7 +4741,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object swapMedia = ((Map<String, Object>)swapOrderRequest).get("clientMedia");
             Assert(java.util.Objects.equals(swapMedia, id), ((("xt - id: " + id) + " different from swap tag: ") + swapMedia));
@@ -4849,7 +4850,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "sell", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             String tag = "ccxt";
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("tag"), tag), (("cryptomus - tag: " + tag) + " not in request."));
@@ -4887,7 +4888,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("LBTC/USDC", "limit", "sell", (Double) (0.01), 3000.0, parameters)).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Assert(java.util.Objects.equals(((Map<String, Object>)request).get("referral_code"), id), (("derive - referral_code: " + id) + " not in request."));
             if (!isSync())
@@ -4918,7 +4919,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object brokerId = ((Map<String, Object>)request).get("order_tag");
             Assert(java.util.Objects.equals(brokerId, id), ((("modetrade - id: " + id) + " different from  broker_id: ") + brokerId));
@@ -4999,7 +5000,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             Object clientOrderId = ((Map<String, Object>)request).get("newClientOrderId");
             Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((("weex - newClientOrderId: " + clientOrderId) + " for spot order does not start with id: ") + id));
@@ -5008,7 +5009,7 @@ public class TestMain extends BaseTest
                 (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             clientOrderId = ((Map<String, Object>)request).get("newClientOrderId");
             Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((("weex - newClientOrderId: " + clientOrderId) + " for swap order does not start with id: ") + id));

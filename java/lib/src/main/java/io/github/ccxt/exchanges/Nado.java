@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.NadoApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -2008,7 +2007,7 @@ public class Nado extends NadoApi
         Object symbolsRequest = this.gatewayPublicGetSymbols(parameters);
         Object pairsRequest = this.gatewayV2PublicGetPairs(parameters);
         Object assetsRequest = this.gatewayV2PublicGetAssets(parameters);
-        Object responses = (CompletableFuture.allOf(((CompletableFuture<?>) symbolsRequest), ((CompletableFuture<?>) pairsRequest), ((CompletableFuture<?>) assetsRequest)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) symbolsRequest).join(), ((CompletableFuture<?>) pairsRequest).join(), ((CompletableFuture<?>) assetsRequest).join())))).join();
+        List<Object> responses = (CompletableFuture.allOf(((CompletableFuture<?>) symbolsRequest), ((CompletableFuture<?>) pairsRequest), ((CompletableFuture<?>) assetsRequest)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) symbolsRequest).join(), ((CompletableFuture<?>) pairsRequest).join(), ((CompletableFuture<?>) assetsRequest).join())))).join();
         List<Object> symbols = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
         List<Object> pairs = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
         List<Object> assets = this.safeList(responses, 2, new ArrayList<Object>(Arrays.asList()));
@@ -3524,7 +3523,7 @@ public class Nado extends NadoApi
 
     public String createOrderNonce(Object recvWindow)
     {
-        Object expires = this.sum(this.milliseconds(), recvWindow);
+        Number expires = this.sum(this.milliseconds(), recvWindow);
         String highBits = Precise.stringMul(this.numberToString(expires), "1048576");
         // the exchange defines the nonce to be the recv time moved left by 20 bits
         // plus a random value on the low bits, otherwise two orders created

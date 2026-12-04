@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1746,7 +1745,7 @@ public class Htx extends io.github.ccxt.exchanges.Htx
         }
         String avgPrice = this.safeString(order, "trade_avg_price");
         List<Object> rawTrades = this.safeList(order, "trade", null);
-        Object typeSideParts = new ArrayList<Object>(Arrays.asList());
+        List<Object> typeSideParts = new ArrayList<Object>(Arrays.asList());
         String type = null;
         if (!java.util.Objects.equals(typeSide, null))
         {

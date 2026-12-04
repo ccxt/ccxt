@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.KrakenfuturesApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -4547,7 +4546,7 @@ public class Krakenfutures extends KrakenfuturesApi
                 auth = (auth + (apiName + "/"));
             }
             auth = (auth + endpoint); // 1
-            Object hash = this.hash(this.encode(auth), sha256(), "binary"); // 2
+            byte[] hash = this.hashBinary(this.encode(auth), sha256()); // 2
             byte[] secret = this.base64ToBinary(this.secret); // 3
             String signature = this.hmac(hash, secret, sha512(), "base64"); // 4-5
             privateHeaders = new HashMap<String, Object>() {{

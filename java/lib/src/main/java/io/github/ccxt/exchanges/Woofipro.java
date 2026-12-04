@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.WoofiproApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -3716,7 +3715,7 @@ public class Woofipro extends WoofiproApi
 
     public String hashMessage(Object message)
     {
-        Object hashed = this.hash(message, keccak(), "hex");
+        String hashed = this.hash(message, keccak());
         return ("0x" + hashed);
     }
 

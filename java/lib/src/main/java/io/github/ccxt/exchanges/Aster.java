@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.AsterApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -5290,7 +5289,7 @@ public class Aster extends AsterApi
             String zeroAddress = this.safeString(this.options, "zeroAddress", "0x0000000000000000000000000000000000000000");
             Long v3ChainId = this.safeInteger(this.options, "v3ChainId", 1666);
             String walletAddress = this.safeString(this.options, "cachedWalletAddress");
-            Object privateKeyHash = this.hash(this.encode(this.privateKey), keccak(), "hex");
+            String privateKeyHash = this.hash(this.encode(this.privateKey), keccak());
             String cachedPrivateKeyHash = this.safeString(this.options, "privateKeyHashForCachedWalletAddress");
             if ((java.util.Objects.equals(walletAddress, null)) || (!java.util.Objects.equals(cachedPrivateKeyHash, privateKeyHash)))
             {
@@ -5323,7 +5322,7 @@ public class Aster extends AsterApi
             mapLiteral10.put("signer", signerAddress);
             Map<String, Object> finalParams = this.extend(mapLiteral10, parameters);
             String paramString = null;
-            Object paramsToEncode = null;
+            Map<String, Object> paramsToEncode = null;
             Boolean isApproveBuilder = (path.indexOf("/approveBuilder") >= 0);
             if (Boolean.TRUE.equals(isApproveBuilder))
             {

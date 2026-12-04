@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1250,7 +1249,7 @@ public class Woofipro extends io.github.ccxt.exchanges.Woofipro
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(this.positions, null)))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         Map<String, Object> request = new HashMap<String, Object>() {{

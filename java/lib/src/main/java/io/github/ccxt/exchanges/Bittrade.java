@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BittradeApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -1844,12 +1843,12 @@ public class Bittrade extends BittradeApi
 
     }
 
-    public CompletableFuture<List<Order>> fetchOpenOrdersV2(String symbol, Long since, Long limit, Object parameters)
+    public CompletableFuture<List<Order>> fetchOpenOrdersV2(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
         return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersV2Core(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
     }
 
-    private Object fetchOpenOrdersV2Core(String symbol, Long since, Long limit, Object parameters)
+    private Object fetchOpenOrdersV2Core(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
         if (java.util.Objects.equals(this.markets, null))
@@ -1886,7 +1885,7 @@ public class Bittrade extends BittradeApi
         {
             request.put("size", limit);
         }
-        Object omitted = this.omit(parameters, "account-id");
+        Map<String, Object> omitted = this.omit(parameters, "account-id");
         Map<String, Object> response = (this.privateGetOrderOpenOrders(this.extend(request, omitted))).join();
         //
         //     {
@@ -2302,7 +2301,7 @@ public class Bittrade extends BittradeApi
         //    }
         //
         String successes = this.safeString(orders, "successes");
-        Object success = new ArrayList<Object>(Arrays.asList());
+        List<Object> success = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(successes, null))
         {
             success = new ArrayList<Object>(Arrays.asList(((String)successes).split(java.util.regex.Pattern.quote(","))));
@@ -2316,7 +2315,7 @@ public class Bittrade extends BittradeApi
         }
         List<Object> failed = (List<Object>) this.safeList2(orders, "errors", "failed", new ArrayList<Object>(Arrays.asList()));
         List<Object> result = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)success).size(); i++)
+        for (var i = 0; i < success.size(); i++)
         {
             String order = this.safeString(success, i);
             result.add(this.safeOrder(new HashMap<String, Object>() {{

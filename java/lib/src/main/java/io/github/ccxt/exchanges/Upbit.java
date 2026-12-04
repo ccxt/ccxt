@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.UpbitApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -3003,7 +3002,7 @@ public class Upbit extends UpbitApi
             }
             if (!java.util.Objects.equals(auth, null))
             {
-                Object hash = this.hash(this.encode(auth), sha512());
+                String hash = this.hash(this.encode(auth), sha512());
                 request.put("query_hash", hash);
                 request.put("query_hash_alg", "SHA512");
             }

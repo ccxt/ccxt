@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1992,7 +1991,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         List<Object> newPositions = (List<Object>) (this.watchMultiple(url, messageHashes, null, new ArrayList<Object>(Arrays.asList(type)), null)).join();
@@ -2355,7 +2354,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
                                 Map<String, Object> orderFee = this.extend(new HashMap<String, Object>() {{}}, (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i)));
                                 if (Boolean.TRUE.equals(insertNewFeeCurrency) && java.util.Objects.equals(this.safeString(orderFee, "currency"), tradeFeeCurrency))
                                 {
-                                    Object feeCost = this.sum(tradeFeeCost, this.safeNumber(orderFee, "cost", null));
+                                    Number feeCost = this.sum(tradeFeeCost, this.safeNumber(orderFee, "cost", null));
                                     String feeCostString = (String) this.currencyToPrecision(tradeFeeCurrency, feeCost, null);
                                     if (!java.util.Objects.equals(feeCostString, null))
                                     {
@@ -2378,7 +2377,7 @@ public class Aster extends io.github.ccxt.exchanges.Aster
                             String feeCurrency = this.safeString(fee, "currency");
                             if (java.util.Objects.equals(feeCurrency, tradeFeeCurrency))
                             {
-                                Object feeCost = this.sum(this.safeNumber(fee, "cost", null), tradeFeeCost);
+                                Number feeCost = this.sum(this.safeNumber(fee, "cost", null), tradeFeeCost);
                                 String feeCostString = (String) this.currencyToPrecision(tradeFeeCurrency, feeCost, null);
                                 Map<String, Object> newFee = this.extend(new HashMap<String, Object>() {{}}, fee);
                                 if (!java.util.Objects.equals(feeCostString, null))

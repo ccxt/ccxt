@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BitrueApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositWithdrawFees;
@@ -2288,7 +2287,7 @@ public class Bitrue extends BitrueApi
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> response = null;
-        Object data = new HashMap<String, Object>() {{}};
+        Map<String, Object> data = new HashMap<String, Object>() {{}};
         String uppercaseType = type.toUpperCase();
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("side", side.toUpperCase());
@@ -2447,7 +2446,7 @@ public class Bitrue extends BitrueApi
         String origClientOrderId = this.safeString2(parameters, "origClientOrderId", "clientOrderId");
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("origClientOrderId", "clientOrderId")));
         Map<String, Object> response = null;
-        Object data = new HashMap<String, Object>() {{}};
+        Map<String, Object> data = new HashMap<String, Object>() {{}};
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(origClientOrderId, null))
         {
@@ -2734,7 +2733,7 @@ public class Bitrue extends BitrueApi
         String origClientOrderId = this.safeString2(parameters, "origClientOrderId", "clientOrderId");
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("origClientOrderId", "clientOrderId")));
         Map<String, Object> response = null;
-        Object data = new HashMap<String, Object>() {{}};
+        Map<String, Object> data = new HashMap<String, Object>() {{}};
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(origClientOrderId, null))
         {

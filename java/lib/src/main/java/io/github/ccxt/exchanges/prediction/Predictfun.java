@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges.prediction;
 import io.github.ccxt.api.prediction.PredictfunApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -2166,7 +2165,7 @@ public class Predictfun extends PredictfunApi
      * @param {bool} [params.warnOnMarketOrderWithoutPrice] set to false to sign a priceless market order at 0.99 to buy or 0.01 to sell, the worst price it accepts
      * @param {string} [params.selfTradePrevention] 'CANCEL_MAKER' | 'CANCEL_TAKER' | 'CANCEL_BOTH'
      * @param {string} [params.salt] order salt, pin it to retry an order idempotently
-     * @param {string} [Helpers.GetValue(params, "nonce")] the maker's on chain nonce, defaults to 0
+     * @param {string} [params.nonce] the maker's on chain nonce, defaults to 0
      * @param {string} [params.feeRateBps] fee in basis points, read from the market when omitted
      * @param {bool} [params.isNegRisk] override the market's negative risk flag
      * @param {bool} [params.isYieldBearing] override the market's yield bearing flag
@@ -3171,7 +3170,7 @@ public class Predictfun extends PredictfunApi
         String accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
         List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
         String payload = ("02" + this.rlpEncodeList(fields));
-        Object hashHex = this.hash(this.base16ToBinary(payload), keccak(), "hex");
+        String hashHex = this.hash(this.base16ToBinary(payload), keccak());
         Map<String,Object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
         String rHex = this.padHexToEven(this.safeString(signature, "r", ""));
         String sHex = this.padHexToEven(this.safeString(signature, "s", ""));

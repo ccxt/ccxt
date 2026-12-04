@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -61,7 +60,7 @@ public class TestFetchOHLCV extends BaseTest {
         Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)ohlcvs).size(); i++)
         {
-            TestOHLCV.testOHLCV(exchange, skippedProperties, method, (ohlcvs == null || i < 0 || i >= ((List<?>)ohlcvs).size() ? null : ((List<?>)ohlcvs).get(i)), symbol, now);
+            TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new ArrayList<Object>(Arrays.asList())), symbol, now);
         }
         Long durationMs = (exchange.parseTimeframe(timeframe) * 1000L);
         Integer barsLength = ((List<?>)ohlcvs).size();

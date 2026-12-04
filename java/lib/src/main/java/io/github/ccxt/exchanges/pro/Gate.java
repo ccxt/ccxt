@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -542,10 +541,10 @@ public class Gate extends io.github.ccxt.exchanges.Gate
                 throw new NotSupported((this.id + " fetchOrdersByStatusWs is only supported by swap markets. Use rest API for other markets")) ;
             }
         }
-        var requestrequestParamsVariable = this.prepareOrdersByStatusRequest((String) (status), symbolResolved, since, limit, parameters);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
-        Object newRequest = this.omit(request, new ArrayList<Object>(Arrays.asList("settle")));
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.prepareOrdersByStatusRequest((String) (status), symbolResolved, since, limit, parameters);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
+        Map<String, Object> newRequest = this.omit(request, new ArrayList<Object>(Arrays.asList("settle")));
         String messageType = this.getTypeByMarket(market);
         String channel = (messageType + ".order_list");
         String url = this.getUrlByMarket(market);
@@ -3207,8 +3206,8 @@ public class Gate extends io.github.ccxt.exchanges.Gate
         Long time = this.seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
         String channelString = this.safeString(new ArrayList<Object>(Arrays.asList(channel)), 0, "");
-        Object signatureParts = new ArrayList<Object>(Arrays.asList(eventVar, channelString, this.json(reqParams), String.valueOf(time)));
-        String signatureString = String.join("\n", (List<String>)signatureParts); // eslint-disable-line quotes
+        List<String> signatureParts = new ArrayList<String>(Arrays.asList(eventVar, channelString, this.json(reqParams), String.valueOf(time)));
+        String signatureString = String.join("\n", signatureParts); // eslint-disable-line quotes
         String signature = this.hmac(this.encode(signatureString), this.encode(this.secret), sha512(), "hex");
         Map<String, Object> payload = new HashMap<String, Object>() {{
             put( "req_id", requestIdResolved );

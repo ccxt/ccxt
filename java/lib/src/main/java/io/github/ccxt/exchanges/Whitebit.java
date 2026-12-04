@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.WhitebitApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -1553,7 +1552,7 @@ public class Whitebit extends WhitebitApi
         }
         // Fetch both currencies and fees data for comprehensive funding limits
         List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchCurrencies(new HashMap<String, Object>() {{}}), this.v4PublicGetFee(parameters)));
-        Object responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
         Map<String, Object> currenciesData = this.safeDict(responses, 0, new HashMap<String, Object>() {{}});
         Map<String, Object> feesData = this.safeDict(responses, 1, new HashMap<String, Object>() {{}});
         //

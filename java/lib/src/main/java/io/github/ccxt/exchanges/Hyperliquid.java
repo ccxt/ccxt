@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.HyperliquidApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -704,7 +703,7 @@ public class Hyperliquid extends HyperliquidApi
         {
             // builder-deployed perp dexs start at 110000
             Long secondPart = ((((long) i) * 10000L) - 10000L);
-            Object offset = this.sum(110000, secondPart);
+            Number offset = this.sum(110000, secondPart);
             String dexKey = this.safeString(this.safeDict(fetchDexes, i, null), "name", "");
             perpDexesOffset.put(dexKey, offset);
         }

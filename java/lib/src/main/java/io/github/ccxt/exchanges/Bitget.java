@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BitgetApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.BorrowInterest;
@@ -4092,7 +4091,7 @@ public class Bitget extends BitgetApi
                 List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
                 String yearPart = this.safeString(expiryParts, 0, "");
                 String dayPart = this.safeString(expiryParts, 2, "");
-                Object year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
+                String year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
                 Object month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
                 String day = (dayPart == null ? null : ((String)dayPart).substring(0, Math.min(2, ((String)dayPart).length())));
                 String monthDay = (month + day);
@@ -4410,7 +4409,7 @@ public class Bitget extends BitgetApi
                 List<Object> expiryParts = new ArrayList<Object>(Arrays.asList(((String)expiryIso).split(java.util.regex.Pattern.quote("-"))));
                 String yearPart = this.safeString(expiryParts, 0, "");
                 String dayPart = this.safeString(expiryParts, 2, "");
-                Object year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
+                String year = (yearPart == null ? null : ((String)yearPart).substring(Math.min(2, ((String)yearPart).length()), Math.min(4, ((String)yearPart).length())));
                 Object month = (expiryParts == null || 1 >= expiryParts.size() ? null : expiryParts.get(1));
                 String day = (dayPart == null ? null : ((String)dayPart).substring(0, Math.min(2, ((String)dayPart).length())));
                 String monthDay = (month + day);
@@ -6003,7 +6002,7 @@ public class Bitget extends BitgetApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = null;
-        Object stockDefault = null;
+        Boolean stockDefault = null;
         if (!java.util.Objects.equals(symbols, null))
         {
             String symbol = this.safeString(symbols, 0);

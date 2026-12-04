@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.CoinbaseexchangeApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -2775,7 +2774,7 @@ public class Coinbaseexchange extends CoinbaseexchangeApi
                 }
             }
             String what = (((nonce + java.util.Objects.requireNonNullElse(method, "GET")) + request) + payload);
-            Object secret = null;
+            byte[] secret = null;
             try
             {
                 secret = this.base64ToBinary(this.secret);

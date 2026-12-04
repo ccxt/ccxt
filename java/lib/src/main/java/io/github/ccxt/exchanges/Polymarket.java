@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.PolymarketApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -3203,7 +3202,7 @@ public class Polymarket extends PolymarketApi
         // secret and unique per provisioning, the paradex stark-key idiom
         String nonceMessage = ((("polymarket-perps-proxy:" + String.valueOf(this.milliseconds())) + ":") + String.valueOf(this.randNumber(9)));
         String seedSignature = this.signMessage(nonceMessage, (String) (this.privateKey));
-        Object proxyPrivateKey = this.hash(this.encode(seedSignature), keccak(), "hex");
+        String proxyPrivateKey = this.hash(this.encode(seedSignature), keccak());
         String proxyAddress = this.ethGetAddressFromPrivateKey(proxyPrivateKey);
         String owner = this.ethGetAddressFromPrivateKey(this.privateKey);
         Long ts = this.milliseconds();

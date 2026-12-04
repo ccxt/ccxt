@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.Bit2meApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
@@ -2195,7 +2194,7 @@ public class Bit2me extends Bit2meApi
                 }
                 message = (message + (":" + requestBody));
             }
-            Object digest = this.hash(this.encode(message), sha256(), "binary");
+            byte[] digest = this.hashBinary(this.encode(message), sha256());
             String signature = this.hmac(digest, this.encode(this.secret), sha512(), "base64");
             {
                 HashMap<String, Object> hx4NewMap2 = new HashMap<String, Object>();

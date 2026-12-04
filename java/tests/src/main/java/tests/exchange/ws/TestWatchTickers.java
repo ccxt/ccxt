@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -85,14 +84,14 @@ public class TestWatchTickers extends BaseTest {
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (var i = 0; i < values.size(); i++)
                 {
-                    Object ticker = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
+                    Map<String, Object> ticker = exchange.safeDict(values, i, new HashMap<String, Object>() {{}});
                     try
                     {
                         TestTicker.testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                     } catch(Exception ex)
                     {
                         Object ohlcv = null;
-                        String tickerSymbol = (String) ((Map<String, Object>)ticker).get("symbol");
+                        String tickerSymbol = exchange.safeString(ticker, "symbol");
                         if ((!java.util.Objects.equals(tickerSymbol, null)) && TestSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
                         {
                             ohlcv = (exchange.fetchOHLCV(tickerSymbol, "1d", (Long) null, 5L, new HashMap<String, Object>() {{}})).join();

@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -74,7 +73,7 @@ public class TestWatchOHLCVForSymbols extends BaseTest {
                 Assert((ohlcvs instanceof List), ("Response.symbol.timeframe should be an array. " + AssertionMessage));
                 for (var i = 0; i < ((List<?>)ohlcvs).size(); i++)
                 {
-                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, (ohlcvs == null || i < 0 || i >= ((List<?>)ohlcvs).size() ? null : ((List<?>)ohlcvs).get(i)), symbol, now);
+                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeList(ohlcvs, i, new ArrayList<Object>(Arrays.asList())), symbol, now);
                 }
                 if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {

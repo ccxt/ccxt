@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.GateApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.BorrowInterest;
@@ -5147,7 +5146,7 @@ public class Gate extends GateApi
         }
         String marginMode = null;
         Map<String, Object> request = new HashMap<String, Object>() {{}};
-        Object query = null;
+        Map<String, Object> query = null;
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
         {
@@ -5161,7 +5160,7 @@ public class Gate extends GateApi
         Boolean contract = (java.util.Objects.equals(type, "swap")) || (java.util.Objects.equals(type, "future")) || (java.util.Objects.equals(type, "option"));
         if (Boolean.TRUE.equals(contract))
         {
-            Object contractQuery = null;
+            Map<String, Object> contractQuery = null;
             Pair<Map<String, Object>, Map<String, Object>> requestcontractQueryVariable = this.prepareRequest(market, type, paramsMarketType);
             request = requestcontractQueryVariable.first();
             contractQuery = requestcontractQueryVariable.second();
@@ -6343,7 +6342,7 @@ public class Gate extends GateApi
                 {
                     Long defaultExpiration = this.safeInteger(options, "expiration");
                     Long expiration = this.safeInteger(query, "expiration", defaultExpiration);
-                    Object rule = null;
+                    String rule = null;
                     String triggerOrderPrice = null;
                     if (Boolean.TRUE.equals(isStopLossOrder))
                     {
@@ -7170,7 +7169,7 @@ public class Gate extends GateApi
 
     }
 
-    public Object prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> parameters)
+    public Pair<Map<String, Object>, Map<String, Object>> prepareOrdersByStatusRequest(String status, String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
         Map<String, Object> market = null;
         if (!java.util.Objects.equals(symbol, null))
@@ -7223,7 +7222,7 @@ public class Gate extends GateApi
         {
             request.put("last_id", lastId);
         }
-        return new ArrayList<Object>(Arrays.asList(request, finalParams));
+        return new Pair<>(request, finalParams);
     }
 
     public CompletableFuture<List<Order>> fetchOrdersByStatus(String status, String symbol, Long since, Long limit, Map<String, Object> parameters)
@@ -7248,9 +7247,9 @@ public class Gate extends GateApi
         Boolean trigger = this.safeBool2(parameters, "trigger", "stop", null);
         String type = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchOrdersByStatus", market, parameters, null)).get(0);
         // don't omit here, omits done in prepareOrdersByStatusRequest
-        var requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
-        var request = ((List<Object>) requestrequestParamsVariable).get(0);
-        var requestParams = ((List<Object>) requestrequestParamsVariable).get(1);
+        Pair<Map<String, Object>, Map<String, Object>> requestrequestParamsVariable = this.prepareOrdersByStatusRequest(status, symbolResolved, since, limit, parameters);
+        Map<String, Object> request = requestrequestParamsVariable.first();
+        Map<String, Object> requestParams = requestrequestParamsVariable.second();
         Boolean spot = (java.util.Objects.equals(type, "spot")) || (java.util.Objects.equals(type, "margin"));
         Boolean openStatus = (java.util.Objects.equals(status, "open"));
         Boolean openSpotOrders = Boolean.TRUE.equals(spot) && Boolean.TRUE.equals(openStatus) && (!java.util.Objects.equals(trigger, true));
@@ -9149,14 +9148,14 @@ public class Gate extends GateApi
                 bodyJson = this.json(query);
             }
             String bodyPayload = (((java.util.Objects.equals(bodyJson, null)))) ? "" : bodyJson;
-            Object bodySignature = this.hash(this.encode(bodyPayload), sha512());
+            String bodySignature = this.hash(this.encode(bodyPayload), sha512());
             Long nonce = this.nonce();
             Long timestamp = this.parseToInt((((double) nonce) / ((double) 1000)));
             String timestampString = String.valueOf(timestamp);
             String signaturePath = (("/api/" + this.version) + entirePath);
-            Object payloadArray = new ArrayList<Object>(Arrays.asList(((String)java.util.Objects.requireNonNullElse(method, "GET")).toUpperCase(), signaturePath, rawQueryString, bodySignature, timestampString));
+            List<String> payloadArray = new ArrayList<String>(Arrays.asList(((String)java.util.Objects.requireNonNullElse(method, "GET")).toUpperCase(), signaturePath, rawQueryString, bodySignature, timestampString));
             // eslint-disable-next-line quotes
-            String payload = String.join("\n", (List<String>)payloadArray);
+            String payload = String.join("\n", payloadArray);
             String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha512());
             signedHeaders = new HashMap<String, Object>() {{
                 put( "KEY", Gate.this.apiKey );

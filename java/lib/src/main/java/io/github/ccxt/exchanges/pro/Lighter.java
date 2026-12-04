@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1517,7 +1516,7 @@ public class Lighter extends io.github.ccxt.exchanges.Lighter
      * @param {int} [params.clientOrderId] client order id, should be unique for each order, default is a random number
      * @param {string} [params.triggerPrice] trigger price for stop loss or take profit orders, in units of the quote currency
      * @param {boolean} [params.reduceOnly] whether the order is reduce only, default false
-     * @param {int} [Helpers.GetValue(params, "nonce")] nonce for the account
+     * @param {int} [params.nonce] nonce for the account
      * @param {int} [params.apiKeyIndex] apiKeyIndex
      * @param {int} [params.accountIndex] accountIndex
      * @param {int} [params.orderExpiry] orderExpiry

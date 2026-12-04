@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -328,12 +327,12 @@ public class Xt extends io.github.ccxt.exchanges.Xt
      * @param {object} subscriptionParams extra parameters specific to the subscription
      * @returns {object} data from the websocket stream
      */
-    public CompletableFuture<Object> unSubscribe(String messageHash, String name, String access, String methodName, String topic, Map<String, Object> market, List<String> symbols, Map<String, Object> parameters, Object subscriptionParams)
+    public CompletableFuture<Object> unSubscribe(String messageHash, String name, String access, String methodName, String topic, Map<String, Object> market, List<String> symbols, Map<String, Object> parameters, Map<String, Object> subscriptionParams)
     {
         return BaseExchange.supplyAsync(() -> this.unSubscribeCore(messageHash, name, access, methodName, topic, market, symbols, parameters, subscriptionParams));
     }
 
-    private Object unSubscribeCore(String messageHash, String name, String access, String methodName, String topic, Map<String, Object> market, List<String> symbols, Map<String, Object> parameters, Object subscriptionParams)
+    private Object unSubscribeCore(String messageHash, String name, String access, String methodName, String topic, Map<String, Object> market, List<String> symbols, Map<String, Object> parameters, Map<String, Object> subscriptionParams)
     {
 
         Boolean privateAccess = java.util.Objects.equals(access, "private");
@@ -394,7 +393,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         {
             subscription.put("symbolsAndTimeframes", symbolsAndTimeframes);
         }
-        Object subscriptionParamsOmitted = this.omit(subscriptionParams, "symbolsAndTimeframes");
+        Map<String, Object> subscriptionParamsOmitted = this.omit(subscriptionParams, "symbolsAndTimeframes");
         return (this.watch(url, messageHash, this.extend(request, paramsMarketType), messageHash, this.extend(subscription, subscriptionParamsOmitted))).join();
 
     }
@@ -904,7 +903,7 @@ public class Xt extends io.github.ccxt.exchanges.Xt
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && this.isEmpty(cache))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbols, since, limit, true);
         }
         String name = "position";

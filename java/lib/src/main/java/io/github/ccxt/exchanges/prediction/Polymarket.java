@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges.prediction;
 import io.github.ccxt.api.prediction.PolymarketApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1981,7 +1980,7 @@ public class Polymarket extends PolymarketApi
     private Object fetchTradingFeeCore(String outcome, Map<String, Object> parameters)
     {
 
-        Object outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
         String tokenId = this.safeString(outcomeObj, "outcomeId");
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "token_id", tokenId );
@@ -3013,12 +3012,12 @@ public class Polymarket extends PolymarketApi
         // POLY_1271 — ERC-7739 wrapped signature validated on-chain by the deposit wallet.
         // ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
         // raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
-        Object orderTypeHash = this.hash(this.encode(orderTypeString), keccak(), "binary");
+        byte[] orderTypeHash = this.hashBinary(this.encode(orderTypeString), keccak());
         byte[] contentsData = this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32")), new ArrayList<Object>(Arrays.asList(orderTypeHash, this.convertToBigInt(message.get("salt")), message.get("maker"), message.get("signer"), this.convertToBigInt(message.get("tokenId")), this.convertToBigInt(message.get("makerAmount")), this.convertToBigInt(message.get("takerAmount")), message.get("side"), message.get("signatureType"), this.convertToBigInt(message.get("timestamp")), this.base16ToBinary(this.remove0xPrefix(message.get("metadata"))), this.base16ToBinary(this.remove0xPrefix(message.get("builder"))))));
         String contentsHash = ("0x" + this.hash(contentsData, keccak(), "hex"));
-        Object domainTypeHash = this.hash(this.encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), keccak(), "binary");
-        Object nameHash = this.hash(this.encode(domainName), keccak(), "binary");
-        Object versionHash = this.hash(this.encode(domainVersion), keccak(), "binary");
+        byte[] domainTypeHash = this.hashBinary(this.encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), keccak());
+        byte[] nameHash = this.hashBinary(this.encode(domainName), keccak());
+        byte[] versionHash = this.hashBinary(this.encode(domainVersion), keccak());
         byte[] appDomainData = this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "bytes32", "bytes32", "uint256", "address")), new ArrayList<Object>(Arrays.asList(domainTypeHash, nameHash, versionHash, this.convertToBigInt(this.numberToString(chainIdValue)), exchangeAddress)));
         String appDomainSep = ("0x" + this.hash(appDomainData, keccak(), "hex"));
         List<Object> typedDataSignStruct = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
@@ -3549,8 +3548,8 @@ public class Polymarket extends PolymarketApi
         Boolean isArrayBody = false;
         if ((parameters instanceof List))
         {
-            Object paramsList = (List<Object>)(parameters);
-            Integer paramsListLength = ((List<?>)paramsList).size();
+            List<Object> paramsList = (List<Object>)(parameters);
+            Integer paramsListLength = paramsList.size();
             isArrayBody = (paramsListLength != null && paramsListLength > 0);
         }
         Map<String, Object> query = new HashMap<String, Object>() {{}};
@@ -3637,7 +3636,7 @@ public class Polymarket extends PolymarketApi
                 String secret = this.safeString(this.options, "l2Secret", this.secret);
                 String passphrase = this.safeString(this.options, "l2Passphrase", this.password);
                 // POLY_ADDRESS is the api-key owner = the signer EOA (derived from the privateKey when present)
-                Object address = null;
+                String address = null;
                 if (!java.util.Objects.equals(this.privateKey, null))
                 {
                     address = this.ethChecksumAddress((String) (this.ethGetAddressFromPrivateKey(this.privateKey)));
@@ -3693,7 +3692,7 @@ public class Polymarket extends PolymarketApi
         // EIP-55 mixed-case checksum; the CLOB compares the order signer to the api-key owner
         // case-sensitively and stores addresses checksummed, so every address we send must be checksummed
         String cleaned = this.remove0xPrefix(address).toLowerCase();
-        Object hashHex = this.hash(this.encode(cleaned), keccak(), "hex");
+        String hashHex = this.hash(this.encode(cleaned), keccak());
         List<String> addrChars = this.stringToCharsArray(cleaned);
         List<String> hashChars = this.stringToCharsArray(hashHex);
         String upperNibbles = "89abcdef";
@@ -3773,7 +3772,7 @@ public class Polymarket extends PolymarketApi
      * @description derives the L2 api credentials (apiKey, secret, passphrase) deterministically from the wallet private key
      * @see https://docs.polymarket.com/developers/CLOB/authentication
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [Helpers.GetValue(params, "nonce")] the nonce used to derive the credentials, defaults to 0
+     * @param {int} [params.nonce] the nonce used to derive the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     public CompletableFuture<Map<String, Object>> deriveApiKey(Map<String, Object> parameters)
@@ -3795,7 +3794,7 @@ public class Polymarket extends PolymarketApi
      * @description creates new L2 api credentials (apiKey, secret, passphrase) for the wallet private key
      * @see https://docs.polymarket.com/developers/CLOB/authentication
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [Helpers.GetValue(params, "nonce")] the nonce used to create the credentials, defaults to 0
+     * @param {int} [params.nonce] the nonce used to create the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
     public CompletableFuture<Map<String, Object>> createApiKey(Map<String, Object> parameters)
@@ -4326,7 +4325,7 @@ public class Polymarket extends PolymarketApi
 
         // the user channel authenticates inside the subscribe frame, not via HMAC headers
         String apiKey = (((!java.util.Objects.equals(this.apiKey, null)))) ? this.apiKey : this.safeString(this.options, "l2ApiKey");
-        Object secret = null;
+        String secret = null;
         if (!java.util.Objects.equals(this.secret, null))
         {
             secret = this.secret;

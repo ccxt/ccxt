@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -915,7 +914,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
         }
         io.github.ccxt.ws.ArrayCache storedOrders = (io.github.ccxt.ws.ArrayCache) this.orders;
         Map<String, Object> ordersBySymbol = this.safeDict(((io.github.ccxt.ws.ArrayCache)storedOrders).hashmap, symbol, new HashMap<String, Object>() {{}});
-        Object order = this.safeDict(ordersBySymbol, orderId, null);
+        Map<String, Object> order = this.safeDict(ordersBySymbol, orderId, null);
         if (java.util.Objects.equals(order, null))
         {
             // market comes from safeMarket, so the parser never takes its undefined returns here
@@ -950,7 +949,7 @@ public class Cex extends io.github.ccxt.exchanges.Cex
         client.resolve(storedOrders, messageHash);
     }
 
-    public Object parseWsOrderUpdate(Map<String, Object> order, Map<String, Object> market)
+    public Map<String, Object> parseWsOrderUpdate(Map<String, Object> order, Map<String, Object> market)
     {
         //
         //      {

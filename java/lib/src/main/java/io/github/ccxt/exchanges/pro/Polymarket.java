@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1070,7 +1069,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         List<String> subscribeHashes = new ArrayList<String>(Arrays.asList("portfolio"));
@@ -1158,7 +1157,7 @@ public class Polymarket extends io.github.ccxt.exchanges.Polymarket
         {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
-            Object snapshot = client.future("fetchBalanceSnapshot").getFuture().join();
+            Map<String, Object> snapshot = client.future("fetchBalanceSnapshot").<Map<String, Object>>join();
             return snapshot;
         }
         List<String> subscribeHashes = new ArrayList<String>(Arrays.asList("portfolio"));

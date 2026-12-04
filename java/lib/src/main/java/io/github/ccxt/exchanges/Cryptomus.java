@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.CryptomusApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
@@ -1413,7 +1412,7 @@ public class Cryptomus extends CryptomusApi
             }
             String jsonParamsBase64 = this.stringToBase64(jsonParams);
             String stringToSign = (jsonParamsBase64 + this.secret);
-            Object signature = this.hash(this.encode(stringToSign), md5());
+            String signature = this.hash(this.encode(stringToSign), md5());
             privateHeaders.put("sign", signature);
             String privateBody = (((!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET")))) ? jsonParams : null;
             {

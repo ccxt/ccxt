@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -2116,7 +2115,7 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
         if (!java.util.Objects.equals(eventVar, "error"))
         {
             String challenge = this.safeString(message, "message", "");
-            Object hashedChallenge = this.hash(this.encode(challenge), sha256(), "binary");
+            byte[] hashedChallenge = this.hashBinary(this.encode(challenge), sha256());
             byte[] base64Secret = this.base64ToBinary(this.secret);
             String signature = this.hmac(hashedChallenge, base64Secret, sha512(), "base64");
             this.options.put("challenge", challenge);

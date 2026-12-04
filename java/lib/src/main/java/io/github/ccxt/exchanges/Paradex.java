@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.ParadexApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -868,7 +867,7 @@ public class Paradex extends ParadexApi
         Map<String, Object> fetchMarketsOptions = this.safeDict(this.options, "fetchMarkets", new HashMap<String, Object>() {{}});
         // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
         Map<String, Object> typesSource = (((parameters.containsKey("types")))) ? parameters : fetchMarketsOptions;
-        Object types = new ArrayList<Object>(Arrays.asList("swap", "spot", "option"));
+        List<Object> types = new ArrayList<Object>(Arrays.asList("swap", "spot", "option"));
         String typesString = this.safeString(typesSource, "types");
         if (!java.util.Objects.equals(typesString, null))
         {
@@ -919,7 +918,7 @@ public class Paradex extends ParadexApi
         List<Object> data = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
         // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
         Map<String, Object> assetKinds = new HashMap<String, Object>() {{}};
-        for (var i = 0; i < ((List<?>)types).size(); i++)
+        for (var i = 0; i < types.size(); i++)
         {
             String marketType = this.safeString(types, i, "");
             if (java.util.Objects.equals(marketType, "swap"))
@@ -1220,7 +1219,7 @@ public class Paradex extends ParadexApi
             throw new BadSymbol(((this.id + " does not have market symbol ") + symbol)) ;
         }
         // the id carries the day without a leading zero, 6NOV26
-        Object idDate = ((String)this.convertExpireDateToMarketIdDate(expiryDate));
+        String idDate = ((String)this.convertExpireDateToMarketIdDate(expiryDate));
         if (((String)idDate).startsWith("0"))
         {
             idDate = (idDate == null ? null : ((String)idDate).substring(Math.min(1, ((String)idDate).length())));
@@ -2207,7 +2206,7 @@ public class Paradex extends ParadexApi
 
     public String hashMessage(Object message)
     {
-        Object hashed = this.hash(message, keccak(), "hex");
+        String hashed = this.hash(message, keccak());
         return ("0x" + hashed);
     }
 

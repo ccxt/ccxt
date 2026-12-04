@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -3453,7 +3452,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         Map<String, Object> currentPosition = this.getCurrentPosition(symbol);
         if ((fetchPositionSnapshot) && (awaitPositionSnapshot) && (java.util.Objects.equals(currentPosition, null)))
         {
-            Object snapshot = client.future(("fetchPositionSnapshot:" + symbol)).getFuture().join();
+            List<Object> snapshot = client.future(("fetchPositionSnapshot:" + symbol)).<List<Object>>join();
             return snapshot;
         }
         return (this.subscribe(url, messageHash, topic, this.extend(request, parameters), (Object) null)).join();
@@ -3515,7 +3514,7 @@ public class Kucoin extends io.github.ccxt.exchanges.Kucoin
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) this.positions;
         if ((fetchPositionSnapshot) && (awaitPositionSnapshot) && (java.util.Objects.equals(cache, null)))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         String channel = "positionAll";

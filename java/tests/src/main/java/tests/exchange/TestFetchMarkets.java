@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -28,7 +27,8 @@ public class TestFetchMarkets extends BaseTest {
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, marketValues);
         for (var i = 0; i < marketValues.size(); i++)
         {
-            TestMarket.testMarket(exchange, skippedProperties, method, (Map<String, Object>) ((marketValues == null || i < 0 || i >= marketValues.size() ? null : marketValues.get(i))));
+            Map<String, Object> marketItem = exchange.safeDict(marketValues, i, new HashMap<String, Object>() {{}});
+            TestMarket.testMarket(exchange, skippedProperties, method, marketItem);
         }
         detectMarketConflicts(exchange, markets);
         return true;

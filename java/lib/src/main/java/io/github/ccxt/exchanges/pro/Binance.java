@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1394,8 +1393,8 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                             }
                         } else
                         {
-                            Object checksum = this.handleOption("watchOrderBook", "checksum", true);
-                            if (java.util.Objects.equals(checksum, true))
+                            boolean checksum = Boolean.TRUE.equals(this.handleOption("watchOrderBook", "checksum", true));
+                            if (checksum)
                             {
                                 throw new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol))) ;
                             }
@@ -1419,8 +1418,8 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                             }
                         } else
                         {
-                            Object checksum = this.handleOption("watchOrderBook", "checksum", true);
-                            if (java.util.Objects.equals(checksum, true))
+                            boolean checksum = Boolean.TRUE.equals(this.handleOption("watchOrderBook", "checksum", true));
+                            if (checksum)
                             {
                                 throw new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol))) ;
                             }
@@ -3886,7 +3885,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                 Map<String, Object> response = null;
                 if (Boolean.TRUE.equals(isStock))
                 {
-                    Object requestParams = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("stock", "name", "callerMethodName", "type", "subType", "symbol", "timeframe")));
+                    Map<String, Object> requestParams = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("stock", "name", "callerMethodName", "type", "subType", "symbol", "timeframe")));
                     response = (this.sapiPostEquityListenKey(requestParams)).join();
                 } else if (Boolean.TRUE.equals(isPortfolioMargin))
                 {
@@ -4002,7 +4001,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             {
                 // the equity endpoint is create-or-renew: with an active key this
                 // POST extends io.github.ccxt.exchanges.Binance validity of that same key
-                Object requestParams = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("stock", "name", "callerMethodName", "subType", "timeframe")));
+                Map<String, Object> requestParams = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("stock", "name", "callerMethodName", "subType", "timeframe")));
                 (this.sapiPostEquityListenKey(requestParams)).join();
             } else if (Boolean.TRUE.equals(isPortfolioMargin))
             {
@@ -6288,7 +6287,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : ((Map<?, ?>)this.positionsByType).get(type));
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
-            Object snapshot = client.future((type + ":fetchPositionsSnapshot")).getFuture().join();
+            List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         List<Object> newPositions = (List<Object>) (this.watch(url, messageHash, null, type, null)).join();
@@ -6884,7 +6883,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                                 Map<String, Object> orderFee = this.extend(new HashMap<String, Object>() {{}}, (fees == null || i < 0 || i >= fees.size() ? null : fees.get(i)));
                                 if (Boolean.TRUE.equals(insertNewFeeCurrency) && java.util.Objects.equals(this.safeString(orderFee, "currency"), this.safeString(tradeFee, "currency")))
                                 {
-                                    Object feeCost = this.sum(tradeFee.get("cost"), orderFee.get("cost"));
+                                    Number feeCost = this.sum(tradeFee.get("cost"), orderFee.get("cost"));
                                     String feeCostString = (String) this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost, null);
                                     if (java.util.Objects.equals(feeCostString, null))
                                     {
@@ -6904,7 +6903,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
                         {
                             if (java.util.Objects.equals(this.safeString(fee, "currency"), this.safeString(tradeFee, "currency")))
                             {
-                                Object feeCost = this.sum(fee.get("cost"), tradeFee.get("cost"));
+                                Number feeCost = this.sum(fee.get("cost"), tradeFee.get("cost"));
                                 String feeCostString = (String) this.currencyToPrecision(this.safeString(tradeFee, "currency"), feeCost, null);
                                 if (java.util.Objects.equals(feeCostString, null))
                                 {

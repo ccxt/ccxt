@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.KucoinApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.ADL;
 import io.github.ccxt.types.Account;
@@ -7773,7 +7772,7 @@ public class Kucoin extends KucoinApi
         // bool
         Boolean isActive = this.safeBool(order, "isActive", null);
         Boolean cancelExist = this.safeBool(order, "cancelExist", false);
-        Object status = null;
+        String status = null;
         if (!java.util.Objects.equals(isActive, null))
         {
             status = ((Boolean.TRUE.equals(isActive))) ? "open" : "closed";
@@ -10416,7 +10415,7 @@ public class Kucoin extends KucoinApi
         request.put("clientOid", clientOidOption);
         String fromId = this.convertTypeToAccount(fromAccount);
         String toId = this.convertTypeToAccount(toAccount);
-        Object exchangeIds = (((java.util.Objects.equals(this.ids, null)))) ? new ArrayList<Object>(Arrays.asList()) : this.ids;
+        List<Object> exchangeIds = (((java.util.Objects.equals(this.ids, null)))) ? new ArrayList<Object>(Arrays.asList()) : this.ids;
         boolean fromIsolated = this.inArray(fromId, exchangeIds);
         boolean toIsolated = this.inArray(toId, exchangeIds);
         if (fromIsolated)
@@ -10515,7 +10514,7 @@ public class Kucoin extends KucoinApi
         }
         String fromId = this.convertTypeToAccount(fromAccount);
         String toId = this.convertTypeToAccount(toAccount);
-        Object exchangeIds = (((java.util.Objects.equals(this.ids, null)))) ? new ArrayList<Object>(Arrays.asList()) : this.ids;
+        List<Object> exchangeIds = (((java.util.Objects.equals(this.ids, null)))) ? new ArrayList<Object>(Arrays.asList()) : this.ids;
         boolean fromIsolated = this.inArray(fromId, exchangeIds);
         boolean toIsolated = this.inArray(toId, exchangeIds);
         if (fromIsolated)
@@ -10862,7 +10861,7 @@ public class Kucoin extends KucoinApi
         }
         Map<String, Object> fee = null;
         String feeCostString = this.safeString(item, "fee");
-        Object feeCost = (((java.util.Objects.equals(feeCostString, null)))) ? null : this.omitZero(feeCostString);
+        String feeCost = (((java.util.Objects.equals(feeCostString, null)))) ? null : this.omitZero(feeCostString);
         String feeCurrency = null;
         if (!java.util.Objects.equals(feeCost, null))
         {
@@ -14222,7 +14221,7 @@ public class Kucoin extends KucoinApi
             String payload = (((timestamp + java.util.Objects.requireNonNullElse(method, "GET")) + endpoint) + endpart);
             String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256(), "base64");
             headersSigned.put("KC-API-SIGN", signature);
-            Object partner = this.safeDict(this.options, "partner", new HashMap<String, Object>() {{}});
+            Map<String, Object> partner = this.safeDict(this.options, "partner", new HashMap<String, Object>() {{}});
             Boolean isUtaFuturePrivate = Boolean.TRUE.equals(isUtaPrivate) && (java.util.Objects.equals(tradeType, "FUTURES"));
             Boolean isFuturePartner = Boolean.TRUE.equals(isFuturePrivate) || Boolean.TRUE.equals(isUtaFuturePrivate);
             partner = ((Boolean.TRUE.equals(isFuturePartner))) ? this.safeDict(partner, "future", partner) : this.safeDict(partner, "spot", partner);

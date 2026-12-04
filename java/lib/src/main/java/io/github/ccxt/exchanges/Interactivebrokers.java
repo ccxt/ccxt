@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.InteractivebrokersApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -1028,14 +1027,14 @@ public class Interactivebrokers extends InteractivebrokersApi
         }
         this.ibkrCheckOauthCredentials();
         (this.initFileSystem()).join();
-        Object encryptionKey = ((String)this.readFile(encryptionPemPath));
-        Object dhPrime = this.convertToBigInt(("0x" + (this.readDhParam(dhParamPemPath))));
+        String encryptionKey = ((String)this.readFile(encryptionPemPath));
+        String dhPrime = this.convertToBigInt(("0x" + (this.readDhParam(dhParamPemPath))));
         // the access token secret is encrypted with the consumer's public encryption key
         Object decrypted = this.decryptPrivateKey(encryptionKey, this.secret);
         String accessTokenSecretHex = this.binaryToBase16(decrypted);
         this.options.put("accessTokenSecretHex", accessTokenSecretHex); // prepended to the signature base string in sign ()
         this.options.put("serviceAccountsLoaded", false); // a new brokerage session needs iserver/accounts again
-        Object dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
+        String dhRandom = this.convertToBigInt(("0x" + this.randomBytes(32)));
         BigInteger dhChallenge = this.modPow(this.options.get("dhGen"), dhRandom, dhPrime);
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "diffie_hellman_challenge", Interactivebrokers.this.intToBase16(dhChallenge) );
@@ -1198,7 +1197,7 @@ public class Interactivebrokers extends InteractivebrokersApi
                 Object gatewayUrl = this.safeString(this.options, "gatewayUrl");
                 throw new AuthenticationError(((((this.id + " the brokerage session of the client portal gateway is not authenticated (e.g. it was taken over by a login with the same username elsewhere), log in again at ") + gatewayUrl) + " in a browser or set options.autoRegainSession to take it back automatically, ") + this.json(response))) ;
             }
-            Object regainTimestamp = this.sum(lostTimestamp, regainDelay);
+            Number regainTimestamp = this.sum(lostTimestamp, regainDelay);
             if (((!((this.milliseconds()) >= ((Number) regainTimestamp).doubleValue()))))
             {
                 String regainDatetime = this.iso8601(regainTimestamp);
@@ -2354,14 +2353,14 @@ public class Interactivebrokers extends InteractivebrokersApi
         List<Object> searchResults = (CompletableFuture.allOf(searchPromises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(searchPromises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         // the filters are sent as columnId:value pairs joined by a comma, e.g. 29:Notes,27:202701
         List<String> filterIds = new ArrayList<String>(bondFilters.keySet());
-        Object filterParts = new ArrayList<Object>(Arrays.asList());
+        List<String> filterParts = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < filterIds.size(); i++)
         {
             String filterId = (filterIds == null || i < 0 || i >= filterIds.size() ? null : filterIds.get(i));
             String filterValue = this.safeString(bondFilters, filterId, "");
-            ((List<Object>)filterParts).add(((filterId + ":") + filterValue));
+            filterParts.add(((filterId + ":") + filterValue));
         }
-        Integer filterPartsLength = ((List<?>)filterParts).size();
+        Integer filterPartsLength = filterParts.size();
         List<CompletableFuture<?>> contractPromises = new ArrayList<CompletableFuture<?>>();
         for (var i = 0; i < searchResults.size(); i++)
         {
@@ -2376,7 +2375,7 @@ public class Interactivebrokers extends InteractivebrokersApi
                     contractsRequest.put("issuerId", this.safeString((issuers == null || k < 0 || k >= issuers.size() ? null : issuers.get(k)), "id"));
                     if ((filterPartsLength != null && filterPartsLength > 0))
                     {
-                        contractsRequest.put("filters", String.join(",", (List<String>)filterParts));
+                        contractsRequest.put("filters", String.join(",", filterParts));
                     }
                     contractPromises.add(this.marketsEndpointCall(contractsRequest, "webapiGetV1ApiIserverSecdefInfo", new ArrayList<Object>(Arrays.asList())));
                 }
@@ -5460,15 +5459,15 @@ public class Interactivebrokers extends InteractivebrokersApi
     {
         Map<String,Object> sorted = this.keysort(parameters);
         List<String> keys = new ArrayList<String>(sorted.keySet());
-        Object parts = new ArrayList<Object>(Arrays.asList());
+        List<String> parts = new ArrayList<String>(Arrays.asList());
         for (var i = 0; i < keys.size(); i++)
         {
             String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
             String value = this.safeString(sorted, key, "");
-            ((List<Object>)parts).add((((key + "=\"") + value) + "\""));
+            parts.add((((key + "=\"") + value) + "\""));
         }
         String realm = this.safeString(this.options, "realm", "");
-        return ((("OAuth realm=\"" + realm) + "\", ") + String.join(", ", (List<String>)parts));
+        return ((("OAuth realm=\"" + realm) + "\", ") + String.join(", ", parts));
     }
 
     public Map<String, Object> ibkrOauthBase(String consumerKey, String consumerAccessToken)
@@ -5652,7 +5651,7 @@ public class Interactivebrokers extends InteractivebrokersApi
             // the live session token request is signed with RSA-SHA256,
             // its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
             String accessTokenSecretHex = this.safeString(this.options, "accessTokenSecretHex", "");
-            Object signatureKey = ((String)this.readFile(this.options.get("signaturePemPath")));
+            String signatureKey = ((String)this.readFile(this.options.get("signaturePemPath")));
             oauthParams.put("oauth_signature_method", "RSA-SHA256");
             Map<String, Object> authParams = this.extend(oauthParams, query);
             String auth = this.ibkrBaseString(java.util.Objects.requireNonNullElse(method, "GET"), baseUrl, authParams, accessTokenSecretHex);

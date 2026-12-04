@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BtcboxApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.MarketInterface;
@@ -1010,7 +1009,7 @@ public class Btcbox extends BtcboxApi
                 put( "nonce", nonce );
             }}, parameters);
             String request = this.urlencode(query);
-            Object secret = this.hash(this.encode(this.secret), md5());
+            String secret = this.hash(this.encode(this.secret), md5());
             query.put("signature", this.hmac(this.encode(request), this.encode(secret), sha256()));
             String signedBody = this.urlencode(query);
             Map<String, Object> signedHeaders = new HashMap<String, Object>() {{

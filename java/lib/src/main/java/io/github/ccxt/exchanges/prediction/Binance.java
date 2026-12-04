@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges.prediction;
 import io.github.ccxt.api.prediction.BinanceApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;

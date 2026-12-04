@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.HtxApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.ADL;
 import io.github.ccxt.types.Account;
@@ -6415,7 +6414,7 @@ public class Htx extends HtxApi
         }
         String average = this.safeString(order, "trade_avg_price");
         List<Object> trades = this.safeList(order, "trades", null);
-        Object reduceOnly = null;
+        Boolean reduceOnly = null;
         if (Boolean.TRUE.equals(isLinearOrder))
         {
             reduceOnly = this.safeBool(order, "reduce_only", null);
@@ -6576,7 +6575,7 @@ public class Htx extends HtxApi
             put( "account-id", accountId );
             put( "symbol", market.get("id") );
         }};
-        Object orderType = (typeStr == null ? null : ((String)typeStr).replaceFirst("buy-", ""));
+        String orderType = (typeStr == null ? null : ((String)typeStr).replaceFirst("buy-", ""));
         orderType = (orderType == null ? null : ((String)orderType).replaceFirst("sell-", ""));
         Map<String, Object> options = this.safeDict(this.options, market.get("type"), new HashMap<String, Object>() {{}});
         String triggerPrice = this.safeStringN(paramsMarginMode, new ArrayList<Object>(Arrays.asList("triggerPrice", "stopPrice", "stop-price")));
@@ -7845,7 +7844,7 @@ public class Htx extends HtxApi
         //     }
         //
         String successes = this.safeString(orders, "successes");
-        Object success = new ArrayList<Object>(Arrays.asList());
+        List<Object> success = new ArrayList<Object>(Arrays.asList());
         if (!java.util.Objects.equals(successes, null))
         {
             success = new ArrayList<Object>(Arrays.asList(((String)successes).split(java.util.regex.Pattern.quote(","))));
@@ -7870,7 +7869,7 @@ public class Htx extends HtxApi
                 put( "clientOrderId", Htx.this.safeString(order, "client_order_id") );
             }}, null));
         }
-        for (var i = 0; i < ((List<?>)success).size(); i++)
+        for (var i = 0; i < success.size(); i++)
         {
             String order = this.safeString(success, i);
             result.add(this.safeOrder(new HashMap<String, Object>() {{
@@ -9460,8 +9459,8 @@ public class Htx extends HtxApi
                 Map<String,Object> sortedRequest = this.keysort(request);
                 String auth = this.urlencode(sortedRequest, true); // true is a go only requirement
                 // unfortunately, PHP demands double quotes for the escaped newline symbol
-                Object content = new ArrayList<Object>(Arrays.asList(java.util.Objects.requireNonNullElse(method, "GET"), this.hostname, url, auth));
-                String payload = String.join("\n", (List<String>)content); // eslint-disable-line quotes
+                List<String> content = new ArrayList<String>(Arrays.asList(java.util.Objects.requireNonNullElse(method, "GET"), this.hostname, url, auth));
+                String payload = String.join("\n", content); // eslint-disable-line quotes
                 String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256(), "base64");
                 auth = (auth + ("&" + this.urlencode(new HashMap<String, Object>() {{
     put( "Signature", signature );

@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -687,7 +686,7 @@ public class Derive extends io.github.ccxt.exchanges.Derive
             String signature = this.signMessage(now, (String) (this.privateKey));
             String configuredWalletAddress = this.safeString(this.options, "deriveWalletAddress");
             // v3: the owner wallet is the user's own EOA
-            Object deriveWalletAddress = ((((java.util.Objects.equals(configuredWalletAddress, null)) || (java.util.Objects.equals(configuredWalletAddress, ""))))) ? this.walletAddress : configuredWalletAddress;
+            String deriveWalletAddress = ((((java.util.Objects.equals(configuredWalletAddress, null)) || (java.util.Objects.equals(configuredWalletAddress, ""))))) ? this.walletAddress : configuredWalletAddress;
             Map<String, Object> request = new HashMap<String, Object>() {{
                 put( "id", requestId );
                 put( "method", "public/login" );
@@ -755,9 +754,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("watchOrders", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("watchOrders", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".orders");
         String messageHash = topic;
@@ -899,9 +898,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("unWatchOrders", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("unWatchOrders", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".orders");
         String messageHash = ("unwatch" + topic);
@@ -943,9 +942,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("watchMyTrades", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("watchMyTrades", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".trades");
         String messageHash = topic;
@@ -1025,9 +1024,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("unWatchMyTrades", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         String subaccountIdString = this.numberToString(subaccountId);
         String topic = (subaccountIdString + ".trades");
         String messageHash = ("unwatch" + topic);
@@ -1070,9 +1069,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         Pair<Boolean, Map<String, Object>> fetchSnapshotparamsSnapshotVariable = this.handleOptionBoolAndParams(parameters, "watchBalance", "fetchBalanceSnapshot", true);
         Boolean fetchSnapshot = fetchSnapshotparamsSnapshotVariable.first();
         Map<String, Object> paramsSnapshot = fetchSnapshotparamsSnapshotVariable.second();
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("watchBalance", paramsSnapshot);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         if (java.util.Objects.equals(this.balance, null))
         {
             Map<String, Map<String, Object>> emptyBalances = new HashMap<String, Map<String, Object>>();
@@ -1141,9 +1140,9 @@ public class Derive extends io.github.ccxt.exchanges.Derive
         Pair<Boolean, Map<String, Object>> fetchSnapshotparamsSnapshotVariable = this.handleOptionBoolAndParams(parameters, "watchPositions", "fetchPositionsSnapshot", true);
         Boolean fetchSnapshot = fetchSnapshotparamsSnapshotVariable.first();
         Map<String, Object> paramsSnapshot = fetchSnapshotparamsSnapshotVariable.second();
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("watchPositions", paramsSnapshot);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         if (this.isEmpty(this.positionsByType))
         {
             Map<String, Object> emptySnapshots = new HashMap<String, Object>() {{}};

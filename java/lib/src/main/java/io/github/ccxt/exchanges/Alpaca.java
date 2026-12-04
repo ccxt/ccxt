@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.AlpacaApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -1233,7 +1232,7 @@ public class Alpaca extends AlpacaApi
         }
         // every listed market is a crypto market because fetchMarkets requests asset_class=crypto, so default to all of them
         // symbol iteration order differs per language
-        Object symbolsSorted = (((java.util.Objects.equals(symbols, null)))) ? this.sort(this.symbols) : symbols;
+        List<String> symbolsSorted = (((java.util.Objects.equals(symbols, null)))) ? this.sort(this.symbols) : symbols;
         List<String> symbolsNormalized = this.marketSymbols(symbolsSorted, null, true, false, false);
         String loc = this.safeString(parameters, "loc", "us");
         List<String> ids = this.marketIds(symbolsNormalized);

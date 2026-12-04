@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.IndependentreserveApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -452,7 +451,7 @@ public class Independentreserve extends IndependentreserveApi
         Object quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
         Object limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
-        Object responses = (CompletableFuture.allOf(((CompletableFuture<?>) baseCurrenciesPromise), ((CompletableFuture<?>) quoteCurrenciesPromise), ((CompletableFuture<?>) limitsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) baseCurrenciesPromise).join(), ((CompletableFuture<?>) quoteCurrenciesPromise).join(), ((CompletableFuture<?>) limitsPromise).join())))).join();
+        List<Object> responses = (CompletableFuture.allOf(((CompletableFuture<?>) baseCurrenciesPromise), ((CompletableFuture<?>) quoteCurrenciesPromise), ((CompletableFuture<?>) limitsPromise)).thenApply(promiseAllValue -> new ArrayList<Object>(Arrays.asList(((CompletableFuture<?>) baseCurrenciesPromise).join(), ((CompletableFuture<?>) quoteCurrenciesPromise).join(), ((CompletableFuture<?>) limitsPromise).join())))).join();
         Map<String, Object> limits = this.safeDict(responses, 2, null);
         //
         //     {
@@ -1459,16 +1458,16 @@ public class Independentreserve extends IndependentreserveApi
             // independentreserve requires an increasing nonce
             Long rawNonce = this.incrementingNonce();
             Long nonce = this.parseToInt(rawNonce);
-            Object auth = new ArrayList<Object>(Arrays.asList(url, ("apiKey=" + this.apiKey), ("nonce=" + String.valueOf(nonce))));
+            List<String> auth = new ArrayList<String>(Arrays.asList(url, ("apiKey=" + this.apiKey), ("nonce=" + String.valueOf(nonce))));
             Map<String, Object> paramsDict = this.extend(new HashMap<String, Object>() {{}}, parameters);
             List<String> keys = new ArrayList<String>(paramsDict.keySet());
             for (var i = 0; i < keys.size(); i++)
             {
                 Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
                 String value = this.safeString(paramsDict, key, "");
-                ((List<Object>)auth).add(((key + "=") + value));
+                auth.add(((key + "=") + value));
             }
-            String message = String.join(",", (List<String>)auth);
+            String message = String.join(",", auth);
             String signature = this.hmac(this.encode(message), this.encode(this.secret), sha256());
             Map<String, Object> query = new HashMap<String, Object>() {{}};
             query.put("apiKey", this.apiKey);

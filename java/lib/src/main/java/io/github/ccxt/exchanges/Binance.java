@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BinanceApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.ADL;
 import io.github.ccxt.types.Balances;
@@ -5453,7 +5452,7 @@ public class Binance extends BinanceApi
         Map<String,Object> filtersByType = this.indexBy(filters, "filterType");
         String status = this.safeString2(market, "status", "contractStatus");
         Double contractSize = null;
-        Object fees = this.fees;
+        Map<String, Object> fees = this.fees;
         Boolean linear = null;
         Boolean inverse = null;
         String subType = null;
@@ -14337,7 +14336,7 @@ public class Binance extends BinanceApi
                 liquidationPriceStringRaw = Precise.stringDiv(leftSide, rightSide);
             }
             Integer pricePrecision = this.precisionFromString(this.safeString(marketResolved.get("precision"), "price"));
-            Object pricePrecisionPlusOne = (((long) pricePrecision) + 1L);
+            Long pricePrecisionPlusOne = (((long) pricePrecision) + 1L);
             String pricePrecisionPlusOneString = String.valueOf(pricePrecisionPlusOne);
             // round half up
             var rounder = new Precise(("5e-" + pricePrecisionPlusOneString));

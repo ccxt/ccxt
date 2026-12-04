@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.CexApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -1992,7 +1991,7 @@ public class Cex extends CexApi
     private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
     {
 
-        Object transfer = null;
+        Map<String, Object> transfer = null;
         if (!java.util.Objects.equals(toAccount, "") && !java.util.Objects.equals(fromAccount, ""))
         {
             transfer = (this.transferBetweenSubAccounts(code, amount, fromAccount, toAccount, parameters)).join();

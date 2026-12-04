@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges.prediction;
 import io.github.ccxt.api.prediction.MyriadApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -938,7 +937,7 @@ public class Myriad extends MyriadApi
         String accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
         List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
         String payload = ("02" + this.rlpEncodeList(fields));
-        Object hashHex = this.hash(this.base16ToBinary(payload), keccak(), "hex");
+        String hashHex = this.hash(this.base16ToBinary(payload), keccak());
         Map<String,Object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
         String rHexRaw = this.safeString(signature, "r", "");
         if (java.util.Objects.equals(rHexRaw, ""))
@@ -1444,13 +1443,13 @@ public class Myriad extends MyriadApi
         domain.put("chainId", this.parseToInt(networkId));
         domain.put("verifyingContract", exchangeAddress);
         byte[] encoded = this.ethEncodeStructuredData(domain, types, message);
-        Object digest = this.hash(encoded, keccak(), "hex");
+        String digest = this.hash(encoded, keccak());
         Map<String,Object> signature = ecdsa(digest, this.remove0xPrefix(this.privateKey), secp256k1(), null);
         String rRaw = this.safeString(signature, "r", "");
         String sRaw = this.safeString(signature, "s", "");
         String r = (((String)rRaw).length() >= 64 ? ((String)rRaw).substring(((String)rRaw).length() - 64) : String.format("%" + (64 - ((String)rRaw).length()) + "s", "").replace(' ', '0') + ((String)rRaw));
         String s = (((String)sRaw).length() >= 64 ? ((String)sRaw).substring(((String)sRaw).length() - 64) : String.format("%" + (64 - ((String)sRaw).length()) + "s", "").replace(' ', '0') + ((String)sRaw));
-        Object v = this.sum(27, signature.get("v"));
+        Number v = this.sum(27, signature.get("v"));
         String sigHex = ((("0x" + r) + s) + this.intToBase16(v));
         return sigHex.toLowerCase();
     }
@@ -3466,7 +3465,7 @@ public class Myriad extends MyriadApi
         for (var i = 0; i < marketKeys.size(); i++)
         {
             Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
-            Object grouped = (List<Object>)((outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key)));
+            List<Object> grouped = (List<Object>)((outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key)));
             Map<String, Object> firstOutcome = this.safeDict(grouped, 0, null);
             Map<String, Object> info = this.safeDict(firstOutcome, "info", new HashMap<String, Object>() {{}});
             promises.add(this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
@@ -3654,7 +3653,7 @@ public class Myriad extends MyriadApi
         {
             // some markets are only discoverable through the questions search endpoint
             List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsBySearch(queries, rest), this.fetchRawQuestionsBySearch(queries, rest)));
-            Object responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+            List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
             rawMarkets = (List<Object>) this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
             rawQuestions = (List<Object>) this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
         } else if (!java.util.Objects.equals(eventId, null))
@@ -3676,7 +3675,7 @@ public class Myriad extends MyriadApi
             {
                 // unscoped mode: fetch bounded open lists from both sources and merge
                 List<CompletableFuture<?>> listResponsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsList(rest), this.fetchRawQuestionsList(rest)));
-                Object listResponses = (CompletableFuture.allOf(listResponsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(listResponsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+                List<Object> listResponses = (CompletableFuture.allOf(listResponsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(listResponsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
                 rawMarkets = (List<Object>) this.safeList(listResponses, 0, new ArrayList<Object>(Arrays.asList()));
                 rawQuestions = (List<Object>) this.safeList(listResponses, 1, new ArrayList<Object>(Arrays.asList()));
             } else
@@ -3691,7 +3690,7 @@ public class Myriad extends MyriadApi
                 // run both searches in parallel; some events are only discoverable from questions,
                 // while market search is still the primary source for market-level data
                 List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsBySearch(tagQueries, rest), this.fetchRawQuestionsBySearch(tagQueries, rest)));
-                Object responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+                List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
                 rawMarkets = (List<Object>) this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
                 rawQuestions = (List<Object>) this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
             }
@@ -4369,7 +4368,7 @@ public class Myriad extends MyriadApi
                 this.watch(url, "tickers", subscribeMsg, channel, null);
             }
         }
-        Object tickers = client.future("tickers").getFuture().join();
+        Map<String, Object> tickers = client.future("tickers").<Map<String, Object>>join();
         return this.filterByArray(tickers, "outcome", resolvedSymbols, true);
 
     }
@@ -4395,7 +4394,7 @@ public class Myriad extends MyriadApi
     {
 
         // Myriad has no OHLCV websocket channel, so build candles from the live trade stream
-        Object trades = (this.watchTrades(outcome, since, limit, parameters)).join();
+        List<PredictionTrade> trades = (this.watchTrades(outcome, since, limit, parameters)).join();
         List<List<Object>> ohlcvc = this.buildOHLCVC(((Object)trades), java.util.Objects.requireNonNullElse(timeframe, "1m"), 0L, 2147483647L);
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         Integer ohlcvcLength = ohlcvc.size();

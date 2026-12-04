@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1010,7 +1009,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         Pair<String, Map<String, Object>> instTypeparamsInstTypeVariable = this.getInstType(methodName, market, uta, paramsPrivateChannel);
         String instType = instTypeparamsInstTypeVariable.first();
         Map<String, Object> paramsInstType = instTypeparamsInstTypeVariable.second();
-        Object paramsRequest = paramsInstType;
+        Map<String, Object> paramsRequest = paramsInstType;
         if (Boolean.TRUE.equals(uta))
         {
             paramsRequest = this.omit(this.extend(paramsInstType, new HashMap<String, Object>() {{
@@ -1035,9 +1034,9 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
         }
         if (Boolean.TRUE.equals(privateChannel))
         {
-            return (this.unWatchPrivate(uta, messageHash, args, ((Map<String, Object>) (switch ((Object) (paramsRequest)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v1 -> (Map<String, Object>) hx4J40v1; case Object hx4J40v1 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v1.getClass().getName()); })))).join();
+            return (this.unWatchPrivate(uta, messageHash, args, paramsRequest)).join();
         }
-        return (this.unWatchPublic(uta, messageHash, args, ((Map<String, Object>) (switch ((Object) (paramsRequest)) { case null -> (Map<String, Object>) null; case Map<?, ?> hx4J40v0 -> (Map<String, Object>) hx4J40v0; case Object hx4J40v0 -> throw new ClassCastException("ccxt: expected a dictionary, got " + hx4J40v0.getClass().getName()); })))).join();
+        return (this.unWatchPublic(uta, messageHash, args, paramsRequest)).join();
 
     }
 
@@ -2530,7 +2529,7 @@ public class Bitget extends io.github.ccxt.exchanges.Bitget
             price = this.safeNumber(order, "executePrice", null);
         }
         String avgPriceString = this.safeStringLowerN(order, new ArrayList<Object>(Arrays.asList("priceAvg", "fillPrice", "avgPrice")));
-        Object avgPrice = (((java.util.Objects.equals(avgPriceString, null)))) ? null : this.omitZero(avgPriceString);
+        String avgPrice = (((java.util.Objects.equals(avgPriceString, null)))) ? null : this.omitZero(avgPriceString);
         String side = this.safeString(order, "side");
         String type = this.safeString(order, "orderType");
         String accBaseVolumeString = this.safeString2(order, "accBaseVolume", "cumExecQty");

@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -46,8 +45,8 @@ public class TestFetchCurrencies extends BaseTest {
             // loop
             for (var i = 0; (currenciesLength != null && i < currenciesLength); i++)
             {
-                Object currency = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
-                TestCurrency.testCurrency(exchange, skippedProperties, method, (Map<String, Object>) (currency));
+                Map<String, Object> currency = exchange.safeDict(values, i, new HashMap<String, Object>() {{}});
+                TestCurrency.testCurrency(exchange, skippedProperties, method, currency);
                 // detailed check for deposit/withdraw
                 Boolean active = exchange.safeBool(currency, "active", (Object) null);
                 if (java.util.Objects.equals(active, false))

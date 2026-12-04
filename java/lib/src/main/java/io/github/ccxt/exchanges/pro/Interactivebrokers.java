@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1000,7 +999,7 @@ public class Interactivebrokers extends io.github.ccxt.exchanges.Interactivebrok
                     {
                         low = prevLow;
                     }
-                    Object volume = this.sum(this.safeNumber(candle, 5, null), size);
+                    Number volume = this.sum(this.safeNumber(candle, 5, null), size);
                     stored.append(new ArrayList<Object>(Arrays.asList(candleTimestamp, this.safeNumber(candle, 1, null), high, low, price, volume)));
                     client.resolve(stored, ((("ohlcv::" + symbol) + "::") + timeframe));
                     continue;

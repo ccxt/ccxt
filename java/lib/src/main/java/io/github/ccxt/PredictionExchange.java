@@ -505,7 +505,7 @@ public Map<String, Object> describe()
         {
             return this.events;
         }
-        Object events = (this.fetchEvents(parameters)).join();
+        List<PredictionEvent> events = (this.fetchEvents(parameters)).join();
         return this.setEvents(events);
 
     }

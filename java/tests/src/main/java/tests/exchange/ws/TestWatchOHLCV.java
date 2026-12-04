@@ -1,11 +1,11 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +65,7 @@ public class TestWatchOHLCV extends BaseTest {
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 for (var i = 0; i < (response == null ? 0 : response.size()); i++)
                 {
-                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
+                    TestOHLCV.testOHLCV(exchange, skippedProperties, method, exchange.safeList(response, i, new ArrayList<Object>(Arrays.asList())), symbol, now);
                 }
                 if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {

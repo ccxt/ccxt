@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -716,7 +715,7 @@ public class TestSharedMethods extends BaseTest {
                     Boolean found = false;
                     for (var j = 0; j < (orders == null ? 0 : orders.size()); j++)
                     {
-                        Object currentOrder = exchange.safeValue(orders, j);
+                        Map<String, Object> currentOrder = exchange.safeDict(orders, j, null);
                         if (java.util.Objects.equals(exchange.safeString(currentOrder, "id"), originalId))
                         {
                             fetchedOrder = currentOrder;

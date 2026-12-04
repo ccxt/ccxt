@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.GrvtApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
@@ -881,7 +880,7 @@ public class Grvt extends GrvtApi
         }
         (this.loadAccountInfos()).join();
         List<CompletableFuture<?>> resultsFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.privateTradingPostFullV1GetAuthorizedBuilders(new HashMap<String, Object>() {{}})));
-        Object results = (CompletableFuture.allOf(resultsFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(resultsFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<Object> results = (CompletableFuture.allOf(resultsFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(resultsFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
         //
         // {
         //     "results": [{
@@ -3981,7 +3980,7 @@ public class Grvt extends GrvtApi
         Map<String, Object> definitions = this.eipDefinitions();
         byte[] ethEncodedMessage = this.ethEncodeStructuredData(domainData, (definitions == null || structureType == null ? null : definitions.get(structureType)), messageData);
         Boolean usesPrivKey = this.usesPrivateKey(); // py transpiler needs this line separated
-        Object secretOrPrivkey = ((Boolean.TRUE.equals(usesPrivKey))) ? this.privateKey : this.secret;
+        String secretOrPrivkey = ((Boolean.TRUE.equals(usesPrivKey))) ? this.privateKey : this.secret;
         String privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
         Map<String,Object> signature = ecdsa(this.hash(ethEncodedMessage, keccak(), "hex"), privateKeyWithoutZero, secp256k1(), null);
         String rHex = this.safeString(signature, "r", "");
@@ -4021,7 +4020,7 @@ public class Grvt extends GrvtApi
     public Map<String, Object> defaultSignature()
     {
         Long expirationSeconds = this.safeInteger(this.options, "expirationSeconds", 30);
-        Object expiration = ((this.milliseconds() * 1000000L) + ((1000000L * expirationSeconds) * 1000L));
+        Long expiration = ((this.milliseconds() * 1000000L) + ((1000000L * expirationSeconds) * 1000L));
         return new HashMap<String, Object>() {{
             put( "signer", "" );
             put( "r", "" );

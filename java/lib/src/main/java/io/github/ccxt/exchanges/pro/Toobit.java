@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1355,7 +1354,7 @@ public class Toobit extends io.github.ccxt.exchanges.Toobit
         Object cache = this.safeValue(this.positionsByType, type);
         if (java.util.Objects.equals(cache, null))
         {
-            Object snapshot = client.future((type + ":fetchPositionsSnapshot")).getFuture().join();
+            List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         List<Object> newPositions = (List<Object>) (this.watch(url, messageHash, null, messageHash, null)).join();

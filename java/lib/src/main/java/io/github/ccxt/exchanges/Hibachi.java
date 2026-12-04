@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.HibachiApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -1335,7 +1334,7 @@ public class Hibachi extends HibachiApi
 
     public Map<String, Object> cancelOrderRequest(String id)
     {
-        Object bigid = this.convertToBigInt(id);
+        String bigid = this.convertToBigInt(id);
         String idbase16 = this.intToBase16(bigid);
         String idPadded = (((String)idbase16).length() >= 16 ? ((String)idbase16).substring(((String)idbase16).length() - 16) : String.format("%" + (16 - ((String)idbase16).length()) + "s", "").replace(' ', '0') + ((String)idbase16));
         byte[] message = this.base16ToBinary(idPadded);
@@ -1596,7 +1595,7 @@ public class Hibachi extends HibachiApi
         } else
         {
             // For Trustless account, the key length is 66 including '0x' and we use ECDSA to sign the message
-            Object hash = this.hash(message, sha256(), "hex");
+            String hash = this.hash(message, sha256());
             Map<String,Object> signature = ecdsa((hash == null ? null : ((String)hash).substring(Math.max(((String)hash).length() - 64, 0))), (privateKey == null ? null : ((String)privateKey).substring(Math.max(((String)privateKey).length() - 64, 0))), secp256k1(), null);
             String r = this.safeString(signature, "r", "");
             String s = this.safeString(signature, "s", "");

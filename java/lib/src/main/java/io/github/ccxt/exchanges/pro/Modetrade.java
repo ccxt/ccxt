@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -1122,7 +1121,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
             {
                 Map<String, Object> order = (Map<String, Object>) (dataList == null || i < 0 || i >= dataList.size() ? null : dataList.get(i));
                 String tradeIdStr = this.safeString(dataRows, "tradeId");
-                Object tradeId = (((java.util.Objects.equals(tradeIdStr, null)))) ? null : this.omitZero(tradeIdStr);
+                String tradeId = (((java.util.Objects.equals(tradeIdStr, null)))) ? null : this.omitZero(tradeIdStr);
                 if (!java.util.Objects.equals(tradeId, null))
                 {
                     this.handleMyTrade(client, order);
@@ -1134,7 +1133,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
             // executionreport
             Map<String, Object> dataDict = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
             String tradeIdStr = this.safeString(dataDict, "tradeId");
-            Object tradeId = (((java.util.Objects.equals(tradeIdStr, null)))) ? null : this.omitZero(tradeIdStr);
+            String tradeId = (((java.util.Objects.equals(tradeIdStr, null)))) ? null : this.omitZero(tradeIdStr);
             if (!java.util.Objects.equals(tradeId, null))
             {
                 this.handleMyTrade(client, dataDict);
@@ -1278,7 +1277,7 @@ public class Modetrade extends io.github.ccxt.exchanges.Modetrade
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(this.positions, null)))
         {
-            Object snapshot = client.future("fetchPositionsSnapshot").getFuture().join();
+            List<Object> snapshot = client.future("fetchPositionsSnapshot").<List<Object>>join();
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         Map<String, Object> request = new HashMap<String, Object>() {{

@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -37,7 +36,8 @@ public class TestLoadMarkets extends BaseTest {
         List<Object> marketValues = (marketsDict == null ? new ArrayList<Object>() : new ArrayList<Object>(marketsDict.values()));
         for (var i = 0; i < marketValues.size(); i++)
         {
-            TestMarket.testMarket(exchange, skippedProperties, method, (Map<String, Object>) ((marketValues == null || i < 0 || i >= marketValues.size() ? null : marketValues.get(i))));
+            Map<String, Object> marketItem = exchange.safeDict(marketValues, i, new HashMap<String, Object>() {{}});
+            TestMarket.testMarket(exchange, skippedProperties, method, marketItem);
         }
         // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
         List<String> marketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option", "index"));

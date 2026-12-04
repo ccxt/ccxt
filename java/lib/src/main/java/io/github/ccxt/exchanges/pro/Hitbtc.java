@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -620,7 +619,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         List<String> marketIds = new ArrayList<String>(data.keySet());
-        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
         String topic = "tickers";
         for (var i = 0; i < marketIds.size(); i++)
         {
@@ -629,7 +628,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
             String symbol = this.safeSymbol(marketId, market, null, null);
             Map<String, Object> ticker = (Map<String, Object>) this.parseWsTicker(this.safeDict(data, marketId, new HashMap<String, Object>() {{}}), market);
             this.tickers.put(symbol, ticker);
-            result.add(ticker);
+            result.put(symbol, ticker);
             String messageHash = ((topic + "::") + symbol);
             client.resolve(ticker, messageHash);
         }
@@ -769,7 +768,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
         //
         Map<String, Object> data = this.safeDict(message, "data", new HashMap<String, Object>() {{}});
         List<String> marketIds = new ArrayList<String>(data.keySet());
-        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
         String topic = "bidask";
         for (var i = 0; i < marketIds.size(); i++)
         {
@@ -778,7 +777,7 @@ public class Hitbtc extends io.github.ccxt.exchanges.Hitbtc
             String symbol = this.safeSymbol(marketId, market, null, null);
             Ticker ticker = this.parseWsBidAsk(this.safeDict(data, marketId, new HashMap<String, Object>() {{}}), market);
             this.bidsasks.put(symbol, ticker);
-            result.add(ticker);
+            result.put(symbol, ticker);
             String messageHash = ((topic + "::") + symbol);
             client.resolve(ticker, messageHash);
         }

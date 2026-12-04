@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -28,7 +27,7 @@ public class TestWatchTradesForSymbols extends BaseTest {
         Long now = exchange.milliseconds();
         Long ends = (now + 30000L);
         Integer symbolsLength = symbols.size();
-        List<String> returnedSymbols = new ArrayList<String>(Arrays.asList());
+        List<Object> returnedSymbols = new ArrayList<Object>(Arrays.asList());
         Boolean allReceived = false;
         // keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
         while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(allReceived))
@@ -53,10 +52,10 @@ public class TestWatchTradesForSymbols extends BaseTest {
                 Assert((response instanceof List), ((logText + "must return an array. ") + exchange.json(response)));
                 for (var i = 0; i < ((List<?>)response).size(); i++)
                 {
-                    Object trade = (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i));
-                    String symbol = (String) ((Map<String, Object>)trade).get("symbol");
+                    Map<String, Object> trade = exchange.safeDict(response, i, new HashMap<String, Object>() {{}});
+                    Object symbol = trade.get("symbol");
                     Assert(!java.util.Objects.equals(symbol, null), ((logText + "returned a trade without a symbol ") + exchange.json(trade)));
-                    TestTrade.testTrade(exchange, skippedProperties, method, trade, (String) (symbol), now, true);
+                    TestTrade.testTrade(exchange, skippedProperties, method, trade, (String) (((String)symbol)), now, true);
                     TestSharedMethods.AssertInArray(exchange, skippedProperties, method, trade, "symbol", symbols);
                     if (!exchange.inArray(symbol, returnedSymbols))
                     {

@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.DeriveApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Account;
 import io.github.ccxt.types.Balances;
@@ -830,9 +829,9 @@ public class Derive extends DeriveApi
     private Object fetchAccountsCore(Map<String, Object> parameters)
     {
 
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("fetchAccounts", parameters);
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("fetchAccounts", parameters);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "wallet", deriveWalletAddress );
         }};
@@ -1672,9 +1671,9 @@ public class Derive extends DeriveApi
         {
             market = this.market(symbol);
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchMySettlementHistory", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchMySettlementHistory", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -2364,7 +2363,7 @@ public class Derive extends DeriveApi
 
     public String hashOrderMessage(List<Object> order)
     {
-        Object accountHash = this.hash(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "uint256", "uint256", "address", "bytes32", "uint256", "address", "address")), order), keccak(), "binary");
+        byte[] accountHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("bytes32", "uint256", "uint256", "address", "bytes32", "uint256", "address", "address")), order), keccak());
         Boolean sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         // EIP712Domain (name "Matching", version "1.0", verifyingContract 0xeB8d770ec18DB98Db922E9D83260A585b9F0DeAD) precomputed for chainId 1 (mainnet) and 11155111 (sepolia testnet)
         String DOMAIN_SEPARATOR = "da616dfabb88681b08e1592820a41d55ddc62d68de110e327ae99d734506fe19";
@@ -2470,9 +2469,9 @@ public class Derive extends DeriveApi
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a price argument")) ;
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("createOrder", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("createOrder", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Boolean test = this.safeBool(paramsDeriveSubaccountId, "test", false);
         Boolean reduceOnly = this.safeBool2(paramsDeriveSubaccountId, "reduceOnly", "reduce_only", null);
         String timeInForce = this.safeStringLower2(paramsDeriveSubaccountId, "timeInForce", "time_in_force");
@@ -2495,10 +2494,10 @@ public class Derive extends DeriveApi
         Map<String, Object> paramsMaxFee = this.safeDict(maxFeeOptionAndParams, 1, new HashMap<String, Object>() {{}});
         String amountString = this.numberToString(amount);
         Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
-        Object tradeModuleDataHash = this.hash(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak(), "binary");
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("createOrder", paramsMaxFee);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         String signature = this.signOrder(new ArrayList<Object>(Arrays.asList(ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress)), (String) (this.privateKey));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", market.get("id"));
@@ -2554,7 +2553,7 @@ public class Derive extends DeriveApi
             request.put("label", clientOrderId);
         }
         request.put("signature", signature);
-        Object paramsOmitted = this.omit(paramsDeriveWalletAddress, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "timeInForce", "time_in_force", "postOnly", "test", "clientOrderId", "stopPrice", "triggerPrice", "trigger_price", "stopLossPrice", "takeProfitPrice", "trigger_price_type")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveWalletAddress, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "timeInForce", "time_in_force", "postOnly", "test", "clientOrderId", "stopPrice", "triggerPrice", "trigger_price", "stopLossPrice", "takeProfitPrice", "trigger_price_type")));
         Map<String, Object> response = null;
         if (Boolean.TRUE.equals(test))
         {
@@ -2648,9 +2647,9 @@ public class Derive extends DeriveApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         Map<String, Object> market = this.market(symbol);
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("editOrder", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("editOrder", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Boolean reduceOnly = this.safeBool2(paramsDeriveSubaccountId, "reduceOnly", "reduce_only", null);
         String timeInForce = this.safeStringLower2(paramsDeriveSubaccountId, "timeInForce", "time_in_force");
         Boolean postOnly = this.safeBool(paramsDeriveSubaccountId, "postOnly", null);
@@ -2665,10 +2664,10 @@ public class Derive extends DeriveApi
         String maxFeeString = this.safeString(paramsDeriveSubaccountId, "max_fee", "0");
         String amountString = this.numberToString(amount);
         Map<String, Object> marketInfo = this.safeDict(market, "info", new HashMap<String, Object>() {{}});
-        Object tradeModuleDataHash = this.hash(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak(), "binary");
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("editOrder", (Map<String, Object>) (paramsDeriveSubaccountId));
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        byte[] tradeModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "int", "int", "uint", "uint", "bool")), new ArrayList<Object>(Arrays.asList(marketInfo.get("base_asset_address"), this.convertToBigInt(marketInfo.get("base_asset_sub_id")), this.convertToBigInt(this.parseUnits(priceString, "1000000000000000000")), this.convertToBigInt(this.parseUnits((String) (this.amountToPrecision(symbol, amountString)), "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeString, "1000000000000000000")), subaccountId, orderSideIsBuy))), keccak());
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("editOrder", paramsDeriveSubaccountId);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         String signature = this.signOrder(new ArrayList<Object>(Arrays.asList(ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), TRADE_MODULE_ADDRESS, tradeModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress)), (String) (this.privateKey));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("instrument_name", market.get("id"));
@@ -2703,7 +2702,7 @@ public class Derive extends DeriveApi
             request.put("label", clientOrderId);
         }
         request.put("signature", signature);
-        Object paramsOmitted = this.omit(paramsDeriveWalletAddress, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "timeInForce", "time_in_force", "postOnly", "clientOrderId")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveWalletAddress, new ArrayList<Object>(Arrays.asList("reduceOnly", "reduce_only", "timeInForce", "time_in_force", "postOnly", "clientOrderId")));
         Map<String, Object> response = (this.privatePostReplace(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -2825,10 +2824,10 @@ public class Derive extends DeriveApi
         }
         Map<String, Object> market = this.market(symbol);
         Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("cancelOrder", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("trigger", "stop")));
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("cancelOrder", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("trigger", "stop")));
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "instrument_name", market.get("id") );
             put( "subaccount_id", subaccountId );
@@ -2840,7 +2839,7 @@ public class Derive extends DeriveApi
         if (Boolean.TRUE.equals(isByClientOrder))
         {
             request.put("label", clientOrderIdExchangeSpecific);
-            Object paramsLabel = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("clientOrderId", "label")));
+            Map<String, Object> paramsLabel = this.omit(paramsOmitted, new ArrayList<Object>(Arrays.asList("clientOrderId", "label")));
             response = (this.privatePostCancelByLabel(this.extend(request, paramsLabel))).join();
         } else
         {
@@ -2934,9 +2933,9 @@ public class Derive extends DeriveApi
         {
             market = this.market(symbol);
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("cancelAllOrders", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("cancelAllOrders", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -2998,9 +2997,9 @@ public class Derive extends DeriveApi
         }
         Long until = this.safeInteger(paramsPaginate, "until");
         Map<String, Object> paramsOmitted = this.omit(paramsPaginate, new ArrayList<Object>(Arrays.asList("until")));
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchCanceledAndClosedOrders", paramsOmitted);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchCanceledAndClosedOrders", paramsOmitted);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -3121,9 +3120,9 @@ public class Derive extends DeriveApi
         {
             market = this.market(symbol);
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchOrder", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchOrder", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "order_id", id );
             put( "subaccount_id", subaccountId );
@@ -3162,9 +3161,9 @@ public class Derive extends DeriveApi
         }
         Boolean isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
         Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("trigger", "stop")));
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchOpenOrders", paramsOmitted);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchOpenOrders", paramsOmitted);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -3460,9 +3459,9 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchOrderTrades", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchOrderTrades", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "order_id", id );
             put( "subaccount_id", subaccountId );
@@ -3560,9 +3559,9 @@ public class Derive extends DeriveApi
         {
             return (this.fetchPaginatedCallIncremental("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, "page", 500L)).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchMyTrades", paramsPaginate);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -3684,13 +3683,13 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchPositions", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchPositions", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("subaccount_id")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("subaccount_id")));
         Map<String, Object> response = (this.privatePostGetPositions(this.extend(request, paramsOmitted))).join();
         //
         //     {
@@ -3851,9 +3850,9 @@ public class Derive extends DeriveApi
         {
             return (this.fetchPaginatedCallIncremental("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, "page", 500L)).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchFundingHistory", paramsPaginate);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -3873,7 +3872,7 @@ public class Derive extends DeriveApi
             request.put("page_size", limit);
         }
         Long until = this.safeInteger(paramsDeriveSubaccountId, "until");
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
         if (!java.util.Objects.equals(until, null))
         {
             request.put("end_timestamp", until);
@@ -3986,9 +3985,9 @@ public class Derive extends DeriveApi
             Map<String, Object> subaccountResult = this.safeDict(subaccountResponse, "result", new HashMap<String, Object>() {{}});
             return this.parseBalanceList(new ArrayList<Object>(Arrays.asList(subaccountResult)));
         }
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("fetchBalance", parameters);
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("fetchBalance", parameters);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "wallet", deriveWalletAddress );
         }};
@@ -4349,10 +4348,10 @@ public class Derive extends DeriveApi
         Long signatureExpiry = this.safeInteger(paramsOmitted, "signature_expiry_sec", (this.seconds() + 7776000L));
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         String TRANSFER_MODULE_ADDRESS = "0x01259207A40925b794C8ac320456F7F6c8FE2636"; // shared across mainnet and testnet in v3
-        Object transferModuleDataHash = this.hash(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("uint", "uint", "address", "uint", "uint", "uint")), new ArrayList<Object>(Arrays.asList(toId, newSubaccountManager, assetAddress, 0, this.convertToBigInt(this.parseUnits(amountString, "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000"))))), keccak(), "binary");
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("transfer", paramsOmitted);
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        byte[] transferModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("uint", "uint", "address", "uint", "uint", "uint")), new ArrayList<Object>(Arrays.asList(toId, newSubaccountManager, assetAddress, 0, this.convertToBigInt(this.parseUnits(amountString, "1000000000000000000")), this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000"))))), keccak());
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("transfer", paramsOmitted);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         String signature = this.signOrder(new ArrayList<Object>(Arrays.asList(ACTION_TYPEHASH, fromId, this.convertToBigInt(nonce), TRANSFER_MODULE_ADDRESS, transferModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress)), (String) (this.privateKey));
         Map<String, Object> request = new HashMap<String, Object>();
         request.put("subaccount_id", fromId);
@@ -4433,9 +4432,9 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchTransfers", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchTransfers", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -4444,7 +4443,7 @@ public class Derive extends DeriveApi
             request.put("start_timestamp", since);
         }
         Long until = this.safeInteger(paramsDeriveSubaccountId, "until");
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
         if (!java.util.Objects.equals(until, null))
         {
             request.put("end_timestamp", until);
@@ -4612,9 +4611,9 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchBorrowInterest", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchBorrowInterest", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -4623,7 +4622,7 @@ public class Derive extends DeriveApi
             request.put("start_timestamp", since);
         }
         Long until = this.safeInteger(paramsDeriveSubaccountId, "until");
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("until")));
         if (!java.util.Objects.equals(until, null))
         {
             request.put("end_timestamp", until);
@@ -4709,13 +4708,13 @@ public class Derive extends DeriveApi
         {
             throw new BadRequest((((this.id + " withdraw() ") + code) + " carries no erc20 decimals metadata")) ;
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("withdraw", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        var paramsDeriveSubaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("withdraw", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Boolean forceBatch = this.safeBool2(paramsDeriveSubaccountId, "force_batch", "forceBatch", false);
         String defaultMaxFee = ((Boolean.TRUE.equals(forceBatch))) ? "10" : "1";
         String maxFeeUsd = this.safeString2(paramsDeriveSubaccountId, "max_fee_usd", "maxFeeUsd", defaultMaxFee);
-        Object paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("max_fee_usd", "maxFeeUsd", "force_batch", "forceBatch")));
+        Map<String, Object> paramsOmitted = this.omit(paramsDeriveSubaccountId, new ArrayList<Object>(Arrays.asList("max_fee_usd", "maxFeeUsd", "force_batch", "forceBatch")));
         // excess decimals are truncated away: a fractional scaled amount cannot be encoded, and the signature must commit to the exact wire amount
         String amountString = this.decimalToPrecision(this.numberToString(amount), TRUNCATE, decimals, DECIMAL_PLACES);
         // the withdrawal amount is the protocol's only non-e18 action value, it is signed at the native decimals of the underlying erc20
@@ -4726,10 +4725,10 @@ public class Derive extends DeriveApi
         Long signatureExpiry = this.safeInteger(paramsOmitted, "signature_expiry_sec", (this.seconds() + 7776000L));
         byte[] ACTION_TYPEHASH = this.base16ToBinary("4d7a9f27c403ff9c0f19bce61d76d82f9aa29f8d6d4b0c5474607d9770d1af17");
         String WITHDRAWAL_MODULE_ADDRESS = "0x9d0E8f5b25384C7310CB8C6aE32C8fbeb645d083"; // shared across mainnet and testnet in v3
-        Object withdrawalModuleDataHash = this.hash(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "address", "uint", "bool")), new ArrayList<Object>(Arrays.asList(assetAddress, this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000")), address, this.convertToBigInt(amountScaled), forceBatch))), keccak(), "binary");
-        List<Object> deriveWalletAddressparamsDeriveWalletAddressVariable = (List<Object>) this.handleDeriveWalletAddress("withdraw", (Map<String, Object>) (paramsOmitted));
-        var deriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(0);
-        var paramsDeriveWalletAddress = ((List<Object>) deriveWalletAddressparamsDeriveWalletAddressVariable).get(1);
+        byte[] withdrawalModuleDataHash = this.hashBinary(this.ethAbiEncode(new ArrayList<Object>(Arrays.asList("address", "uint", "address", "uint", "bool")), new ArrayList<Object>(Arrays.asList(assetAddress, this.convertToBigInt(this.parseUnits(maxFeeUsd, "1000000000000000000")), address, this.convertToBigInt(amountScaled), forceBatch))), keccak());
+        Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleDeriveWalletAddress("withdraw", paramsOmitted);
+        String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
+        Map<String, Object> paramsDeriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.second();
         String signature = this.signOrder(new ArrayList<Object>(Arrays.asList(ACTION_TYPEHASH, subaccountId, this.convertToBigInt(nonce), WITHDRAWAL_MODULE_ADDRESS, withdrawalModuleDataHash, signatureExpiry, deriveWalletAddress, this.walletAddress)), (String) (this.privateKey));
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
@@ -4785,9 +4784,9 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchDeposits", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchDeposits", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -4856,9 +4855,9 @@ public class Derive extends DeriveApi
         {
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
-        List<Object> subaccountIdparamsDeriveSubaccountIdVariable = (List<Object>) this.handleDeriveSubaccountId("fetchWithdrawals", parameters);
-        var subaccountId = ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(0);
-        Map<String, Object> paramsDeriveSubaccountId = (Map<String, Object>) ((List<Object>) subaccountIdparamsDeriveSubaccountIdVariable).get(1);
+        Pair<Long, Map<String, Object>> subaccountIdparamsDeriveSubaccountIdVariable = this.handleDeriveSubaccountId("fetchWithdrawals", parameters);
+        Long subaccountId = subaccountIdparamsDeriveSubaccountIdVariable.first();
+        Map<String, Object> paramsDeriveSubaccountId = subaccountIdparamsDeriveSubaccountIdVariable.second();
         Map<String, Object> request = new HashMap<String, Object>() {{
             put( "subaccount_id", subaccountId );
         }};
@@ -4989,7 +4988,7 @@ public class Derive extends DeriveApi
         return this.safeString(statuses, ((String)status), status);
     }
 
-    public Object handleDeriveSubaccountId(String methodName, Map<String, Object> parameters)
+    public Pair<Long, Map<String, Object>> handleDeriveSubaccountId(String methodName, Map<String, Object> parameters)
     {
         List<Object> derivesubAccountIdparamsSubaccountIdVariable = (List<Object>) this.handleOptionAndParams(parameters, methodName, "subaccount_id", null);
         var derivesubAccountId = ((List<Object>) derivesubAccountIdparamsSubaccountIdVariable).get(0);
@@ -5003,18 +5002,18 @@ public class Derive extends DeriveApi
                 // remember the first explicitly used subaccount as the instance default, but never overwrite a configured default: a one-off param must not silently re-route later calls
                 this.options.put("subaccount_id", subaccountIdInt);
             }
-            return new ArrayList<Object>(Arrays.asList(subaccountIdInt, this.extend(paramsSubaccountId)));
+            return new Pair<>(subaccountIdInt, this.extend(paramsSubaccountId));
         }
         Long optionsWallet = this.safeInteger(this.options, "subaccount_id");
         if (!java.util.Objects.equals(optionsWallet, null))
         {
             // parsed, not returned raw: every arm of this tuple has to hand back a plain value so the statically typed ports read the slot natively instead of through a runtime helper
-            return new ArrayList<Object>(Arrays.asList(this.parseToInt(optionsWallet), this.extend(paramsSubaccountId)));
+            return new Pair<>(this.parseToInt(optionsWallet), this.extend(paramsSubaccountId));
         }
         throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires a subaccount_id parameter inside 'params' or exchange.options['subaccount_id']=ID.")) ;
     }
 
-    public Object handleDeriveWalletAddress(String methodName, Map<String, Object> parameters)
+    public Pair<String, Map<String, Object>> handleDeriveWalletAddress(String methodName, Map<String, Object> parameters)
     {
         Pair<String, Map<String, Object>> deriveWalletAddressparamsDeriveWalletAddressVariable = this.handleOptionStringAndParams(parameters, methodName, "deriveWalletAddress", null);
         String deriveWalletAddress = deriveWalletAddressparamsDeriveWalletAddressVariable.first();
@@ -5022,17 +5021,17 @@ public class Derive extends DeriveApi
         if ((!java.util.Objects.equals(deriveWalletAddress, null)) && (!java.util.Objects.equals(deriveWalletAddress, "")))
         {
             this.options.put("deriveWalletAddress", deriveWalletAddress);
-            return new ArrayList<Object>(Arrays.asList(deriveWalletAddress, this.extend(paramsDeriveWalletAddress)));
+            return new Pair<>(deriveWalletAddress, this.extend(paramsDeriveWalletAddress));
         }
         String optionsWallet = this.safeString(this.options, "deriveWalletAddress");
         if ((!java.util.Objects.equals(optionsWallet, null)) && (!java.util.Objects.equals(optionsWallet, "")))
         {
-            return new ArrayList<Object>(Arrays.asList(optionsWallet, this.extend(paramsDeriveWalletAddress)));
+            return new Pair<>(optionsWallet, this.extend(paramsDeriveWalletAddress));
         }
         // v3 abolished the separate derive wallet: the owner wallet is the user's own EOA, so the walletAddress credential is the default; set deriveWalletAddress explicitly only when signing with a session key registered to another owner wallet
         if ((!java.util.Objects.equals(this.walletAddress, null)) && (!java.util.Objects.equals(this.walletAddress, "")))
         {
-            return new ArrayList<Object>(Arrays.asList(this.walletAddress, this.extend(paramsDeriveWalletAddress)));
+            return new Pair<>(this.walletAddress, this.extend(paramsDeriveWalletAddress));
         }
         throw new ArgumentsRequired((((this.id + " ") + methodName) + "() requires the walletAddress credential, a deriveWalletAddress parameter inside 'params', or exchange.options['deriveWalletAddress'] = ADDRESS.")) ;
     }
@@ -5081,7 +5080,7 @@ public class Derive extends DeriveApi
                 String signature = this.signMessage(now, (String) (this.privateKey));
                 String configuredWalletAddress = this.safeString(this.options, "deriveWalletAddress");
                 // v3: the owner wallet is the user's own EOA
-                Object deriveWalletAddress = ((((java.util.Objects.equals(configuredWalletAddress, null)) || (java.util.Objects.equals(configuredWalletAddress, ""))))) ? this.walletAddress : configuredWalletAddress;
+                String deriveWalletAddress = ((((java.util.Objects.equals(configuredWalletAddress, null)) || (java.util.Objects.equals(configuredWalletAddress, ""))))) ? this.walletAddress : configuredWalletAddress;
                 postHeaders.put("X-DeriveWallet", deriveWalletAddress);
                 postHeaders.put("X-DeriveTimestamp", now);
                 postHeaders.put("X-DeriveSignature", signature);
