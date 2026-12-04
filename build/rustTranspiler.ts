@@ -18148,14 +18148,23 @@ function h145r03CheckUses(
             }
             return undefined;
         }
-        // 1c. `if let (Value::Dict(__d), Value::Str(__k)) = (&mut X, &name)`
+        // 1c. `if let (Value::Dict(__d), Value::Str(__k)) = (&mut X, &name) { ... }`
         if (isStr && !strictKindOnly && /if let \(Value::Dict\(([A-Za-z_]\w*)\), Value::Str\(([A-Za-z_]\w*)\)\) = \(&mut [A-Za-z_]\w*, &$/.test(preM) && afterM.startsWith(') {')) {
             const lm = /if let \(Value::Dict\(([A-Za-z_]\w*)\), Value::Str\(([A-Za-z_]\w*)\)\) = \(&mut ([A-Za-z_]\w*), &$/.exec(preM)!;
+            const braceOpen = e + 2;
+            const braceClose = h143r05FindClose(bodyM, braceOpen, '{', '}');
+            if (braceClose < 0) return undefined;
             const headStart = abs - lm[0].length;
             const repl = kind === 'String'
                 ? `if let (Value::Dict(${lm[1]}), ${lm[2]}) = (&mut ${lm[3]}, ${name}.as_str()`
                 : `if let (Value::Dict(${lm[1]}), Some(${lm[2]})) = (&mut ${lm[3]}, ${name}.as_deref()`;
             edits.push({ start: headStart, end: abs + name.length, text: repl });
+            const asRefRe = new RegExp(`(?<![\\w.:$])${lm[2]}\\.as_ref\\(\\)`, 'g');
+            const blk = bodyM.slice(braceOpen + 1, braceClose);
+            let am: RegExpExecArray | null;
+            while ((am = asRefRe.exec(blk)) !== null) {
+                edits.push({ start: stmtEnd + braceOpen + 1 + am.index, end: stmtEnd + braceOpen + 1 + am.index + am[0].length, text: lm[2] });
+            }
             continue;
         }
         if (/&mut\s*$/.test(preM)) return undefined;
@@ -19183,5 +19192,9 @@ function h145r03SelfTest(): string[] {
     ok(getOut.includes('let s: Option<crate::value::Dict> = statuses.get(i as usize).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });'), '.get() strict Dict-only use -> Option<Dict>');
     ok(getOut.includes('let last: Option<crate::value::Dict> = self.tickers.get(sym.as_str()).and_then(|__v| if let Value::Dict(__d) = __v { Some(std::sync::Arc::clone(__d)) } else { None });'), '.get() filter Dict -> Option<Dict>');
     ok(getOut.includes('let dyn_v: Value = statuses.get(i as usize).cloned().unwrap_or(Value::Null);'), '.get() dynamic return kept untyped');
+    // 5. if let (Value::Dict(__d), Value::Str(__k)) strips __k.as_ref() when __k becomes &str
+    const rmIn = hdr + '    fn f(&self, mut obj: Value, i: i64) -> Value {\n        let keys: Vec<Value> = Value::Array(obj.as_map().into_iter().flat_map(crate::value::HashMap::keys).cloned().map(Value::from).collect()).as_array().cloned().unwrap_or_default();\n        let key: Value = keys.get(i as usize).cloned().unwrap_or(Value::Null);\n        if let (Value::Dict(__d), Value::Str(__k)) = (&mut obj, &key) { std::sync::Arc::make_mut(__d).shift_remove(__k.as_ref()); }\n        return obj;\n    }\n';
+    const rmOut = h145r03TypeGetAndIfLocals(rmIn);
+    ok(rmOut.includes('if let (Value::Dict(__d), Some(__k)) = (&mut obj, key.as_deref()) { std::sync::Arc::make_mut(__d).shift_remove(__k); }'), 'if let shift_remove strips .as_ref()');
     return problems;
 }
