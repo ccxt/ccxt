@@ -477,9 +477,9 @@ function h144g06TupleDestructuredType (go: any, ident: any): string | undefined 
     if ((init?.kind !== h144g06SyntaxKind.CallExpression) || (init.expression?.kind !== h144g06SyntaxKind.PropertyAccessExpression)
         || (init.expression.expression?.kind !== h144g06SyntaxKind.ThisKeyword)) { return undefined; }
     const m = init.expression.name?.text;
-    if ((m === 'handleOptionIntegerAndParams') || (m === 'handleParamInteger') || (m === 'handleParamInteger2')) { return '*int64'; }
-    if ((m === 'handleOptionStringAndParams') || (m === 'handleParamString') || (m === 'handleParamString2') || (m === 'handleMarginModeAndParams')) { return '*string'; }
-    if ((m === 'handleOptionBoolAndParams') || (m === 'handleParamBool')) { return '*bool'; }
+    if ((m === 'handleParamInteger') || (m === 'handleParamInteger2')) { return '*int64'; }
+    if ((m === 'handleParamString') || (m === 'handleParamString2') || (m === 'handleMarginModeAndParams')) { return '*string'; }
+    if (m === 'handleParamBool') { return '*bool'; }
     return undefined;
 }
 
@@ -1229,12 +1229,12 @@ export function installH144G06 (goTranspiler: any): void {
 
         if (intPtrDecls.has (decl)) {
             const name = intPtrDecls.get (decl)!;
-            const re = new RegExp ('^([ \\t]*)' + name + ' = (func\\(\\) int \\{[\\s\\S]*?\\}\\(\\))(\\s*(?:\\/\\/[^\\n]*)?)$');
+            const re = new RegExp ('^((?:[ \\t]*\\/\\/[^\\n]*\\n)*)([ \\t]*)' + name + ' = (func\\(\\) int \\{[\\s\\S]*?\\}\\(\\))(\\s*(?:\\/\\/[^\\n]*)?)$');
             const m = re.exec (printed);
             if (m !== null) {
                 const tmp = h144g06FreshLineTmp (this, node, name + 'Val', 0, lineKeys);
                 if (tmp !== undefined) {
-                    return m[1] + tmp + ' := ' + m[2] + m[3] + '\n' + m[1] + name + ' = &' + tmp;
+                    return m[1] + m[2] + tmp + ' := ' + m[3] + m[4] + '\n' + m[2] + name + ' = &' + tmp;
                 }
             }
             return printed;
