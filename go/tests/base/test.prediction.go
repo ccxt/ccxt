@@ -23,7 +23,7 @@ type iPredictionFetchOrderBook interface {
 	FetchOrderBookAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionOrderBook]
 }
 type iPredictionFetchTrades interface {
-	FetchTradesAsync(outcome any, optionalArgs ...any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade]
+	FetchTradesAsync(outcome string, since *int64, limit *int64, params map[string]any) <-chan ccxt.AsyncResult[[]ccxt.PredictionTrade]
 }
 type iPredictionFetchTradingFee interface {
 	FetchTradingFeeAsync(outcome string, optionalArgs ...any) <-chan ccxt.AsyncResult[ccxt.PredictionTradingFee]
@@ -107,10 +107,10 @@ func TestPredictionFetchOrderBookAsync(exchange ccxt.ICoreExchange, skippedPrope
 	})
 }
 
-func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome any) <-chan ccxt.AsyncResult[any] {
+func TestPredictionFetchTradesAsync(exchange ccxt.ICoreExchange, skippedProperties map[string]any, outcome string) <-chan ccxt.AsyncResult[any] {
 	return predictionRun(func() {
 		method := "fetchTrades"
-		r := <-predictionAs[iPredictionFetchTrades](exchange, method).FetchTradesAsync(outcome)
+		r := <-predictionAs[iPredictionFetchTrades](exchange, method).FetchTradesAsync(outcome, nil, nil, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}

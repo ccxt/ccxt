@@ -1523,6 +1523,59 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 					panic(ArgumentsRequired(fmt.Sprintf("expected a number argument, got %T: %v", args[k], args[k])))
 				}
 				panic(ArgumentsRequired("expected a number argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Ptr && paramType.Elem().Kind() == reflect.String {
+				if k < len(args) && args[k] != nil && !goArgIsEmptyList(args[k]) {
+					if p, ok := args[k].(*string); ok {
+						in = append(in, reflect.ValueOf(p))
+						continue
+					}
+					if raw := derefScalar(args[k]); raw != nil {
+						if s, ok := raw.(string); ok {
+							in = append(in, reflect.ValueOf(&s))
+							continue
+						}
+						panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", args[k], args[k])))
+					}
+				}
+				in = append(in, reflect.Zero(paramType))
+			} else if paramType.Kind() == reflect.Ptr && paramType.Elem().Kind() == reflect.Int64 {
+				if k < len(args) && args[k] != nil && !goArgIsEmptyList(args[k]) {
+					if p, ok := args[k].(*int64); ok {
+						in = append(in, reflect.ValueOf(p))
+						continue
+					}
+					if raw := derefScalar(args[k]); raw != nil {
+						rv := reflect.ValueOf(raw)
+						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 || rv.Kind() == reflect.Int16 || rv.Kind() == reflect.Int8 {
+							v := rv.Int()
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						if rv.Kind() == reflect.Uint || rv.Kind() == reflect.Uint32 || rv.Kind() == reflect.Uint64 {
+							v := int64(rv.Uint())
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						if f, ok := raw.(float64); ok && (f == math.Trunc(f)) && (math.Abs(f) < 9.2e18) {
+							v := int64(f)
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", args[k], args[k])))
+					}
+				}
+				in = append(in, reflect.Zero(paramType))
+			} else if paramType.Kind() == reflect.Map {
+				if k < len(args) && args[k] != nil {
+					if raw := derefScalar(args[k]); raw != nil {
+						argValue := reflect.ValueOf(raw)
+						if argValue.Type().AssignableTo(paramType) {
+							in = append(in, argValue)
+							continue
+						}
+					}
+				}
+				in = append(in, reflect.MakeMap(paramType))
 			} else if k < len(args) && args[k] != nil && derefScalar(args[k]) != nil {
 				argValue := reflect.ValueOf(args[k])
 				if paramType.Kind() == reflect.Slice && argValue.Kind() == reflect.Slice && argValue.Type() != paramType && argValue.Type().Elem().Kind() == reflect.Interface {
@@ -1537,8 +1590,6 @@ func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncRe
 					argValue = typed
 				}
 				in = append(in, argValue)
-			} else if paramType.Kind() == reflect.Map {
-				in = append(in, reflect.MakeMap(paramType))
 			} else {
 				in = append(in, reflect.Zero(paramType))
 			}

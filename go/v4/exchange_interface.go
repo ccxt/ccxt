@@ -52,7 +52,7 @@ type IFetchOrderBook interface {
 	FetchOrderBookAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OrderBook]
 }
 type IFetchOpenOrders interface {
-	FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order]
+	FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order]
 }
 type IFetchOrder interface {
 	FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order]
@@ -107,16 +107,16 @@ type IWatchTradesForSymbols interface {
 }
 
 type IFetchTrades interface { // W28
-	FetchTradesAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]Trade]
+	FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade]
 }
 type IFetchOrders interface { // W28
-	FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order]
+	FetchOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order]
 }
 type IFetchClosedOrders interface { // W28
-	FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order]
+	FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order]
 }
 type IFetchOHLCV interface { // W28
-	FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV]
+	FetchOHLCVAsync(symbol string, timeframe *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV]
 }
 type IFetchPosition interface { // W30
 	FetchPositionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Position]
@@ -131,7 +131,7 @@ type IFetchTradingFee interface { // W3
 	FetchTradingFeeAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[TradingFeeInterface]
 }
 type IFetchMyTrades interface { // W3
-	FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade]
+	FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade]
 }
 type ICreateOrders interface { // W3
 	CreateOrdersAsync(orders []map[string]any, optionalArgs ...any) <-chan AsyncResult[[]Order]
