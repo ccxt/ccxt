@@ -4743,6 +4743,64 @@ public class BaseExchange implements SharedExchangeSurface {
         return this.safeValueN(dictionaryOrList, keys, defaultValue) instanceof Boolean value ? value : (defaultValue instanceof Boolean fallback ? fallback : null);
     }
 
+    public Boolean isRoundNumber(Object value) {
+        if (value == null) {
+            return false;
+        }
+        double numeric;
+        if (value instanceof Long || value instanceof Integer || value instanceof Double) {
+            numeric = ((Number) value).doubleValue();
+        } else if (value instanceof String str) {
+            try {
+                numeric = Double.parseDouble(str);
+            } catch (NumberFormatException e) {
+                numeric = 0.0;
+            }
+        } else {
+            return false;
+        }
+        String remainder = this.numberToString(numeric % 1.0);
+        return "0".equals(remainder) || "-0".equals(remainder);
+    }
+
+    public Object findNearestCeiling(List<Object> arr, Object providedValue) {
+        int length = arr.size();
+        for (int i = 0; i < length; i++) {
+            Object current = arr.get(i);
+            if (isNumericGreaterOrEqual(current, providedValue)) {
+                return current;
+            }
+        }
+        int last = length - 1;
+        return (last < 0 || last >= length) ? null : arr.get(last);
+    }
+
+    private static boolean isNumericGreaterOrEqual(Object a, Object b) {
+        if (a == null && b == null) {
+            return true;
+        }
+        if (a != null && b == null) {
+            return true;
+        }
+        if (a == null) {
+            return false;
+        }
+        if ((a instanceof Long || a instanceof Integer) && (b instanceof Long || b instanceof Integer)) {
+            return ((Number) a).longValue() >= ((Number) b).longValue();
+        }
+        double da = (a instanceof Number n) ? n.doubleValue() : parseDoubleOrZero(a);
+        double db = (b instanceof Number n) ? n.doubleValue() : parseDoubleOrZero(b);
+        return da >= db;
+    }
+
+    private static double parseDoubleOrZero(Object o) {
+        try {
+            return Double.parseDouble(String.valueOf(o));
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
+    }
+
     // ------------------------------------------------------------------------
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
@@ -6269,14 +6327,6 @@ public Map<String, Object> describe()
         return Long.parseLong(stringVersion);
     }
 
-    public Boolean isRoundNumber(Object value)
-    {
-        // this method is similar to isInteger, but this is more loyal and does not check for types.
-        // i.e. isRoundNumber(1.000) returns true, while isInteger(1.000) returns false
-        String remainder = this.numberToString(((java.util.function.BinaryOperator<Object>) (j37a, j37b) -> { if (j37a == null || j37b == null) return null; if (!(j37a instanceof String || j37a instanceof Long || j37a instanceof Integer || j37a instanceof Double)) return null; java.util.function.ToDoubleFunction<Object> j37d = (j37o) -> { if (j37o instanceof Double j37v) return j37v; if (j37o instanceof Float j37v) return j37v.doubleValue(); if (j37o instanceof Long j37v) return j37v.doubleValue(); if (j37o instanceof Integer j37v) return j37v.doubleValue(); if (j37o instanceof java.math.BigDecimal j37v) return j37v.doubleValue(); try { return Double.parseDouble(String.valueOf(j37o)); } catch (NumberFormatException j37e) { return 0.0; } }; return j37d.applyAsDouble(j37a) % j37d.applyAsDouble(j37b); }).apply(value, 1));
-        return (java.util.Objects.equals(remainder, "0")) || (java.util.Objects.equals(remainder, "-0"));
-    }
-
     public Boolean isEmptyString(Object value)
     {
         return !this.valueIsDefined(value) || java.util.Objects.equals(value, "");
@@ -7719,21 +7769,6 @@ public Map<String, Object> describe()
             result.put("rate", BaseExchange.this.safeNumber(result, "rate", null));
         }
         return result;
-    }
-
-    public Object findNearestCeiling(List<Object> arr, Object providedValue)
-    {
-        //  i.e. findNearestCeiling ([ 10, 30, 50],  23) returns 30
-        Integer length = arr.size();
-        for (var i = 0; (length != null && i < length); i++)
-        {
-            Object current = (arr == null || i < 0 || i >= arr.size() ? null : arr.get(i));
-            if (((java.util.function.BiPredicate<Object, Object>) (j38a, j38b) -> { java.util.function.Predicate<Object> j38n = j38o -> { if (j38o == null) return false; try { Double.parseDouble(String.valueOf(j38o)); return true; } catch (Exception j38x) { return false; } }; java.util.function.ToDoubleFunction<Object> j38d = j38o -> { if (j38o instanceof Double || j38o instanceof Float || j38o instanceof Long || j38o instanceof Integer || j38o instanceof java.math.BigDecimal) return ((Number) j38o).doubleValue(); try { return Double.parseDouble(String.valueOf(j38o)); } catch (NumberFormatException j38x) { return 0.0; } }; boolean j38g; if (j38a != null && j38b == null) j38g = true; else if (j38a == null || j38b == null) j38g = false; else { Object j38p = (j38a instanceof Integer) ? (Object) Long.valueOf(((Integer) j38a).longValue()) : j38a; Object j38q = (j38b instanceof Integer) ? (Object) Long.valueOf(((Integer) j38b).longValue()) : j38b; if (j38p instanceof Long && j38q instanceof Long) j38g = ((Long) j38p) > ((Long) j38q); else if (j38n.test(j38p) || j38n.test(j38q)) j38g = j38d.applyAsDouble(j38p) > j38d.applyAsDouble(j38q); else if (j38p instanceof String && j38q instanceof String) j38g = ((String) j38p).compareTo((String) j38q) > 0; else j38g = false; } java.util.function.Predicate<Object> j38i = j38o -> { if (j38o instanceof Byte || j38o instanceof Short || j38o instanceof Integer || j38o instanceof Long || j38o instanceof java.util.concurrent.atomic.AtomicInteger || j38o instanceof java.util.concurrent.atomic.AtomicLong) return true; return (j38o instanceof Float || j38o instanceof Double || j38o instanceof java.math.BigDecimal) && new java.math.BigDecimal(String.valueOf(j38o)).stripTrailingZeros().scale() <= 0; }; java.util.function.ToLongFunction<Object> j38l = j38o -> (j38o instanceof Long || j38o instanceof Integer || j38o instanceof Double || j38o instanceof Float || j38o instanceof java.math.BigDecimal) ? ((Number) j38o).longValue() : Long.parseLong(String.valueOf(j38o)); boolean j38e; try { if (j38a == null || j38b == null) j38e = j38a == j38b; else if (!j38a.getClass().equals(j38b.getClass()) && !(j38n.test(j38a) && j38n.test(j38b))) j38e = false; else if (j38i.test(j38a) && j38i.test(j38b)) j38e = j38l.applyAsLong(j38a) == j38l.applyAsLong(j38b); else if (j38a instanceof Double || j38b instanceof Double) j38e = j38d.applyAsDouble(j38a) == j38d.applyAsDouble(j38b); else if (j38a instanceof Float || j38b instanceof Float) j38e = (float) j38d.applyAsDouble(j38a) == (float) j38d.applyAsDouble(j38b); else if (j38a instanceof String && j38b instanceof String) j38e = j38a.equals(j38b); else if (j38a instanceof Boolean && j38b instanceof Boolean) j38e = j38a.equals(j38b); else if (j38n.test(j38a) && j38n.test(j38b)) j38e = new java.math.BigDecimal(String.valueOf(j38a)).compareTo(new java.math.BigDecimal(String.valueOf(j38b))) == 0; else j38e = false; } catch (Exception j38x) { j38e = false; } return (!j38g && !j38e) || j38e; }).test(providedValue, current))
-            {
-                return current;
-            }
-        }
-        return (arr == null || ((int) (((long) length) - 1L)) < 0 || ((int) (((long) length) - 1L)) >= arr.size() ? null : arr.get(((int) (((long) length) - 1L))));
     }
 
     public Object addKeyInArrayItems(Map<String, Object> obj, String keyName)

@@ -560,13 +560,15 @@ export function generateTypedSurfaceInterface(ifaceName: string, methods: Method
     lines.push(`    }`);
     lines.push(`    @SuppressWarnings("unchecked")`);
     lines.push(`    default CompletableFuture<Map<String, MarketInterface>> loadMarketsAsync(boolean reload) {`);
-    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(res -> {`);
-    lines.push(`            java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
-    lines.push(`            for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
-    lines.push(`                result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
-    lines.push(`            }`);
-    lines.push(`            return result;`);
-    lines.push(`        });`);
+    lines.push(`        return this.loadMarkets(reload, new java.util.HashMap<String, Object>()).thenApply(${ifaceName}::wrapMarkets);`);
+    lines.push(`    }`);
+    lines.push(`    @SuppressWarnings("unchecked")`);
+    lines.push(`    private static Map<String, MarketInterface> wrapMarkets(Object res) {`);
+    lines.push(`        java.util.LinkedHashMap<String, MarketInterface> result = new java.util.LinkedHashMap<>();`);
+    lines.push(`        for (Map.Entry<String, Object> entry : ((Map<String, Object>) res).entrySet()) {`);
+    lines.push(`            result.put(entry.getKey(), new MarketInterface(entry.getValue()));`);
+    lines.push(`        }`);
+    lines.push(`        return result;`);
     lines.push(`    }`);
     lines.push(``);
     for (const m of methods) {
