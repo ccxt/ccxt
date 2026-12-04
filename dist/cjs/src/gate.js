@@ -1412,23 +1412,32 @@ class gate extends gate$1["default"] {
         //
         //     [
         //         {
-        //             "id": "QTUM_ETH",
-        //             "base": "QTUM",
-        //             "base_name": "Quantum",
-        //             "quote": "ETH",
-        //             "quote_name": "Ethereum",
+        //             "id": "ETH_USDT",
+        //             "base": "ETH",
+        //             "base_name": "Ethereum",
+        //             "quote": "USDT",
+        //             "quote_name": "Tether",
+        //             "trade_quotes": [],
         //             "fee": "0.2",
-        //             "min_base_amount": "0.01",
-        //             "min_quote_amount": "0.001",
-        //             "max_quote_amount": "50000",
-        //             "amount_precision": 3,
-        //             "precision": 6,
+        //             "min_base_amount": "0.001",
+        //             "min_quote_amount": "3",
+        //             "max_base_amount": "1000",
+        //             "max_quote_amount": "5000000",
+        //             "amount_precision": 4,
+        //             "precision": 2,
         //             "trade_status": "tradable",
-        //             "sell_start": 1607313600,
-        //             "buy_start": 1700492400,
+        //             "sell_start": 0,
+        //             "buy_start": 0,
         //             "type": "normal",
-        //             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
-        //         }
+        //             "trade_url": "https://www.gate.com/trade/ETH_USDT",
+        //             "st_tag": false,
+        //             "up_rate": "0.08",
+        //             "down_rate": "0.08",
+        //             "slippage": "0.03",
+        //             "market_order_max_stock": "2059",
+        //             "market_order_max_money": "5000000"
+        //         },
+        //     ]
         //
         //  Margin
         //
@@ -1466,13 +1475,6 @@ class gate extends gate$1["default"] {
             const marginStatus = this.safeInteger(market, 'status', 1); // 0 disabled, 1 enabled
             const leverage = this.safeNumber(market, 'leverage');
             const margin = leverage !== undefined;
-            const costLimits = {
-                'min': this.safeNumber(market, 'min_quote_amount'),
-                'max': undefined,
-            };
-            if (margin) {
-                costLimits['max'] = this.safeNumber(market, 'max_quote_amount');
-            }
             const buyStart = this.safeIntegerProduct(spotMarket, 'buy_start', 1000); // buy_start is the trading start time, while sell_start is offline orders start time
             const createdTs = (buyStart !== 0) ? buyStart : undefined;
             const active = (tradeStatus === 'tradable') || (margin && (marginStatus === 1));
@@ -1514,13 +1516,16 @@ class gate extends gate$1["default"] {
                     },
                     'amount': {
                         'min': this.safeNumber(spotMarket, 'min_base_amount', amountPrecision),
-                        'max': undefined,
+                        'max': this.safeNumber(market, 'max_base_amount'),
                     },
                     'price': {
                         'min': undefined,
                         'max': undefined,
                     },
-                    'cost': costLimits,
+                    'cost': {
+                        'min': this.safeNumber(market, 'min_quote_amount'),
+                        'max': this.safeNumber(market, 'max_quote_amount'),
+                    },
                 },
                 'created': createdTs,
                 'info': market,
