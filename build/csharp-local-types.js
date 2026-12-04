@@ -23194,15 +23194,10 @@ function h145C06IsSecretSplitListDecl (csharp, scope, decl) {
     }
     return sawSecretAssign;
 }
-function h145C06IsPresenceSafeValue (csharp, scope, decl) {
-    const list = decl.parent;
-    if (list?.kind !== ts.SyntaxKind.VariableDeclarationList || (list.flags & ts.NodeFlags.Const) === 0 || decl.type !== undefined) { return false; }
-    const uses = h144C06ScopeUses (csharp, scope, decl);
-    return uses.length > 0 && uses.every ((u) => u.parent?.kind !== ts.SyntaxKind.ShorthandPropertyAssignment && h144C06IsNullCheck (u));
-}
 function h145C06ClassifyLocal (file, mName, varName, rhs) {
     if (h144C06IsBaseExchangeFile (file)) {
         if (mName === 'safePosition' && varName === 'market' && rhs === 'null') { return { type: 'IDictionary<string, object>' }; }
+        if (mName === 'handleSubTypeAndParams' && varName === 'subType' && rhs === 'null') { return { type: 'string?' }; }
         if (mName === 'parsedFeeAndFees' && varName === 'fee' && rhs.startsWith ('this.safeDict(')) { return { type: 'IDictionary<string, object>' }; }
         if (mName === 'safeLedgerEntry' && varName === 'fee' && rhs.startsWith ('this.safeValue(')) { return { type: 'IDictionary<string, object>', call: 'this.safeDict' }; }
     }
@@ -23262,13 +23257,18 @@ export function installH145C06NullAndSafeLocals (transpiler) {
     csharp._h145C06Patched = true;
     const localMap = new WeakMap ();
     const resolvedAuthDecls = new WeakSet ();
-    const presenceFlagged = new Set ();
+    const subTypeOptionValuesDecls = new WeakSet ();
     const upstreamParam = csharp.printParameter.bind (csharp);
     csharp.printParameter = (node, defaultValue = true) => {
         const printed = upstreamParam (node, defaultValue);
         if (typeof printed === 'string' && node?.kind === ts.SyntaxKind.Parameter && node.name?.kind === ts.SyntaxKind.Identifier) {
             const file = h143c04NormalizedFile (node);
-            if (file.endsWith ('ts/src/pro/bitget.ts') && h144C04MethodName (node) === 'getInstType' && node.name.text === 'params') {
+            const mName = h144C04MethodName (node);
+            if (file.endsWith ('ts/src/bitget.ts') && mName === 'handleProductTypeAndParams' && node.name.text === 'market') {
+                localMap.set (node, 'IDictionary<string, object>');
+                return printed.replace (/^object(?=\s+market\b)/, 'IDictionary<string, object>');
+            }
+            if (file.endsWith ('ts/src/pro/bitget.ts') && mName === 'getInstType' && node.name.text === 'params') {
                 localMap.set (node, 'IDictionary<string, object>');
                 return printed.replace (/^object(?=\s+parameters\b)/, 'IDictionary<string, object>');
             }
@@ -23332,6 +23332,9 @@ export function installH145C06NullAndSafeLocals (transpiler) {
                     const idx = Number (node.argumentExpression.text);
                     if (recvDecl !== undefined && resolvedAuthDecls.has (recvDecl) && idx >= 0 && idx <= 2) {
                         return csharp.printNode (node.expression, 0).trim () + '.Item' + (idx + 1);
+                    }
+                    if (recvDecl !== undefined && subTypeOptionValuesDecls.has (recvDecl) && idx === 0) {
+                        return csharp.printNode (node.expression, 0).trim () + '.Item1';
                     }
                     if (recvDecl !== undefined && localMap.get (recvDecl) === 'List<string>') {
                         const recvText = csharp.printNode (node.expression, 0).trim ();
@@ -23447,6 +23450,17 @@ export function installH145C06NullAndSafeLocals (transpiler) {
             recordDeclaredLocalLine (csharp, node, out);
             return out;
         }
+        // Typed string-option holder in Exchange#handleSubTypeAndParams
+        if (h144C06IsBaseExchangeFile (file) && mName === 'handleSubTypeAndParams' && decl.name.text === 'values'
+                && h144C04IsThisCall (decl.initializer, 'handleOptionAndParams')
+                && /^\s*List<object>\s+values\s*=\s*this\.handleOptionAndParams\(/.test (printed)) {
+            subTypeOptionValuesDecls.add (decl);
+            const out = printed
+                .replace (/^(\s*)List<object>(?=\s+values\b)/, '$1(string?, IDictionary<string, object>)')
+                .replace ('this.handleOptionAndParams(', 'this.handleOptionStringAndParams(');
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
         // Read-only .split(...) list feeding secret local -> List<string>
         if (/^\s*List<object>\s+\w+\s*=.*\.ToList<object>\(\)$/.test (printed) && h145C06IsSecretSplitListDecl (csharp, scope, decl)) {
             const out = printed.replace (/^(\s*)List<object>(?=\s)/, '$1List<string>').replace (/\.ToList<object>\(\)$/, '.ToList()');
@@ -23459,13 +23473,6 @@ export function installH145C06NullAndSafeLocals (transpiler) {
         const [ , indent, varName, rawRhs ] = m;
         const semi = rawRhs.endsWith (';') ? ';' : '';
         const rhs = (semi === '') ? rawRhs : rawRhs.slice (0, -1);
-        const init = stripParens (decl.initializer);
-        if (rhs.startsWith ('this.safeValue(') && h144C06IsThisCall (init, 'safeValue') && h145C06IsPresenceSafeValue (csharp, scope, decl)) {
-            presenceFlagged.add (proPresenceKey (decl));
-            const out = `${indent}bool ${varName} = (${rhs}) != null${semi}`;
-            recordDeclaredLocalLine (csharp, node, out);
-            return out;
-        }
         const spec = h145C06ClassifyLocal (file, mName, varName, rhs);
         if (spec !== undefined) {
             let newRhs = rawRhs;
@@ -23485,20 +23492,6 @@ export function installH145C06NullAndSafeLocals (transpiler) {
     if (typeof csharp.printCustomBinaryExpressionIfAny === 'function') {
         const upstreamBinary = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
         csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
-            try {
-                for (const side of [ node?.left, node?.right ]) {
-                    if (side?.kind !== ts.SyntaxKind.Identifier) { continue; }
-                    const compare = proPresenceCompare (side);
-                    if (compare === undefined) { continue; }
-                    const decl = h141C02ResolveDecl (csharp, side);
-                    if (decl !== undefined && presenceFlagged.has (proPresenceKey (decl))) {
-                        const text = csharp.printNode (side, 0);
-                        return compare.present ? text : `!${text}`;
-                    }
-                }
-            } catch (e) {
-                // fall through to upstream
-            }
             const printed = upstreamBinary (node, identation);
             if (typeof printed === 'string' && node?.kind === ts.SyntaxKind.BinaryExpression
                     && node.operatorToken?.kind === ts.SyntaxKind.PlusToken
