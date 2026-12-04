@@ -1,5 +1,96 @@
 package ccxt
 
+// ---------------------------------------------------------------------------
+// Option ownership
+//
+// Options is a process-wide dictionary that runtime paths read (request signing,
+// option lookups, ws client construction) and write (negotiation caches, request
+// ids, order-book limits, account-mode probes). Go maps are not safe for
+// concurrent read/write: even reading a key other than the one being written is
+// a data race on the map header. The accessors below own that map: all reads take
+// RLock, all writes take Lock, and dictionary reads hand out a shallow copy so a
+// caller's copy-on-write cannot mutate what another goroutine is reading.
+//
+// These methods are hand-written twins of the TS base methods:
+// getOption/setOption/deleteOption/getOptionDict/getOptionsSnapshot. The Go
+// transpiler drops the generated copies (see build/goTranspiler.ts) so generated
+// code and hand-written code share the same locking layer.
+// ---------------------------------------------------------------------------
+
+// GetOption returns the option value for key. When the key is absent (or holds a
+// typed nil) the optional default is returned instead.
+func (this *BaseExchange) GetOption(key string, defaultValue ...any) any {
+	var value any
+	this.optionsMu.RLock()
+	if this.Options != nil {
+		value = this.Options[key]
+	}
+	this.optionsMu.RUnlock()
+	value = derefScalar(value)
+	if value != nil {
+		return value
+	}
+	if len(defaultValue) > 0 {
+		return derefScalar(defaultValue[0])
+	}
+	return nil
+}
+
+// SetOption stores one option under the write lock.
+func (this *BaseExchange) SetOption(key string, value any) {
+	value = derefScalar(value)
+	this.optionsMu.Lock()
+	if this.Options == nil {
+		this.Options = map[string]any{}
+	}
+	this.Options[key] = value
+	this.optionsMu.Unlock()
+}
+
+// DeleteOption removes one option under the write lock.
+func (this *BaseExchange) DeleteOption(key string) {
+	this.optionsMu.Lock()
+	if this.Options != nil {
+		delete(this.Options, key)
+	}
+	this.optionsMu.Unlock()
+}
+
+// GetOptionDict returns a shallow copy of a dictionary-valued option. The copy is
+// the caller's to mutate; hand it back with SetOption so readers never observe an
+// in-place edit of a published dictionary.
+func (this *BaseExchange) GetOptionDict(key string, defaultValue map[string]any) map[string]any {
+	var value any
+	this.optionsMu.RLock()
+	if this.Options != nil {
+		value = this.Options[key]
+	}
+	this.optionsMu.RUnlock()
+	value = derefScalar(value)
+	source, ok := value.(map[string]any)
+	if !ok {
+		source = defaultValue
+	}
+	copied := make(map[string]any, len(source))
+	for k, v := range source {
+		copied[k] = v
+	}
+	return copied
+}
+
+// GetOptionsSnapshot returns a shallow copy of the whole option dictionary. Request
+// paths that need several reads take one snapshot so the values belong to a single
+// consistent point in time.
+func (this *BaseExchange) GetOptionsSnapshot() map[string]any {
+	this.optionsMu.RLock()
+	copied := make(map[string]any, len(this.Options))
+	for k, v := range this.Options {
+		copied[k] = v
+	}
+	this.optionsMu.RUnlock()
+	return copied
+}
+
 func exceptionMap(raw any) map[string]func(...any) error {
 	src, ok := raw.(map[string]any)
 	if !ok || src == nil {
@@ -73,11 +164,13 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Hostname = SafeString(extendedProperties, "hostname", "").(string)
 	this.Urls = SafeValue(extendedProperties, "urls", map[string]any{}).(map[string]any)
 
-	this.Options = this.GetDefaultOptions().(map[string]any)
+	this.optionsMu.Lock()
+	this.Options = derefScalar(this.GetDefaultOptions()).(map[string]any)
 	extendedOptions := SafeValue(extendedProperties, "options", map[string]any{}).(map[string]any)
 	for k, v := range extendedOptions {
 		this.Options[k] = v
 	}
+	this.optionsMu.Unlock()
 
 	this.Verbose = SafeValue(extendedProperties, "verbose", false).(bool)
 	this.Timeframes = SafeValue(extendedProperties, "timeframes", map[string]any{}).(map[string]any)

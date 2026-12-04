@@ -169,7 +169,9 @@ func (this *BaseExchange) SetAccounts(accounts any) {
 }
 
 func (this *BaseExchange) SetOptions(options map[string]any) {
+	this.optionsMu.Lock()
 	this.Options = options
+	this.optionsMu.Unlock()
 }
 
 func (this *BaseExchange) SetWssProxy(wssProxy *string) {

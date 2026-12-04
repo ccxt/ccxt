@@ -11537,6 +11537,12 @@ ${constStatements.join('\n')}
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
                 'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'FilterByArray', 'FilterOutByArray', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
+            // getOption/setOption/deleteOption/getOptionDict/getOptionsSnapshot are hand-written in
+            // go/v4/exchange_options.go on top of BaseExchange.optionsMu, so option reads and writes
+            // share one lock across generated and hand-written code. Drop the transpiled copies to
+            // avoid a redeclaration; a rename in Exchange.ts makes this regex miss and the duplicate
+            // method fails the Go build loudly instead of silently bypassing the lock.
+            [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:GetOption|SetOption|DeleteOption|GetOptionDict|GetOptionsSnapshot)\\([^{]*\\)[^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
             // forceString is hand-written in exchange_number.go with its *string answer: drop the copy
             [/func\s+\(this \*BaseExchange\)\s+ForceString\([^{]*\{[\s\S]*?\n\}\n/g, ''],
             // safeStringList is hand-written in exchange_safe.go with its []string answer: drop the copy
