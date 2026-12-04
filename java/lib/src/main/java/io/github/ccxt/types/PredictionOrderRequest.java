@@ -25,7 +25,8 @@ public final class PredictionOrderRequest extends TypedMap {
         this.side = TypeHelper.safeString(data, "side");
         this.amount = TypeHelper.safeFloat(data, "amount");
         this.price = TypeHelper.safeFloat(data, "price");
-        Object paramsRaw = TypeHelper.safeValue(data, "params");
-        this.params = paramsRaw instanceof Map ? (Map<String, Object>) paramsRaw : null;
+        if (this.raw.get("params") instanceof Map<?, ?> paramsMap) {
+            this.params = (Map<String, Object>) paramsMap;
+        }
     }
 }

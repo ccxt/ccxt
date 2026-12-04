@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. PredictionSettlement is a standalone
@@ -44,6 +45,11 @@ public final class PredictionSettlement extends TypedMap {
         this.cost = TypeHelper.safeFloat(data, "cost");
         this.payout = TypeHelper.safeFloat(data, "payout");
         this.pnl = TypeHelper.safeFloat(data, "pnl");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

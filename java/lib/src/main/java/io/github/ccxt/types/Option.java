@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Option extends TypedMap {
@@ -44,6 +45,11 @@ public final class Option extends TypedMap {
         this.percentage = TypeHelper.safeFloat(data, "percentage");
         this.baseVolume = TypeHelper.safeFloat(data, "baseVolume");
         this.quoteVolume = TypeHelper.safeFloat(data, "quoteVolume");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

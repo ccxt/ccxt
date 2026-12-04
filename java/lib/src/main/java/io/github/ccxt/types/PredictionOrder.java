@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,17 +63,22 @@ public final class PredictionOrder extends TypedMap {
         this.status = TypeHelper.safeString(data, "status");
         this.reduceOnly = TypeHelper.safeBool(data, "reduceOnly");
         this.postOnly = TypeHelper.safeBool(data, "postOnly");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        Object tradesRaw = TypeHelper.safeValue(data, "trades");
-        if (tradesRaw instanceof List<?> tradesList) {
-            this.trades = ((List<Object>) tradesList).stream().map(PredictionTrade::new).collect(Collectors.toList());
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
+        }
+        if (this.raw.get("trades") instanceof List<?> tradesList) {
+            this.trades = tradesList.stream().map(PredictionTrade::new).collect(Collectors.toList());
         }
         this.outcome = TypeHelper.safeString(data, "outcome");
         this.outcomeId = TypeHelper.safeString(data, "outcomeId");
         this.label = TypeHelper.safeString(data, "label");
         this.market = TypeHelper.safeString(data, "market");
         this.eventId = TypeHelper.safeString(data, "event");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

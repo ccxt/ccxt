@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Trade); holds its own copy of the base
@@ -43,13 +44,19 @@ public final class PredictionTrade extends TypedMap {
         this.type = TypeHelper.safeString(data, "type");
         this.side = TypeHelper.safeString(data, "side");
         this.takerOrMaker = TypeHelper.safeString(data, "takerOrMaker");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
+        }
         this.outcome = TypeHelper.safeString(data, "outcome");
         this.outcomeId = TypeHelper.safeString(data, "outcomeId");
         this.label = TypeHelper.safeString(data, "label");
         this.market = TypeHelper.safeString(data, "market");
         this.realizedPnl = TypeHelper.safeFloat(data, "realizedPnl");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

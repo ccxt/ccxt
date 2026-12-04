@@ -43,14 +43,15 @@ class TypesTest {
     }
 
     @Test
-    void testTypeHelperGetInfo() {
-        Map<String, Object> inner = Map.of("raw", "data");
+    void testInfoShallowCopy() {
+        Map<String, Object> inner = new HashMap<>(Map.of("raw", "data"));
         Map<String, Object> data = new HashMap<>();
         data.put("info", inner);
         data.put("symbol", "BTC/USDT");
-        Map<String, Object> info = TypeHelper.getInfo(data);
-        assertNotNull(info);
-        assertEquals("data", info.get("raw"));
+        Ticker ticker = new Ticker(data);
+        assertNotNull(ticker.info);
+        assertEquals("data", ticker.info.get("raw"));
+        assertNotSame(inner, ticker.info);
     }
 
     // ==========================================

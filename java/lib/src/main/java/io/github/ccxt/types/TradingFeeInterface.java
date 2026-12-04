@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class TradingFeeInterface extends TypedMap {
@@ -23,8 +24,14 @@ public final class TradingFeeInterface extends TypedMap {
         this.taker = TypeHelper.safeFloat(data, "taker");
         this.percentage = TypeHelper.safeBool(data, "percentage");
         this.tierBased = TypeHelper.safeBool(data, "tierBased");
-        Object tiersRaw = TypeHelper.safeValue(data, "tiers");
-        this.tiers = tiersRaw instanceof Map ? (Map<String, Object>) tiersRaw : null;
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("tiers") instanceof Map<?, ?> tiersMap) {
+            this.tiers = (Map<String, Object>) tiersMap;
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

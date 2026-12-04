@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class BalanceAccount extends TypedMap {
@@ -22,6 +23,11 @@ public final class BalanceAccount extends TypedMap {
         this.total = TypeHelper.safeString(data, "total");
         this.debt = TypeHelper.safeString(data, "debt");
         this.frozen = TypeHelper.safeString(data, "frozen");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

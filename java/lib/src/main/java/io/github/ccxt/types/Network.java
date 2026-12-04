@@ -1,5 +1,6 @@
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Network extends TypedMap {
@@ -26,8 +27,14 @@ public final class Network extends TypedMap {
         this.precision = TypeHelper.safeFloat(data, "precision");
         this.deposit = TypeHelper.safeBool(data, "deposit");
         this.withdraw = TypeHelper.safeBool(data, "withdraw");
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new NetworkLimits(limitsRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new NetworkLimits(limitsMap);
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

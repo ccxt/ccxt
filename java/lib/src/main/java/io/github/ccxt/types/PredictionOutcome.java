@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. The Outcome is the tradeable unit;
@@ -42,10 +43,16 @@ public final class PredictionOutcome extends TypedMap {
         this.active = TypeHelper.safeBool(data, "active");
         this.winner = TypeHelper.safeBool(data, "winner");
         this.settleFraction = TypeHelper.safeFloat(data, "settleFraction");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
+        }
         this.id = TypeHelper.safeString(data, "id");
         this.negRisk = TypeHelper.safeBool(data, "negRisk");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

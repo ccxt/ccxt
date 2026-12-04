@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Conversion extends TypedMap {
@@ -30,6 +31,11 @@ public final class Conversion extends TypedMap {
         this.toAmount = TypeHelper.safeFloat(data, "toAmount");
         this.price = TypeHelper.safeFloat(data, "price");
         this.fee = TypeHelper.safeFloat(data, "fee");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

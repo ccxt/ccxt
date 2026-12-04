@@ -39,18 +39,24 @@ public final class CurrencyInterface extends TypedMap {
         this.fee = TypeHelper.safeFloat(data, "fee");
         this.precision = TypeHelper.safeFloat(data, "precision");
         this.margin = TypeHelper.safeBool(data, "margin");
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new CurrencyLimits(limitsRaw) : null;
-        Object networksRaw = TypeHelper.safeValue(data, "networks");
-        if (networksRaw instanceof Map<?, ?> networksMap) {
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new CurrencyLimits(limitsMap);
+        }
+        if (this.raw.get("networks") instanceof Map<?, ?> networksMap) {
             this.networks = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> entry : ((Map<String, Object>) networksMap).entrySet()) {
-                this.networks.put(entry.getKey(), new Network(entry.getValue()));
+            for (Map.Entry<?, ?> entry : networksMap.entrySet()) {
+                this.networks.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), new Network(entry.getValue()));
             }
         }
-        Object feesRaw = TypeHelper.safeValue(data, "fees");
-        this.fees = feesRaw instanceof Map ? (Map<String, Object>) feesRaw : null;
+        if (this.raw.get("fees") instanceof Map<?, ?> feesMap) {
+            this.fees = (Map<String, Object>) feesMap;
+        }
         this.valueScale = TypeHelper.safeInteger(data, "valueScale");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

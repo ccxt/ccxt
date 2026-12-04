@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Ticker); holds its own copy of the base
@@ -61,6 +62,11 @@ public final class PredictionTicker extends TypedMap {
         this.market = TypeHelper.safeString(data, "market");
         this.eventId = TypeHelper.safeString(data, "event");
         this.openInterest = TypeHelper.safeFloat(data, "openInterest");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

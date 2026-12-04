@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Account extends TypedMap {
@@ -20,6 +21,11 @@ public final class Account extends TypedMap {
         this.type = TypeHelper.safeString(data, "type");
         this.code = TypeHelper.safeString(data, "code");
         this.name = TypeHelper.safeString(data, "name");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

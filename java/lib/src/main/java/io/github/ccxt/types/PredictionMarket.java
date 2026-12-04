@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -80,9 +81,8 @@ public final class PredictionMarket extends TypedMap {
         this.executionModel = TypeHelper.safeString(data, "executionModel");
         this.title = TypeHelper.safeString(data, "title");
         this.description = TypeHelper.safeString(data, "description");
-        Object outcomesRaw = TypeHelper.safeValue(data, "outcomes");
-        if (outcomesRaw instanceof List<?> outcomesList) {
-            this.outcomes = ((List<Object>) outcomesList).stream().map(PredictionOutcome::new).collect(Collectors.toList());
+        if (this.raw.get("outcomes") instanceof List<?> outcomesList) {
+            this.outcomes = outcomesList.stream().map(PredictionOutcome::new).collect(Collectors.toList());
         }
         this.underlying = TypeHelper.safeString(data, "underlying");
         this.floorStrike = TypeHelper.safeFloat(data, "floorStrike");
@@ -102,10 +102,12 @@ public final class PredictionMarket extends TypedMap {
         this.liquidity = TypeHelper.safeFloat(data, "liquidity");
         this.openInterest = TypeHelper.safeFloat(data, "openInterest");
         this.tickSize = TypeHelper.safeFloat(data, "tickSize");
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new Limits(limitsRaw) : null;
-        Object feesRaw = TypeHelper.safeValue(data, "fees");
-        this.fees = feesRaw != null ? new PredictionFees(feesRaw) : null;
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new Limits(limitsMap);
+        }
+        if (this.raw.get("fees") instanceof Map<?, ?> feesMap) {
+            this.fees = new PredictionFees(feesMap);
+        }
         this.resolutionSource = TypeHelper.safeString(data, "resolutionSource");
         this.image = TypeHelper.safeString(data, "image");
         this.base = TypeHelper.safeString(data, "base");
@@ -134,8 +136,14 @@ public final class PredictionMarket extends TypedMap {
         this.percentage = TypeHelper.safeBool(data, "percentage");
         this.tierBased = TypeHelper.safeBool(data, "tierBased");
         this.feeSide = TypeHelper.safeString(data, "feeSide");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
+        }
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

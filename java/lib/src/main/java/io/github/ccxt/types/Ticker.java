@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Ticker extends TypedMap {
@@ -54,6 +55,11 @@ public final class Ticker extends TypedMap {
         this.baseVolume = TypeHelper.safeFloat(data, "baseVolume");
         this.indexPrice = TypeHelper.safeFloat(data, "indexPrice");
         this.markPrice = TypeHelper.safeFloat(data, "markPrice");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }
