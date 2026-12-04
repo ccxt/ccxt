@@ -925,8 +925,8 @@ func splitEnv(env string) [2]string {
 	return pair
 }
 
-// GetEnvVars returns the environment as map[string]any, the shape InOp/GetValue understand
-// (a map[string]string is invisible to InOp, which silently disabled --loadKeys)
+// GetEnvVars returns the environment as map[string]any, the shape map-key lookups and GetValue understand
+// (a map[string]string is invisible to map[string]any assertions, which silently disabled --loadKeys)
 func GetEnvVars() map[string]any {
 	envMap := make(map[string]any)
 	for _, env := range os.Environ() {
