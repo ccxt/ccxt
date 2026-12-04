@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -4529,12 +4529,12 @@ class NewTranspiler {
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
             const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            fs.writeFileSync (csharpExchangeBase, h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase));
+            fs.writeFileSync (csharpExchangeBase, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
                 const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
                 const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
+                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE));
                 log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
             }
         }
@@ -4566,7 +4566,7 @@ class NewTranspiler {
             const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
             // method wrappers retired: PascalCase cores on PredictionExchange are the public API
             const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            fs.writeFileSync (predictionBase, h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase));
+            fs.writeFileSync (predictionBase, h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase), predictionBase));
             this._predictionBaseWritten = true;
             log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
         }
@@ -10759,6 +10759,369 @@ function h142C04AfterTuple (content: string, path: string): string {
             const lowered = h142C04IsConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
+            }
+        }
+    }
+    return lines.join ('\n');
+}
+// ---- H142-C05: concrete typing for 7 Exchange.TypedCores To* converters ----
+function h142C05SingleStructTo (name: string): string | undefined {
+    switch (name) {
+        case 'ToDepositAddress': return 'DepositAddress';
+        case 'ToFundingRate': return 'FundingRate';
+        case 'ToFundingRates': return 'FundingRates';
+        case 'ToTradingFees': return 'TradingFees';
+        case 'ToTransferEntry': return 'TransferEntry';
+        default: return undefined;
+    }
+}
+function h142C05IsDictReturningMethod (fn: string): boolean {
+    return fn === 'extend' || fn === 'parseFundingRates' || fn === 'parseFundingRate'
+        || fn === 'parseTradingFees' || fn === 'parseDepositAddress'
+        || fn === 'parseDepositAddressSpecial' || fn === 'parseTransfer' || fn === 'indexBy';
+}
+function h142C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+    const v = expr.trim ();
+    if (v.startsWith ('new Dictionary<string, object>()')) {
+        const brace = v.indexOf ('{');
+        if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
+    }
+    const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
+    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+        const fn = callM[1];
+        if (h142C05IsDictReturningMethod (fn)) { return v; }
+        if (helperName === 'ToFundingRates' && fn === 'filterByArray' && !v.endsWith (', false)')) { return v; }
+    }
+    if (helperName === 'ToTransferEntry') {
+        const awaitM = /^await this\.futuresTransfer\(/.exec (v);
+        if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
+    }
+    if (/^[A-Za-z_]\w*$/.test (v)) {
+        const types = bindings.get (v);
+        if (types !== undefined && types.length === 1) {
+            const t = types[0];
+            if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return v; }
+        }
+    }
+    return undefined;
+}
+function h142C05WrapDictLiteral (lines: string[], startLine: number, openCol: number, bodyEnd: number, structType: string): boolean {
+    let depth = 0;
+    for (let k = startLine; k < bodyEnd; k++) {
+        const masked = csharpHelperMaskLine (lines[k]);
+        for (let p = (k === startLine ? openCol : 0); p < masked.length; p++) {
+            if (masked[p] === '{') { depth++; }
+            else if (masked[p] === '}') {
+                depth--;
+                if (depth === 0) {
+                    if (k === startLine) {
+                        lines[k] = lines[k].slice (0, openCol) + `new ${structType}(` + lines[k].slice (openCol, p + 1) + ')' + lines[k].slice (p + 1);
+                    } else {
+                        lines[startLine] = lines[startLine].slice (0, openCol) + `new ${structType}(` + lines[startLine].slice (openCol);
+                        lines[k] = lines[k].slice (0, p + 1) + ')' + lines[k].slice (p + 1);
+                    }
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+function h142C05RetypeBaseFiles (content: string, path: string): string {
+    if (!path.endsWith ('Exchange.BaseMethods.cs')) { return content; }
+    const lines = content.split ('\n');
+    for (let i = 0; i < lines.length; i++) {
+        if (lines[i].startsWith ('    public virtual IList<object> parseLedger(')) {
+            const bounds = h141C05MethodBounds (lines, i, '    ');
+            if (bounds !== undefined) {
+                lines[i] = lines[i].replace ('public virtual IList<object> parseLedger(', 'public virtual List<ccxt.LedgerEntry> parseLedger(');
+                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                    lines[j] = lines[j]
+                        .replace ('List<object> result = new List<object>() {};', 'List<ccxt.LedgerEntry> result = new List<ccxt.LedgerEntry>() {};')
+                        .replace ('result.Add(this.extend(entry, parameters));', 'result.Add(new ccxt.LedgerEntry(this.extend(entry, parameters)));');
+                }
+            }
+        } else if (lines[i].startsWith ('    public virtual IList<object> parseFundingRateHistories(')) {
+            const bounds = h141C05MethodBounds (lines, i, '    ');
+            if (bounds !== undefined) {
+                lines[i] = lines[i].replace ('public virtual IList<object> parseFundingRateHistories(', 'public virtual List<ccxt.FundingRateHistory> parseFundingRateHistories(');
+                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                    lines[j] = lines[j]
+                        .replace ('List<object> rates = new List<object>() {};', 'List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};')
+                        .replace ('rates.Add(this.parseFundingRateHistory(response[i], market));', 'rates.Add(new ccxt.FundingRateHistory(this.parseFundingRateHistory(response[i], market)));')
+                        .replace ('List<object> sorted = this.sortBy(rates, "timestamp");', 'List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");');
+                }
+            }
+        } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(')) {
+            const bounds = h141C05MethodBounds (lines, i, '    ');
+            if (bounds !== undefined) {
+                lines[i] = lines[i].replace ('Task<IList<object>> fetchPaginatedCallDynamic<T>(', 'Task<List<T>> fetchPaginatedCallDynamic<T>(');
+                const drop = new Set<number> ();
+                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                    if (/^\s*object (?:response|forwardResponse) = FromTyped\(typedResponse\);$/.test (lines[j])) {
+                        drop.add (j);
+                        continue;
+                    }
+                    lines[j] = lines[j]
+                        .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
+                        .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);')
+                        .replace ('result = this.arrayConcat(result, forwardResponse);', 'result.AddRange(typedResponse);')
+                        .replace ('IDictionary<string, object> firstElement = this.safeDict(response, 0);', 'T firstElement = typedResponse[0];')
+                        .replace ('IDictionary<string, object> last = this.safeDict(forwardResponse, (responseLength - 1));', 'T last = typedResponse[(responseLength - 1)];')
+                        .replace ('IList<object> uniqueResults = result;', 'IList<T> uniqueResults = result;')
+                        .replace ('List<object> sortedRes = this.sortBy(uniqueResults, key);', 'List<T> sortedRes = this.sortBy(uniqueResults, key);');
+                }
+                for (const j of Array.from (drop).sort ((a, b) => b - a)) { lines.splice (j, 1); }
+            }
+        } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(')) {
+            const bounds = h141C05MethodBounds (lines, i, '    ');
+            if (bounds !== undefined) {
+                lines[i] = lines[i].replace ('Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'Task<List<T>> fetchPaginatedCallIncremental<T>(');
+                const drop = new Set<number> ();
+                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
+                    if (/^\s*object response = FromTyped\(typedResponse\);$/.test (lines[j])) {
+                        drop.add (j);
+                        continue;
+                    }
+                    lines[j] = lines[j]
+                        .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
+                        .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);');
+                }
+                for (const j of Array.from (drop).sort ((a, b) => b - a)) { lines.splice (j, 1); }
+            }
+        }
+    }
+    return lines.join ('\n');
+}
+function h142C05AfterTuple (content: string, path: string): string {
+    content = h142C05RetypeBaseFiles (content, path);
+    if (!content.includes ('ccxt.BaseExchange.To') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
+    const lines = content.split ('\n');
+    const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> (\w+)\(/;
+    let rewroteWsFundingRate = false;
+    let rewroteWsTradingFees = false;
+    for (let i = 0; i < lines.length; i++) {
+        const sig = sigRe.exec (lines[i]);
+        if (sig === null) { continue; }
+        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        if (bounds === undefined) { continue; }
+        const [ bodyStart, bodyEnd ] = bounds;
+        const retType = sig[2];
+        const methodName = sig[3];
+        // 1. Unwrap already-typed paginated, parser, and base.FetchDepositAddress returns
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Dynamic|Incremental)\(.*)\);$/.exec (lines[j]);
+            if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
+                lines[j] = `${pm[1]}${pm[2]};`;
+                continue;
+            }
+            const pl = /^(\s*return )ccxt\.BaseExchange\.ToLedgerEntryList\((this\.parseLedger\(.*)\);$/.exec (lines[j]);
+            if (pl !== null && h141C05BalancedCall (pl[2], pl[2].indexOf ('('))) {
+                lines[j] = `${pl[1]}${pl[2]};`;
+                continue;
+            }
+            const pf = /^(\s*return )ccxt\.BaseExchange\.ToFundingRateHistoryList\((this\.parseFundingRateHistories\(.*)\);$/.exec (lines[j]);
+            if (pf !== null && h141C05BalancedCall (pf[2], pf[2].indexOf ('('))) {
+                lines[j] = `${pf[1]}${pf[2]};`;
+                continue;
+            }
+            const pd = /^(\s*return )ccxt\.BaseExchange\.ToDepositAddress\((await base\.FetchDepositAddress\(.*)\);$/.exec (lines[j]);
+            if (pd !== null && h141C05BalancedCall (pd[2], pd[2].indexOf ('('))) {
+                lines[j] = `${pd[1]}${pd[2]};`;
+            }
+        }
+        // 2. Typed Order local from fetchPaginatedCallIncremental (derive)
+        if (retType === 'List<ccxt.Order>') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                if (lines[j].includes ('IList<object> allOrders = await this.fetchPaginatedCallIncremental(')) {
+                    lines[j] = lines[j].replace ('IList<object> allOrders =', 'List<ccxt.Order> allOrders =');
+                    if (j + 1 < bodyEnd) {
+                        lines[j + 1] = lines[j + 1].replace (
+                            'return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(allOrders, symbol, since, limit));',
+                            'return this.filterBySymbolSinceLimit(allOrders, symbol, since, limit);'
+                        );
+                    }
+                }
+            }
+        }
+        // 3. Typed LedgerEntry list post-processing (coinbase FetchLedger cursor attachment)
+        if (retType === 'List<ccxt.LedgerEntry>') {
+            let ledgerLine = -1;
+            let retLedgerLine = -1;
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                if (lines[j].includes ('IList<object> ledger = this.parseLedger(')) { ledgerLine = j; }
+                if (/^\s*return ccxt\.BaseExchange\.ToLedgerEntryList\(ledger\);$/.test (lines[j])) { retLedgerLine = j; }
+            }
+            if (ledgerLine >= 0 && retLedgerLine > ledgerLine) {
+                lines[ledgerLine] = lines[ledgerLine].replace ('IList<object> ledger =', 'List<ccxt.LedgerEntry> ledger =');
+                for (let k = ledgerLine + 1; k < retLedgerLine; k++) {
+                    lines[k] = lines[k]
+                        .replace ('Dictionary<string, object> last = this.extend(new Dictionary<string, object>() {}, this.safeDict(ledger, lastIndex));', 'ccxt.LedgerEntry last = ledger[lastIndex];')
+                        .replace ('IDictionary<string, object> lastInfo = this.safeDict(last, "info", new Dictionary<string, object>() {});', 'Dictionary<string, object> lastInfo = last.info ?? new Dictionary<string, object>() {};')
+                        .replace ('last["info"] = lastInfo;', 'last.info = lastInfo;')
+                        .replace ('((List<object>)ledger)[Convert.ToInt32(lastIndex)] = last;', 'ledger[lastIndex] = last;');
+                }
+                lines[retLedgerLine] = lines[retLedgerLine].replace ('return ccxt.BaseExchange.ToLedgerEntryList(ledger);', 'return ledger;');
+            }
+        }
+        // 4. Concrete List<ccxt.FundingRateHistory> local & accumulator pipelines
+        if (retType === 'List<ccxt.FundingRateHistory>') {
+            const methodBindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                // 4a. btse: parseFundingRateHistories -> filter loop -> result
+                if (lines[j].includes ('IList<object> rates = this.parseFundingRateHistories(')) {
+                    let retRes = -1;
+                    for (let k = j + 1; k < bodyEnd; k++) {
+                        if (/^\s*return ccxt\.BaseExchange\.ToFundingRateHistoryList\(result\);$/.test (lines[k])) { retRes = k; break; }
+                    }
+                    if (retRes > j) {
+                        lines[j] = lines[j].replace ('IList<object> rates =', 'List<ccxt.FundingRateHistory> rates =');
+                        for (let k = j + 1; k < retRes; k++) {
+                            lines[k] = lines[k]
+                                .replace ('List<object> result = new List<object>() {};', 'List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>() {};')
+                                .replace ('IDictionary<string, object> rate = ((IDictionary<string, object>)rates[i]);', 'ccxt.FundingRateHistory rate = rates[i];')
+                                .replace ('Int64? timestamp = this.safeInteger(rate, "timestamp");', 'Int64? timestamp = rate.timestamp;');
+                        }
+                        lines[retRes] = lines[retRes].replace ('return ccxt.BaseExchange.ToFundingRateHistoryList(result);', 'return result;');
+                        continue;
+                    }
+                }
+                // 4b. bitfinex: rates -> filterBySymbolSinceLimit -> reversedArray
+                if (/^\s*return ccxt\.BaseExchange\.ToFundingRateHistoryList\(reversedArray\);$/.test (lines[j])) {
+                    for (let k = bodyStart + 1; k < j; k++) {
+                        lines[k] = lines[k]
+                            .replace ('List<object> rates = new List<object>() {};', 'List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};')
+                            .replace ('rates.Add(this.parseFundingRateHistoryRow(fr, market));', 'rates.Add(new ccxt.FundingRateHistory(this.parseFundingRateHistoryRow(fr, market)));')
+                            .replace ('List<object> reversedArray = new List<object>() {};', 'List<ccxt.FundingRateHistory> reversedArray = new List<ccxt.FundingRateHistory>() {};')
+                            .replace ('IList<object> rawRates = this.filterBySymbolSinceLimit(', 'List<ccxt.FundingRateHistory> rawRates = this.filterBySymbolSinceLimit(')
+                            .replace ('object valueAtIndex = (rawRates != null && index < rawRates.Count ? rawRates[(int)index] : null);', 'ccxt.FundingRateHistory valueAtIndex = rawRates[(int)index];');
+                    }
+                    lines[j] = lines[j].replace ('return ccxt.BaseExchange.ToFundingRateHistoryList(reversedArray);', 'return reversedArray;');
+                    continue;
+                }
+                // 4c. Accumulator list -> optional sortBy -> filterBy(Symbol)?SinceLimit
+                const fm = /^(\s*return )ccxt\.BaseExchange\.ToFundingRateHistoryList\((this\.filterBy(?:Symbol)?SinceLimit\((.*)\))\);$/.exec (lines[j]);
+                if (fm === null) { continue; }
+                const filterArgs = fm[3];
+                let accName = '';
+                let sortedLine = -1;
+                const inlineSort = /^this\.sortBy\(([A-Za-z_]\w*),\s*"timestamp"\)/.exec (filterArgs);
+                if (inlineSort !== null) {
+                    accName = inlineSort[1];
+                } else {
+                    const arg0M = /^([A-Za-z_]\w*)\s*,/.exec (filterArgs);
+                    if (arg0M === null) { continue; }
+                    const arg0 = arg0M[1];
+                    accName = arg0;
+                    const sortRe = new RegExp ('^\\s*List<object> ' + arg0 + ' = this\\.sortBy\\(([A-Za-z_]\\w*), "timestamp"\\);$');
+                    for (let k = j - 1; k > bodyStart; k--) {
+                        const sm = sortRe.exec (lines[k]);
+                        if (sm !== null) { accName = sm[1]; sortedLine = k; break; }
+                    }
+                }
+                const declRe = new RegExp ('^(\\s*)List<object> ' + accName + ' = new List<object>\\(\\) \\{\\};$');
+                let declLine = -1;
+                for (let k = (sortedLine >= 0 ? sortedLine : j) - 1; k > bodyStart; k--) {
+                    if (declRe.test (lines[k])) { declLine = k; break; }
+                }
+                if (declLine < 0) { continue; }
+                const addPrefix = accName + '.Add(';
+                const hits = h141C05MentionsIn (lines, accName, declLine + 1, j + 1);
+                let allOk = hits.length >= 2;
+                const addLines: number[] = [];
+                for (const h of hits) {
+                    if (h === sortedLine || h === j) { continue; }
+                    const idx = lines[h].indexOf (addPrefix);
+                    if (idx < 0) { allOk = false; break; }
+                    addLines.push (h);
+                }
+                if (!allOk || addLines.length === 0) { continue; }
+                let wrappedAll = true;
+                for (const h of addLines) {
+                    const col = lines[h].indexOf (addPrefix) + addPrefix.length;
+                    const rest = lines[h].slice (col);
+                    if (rest.startsWith ('new Dictionary<string, object>() {')) {
+                        if (!h142C05WrapDictLiteral (lines, h, col, bodyEnd, 'ccxt.FundingRateHistory')) { wrappedAll = false; break; }
+                    } else if (/^this\.parseFundingRateHistory\(.*\);$/.test (rest)) {
+                        lines[h] = lines[h].slice (0, col) + 'new ccxt.FundingRateHistory(' + rest.slice (0, -2) + '));';
+                    } else {
+                        const idM = /^([A-Za-z_]\w*)\);$/.exec (rest);
+                        if (idM !== null && (methodBindings.get (idM[1])?.length === 1) && (methodBindings.get (idM[1])![0] === 'Dictionary<string, object>' || methodBindings.get (idM[1])![0] === 'IDictionary<string, object>')) {
+                            lines[h] = lines[h].slice (0, col) + 'new ccxt.FundingRateHistory(' + idM[1] + '));';
+                        } else {
+                            wrappedAll = false; break;
+                        }
+                    }
+                }
+                if (wrappedAll) {
+                    lines[declLine] = lines[declLine].replace (`List<object> ${accName} = new List<object>() {};`, `List<ccxt.FundingRateHistory> ${accName} = new List<ccxt.FundingRateHistory>() {};`);
+                    if (sortedLine >= 0) {
+                        lines[sortedLine] = lines[sortedLine].replace ('List<object> ', 'List<ccxt.FundingRateHistory> ');
+                    }
+                    lines[j] = `${fm[1]}${fm[2]};`;
+                }
+            }
+        }
+        // 5. WS WatchFundingRate / FetchTradingFeesWs typed watchers
+        if (retType === 'ccxt.FundingRate' && methodName === 'WatchFundingRate') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                const wm = /^(\s*return )ccxt\.BaseExchange\.ToFundingRate\((await this\.(watch|subscribePublicUta<object>|watchSwapPublic|subscribeChannels<object>|watchPublic<object>|subscribe<object>)\(.*)\);$/.exec (lines[j]);
+                if (wm === null || !h141C05BalancedCall (wm[2], wm[2].indexOf ('('))) { continue; }
+                const callee = wm[3];
+                const typedCallee = (callee === 'watchSwapPublic')
+                    ? 'watchSwapPublicTyped<ccxt.FundingRate>'
+                    : (callee.endsWith ('<object>') ? callee.slice (0, -8) + '<ccxt.FundingRate>' : callee + '<ccxt.FundingRate>');
+                lines[j] = `${wm[1]}${wm[2].replace ('await this.' + callee + '(', 'await this.' + typedCallee + '(')};`;
+                rewroteWsFundingRate = true;
+            }
+        }
+        if (retType === 'ccxt.TradingFees' && methodName === 'FetchTradingFeesWs') {
+            for (let j = bodyStart + 1; j < bodyEnd; j++) {
+                if (lines[j].includes ('return ccxt.BaseExchange.ToTradingFees(await this.watchRequest("privateGetAccount", parameters));')) {
+                    lines[j] = lines[j].replace (
+                        'return ccxt.BaseExchange.ToTradingFees(await this.watchRequest("privateGetAccount", parameters));',
+                        'return await this.watchRequestTyped<ccxt.TradingFees>("privateGetAccount", parameters);'
+                    );
+                    rewroteWsTradingFees = true;
+                }
+            }
+        }
+        // 6. Single-struct To* lowering for concrete dictionary operands
+        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        for (let j = bodyStart + 1; j < bodyEnd; j++) {
+            const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
+            if (tm === null) { continue; }
+            const structName = h142C05SingleStructTo (tm[2]);
+            if (structName === undefined) { continue; }
+            const lowered = h142C05IsConcreteDictExpr (tm[3], tm[2], bindings);
+            if (lowered !== undefined) {
+                lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
+            }
+        }
+    }
+    if (rewroteWsFundingRate) {
+        for (let i = 0; i < lines.length; i++) {
+            const hm = /^(\s*)public virtual (?:void|Dictionary<string, object>) (handleFundingRate|handleUtaFundingRate)\(/.exec (lines[i]);
+            if (hm === null) { continue; }
+            const bounds = h141C05MethodBounds (lines, i, hm[1]);
+            if (bounds === undefined) { continue; }
+            for (let k = bounds[0] + 1; k < bounds[1]; k++) {
+                if (path.endsWith ('paradex.cs')) {
+                    lines[k] = lines[k].replace ('client.resolve(fundingRate, ("fundingRate:" + symbol));', 'client.resolve(new ccxt.FundingRate(fundingRate), ("fundingRate:" + symbol));');
+                } else {
+                    lines[k] = lines[k].replace ('client.resolve(fundingRate, ', 'client.resolve(new ccxt.FundingRate(fundingRate), ');
+                }
+            }
+        }
+    }
+    if (rewroteWsTradingFees) {
+        for (let i = 0; i < lines.length; i++) {
+            const hm = /^(\s*)public virtual void handleTradingFees\(/.exec (lines[i]);
+            if (hm === null) { continue; }
+            const bounds = h141C05MethodBounds (lines, i, hm[1]);
+            if (bounds === undefined) { continue; }
+            for (let k = bounds[0] + 1; k < bounds[1]; k++) {
+                lines[k] = lines[k].replace ('client.resolve(fees, messageHash);', 'client.resolve(new ccxt.TradingFees(fees), messageHash);');
             }
         }
     }
