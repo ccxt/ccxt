@@ -15004,16 +15004,20 @@ function h143r06ReduceClones(content: string): string {
     return h143r06ApplyDisjoint(content, edits);
 }
 // ---- H144-R03: borrowed venue helper params & remaining concrete .into() drops ----
-const H144R03_CROSS_FILE_FNS = new Set([
-    'handle_stock_params', 'stock_data_request', 'filter_stock_structures',
-    'parse_balance_custom', 'parse_markets', 'handle_derive_subaccount_id',
-    'get_sub_account_id', 'create_order_request', 'parse_spot_or_uta_ticker',
-    'handle_account_index', 'cancel_order_request', 'handle_origin_and_single_address',
-    'to_array',
-]);
-const H144R03_PRO_BALANCE_LIST_STRUCTS = new Set([
-    'Binance', 'Bit2me', 'Bitvavo', 'Bullish', 'Coinbaseinternational', 'Hitbtc',
-]);
+function h144r03CrossFileFns(): Set<string> {
+    return new Set([
+        'handle_stock_params', 'stock_data_request', 'filter_stock_structures',
+        'parse_balance_custom', 'parse_markets', 'handle_derive_subaccount_id',
+        'get_sub_account_id', 'create_order_request', 'parse_spot_or_uta_ticker',
+        'handle_account_index', 'cancel_order_request', 'handle_origin_and_single_address',
+        'to_array',
+    ]);
+}
+function h144r03ProBalanceListStructs(): Set<string> {
+    return new Set([
+        'Binance', 'Bit2me', 'Bitvavo', 'Bullish', 'Coinbaseinternational', 'Hitbtc',
+    ]);
+}
 function h144r03HasShadow(body: string, name: string): boolean {
     return new RegExp('\\b(?:let|for|fn)\\s+(?:mut\\s+)?' + name + '\\b|(?:if\\s+let|while\\s+let)\\s+Some\\((?:mut\\s+)?' + name + '\\)|\\bSome\\((?:mut\\s+)?' + name + '\\)\\s*=>|\\blet\\s+\\([^);\\n]*\\b' + name + '\\b|(?<!\\|)\\|[^|\\n]*\\b' + name + '\\b[^|\\n]*\\|(?!\\|)').test(body);
 }
@@ -15427,8 +15431,8 @@ function h144r03BorrowedVenueParams(content: string): string {
         while ((dm = declRe.exec(masked)) !== null) {
             const fname = dm[2], paramsStr = dm[3], retPart = dm[4];
             if (!paramsStr.includes('impl Into<crate::Value>')) continue;
-            if (H144R03_CROSS_FILE_FNS.has(fname)) continue;
-            if (fname === 'parse_balance_list' && H144R03_PRO_BALANCE_LIST_STRUCTS.has(structName)) continue;
+            if (h144r03CrossFileFns().has(fname)) continue;
+            if (fname === 'parse_balance_list' && h144r03ProBalanceListStructs().has(structName)) continue;
             if (retPart.includes('&')) continue;
             const takesMutSelf = paramsStr.trimStart().startsWith('&mut self');
             const brace = dm.index + dm[0].length - 2;
@@ -15473,7 +15477,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                 const pn = pname;
                 const dOps = new RegExp(`self\\.safe_\\w+\\(&?${pn}(?:\\.clone\\(\\))?,\\s*"|\\b${pn}\\.as_map\\(\\)|matches!\\(&?${pn},\\s*Value::Dict|if let Value::Dict\\([^)]*\\) = &?${pn}\\b`).test(bodySlice);
                 const aOps = new RegExp(`self\\.safe_\\w+\\(&?${pn}(?:\\.clone\\(\\))?,\\s*Value::Int|\\b${pn}\\.as_array\\(\\)|matches!\\(&?${pn},\\s*Value::Arr|if let Value::Arr\\([^)]*\\) = &?${pn}\\b|\\b${pn}\\.len\\(\\)`).test(bodySlice);
-                const sOps = new RegExp(`\\b${pn}\\.as_str\\(\\)`).test(bodySlice);
+                const sOps = new RegExp(`\\b${pn}\\.as_(?:str|i64|f64|bool)\\(\\)|matches!\\(&?${pn},\\s*Value::(?:Str|Int|Float|Bool)|if let Value::(?:Str|Int|Float|Bool)\\([^)]*\\) = &?${pn}\\b`).test(bodySlice);
                 if (sOps || (dOps && aOps)) continue;
                 const kinds: Array<'dict' | 'list'> = dOps ? ['dict'] : aOps ? ['list'] : ['dict', 'list'];
                 for (const kind of kinds) {
@@ -15482,7 +15486,7 @@ function h144r03BorrowedVenueParams(content: string): string {
                     if (!bodyPlan.ok) continue;
                     const T = kind === 'dict' ? 'Dict' : 'List';
                     const callEdits: H143R05Edit[] = [];
-                    let callOk = true, totalCloneDelta = bodyPlan.cloneDelta, provenCallers = 0, nonDispatch = 0;
+                    let callOk = true, totalCloneDelta = bodyPlan.cloneDelta, provenCallers = 0, unprovenCallers = 0, nonDispatch = 0;
                     for (const c of calls) {
                         if (argIdx >= c.args.length) { callOk = false; break; }
                         const ca = c.args[argIdx];
@@ -15506,12 +15510,13 @@ function h144r03BorrowedVenueParams(content: string): string {
                         const conv = h144r03ConvertCallArg(content, masked, b[0], b[1], c.pos, argTrim, otherArgs, kind, takesMutSelf);
                         if (!conv.ok) { callOk = false; break; }
                         if (conv.proven) provenCallers++;
+                        else if (argTrim !== 'Value::Null') unprovenCallers++;
                         totalCloneDelta += conv.cloneDelta;
                         const lead = ca.text.slice(0, ca.text.length - ca.text.trimStart().length);
                         callEdits.push({ start: ca.start, end: ca.end, text: lead + conv.text });
                     }
                     if (!callOk || totalCloneDelta > 0) continue;
-                    if (!dOps && !aOps && (nonDispatch === 0 || provenCallers === 0)) continue;
+                    if (!dOps && !aOps && (nonDispatch === 0 || provenCallers === 0 || unprovenCallers > 0)) continue;
                     const typeStart = paramsOffset + p.start + p.text.indexOf('impl Into<crate::Value>');
                     const typeEnd = typeStart + 'impl Into<crate::Value>'.length;
                     const group: H143R05Edit[] = [
