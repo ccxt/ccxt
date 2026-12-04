@@ -1,307 +1,1441 @@
 {
-    "exchange": "lbank2",
-    "skipKeys": [
-        "api_key",
-        "sign",
-        "time"
-    ],
-    "outputType": "urlencoded",
+    "exchange": "lbank",
+    "skipKeys": [],
+    "outputType": "json",
     "methods": {
-        "fetchCurrencies": [
-            {
-                "description": "default",
-                "method": "fetchCurrencies",
-                "url": "https://api.lbank.info/v2/withdrawConfigs.do",
-                "input": [],
-                "output": null
-            }
-        ],
-        "fetchBalance": [
-            {
-                "description": "Fetch spot Balance",
-                "method": "fetchBalance",
-                "url": "https://api.lbank.info/v2/supplement/user_info.do",
-                "input": [
-                    {
-                        "type": "spot"
-                    }
-                ],
-                "output": "api_key=ab14677d-2555-4280-856d-4ccb60f8f1e8&sign=f1bf36c504ea6d7cf9c892b8a457cb554fd15a8b717ce5769108b4e8d3f656f2"
-            },
-            {
-                "description": "Fetch swap Balance",
-                "method": "fetchBalance",
-                "url": "https://api.lbank.info/v2/supplement/user_info.do",
-                "input": [
-                    {
-                        "type": "swap"
-                    }
-                ],
-                "output": "api_key=ab14677d-2555-4280-856d-4ccb60f8f1e8&sign=4235e196a21ec34b6dc07030102170eeade2e9b7fbfc2aa87b0d63f0955797bc"
-            }
-        ],
-        "createOrder": [
-            {
-                "description": "Spot market buy with createMarketBuyOrderRequiresPrice set to true",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "market",
-                    "buy",
-                    2,
-                    0.01376,
-                    {
-                        "createMarketBuyOrderRequiresPrice": true
-                    }
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=0.02752&sign=QIrm9%2B04WUXBs0608OwKVHxW%2FX38r%2Bbt91u6R9ryFqepDN7BrgG2KX0rt50caLXexE0r%2FuQNUvWgHbr7XxynccbahsDRzFN4rPnkyEfWwRLjKuWD3iwJNbAKlHL7yxifjHG1%2Fbhg1%2FqWbdy3GuhU9q1K9mvsOqUjU1vQw0Z00Qg%3D&symbol=lbk_usdt&type=buy_market"
-            },
-            {
-                "description": "Spot market buy with createMarketBuyOrderRequiresPrice set to false",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "market",
-                    "buy",
-                    2,
-                    null,
-                    {
-                        "createMarketBuyOrderRequiresPrice": false
-                    }
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=2&sign=oZ9YdxFx%2F4HonQcO7z3XlorAkwXAmrYGrV49pVfMsALWMJOoeBySPUwssOcD7BolCf%2BVHxReXXhz7FtbblsMGdxxTwHUo7P34vWXlQilCAhI4ErpxZ251KftVL%2FGIadkIAp9PjTlAH9r%2BVDL8gmhnIb%2BGCnXqS5VXS%2BPINSfDDc%3D&symbol=lbk_usdt&type=buy_market"
-            },
-            {
-                "description": "Spot market buy using the cost param",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "market",
-                    "buy",
-                    0,
-                    null,
-                    {
-                        "cost": 2
-                    }
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=2&sign=NBYGa7S42oCh1677mRZoM8jSUDJz6ucU86gfbYw7FseeoKK8gC0797t%2BvuhxYk4QzxutD3eGi6iiAylgaMQ1pjfJQUpu3ouR4DkaekJGe0pWSz2HzbvDkoyHedEdsE8maYlt7CVYeQmj5fNSGwKdSoi6yo6Gnym1CoeNNqTcMfY%3D&symbol=lbk_usdt&type=buy_market"
-            },
-            {
-                "description": "Spot market sell order",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "market",
-                    "sell",
-                    579,
-                    null
-                ],
-                "output": "amount=579&api_key=41b03aa0-69d1-4d93-93cb-274470458c35&sign=pYy6x8l3taHsI30AEf7Awo0kqcX%2FOvl5qPtid2kYjQvJ9ZuJquXwQO77zWFG0EdwVJZTEM6TxkfkWRDgUgQgnerp%2FUvMdkQTfQRjiECDPRkVYdkYk5fr1IsvWIZCEbY%2FndRHMrgpvdLnxRkNpaMms%2BOJEf7T7HADfMFJTzEqq%2F8%3D&symbol=lbk_usdt&type=sell_market"
-            },
-            {
-                "description": "Spot limit sell order",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "limit",
-                    "sell",
-                    145,
-                    0.015
-                ],
-                "output": "amount=145&api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=0.015&sign=YXclgHSvuBTBmbgsgLCNXfF6WSJr6mMR0Z8YoSvGadS9DUfPlttQAnEBHDT7YGB%2BmG6JHkfDPGom5LH3HPnFyCjcpXXtcPTl8uKNDELGCaeSe58cwutHvbxI%2BlE55gc3XFr6xAfCMpprAKFOIHm93r1ncUvQFqhyihxVV%2B7Sros%3D&symbol=lbk_usdt&type=sell"
-            },
-            {
-                "description": "Spot limit buy order",
-                "method": "createOrder",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    "limit",
-                    "buy",
-                    145,
-                    0.012
-                ],
-                "output": "amount=145&api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=0.012&sign=eEUmqDcJID4jWhU3V%2FBYwPKaper6uu5%2FiTOMNed3mQLH12VSGa1VqbjZvPxYFg8Ui5EyaffGo7IN%2BtgClOOKYbSYSS%2F%2F4QAh07TRtap31zLsTtnQcHUVAaNsgPfaLUbK4m5s3bWTTXu1IappCeTkJY6Te%2B0WQ8mkrfvdalZA2tE%3D&symbol=lbk_usdt&type=buy"
-            }
-        ],
-        "createMarketBuyOrderWithCost": [
-            {
-                "description": "Spot market buy order using the cost",
-                "method": "createMarketBuyOrderWithCost",
-                "url": "https://api.lbank.info/v2/supplement/create_order.do",
-                "input": [
-                    "LBK/USDT",
-                    2
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&price=2&sign=bBXd3WzsftbFBDrQMrY42WfTESsAVn80Z072XMyL25qq7Dv8BUtuGeIpuOH0J7tM8kzCoJ6Q6L%2BOO82TU3rlq23ier7eitWlUeoCXh4AB3Qs4PqQ7ea%2Bnj%2BzLwkbyaYbxOy%2Bos%2FxIXljuiTFNIXk29ZulaYIioqU%2BbQzH3fbjcg%3D&symbol=lbk_usdt&type=buy_market"
-            }
-        ],
-        "fetchTrades": [
-            {
-                "description": "Fetch trades - default",
-                "method": "fetchTrades",
-                "url": "https://api.lbank.info/v2/trades.do?size=5&symbol=ltc_usdt&time=1704896297866",
-                "input": [
-                    "LTC/USDT",
-                    1704896297866,
-                    5
-                ]
-            },
-            {
-                "description": "Fetch trades - supplement",
-                "method": "fetchTrades",
-                "url": "https://api.lbank.info/v2/supplement/trades.do?size=5&symbol=ltc_usdt&time=1704896297866",
-                "input": [
-                    "LTC/USDT",
-                    1704896297866,
-                    5,
-                    {
-                        "method": "spotPublicGetSupplementTrades"
-                    }
-                ]
-            },
-            {
-                "description": "spot fetchTrades",
-                "method": "fetchTrades",
-                "url": "https://api.lbank.info/v2/trades.do?size=600&symbol=btc_usdt",
-                "input": [
-                    "BTC/USDT"
-                ]
-            }
-        ],
-        "fetchDepositAddress": [
-            {
-                "description": "Fetch deposit address - default",
-                "method": "fetchDepositAddress",
-                "url": "https://api.lbank.info/v2/get_deposit_address.do",
-                "input": [
-                    "USDT"
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&sign=NBYGa7S42oCh1677mRZoM8jSUDJz6ucU86gfbYw7FseeoKK8gC0797t%2BvuhxYk4QzxutD3eGi6iiAylgaMQ1pjfJQUpu3ouR4DkaekJGe0pWSz2HzbvDkoyHedEdsE8maYlt7CVYeQmj5fNSGwKdSoi6yo6Gnym1CoeNNqTcMfY%3D&assetCode=usdt&netWork=trc20"
-            },
-            {
-                "description": "Fetch deposit address - supplement",
-                "method": "fetchDepositAddress",
-                "url": "https://api.lbank.info/v2/supplement/get_deposit_address.do",
-                "input": [
-                    "USDT",
-                    {
-                        "method": "fetchDepositAddressSupplement"
-                    }
-                ],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&sign=NBYGa7S42oCh1677mRZoM8jSUDJz6ucU86gfbYw7FseeoKK8gC0797t%2BvuhxYk4QzxutD3eGi6iiAylgaMQ1pjfJQUpu3ouR4DkaekJGe0pWSz2HzbvDkoyHedEdsE8maYlt7CVYeQmj5fNSGwKdSoi6yo6Gnym1CoeNNqTcMfY%3D&coin=usdt"
-            }
-        ],
-        "fetchTransactionFees": [
-            {
-                "description": "Fetch transaction fees",
-                "method": "fetchTransactionFees",
-                "url": "https://api.lbank.info/v2/supplement/user_info.do",
-                "input": [],
-                "output": "api_key=41b03aa0-69d1-4d93-93cb-274470458c35&sign=NBYGa7S42oCh1677mRZoM8jSUDJz6ucU86gfbYw7FseeoKK8gC0797t%2BvuhxYk4QzxutD3eGi6iiAylgaMQ1pjfJQUpu3ouR4DkaekJGe0pWSz2HzbvDkoyHedEdsE8maYlt7CVYeQmj5fNSGwKdSoi6yo6Gnym1CoeNNqTcMfY%3D"
-            },
-            {
-                "description": "Fetch transaction fees",
-                "method": "fetchTransactionFees",
-                "url": "https://api.lbank.info/v2/withdrawConfigs.do",
-                "input": [
-                    null,
-                    {
-                        "method": "fetchPublicTransactionFees"
-                    }
-                ]
-            }
-        ],
         "fetchTime": [
             {
-                "description": "fetchTime",
+                "description": "server time",
                 "method": "fetchTime",
-                "url": "https://api.lbank.info/v2/timestamp.do",
-                "input": []
+                "url": "https://openapi.lbank.com/api/v3/market/time",
+                "input": [],
+                "output": {}
             }
         ],
-        "fetchOrderBook": [
+        "fetchCurrencies": [
             {
-                "description": "spot orderbook",
-                "method": "fetchOrderBook",
-                "url": "https://api.lbank.info/v2/depth.do?size=60&symbol=btc_usdt",
-                "input": [
-                    "BTC/USDT"
-                ]
-            },
-            {
-                "description": "swap orderbook",
-                "method": "fetchOrderBook",
-                "url": "https://lbkperp.lbank.com/cfd/openApi/v1/pub/marketOrder?depth=60&symbol=BTCUSDT",
-                "input": [
-                    "BTC/USDT:USDT"
-                ]
+                "description": "currencies",
+                "method": "fetchCurrencies",
+                "url": "https://api.lbank.info/v2/withdrawConfigs.do",
+                "input": []
             }
         ],
         "fetchTicker": [
             {
-                "description": "Swap ticker",
-                "method": "fetchTicker",
-                "url": "https://lbkperp.lbank.com/cfd/openApi/v1/pub/marketData?productGroup=SwapU",
-                "input": [
-                    "BTC/USDT:USDT"
-                ]
-            },
-            {
                 "description": "spot ticker",
                 "method": "fetchTicker",
-                "url": "https://api.lbank.info/v2/ticker/24hr.do?symbol=btc_usdt",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers",
                 "input": [
                     "BTC/USDT"
-                ]
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbols": [
+                        "btc_usdt"
+                    ]
+                }
+            },
+            {
+                "description": "swap ticker",
+                "method": "fetchTicker",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbols": [
+                        "BTCUSDT"
+                    ]
+                }
             }
         ],
         "fetchTickers": [
             {
                 "description": "spot tickers",
                 "method": "fetchTickers",
-                "url": "https://api.lbank.info/v2/ticker/24hr.do?symbol=all",
-                "input": [
-                    [
-                        "BTC/USDT",
-                        "ETH/USDT"
-                    ]
-                ]
+                "url": "https://openapi.lbank.com/api/v3/market/tickers-full",
+                "input": [],
+                "output": {
+                    "category": "spot"
+                }
             },
             {
-                "description": "swap tickers",
+                "description": "swap tickers by type",
                 "method": "fetchTickers",
-                "url": "https://lbkperp.lbank.com/cfd/openApi/v1/pub/marketData?productGroup=SwapU",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers-full",
+                "input": [
+                    null,
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "output": {
+                    "category": "linear"
+                }
+            },
+            {
+                "description": "swap tickers by symbols",
+                "method": "fetchTickers",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers-full",
                 "input": [
                     [
                         "BTC/USDT:USDT",
                         "ETH/USDT:USDT"
                     ]
-                ]
+                ],
+                "output": {
+                    "category": "linear"
+                }
+            }
+        ],
+        "fetchOrderBook": [
+            {
+                "description": "spot order book",
+                "method": "fetchOrderBook",
+                "url": "https://openapi.lbank.com/api/v3/market/depth",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt"
+                }
+            },
+            {
+                "description": "swap order book with limit",
+                "method": "fetchOrderBook",
+                "url": "https://openapi.lbank.com/api/v3/market/depth",
+                "input": [
+                    "BTC/USDT:USDT",
+                    50
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "depth": 50
+                }
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "spot trades",
+                "method": "fetchTrades",
+                "url": "https://openapi.lbank.com/api/v3/market/trades",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt"
+                }
+            },
+            {
+                "description": "swap trades with limit",
+                "method": "fetchTrades",
+                "url": "https://openapi.lbank.com/api/v3/market/trades",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    5
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "limit": 5
+                }
             }
         ],
         "fetchOHLCV": [
             {
-                "description": "spot ohlcv",
+                "description": "spot candles",
                 "method": "fetchOHLCV",
-                "url": "https://api.lbank.info/v2/kline.do?size=101&symbol=btc_usdt&time=1709986989&type=minute1",
+                "url": "https://openapi.lbank.com/api/v3/market/kline",
+                "input": [
+                    "BTC/USDT",
+                    "1h"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "interval": "1h"
+                }
+            },
+            {
+                "description": "spot candles with since, limit and until",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.lbank.com/api/v3/market/kline",
+                "input": [
+                    "BTC/USDT",
+                    "1h",
+                    1796083200000,
+                    5,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "interval": "1h",
+                    "limit": 5,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000
+                }
+            },
+            {
+                "description": "swap candles with since are requested backward from an upper bound sent as startTime",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.lbank.com/api/v3/market/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796083200000,
+                    5
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "interval": "1m",
+                    "limit": 5,
+                    "startTime": 1796083440000
+                }
+            },
+            {
+                "description": "swap candles with until only are requested backward from startTime",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.lbank.com/api/v3/market/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1d",
+                    null,
+                    null,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "interval": "1d",
+                    "startTime": 1796342400000
+                }
+            },
+            {
+                "description": "swap mark price candles",
+                "method": "fetchOHLCV",
+                "url": "https://openapi.lbank.com/api/v3/market/kline",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    null,
+                    2,
+                    {
+                        "price": "mark"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "interval": "1h",
+                    "limit": 2,
+                    "type": "mark"
+                }
+            }
+        ],
+        "fetchFundingRate": [
+            {
+                "description": "funding rate",
+                "method": "fetchFundingRate",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbols": [
+                        "BTCUSDT"
+                    ]
+                }
+            }
+        ],
+        "fetchFundingRates": [
+            {
+                "description": "funding rates",
+                "method": "fetchFundingRates",
+                "url": "https://openapi.lbank.com/api/v3/market/tickers-full",
+                "input": [],
+                "output": {
+                    "category": "linear"
+                }
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "funding rate history",
+                "method": "fetchFundingRateHistory",
+                "url": "https://openapi.lbank.com/api/v3/market/funding-history",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "symbol": "BTCUSDT"
+                }
+            },
+            {
+                "description": "funding rate history with since, limit and until",
+                "method": "fetchFundingRateHistory",
+                "url": "https://openapi.lbank.com/api/v3/market/funding-history",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796083200000,
+                    3,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "symbol": "BTCUSDT",
+                    "startTimeMs": 1796083200000,
+                    "endTimeMs": 1796342400000,
+                    "size": 3
+                }
+            }
+        ],
+        "fetchMarketLeverageTiers": [
+            {
+                "description": "leverage tiers",
+                "method": "fetchMarketLeverageTiers",
+                "url": "https://openapi.lbank.com/api/v3/market/risk-limit",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "symbol": "BTCUSDT"
+                }
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "spot balance",
+                "method": "fetchBalance",
+                "url": "https://openapi.lbank.com/api/v3/account/wallet-balance?category=spot",
+                "input": []
+            },
+            {
+                "description": "swap balance",
+                "method": "fetchBalance",
+                "url": "https://openapi.lbank.com/api/v3/account/wallet-balance?category=linear",
+                "input": [
+                    {
+                        "type": "swap"
+                    }
+                ]
+            }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "spot trading fee",
+                "method": "fetchTradingFee",
+                "url": "https://openapi.lbank.com/api/v3/account/fee-rate?category=spot&symbol=btc_usdt",
                 "input": [
                     "BTC/USDT"
                 ]
+            },
+            {
+                "description": "swap trading fee",
+                "method": "fetchTradingFee",
+                "url": "https://openapi.lbank.com/api/v3/account/fee-rate?category=linear&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "spot limit buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000"
+                }
+            },
+            {
+                "description": "spot limit sell",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "sell",
+                    0.001,
+                    90000
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "SELL",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "90000"
+                }
+            },
+            {
+                "description": "spot market buy sends the quote cost (amount * price)",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "market",
+                    "buy",
+                    0.001,
+                    50000
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Market",
+                    "qty": "50"
+                }
+            },
+            {
+                "description": "spot market buy with cost param",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "market",
+                    "buy",
+                    0,
+                    null,
+                    {
+                        "cost": 20
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Market",
+                    "qty": "20"
+                }
+            },
+            {
+                "description": "spot market sell",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "market",
+                    "sell",
+                    0.001
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "SELL",
+                    "orderType": "Market",
+                    "qty": "0.001"
+                }
+            },
+            {
+                "description": "spot post only with clientOrderId",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "postOnly": true,
+                        "clientOrderId": "b320fe1a-478c-4d2e-a219-000000000002"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "timeInForce": "PostOnly",
+                    "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+                }
+            },
+            {
+                "description": "spot IOC",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "timeInForce": "IOC"
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "timeInForce": "IOC"
+                }
+            },
+            {
+                "description": "swap limit buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000"
+                }
+            },
+            {
+                "description": "swap market buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.001
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Market",
+                    "qty": "0.001"
+                }
+            },
+            {
+                "description": "swap market reduce only sell",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    0.001,
+                    null,
+                    {
+                        "reduceOnly": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "SELL",
+                    "orderType": "Market",
+                    "qty": "0.001",
+                    "reduceOnly": true
+                }
+            },
+            {
+                "description": "swap hedged open long",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    30000,
+                    {
+                        "hedged": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "30000",
+                    "positionIdx": 1
+                }
+            },
+            {
+                "description": "swap hedged close long",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "sell",
+                    0.001,
+                    null,
+                    {
+                        "hedged": true,
+                        "reduceOnly": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "SELL",
+                    "orderType": "Market",
+                    "qty": "0.001",
+                    "reduceOnly": true,
+                    "positionIdx": 1
+                }
+            },
+            {
+                "description": "swap hedged open short",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "sell",
+                    0.001,
+                    90000,
+                    {
+                        "hedged": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "SELL",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "90000",
+                    "positionIdx": 2
+                }
+            },
+            {
+                "description": "swap trigger market buy",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "market",
+                    "buy",
+                    0.001,
+                    null,
+                    {
+                        "triggerPrice": 62000,
+                        "triggerDirection": "ascending",
+                        "triggerBy": "MarkPrice"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Market",
+                    "qty": "0.001",
+                    "triggerPrice": "62000",
+                    "triggerDirection": 1,
+                    "triggerBy": "MarkPrice"
+                }
+            },
+            {
+                "description": "swap trigger limit sell",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "sell",
+                    0.001,
+                    40000,
+                    {
+                        "triggerPrice": 41000,
+                        "triggerDirection": "descending"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "SELL",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "40000",
+                    "triggerPrice": "41000",
+                    "triggerDirection": 2
+                }
+            },
+            {
+                "description": "swap limit with attached stopLoss and takeProfit",
+                "method": "createOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.001,
+                    60000,
+                    {
+                        "stopLoss": {
+                            "triggerPrice": 55000
+                        },
+                        "takeProfit": {
+                            "triggerPrice": 65000
+                        }
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "side": "BUY",
+                    "orderType": "Limit",
+                    "qty": "0.001",
+                    "price": "60000",
+                    "stopLoss": "55000",
+                    "takeProfit": "65000"
+                }
+            }
+        ],
+        "createMarketBuyOrderWithCost": [
+            {
+                "description": "spot market buy with cost",
+                "method": "createMarketBuyOrderWithCost",
+                "url": "https://openapi.lbank.com/api/v3/order/create",
+                "input": [
+                    "BTC/USDT",
+                    20
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "side": "BUY",
+                    "orderType": "Market",
+                    "qty": "20"
+                }
+            }
+        ],
+        "editOrder": [
+            {
+                "description": "edit spot order",
+                "method": "editOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/amend",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT",
+                    "limit",
+                    "buy",
+                    0.002,
+                    31000
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderId": "11111111-2222-4333-8444-555555555555",
+                    "qty": "0.002",
+                    "price": "31000"
+                }
+            },
+            {
+                "description": "edit swap order by clientOrderId",
+                "method": "editOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/amend",
+                "input": [
+                    "",
+                    "BTC/USDT:USDT",
+                    "limit",
+                    "buy",
+                    0.002,
+                    31000,
+                    {
+                        "clientOrderId": "my-order-1"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderLinkId": "my-order-1",
+                    "qty": "0.002",
+                    "price": "31000"
+                }
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancel spot order",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderId": "11111111-2222-4333-8444-555555555555"
+                }
+            },
+            {
+                "description": "cancel swap order by clientOrderId",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "",
+                    "BTC/USDT:USDT",
+                    {
+                        "clientOrderId": "my-order-1"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderLinkId": "my-order-1"
+                }
+            },
+            {
+                "description": "cancel swap trigger order",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT:USDT",
+                    {
+                        "trigger": true
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderId": "11111111-2222-4333-8444-555555555555",
+                    "orderFilter": "StopOrder"
+                }
+            },
+            {
+                "description": "cancel spot trigger order",
+                "method": "cancelOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT",
+                    {
+                        "trigger": true
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderId": "11111111-2222-4333-8444-555555555555",
+                    "orderFilter": "tpslOrder"
+                }
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "cancel swap orders",
+                "method": "cancelOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel-batch",
+                "input": [
+                    [
+                        "id-1",
+                        "id-2"
+                    ],
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "request": [
+                        {
+                            "symbol": "BTCUSDT",
+                            "orderId": "id-1"
+                        },
+                        {
+                            "symbol": "BTCUSDT",
+                            "orderId": "id-2"
+                        }
+                    ]
+                }
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancel all spot orders of a symbol",
+                "method": "cancelAllOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel-all",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt"
+                }
+            },
+            {
+                "description": "cancel all swap orders",
+                "method": "cancelAllOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/cancel-all",
+                "input": [
+                    null,
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "settleCoin": "USDT"
+                }
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "spot order",
+                "method": "fetchOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/user/his/detail",
+                "input": [
+                    "11111111-2222-4333-8444-555555555555",
+                    "BTC/USDT"
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "orderId": "11111111-2222-4333-8444-555555555555"
+                }
+            },
+            {
+                "description": "swap order by clientOrderId",
+                "method": "fetchOrder",
+                "url": "https://openapi.lbank.com/api/v3/order/user/his/detail",
+                "input": [
+                    "",
+                    "BTC/USDT:USDT",
+                    {
+                        "clientOrderId": "my-order-1"
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "orderLinkId": "my-order-1"
+                }
+            }
+        ],
+        "fetchOpenOrders": [
+            {
+                "description": "spot open orders",
+                "method": "fetchOpenOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/realtime?category=spot",
+                "input": []
+            },
+            {
+                "description": "swap open orders of a symbol with limit",
+                "method": "fetchOpenOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/realtime?category=linear&limit=10&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    10
+                ]
+            },
+            {
+                "description": "swap open trigger orders",
+                "method": "fetchOpenOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/realtime?category=linear&orderFilter=PLAN_LIMIT%2CPLAN_MARKET",
+                "input": [
+                    null,
+                    null,
+                    null,
+                    {
+                        "type": "swap",
+                        "trigger": true
+                    }
+                ]
+            }
+        ],
+        "fetchCanceledAndClosedOrders": [
+            {
+                "description": "spot order history",
+                "method": "fetchCanceledAndClosedOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    "BTC/USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000,
+                    "symbol": "btc_usdt"
+                }
+            },
+            {
+                "description": "swap order history",
+                "method": "fetchCanceledAndClosedOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    null,
+                    1796083200000,
+                    null,
+                    {
+                        "type": "swap",
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "pageIndex": 1,
+                    "pageSize": 100,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000
+                }
+            }
+        ],
+        "fetchClosedOrders": [
+            {
+                "description": "spot closed orders",
+                "method": "fetchClosedOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    "BTC/USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000,
+                    "symbol": "btc_usdt"
+                }
+            }
+        ],
+        "fetchCanceledOrders": [
+            {
+                "description": "swap canceled orders",
+                "method": "fetchCanceledOrders",
+                "url": "https://openapi.lbank.com/api/v3/order/user/history",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000,
+                    "symbol": "BTCUSDT"
+                }
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "spot trades",
+                "method": "fetchMyTrades",
+                "url": "https://openapi.lbank.com/api/v3/order/user/trade-history",
+                "input": [
+                    "BTC/USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "spot",
+                    "symbol": "btc_usdt",
+                    "pageIndex": 1,
+                    "pageSize": 10,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000
+                }
+            },
+            {
+                "description": "swap trades",
+                "method": "fetchMyTrades",
+                "url": "https://openapi.lbank.com/api/v3/order/user/trade-history",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796083200000,
+                    null,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "pageIndex": 1,
+                    "pageSize": 100,
+                    "startTime": 1796083200000,
+                    "endTime": 1796342400000
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "all positions",
+                "method": "fetchPositions",
+                "url": "https://openapi.lbank.com/api/v3/position/list?category=linear&limit=100",
+                "input": []
+            },
+            {
+                "description": "positions of one symbol",
+                "method": "fetchPositions",
+                "url": "https://openapi.lbank.com/api/v3/position/list?category=linear&limit=100&symbol=BTCUSDT",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ]
+            }
+        ],
+        "fetchPosition": [
+            {
+                "description": "position",
+                "method": "fetchPosition",
+                "url": "https://openapi.lbank.com/api/v3/position/list?category=linear&limit=100&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "fetchLeverage": [
+            {
+                "description": "leverage",
+                "method": "fetchLeverage",
+                "url": "https://openapi.lbank.com/api/v3/position/list?category=linear&symbol=BTCUSDT",
+                "input": [
+                    "BTC/USDT:USDT"
+                ]
+            }
+        ],
+        "setLeverage": [
+            {
+                "description": "set leverage",
+                "method": "setLeverage",
+                "url": "https://openapi.lbank.com/api/v3/position/set-leverage",
+                "input": [
+                    10,
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "buyLeverage": "10",
+                    "sellLeverage": "10"
+                }
+            }
+        ],
+        "setMarginMode": [
+            {
+                "description": "isolated",
+                "method": "setMarginMode",
+                "url": "https://openapi.lbank.com/api/v3/position/switch-isolated",
+                "input": [
+                    "isolated",
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "newIsolated": true
+                }
+            },
+            {
+                "description": "cross",
+                "method": "setMarginMode",
+                "url": "https://openapi.lbank.com/api/v3/position/switch-isolated",
+                "input": [
+                    "cross",
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "newIsolated": false
+                }
+            }
+        ],
+        "setPositionMode": [
+            {
+                "description": "two-way",
+                "method": "setPositionMode",
+                "url": "https://openapi.lbank.com/api/v3/position/switch-mode",
+                "input": [
+                    true,
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "mode": 3
+                }
+            },
+            {
+                "description": "one-way",
+                "method": "setPositionMode",
+                "url": "https://openapi.lbank.com/api/v3/position/switch-mode",
+                "input": [
+                    false,
+                    "BTC/USDT:USDT"
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "mode": 0
+                }
+            }
+        ],
+        "addMargin": [
+            {
+                "description": "add margin",
+                "method": "addMargin",
+                "url": "https://openapi.lbank.com/api/v3/position/add-margin",
+                "input": [
+                    "BTC/USDT:USDT",
+                    10
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "margin": "10"
+                }
+            }
+        ],
+        "reduceMargin": [
+            {
+                "description": "reduce margin",
+                "method": "reduceMargin",
+                "url": "https://openapi.lbank.com/api/v3/position/add-margin",
+                "input": [
+                    "BTC/USDT:USDT",
+                    10
+                ],
+                "output": {
+                    "category": "linear",
+                    "symbol": "BTCUSDT",
+                    "margin": "-10"
+                }
+            }
+        ],
+        "transfer": [
+            {
+                "description": "spot to swap",
+                "method": "transfer",
+                "url": "https://openapi.lbank.com/api/v3/asset/futures/transfer",
+                "input": [
+                    "USDT",
+                    10.5,
+                    "spot",
+                    "swap",
+                    {
+                        "clientOrderId": "my_transfer_001"
+                    }
+                ],
+                "output": {
+                    "type": "SPOT_FUTURE",
+                    "asset": "usdt",
+                    "amount": "10.5",
+                    "custom_order_id": "my_transfer_001"
+                }
+            },
+            {
+                "description": "swap to spot",
+                "method": "transfer",
+                "url": "https://openapi.lbank.com/api/v3/asset/futures/transfer",
+                "input": [
+                    "USDT",
+                    10.5,
+                    "swap",
+                    "spot",
+                    {
+                        "clientOrderId": "my_transfer_002"
+                    }
+                ],
+                "output": {
+                    "type": "FUTURE_SPOT",
+                    "asset": "usdt",
+                    "amount": "10.5",
+                    "custom_order_id": "my_transfer_002"
+                }
+            }
+        ],
+        "fetchDepositAddress": [
+            {
+                "description": "default network",
+                "method": "fetchDepositAddress",
+                "url": "https://openapi.lbank.com/api/v3/supplement/get_deposit_address",
+                "input": [
+                    "USDT"
+                ],
+                "output": {
+                    "coin": "usdt",
+                    "network_name": "trc20"
+                }
+            },
+            {
+                "description": "with network",
+                "method": "fetchDepositAddress",
+                "url": "https://openapi.lbank.com/api/v3/supplement/get_deposit_address",
+                "input": [
+                    "USDT",
+                    {
+                        "network": "ERC20"
+                    }
+                ],
+                "output": {
+                    "coin": "usdt",
+                    "network_name": "erc20"
+                }
+            }
+        ],
+        "withdraw": [
+            {
+                "description": "withdraw with network, fee and tag",
+                "method": "withdraw",
+                "url": "https://openapi.lbank.com/api/v3/spot/wallet/withdraw",
+                "input": [
+                    "USDT",
+                    10.5,
+                    "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                    {
+                        "network": "TRC20",
+                        "fee": "1",
+                        "tag": "123",
+                        "clientOrderId": "client-20261026-001"
+                    }
+                ],
+                "output": {
+                    "coin": "usdt",
+                    "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+                    "amount": "10.5",
+                    "fee": "1",
+                    "withdraw_order_id": "client-20261026-001",
+                    "memo": "123",
+                    "network_name": "trc20"
+                }
+            }
+        ],
+        "fetchDeposits": [
+            {
+                "description": "deposits",
+                "method": "fetchDeposits",
+                "url": "https://openapi.lbank.com/api/v3/spot/wallet/deposit_history",
+                "input": [],
+                "output": {
+                    "page_no": 1,
+                    "page_size": 100
+                }
+            },
+            {
+                "description": "deposits of a currency with since, limit and until",
+                "method": "fetchDeposits",
+                "url": "https://openapi.lbank.com/api/v3/spot/wallet/deposit_history",
+                "input": [
+                    "USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "page_no": 1,
+                    "page_size": 10,
+                    "coin": "usdt",
+                    "start_time": "1796083200000",
+                    "end_time": "1796342400000"
+                }
+            }
+        ],
+        "fetchWithdrawals": [
+            {
+                "description": "withdrawals",
+                "method": "fetchWithdrawals",
+                "url": "https://openapi.lbank.com/api/v3/spot/wallet/withdraws",
+                "input": [],
+                "output": {
+                    "page_no": 1,
+                    "page_size": 100
+                }
+            },
+            {
+                "description": "withdrawals of a currency with since, limit and until",
+                "method": "fetchWithdrawals",
+                "url": "https://openapi.lbank.com/api/v3/spot/wallet/withdraws",
+                "input": [
+                    "USDT",
+                    1796083200000,
+                    10,
+                    {
+                        "until": 1796342400000
+                    }
+                ],
+                "output": {
+                    "page_no": 1,
+                    "page_size": 10,
+                    "coin": "usdt",
+                    "start_time": "1796083200000",
+                    "end_time": "1796342400000"
+                }
             }
         ],
         "fetchDepositWithdrawFees": [
             {
-                "description": "fetchDepositWithdrawFees public",
+                "description": "all fees",
                 "method": "fetchDepositWithdrawFees",
-                "url": "https://api.lbank.info/v2/supplement/user_info.do",
+                "url": "https://openapi.lbank.com/api/v3/supplement/asset_detail",
                 "input": [],
-                "output": "api_key=d39718d3-2918-48af-8d99-9e4daff14812&sign=f4d731dc3c21269d9b827cbdd070ec90bb4081d46de40d06473f1aeb49611bfb"
+                "output": {}
+            },
+            {
+                "description": "fees of some currencies",
+                "method": "fetchDepositWithdrawFees",
+                "url": "https://openapi.lbank.com/api/v3/supplement/asset_detail",
+                "input": [
+                    [
+                        "USDT",
+                        "BTC"
+                    ]
+                ],
+                "output": {
+                    "coin": "usdt,btc"
+                }
             }
         ]
     }
