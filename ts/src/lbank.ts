@@ -4,11 +4,11 @@
 import { md5 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/lbank.js';
-import { ExchangeError, InvalidAddress, DuplicateOrderId, InsufficientFunds, InvalidOrder, InvalidNonce, AuthenticationError, RateLimitExceeded, PermissionDenied, BadRequest, BadSymbol, ArgumentsRequired, NotSupported, NullResponse } from './base/errors.js';
+import { ExchangeError, InvalidAddress, DuplicateOrderId, InsufficientFunds, InvalidOrder, InvalidNonce, AuthenticationError, RateLimitExceeded, PermissionDenied, BadRequest, BadSymbol, ArgumentsRequired, NotSupported, NullResponse, OrderNotFound, ExchangeNotAvailable, OperationFailed, AccountSuspended } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, Fee, FeeString, NullableDict, List, DepositWithdrawFees, Endpoint } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, int, DepositAddress, FundingRates, FundingRate, FundingRateHistory, NullableDict, DepositWithdrawFees, Endpoint, Position, Leverage, LeverageTier, MarginModification, TransferEntry } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -22,33 +22,38 @@ export default class lbank extends Exchange {
             'id': 'lbank',
             'name': 'LBank',
             'countries': [ 'CN' ],
-            'version': 'v2',
-            // 50 per second for making and cancelling orders 1000ms / 50 = 20
-            // 20 per second for all other requests, cost = 50 / 20 = 2.5
-            'rateLimit': 20,
+            'version': 'v3',
+            // 10 requests per second per IP / UID
+            'rateLimit': 100,
             'pro': true,
             'has': {
                 'CORS': false,
                 'spot': true,
                 'margin': false,
-                'swap': undefined,
+                'swap': true,
                 'future': false,
                 'option': false,
-                'addMargin': false,
+                'addMargin': true,
                 'cancelAllOrders': true,
                 'cancelOrder': true,
+                'cancelOrders': true,
                 'createMarketBuyOrderWithCost': true,
                 'createMarketOrderWithCost': false,
                 'createMarketSellOrderWithCost': false,
                 'createOrder': true,
-                'createReduceOnlyOrder': false,
-                'createStopLimitOrder': false,
-                'createStopMarketOrder': false,
-                'createStopOrder': false,
+                'createPostOnlyOrder': true,
+                'createReduceOnlyOrder': true,
+                'createStopLimitOrder': true,
+                'createStopMarketOrder': true,
+                'createStopOrder': true,
+                'createTriggerOrder': true,
+                'editOrder': true,
                 'fetchBalance': true,
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
-                'fetchClosedOrders': false,
+                'fetchCanceledAndClosedOrders': true,
+                'fetchCanceledOrders': true,
+                'fetchClosedOrders': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
                 'fetchCurrencies': true,
@@ -60,26 +65,27 @@ export default class lbank extends Exchange {
                 'fetchDepositWithdrawFees': true,
                 'fetchFundingHistory': false,
                 'fetchFundingRate': true,
-                'fetchFundingRateHistory': false,
+                'fetchFundingRateHistory': true,
                 'fetchFundingRates': true,
-                'fetchIndexOHLCV': false,
+                'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
                 'fetchIsolatedPositions': false,
-                'fetchLeverage': false,
+                'fetchLeverage': true,
                 'fetchLeverageTiers': false,
                 'fetchMarginMode': false,
+                'fetchMarketLeverageTiers': true,
                 'fetchMarkets': true,
-                'fetchMarkOHLCV': false,
+                'fetchMarkOHLCV': true,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
                 'fetchOpenOrders': true,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
-                'fetchOrders': true,
-                'fetchPosition': false,
+                'fetchOrders': false,
+                'fetchPosition': true,
                 'fetchPositionMode': false,
-                'fetchPositions': false,
+                'fetchPositions': true,
                 'fetchPositionsRisk': false,
                 'fetchPremiumIndexOHLCV': false,
                 'fetchTicker': true,
@@ -87,128 +93,187 @@ export default class lbank extends Exchange {
                 'fetchTime': true,
                 'fetchTrades': true,
                 'fetchTradingFee': true,
-                'fetchTradingFees': true,
-                'fetchTransactionFees': true,
+                'fetchTradingFees': false,
+                'fetchTransactionFees': false,
                 'fetchWithdrawals': true,
-                'reduceMargin': false,
-                'setLeverage': false,
-                'setMarginMode': false,
-                'setPositionMode': false,
+                'reduceMargin': true,
+                'setLeverage': true,
+                'setMarginMode': true,
+                'setPositionMode': true,
+                'transfer': true,
                 'withdraw': true,
             },
             'timeframes': {
-                '1m': 'minute1',
-                '5m': 'minute5',
-                '15m': 'minute15',
-                '30m': 'minute30',
-                '1h': 'hour1',
-                '2h': 'hour2',
-                '4h': 'hour4',
-                '6h': 'hour6',
-                '8h': 'hour8',
-                '12h': 'hour12',
-                '1d': 'day1',
-                '1w': 'week1',
+                '1m': '1m',
+                '3m': '3m',
+                '5m': '5m',
+                '15m': '15m',
+                '30m': '30m',
+                '1h': '1h',
+                '2h': '2h',
+                '4h': '4h',
+                '6h': '6h',
+                '8h': '8h',
+                '12h': '12h',
+                '1d': '1d',
+                '1w': '1w',
+                '1M': '1o',
             },
             'urls': {
                 'logo': 'https://user-images.githubusercontent.com/1294454/38063602-9605e28a-3302-11e8-81be-64b1e53c4cfb.jpg',
                 'api': {
+                    'v3': 'https://openapi.lbank.com',
                     'rest': 'https://api.lbank.info',
                     'contract': 'https://lbkperp.lbank.com',
                 },
                 'api2': 'https://api.lbkex.com',
                 'www': 'https://www.lbank.com',
-                'doc': 'https://www.lbank.com/en-US/docs/index.html',
+                'doc': 'https://www.lbank.com/apidocs/',
                 'fees': 'https://support.lbank.site/hc/en-gb/articles/900000535703-Trading-Fees-From-14-00-on-April-7-2020-UTC-8-',
                 'referral': 'https://www.lbank.com/login/?icode=7QCY',
             },
             'api': {
+                'v3': {
+                    'public': {
+                        'get': {
+                            'assetConfigs': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                        'post': {
+                            'market/time': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/symbols': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/tickers': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/tickers-full': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/depth': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/trades': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/kline': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/funding-history': { 'cost': 1 } as Endpoint<Dict>,
+                            'market/risk-limit': { 'cost': 1 } as Endpoint<Dict>,
+                            'getTradingStatus': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                    },
+                    'private': {
+                        'get': {
+                            'account/wallet-balance': { 'cost': 1 } as Endpoint<Dict>,
+                            'account/fee-rate': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/realtime': { 'cost': 1 } as Endpoint<Dict>,
+                            'position/list': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                        'post': {
+                            // trading
+                            'order/create': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/pre-check': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/amend': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/cancel': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/cancel-batch': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/cancel-all': { 'cost': 1 } as Endpoint<Dict>,
+                            // orders
+                            'order/user/his/detail': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/user/history': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/user/trade-history': { 'cost': 1 } as Endpoint<Dict>,
+                            'order/user/trans_log': { 'cost': 1 } as Endpoint<Dict>,
+                            // positions
+                            'position/set-leverage': { 'cost': 1 } as Endpoint<Dict>,
+                            'position/switch-isolated': { 'cost': 1 } as Endpoint<Dict>,
+                            'position/switch-mode': { 'cost': 1 } as Endpoint<Dict>,
+                            'position/add-margin': { 'cost': 1 } as Endpoint<Dict>,
+                            'position/trading-stop': { 'cost': 1 } as Endpoint<Dict>,
+                            // assets
+                            'asset/futures/transfer': { 'cost': 1 } as Endpoint<Dict>,
+                            'asset/futures/transfer/query': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/withdraw': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/deposit_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/withdraws': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/get_deposit_address': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/add_deposit_address': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/asset_detail': { 'cost': 1 } as Endpoint<Dict>,
+                            // broker
+                            'broker/bind-user': { 'cost': 1 } as Endpoint<Dict>,
+                            'broker/api-key/ips/query': { 'cost': 1 } as Endpoint<Dict>,
+                            'broker/api-key/ips/update': { 'cost': 1 } as Endpoint<Dict>,
+                        },
+                    },
+                },
+                // the v2 api is retired by the exchange in january 2027
+                // it is kept for fetchCurrencies and for the websocket subscribe keys
                 'spot': {
                     'public': {
                         'get': {
-                            'currencyPairs': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'accuracy': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'usdToCny': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'assetConfigs': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'withdrawConfigs': { 'cost': 2.5 * 1.5 } as Endpoint<Dict>, // frequently rate-limits, so increase this endpoint RL
-                            'timestamp': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'ticker/24hr': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'ticker': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'depth': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'incrDepth': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'trades': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'kline': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // new quote endpoints
-                            'supplement/system_ping': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/incrDepth': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/trades': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/ticker/price': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/ticker/bookTicker': { 'cost': 2.5 } as Endpoint<Dict>,
+                            'currencyPairs': { 'cost': 1 } as Endpoint<Dict>,
+                            'accuracy': { 'cost': 1 } as Endpoint<Dict>,
+                            'usdToCny': { 'cost': 1 } as Endpoint<Dict>,
+                            'assetConfigs': { 'cost': 1 } as Endpoint<Dict>,
+                            'withdrawConfigs': { 'cost': 1.5 } as Endpoint<Dict>, // frequently rate-limits, so increase this endpoint RL
+                            'timestamp': { 'cost': 1 } as Endpoint<Dict>,
+                            'ticker/24hr': { 'cost': 1 } as Endpoint<Dict>,
+                            'ticker': { 'cost': 1 } as Endpoint<Dict>,
+                            'depth': { 'cost': 1 } as Endpoint<Dict>,
+                            'incrDepth': { 'cost': 1 } as Endpoint<Dict>,
+                            'trades': { 'cost': 1 } as Endpoint<Dict>,
+                            'kline': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/system_ping': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/incrDepth': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/trades': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/ticker/price': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/ticker/bookTicker': { 'cost': 1 } as Endpoint<Dict>,
                         },
                         'post': {
-                            'supplement/system_status': { 'cost': 2.5 } as Endpoint<Dict>,
+                            'supplement/system_status': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
                     'private': {
                         'post': {
-                            // account
-                            'user_info': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'subscribe/get_key': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'subscribe/refresh_key': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'subscribe/destroy_key': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'get_deposit_address': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'deposit_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // order
+                            'user_info': { 'cost': 1 } as Endpoint<Dict>,
+                            'subscribe/get_key': { 'cost': 1 } as Endpoint<Dict>,
+                            'subscribe/refresh_key': { 'cost': 1 } as Endpoint<Dict>,
+                            'subscribe/destroy_key': { 'cost': 1 } as Endpoint<Dict>,
+                            'get_deposit_address': { 'cost': 1 } as Endpoint<Dict>,
+                            'deposit_history': { 'cost': 1 } as Endpoint<Dict>,
                             'create_order': { 'cost': 1 } as Endpoint<Dict>,
                             'batch_create_order': { 'cost': 1 } as Endpoint<Dict>,
                             'cancel_order': { 'cost': 1 } as Endpoint<Dict>,
                             'cancel_clientOrders': { 'cost': 1 } as Endpoint<Dict>,
-                            'orders_info': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'orders_info_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'order_transaction_detail': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'transaction_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'orders_info_no_deal': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // withdraw
-                            'withdraw': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'withdrawCancel': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'withdraws': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/user_info': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/withdraw': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/deposit_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/withdraws': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/get_deposit_address': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/add_deposit_address': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/asset_detail': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/customer_trade_fee': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/api_Restrictions': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // new quote endpoints
-                            'supplement/system_ping': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // new order endpoints
+                            'orders_info': { 'cost': 1 } as Endpoint<Dict>,
+                            'orders_info_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'order_transaction_detail': { 'cost': 1 } as Endpoint<Dict>,
+                            'transaction_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'orders_info_no_deal': { 'cost': 1 } as Endpoint<Dict>,
+                            'withdraw': { 'cost': 1 } as Endpoint<Dict>,
+                            'withdrawCancel': { 'cost': 1 } as Endpoint<Dict>,
+                            'withdraws': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/user_info': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/withdraw': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/deposit_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/withdraws': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/get_deposit_address': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/add_deposit_address': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/asset_detail': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/customer_trade_fee': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/api_Restrictions': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/system_ping': { 'cost': 1 } as Endpoint<Dict>,
                             'supplement/create_order_test': { 'cost': 1 } as Endpoint<Dict>,
                             'supplement/create_order': { 'cost': 1 } as Endpoint<Dict>,
                             'supplement/cancel_order': { 'cost': 1 } as Endpoint<Dict>,
                             'supplement/cancel_order_by_symbol': { 'cost': 1 } as Endpoint<Dict>,
-                            'supplement/orders_info': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/orders_info_no_deal': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/orders_info_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/user_info_account': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'supplement/transaction_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            // new spot/wallet, spot/trade endpoints
-                            'spot/wallet/withdraw': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'spot/wallet/deposit_history': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'spot/wallet/withdraws': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'spot/trade/orders_info': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'spot/trade/orders_info_history': { 'cost': 2.5 } as Endpoint<Dict>,
+                            'supplement/orders_info': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/orders_info_no_deal': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/orders_info_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/user_info_account': { 'cost': 1 } as Endpoint<Dict>,
+                            'supplement/transaction_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/withdraw': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/deposit_history': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/wallet/withdraws': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/trade/orders_info': { 'cost': 1 } as Endpoint<Dict>,
+                            'spot/trade/orders_info_history': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
                 },
                 'contract': {
                     'public': {
                         'get': {
-                            'cfd/openApi/v1/pub/getTime': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'cfd/openApi/v1/pub/instrument': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'cfd/openApi/v1/pub/marketData': { 'cost': 2.5 } as Endpoint<Dict>,
-                            'cfd/openApi/v1/pub/marketOrder': { 'cost': 2.5 } as Endpoint<Dict>,
+                            'cfd/openApi/v1/pub/getTime': { 'cost': 1 } as Endpoint<Dict>,
+                            'cfd/openApi/v1/pub/instrument': { 'cost': 1 } as Endpoint<Dict>,
+                            'cfd/openApi/v1/pub/marketData': { 'cost': 1 } as Endpoint<Dict>,
+                            'cfd/openApi/v1/pub/marketOrder': { 'cost': 1 } as Endpoint<Dict>,
                         },
                     },
                 },
@@ -229,29 +294,136 @@ export default class lbank extends Exchange {
                 'PNT': 'Penta',
             },
             'precisionMode': TICK_SIZE,
+            'exceptions': {
+                'exact': {
+                    // gateway
+                    '1710001': ExchangeNotAvailable, // API not configured
+                    '1710002': ExchangeNotAvailable, // API disabled
+                    '1710003': AuthenticationError, // Invalid api key
+                    '1710004': PermissionDenied, // Permission denied
+                    '1710005': InvalidNonce, // Timestamp missing
+                    '1710006': InvalidNonce, // Timestamp invalid
+                    '1710007': InvalidNonce, // Timestamp expired
+                    '1710008': AuthenticationError, // Invalid signature
+                    '1710009': InvalidNonce, // Nonce missing
+                    '1710010': InvalidNonce, // Nonce replay
+                    '1710011': BadRequest, // Duplicate request
+                    '1710012': RateLimitExceeded, // Too many requests
+                    '1710013': AuthenticationError, // Api key expired
+                    '1710014': PermissionDenied, // Ip not allowed
+                    '1710015': PermissionDenied, // API key permission not enabled
+                    '1710016': PermissionDenied, // API key IP not authorized
+                    '1710017': PermissionDenied, // API key symbol permission not enabled
+                    '1710018': PermissionDenied, // API key endpoint permission not enabled
+                    '1710019': PermissionDenied, // API key category mismatch
+                    '1710020': AuthenticationError, // Secret key non-existent
+                    '1710021': AuthenticationError, // Account non-existent
+                    '1710022': AuthenticationError, // Invalid signature
+                    '1710023': PermissionDenied, // API Key permission denied, Invalid IP or permissions
+                    '1710024': BadRequest, // broker information error
+                    // trading
+                    '2020001': BadRequest, // Invalid parameter
+                    '2020002': ExchangeNotAvailable, // System busy, please try again later
+                    '2020010': PermissionDenied, // permission denial
+                    '2020011': BadRequest, // Invalid parameter
+                    '2020019': BadRequest, // Invalid parameter
+                    '2020020': RateLimitExceeded, // Too many visits. Exceeded the API Rate Limit.
+                    '2020023': BadRequest, // already processed
+                    '2020024': PermissionDenied, // trading banned can not create open order
+                    '2020026': PermissionDenied, // Trade banned until upgrade process is completed
+                    '2020027': PermissionDenied, // Trade banned
+                    '2020029': OrderNotFound, // order not exists
+                    '2020032': AccountSuspended, // User had been banned
+                    '2021001': DuplicateOrderId, // OrderLinkedID is duplicate
+                    '2021003': InvalidOrder, // QtyOutOfRange
+                    '2021004': InvalidOrder, // The number of contracts exceeds maximum limit allowed
+                    '2021008': InsufficientFunds, // ab is not enough
+                    '2021011': InvalidOrder, // This contract only supports position reduction operation
+                    '2021032': InsufficientFunds, // ab is not enough
+                    '2021038': InsufficientFunds, // insufficient wallet balance
+                    '2021039': OrderNotFound, // order already cancelled
+                    '2021044': InsufficientFunds, // ab not enough for new leverage
+                    '2021049': InsufficientFunds, // ab is not enough
+                    '2021054': InvalidOrder, // number of active orders great than limit
+                    '2021057': InvalidOrder, // order not modified
+                    '2021064': BadSymbol, // symbol:{} not exists
+                    '2021069': InvalidOrder, // position size is zero
+                    '2021124': InvalidOrder, // Order does not meet minimum order value
+                    '2021170': InvalidOrder, // Order price cannot be smaller than {}, the price limitation.
+                    '2021171': InvalidOrder, // Order price cannot be higher than {}, the price limitation.
+                    '2021250': InvalidOrder, // symbol is not in trading time
+                    '2021252': InvalidOrder, // Price invalid
+                    '2021253': InvalidOrder, // Qty invalid
+                    '2022001': BadSymbol, // symbol not exists
+                    '2022002': BadSymbol, // symbol is not supported {}
+                    '2022006': InvalidOrder, // order amount great than max trade amount
+                    '2022007': InvalidOrder, // order amount less than min trade amount
+                    '2022008': InvalidOrder, // order amount precision too long
+                    '2022009': InvalidOrder, // price over max value
+                    '2022010': InvalidOrder, // order price precision too long
+                    '2022011': InvalidOrder, // order qty great than max trade quantity
+                    '2022012': InvalidOrder, // order qty less than min trade quantity
+                    '2022013': InvalidOrder, // order qty precision too long
+                    '2022014': InvalidOrder, // market order not allow now
+                    '2022018': InvalidOrder, // stop limit order not allow now
+                    '2022019': DuplicateOrderId, // order link id duplicate
+                    '2022020': PermissionDenied, // openapi trade not allow
+                    '2022021': InvalidOrder, // symbol not allow to trade
+                    '2022023': InvalidOrder, // Order price cannot be higher than {} times the open price
+                    '2022024': InvalidOrder, // Order price cannot be higher than {}, the price limitation.
+                    '2022025': InvalidOrder, // Order price cannot be lower than {}, the price limitation
+                    '2022030': InvalidOrder, // order has been rejected
+                    '2022031': OrderNotFound, // order has been finished
+                    '2022032': OrderNotFound, // order has been cancelled
+                    '2022033': InvalidOrder, // order status invalid
+                    '2022038': InsufficientFunds, // Insufficient account balance
+                    '2022039': OrderNotFound, // order not exists or too late to cancel
+                    '2022051': InvalidOrder, // working order num cannot greater than {}
+                    '2022060': InvalidOrder, // The modified contract quantity cannot be less than the filled quantity.
+                    '2022061': OperationFailed, // The order is processing and can not be operated, please try again later
+                    '2022112': InvalidOrder, // Order price cannot be lower than {}, the price limitation.
+                    '2022113': InvalidOrder, // Order price cannot be higher than {}, the price limitation
+                    '2022118': InvalidOrder, // The order remains unchanged as the parameters entered match the existing ones.
+                    '2023042': InsufficientFunds, // ab not enough
+                    // assets
+                    '10000': ExchangeError, // system error
+                    '10001': ArgumentsRequired, // required parameter
+                    '10002': BadRequest, // invalid account
+                    '10003': BadRequest, // invalid parameter
+                    '10006': AuthenticationError, // invalid user
+                    '10008': BadSymbol, // no valid coin
+                    '10016': InsufficientFunds, // Insufficient account balance
+                    '10030': OperationFailed, // Processing or result not yet determined
+                    '10701': BadSymbol, // invalid asset
+                    '20068': InsufficientFunds, // Insufficient available account balance
+                    '20162': BadSymbol, // Invalid asset code
+                    '20350': ExchangeError, // Daily withdrawal limit exceeded
+                    '20351': BadRequest, // Withdrawal amount is below the minimum
+                    '21313': PermissionDenied, // Withdrawal address whitelist verification failed
+                    '21315': ArgumentsRequired, // Chain name is required
+                    '21388': PermissionDenied, // restricted region
+                    '30001': ExchangeError, // transfer failed
+                    '60016': InvalidAddress, // Invalid address or address length
+                    '60020': InsufficientFunds, // Insufficient fee
+                    '60045': InsufficientFunds, // Withdrawal failed due to insufficient withdrawable balance
+                    '60056': ArgumentsRequired, // Memo is required
+                    '60057': InvalidAddress, // Memo format is invalid
+                    '6000070': InvalidAddress, // Recipient address is invalid
+                    '6000076': InvalidAddress, // Address is invalid
+                    '6000077': InvalidAddress, // Address format is invalid
+                },
+                'broad': {},
+            },
             'options': {
                 'cacheSecretAsPem': true,
                 'createMarketBuyOrderRequiresPrice': true,
-                'fetchTrades': {
-                    'method': 'spotPublicGetTrades', // or 'spotPublicGetTradesSupplement'
-                },
-                'fetchTransactionFees': {   // DEPRECATED, please use fetchDepositWithdrawFees
-                    'method': 'fetchPrivateTransactionFees', // or 'fetchPublicTransactionFees'
-                },
-                'fetchDepositWithdrawFees': {
-                    'method': 'fetchPrivateDepositWithdrawFees', // or 'fetchPublicDepositWithdrawFees'
-                },
-                'fetchDepositAddress': {
-                    'method': 'fetchDepositAddressDefault', // or fetchDepositAddressSupplement
-                },
-                'createOrder': {
-                    'method': 'spotPrivatePostSupplementCreateOrder', // or spotPrivatePostCreateOrder
-                },
-                'fetchOrder': {
-                    'method': 'fetchOrderSupplement', // or fetchOrderDefault
-                },
-                'fetchBalance': {
-                    'method': 'spotPrivatePostSupplementUserInfo', // or spotPrivatePostSupplementUserInfoAccount or spotPrivatePostUserInfo
+                'defaultType': 'spot', // 'spot' or 'swap'
+                'defaultSettle': 'USDT',
+                'accountsByType': {
+                    'spot': 'SPOT',
+                    'swap': 'FUTURE',
+                    'future': 'FUTURE',
+                    'contract': 'FUTURE',
                 },
                 'networks': {
                     'ERC20': 'erc20',
@@ -268,25 +440,6 @@ export default class lbank extends Exchange {
                     'OEC': 'oec',
                     'BTCTRON': 'btctron',
                     'XRP': 'xrp',
-                    // other unusual chains with number of listed currencies supported
-                    //     'avax c-chain': 1,
-                    //     klay: 12,
-                    //     bta: 1,
-                    //     fantom: 1,
-                    //     celo: 1,
-                    //     sol: 2,
-                    //     zenith: 1,
-                    //     ftm: 5,
-                    //     bep20: 1, (single token with mis-named chain) SSS
-                    //     bitci: 1,
-                    //     sgb: 1,
-                    //     moonbeam: 1,
-                    //     ekta: 1,
-                    //     etl: 1,
-                    //     arbitrum: 1,
-                    //     tpc: 1,
-                    //     ptx: 1
-                    // }
                 },
                 'networksById': {
                     'erc20': 'ERC20',
@@ -304,16 +457,20 @@ export default class lbank extends Exchange {
                     'sandbox': false,
                     'createOrder': {
                         'marginMode': false,
-                        'triggerPrice': false,
-                        'triggerPriceType': undefined,
-                        'triggerDirection': false,
+                        'triggerPrice': true,
+                        'triggerPriceType': {
+                            'last': true,
+                            'mark': true,
+                            'index': false,
+                        },
+                        'triggerDirection': true,
                         'stopLossPrice': false,
                         'takeProfitPrice': false,
                         'attachedStopLossTakeProfit': undefined,
                         'timeInForce': {
                             'IOC': true,
                             'FOK': true,
-                            'PO': false,
+                            'PO': true,
                             'GTD': false,
                         },
                         'hedged': false,
@@ -321,15 +478,15 @@ export default class lbank extends Exchange {
                         'trailing': false,
                         'leverage': false,
                         'marketBuyByCost': true,
-                        'marketBuyRequiresPrice': false,
+                        'marketBuyRequiresPrice': true,
                         'iceberg': false,
                     },
-                    'createOrders': undefined, // todo
+                    'createOrders': undefined,
                     'fetchMyTrades': {
                         'marginMode': false,
                         'limit': 100,
-                        'daysBack': 100000, // todo
-                        'untilDays': 2,
+                        'daysBack': undefined,
+                        'untilDays': 90,
                         'symbolRequired': true,
                     },
                     'fetchOrder': {
@@ -340,31 +497,48 @@ export default class lbank extends Exchange {
                     },
                     'fetchOpenOrders': {
                         'marginMode': false,
-                        'limit': 200,
-                        'trigger': false,
+                        'limit': 100,
+                        'trigger': true,
                         'trailing': false,
-                        'symbolRequired': true,
+                        'symbolRequired': false,
                     },
-                    'fetchOrders': {
+                    'fetchOrders': undefined,
+                    'fetchClosedOrders': {
                         'marginMode': false,
-                        'limit': 200,
+                        'limit': 100,
                         'daysBack': undefined,
-                        'untilDays': undefined,
+                        'daysBackCanceled': undefined,
+                        'untilDays': 90,
                         'trigger': false,
                         'trailing': false,
-                        'symbolRequired': true,
+                        'symbolRequired': false,
                     },
-                    'fetchClosedOrders': undefined, // todo: through fetchOrders "status" -1: Cancelled 0: Unfilled 1: Partially filled 2: Completely filled 3: Partially filled has been cancelled 4: Cancellation is being processed
                     'fetchOHLCV': {
-                        'limit': 2000,
+                        'limit': 1000,
                     },
                 },
                 'spot': {
                     'extends': 'default',
                 },
+                'forDerivatives': {
+                    'extends': 'default',
+                    'createOrder': {
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': true,
+                                'mark': true,
+                                'index': false,
+                            },
+                            'price': false,
+                        },
+                        'hedged': true,
+                        'marketBuyByCost': false,
+                        'marketBuyRequiresPrice': false,
+                    },
+                },
                 'swap': {
                     'linear': {
-                        'extends': 'default',
+                        'extends': 'forDerivatives',
                     },
                     'inverse': undefined,
                 },
@@ -380,40 +554,24 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchTime
      * @description fetches the current integer timestamp in milliseconds from the exchange server
-     * @see https://www.lbank.com/en-US/docs/index.html#get-timestamp
-     * @see https://www.lbank.com/en-US/docs/contract.html#get-the-current-time
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-server-time
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
     override async fetchTime (params: Dict = {}): Promise<Int> {
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTime', undefined, params);
-        let response: Dict;
-        if (type === 'swap') {
-            response = await this.contractPublicGetCfdOpenApiV1PubGetTime (paramsMarketType);
-        } else {
-            response = await this.spotPublicGetTimestamp (paramsMarketType);
-        }
-        //
-        // spot
+        const response = await this.v3PublicPostMarketTime (params);
         //
         //     {
-        //         "result": "true",
-        //         "data": 1691789627950,
-        //         "error_code": 0,
-        //         "ts": 1691789627950
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "serverTime": "1796374176335"
+        //         },
+        //         "extras": null
         //     }
         //
-        // swap
-        //
-        //     {
-        //         "data": 1691789627950,
-        //         "error_code": 0,
-        //         "msg": "Success",
-        //         "result": "true",
-        //         "success": true
-        //     }
-        //
-        return this.safeInteger (response, 'data');
+        const data = this.safeDict (response, 'data', {});
+        return this.safeInteger (data, 'serverTime');
     }
 
     /**
@@ -524,283 +682,232 @@ export default class lbank extends Exchange {
     }
 
     /**
+     * @ignore
+     * @method
+     * @name lbank#handleCategoryAndParams
+     * @description resolves the v3 product category (spot or linear) from the market or the type param
+     * @param {string} methodName the name of the calling method
+     * @param {object} [market] ccxt market structure
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {Array} the category and the params without the type
+     */
+    handleCategoryAndParams (methodName: string, market: Market = undefined, params: Dict = {}): [string, Dict] {
+        const [ marketType, paramsRest ] = this.handleMarketTypeAndParams (methodName, market, params);
+        const category = (marketType === 'spot') ? 'spot' : 'linear';
+        return [ category, paramsRest ];
+    }
+
+    /**
      * @method
      * @name lbank#fetchMarkets
      * @description retrieves data on all markets for lbank
-     * @see https://www.lbank.com/en-US/docs/index.html#trading-pairs
-     * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-information-list
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-instruments
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const marketsPromises = [
-            this.fetchSpotMarkets (params),
-            this.fetchSwapMarkets (params),
+        const promises = [
+            this.v3PublicPostMarketSymbols (this.extend ({ 'category': 'spot' }, params)),
+            this.v3PublicPostMarketSymbols (this.extend ({ 'category': 'linear' }, params)),
         ];
-        const resolvedMarkets = await Promise.all (marketsPromises);
-        const spotMarkets = this.safeList (resolvedMarkets, 0, []);
-        const swapMarkets = this.safeList (resolvedMarkets, 1, []);
-        return this.arrayConcat (spotMarkets, swapMarkets);
-    }
-
-    async fetchSpotMarkets (params: Dict = {}): Promise<Market[]> {
-        const response = await this.spotPublicGetAccuracy (params);
+        const responses = await Promise.all (promises);
         //
         //     {
-        //         "result": "true",
-        //         "data": [
-        //             {
-        //                 "symbol": "btc_usdt",
-        //                 "quantityAccuracy": "4",
-        //                 "minTranQua": "0.0001",
-        //                 "priceAccuracy": "2"
-        //             },
-        //         ],
-        //         "error_code": 0,
-        //         "ts": 1691560288484
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "list": [
+        //                 {
+        //                     "symbol": "BTCUSDT",
+        //                     "symbolName": "BTC",
+        //                     "category": "linear",
+        //                     "baseCoin": "BTC",
+        //                     "quoteCoin": "USDT",
+        //                     "buyLimitPriceRatio": "5",
+        //                     "sellLimitPriceRatio": "5",
+        //                     "minOrderQty": "0.0001",
+        //                     "maxOrderQty": "150",
+        //                     "minOrderAmount": "1",
+        //                     "pricePrecision": "0.1",
+        //                     "quantityPrecision": "0.0001",
+        //                     "status": "online",
+        //                     "makerFeeRate": "0.0002",
+        //                     "takerFeeRate": "0.0006",
+        //                     "state": 1,
+        //                     "lastDateTime": "-1",
+        //                     "maxOrderAmount": "999999999999999999.999999999999999999"
+        //                 }
+        //             ]
+        //         },
+        //         "extras": null
         //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
-        const result: List = [];
-        for (let i = 0; i < data.length; i++) {
-            const market = data[i];
-            const marketId = this.safeString (market, 'symbol');
-            const parts = (marketId as string).split ('_');
-            const baseId = parts[0];
-            const quoteId = parts[1];
-            const base = this.safeCurrencyCode (baseId);
-            const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
-                continue;
-            }
-            const symbol = base + '/' + quote;
-            result.push ({
-                'id': marketId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settle': undefined,
-                'settleId': undefined,
-                'type': 'spot',
-                'spot': true,
-                'margin': false,
-                'swap': false,
-                'future': false,
-                'option': false,
-                'active': true,
-                'contract': false,
-                'linear': undefined,
-                'inverse': undefined,
-                'contractSize': undefined,
-                'expiry': undefined,
-                'expiryDatetime': undefined,
-                'strike': undefined,
-                'optionType': undefined,
-                'precision': {
-                    'amount': this.parseNumber (this.parsePrecision (this.safeString (market, 'quantityAccuracy'))),
-                    'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'priceAccuracy'))),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'amount': {
-                        'min': this.safeNumber (market, 'minTranQua'),
-                        'max': undefined,
-                    },
-                    'price': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'cost': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                },
-                'created': undefined,
-                'info': market,
-            });
+        let result: Market[] = [];
+        for (let i = 0; i < responses.length; i++) {
+            const data = this.safeDict (responses[i], 'data', {});
+            const list = this.safeList (data, 'list', []);
+            result = this.arrayConcat (result, this.parseMarkets (list));
         }
         return result;
     }
 
-    async fetchSwapMarkets (params: Dict = {}): Promise<Market[]> {
-        const request: Dict = {
-            'productGroup': 'SwapU',
-        };
-        const response = await this.contractPublicGetCfdOpenApiV1PubInstrument (this.extend (request, params));
-        //
-        //     {
-        //         "data": [
-        //             {
-        //                 "priceLimitUpperValue": 0.2,
-        //                 "symbol": "BTCUSDT",
-        //                 "volumeTick": 0.0001,
-        //                 "indexPrice": "29707.70200000",
-        //                 "minOrderVolume": "0.0001",
-        //                 "priceTick": 0.1,
-        //                 "maxOrderVolume": "30.0",
-        //                 "baseCurrency": "BTC",
-        //                 "volumeMultiple": 1.0,
-        //                 "exchangeID": "Exchange",
-        //                 "priceCurrency": "USDT",
-        //                 "priceLimitLowerValue": 0.2,
-        //                 "clearCurrency": "USDT",
-        //                 "symbolName": "BTCUSDT",
-        //                 "defaultLeverage": 20.0,
-        //                 "minOrderCost": "5.0"
-        //             },
-        //         ],
-        //         "error_code": 0,
-        //         "msg": "Success",
-        //         "result": "true",
-        //         "success": true
-        //     }
-        //
-        const data: Dict[] = this.safeList (response, 'data', []);
-        const result: List = [];
-        for (let i = 0; i < data.length; i++) {
-            const market = data[i];
-            const marketId = this.safeString (market, 'symbol');
-            const baseId = this.safeString (market, 'baseCurrency');
-            const settleId = this.safeString (market, 'clearCurrency');
-            const quoteId = settleId;
-            const base = this.safeCurrencyCode (baseId);
-            const quote = this.safeCurrencyCode (quoteId);
-            if ((base === undefined) || (quote === undefined)) {
-                continue;
-            }
-            const symbol = base + '/' + quote + ':' + quote;
-            result.push ({
-                'id': marketId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': quote,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'swap',
-                'spot': false,
-                'margin': false,
-                'swap': true,
-                'future': false,
-                'option': false,
-                'active': true,
-                'contract': true,
-                'linear': true,
-                'inverse': false,
-                'contractSize': this.safeNumber (market, 'volumeMultiple'),
-                'expiry': undefined,
-                'expiryDatetime': undefined,
-                'strike': undefined,
-                'optionType': undefined,
-                'precision': {
-                    'amount': this.safeNumber (market, 'volumeTick'),
-                    'price': this.safeNumber (market, 'priceTick'),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'amount': {
-                        'min': this.safeNumber (market, 'minOrderVolume'),
-                        'max': this.safeNumber (market, 'maxOrderVolume'),
-                    },
-                    'price': {
-                        // priceLimitLowerValue and priceLimitUpperValue are
-                        // deviation ratios around the mark price, observed live
-                        // near 0.2 on nearly every symbol and asymmetric on some,
-                        // they are not absolute price bounds so they stay in info
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'cost': {
-                        'min': this.safeNumber (market, 'minOrderCost'),
-                        'max': undefined,
-                    },
-                },
-                'created': undefined,
-                'info': market,
-            });
+    override parseMarket (market: Dict): Market {
+        const marketId = this.safeString (market, 'symbol');
+        const category = this.safeString (market, 'category');
+        const isSwap = (category === 'linear');
+        const baseId = this.safeString (market, 'baseCoin');
+        const quoteId = this.safeString (market, 'quoteCoin');
+        const base = this.safeCurrencyCode (baseId);
+        const quote = this.safeCurrencyCode (quoteId);
+        let symbol = base + '/' + quote;
+        let settle: Str = undefined;
+        let settleId: Str = undefined;
+        if (isSwap) {
+            settle = quote;
+            settleId = quoteId;
+            symbol = symbol + ':' + settle;
         }
-        return result;
+        const status = this.safeString (market, 'status');
+        const state = this.safeString (market, 'state');
+        return this.safeMarketStructure ({
+            'id': marketId,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': isSwap ? 'swap' : 'spot',
+            'spot': !isSwap,
+            'margin': false,
+            'swap': isSwap,
+            'future': false,
+            'option': false,
+            'active': (status === 'online') && (state === '1'),
+            'contract': isSwap,
+            'linear': isSwap ? true : undefined,
+            'inverse': isSwap ? false : undefined,
+            'taker': this.safeNumber (market, 'takerFeeRate'),
+            'maker': this.safeNumber (market, 'makerFeeRate'),
+            'contractSize': isSwap ? this.parseNumber ('1') : undefined,
+            'expiry': undefined,
+            'expiryDatetime': undefined,
+            'strike': undefined,
+            'optionType': undefined,
+            'precision': {
+                'amount': this.safeNumber (market, 'quantityPrecision'),
+                'price': this.safeNumber (market, 'pricePrecision'),
+            },
+            'limits': {
+                'leverage': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'amount': {
+                    'min': this.safeNumber (market, 'minOrderQty'),
+                    'max': this.safeNumber (market, 'maxOrderQty'),
+                },
+                'price': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'cost': {
+                    'min': this.safeNumber (market, 'minOrderAmount'),
+                    'max': this.safeNumber (market, 'maxOrderAmount'),
+                },
+            },
+            'created': undefined,
+            'info': market,
+        });
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
         //
-        // spot: fetchTicker, fetchTickers
+        // fetchTicker
         //
         //     {
-        //         "symbol": "btc_usdt",
-        //         "ticker": {
-        //             "high": "29695.57",
-        //             "vol": "6890.2789",
-        //             "low": "29110",
-        //             "change": "0.58",
-        //             "turnover": "202769821.06",
-        //             "latest": "29405.98"
-        //         },
-        //         "timestamp": :1692064274908
-        //     }
-        //
-        // swap: fetchTickers
-        //
-        //     {
-        //         "lastTime": 1784884932,
-        //         "prePositionFeeRate": "0.000053",
-        //         "volume": "2435.459",
         //         "symbol": "BTCUSDT",
-        //         "highestPrice": "29446.5",
-        //         "lowestPrice": "29362.9",
-        //         "openPrice": "29419.5",
-        //         "markedPrice": "29385.1",
-        //         "turnover": "36345526.2438402",
-        //         "lastPrice": "29387.0"
+        //         "indexPrice": "50624.7",
+        //         "markPrice": "50600.1",
+        //         "fundingRate": "0.00000885",
+        //         "lastPrice": "50600.0",
+        //         "highestPrice24": "56125.0",
+        //         "lowestPrice24": "50080.0",
+        //         "volume24": "9065.2754",
+        //         "turnover24": "479159336.2299",
+        //         "openPrice24": "56073.8",
+        //         "openInterest": "2345.6022",
+        //         "bid1Price": "50600.0",
+        //         "bid1Size": "34.9932",
+        //         "ask1Price": "50600.1",
+        //         "ask1Size": "15.9622",
+        //         "ts": "1796374331883",
+        //         "fundingRateInterval": 8,
+        //         "nextFundingRateTime": "1796400000000",
+        //         "price24hPcnt": "-0.09761778"
         //     }
         //
-        let timestamp = this.safeInteger (ticker, 'timestamp');
-        if (timestamp === undefined) {
-            timestamp = this.safeTimestamp (ticker, 'lastTime');
-        }
-        const marketId = this.safeString (ticker, 'symbol');
-        const symbol = this.safeSymbol (marketId, market);
-        const tickerData = this.safeDict (ticker, 'ticker', {});
-        const marketResolved: Market = this.safeMarket (marketId, market);
-        const data = (this.safeBool (marketResolved, 'contract', false)) ? ticker : tickerData;
+        // fetchTickers
+        //
+        //     {
+        //         "s": "BTCUSDT",
+        //         "t": "1796374338932",
+        //         "c": "50575.2",
+        //         "o": "56073.8",
+        //         "h": "56125.0",
+        //         "l": "50080.0",
+        //         "v": "9065.7963",
+        //         "u": "479185692.0501",
+        //         "p": "-0.09806006",
+        //         "b": "50580.4",
+        //         "bs": "7.9333",
+        //         "a": "50580.5",
+        //         "as": "11.4238",
+        //         "i": "50605.1",
+        //         "m": "50585.5",
+        //         "f": "0.00000885",
+        //         "fi": 8,
+        //         "n": "1796400000000",
+        //         "oi": "2346.5558"
+        //     }
+        //
+        const marketId = this.safeString2 (ticker, 'symbol', 's');
+        const marketOrUndefined = this.safeMarket (marketId, market);
+        const timestamp = this.safeInteger2 (ticker, 'ts', 't');
+        const last = this.safeString2 (ticker, 'lastPrice', 'c');
+        const percentage = this.safeString2 (ticker, 'price24hPcnt', 'p');
         return this.safeTicker ({
-            'symbol': symbol,
+            'symbol': marketOrUndefined['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'high': this.safeString2 (data, 'high', 'highestPrice'),
-            'low': this.safeString2 (data, 'low', 'lowestPrice'),
-            'bid': undefined,
-            'bidVolume': undefined,
-            'ask': undefined,
-            'askVolume': undefined,
+            'high': this.safeString2 (ticker, 'highestPrice24', 'h'),
+            'low': this.safeString2 (ticker, 'lowestPrice24', 'l'),
+            'bid': this.safeString2 (ticker, 'bid1Price', 'b'),
+            'bidVolume': this.safeString2 (ticker, 'bid1Size', 'bs'),
+            'ask': this.safeString2 (ticker, 'ask1Price', 'a'),
+            'askVolume': this.safeString2 (ticker, 'ask1Size', 'as'),
             'vwap': undefined,
-            'open': this.safeString (data, 'openPrice'),
-            'close': undefined,
-            'last': this.safeString2 (data, 'latest', 'lastPrice'),
+            'open': this.safeString2 (ticker, 'openPrice24', 'o'),
+            'close': last,
+            'last': last,
             'previousClose': undefined,
             'change': undefined,
-            'percentage': this.safeString (data, 'change'),
+            'percentage': Precise.stringMul (percentage, '100'),
             'average': undefined,
-            'baseVolume': this.safeString2 (data, 'vol', 'volume'),
-            'quoteVolume': this.safeString (data, 'turnover'),
+            'baseVolume': this.safeString2 (ticker, 'volume24', 'v'),
+            'quoteVolume': this.safeString2 (ticker, 'turnover24', 'u'),
+            'markPrice': this.safeString2 (ticker, 'markPrice', 'm'),
+            'indexPrice': this.safeString2 (ticker, 'indexPrice', 'i'),
             'info': ticker,
-        }, marketResolved);
+        }, marketOrUndefined);
     }
 
     /**
      * @method
      * @name lbank#fetchTicker
      * @description fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-     * @see https://www.lbank.com/en-US/docs/index.html#query-current-market-data-new
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-tickers
      * @param {string} symbol unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
@@ -810,38 +917,14 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (this.safeBool (market, 'swap', false)) {
-            const responseForSwap = await this.fetchTickers ([ market['symbol'] ], params);
-            const swapTicker = this.safeDict (responseForSwap, market['symbol']);
-            return swapTicker as Ticker;
-        }
         const request: Dict = {
-            'symbol': market['id'],
+            'category': market['contract'] ? 'linear' : 'spot',
+            'symbols': [ market['id'] ],
         };
-        const response = await this.spotPublicGetTicker24hr (this.extend (request, params));
-        //
-        //     {
-        //         "result": "true",
-        //         "data": [
-        //             {
-        //                 "symbol": "btc_usdt",
-        //                 "ticker": {
-        //                     "high": "29695.57",
-        //                     "vol": "6890.2789",
-        //                     "low": "29110",
-        //                     "change": "0.58",
-        //                     "turnover": "202769821.06",
-        //                     "latest": "29405.98"
-        //                 },
-        //                 "timestamp": :1692064274908
-        //             }
-        //         ],
-        //         "error_code": 0,
-        //         "ts": :1692064276872
-        //     }
-        //
-        const data = this.safeList (response, 'data', []);
-        const first = this.safeDict (data, 0, {});
+        const response = await this.v3PublicPostMarketTickers (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        const first = this.safeDict (list, 0, {});
         return this.parseTicker (first, market);
     }
 
@@ -849,281 +932,137 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchTickers
      * @description fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-     * @see https://www.lbank.com/en-US/docs/index.html#query-current-market-data-new
-     * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-all-tickers
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', default is 'spot'
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     override async fetchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let market: Market = undefined;
-        const symbolsNormalized = this.marketSymbols (symbols);
-        if (symbolsNormalized !== undefined) {
-            const symbolsLength = symbolsNormalized.length;
-            if (symbolsLength > 0) {
-                market = this.market (symbolsNormalized[0]);
-            }
-        }
-        const request: Dict = {};
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['productGroup'] = 'SwapU';
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketData (this.extend (request, paramsMarketType));
-        } else {
-            request['symbol'] = 'all';
-            response = await this.spotPublicGetTicker24hr (this.extend (request, paramsMarketType));
-        }
-        //
-        // spot
-        //
-        //     {
-        //         "result": "true",
-        //         "data": [
-        //             {
-        //                 "symbol": "btc_usdt",
-        //                 "ticker": {
-        //                     "high": "29695.57",
-        //                     "vol": "6890.2789",
-        //                     "low": "29110",
-        //                     "change": "0.58",
-        //                     "turnover": "202769821.06",
-        //                     "latest": "29405.98"
-        //                 },
-        //                 "timestamp": :1692064274908
-        //             }
-        //         ],
-        //         "error_code": 0,
-        //         "ts": :1692064276872
-        //     }
-        //
-        // swap
-        //
-        //     {
-        //         "data": [
-        //             {
-        //                 "prePositionFeeRate": "0.000053",
-        //                 "volume": "2435.459",
-        //                 "symbol": "BTCUSDT",
-        //                 "highestPrice": "29446.5",
-        //                 "lowestPrice": "29362.9",
-        //                 "openPrice": "29419.5",
-        //                 "markedPrice": "29385.1",
-        //                 "turnover": "36345526.2438402",
-        //                 "lastPrice": "29387.0"
-        //             },
-        //         ],
-        //         "error_code": 0,
-        //         "msg": "Success",
-        //         "result": "true",
-        //         "success": true
-        //     }
-        //
-        const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTickers (data, symbolsNormalized);
+        const symbolsUnified = this.marketSymbols (symbols, undefined, true, true);
+        const market = this.getMarketFromSymbols (symbolsUnified);
+        const [ category, paramsRest ] = this.handleCategoryAndParams ('fetchTickers', market, params);
+        const request: Dict = {
+            'category': category,
+        };
+        const response = await this.v3PublicPostMarketTickersFull (this.extend (request, paramsRest));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseTickers (list, symbolsUnified);
     }
 
     /**
      * @method
      * @name lbank#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://www.lbank.com/en-US/docs/index.html#query-market-depth
-     * @see https://www.lbank.com/en-US/docs/contract.html#get-handicap
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-order-book
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] the maximum amount of order book entries to return, default is 5, maximum is 200
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbols
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const limitResolved = (limit === undefined) ? 60 : limit;
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
         };
-        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrderBook', market, params);
-        let response: Dict;
-        if (type === 'swap') {
-            request['depth'] = limitResolved;
-            response = await this.contractPublicGetCfdOpenApiV1PubMarketOrder (this.extend (request, paramsMarketType));
-        } else {
-            request['size'] = limitResolved;
-            response = await this.spotPublicGetDepth (this.extend (request, paramsMarketType));
+        if (limit !== undefined) {
+            request['depth'] = limit;
         }
-        //
-        // spot
-        //
-        //     {
-        //         "result": "true",
-        //         "data": {
-        //             "asks": [
-        //                 ["29243.37", "2.8783"],
-        //                 ["29243.39", "2.2842"],
-        //                 ["29243.4", "0.0337"]
-        //             ],
-        //             "bids": [
-        //                 ["29243.36", "1.5258"],
-        //                 ["29243.34", "0.8218"],
-        //                 ["29243.28", "1.285"]
-        //             ],
-        //             "timestamp": :1692157328820
-        //         },
-        //         "error_code": 0,
-        //         "ts": :1692157328820
-        //     }
-        //
-        // swap
+        const response = await this.v3PublicPostMarketDepth (this.extend (request, params));
         //
         //     {
+        //         "code": 200,
+        //         "message": "Success",
         //         "data": {
         //             "symbol": "BTCUSDT",
-        //             "asks": [
-        //                 {
-        //                     "volume": "14.6535",
-        //                     "price": "29234.2",
-        //                     "orders": "1"
-        //                 },
-        //             ],
-        //             "bids": [
-        //                 {
-        //                     "volume": "13.4899",
-        //                     "price": "29234.1",
-        //                     "orders": "4"
-        //                 },
-        //             ]
+        //             "snapshotTime": "1796374177776",
+        //             "bids": [ { "price": "50594", "quantity": "11.7192" } ],
+        //             "asks": [ { "price": "50594.1", "quantity": "7.1269" } ],
+        //             "lastPrice": "50594"
         //         },
-        //         "error_code": 0,
-        //         "msg": "Success",
-        //         "result": "true",
-        //         "success": true
+        //         "extras": null
         //     }
         //
-        const orderbook = this.safeDict (response, 'data', {});
-        const timestamp = this.milliseconds ();
-        if (this.safeBool (market, 'swap', false)) {
-            return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
-        }
-        return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks');
+        const data = this.safeDict (response, 'data', {});
+        const timestamp = this.safeInteger (data, 'snapshotTime');
+        return this.parseOrderBook (data, market['symbol'], timestamp, 'bids', 'asks', 'price', 'quantity');
     }
 
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
         //
-        // fetchTrades (old) spotPublicGetTrades
+        // fetchTrades
         //
-        //      {
-        //          "date_ms":1647021989789,
-        //          "amount":0.0028,
-        //          "price":38804.2,
-        //          "type":"buy",
-        //          "tid":"52d5616ee35c43019edddebe59b3e094"
-        //      }
+        //     {
+        //         "execId": "f05fb46b-91e6-4331-8cca-7bdf8bbd5cbb.0",
+        //         "price": "50575.3",
+        //         "size": "0.0002",
+        //         "side": "BUY",
+        //         "ts": "1796374336892",
+        //         "isBuyerMaker": false
+        //     }
         //
+        // fetchMyTrades
         //
-        // fetchTrades (new) spotPublicGetTradesSupplement
+        //     {
+        //         "symbol": "BTCUSDT",
+        //         "symbolId": 10013,
+        //         "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+        //         "side": "BUY",
+        //         "execPrice": "1.3",
+        //         "execQty": "25.13",
+        //         "execFee": "0.0003",
+        //         "execValue": "32.669",
+        //         "execTime": "1793241426035",
+        //         "execId": "bc068b15-d04e-4bcc-9dde-f47a2f64b57d",
+        //         "settleCoin": "USDT",
+        //         "liquidityRole": "Taker",
+        //         "orderType": "LIMIT"
+        //     }
         //
-        //      {
-        //          "quoteQty":1675.048485,
-        //          "price":0.127545,
-        //          "qty":13133,
-        //          "id":"3589541dc22e4357b227283650f714e2",
-        //          "time":1648058297110,
-        //          "isBuyerMaker":false
-        //      }
-        //
-        // fetchMyTrades (private)
-        //
-        //      {
-        //          "orderUuid":"38b4e7a4-14f6-45fd-aba1-1a37024124a0",
-        //          "tradeFeeRate":0.0010000000,
-        //          "dealTime":1648500944496,
-        //          "dealQuantity":30.00000000000000000000,
-        //          "tradeFee":0.00453300000000000000,
-        //          "txUuid":"11f3850cc6214ea3b495adad3a032794",
-        //          "dealPrice":0.15111300000000000000,
-        //          "dealVolumePrice":4.53339000000000000000,
-        //          "tradeType":"sell_market"
-        //      }
-        //
-        let timestamp = this.safeInteger2 (trade, 'date_ms', 'time');
-        if (timestamp === undefined) {
-            timestamp = this.safeInteger (trade, 'dealTime');
-        }
-        let amountString = this.safeString2 (trade, 'amount', 'qty');
-        if (amountString === undefined) {
-            amountString = this.safeString (trade, 'dealQuantity');
-        }
-        let priceString = this.safeString (trade, 'price');
-        if (priceString === undefined) {
-            priceString = this.safeString (trade, 'dealPrice');
-        }
-        let costString = this.safeString (trade, 'quoteQty');
-        if (costString === undefined) {
-            costString = this.safeString (trade, 'dealVolumePrice');
-        }
-        let side = this.safeString2 (trade, 'tradeType', 'type');
-        let type: Str = undefined;
-        let takerOrMaker: Str = undefined;
-        if (side !== undefined) {
-            const parts = side.split ('_');
-            side = this.safeString (parts, 0);
-            const typePart = this.safeString (parts, 1);
-            type = 'limit';
-            takerOrMaker = 'taker';
-            if (typePart !== undefined) {
-                if (typePart === 'market') {
-                    type = 'market';
-                } else if (typePart === 'maker') {
-                    takerOrMaker = 'maker';
-                }
-            }
-        }
-        let id = this.safeString2 (trade, 'tid', 'id');
-        if (id === undefined) {
-            id = this.safeString (trade, 'txUuid');
-        }
-        const order = this.safeString (trade, 'orderUuid');
-        const symbol = this.safeSymbol (undefined, market);
-        let fee: FeeString = undefined;
-        const feeCost = this.safeString (trade, 'tradeFee');
+        const marketId = this.safeString (trade, 'symbol');
+        const marketOrUndefined = this.safeMarket (marketId, market);
+        const timestamp = this.safeInteger2 (trade, 'ts', 'execTime');
+        let fee: NullableDict = undefined;
+        const feeCost = this.safeString (trade, 'execFee');
         if (feeCost !== undefined) {
-            const feeCurr = (side === 'buy') ? this.safeString (market, 'base') : this.safeString (market, 'quote');
             fee = {
                 'cost': feeCost,
-                'currency': feeCurr,
-                'rate': this.safeString (trade, 'tradeFeeRate'),
+                'currency': this.safeCurrencyCode (this.safeString (trade, 'settleCoin')),
             };
         }
         return this.safeTrade ({
+            'id': this.safeString (trade, 'execId'),
+            'info': trade,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': symbol,
-            'id': id,
-            'order': order,
-            'type': type,
-            'takerOrMaker': takerOrMaker,
-            'side': side,
-            'price': priceString,
-            'amount': amountString,
-            'cost': costString,
+            'symbol': marketOrUndefined['symbol'],
+            'order': this.safeString (trade, 'orderId'),
+            'type': this.parseOrderType (this.safeString (trade, 'orderType')),
+            'side': this.safeStringLower (trade, 'side'),
+            'takerOrMaker': this.safeStringLower (trade, 'liquidityRole'),
+            'price': this.safeString2 (trade, 'price', 'execPrice'),
+            'amount': this.safeString2 (trade, 'size', 'execQty'),
+            'cost': this.safeString (trade, 'execValue'),
             'fee': fee,
-            'info': trade,
-        }, market);
+        }, marketOrUndefined);
     }
 
     /**
      * @method
      * @name lbank#fetchTrades
      * @description get the list of most recent trades for a particular symbol
-     * @see https://www.lbank.com/en-US/docs/index.html#query-historical-transactions
-     * @see https://www.lbank.com/en-US/docs/index.html#recent-transactions-list
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-recent-trades
      * @param {string} symbol unified symbol of the market to fetch trades for
-     * @param {int} [since] timestamp in ms of the earliest trade to fetch
-     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {int} [since] not used by lbank.fetchTrades
+     * @param {int} [limit] the maximum amount of trades to fetch, default is 100, maximum is 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
@@ -1133,64 +1072,37 @@ export default class lbank extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
         };
-        if (since !== undefined) {
-            request['time'] = since;
-        }
         if (limit !== undefined) {
-            request['size'] = Math.min (limit, 600);
-        } else {
-            request['size'] = 600; // max
+            request['limit'] = Math.min (limit, 100);
         }
-        const options = this.safeDict (this.options, 'fetchTrades', {});
-        const defaultMethod = this.safeString (options, 'method', 'spotPublicGetTrades');
-        const method = this.safeString (params, 'method', defaultMethod);
-        const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
-        if (method === 'spotPublicGetSupplementTrades') {
-            response = await this.spotPublicGetSupplementTrades (this.extend (request, paramsOmitted));
-        } else {
-            response = await this.spotPublicGetTrades (this.extend (request, paramsOmitted));
-        }
-        //
-        //      {
-        //          "result":"true",
-        //          "data": [
-        //              {
-        //                  "date_ms":1647021989789,
-        //                  "amount":0.0028,
-        //                  "price":38804.2,
-        //                  "type":"buy",
-        //                  "tid":"52d5616ee35c43019edddebe59b3e094"
-        //               }
-        //           ],
-        //           "error_code":0,
-        //           "ts":1647021999308
-        //      }
-        //
-        const trades: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTrades (trades, market, since, limit);
+        const response = await this.v3PublicPostMarketTrades (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseTrades (list, market, since, limit);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
         //
-        //   [
-        //     1482311500, // timestamp
-        //     5423.23,    // open
-        //     5472.80,    // high
-        //     5516.09,    // low
-        //     5462,       // close
-        //     234.3250    // volume
-        //   ],
+        //     {
+        //         "timestamp": "1796367600000",
+        //         "open": "51448.2",
+        //         "high": "51592.8",
+        //         "low": "50145.1",
+        //         "close": "50593.8",
+        //         "qty": "386.7404",
+        //         "amount": "19663380.65564"
+        //     }
         //
         return [
-            this.safeTimestamp (ohlcv, 0), // timestamp
-            this.safeNumber (ohlcv, 1), // open
-            this.safeNumber (ohlcv, 2), // high
-            this.safeNumber (ohlcv, 3), // low
-            this.safeNumber (ohlcv, 4), // close
-            this.safeNumber (ohlcv, 5), // volume
+            this.safeInteger (ohlcv, 'timestamp'),
+            this.safeNumber (ohlcv, 'open'),
+            this.safeNumber (ohlcv, 'high'),
+            this.safeNumber (ohlcv, 'low'),
+            this.safeNumber (ohlcv, 'close'),
+            this.safeNumber (ohlcv, 'qty'),
         ];
     }
 
@@ -1198,246 +1110,104 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchOHLCV
      * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://www.lbank.com/en-US/docs/index.html#query-k-bar-data
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-klines
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [limit] the maximum amount of candles to fetch, maximum is 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
+     * @param {string} [params.price] *swap only* 'mark' or 'index' for mark price and index price candles
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
-        // endpoint doesnt work
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const limitResolved = this.parseToInt ((limit === undefined) ? 100 : Math.min (limit, 2000));
-        const duration = this.parseTimeframe (timeframe);
-        const now = this.milliseconds ();
-        const defaultSince = now - (duration * 1000 * limitResolved);
-        let sinceResolved: Int = defaultSince;
-        let parsedSince = this.parseToInt (defaultSince / 1000);
-        if (since !== undefined) {
-            sinceResolved = since;
-            parsedSince = this.parseToInt (since / 1000);
-        }
-        const parsedLimit: int = Math.min (limitResolved + 1, 2000); // max 2000;
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
-            'type': this.safeString (this.timeframes, timeframe, timeframe),
-            'time': parsedSince,
-            'size': parsedLimit,
+            'interval': this.safeString (this.timeframes, timeframe, timeframe),
         };
-        const response = await this.spotPublicGetKline (this.extend (request, params));
-        const ohlcvs = this.safeList (response, 'data', []);
-        //
-        //
-        // [
-        //   [
-        //     1482311500,
-        //     5423.23,
-        //     5472.80,
-        //     5516.09,
-        //     5462,
-        //     234.3250
-        //   ],
-        //   [
-        //     1482311400,
-        //     5432.52,
-        //     5459.87,
-        //     5414.30,
-        //     5428.23,
-        //     213.7329
-        //   ]
-        // ]
-        //
-        return this.parseOHLCVs (ohlcvs, market, timeframe, sinceResolved, limitResolved);
-    }
-
-    override parseBalance (response: Dict): Balances {
-        //
-        // spotPrivatePostUserInfo
-        //
-        //      {
-        //          "toBtc": {
-        //              "egc:": "0",
-        //              "iog": "0",
-        //              "ksm": "0",
-        //              },
-        //          "freeze": {
-        //              "egc": "0",
-        //              "iog": "0",
-        //              "ksm": "0" ,
-        //              },
-        //          "asset": {
-        //              "egc": "0",
-        //              "iog": "0",
-        //              "ksm": "0",
-        //              },
-        //          "free": {
-        //              "egc": "0",
-        //              "iog": "0",
-        //              "ksm": "0",
-        //              }
-        //      }
-        //
-        // spotPrivatePostSupplementUserInfoAccount
-        //
-        //      {
-        //          "balances":[
-        //              {
-        //                  "asset":"lbk",
-        //                  "free":"0",
-        //                  "locked":"0"
-        //              }, ...
-        //          ]
-        //      }
-        //
-        // spotPrivatePostSupplementUserInfo
-        //
-        //      [
-        //          {
-        //              "usableAmt":"31.45130723",
-        //              "assetAmt":"31.45130723",
-        //              "networkList":[
-        //                  {
-        //                      "isDefault":true,
-        //                      "withdrawFeeRate":"",
-        //                      "name":"bep20(bsc)",
-        //                      "withdrawMin":30,
-        //                      "minLimit":0.0001,
-        //                      "minDeposit":0.0001,
-        //                      "feeAssetCode":"doge",
-        //                      "withdrawFee":"30",
-        //                      "type":1,
-        //                      "coin":"doge",
-        //                      "network":"bsc"
-        //                  },
-        //                  {
-        //                      "isDefault":false,
-        //                      "withdrawFeeRate":"",
-        //                      "name":"dogecoin",
-        //                      "withdrawMin":10,
-        //                      "minLimit":0.0001,
-        //                      "minDeposit":10,
-        //                      "feeAssetCode":"doge",
-        //                      "withdrawFee":"10",
-        //                      "type":1,
-        //                      "coin":"doge",
-        //                      "network":"dogecoin"
-        //                  }
-        //              ],
-        //              "freezeAmt":"0",
-        //              "coin":"doge"
-        //          }, ...
-        //      ]
-        //
-        const timestamp = this.safeInteger (response, 'ts');
-        const result: Dict = {
-            'info': response,
-            'timestamp': timestamp,
-            'datetime': this.iso8601 (timestamp),
-        };
-        const data = this.safeDict (response, 'data');
-        // from spotPrivatePostUserInfo
-        const toBtc = this.safeDict (data, 'toBtc');
-        if (toBtc !== undefined) {
-            const used = this.safeDict (data, 'freeze', {});
-            const free = this.safeDict (data, 'free', {});
-            const currencies = Object.keys (free);
-            for (let i = 0; i < currencies.length; i++) {
-                const currencyId = currencies[i];
-                const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
-                account['used'] = this.safeString (used, currencyId);
-                account['free'] = this.safeString (free, currencyId);
-                if (code !== undefined) {
-                    result[code] = account;
-                }
-            }
-            return this.safeBalance (result);
+        const until = this.safeInteger (params, 'until');
+        const price = this.safeString (params, 'price');
+        const paramsRest = this.omit (params, [ 'until', 'price' ]);
+        if (limit !== undefined) {
+            request['limit'] = Math.min (limit, 1000);
         }
-        // from spotPrivatePostSupplementUserInfoAccount
-        const balances = this.safeList (data, 'balances');
-        if (balances !== undefined) {
-            for (let i = 0; i < balances.length; i++) {
-                const item = this.safeDict (balances, i);
-                const currencyId = this.safeString (item, 'asset');
-                const codeInner = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
-                account['free'] = this.safeString (item, 'free');
-                account['used'] = this.safeString (item, 'locked');
-                if (codeInner !== undefined) {
-                    result[codeInner] = account;
+        if (market['contract']) {
+            // observed live on linear markets: the startTime is the upper bound, candles are returned backward from it,
+            // and an endTime older than the latest 1000 candles returns nothing, so only the startTime is sent
+            if (since !== undefined) {
+                const duration = this.parseTimeframe (timeframe) * 1000;
+                const count = (limit !== undefined) ? Math.min (limit, 1000) : 1000;
+                let upperBound = this.sum (since, duration * (count - 1));
+                if (until !== undefined) {
+                    upperBound = Math.min (upperBound, until);
                 }
+                request['startTime'] = upperBound;
+                request['limit'] = count;
+            } else if (until !== undefined) {
+                request['startTime'] = until;
             }
-            return this.safeBalance (result);
-        }
-        // from spotPrivatePostSupplementUserInfo
-        const isArray = Array.isArray (data);
-        if (isArray) {
-            for (let i = 0; i < data.length; i++) {
-                const item = this.safeDict (data, i);
-                const currencyId = this.safeString (item, 'coin');
-                const codeInner = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
-                account['free'] = this.safeString (item, 'usableAmt');
-                account['used'] = this.safeString (item, 'freezeAmt');
-                if (codeInner !== undefined) {
-                    result[codeInner] = account;
-                }
+        } else {
+            if (since !== undefined) {
+                request['startTime'] = since;
             }
-            return this.safeBalance (result);
+            if (until !== undefined) {
+                request['endTime'] = until;
+            }
         }
-        return this.safeBalance (result);
+        if (price !== undefined) {
+            request['type'] = price;
+        }
+        const response = await this.v3PublicPostMarketKline (this.extend (request, paramsRest));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        const candles = this.parseOHLCVs (list, market, timeframe, since, limit);
+        if (until === undefined) {
+            return candles;
+        }
+        const result: OHLCV[] = [];
+        for (let i = 0; i < candles.length; i++) {
+            const candleTimestamp = this.safeInteger (candles[i], 0, 0);
+            if (candleTimestamp <= until) {
+                result.push (candles[i]);
+            }
+        }
+        return result;
     }
 
     override parseFundingRate (ticker: NullableDict, market: Market = undefined): FundingRate {
-        // {
-        //     "symbol": "BTCUSDT",
-        //     "highestPrice": "69495.5",
-        //     "underlyingPrice": "68455.904",
-        //     "lowestPrice": "68182.1",
-        //     "openPrice": "68762.4",
-        //     "positionFeeRate": "0.0001",
-        //     "volume": "33534.2858",
-        //     "markedPrice": "68434.1",
-        //     "turnover": "1200636218.210558",
-        //     "positionFeeTime": "28800",
-        //     "lastPrice": "68427.3",
-        //     "nextFeeTime": "1730736000000",
-        //     "fundingRate": "0.0001",
-        // }
-        const marketId = this.safeString (ticker, 'symbol');
-        const symbol = this.safeSymbol (marketId, market);
-        const markPrice = this.safeNumber (ticker, 'markedPrice');
-        const indexPrice = this.safeNumber (ticker, 'underlyingPrice');
-        const fundingRate = this.safeNumber (ticker, 'fundingRate');
-        const fundingTime = this.safeInteger (ticker, 'nextFeeTime');
-        const positionFeeTime = this.safeInteger (ticker, 'positionFeeTime');
-        let intervalString: Str = undefined;
-        if (positionFeeTime !== undefined) {
-            const interval = this.parseToInt (positionFeeTime / 60 / 60);
-            intervalString = interval.toString () + 'h';
+        const marketId = this.safeString2 (ticker, 'symbol', 's');
+        const marketOrUndefined = this.safeMarket (marketId, market, undefined, 'swap');
+        const timestamp = this.safeInteger2 (ticker, 'ts', 't');
+        const fundingTimestamp = this.safeInteger2 (ticker, 'nextFundingRateTime', 'n');
+        const intervalHours = this.safeString2 (ticker, 'fundingRateInterval', 'fi');
+        let interval: Str = undefined;
+        if (intervalHours !== undefined) {
+            interval = intervalHours + 'h';
         }
         return {
             'info': ticker,
-            'symbol': symbol,
-            'markPrice': markPrice,
-            'indexPrice': indexPrice,
-            'fundingRate': fundingRate,
-            'fundingTimestamp': fundingTime,
-            'fundingDatetime': this.iso8601 (fundingTime),
-            'timestamp': undefined,
-            'datetime': undefined,
+            'symbol': marketOrUndefined['symbol'],
+            'markPrice': this.safeNumber2 (ticker, 'markPrice', 'm'),
+            'indexPrice': this.safeNumber2 (ticker, 'indexPrice', 'i'),
+            'interestRate': undefined,
+            'estimatedSettlePrice': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'fundingRate': this.safeNumber2 (ticker, 'fundingRate', 'f'),
+            'fundingTimestamp': fundingTimestamp,
+            'fundingDatetime': this.iso8601 (fundingTimestamp),
             'nextFundingRate': undefined,
             'nextFundingTimestamp': undefined,
             'nextFundingDatetime': undefined,
             'previousFundingRate': undefined,
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
-            'interval': intervalString,
+            'interval': interval,
         } as FundingRate;
     }
 
@@ -1445,7 +1215,7 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchFundingRate
      * @description fetch the current funding rate
-     * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-tickers
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
@@ -1455,135 +1225,256 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const responseForSwap = await this.fetchFundingRates ([ market['symbol'] ], params);
-        const fundingRate = this.safeDict (responseForSwap, market['symbol']);
-        return fundingRate as FundingRate;
+        if (!market['swap']) {
+            throw new BadSymbol (this.id + ' fetchFundingRate() supports swap markets only');
+        }
+        const request: Dict = {
+            'category': 'linear',
+            'symbols': [ market['id'] ],
+        };
+        const response = await this.v3PublicPostMarketTickers (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        const first = this.safeDict (list, 0, {});
+        return this.parseFundingRate (first, market);
     }
 
     /**
      * @method
      * @name lbank#fetchFundingRates
      * @description fetch the funding rate for multiple markets
-     * @see https://www.lbank.com/en-US/docs/contract.html#query-contract-market-list
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-all-tickers
      * @param {string[]|undefined} symbols list of unified market symbols
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
     override async fetchFundingRates (symbols: Strings = undefined, params: Dict = {}): Promise<FundingRates> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const symbolsUnified = this.marketSymbols (symbols);
         const request: Dict = {
-            'productGroup': 'SwapU',
+            'category': 'linear',
         };
-        const response = await this.contractPublicGetCfdOpenApiV1PubMarketData (this.extend (request, params));
-        // {
-        //     "data": [
-        //         {
+        const response = await this.v3PublicPostMarketTickersFull (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseFundingRates (list, symbolsUnified);
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchFundingRateHistory
+     * @description fetches historical funding rate prices
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-funding-rate-history
+     * @param {string} symbol unified symbol of the market to fetch the funding rate history for
+     * @param {int} [since] timestamp in ms of the earliest funding rate to fetch
+     * @param {int} [limit] the maximum amount of funding rate structures to fetch, default is 20, maximum is 100
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
+     */
+    override async fetchFundingRateHistory (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<FundingRateHistory[]> {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const request: Dict = {
+            'symbol': market['id'],
+        };
+        const until = this.safeInteger (params, 'until');
+        const paramsRest = this.omit (params, 'until');
+        if (since !== undefined) {
+            request['startTimeMs'] = since;
+        }
+        if (until !== undefined) {
+            request['endTimeMs'] = until;
+        }
+        if (limit !== undefined) {
+            request['size'] = Math.min (limit, 100);
+        }
+        const response = await this.v3PublicPostMarketFundingHistory (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
         //             "symbol": "BTCUSDT",
-        //             "highestPrice": "69495.5",
-        //             "underlyingPrice": "68455.904",
-        //             "lowestPrice": "68182.1",
-        //             "openPrice": "68762.4",
-        //             "positionFeeRate": "0.0001",
-        //             "volume": "33534.2858",
-        //             "markedPrice": "68434.1",
-        //             "turnover": "1200636218.210558",
-        //             "positionFeeTime": "28800",
-        //             "lastPrice": "68427.3",
-        //             "nextFeeTime": "1730736000000",
-        //             "fundingRate": "0.0001",
-        //         }
-        //     ],
-        //     "error_code": "0",
-        //     "msg": "Success",
-        //     "result": "true",
-        //     "success": True,
-        // }
-        const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseFundingRates (data, symbolsNormalized);
+        //             "startTimeMs": "1788598334610",
+        //             "endTimeMs": "1796374334610",
+        //             "pageIndex": 1,
+        //             "size": 2,
+        //             "total": 106,
+        //             "list": [
+        //                 { "id": "332249", "symbol": "BTCUSDT", "capitalRate": "0.0000117200", "fdRtTime": "1796371200000" }
+        //             ]
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        const rates = [];
+        for (let i = 0; i < list.length; i++) {
+            const entry = list[i];
+            const timestamp = this.safeInteger (entry, 'fdRtTime');
+            rates.push ({
+                'info': entry,
+                'symbol': market['symbol'],
+                'fundingRate': this.safeNumber (entry, 'capitalRate'),
+                'timestamp': timestamp,
+                'datetime': this.iso8601 (timestamp),
+            });
+        }
+        const sorted = this.sortBy (rates, 'timestamp');
+        return this.filterBySymbolSinceLimit (sorted, market['symbol'], since, limit) as FundingRateHistory[];
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchMarketLeverageTiers
+     * @description retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes for a single market
+     * @see https://www.lbank.com/apidocs/api-reference/market-data/get-risk-limits
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [leverage tiers structure]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}
+     */
+    override async fetchMarketLeverageTiers (symbol: string, params: Dict = {}): Promise<LeverageTier[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        if (!market['swap']) {
+            throw new BadSymbol (this.id + ' fetchMarketLeverageTiers() supports swap markets only');
+        }
+        const request: Dict = {
+            'symbol': market['id'],
+        };
+        const response = await this.v3PublicPostMarketRiskLimit (this.extend (request, params));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "list": [
+        //                 {
+        //                     "id": "1",
+        //                     "symbol": "BTCUSDT",
+        //                     "riskLimitValue": "1079859000000000",
+        //                     "maintenanceMargin": "0.0025",
+        //                     "initialMargin": "0.005",
+        //                     "maxLeverage": "200",
+        //                     "mmDeduction": "0"
+        //                 }
+        //             ]
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseMarketLeverageTiers (list, market);
+    }
+
+    override parseMarketLeverageTiers (info: any, market: Market = undefined): LeverageTier[] {
+        const tiers: LeverageTier[] = [];
+        let minNotional: Num = this.parseNumber ('0');
+        for (let i = 0; i < info.length; i++) {
+            const tier = info[i];
+            const marketId = this.safeString (tier, 'symbol');
+            const maxNotional = this.safeNumber (tier, 'riskLimitValue');
+            tiers.push ({
+                'tier': this.sum (i, 1),
+                'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
+                'currency': (market !== undefined) ? market['settle'] : undefined,
+                'minNotional': minNotional,
+                'maxNotional': maxNotional,
+                'maintenanceMarginRate': this.safeNumber (tier, 'maintenanceMargin'),
+                'maxLeverage': this.safeNumber (tier, 'maxLeverage'),
+                'info': tier,
+            });
+            minNotional = maxNotional;
+        }
+        return tiers;
+    }
+
+    override parseBalance (response: Dict): Balances {
+        //
+        //     {
+        //         "isMarginMode": true,
+        //         "accountId": 123456,
+        //         "currencyWalletList": [
+        //             {
+        //                 "currency": "USDT",
+        //                 "equity": "1000",
+        //                 "walletBalance": "1000",
+        //                 "marginBalance": "1000",
+        //                 "availableBalance": "900",
+        //                 "assetFrozenAmount": "0"
+        //             }
+        //         ],
+        //         "accountMode": "CROSS"
+        //     }
+        //
+        const result: Dict = {
+            'info': response,
+            'timestamp': undefined,
+            'datetime': undefined,
+        };
+        const data = this.safeDict (response, 'data', {});
+        const wallets = this.safeList (data, 'currencyWalletList', []);
+        for (let i = 0; i < wallets.length; i++) {
+            const wallet = wallets[i];
+            const code = this.safeCurrencyCode (this.safeString (wallet, 'currency')) as string;
+            const account = this.account ();
+            account['free'] = this.safeString (wallet, 'availableBalance');
+            account['used'] = this.safeString (wallet, 'assetFrozenAmount');
+            result[code] = account;
+        }
+        return this.safeBalance (result);
     }
 
     /**
      * @method
      * @name lbank#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
-     * @see https://www.lbank.com/en-US/docs/index.html#asset-information
-     * @see https://www.lbank.com/en-US/docs/index.html#account-information
-     * @see https://www.lbank.com/en-US/docs/index.html#get-all-coins-information
+     * @see https://www.lbank.com/apidocs/api-reference/accounts/get-wallet-balance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', default is 'spot'
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const options = this.safeDict (this.options, 'fetchBalance', {});
-        const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementUserInfo');
-        const method = this.safeString (params, 'method', defaultMethod);
-        let response: Dict;
-        if (method === 'spotPrivatePostSupplementUserInfoAccount') {
-            response = await this.spotPrivatePostSupplementUserInfoAccount ();
-        } else if (method === 'spotPrivatePostUserInfo') {
-            response = await this.spotPrivatePostUserInfo ();
-        } else {
-            response = await this.spotPrivatePostSupplementUserInfo ();
-        }
-        //
-        //    {
-        //        "result": "true",
-        //        "data": [
-        //            {
-        //                "usableAmt": "14.36",
-        //                "assetAmt": "14.36",
-        //                "networkList": [
-        //                    {
-        //                        "isDefault": false,
-        //                        "withdrawFeeRate": "",
-        //                        "name": "erc20",
-        //                        "withdrawMin": 30,
-        //                        "minLimit": 0.0001,
-        //                        "minDeposit": 20,
-        //                        "feeAssetCode": "usdt",
-        //                        "withdrawFee": "30",
-        //                        "type": 1,
-        //                        "coin": "usdt",
-        //                        "network": "eth"
-        //                    },
-        //                    ...
-        //                ],
-        //                "freezeAmt": "0",
-        //                "coin": "ada"
-        //            }
-        //        ],
-        //        "code": 0
-        //    }
-        //
-        const balanceResponse = (response === undefined) ? {} : response;
-        const balanceResult = this.parseBalance (balanceResponse);
-        if (balanceResult === undefined) {
-            throw new NullResponse (this.id + ' fetchBalance() returned empty response');
-        }
-        return balanceResult;
+        const [ category, paramsRest ] = this.handleCategoryAndParams ('fetchBalance', undefined, params);
+        const request: Dict = {
+            'category': category,
+        };
+        const response = await this.v3PrivateGetAccountWalletBalance (this.extend (request, paramsRest));
+        return this.parseBalance (response);
     }
 
     parseTradingFee (fee: Dict, market: Market = undefined): TradingFeeInterface {
         //
-        //      {
-        //          "symbol":"skt_usdt",
-        //          "makerCommission":"0.10",
-        //          "takerCommission":"0.10"
-        //      }
+        //     {
+        //         "category": "linear",
+        //         "symbol": "BTCUSDT",
+        //         "makerFeeRate": "0.0002",
+        //         "takerFeeRate": "0.00055",
+        //         "forceCloseRate": "0.0006"
+        //     }
         //
         const marketId = this.safeString (fee, 'symbol');
-        const symbol = this.safeSymbol (marketId);
         return {
             'info': fee,
-            'symbol': symbol,
-            'maker': this.safeNumber (fee, 'makerCommission'),
-            'taker': this.safeNumber (fee, 'takerCommission'),
-            'percentage': undefined,
+            'symbol': this.safeSymbol (marketId, market),
+            'maker': this.safeNumber (fee, 'makerFeeRate'),
+            'taker': this.safeNumber (fee, 'takerFeeRate'),
+            'percentage': true,
             'tierBased': undefined,
         };
     }
@@ -1592,50 +1483,32 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchTradingFee
      * @description fetch the trading fees for a market
-     * @see https://www.lbank.com/en-US/docs/index.html#transaction-fee-rate-query
+     * @see https://www.lbank.com/apidocs/api-reference/accounts/get-fee-rate
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
      */
     override async fetchTradingFee (symbol: string, params: Dict = {}): Promise<TradingFeeInterface> {
-        const market = this.market (symbol);
-        const result = await this.fetchTradingFees (this.extend (params, { 'category': market['id'] }));
-        const fee = this.safeDict (result, symbol);
-        return fee as TradingFeeInterface;
-    }
-
-    /**
-     * @method
-     * @name lbank#fetchTradingFees
-     * @description fetch the trading fees for multiple markets
-     * @see https://www.lbank.com/en-US/docs/index.html#transaction-fee-rate-query
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
-     */
-    override async fetchTradingFees (params: Dict = {}): Promise<TradingFees> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const request: Dict = {};
-        const response = await this.spotPrivatePostSupplementCustomerTradeFee (this.extend (request, params));
-        const fees = this.safeList (response, 'data', []);
-        const result: Dict = {};
-        for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee (fees[i]);
-            const symbol = fee['symbol'];
-            if (symbol !== undefined) {
-                result[symbol] = fee;
-            }
-        }
-        return result;
+        const market = this.market (symbol);
+        const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
+            'symbol': market['id'],
+        };
+        const response = await this.v3PrivateGetAccountFeeRate (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        const first = this.safeDict (list, 0, {});
+        return this.parseTradingFee (first, market);
     }
 
     /**
      * @method
      * @name lbank#createMarketBuyOrderWithCost
      * @description create a market buy order by providing the symbol and cost
-     * @see https://www.lbank.com/en-US/docs/index.html#place-order
-     * @see https://www.lbank.com/en-US/docs/index.html#place-an-order
+     * @see https://www.lbank.com/apidocs/api-reference/trading/create-order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {float} cost how much you want to trade in units of the quote currency
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1649,22 +1522,124 @@ export default class lbank extends Exchange {
         if (!this.safeBool (market, 'spot', false)) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
-        params['createMarketBuyOrderRequiresPrice'] = false;
-        return await this.createOrder (symbol, 'market', 'buy', cost, undefined, params);
+        const request: Dict = {
+            'createMarketBuyOrderRequiresPrice': false,
+        };
+        return await this.createOrder (symbol, 'market', 'buy', cost, undefined, this.extend (request, params));
     }
 
     /**
+     * @ignore
      * @method
-     * @name lbank#createOrder
-     * @description create a trade order
-     * @see https://www.lbank.com/en-US/docs/index.html#place-order
-     * @see https://www.lbank.com/en-US/docs/index.html#place-an-order
+     * @name lbank#createOrderRequest
+     * @description builds the request for creating an order
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
      * @param {float} amount how much of currency you want to trade in units of base currency
      * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} the request to be sent to the exchange
+     */
+    createOrderRequest (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Dict {
+        const market = this.market (symbol);
+        const isMarket = (type === 'market');
+        const isBuy = (side === 'buy');
+        const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
+            'symbol': market['id'],
+            'side': isBuy ? 'BUY' : 'SELL',
+            'orderType': isMarket ? 'Market' : 'Limit',
+        };
+        const [ requiresPrice, paramsPrice ] = this.handleOptionAndParams (params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+        const cost = this.safeString (paramsPrice, 'cost');
+        if (market['spot'] && isMarket && isBuy) {
+            // spot market buy orders are sized in the quote currency
+            if (cost !== undefined) {
+                request['qty'] = this.costToPrecision (symbol, cost);
+            } else if (requiresPrice) {
+                if (price === undefined) {
+                    throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
+                }
+                const amountString = this.numberToString (amount);
+                const priceString = this.numberToString (price);
+                request['qty'] = this.costToPrecision (symbol, Precise.stringMul (amountString, priceString));
+            } else {
+                request['qty'] = this.costToPrecision (symbol, amount);
+            }
+        } else {
+            request['qty'] = this.amountToPrecision (symbol, amount);
+        }
+        if (!isMarket) {
+            request['price'] = this.priceToPrecision (symbol, price);
+        }
+        const timeInForce = this.safeStringUpper (paramsPrice, 'timeInForce');
+        const [ postOnly, paramsPostOnly ] = this.handlePostOnly (isMarket, timeInForce === 'POSTONLY', paramsPrice);
+        if (postOnly) {
+            request['timeInForce'] = 'PostOnly';
+        } else if ((timeInForce !== undefined) && (timeInForce !== 'PO')) {
+            request['timeInForce'] = timeInForce;
+        }
+        const clientOrderId = this.safeString (paramsPostOnly, 'clientOrderId');
+        if (clientOrderId !== undefined) {
+            request['orderLinkId'] = clientOrderId;
+        }
+        const triggerPrice = this.safeString2 (paramsPostOnly, 'triggerPrice', 'stopPrice');
+        let paramsTrigger = paramsPostOnly;
+        if (triggerPrice !== undefined) {
+            const [ triggerDirection, paramsDirection ] = this.handleTriggerDirectionAndParams (paramsPostOnly);
+            paramsTrigger = paramsDirection;
+            request['triggerPrice'] = this.priceToPrecision (symbol, triggerPrice);
+            request['triggerDirection'] = (triggerDirection === 'ascending') ? 1 : 2;
+        }
+        const stopLoss = this.safeDict (paramsTrigger, 'stopLoss');
+        if (stopLoss !== undefined) {
+            request['stopLoss'] = this.priceToPrecision (symbol, this.safeString (stopLoss, 'triggerPrice'));
+        }
+        const takeProfit = this.safeDict (paramsTrigger, 'takeProfit');
+        if (takeProfit !== undefined) {
+            request['takeProfit'] = this.priceToPrecision (symbol, this.safeString (takeProfit, 'triggerPrice'));
+        }
+        if (market['contract']) {
+            const reduceOnly = this.safeBool (paramsTrigger, 'reduceOnly', false);
+            if (reduceOnly) {
+                request['reduceOnly'] = true;
+            }
+            const hedged = this.safeBool (paramsTrigger, 'hedged', false);
+            if (hedged) {
+                // 1 is the long side and 2 is the short side of a two-way position
+                const isLong = (isBuy && !reduceOnly) || (!isBuy && reduceOnly);
+                request['positionIdx'] = isLong ? 1 : 2;
+            }
+        }
+        const paramsRest = this.omit (paramsTrigger, [ 'cost', 'timeInForce', 'postOnly', 'clientOrderId', 'triggerPrice', 'stopPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'hedged' ]);
+        return this.extend (request, paramsRest);
+    }
+
+    /**
+     * @method
+     * @name lbank#createOrder
+     * @description create a trade order
+     * @see https://www.lbank.com/apidocs/api-reference/trading/create-order
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much of currency you want to trade in units of base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.timeInForce] 'GTC', 'IOC', 'FOK' or 'PO'
+     * @param {bool} [params.postOnly] true to place a post-only order
+     * @param {string} [params.clientOrderId] a custom order id, up to 36 characters
+     * @param {float} [params.cost] *spot market buy only* the quote quantity to spend
+     * @param {bool} [params.reduceOnly] *swap only* true if the order may only reduce a position
+     * @param {bool} [params.hedged] *swap only* true when the account is in two-way position mode
+     * @param {float} [params.triggerPrice] the price at which a conditional order is triggered
+     * @param {string} [params.triggerDirection] 'ascending' or 'descending', required with triggerPrice
+     * @param {string} [params.triggerBy] 'LastPrice' or 'MarkPrice', the price type the trigger is compared with
+     * @param {object} [params.takeProfit] *swap only* takeProfit object attached to the order
+     * @param {float} [params.takeProfit.triggerPrice] take profit trigger price
+     * @param {object} [params.stopLoss] *swap only* stopLoss object attached to the order
+     * @param {float} [params.stopLoss.triggerPrice] stop loss trigger price
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
@@ -1672,275 +1647,233 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const clientOrderId = this.safeString2 (params, 'custom_id', 'clientOrderId');
-        const postOnly = this.safeBool (params, 'postOnly', false);
-        const timeInForce = this.safeStringUpper (params, 'timeInForce');
-        let paramsRequest: Dict = this.omit (params, [ 'custom_id', 'clientOrderId', 'timeInForce', 'postOnly' ]);
+        const request = this.createOrderRequest (symbol, type, side, amount, price, params);
+        const response = await this.v3PrivatePostOrderCreate (request);
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "orderId": "example_order_id",
+        //             "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        return this.parseOrder (data, market);
+    }
+
+    /**
+     * @method
+     * @name lbank#editOrder
+     * @description edit a trade order
+     * @see https://www.lbank.com/apidocs/api-reference/trading/amend-order
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market to edit an order in
+     * @param {string} type not used by lbank.editOrder
+     * @param {string} side not used by lbank.editOrder
+     * @param {float} [amount] the new total amount of the order, in units of base currency
+     * @param {float} [price] the new price of the order
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] the custom order id, used instead of id
+     * @param {float} [params.triggerPrice] the new trigger price of a conditional order
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
         };
-        const ioc = (timeInForce === 'IOC');
-        const fok = (timeInForce === 'FOK');
-        const maker = ((postOnly) || (timeInForce === 'PO'));
-        if ((type === 'market') && (ioc || fok || maker)) {
-            throw new InvalidOrder (this.id + ' createOrder () does not allow market FOK, IOC, or postOnly orders. Only limit IOC, FOK, and postOnly orders are allowed');
-        }
-        if (type === 'limit') {
-            request['type'] = side;
-            request['price'] = this.priceToPrecision (symbol, price);
-            request['amount'] = this.amountToPrecision (symbol, amount);
-            if (ioc) {
-                request['type'] = side + '_' + 'ioc';
-            } else if (fok) {
-                request['type'] = side + '_' + 'fok';
-            } else if (maker) {
-                request['type'] = side + '_' + 'maker';
-            }
-        } else if (type === 'market') {
-            if (side === 'sell') {
-                request['type'] = side + '_' + 'market';
-                request['amount'] = this.amountToPrecision (symbol, amount);
-            } else if (side === 'buy') {
-                request['type'] = side + '_' + 'market';
-                let quoteAmount: Str = undefined;
-                let createMarketBuyOrderRequiresPrice = true;
-                [ createMarketBuyOrderRequiresPrice, paramsRequest ] = this.handleOptionBoolAndParams (paramsRequest, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                const cost = this.safeNumber (paramsRequest, 'cost');
-                paramsRequest = this.omit (paramsRequest, 'cost');
-                if (cost !== undefined) {
-                    quoteAmount = this.costToPrecision (symbol, cost);
-                } else if (createMarketBuyOrderRequiresPrice) {
-                    if (price === undefined) {
-                        throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
-                    } else {
-                        const amountString = this.numberToString (amount);
-                        const priceString = this.numberToString (price);
-                        const costRequest = Precise.stringMul (amountString, priceString);
-                        quoteAmount = this.costToPrecision (symbol, costRequest);
-                    }
-                } else {
-                    quoteAmount = this.costToPrecision (symbol, amount);
-                }
-                // market buys require filling the price param instead of the amount param, for market buys the price is treated as the cost by lbank
-                request['price'] = quoteAmount;
-            }
-        }
+        const clientOrderId = this.safeString (params, 'clientOrderId');
         if (clientOrderId !== undefined) {
-            request['custom_id'] = clientOrderId;
-        }
-        const options = this.safeDict (this.options, 'createOrder', {});
-        const defaultMethod = this.safeString (options, 'method', 'spotPrivatePostSupplementCreateOrder');
-        const method = this.safeString (paramsRequest, 'method', defaultMethod);
-        const paramsOmitted: Dict = this.omit (paramsRequest, 'method');
-        let response: Dict;
-        if (method === 'spotPrivatePostCreateOrder') {
-            response = await this.spotPrivatePostCreateOrder (this.extend (request, paramsOmitted));
+            request['orderLinkId'] = clientOrderId;
         } else {
-            response = await this.spotPrivatePostSupplementCreateOrder (this.extend (request, paramsOmitted));
+            request['orderId'] = id;
         }
-        //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "symbol":"doge_usdt",
-        //              "order_id":"0cf8a3de-4597-4296-af45-be7abaa06b07"
-        //              },
-        //          "error_code":0,
-        //          "ts":1648162321043
-        //      }
-        //
-        const result = this.safeDict (response, 'data', {});
-        return this.safeOrder ({
-            'id': this.safeString (result, 'order_id'),
-            'info': result,
-        }, market);
+        if (amount !== undefined) {
+            request['qty'] = this.amountToPrecision (symbol, amount);
+        }
+        if (price !== undefined) {
+            request['price'] = this.priceToPrecision (symbol, price);
+        }
+        const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
+        if (triggerPrice !== undefined) {
+            request['triggerPrice'] = this.priceToPrecision (symbol, triggerPrice);
+        }
+        const paramsRest = this.omit (params, [ 'clientOrderId', 'triggerPrice', 'stopPrice' ]);
+        const response = await this.v3PrivatePostOrderAmend (this.extend (request, paramsRest));
+        const data = this.safeDict (response, 'data', {});
+        return this.parseOrder (data, market);
     }
 
     parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
-            '-1': 'canceled', // canceled
-            '0': 'open', // not traded
-            '1': 'open', // partial deal
-            '2': 'closed', // complete deal
-            '3': 'canceled', // filled partially and cancelled
-            '4': 'closed', // disposal processing
+            'NEW': 'open',
+            'PARTIALLY_FILLED': 'open',
+            'PARTIALLYFILLED': 'open',
+            'UNTRIGGERED': 'open',
+            'TRIGGERED': 'open',
+            'FILLED': 'closed',
+            'CANCELED': 'canceled',
+            'PARTIALLYFILLEDCANCELED': 'canceled',
+            'REJECTED': 'rejected',
+            'DEACTIVATED': 'expired',
+            '5': 'rejected',
+            '7': 'canceled',
+            '9': 'closed',
+            '10': 'expired',
+            '11': 'canceled',
         };
-        return this.safeString (statuses, (status as string), status);
+        return this.safeString (statuses, status, status);
+    }
+
+    parseOrderType (type: Str): Str {
+        const types: Dict = {
+            'LIMIT': 'limit',
+            'MARKET': 'market',
+            'PLAN_LIMIT': 'limit',
+            'PLAN_MARKET': 'market',
+            'STOP_LIMIT': 'limit',
+            'TAKE_PROFIT_LIMIT': 'limit',
+            'PROFITLOSS_LIMIT': 'limit',
+            'PROFITLOSS_MARKET': 'market',
+        };
+        return this.safeString (types, type, type);
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
         //
-        // fetchOrderSupplement (private)
+        // createOrder, editOrder, cancelOrder
         //
-        //      {
-        //          "cummulativeQuoteQty":0,
-        //          "symbol":"doge_usdt",
-        //          "executedQty":0,
-        //          "orderId":"53d2d53e-70fb-4398-b722-f48571a5f61e",
-        //          "origQty":1E+2,
-        //          "price":0.05,
-        //          "clientOrderId":null,
-        //          "origQuoteOrderQty":5,
-        //          "updateTime":1648163406000,
-        //          "time":1648163139387,
-        //          "type":"buy_maker",
-        //          "status":-1
-        //      }
+        //     {
+        //         "orderId": "example_order_id",
+        //         "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000002"
+        //     }
         //
+        // fetchOpenOrders
         //
-        // fetchOrderDefault (private)
+        //     {
+        //         "category": "linear",
+        //         "orderId": "11111111-2222-4333-8444-555555555555",
+        //         "orderStatus": "NEW",
+        //         "side": "BUY",
+        //         "symbol": "BTCUSDT",
+        //         "orderType": "LIMIT",
+        //         "stopOrderType": "",
+        //         "price": "65000",
+        //         "orderQty": "0.1",
+        //         "timeInForce": "GTC",
+        //         "orderLinkId": "example-limit-order-001",
+        //         "leavesQty": "0.1",
+        //         "averagePrice": "0",
+        //         "orderPnl": "0",
+        //         "createdTime": 1793160000000,
+        //         "updatedTime": 1793160000000,
+        //         "reduceOnly": false,
+        //         "takeProfit": "0",
+        //         "stopLoss": "0",
+        //         "triggerPrice": "0",
+        //         "executedAmount": "0",
+        //         "leavesAmount": "6500",
+        //         "quoteTokenName": "USDT",
+        //         "positionIdx": 1,
+        //         "businessOrderType": "LIMIT",
+        //         "tpTriggerPrice": "",
+        //         "slTriggerPrice": "",
+        //         "orderAvgPrice": "0",
+        //         "cumExecQty": "0"
+        //     }
         //
-        //      {
-        //          "symbol":"shib_usdt",
-        //          "amount":1,
-        //          "create_time":1649367863356,
-        //          "price":0.0000246103,
-        //          "avg_price":0.00002466180000000104,
-        //          "type":"buy_market",
-        //          "order_id":"abe8b92d-86d9-4d6d-b71e-d14f5fb53ddf",
-        //          "custom_id": "007",                                 // field only present if user creates it at order time
-        //          "deal_amount":40548.54065802,
-        //          "status":2
-        //      }
+        // fetchOrder, fetchCanceledAndClosedOrders
         //
-        // fetchOpenOrders (private)
+        //     {
+        //         "symbol": "BTCUSDT",
+        //         "symbolId": 10013,
+        //         "orderId": "86f30462-0a11-490e-8b9a-5386daf9fc41",
+        //         "orderType": "LIMIT",
+        //         "side": "SELL",
+        //         "orderPrice": "25.13",
+        //         "orderQty": "1.3",
+        //         "orderStatus": "9",
+        //         "createdTime": 1793160000000,
+        //         "updatedTime": 1793160000000,
+        //         "cumExecQty": "1.3",
+        //         "cumExecFee": "0.01",
+        //         "executedAmount": "32.669",
+        //         "avgPrice": "25.13",
+        //         "reduceOnly": 0,
+        //         "triggerPrice": "",
+        //         "settleCoin": "USDT",
+        //         "businessOrderType": "LIMIT"
+        //     }
         //
-        //      {
-        //          "cummulativeQuoteQty":0,
-        //          "symbol":"doge_usdt",
-        //          "executedQty":0,
-        //          "orderId":"73878edf-008d-4e4c-8041-df1f1b2cd8bb",
-        //          "origQty":100,
-        //          "price":0.05,
-        //          "origQuoteOrderQty":5,
-        //          "updateTime":1648501762000,
-        //          "time":1648501762353,
-        //          "type":"buy",
-        //          "status":0
-        //      }
-        //
-        // fetchOrders (private)
-        //
-        //      {
-        //          "cummulativeQuoteQty":0,
-        //          "symbol":"doge_usdt",
-        //          "executedQty":0,
-        //          "orderId":"2cadc7cc-b5f6-486b-a5b4-d6ac49a9c186",
-        //          "origQty":100,
-        //          "price":0.05,
-        //          "origQuoteOrderQty":5,
-        //          "updateTime":1648501384000,
-        //          "time":1648501363889,
-        //          "type":"buy",
-        //          "status":-1
-        //      }
-        //
-        // cancelOrder
-        //
-        //    {
-        //        "executedQty":0.0,
-        //        "price":0.05,
-        //        "origQty":100.0,
-        //        "tradeType":"buy",
-        //        "status":0
-        //    }
-        //
-        // cancelAllOrders
-        //
-        //    {
-        //        "executedQty":0.00000000000000000000,
-        //        "orderId":"293ef71b-3e67-4962-af93-aa06990a045f",
-        //        "price":0.05000000000000000000,
-        //        "origQty":100.00000000000000000000,
-        //        "tradeType":"buy",
-        //        "status":0
-        //    }
-        //
-        const id = this.safeString2 (order, 'orderId', 'order_id');
-        const clientOrderId = this.safeString2 (order, 'clientOrderId', 'custom_id');
-        const timestamp = this.safeInteger2 (order, 'time', 'create_time');
-        const rawStatus = this.safeString (order, 'status');
         const marketId = this.safeString (order, 'symbol');
-        const marketResolved: Market = this.safeMarket (marketId, market);
-        let timeInForce: Str = undefined;
-        let postOnly = false;
-        let type = 'limit';
-        const rawType = this.safeString2 (order, 'type', 'tradeType'); // buy, sell, buy_market, sell_market, buy_maker,sell_maker,buy_ioc,sell_ioc, buy_fok, sell_fok
-        const parts = (rawType as string).split ('_');
-        const side = this.safeString (parts, 0);
-        const typePart = this.safeString (parts, 1); // market, maker, ioc, fok or undefined (limit)
-        if (typePart === 'market') {
-            type = 'market';
-        }
-        if (typePart === 'maker') {
-            postOnly = true;
+        const marketOrUndefined = this.safeMarket (marketId, market);
+        const timestamp = this.safeInteger (order, 'createdTime');
+        const rawType = this.safeString2 (order, 'orderType', 'businessOrderType');
+        let timeInForce = this.safeString (order, 'timeInForce');
+        if ((timeInForce === 'GTX') || (timeInForce === 'PostOnly')) {
             timeInForce = 'PO';
         }
-        if (typePart === 'ioc') {
-            timeInForce = 'IOC';
+        let fee: NullableDict = undefined;
+        const feeCost = this.safeNumber (order, 'cumExecFee');
+        if (feeCost !== undefined) {
+            fee = {
+                'cost': feeCost,
+                'currency': this.safeCurrencyCode (this.safeString (order, 'settleCoin')),
+            };
         }
-        if (typePart === 'fok') {
-            timeInForce = 'FOK';
+        const reduceOnlyRaw = this.safeString (order, 'reduceOnly');
+        let reduceOnly: any = undefined;
+        if (reduceOnlyRaw !== undefined) {
+            reduceOnly = (reduceOnlyRaw === 'true') || (reduceOnlyRaw === '1');
         }
-        const price = this.safeString (order, 'price');
-        const costString = this.safeString (order, 'cummulativeQuoteQty');
-        let amountString: Str = undefined;
-        if (rawType !== 'buy_market') {
-            amountString = this.safeString2 (order, 'origQty', 'amount');
-        }
-        const filledString = this.safeString2 (order, 'executedQty', 'deal_amount');
         return this.safeOrder ({
-            'id': id,
-            'clientOrderId': clientOrderId,
-            'datetime': this.iso8601 (timestamp),
-            'timestamp': timestamp,
-            'lastTradeTimestamp': undefined,
-            'status': this.parseOrderStatus (rawStatus),
-            'symbol': marketResolved['symbol'],
-            'type': type,
-            'timeInForce': timeInForce,
-            'postOnly': postOnly,
-            'side': side,
-            'price': price,
-            'triggerPrice': undefined,
-            'cost': costString,
-            'amount': amountString,
-            'filled': filledString,
-            'remaining': undefined,
-            'trades': undefined,
-            'fee': undefined,
             'info': order,
-            'average': undefined,
-        }, marketResolved);
+            'id': this.safeString (order, 'orderId'),
+            'clientOrderId': this.safeString (order, 'orderLinkId'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'lastTradeTimestamp': undefined,
+            'lastUpdateTimestamp': this.safeInteger (order, 'updatedTime'),
+            'symbol': marketOrUndefined['symbol'],
+            'type': this.parseOrderType (rawType),
+            'timeInForce': timeInForce,
+            'postOnly': (timeInForce === undefined) ? undefined : (timeInForce === 'PO'),
+            'reduceOnly': reduceOnly,
+            'side': this.safeStringLower (order, 'side'),
+            'price': this.omitZero (this.safeString2 (order, 'price', 'orderPrice')),
+            'triggerPrice': this.omitZero (this.safeString (order, 'triggerPrice')),
+            'takeProfitPrice': this.omitZero (this.safeString2 (order, 'takeProfit', 'tpTriggerPrice')),
+            'stopLossPrice': this.omitZero (this.safeString2 (order, 'stopLoss', 'slTriggerPrice')),
+            'amount': this.safeString (order, 'orderQty'),
+            'cost': this.safeString (order, 'executedAmount'),
+            'average': this.omitZero (this.safeStringN (order, [ 'avgPrice', 'orderAvgPrice', 'averagePrice' ])),
+            'filled': this.safeString (order, 'cumExecQty'),
+            'remaining': this.safeString (order, 'leavesQty'),
+            'status': this.parseOrderStatus (this.safeString (order, 'orderStatus')),
+            'fee': fee,
+            'trades': undefined,
+        }, marketOrUndefined);
     }
 
     /**
      * @method
      * @name lbank#fetchOrder
      * @description fetches information on an order made by the user
-     * @see https://www.lbank.com/en-US/docs/index.html#query-order
-     * @see https://www.lbank.com/en-US/docs/index.html#query-order-new
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-user-order-detail
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] the custom order id, used instead of id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        let method = this.safeString (params, 'method');
-        if (method === undefined) {
-            const options = this.safeDict (this.options, 'fetchOrder', {});
-            method = this.safeString (options, 'method', 'fetchOrderSupplement');
-        }
-        if (method === 'fetchOrderSupplement') {
-            return await this.fetchOrderSupplement (id, symbol, params);
-        }
-        return await this.fetchOrderDefault (id, symbol, params);
-    }
-
-    async fetchOrderSupplement (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchOrder() requires a symbol argument');
         }
@@ -1949,93 +1882,217 @@ export default class lbank extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
-            'orderId': id,
         };
-        const response = await this.spotPrivatePostSupplementOrdersInfo (this.extend (request, params));
-        //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "cummulativeQuoteQty":0,
-        //              "symbol":"doge_usdt",
-        //              "executedQty":0,
-        //              "orderId":"53d2d53e-70fb-4398-b722-f48571a5f61e",
-        //              "origQty":1E+2,
-        //              "price":0.05,
-        //              "clientOrderId":null,
-        //              "origQuoteOrderQty":5,
-        //              "updateTime":1648163406000,
-        //              "time":1648163139387,
-        //              "type":"buy_maker",
-        //              "status":-1
-        //              },
-        //          "error_code":0,
-        //          "ts":1648164471827
-        //      }
-        //
-        const result = this.safeDict (response, 'data', {});
-        return this.parseOrder (result);
-    }
-
-    async fetchOrderDefault (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
-        // Id can be a list of ids delimited by a comma
-        if (symbol === undefined) {
-            throw new ArgumentsRequired (this.id + ' fetchOrder() requires a symbol argument');
-        }
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const market = this.market (symbol);
-        const request: Dict = {
-            'symbol': market['id'],
-            'order_id': id,
-        };
-        const response = await this.spotPrivatePostOrdersInfo (this.extend (request, params));
-        //
-        //      {
-        //          "result":true,
-        //          "data":[
-        //              {
-        //                  "symbol":"doge_usdt",
-        //                  "amount":18,
-        //                  "create_time":1647455223186,
-        //                  "price":0,
-        //                  "avg_price":0.113344,
-        //                  "type":"sell_market",
-        //                  "order_id":"d4ca1ddd-40d9-42c1-9717-5de435865bec",
-        //                  "deal_amount":18,
-        //                  "status":2
-        //                }
-        //            ],
-        //          "error_code":0,
-        //          "ts":1647455270776
-        //      }
-        //
-        const result = this.safeList (response, 'data', []);
-        const numOrders = result.length;
-        if (numOrders === 1) {
-            return this.parseOrder (this.safeDict (result, 0, {}));
+        const clientOrderId = this.safeString (params, 'clientOrderId');
+        if (clientOrderId !== undefined) {
+            request['orderLinkId'] = clientOrderId;
         } else {
-            // const parsedOrders = [];
-            // for (let i = 0; i < numOrders; i++) {
-            //     const parsedOrder = this.parseOrder (result[i]);
-            //     parsedOrders.push (parsedOrder);
-            // }
-            // return parsedOrders;
-            throw new BadRequest (this.id + ' fetchOrder() can only fetch one order at a time');
+            request['orderId'] = id;
         }
+        const paramsRest = this.omit (params, 'clientOrderId');
+        const response = await this.v3PrivatePostOrderUserHisDetail (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "success",
+        //         "data": {
+        //             "item": { ... },
+        //             "cursor": "",
+        //             "sumCount": 0,
+        //             "resultCode": 0,
+        //             "resultMessage": ""
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const item = this.safeDict (data, 'item');
+        if (item === undefined) {
+            throw new OrderNotFound (this.id + ' fetchOrder() could not find order ' + id);
+        }
+        return this.parseOrder (item, market);
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchOpenOrders
+     * @description fetch all unfilled currently open orders
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-current-orders
+     * @param {string} [symbol] unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch open orders for
+     * @param {int} [limit] the maximum number of open order structures to retrieve, default is 20, maximum is 100
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', used when no symbol is given, default is 'spot'
+     * @param {bool} [params.trigger] true to fetch conditional orders only
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        let market: Market = undefined;
+        if (symbol !== undefined) {
+            market = this.market (symbol);
+        }
+        const [ category, paramsCategory ] = this.handleCategoryAndParams ('fetchOpenOrders', market, params);
+        const request: Dict = {
+            'category': category,
+        };
+        if (market !== undefined) {
+            request['symbol'] = market['id'];
+        }
+        if (limit !== undefined) {
+            request['limit'] = Math.min (limit, 100);
+        }
+        const trigger = this.safeBool2 (paramsCategory, 'trigger', 'stop', false);
+        const paramsRest = this.omit (paramsCategory, [ 'trigger', 'stop' ]);
+        if (trigger) {
+            request['orderFilter'] = 'PLAN_LIMIT,PLAN_MARKET';
+        }
+        const response = await this.v3PrivateGetOrderRealtime (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "orders": [ ... ],
+        //             "sumCount": 1,
+        //             "cursor": ""
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const orders = this.safeList (data, 'orders', []);
+        return this.parseOrders (orders, market, since, limit);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name lbank#historyTimeRange
+     * @description builds the mandatory time range of the history endpoints, which may span up to 90 days
+     * @param {int} [since] timestamp in ms of the start of the range
+     * @param {int} [until] timestamp in ms of the end of the range
+     * @returns {object} a dictionary with startTime and endTime
+     */
+    historyTimeRange (since: Int = undefined, until: Int = undefined): Dict {
+        const ninetyDays = 7776000000;
+        const now = this.milliseconds ();
+        let startTime = since;
+        let endTime = until;
+        if (startTime === undefined) {
+            if (endTime === undefined) {
+                endTime = now;
+            }
+            startTime = endTime - ninetyDays;
+        } else if (endTime === undefined) {
+            endTime = Math.min (now, this.sum (startTime, ninetyDays));
+        }
+        return {
+            'startTime': startTime,
+            'endTime': endTime,
+        };
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchCanceledAndClosedOrders
+     * @description fetches information on multiple canceled and closed orders made by the user
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-user-order-history
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, the range may span up to 90 days
+     * @param {int} [limit] the maximum number of order structures to retrieve, default is 20, maximum is 100
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', used when no symbol is given, default is 'spot'
+     * @param {int} [params.until] the latest time in ms to fetch orders for
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async fetchCanceledAndClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        let market: Market = undefined;
+        if (symbol !== undefined) {
+            market = this.market (symbol);
+        }
+        const [ category, paramsCategory ] = this.handleCategoryAndParams ('fetchCanceledAndClosedOrders', market, params);
+        const until = this.safeInteger (paramsCategory, 'until');
+        const paramsRest = this.omit (paramsCategory, 'until');
+        const request: Dict = this.extend ({
+            'category': category,
+            'pageIndex': 1,
+            'pageSize': (limit !== undefined) ? Math.min (limit, 100) : 100,
+        }, this.historyTimeRange (since, until));
+        if (market !== undefined) {
+            request['symbol'] = market['id'];
+        }
+        const response = await this.v3PrivatePostOrderUserHistory (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "success",
+        //         "data": {
+        //             "itemList": [ ... ],
+        //             "cursor": "",
+        //             "sumCount": 0,
+        //             "resultCode": 0,
+        //             "resultMessage": ""
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const orders = this.safeList (data, 'itemList', []);
+        return this.parseOrders (orders, market, since, limit);
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchClosedOrders
+     * @description fetches information on multiple closed orders made by the user
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-user-order-history
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, the range may span up to 90 days
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch orders for
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        const orders = await this.fetchCanceledAndClosedOrders (symbol, since, limit, params);
+        return this.filterBy (orders, 'status', 'closed') as Order[];
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchCanceledOrders
+     * @description fetches information on multiple canceled orders made by the user
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-user-order-history
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, the range may span up to 90 days
+     * @param {int} [limit] the maximum number of order structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch orders for
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async fetchCanceledOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        const orders = await this.fetchCanceledAndClosedOrders (symbol, since, limit, params);
+        return this.filterBy (orders, 'status', 'canceled') as Order[];
     }
 
     /**
      * @method
      * @name lbank#fetchMyTrades
      * @description fetch all trades made by the user
-     * @see https://www.lbank.com/en-US/docs/index.html#past-transaction-details
+     * @see https://www.lbank.com/apidocs/api-reference/orders/get-user-trade-history
      * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch trades for
-     * @param {int} [limit] the maximum number of trade structures to retrieve
+     * @param {int} [since] the earliest time in ms to fetch trades for, the range may span up to 90 days
+     * @param {int} [limit] the maximum number of trade structures to retrieve, default is 20, maximum is 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch trades for
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -2046,176 +2103,44 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const sinceValue: Int = this.safeInteger (params, 'start_date', since);
-        const paramsOmitted: Dict = this.omit (params, 'start_date');
-        const request: Dict = {
+        const until = this.safeInteger (params, 'until');
+        const paramsRest = this.omit (params, 'until');
+        const request: Dict = this.extend ({
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
-            // 'start_date' Start time yyyy-mm-dd, the maximum is today, the default is yesterday
-            // 'end_date' Finish time yyyy-mm-dd, the maximum is today, the default is today
-            // 'The start': and end date of the query window is up to 2 days
-            // 'from' Initial transaction number inquiring
-            // 'direct' inquire direction,The default is the 'next' which is the positive sequence of dealing time，the 'prev' is inverted order of dealing time
-            // 'size' Query the number of defaults to 100
-        };
-        if (limit !== undefined) {
-            request['size'] = limit;
-        }
-        if (sinceValue !== undefined) {
-            request['start_date'] = this.ymd (sinceValue, '-'); // max query 2 days ago
-            request['end_date'] = this.ymd (sinceValue + 86400000, '-'); // will cover 2 days
-        }
-        const response = await this.spotPrivatePostTransactionHistory (this.extend (request, paramsOmitted));
+            'pageIndex': 1,
+            'pageSize': (limit !== undefined) ? Math.min (limit, 100) : 100,
+        }, this.historyTimeRange (since, until));
+        const response = await this.v3PrivatePostOrderUserTradeHistory (this.extend (request, paramsRest));
         //
-        //      {
-        //          "result":true,
-        //          "data":[
-        //              {
-        //                  "orderUuid":"38b4e7a4-14f6-45fd-aba1-1a37024124a0",
-        //                  "tradeFeeRate":0.0010000000,
-        //                  "dealTime":1648500944496,
-        //                  "dealQuantity":30.00000000000000000000,
-        //                  "tradeFee":0.00453300000000000000,
-        //                  "txUuid":"11f3850cc6214ea3b495adad3a032794",
-        //                  "dealPrice":0.15111300000000000000,
-        //                  "dealVolumePrice":4.53339000000000000000,
-        //                  "tradeType":"sell_market"
-        //              }
-        //          ],
-        //          "error_code":0,
-        //          "ts":1648509742164
-        //      }
-        //
-        const trades: Dict[] = this.safeList (response, 'data', []);
-        return this.parseTrades (trades, market, sinceValue, limit);
-    }
-
-    /**
-     * @method
-     * @name lbank#fetchOrders
-     * @description fetches information on multiple orders made by the user
-     * @see https://www.lbank.com/en-US/docs/index.html#query-all-orders
-     * @param {string} symbol unified market symbol of the market orders were made in
-     * @param {int} [since] the earliest time in ms to fetch orders for
-     * @param {int} [limit] the maximum number of order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    override async fetchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        // default query is for canceled and completely filled orders
-        // does not return open orders unless specified explicitly
-        if (symbol === undefined) {
-            throw new ArgumentsRequired (this.id + ' fetchOrders() requires a symbol argument');
-        }
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const market = this.market (symbol);
-        const limitResolved = (limit === undefined) ? 100 : limit;
-        const request: Dict = {
-            'symbol': market['id'],
-            'current_page': 1,
-            'page_length': limitResolved,
-            // 'status'  -1: Cancelled, 0: Unfilled, 1: Partially filled, 2: Completely filled, 3: Partially filled and cancelled, 4: Cancellation is being processed
-        };
-        const response = await this.spotPrivatePostSupplementOrdersInfoHistory (this.extend (request, params));
-        //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "total":1,
-        //              "page_length":100,
-        //              "orders":[
-        //                  {
-        //                      "cummulativeQuoteQty":0,
-        //                      "symbol":"doge_usdt",
-        //                      "executedQty":0,
-        //                      "orderId":"2cadc7cc-b5f6-486b-a5b4-d6ac49a9c186",
-        //                      "origQty":100,
-        //                      "price":0.05,
-        //                      "origQuoteOrderQty":5,
-        //                      "updateTime":1648501384000,
-        //                      "time":1648501363889,
-        //                      "type":"buy",
-        //                      "status":-1
-        //                  }, ...
-        //              ],
-        //              "current_page":1
-        //          },
-        //          "error_code":0,
-        //          "ts":1648505706348
-        //      }
-        //
-        const result = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (result, 'orders', []);
-        return this.parseOrders (orders, market, since, limitResolved);
-    }
-
-    /**
-     * @method
-     * @name lbank#fetchOpenOrders
-     * @description fetch all unfilled currently open orders
-     * @see https://www.lbank.com/en-US/docs/index.html#current-pending-order
-     * @param {string} symbol unified market symbol
-     * @param {int} [since] the earliest time in ms to fetch open orders for
-     * @param {int} [limit] the maximum number of open order structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    override async fetchOpenOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
-        if (symbol === undefined) {
-            throw new ArgumentsRequired (this.id + ' fetchOpenOrders() requires a symbol argument');
-        }
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const market = this.market (symbol);
-        const limitResolved = (limit === undefined) ? 100 : limit;
-        const request: Dict = {
-            'symbol': market['id'],
-            'current_page': 1,
-            'page_length': limitResolved,
-        };
-        const response = await this.spotPrivatePostSupplementOrdersInfoNoDeal (this.extend (request, params));
-        //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "total":1,
-        //              "page_length":100,
-        //              "orders":[
-        //                  {
-        //                      "cummulativeQuoteQty":0,
-        //                      "symbol":"doge_usdt",
-        //                      "executedQty":0,
-        //                      "orderId":"73878edf-008d-4e4c-8041-df1f1b2cd8bb",
-        //                      "origQty":100,
-        //                      "price":0.05,
-        //                      "origQuoteOrderQty":5,
-        //                      "updateTime":1648501762000,
-        //                      "time":1648501762353,
-        //                      "type":"buy",
-        //                      "status":0
-        //                  }, ...
-        //             ],
-        //             "current_page":1
+        //     {
+        //         "code": 200,
+        //         "message": "success",
+        //         "data": {
+        //             "list": [ ... ],
+        //             "cursor": "",
+        //             "sumCount": 0,
+        //             "resultCode": 0,
+        //             "resultMessage": ""
         //         },
-        //         "error_code":0,
-        //         "ts":1648506110196
+        //         "extras": null
         //     }
         //
-        const result = this.safeDict (response, 'data', {});
-        const orders: Dict[] = this.safeList (result, 'orders', []);
-        return this.parseOrders (orders, market, since, limitResolved);
+        const data = this.safeDict (response, 'data', {});
+        const trades = this.safeList (data, 'list', []);
+        return this.parseTrades (trades, market, since, limit);
     }
 
     /**
      * @method
      * @name lbank#cancelOrder
      * @description cancels an open order
-     * @see https://www.lbank.com/en-US/docs/index.html#cancel-order-new
+     * @see https://www.lbank.com/apidocs/api-reference/trading/cancel-order
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] the custom order id, used instead of id
+     * @param {bool} [params.trigger] true to cancel a conditional order
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
@@ -2225,74 +2150,526 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const clientOrderId = this.safeString2 (params, 'origClientOrderId', 'clientOrderId');
-        const paramsOmitted: Dict = this.omit (params, [ 'origClientOrderId', 'clientOrderId' ]);
         const market = this.market (symbol);
         const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
             'symbol': market['id'],
-            'orderId': id,
         };
+        const clientOrderId = this.safeString (params, 'clientOrderId');
         if (clientOrderId !== undefined) {
-            request['origClientOrderId'] = clientOrderId;
+            request['orderLinkId'] = clientOrderId;
+        } else {
+            request['orderId'] = id;
         }
-        const response = await this.spotPrivatePostSupplementCancelOrder (this.extend (request, paramsOmitted));
-        //
-        //   {
-        //      "result":true,
-        //      "data":{
-        //          "executedQty":0.0,
-        //          "price":0.05,
-        //          "origQty":100.0,
-        //          "tradeType":"buy",
-        //          "status":0
-        //      },
-        //      "error_code":0,
-        //      "ts":1648501286196
-        //  }
+        const trigger = this.safeBool2 (params, 'trigger', 'stop', false);
+        if (trigger) {
+            request['orderFilter'] = market['contract'] ? 'StopOrder' : 'tpslOrder';
+        }
+        const paramsRest = this.omit (params, [ 'clientOrderId', 'trigger', 'stop' ]);
+        const response = await this.v3PrivatePostOrderCancel (this.extend (request, paramsRest));
         const data = this.safeDict (response, 'data', {});
-        return this.parseOrder (data);
+        return this.parseOrder (data, market);
+    }
+
+    /**
+     * @method
+     * @name lbank#cancelOrders
+     * @description cancel multiple orders
+     * @see https://www.lbank.com/apidocs/api-reference/trading/cancel-batch-orders
+     * @param {string[]} ids order ids
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' cancelOrders() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const orders = [];
+        for (let i = 0; i < ids.length; i++) {
+            orders.push ({
+                'symbol': market['id'],
+                'orderId': ids[i],
+            });
+        }
+        const request: Dict = {
+            'category': market['contract'] ? 'linear' : 'spot',
+            'request': orders,
+        };
+        const response = await this.v3PrivatePostOrderCancelBatch (this.extend (request, params));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "list": [
+        //                 {
+        //                     "category": "linear",
+        //                     "symbol": "BTCUSDT",
+        //                     "orderId": "<existing_order_id_1>",
+        //                     "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003",
+        //                     "code": 200,
+        //                     "message": "Success"
+        //                 }
+        //             ]
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseOrders (list, market);
     }
 
     /**
      * @method
      * @name lbank#cancelAllOrders
-     * @description cancel all open orders in a market
-     * @see https://www.lbank.com/en-US/docs/index.html#cancel-all-pending-orders-for-a-single-trading-pair
-     * @param {string} symbol unified market symbol of the market to cancel orders in
+     * @description cancel all open orders
+     * @see https://www.lbank.com/apidocs/api-reference/trading/cancel-all-orders
+     * @param {string} [symbol] unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.type] 'spot' or 'swap', used when no symbol is given, default is 'spot'
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     override async cancelAllOrders (symbol: Str = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        let market: Market = undefined;
+        if (symbol !== undefined) {
+            market = this.market (symbol);
+        }
+        const [ category, paramsRest ] = this.handleCategoryAndParams ('cancelAllOrders', market, params);
+        const request: Dict = {
+            'category': category,
+        };
+        if (market !== undefined) {
+            request['symbol'] = market['id'];
+        } else if (category === 'linear') {
+            request['settleCoin'] = this.safeString (this.options, 'defaultSettle', 'USDT');
+        }
+        const response = await this.v3PrivatePostOrderCancelAll (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "list": [
+        //                 { "orderId": "<existing_order_id_1>", "orderLinkId": "b320fe1a-478c-4d2e-a219-000000000003" }
+        //             ],
+        //             "success": "1"
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const list = this.safeList (data, 'list', []);
+        return this.parseOrders (list, market);
+    }
+
+    override parsePosition (position: Dict, market: Market = undefined): Position {
+        //
+        //     {
+        //         "category": "linear",
+        //         "symbol": "BTCUSDT",
+        //         "side": "LONG",
+        //         "isAvailable": true,
+        //         "leverage": "10",
+        //         "accountMode": "CROSS",
+        //         "qty": "0.1",
+        //         "positionStatus": "NORMAL",
+        //         "adlRankIndicator": 1,
+        //         "mmRate": "100",
+        //         "updatedTime": 1793160000000,
+        //         "positionBalance": "0",
+        //         "tpslMode": "FULL",
+        //         "takeProfit": "0",
+        //         "stopLoss": "0",
+        //         "markPrice": "66000",
+        //         "liquidationPrice": "60000",
+        //         "entryPrice": "65000",
+        //         "value": "6600",
+        //         "reduceOnly": false,
+        //         "positionIm": "660",
+        //         "positionMm": "66",
+        //         "positionUpl": "100",
+        //         "positionRpl": "0",
+        //         "baseCoin": "BTC",
+        //         "positionMode": 3
+        //     }
+        //
+        const marketId = this.safeString (position, 'symbol');
+        const marketOrUndefined = this.safeMarket (marketId, market, undefined, 'swap');
+        const timestamp = this.safeInteger (position, 'updatedTime');
+        const positionMode = this.safeString (position, 'positionMode');
+        let hedged: any = undefined;
+        if (positionMode !== undefined) {
+            hedged = (positionMode === '3');
+        }
+        return this.safePosition ({
+            'info': position,
+            'id': undefined,
+            'symbol': marketOrUndefined['symbol'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'lastUpdateTimestamp': timestamp,
+            'hedged': hedged,
+            'side': this.safeStringLower (position, 'side'),
+            'contracts': this.safeNumber (position, 'qty'),
+            'contractSize': this.safeNumber (marketOrUndefined, 'contractSize'),
+            'entryPrice': this.parseNumber (this.omitZero (this.safeString (position, 'entryPrice'))),
+            'markPrice': this.parseNumber (this.omitZero (this.safeString (position, 'markPrice'))),
+            'lastPrice': undefined,
+            'notional': this.safeNumber (position, 'value'),
+            'leverage': this.safeNumber (position, 'leverage'),
+            'collateral': undefined,
+            'initialMargin': this.safeNumber (position, 'positionIm'),
+            'initialMarginPercentage': undefined,
+            'maintenanceMargin': this.safeNumber (position, 'positionMm'),
+            'maintenanceMarginPercentage': undefined,
+            'unrealizedPnl': this.safeNumber (position, 'positionUpl'),
+            'realizedPnl': this.safeNumber (position, 'positionRpl'),
+            'liquidationPrice': this.parseNumber (this.omitZero (this.safeString (position, 'liquidationPrice'))),
+            'marginMode': this.safeStringLower (position, 'accountMode'),
+            'marginRatio': undefined,
+            'percentage': undefined,
+            'stopLossPrice': this.parseNumber (this.omitZero (this.safeString (position, 'stopLoss'))),
+            'takeProfitPrice': this.parseNumber (this.omitZero (this.safeString (position, 'takeProfit'))),
+        });
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchPositions
+     * @description fetch all open positions
+     * @see https://www.lbank.com/apidocs/api-reference/positions/get-positions
+     * @param {string[]} [symbols] list of unified market symbols, a single symbol is sent to the exchange, more are filtered locally
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
+    override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolsUnified = this.marketSymbols (symbols);
+        const request: Dict = {
+            'category': 'linear',
+            'limit': 100,
+        };
+        if (symbolsUnified !== undefined) {
+            const symbolsLength = symbolsUnified.length;
+            if (symbolsLength === 1) {
+                const market = this.market (symbolsUnified[0]);
+                request['symbol'] = market['id'];
+            }
+        }
+        const response = await this.v3PrivateGetPositionList (this.extend (request, params));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "perpetualPositions": [ ... ],
+        //             "sumCount": 1,
+        //             "cursor": ""
+        //         },
+        //         "extras": null
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        const positions = this.safeList (data, 'perpetualPositions', []);
+        return this.parsePositions (positions, symbolsUnified);
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchPosition
+     * @description fetch data on a single open contract trade position
+     * @see https://www.lbank.com/apidocs/api-reference/positions/get-positions
+     * @param {string} symbol unified market symbol of the market the position is held in
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
+     */
+    override async fetchPosition (symbol: string, params: Dict = {}): Promise<Position> {
+        const positions = await this.fetchPositions ([ symbol ], params);
+        return this.safeDict (positions, 0) as Position;
+    }
+
+    override parseLeverage (leverage: Dict, market: Market = undefined): Leverage {
+        const marketId = this.safeString (leverage, 'symbol');
+        const leverageValue = this.safeInteger (leverage, 'leverage');
+        return {
+            'info': leverage,
+            'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
+            'marginMode': this.safeStringLower (leverage, 'accountMode'),
+            'longLeverage': leverageValue,
+            'shortLeverage': leverageValue,
+        } as Leverage;
+    }
+
+    /**
+     * @method
+     * @name lbank#fetchLeverage
+     * @description fetch the set leverage for a market
+     * @see https://www.lbank.com/apidocs/api-reference/positions/get-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
+     */
+    override async fetchLeverage (symbol: string, params: Dict = {}): Promise<Leverage> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const request: Dict = {
+            'category': 'linear',
+            'symbol': market['id'],
+        };
+        const response = await this.v3PrivateGetPositionList (this.extend (request, params));
+        const data = this.safeDict (response, 'data', {});
+        const positions = this.safeList (data, 'perpetualPositions', []);
+        const first = this.safeDict (positions, 0, {});
+        return this.parseLeverage (first, market);
+    }
+
+    /**
+     * @method
+     * @name lbank#setLeverage
+     * @description set the level of leverage for a market
+     * @see https://www.lbank.com/apidocs/api-reference/positions/set-leverage
+     * @param {int} leverage the rate of leverage
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} response from the exchange
+     */
+    override async setLeverage (leverage: int, symbol: Str = undefined, params: Dict = {}) {
         if (symbol === undefined) {
-            throw new ArgumentsRequired (this.id + ' cancelAllOrders() requires a symbol argument');
+            throw new ArgumentsRequired (this.id + ' setLeverage() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const leverageString = this.numberToString (leverage);
+        const request: Dict = {
+            'category': 'linear',
+            'symbol': market['id'],
+            'buyLeverage': leverageString,
+            'sellLeverage': leverageString,
+        };
+        return await this.v3PrivatePostPositionSetLeverage (this.extend (request, params));
+    }
+
+    /**
+     * @method
+     * @name lbank#setMarginMode
+     * @description set margin mode to 'cross' or 'isolated'
+     * @see https://www.lbank.com/apidocs/api-reference/positions/switch-margin-mode
+     * @param {string} marginMode 'cross' or 'isolated'
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} response from the exchange
+     */
+    override async setMarginMode (marginMode: string, symbol: Str = undefined, params: Dict = {}) {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' setMarginMode() requires a symbol argument');
+        }
+        const mode = marginMode.toLowerCase ();
+        if ((mode !== 'cross') && (mode !== 'isolated')) {
+            throw new BadRequest (this.id + ' setMarginMode() marginMode argument should be isolated or cross');
         }
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
         const request: Dict = {
+            'category': 'linear',
             'symbol': market['id'],
+            'newIsolated': (mode === 'isolated'),
         };
-        const response = await this.spotPrivatePostSupplementCancelOrderBySymbol (this.extend (request, params));
+        return await this.v3PrivatePostPositionSwitchIsolated (this.extend (request, params));
+    }
+
+    /**
+     * @method
+     * @name lbank#setPositionMode
+     * @description set hedged to true or false for a market
+     * @see https://www.lbank.com/apidocs/api-reference/positions/switch-position-mode
+     * @param {bool} hedged set to true to use two-way positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} response from the exchange
+     */
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired (this.id + ' setPositionMode() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        const request: Dict = {
+            'category': 'linear',
+            'symbol': market['id'],
+            'mode': hedged ? 3 : 0,
+        };
+        return await this.v3PrivatePostPositionSwitchMode (this.extend (request, params));
+    }
+
+    async modifyMarginHelper (symbol: string, amount: number, marginType: string, params: Dict = {}): Promise<MarginModification> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const market = this.market (symbol);
+        let margin: Str = this.numberToString (amount);
+        if (marginType === 'reduce') {
+            margin = Precise.stringNeg (margin);
+        }
+        const request: Dict = {
+            'category': 'linear',
+            'symbol': market['id'],
+            'margin': margin,
+        };
+        const response = await this.v3PrivatePostPositionAddMargin (this.extend (request, params));
         //
-        //      {
-        //          "result":"true",
-        //          "data":[
-        //              {
-        //                  "executedQty":0.00000000000000000000,
-        //                  "orderId":"293ef71b-3e67-4962-af93-aa06990a045f",
-        //                  "price":0.05000000000000000000,
-        //                  "origQty":100.00000000000000000000,
-        //                  "tradeType":"buy",
-        //                  "status":0
-        //              },
-        //          ],
-        //          "error_code":0,
-        //          "ts":1648506641468
-        //      }
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "category": "linear",
+        //             "symbol": "BTCUSDT",
+        //             "positionIdx": 0,
+        //             "size": "0.010",
+        //             "positionValue": "600.00000000",
+        //             "avgPrice": "60000.00000000",
+        //             "liqPrice": "44100.0"
+        //         },
+        //         "extras": null
+        //     }
         //
-        const data: Dict[] = this.safeList (response, 'data', []);
-        return this.parseOrders (data);
+        const data = this.safeDict (response, 'data', {});
+        return this.extend (this.parseMarginModification (data, market), {
+            'amount': amount,
+            'type': marginType,
+        }) as MarginModification;
+    }
+
+    override parseMarginModification (data: Dict, market: Market = undefined): MarginModification {
+        const marketId = this.safeString (data, 'symbol');
+        const marketOrUndefined = this.safeMarket (marketId, market, undefined, 'swap');
+        return {
+            'info': data,
+            'symbol': marketOrUndefined['symbol'],
+            'type': undefined,
+            'marginMode': 'isolated',
+            'amount': undefined,
+            'total': undefined,
+            'code': marketOrUndefined['settle'],
+            'status': 'ok',
+            'timestamp': undefined,
+            'datetime': undefined,
+        };
+    }
+
+    /**
+     * @method
+     * @name lbank#addMargin
+     * @description add margin
+     * @see https://www.lbank.com/apidocs/api-reference/positions/adjust-margin
+     * @param {string} symbol unified market symbol
+     * @param {float} amount amount of margin to add
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.positionIdx] 0 for one-way positions, 1 for the long side and 2 for the short side of a two-way position
+     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+     */
+    override async addMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
+        return await this.modifyMarginHelper (symbol, amount, 'add', params);
+    }
+
+    /**
+     * @method
+     * @name lbank#reduceMargin
+     * @description remove margin from a position
+     * @see https://www.lbank.com/apidocs/api-reference/positions/adjust-margin
+     * @param {string} symbol unified market symbol
+     * @param {float} amount the amount of margin to remove
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.positionIdx] 0 for one-way positions, 1 for the long side and 2 for the short side of a two-way position
+     * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
+     */
+    override async reduceMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
+        return await this.modifyMarginHelper (symbol, amount, 'reduce', params);
+    }
+
+    /**
+     * @method
+     * @name lbank#transfer
+     * @description transfer currency internally between wallets on the same account
+     * @see https://www.lbank.com/apidocs/api-reference/transfers/create-transfer
+     * @param {string} code unified currency code
+     * @param {float} amount amount to transfer
+     * @param {string} fromAccount account to transfer from, 'spot' or 'swap'
+     * @param {string} toAccount account to transfer to, 'spot' or 'swap'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.clientOrderId] a custom transfer id used for idempotency, generated when omitted
+     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
+    override async transfer (code: string, amount: number, fromAccount: string, toAccount: string, params: Dict = {}): Promise<TransferEntry> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const currency = this.currency (code);
+        const accountsByType = this.safeDict (this.options, 'accountsByType', {});
+        const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
+        const toId = this.safeString (accountsByType, toAccount, toAccount);
+        if (fromId === toId) {
+            throw new BadRequest (this.id + ' transfer() fromAccount and toAccount must be different, one of spot and swap');
+        }
+        const clientOrderId = this.safeString (params, 'clientOrderId', this.uuid ());
+        const paramsRest = this.omit (params, 'clientOrderId');
+        const request: Dict = {
+            'type': fromId + '_' + toId,
+            'asset': currency['id'],
+            'amount': this.currencyToPrecision (code, amount),
+            'custom_order_id': clientOrderId,
+        };
+        const response = await this.v3PrivatePostAssetFuturesTransfer (this.extend (request, paramsRest));
+        //
+        //     {
+        //         "code": 200,
+        //         "message": "Success",
+        //         "data": {
+        //             "custom_order_id": "my_transfer_001",
+        //             "transfer_id": "BIZ20260423195300001"
+        //         }
+        //     }
+        //
+        const data = this.safeDict (response, 'data', {});
+        return this.extend (this.parseTransfer (data, currency), {
+            'amount': amount,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
+            'status': 'ok',
+        }) as TransferEntry;
+    }
+
+    override parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {
+        const timestamp = this.safeInteger (transfer, 'created_at');
+        return {
+            'info': transfer,
+            'id': this.safeString (transfer, 'transfer_id'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'currency': this.safeCurrencyCode (this.safeString (transfer, 'asset'), currency),
+            'amount': this.safeNumber (transfer, 'amount'),
+            'fromAccount': undefined,
+            'toAccount': undefined,
+            'status': undefined,
+        };
     }
 
     getNetworkCodeForCurrency (currencyCode: Str, params: Dict): Str {
@@ -2308,70 +2685,13 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchDepositAddress
      * @description fetch the deposit address for a currency associated with this account
-     * @see https://www.lbank.com/en-US/docs/index.html#get-deposit-address
-     * @see https://www.lbank.com/en-US/docs/index.html#the-user-obtains-the-deposit-address
+     * @see https://www.lbank.com/apidocs/api-reference/assets/get-deposit-address
      * @param {string} code unified currency code
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.network] the unified network code of the deposit address
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
     override async fetchDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const options = this.safeDict (this.options, 'fetchDepositAddress', {});
-        const defaultMethod = this.safeString (options, 'method', 'fetchDepositAddressDefault');
-        const method = this.safeString (params, 'method', defaultMethod);
-        const paramsOmitted: Dict = this.omit (params, 'method');
-        let response: Dict;
-        if (method === 'fetchDepositAddressSupplement') {
-            response = await this.fetchDepositAddressSupplement (code, paramsOmitted);
-        } else {
-            response = await this.fetchDepositAddressDefault (code, paramsOmitted);
-        }
-        return response as DepositAddress;
-    }
-
-    async fetchDepositAddressDefault (code: string, params: Dict = {}): Promise<DepositAddress> {
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const currency = this.currency (code);
-        const request: Dict = {
-            'assetCode': currency['id'],
-        };
-        const network = this.getNetworkCodeForCurrency (code, params);
-        const paramsOmitted: Dict = (network !== undefined) ? this.omit (params, 'network') : params;
-        if (network !== undefined) {
-            request['netWork'] = network; // ... yes, really lol
-        }
-        const response = await this.spotPrivatePostGetDepositAddress (this.extend (request, paramsOmitted));
-        //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "assetCode":"usdt",
-        //              "address":"0xc85689d37ca650bf2f2161364cdedee21eb6ca53",
-        //              "memo":null,
-        //              "netWork":"bep20(bsc)"
-        //              },
-        //          "error_code":0,
-        //          "ts":1648075865103
-        //      }
-        //
-        const result = this.safeDict (response, 'data');
-        const address = this.safeString (result, 'address');
-        const tag = this.safeString (result, 'memo');
-        return {
-            'info': response,
-            'currency': code,
-            'network': this.networkIdToCode (this.safeString (result, 'netWork'), code),
-            'address': address,
-            'tag': tag,
-        } as DepositAddress;
-    }
-
-    async fetchDepositAddressSupplement (code: string, params: Dict = {}): Promise<DepositAddress> {
-        // returns the address for whatever the default network is...
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2379,36 +2699,33 @@ export default class lbank extends Exchange {
         const request: Dict = {
             'coin': currency['id'],
         };
-        const networks = this.safeDict (this.options, 'networks');
-        let network = this.safeStringUpper (params, 'network');
-        if (network !== undefined) {
-            network = this.safeString (this.networkAliases, network, network);
+        const networkId = this.getNetworkCodeForCurrency (code, params);
+        if (networkId !== undefined) {
+            request['network_name'] = networkId;
         }
-        network = this.safeString (networks, network, network);
-        const paramsOmitted: Dict = (network !== undefined) ? this.omit (params, 'network') : params;
-        if (network !== undefined) {
-            request['networkName'] = network;
-        }
-        const response = await this.spotPrivatePostSupplementGetDepositAddress (this.extend (request, paramsOmitted));
+        const paramsRest = this.omit (params, 'network');
+        const response = await this.v3PrivatePostSupplementGetDepositAddress (this.extend (request, paramsRest));
         //
-        //      {
-        //          "result":true,
-        //          "data":{
-        //              "address":"TDxtabCC8iQwaxUUrPcE4WL2jArGAfvQ5A",
-        //              "memo":null,
-        //              "coin":"usdt"
-        //              },
-        //          "error_code":0,
-        //          "ts":1648073818880
+        //     {
+        //         "code": 0,
+        //         "message": "success",
+        //         "data": {
+        //             "coin": "usdt",
+        //             "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        //             "memo": ""
+        //         },
+        //         "extras": null
         //     }
         //
-        const result = this.safeDict (response, 'data');
-        const address = this.safeString (result, 'address');
-        const tag = this.safeString (result, 'memo');
+        const data = this.safeDict (response, 'data', {});
+        const address = this.safeString (data, 'address');
+        const tag = this.safeString (data, 'memo');
+        this.checkAddress (address, code, tag);
+        const networksById = this.safeDict (this.options, 'networksById', {});
         return {
             'info': response,
             'currency': code,
-            'network': undefined,
+            'network': this.safeString (networksById, networkId, networkId),
             'address': address,
             'tag': tag,
         } as DepositAddress;
@@ -2418,12 +2735,15 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#withdraw
      * @description make a withdrawal
-     * @see https://www.lbank.com/en-US/docs/index.html#withdrawal
+     * @see https://www.lbank.com/apidocs/api-reference/assets/withdraw
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+     * @param {string} [params.tag] memo / destination tag
+     * @param {string} params.fee the withdrawal fee confirmed by the client, see fetchDepositWithdrawFees
+     * @param {string} [params.network] the unified network code to withdraw on, required for multi-chain currencies
+     * @param {string} [params.clientOrderId] a custom withdrawal id used for idempotency, generated when omitted
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
@@ -2433,51 +2753,42 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const fee = this.safeString (paramsWithdrawTag, 'fee');
-        const paramsOmitted: Dict = this.omit (paramsWithdrawTag, 'fee');
-        // The relevant coin network fee can be found by calling fetchDepositWithdrawFees (), note: if no network param is supplied then the default network will be used, this can also be found in fetchDepositWithdrawFees ().
         this.checkRequiredArgument ('withdraw', fee, 'fee');
         const currency = this.currency (code);
+        const clientOrderId = this.safeString (paramsWithdrawTag, 'clientOrderId', this.uuid ());
         const request: Dict = {
-            'address': address,
             'coin': currency['id'],
-            'amount': amount,
-            'fee': fee, // the correct coin-network fee must be supplied, which can be found by calling fetchDepositWithdrawFees (private)
-            // 'networkName': defaults to the defaultNetwork of the coin which can be found in the /supplement/user_info endpoint
-            // 'memo': memo: memo word of bts and dct
-            // 'mark': Withdrawal Notes
-            // 'name': Remarks of the address. After filling in this parameter, it will be added to the withdrawal address book of the currency.
-            // 'withdrawOrderId': withdrawOrderId
-            // 'type': type=1 is for intra-site transfer
+            'address': address,
+            'amount': this.currencyToPrecision (code, amount),
+            'fee': fee,
+            'withdraw_order_id': clientOrderId,
         };
         if (tagWithdrawTag !== undefined) {
             request['memo'] = tagWithdrawTag;
         }
-        let network = this.safeStringUpper2 (paramsOmitted, 'network', 'networkName');
+        let network = this.safeStringUpper (paramsWithdrawTag, 'network');
         if (network !== undefined) {
             network = this.safeString (this.networkAliases, network, network);
+            const networks = this.safeDict (this.options, 'networks', {});
+            request['network_name'] = this.safeString (networks, network, network);
         }
-        const paramsOmitted2: Dict = this.omit (paramsOmitted, [ 'network', 'networkName' ]);
-        const networks = this.safeDict (this.options, 'networks');
-        const networkId = this.safeString (networks, network, network);
-        if (networkId !== undefined) {
-            request['networkName'] = networkId;
-        }
-        const response = await this.spotPrivatePostSupplementWithdraw (this.extend (request, paramsOmitted2));
+        const paramsRest = this.omit (paramsWithdrawTag, [ 'fee', 'network', 'clientOrderId' ]);
+        const response = await this.v3PrivatePostSpotWalletWithdraw (this.extend (request, paramsRest));
         //
-        //      {
-        //          "result":true,
-        //          "data": {
-        //              "fee":10.00000000000000000000,
-        //              "withdrawId":1900377
-        //              },
-        //          "error_code":0,
-        //          "ts":1648992501414
-        //      }
+        //     {
+        //         "code": 0,
+        //         "message": "success",
+        //         "data": {
+        //             "withdrawId": "1001",
+        //             "fee": "1"
+        //         },
+        //         "extras": null
+        //     }
         //
-        const result = this.safeDict (response, 'data', {});
+        const data = this.safeDict (response, 'data', {});
         return {
-            'info': result,
-            'id': this.safeString (result, 'withdrawId'),
+            'info': data,
+            'id': this.safeString (data, 'withdrawId'),
         } as Transaction;
     }
 
@@ -2488,7 +2799,7 @@ export default class lbank extends Exchange {
                 '2': 'ok',
                 '3': 'failed',
                 '4': 'canceled',
-                '5': 'transfer',
+                '5': 'pending',
             },
             'withdrawal': {
                 '1': 'pending',
@@ -2497,66 +2808,64 @@ export default class lbank extends Exchange {
                 '4': 'ok',
             },
         };
-        return this.safeString (this.safeDict (statuses, (type as string), {}), status, status);
+        const byType = this.safeDict (statuses, type, {});
+        return this.safeString (byType, status, status);
     }
 
     override parseTransaction (transaction: Dict, currency: Currency = undefined): Transaction {
         //
-        // fetchDeposits (private)
+        // fetchDeposits
         //
-        //      {
-        //          "insertTime":1649012310000,
-        //          "amount":9.00000000000000000000,
-        //          "address":"TYASr5UV6HEcXatwdFQfmLVUqQQQMUxHLS",
-        //          "networkName":"trc20",
-        //          "txId":"081e4e9351dd0274922168da5f2d14ea6c495b1c3b440244f4a6dd9fe196bf2b",
-        //          "coin":"usdt",
-        //          "status":"2"
-        //      }
+        //     {
+        //         "insertTime": "1710000000000",
+        //         "coin": "usdt",
+        //         "amount": "10.5",
+        //         "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        //         "networkName": "trc20",
+        //         "status": "2",
+        //         "txId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        //     }
         //
+        // fetchWithdrawals
         //
-        // fetchWithdrawals (private)
-        //
-        //      {
-        //          "amount":2.00000000000000000000,
-        //          "address":"TBjrW5JHDyPZjFc5nrRMhRWUDaJmhGhmD6",
-        //          "fee":1.00000000000000000000,
-        //          "networkName":"trc20",
-        //          "coid":"usdt",
-        //          "transferType":"数字资产提现",
-        //          "txId":"47eeee2763ad49b8817524dacfa7d092fb58f8b0ab7e5d25473314df1a793c3d",
-        //          "id":1902194,
-        //          "applyTime":1649014002000,
-        //          "status":"4"
-        //      }
+        //     {
+        //         "id": "1001",
+        //         "applyTime": "1710000000000",
+        //         "coid": "usdt",
+        //         "address": "T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+        //         "amount": "10.5",
+        //         "status": "4",
+        //         "fee": "1",
+        //         "feeAssetCode": "usdt",
+        //         "transferType": "数字资产提现",
+        //         "networkName": "trc20",
+        //         "withdrawOrderId": "client-20261026-001",
+        //         "txId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        //         "info": null
+        //     }
         //
         const id = this.safeString (transaction, 'id');
         let type: Str = undefined;
-        if (id === undefined) {
-            type = 'deposit';
-        } else {
+        if (id !== undefined) {
             type = 'withdrawal';
+        } else {
+            type = 'deposit';
         }
         const txid = this.safeString (transaction, 'txId');
         const timestamp = this.safeInteger2 (transaction, 'insertTime', 'applyTime');
+        const networksById = this.safeDict (this.options, 'networksById', {});
+        const networkId = this.safeString (transaction, 'networkName');
+        const network = this.safeString (networksById, networkId, networkId);
         const address = this.safeString (transaction, 'address');
-        let addressFrom: Str = undefined;
-        let addressTo: Str = undefined;
-        if (type === 'deposit') {
-            addressFrom = address;
-        } else {
-            addressTo = address;
-        }
-        const amount = this.safeNumber (transaction, 'amount');
         const currencyId = this.safeString2 (transaction, 'coin', 'coid');
         const code = this.safeCurrencyCode (currencyId, currency);
         const status = this.parseTransactionStatus (this.safeString (transaction, 'status'), type);
-        let fee: Fee = undefined;
+        let fee: NullableDict = undefined;
         const feeCost = this.safeNumber (transaction, 'fee');
         if (feeCost !== undefined) {
             fee = {
                 'cost': feeCost,
-                'currency': code,
+                'currency': this.safeCurrencyCode (this.safeString (transaction, 'feeAssetCode'), currency),
             };
         }
         return {
@@ -2565,33 +2874,34 @@ export default class lbank extends Exchange {
             'txid': txid,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'network': this.networkIdToCode (this.safeString (transaction, 'networkName'), code),
+            'network': network,
             'address': address,
-            'addressTo': addressTo,
-            'addressFrom': addressFrom,
+            'addressTo': address,
+            'addressFrom': undefined,
             'tag': undefined,
             'tagTo': undefined,
             'tagFrom': undefined,
             'type': type,
-            'amount': amount,
+            'amount': this.safeNumber (transaction, 'amount'),
             'currency': code,
             'status': status,
             'updated': undefined,
             'comment': undefined,
-            'internal': (status === 'transfer'),
+            'internal': undefined,
             'fee': fee,
-        };
+        } as Transaction;
     }
 
     /**
      * @method
      * @name lbank#fetchDeposits
      * @description fetch all deposits made to an account
-     * @see https://www.lbank.com/en-US/docs/index.html#get-recharge-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch deposits for
-     * @param {int} [limit] the maximum number of deposits structures to retrieve
+     * @see https://www.lbank.com/apidocs/api-reference/assets/get-deposits
+     * @param {string} [code] unified currency code
+     * @param {int} [since] the earliest time in ms to fetch deposits for, default is 90 days ago
+     * @param {int} [limit] the maximum number of deposit structures to retrieve, maximum is 1000
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch deposits for
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     override async fetchDeposits (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
@@ -2599,8 +2909,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            // 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            // 'endTime': end time, timestamp in milliseconds, default now
+            'page_no': 1,
+            'page_size': (limit !== undefined) ? Math.min (limit, 1000) : 100,
         };
         let currency: Currency = undefined;
         if (code !== undefined) {
@@ -2608,34 +2918,29 @@ export default class lbank extends Exchange {
             request['coin'] = currency['id'];
         }
         if (since !== undefined) {
-            request['startTime'] = since;
+            request['start_time'] = this.numberToString (since);
         }
-        const response = await this.spotPrivatePostSupplementDepositHistory (this.extend (request, params));
+        const until = this.safeString (params, 'until');
+        if (until !== undefined) {
+            request['end_time'] = until;
+        }
+        const paramsRest = this.omit (params, 'until');
+        const response = await this.v3PrivatePostSpotWalletDepositHistory (this.extend (request, paramsRest));
         //
-        //      {
-        //          "result":true,
-        //          "data": {
-        //              "total":1,
-        //              "depositOrders": [
-        //                  {
-        //                      "insertTime":1649012310000,
-        //                      "amount":9.00000000000000000000,
-        //                      "address":"TYASr5UV6HEcXatwdFQfmLVUqQQQMUxHLS",
-        //                      "networkName":"trc20",
-        //                      "txId":"081e4e9351dd0274922168da5f2d14ea6c495b1c3b440244f4a6dd9fe196bf2b",
-        //                      "coin":"usdt",
-        //                      "status":"2"
-        //                  },
-        //              ],
-        //              "page_length":20,
-        //              "current_page":1
-        //          },
-        //          "error_code":0,
-        //          "ts":1649719721758
-        //      }
+        //     {
+        //         "code": 0,
+        //         "message": "success",
+        //         "data": {
+        //             "current_page": 1,
+        //             "page_length": 10,
+        //             "total": "1",
+        //             "depositOrders": [ ... ]
+        //         },
+        //         "extras": null
+        //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const deposits: Dict[] = this.safeList (data, 'depositOrders', []);
+        const deposits = this.safeList (data, 'depositOrders', []);
         return this.parseTransactions (deposits, currency, since, limit);
     }
 
@@ -2643,11 +2948,12 @@ export default class lbank extends Exchange {
      * @method
      * @name lbank#fetchWithdrawals
      * @description fetch all withdrawals made from an account
-     * @see https://www.lbank.com/en-US/docs/index.html#get-withdrawal-history
-     * @param {string} code unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawals structures to retrieve
+     * @see https://www.lbank.com/apidocs/api-reference/assets/get-withdrawals
+     * @param {string} [code] unified currency code
+     * @param {int} [since] the earliest time in ms to fetch withdrawals for, default is 90 days ago
+     * @param {int} [limit] the maximum number of withdrawal structures to retrieve, maximum is 100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch withdrawals for
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     override async fetchWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
@@ -2655,9 +2961,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            // 'status': Recharge status: ("1","Applying"),("2","Recharge successful"),("3","Recharge failed"),("4","Already Cancel"), ("5", "Transfer")
-            // 'endTime': end time, timestamp in milliseconds, default now
-            // 'withdrawOrderId': Custom withdrawal id
+            'page_no': 1,
+            'page_size': (limit !== undefined) ? Math.min (limit, 100) : 100,
         };
         let currency: Currency = undefined;
         if (code !== undefined) {
@@ -2665,204 +2970,38 @@ export default class lbank extends Exchange {
             request['coin'] = currency['id'];
         }
         if (since !== undefined) {
-            request['startTime'] = since;
+            request['start_time'] = this.numberToString (since);
         }
-        const response = await this.spotPrivatePostSupplementWithdraws (this.extend (request, params));
+        const until = this.safeString (params, 'until');
+        if (until !== undefined) {
+            request['end_time'] = until;
+        }
+        const paramsRest = this.omit (params, 'until');
+        const response = await this.v3PrivatePostSpotWalletWithdraws (this.extend (request, paramsRest));
         //
-        //      {
-        //          "result":true,
-        //          "data": {
-        //              "total":1,
-        //              "withdraws": [
-        //                  {
-        //                      "amount":2.00000000000000000000,
-        //                      "address":"TBjrW5JHDyPZjFc5nrRMhRWUDaJmhGhmD6",
-        //                      "fee":1.00000000000000000000,
-        //                      "networkName":"trc20",
-        //                      "coid":"usdt",
-        //                      "transferType":"数字资产提现",
-        //                      "txId":"47eeee2763ad49b8817524dacfa7d092fb58f8b0ab7e5d25473314df1a793c3d",
-        //                      "id":1902194,
-        //                      "applyTime":1649014002000,
-        //                      "status":"4"
-        //                  },
-        //              ],
-        //              "page_length":20,
-        //              "current_page":1
-        //          },
-        //          "error_code":0,
-        //          "ts":1649720362362
-        //      }
+        //     {
+        //         "code": 0,
+        //         "message": "success",
+        //         "data": {
+        //             "current_page": 1,
+        //             "page_length": 10,
+        //             "total": "1",
+        //             "withdraws": [ ... ]
+        //         },
+        //         "extras": null
+        //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const withdraws: Dict[] = this.safeList (data, 'withdraws', []);
+        const withdraws = this.safeList (data, 'withdraws', []);
         return this.parseTransactions (withdraws, currency, since, limit);
     }
 
     /**
      * @method
-     * @name lbank#fetchTransactionFees
-     * @deprecated
-     * @description please use fetchDepositWithdrawFees instead
-     * @param {string[]|undefined} codes not used by fetchTransactionFees ()
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
-     */
-    override async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}): Promise<Dict> {
-        // private only returns information for currencies with non-zero balance
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const isAuthorized = this.checkRequiredCredentials (false);
-        if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchTransactionFees', {});
-            const defaultMethod = this.safeString (options, 'method', 'fetchPrivateTransactionFees');
-            const method = this.safeString (params, 'method', defaultMethod);
-            const paramsOmitted: Dict = this.omit (params, 'method');
-            if (method === 'fetchPublicTransactionFees') {
-                return await this.fetchPublicTransactionFees (paramsOmitted);
-            }
-            return await this.fetchPrivateTransactionFees (paramsOmitted);
-        }
-        return await this.fetchPublicTransactionFees (params);
-    }
-
-    async fetchPrivateTransactionFees (params: Dict = {}): Promise<Dict> {
-        // complete response
-        // incl. for coins which undefined in public method
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const response = await this.spotPrivatePostSupplementUserInfo ();
-        //
-        //    {
-        //        "result": "true",
-        //        "data": [
-        //            {
-        //                "usableAmt": "14.36",
-        //                "assetAmt": "14.36",
-        //                "networkList": [
-        //                    {
-        //                        "isDefault": false,
-        //                        "withdrawFeeRate": "",
-        //                        "name": "erc20",
-        //                        "withdrawMin": 30,
-        //                        "minLimit": 0.0001,
-        //                        "minDeposit": 20,
-        //                        "feeAssetCode": "usdt",
-        //                        "withdrawFee": "30",
-        //                        "type": 1,
-        //                        "coin": "usdt",
-        //                        "network": "eth"
-        //                    },
-        //                    ...
-        //                ],
-        //                "freezeAmt": "0",
-        //                "coin": "ada"
-        //            }
-        //        ],
-        //        "code": 0
-        //    }
-        //
-        const result: Dict[] = this.safeList (response, 'data', []);
-        const withdrawFees: Dict = {};
-        for (let i = 0; i < result.length; i++) {
-            const entry = this.safeDict (result, i);
-            const code = this.safeCurrencyCode (this.safeString (entry, 'coin'));
-            const networkList: Dict[] = this.safeList (entry, 'networkList', []);
-            if (code !== undefined) {
-                withdrawFees[code] = {};
-            }
-            for (let j = 0; j < networkList.length; j++) {
-                const networkEntry = this.safeDict (networkList, j);
-                const fee = this.safeNumber (networkEntry, 'withdrawFee');
-                if (fee !== undefined) {
-                    const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'name'), code);
-                    if (networkCode !== undefined) {
-                        if ((code !== undefined) && (networkCode !== undefined)) {
-                            const feesForCode: Dict = {};
-                            feesForCode[networkCode] = fee;
-                            withdrawFees[code] = this.extend (this.safeDict (withdrawFees, code, {}), feesForCode);
-                        }
-                    }
-                }
-            }
-        }
-        return {
-            'withdraw': withdrawFees,
-            'deposit': {},
-            'info': response,
-        };
-    }
-
-    async fetchPublicTransactionFees (params: Dict = {}): Promise<Dict> {
-        // extremely incomplete response
-        // vast majority fees undefined
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const code = this.safeString2 (params, 'coin', 'assetCode');
-        const paramsOmitted: Dict = this.omit (params, [ 'coin', 'assetCode' ]);
-        const request: Dict = {};
-        if (code !== undefined) {
-            const currency = this.currency (code);
-            request['assetCode'] = currency['id'];
-        }
-        const response = await this.spotPublicGetWithdrawConfigs (this.extend (request, paramsOmitted));
-        //
-        //    {
-        //        "result": "true",
-        //        "data": [
-        //          {
-        //            "amountScale": "4",
-        //            "chain": "heco",
-        //            "assetCode": "lbk",
-        //            "min": "200",
-        //            "transferAmtScale": "4",
-        //            "canWithDraw": true,
-        //            "fee": "100",
-        //            "minTransfer": "0.0001",
-        //            "type": "1"
-        //          },
-        //          ...
-        //        ],
-        //        "error_code": "0",
-        //        "ts": "1663364435973"
-        //    }
-        //
-        const result: Dict[] = this.safeList (response, 'data', []);
-        const withdrawFees: Dict = {};
-        for (let i = 0; i < result.length; i++) {
-            const item = this.safeDict (result, i);
-            const canWithdraw = this.safeString (item, 'canWithDraw');
-            if (canWithdraw === 'true') {
-                const codeInner = this.safeCurrencyCode (this.safeString (item, 'assetCode'));
-                let network = this.networkIdToCode (this.safeString (item, 'chain'), codeInner);
-                if (network === undefined) {
-                    network = codeInner;
-                }
-                const fee = this.safeString (item, 'fee');
-                if ((codeInner !== undefined) && (network !== undefined)) {
-                    const feesForCode: Dict = {};
-                    feesForCode[network] = this.parseNumber (fee);
-                    withdrawFees[codeInner] = this.extend (this.safeDict (withdrawFees, codeInner, {}), feesForCode);
-                }
-            }
-        }
-        return {
-            'withdraw': withdrawFees,
-            'deposit': {},
-            'info': response,
-        };
-    }
-
-    /**
-     * @method
      * @name lbank#fetchDepositWithdrawFees
-     * @description when using private endpoint, only returns information for currencies with non-zero balance, use public method by specifying this.options['fetchDepositWithdrawFees']['method'] = 'fetchPublicDepositWithdrawFees'
-     * @see https://www.lbank.com/en-US/docs/index.html#get-all-coins-information
-     * @see https://www.lbank.com/en-US/docs/index.html#withdrawal-configurations
-     * @param {string[]} [codes] array of unified currency codes
+     * @description fetch the withdrawal fee and the deposit and withdrawal status of currencies
+     * @see https://www.lbank.com/apidocs/api-reference/assets/get-asset-detail
+     * @param {string[]} [codes] list of unified currency codes
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
@@ -2870,225 +3009,110 @@ export default class lbank extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const isAuthorized = this.checkRequiredCredentials (false);
-        if (isAuthorized) {
-            const options = this.safeDict (this.options, 'fetchDepositWithdrawFees', {});
-            const defaultMethod = this.safeString (options, 'method', 'fetchPrivateDepositWithdrawFees');
-            const method = this.safeString (params, 'method', defaultMethod);
-            const paramsOmitted: Dict = this.omit (params, 'method');
-            if (method === 'fetchPublicDepositWithdrawFees') {
-                return await this.fetchPublicDepositWithdrawFees (codes, paramsOmitted);
-            }
-            return await this.fetchPrivateDepositWithdrawFees (codes, paramsOmitted);
-        }
-        return await this.fetchPublicDepositWithdrawFees (codes, params);
-    }
-
-    async fetchPrivateDepositWithdrawFees (codes: Strings = undefined, params: Dict = {}): Promise<DepositWithdrawFees> {
-        // complete response
-        // incl. for coins which undefined in public method
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
-        const response = await this.spotPrivatePostSupplementUserInfo (params);
-        //
-        //    {
-        //        "result": "true",
-        //        "data": [
-        //            {
-        //                "usableAmt": "14.36",
-        //                "assetAmt": "14.36",
-        //                "networkList": [
-        //                    {
-        //                        "isDefault": false,
-        //                        "withdrawFeeRate": "",
-        //                        "name": "erc20",
-        //                        "withdrawMin": 30,
-        //                        "minLimit": 0.0001,
-        //                        "minDeposit": 20,
-        //                        "feeAssetCode": "usdt",
-        //                        "withdrawFee": "30",
-        //                        "type": 1,
-        //                        "coin": "usdt",
-        //                        "network": "eth"
-        //                    },
-        //                    ...
-        //                ],
-        //                "freezeAmt": "0",
-        //                "coin": "ada"
-        //            }
-        //        ],
-        //        "code": 0
-        //    }
-        //
-        const data = this.safeList (response, 'data', []);
-        return this.parseDepositWithdrawFees (data, codes, 'coin');
-    }
-
-    async fetchPublicDepositWithdrawFees (codes: Strings = undefined, params: Dict = {}): Promise<DepositWithdrawFees> {
-        // extremely incomplete response
-        // vast majority fees undefined
-        if (this.markets === undefined) {
-            await this.loadMarkets ();
-        }
         const request: Dict = {};
-        const response = await this.spotPublicGetWithdrawConfigs (this.extend (request, params));
+        if (codes !== undefined) {
+            const ids = [];
+            for (let i = 0; i < codes.length; i++) {
+                const currency = this.currency (codes[i]);
+                ids.push (currency['id']);
+            }
+            request['coin'] = ids.join (',');
+        }
+        const response = await this.v3PrivatePostSupplementAssetDetail (this.extend (request, params));
         //
-        //    {
-        //        "result": "true",
-        //        "data": [
-        //            {
-        //                "amountScale": "4",
-        //                "chain": "heco",
-        //                "assetCode": "lbk",
-        //                "min": "200",
-        //                "transferAmtScale": "4",
-        //                "canWithDraw": true,
-        //                "fee": "100",
-        //                "minTransfer": "0.0001",
-        //                "type": "1"
-        //            },
-        //            ...
-        //        ],
-        //        "error_code": "0",
-        //        "ts": "1663364435973"
-        //    }
+        //     {
+        //         "code": 0,
+        //         "message": "success",
+        //         "data": {
+        //             "details": {
+        //                 "usdt": {
+        //                     "withdrawStatus": true,
+        //                     "depositStatus": true,
+        //                     "stationDrawStatus": true,
+        //                     "minWithdrawAmount": "1",
+        //                     "withdrawFee": "1"
+        //                 }
+        //             }
+        //         },
+        //         "extras": null
+        //     }
         //
-        const data = this.safeList (response, 'data', []);
-        return this.parsePublicDepositWithdrawFees (data, codes);
-    }
-
-    parsePublicDepositWithdrawFees (response: Dict[], codes: Strings = undefined): DepositWithdrawFees {
-        //
-        //    [
-        //        {
-        //            "amountScale": "4",
-        //            "chain": "heco",
-        //            "assetCode": "lbk",
-        //            "min": "200",
-        //            "transferAmtScale": "4",
-        //            "canWithDraw": true,
-        //            "fee": "100",
-        //            "minTransfer": "0.0001",
-        //            "type": "1"
-        //        },
-        //        ...
-        //    ]
-        //
+        const data = this.safeDict (response, 'data', {});
+        const details = this.safeDict (data, 'details', {});
         const result: Dict = {};
-        for (let i = 0; i < response.length; i++) {
-            const fee = response[i];
-            const canWithdraw = this.safeBool (fee, 'canWithDraw', false);
-            if (canWithdraw) {
-                const code = this.safeCurrencyCode (this.safeString (fee, 'assetCode'));
-                if ((code !== undefined) && (codes === undefined || this.inArray (code, codes))) {
-                    const withdrawFee = this.safeNumber (fee, 'fee');
-                    if (withdrawFee !== undefined) {
-                        const resultValue = this.safeDict (result, code);
-                        if (resultValue === undefined) {
-                            result[code] = this.depositWithdrawFee ([ fee ]);
-                        } else {
-                            const infoList: List = this.arrayConcat (resultValue['info'], [ fee ]);
-                            result[code] = this.extend (resultValue, { 'info': infoList });
-                        }
-                        const networkCode = this.networkIdToCode (this.safeString (fee, 'chain'), code);
-                        if (networkCode !== undefined) {
-                            const networkFees: Dict = {};
-                            networkFees[networkCode] = {
-                                'withdraw': {
-                                    'fee': withdrawFee,
-                                    'percentage': undefined,
-                                },
-                                'deposit': {
-                                    'fee': undefined,
-                                    'percentage': undefined,
-                                },
-                            };
-                            const networks: Dict = this.extend (this.safeDict (this.safeDict (result, code, {}), 'networks', {}), networkFees);
-                            result[code] = this.extend (this.safeDict (result, code, {}), { 'networks': networks });
-                        } else {
-                            result[code] = this.extend (this.safeDict (result, code, {}), {
-                                'withdraw': {
-                                    'fee': withdrawFee,
-                                    'percentage': undefined,
-                                },
-                            });
-                        }
-                    }
-                }
+        const currencyIds = Object.keys (details);
+        for (let i = 0; i < currencyIds.length; i++) {
+            const currencyId = currencyIds[i];
+            const code = this.safeCurrencyCode (currencyId) as string;
+            if ((codes === undefined) || this.inArray (code, codes)) {
+                result[code] = this.parseDepositWithdrawFee (details[currencyId]);
             }
         }
         return result;
     }
 
     override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
-        //
-        // * only used for fetchPrivateDepositWithdrawFees
-        //
-        //    {
-        //        "usableAmt": "14.36",
-        //        "assetAmt": "14.36",
-        //        "networkList": [
-        //            {
-        //                "isDefault": false,
-        //                "withdrawFeeRate": "",
-        //                "name": "erc20",
-        //                "withdrawMin": 30,
-        //                "minLimit": 0.0001,
-        //                "minDeposit": 20,
-        //                "feeAssetCode": "usdt",
-        //                "withdrawFee": "30",
-        //                "type": 1,
-        //                "coin": "usdt",
-        //                "network": "eth"
-        //            },
-        //            ...
-        //        ],
-        //        "freezeAmt": "0",
-        //        "coin": "ada"
-        //    }
-        //
-        const result = this.depositWithdrawFee (fee);
-        const code = this.safeString (currency, 'code');
-        const networkList: Dict[] = this.safeList (fee, 'networkList', []);
-        for (let j = 0; j < networkList.length; j++) {
-            const networkEntry = this.safeDict (networkList, j);
-            const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'name'), code);
-            const withdrawFee = this.safeNumber (networkEntry, 'withdrawFee');
-            const isDefault = this.safeBool (networkEntry, 'isDefault', false);
-            if (withdrawFee !== undefined) {
-                if (isDefault) {
-                    result['withdraw'] = {
-                        'fee': withdrawFee,
-                        'percentage': undefined,
-                    };
-                }
-                if (networkCode !== undefined) {
-                    const networkFees: Dict = {};
-                    networkFees[networkCode] = {
-                        'withdraw': {
-                            'fee': withdrawFee,
-                            'percentage': undefined,
-                        },
-                        'deposit': {
-                            'fee': undefined,
-                            'percentage': undefined,
-                        },
-                    };
-                    result['networks'] = this.extend (this.safeDict (result, 'networks', {}), networkFees);
-                }
-            }
-        }
-        return result;
+        return {
+            'info': fee,
+            'withdraw': {
+                'fee': this.safeNumber (fee, 'withdrawFee'),
+                'percentage': undefined,
+            },
+            'deposit': {
+                'fee': undefined,
+                'percentage': undefined,
+            },
+            'networks': {},
+        };
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        if (api[0] === 'v3') {
+            const endpoint = '/api/v3/' + path;
+            let v3Url = this.urls['api']['v3'] + endpoint;
+            // the timestamp is expressed in nanoseconds
+            const nanoseconds = this.milliseconds ().toString () + '000000';
+            const v3Headers: Dict = {
+                'Content-Type': 'application/json',
+                'ex-timestamp': nanoseconds,
+            };
+            let query = '';
+            let v3Body: Str = undefined;
+            if (method === 'GET') {
+                if (Object.keys (params).length > 0) {
+                    query = this.urlencode (this.keysort (params));
+                    v3Url += '?' + query;
+                }
+            } else {
+                v3Body = this.json (params);
+            }
+            if (api[1] === 'private') {
+                this.checkRequiredCredentials ();
+                const nonce = this.uuid16 () + this.uuid16 ();
+                let bodyHash = '';
+                if (v3Body !== undefined) {
+                    bodyHash = this.hash (this.encode (v3Body), sha256);
+                }
+                const payload = method + "\n" + endpoint + "\n" + query + "\n" + bodyHash + "\n" + nanoseconds + "\n" + nonce; // eslint-disable-line quotes
+                let signature: string = '';
+                if (this.secret.length > 256) {
+                    signature = rsa (payload, this.getSecretPem (), sha256);
+                } else {
+                    signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256);
+                }
+                v3Headers['ex-api-key'] = this.apiKey;
+                v3Headers['ex-nonce'] = nonce;
+                v3Headers['ex-signature'] = signature;
+                v3Headers['ex-client-type'] = 'API';
+            }
+            return { 'url': v3Url, 'method': method, 'body': v3Body, 'headers': v3Headers };
+        }
         const paramsOmitted: Dict = this.omit (params, this.extractParams (path));
         const apiUrl = this.safeString (this.urls['api'], 'rest');
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = apiUrl + '/' + this.version + '/' + this.implodeParams (path, params);
+        let url = apiUrl + '/v2/' + this.implodeParams (path, params);
         // Every spot endpoint ends with ".do"
         if (api[0] === 'spot') {
             url += '.do';
@@ -3126,20 +3150,7 @@ export default class lbank extends Exchange {
             const uppercaseHash = this.hash (encoded, md5).toUpperCase ();
             let sign: string = '';
             if (signatureMethod === 'RSA') {
-                const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
-                let pem: Str = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString (this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem (this.encode (this.secret));
-                        this.options['pem'] = pem;
-                    } else {
-                        pem = cachedPem;
-                    }
-                } else {
-                    pem = this.convertSecretToPem (this.encode (this.secret));
-                }
-                sign = rsa (uppercaseHash, pem, sha256);
+                sign = rsa (uppercaseHash, this.getSecretPem (), sha256);
             } else if (signatureMethod === 'HmacSHA256') {
                 sign = this.hmac (this.encode (uppercaseHash), this.encode (this.secret), sha256);
             }
@@ -3156,6 +3167,20 @@ export default class lbank extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
+    getSecretPem (): string {
+        const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
+        if (cacheSecretAsPem) {
+            const cachedPem = this.safeString (this.options, 'pem');
+            if (cachedPem !== undefined) {
+                return cachedPem;
+            }
+            const pem = this.convertSecretToPem (this.encode (this.secret));
+            this.options['pem'] = pem;
+            return pem;
+        }
+        return this.convertSecretToPem (this.encode (this.secret));
+    }
+
     convertSecretToPem (secret: any): string {
         const secretLength = secret.length - 0;
         const fullLines = this.parseToInt (secretLength / 64);
@@ -3170,117 +3195,36 @@ export default class lbank extends Exchange {
 
     override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
         if (response === undefined) {
-            throw new NullResponse (this.id + ' parseBalance() returned empty response');
+            throw new NullResponse (this.id + ' returned an empty response');
         }
+        const errorCode = this.safeString (response, 'code');
+        if (errorCode !== undefined) {
+            // v3 trading endpoints answer 200 and v3 asset endpoints answer 0 on success
+            if ((errorCode === '200') || (errorCode === '0')) {
+                return undefined;
+            }
+            const feedback = this.id + ' ' + body;
+            const message = this.safeString (response, 'message', '');
+            this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+            this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
+            throw new ExchangeError (feedback);
+        }
+        // v2 endpoints
         const success = this.safeString (response, 'result');
         if ((success === 'false') || (success === undefined)) {
-            const errorCode = this.safeString (response, 'error_code');
-            const message = this.safeString ({
-                '10000': 'Internal error',
-                '10001': 'The required parameters can not be empty',
-                '10002': 'Validation failed',
-                '10003': 'Invalid parameter',
-                '10004': 'Request too frequent',
-                '10005': 'Secret key does not exist',
-                '10006': 'User does not exist',
-                '10007': 'Invalid signature',
-                '10008': 'Invalid Trading Pair',
-                '10009': 'Price and/or Amount are required for limit order',
-                '10010': 'Price and/or Amount must be less than minimum requirement',
-                // '10011': 'Market orders can not be missing the amount of the order',
-                // '10012': 'market sell orders can not be missing orders',
-                '10013': 'The amount is too small',
-                '10014': 'Insufficient amount of money in the account',
-                '10015': 'Invalid order type',
-                '10016': 'Insufficient account balance',
-                '10017': 'Server Error',
-                '10018': 'Page size should be between 1 and 50',
-                '10019': 'Cancel NO more than 3 orders in one request',
-                '10020': 'Volume < 0.001',
-                '10021': 'Price < 0.01',
-                '10022': 'Invalid authorization',
-                '10023': 'Market Order is not supported yet',
-                '10024': 'User cannot trade on this pair',
-                '10025': 'Order has been filled',
-                '10026': 'Order has been cancelld',
-                '10027': 'Order is cancelling',
-                '10028': 'Wrong query time',
-                '10029': 'from is not in the query time',
-                '10030': 'from do not match the transaction type of inqury',
-                '10031': 'echostr length must be valid and length must be from 30 to 40',
-                '10033': 'Failed to create order',
-                '10036': 'customID duplicated',
-                '10100': 'Has no privilege to withdraw',
-                '10101': 'Invalid fee rate to withdraw',
-                '10102': 'Too little to withdraw',
-                '10103': 'Exceed daily limitation of withdraw',
-                '10104': 'Cancel was rejected',
-                '10105': 'Request has been cancelled',
-                '10106': 'None trade time',
-                '10107': 'Start price exception',
-                '10108': 'can not create order',
-                '10109': 'wallet address is not mapping',
-                '10110': 'transfer fee is not mapping',
-                '10111': 'mount > 0',
-                '10112': 'fee is too lower',
-                '10113': 'transfer fee is 0',
-                '10600': 'intercepted by replay attacks filter, check timestamp',
-                '10601': 'Interface closed unavailable',
-                '10701': 'invalid asset code',
-                '10702': 'not allowed deposit',
-            }, errorCode, this.json (response));
-            const ErrorClass = this.safeValue ({
-                '10001': BadRequest,
+            const legacyCode = this.safeString (response, 'error_code');
+            const feedback = this.id + ' ' + body;
+            const legacyExceptions: Dict = {
                 '10002': AuthenticationError,
-                '10003': BadRequest,
                 '10004': RateLimitExceeded,
                 '10005': AuthenticationError,
                 '10006': AuthenticationError,
                 '10007': AuthenticationError,
-                '10008': BadSymbol,
-                '10009': InvalidOrder,
-                '10010': InvalidOrder,
-                '10013': InvalidOrder,
-                '10014': InsufficientFunds,
-                '10015': InvalidOrder,
-                '10016': InsufficientFunds,
-                '10017': ExchangeError,
-                '10018': BadRequest,
-                '10019': BadRequest,
-                '10020': BadRequest,
-                '10021': InvalidOrder,
-                '10022': PermissionDenied, // 'Invalid authorization',
-                '10023': InvalidOrder, // 'Market Order is not supported yet',
-                '10024': PermissionDenied, // 'User cannot trade on this pair',
-                '10025': InvalidOrder, // 'Order has been filled',
-                '10026': InvalidOrder, // 'Order has been cancelled',
-                '10027': InvalidOrder, // 'Order is cancelling',
-                '10028': BadRequest, // 'Wrong query time',
-                '10029': BadRequest, // 'from is not in the query time',
-                '10030': BadRequest, // 'from do not match the transaction type of inqury',
-                '10031': InvalidNonce, // 'echostr length must be valid and length must be from 30 to 40',
-                '10033': ExchangeError, // 'Failed to create order',
-                '10036': DuplicateOrderId, // 'customID duplicated',
-                '10100': PermissionDenied, // 'Has no privilege to withdraw',
-                '10101': BadRequest, // 'Invalid fee rate to withdraw',
-                '10102': InsufficientFunds, // 'Too little to withdraw',
-                '10103': ExchangeError, // 'Exceed daily limitation of withdraw',
-                '10104': ExchangeError, // 'Cancel was rejected',
-                '10105': ExchangeError, // 'Request has been cancelled',
-                '10106': BadRequest, // 'None trade time',
-                '10107': BadRequest, // 'Start price exception',
-                '10108': ExchangeError, // 'can not create order',
-                '10109': InvalidAddress, // 'wallet address is not mapping',
-                '10110': ExchangeError, // 'transfer fee is not mapping',
-                '10111': BadRequest, // 'mount > 0',
-                '10112': BadRequest, // 'fee is too lower',
-                '10113': BadRequest, // 'transfer fee is 0',
-                '10600': BadRequest, // 'intercepted by replay attacks filter, check timestamp',
-                '10601': ExchangeError, // 'Interface closed unavailable',
-                '10701': BadSymbol, // 'invalid asset code',
-                '10702': PermissionDenied, // 'not allowed deposit',
-            }, errorCode, ExchangeError);
-            throw new ErrorClass (message);
+                '10022': PermissionDenied,
+                '10031': InvalidNonce,
+            };
+            this.throwExactlyMatchedException (legacyExceptions, legacyCode, feedback);
+            throw new ExchangeError (feedback);
         }
         return undefined;
     }

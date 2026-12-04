@@ -2076,6 +2076,9 @@
             "fetchTickers": {
                 "checkActiveSymbols": "todo"
             },
+            "fetchTrades": {
+                "sideSequence": "v3 spot trades report a side that does not follow the price ticks, checked live 2026-12-04"
+            },
             "watchTrades": {
                 "timestamp": "ts several hours ahead in in future :)",
                 "timestampSort":"same"
