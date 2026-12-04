@@ -37,7 +37,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path) : content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path)) : content); }
 // on windows the URL pathname keeps a leading '/' before the drive letter
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
 // the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
@@ -4748,7 +4748,7 @@ class NewTranspiler {
         // the copies retyped above are declarations the native helper pass could not see yet
         content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
         if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
-        content = h144C06RestoreMultilineReturns (h141C04TypedCorePass (content));
+        content = h141C04TypedCorePass (content);
         this.currentVenue = '';
         content = this.createGeneratedHeader().join('\n') + '\n' + content;
         return csharpImports + content;

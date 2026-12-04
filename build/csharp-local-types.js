@@ -21030,6 +21030,10 @@ function h144C06ClassifySafeValue (csharp, scope, decl, init) {
     if (/(^|\/)ts\/src\/pro\/[a-z0-9_]+\.ts$/.test (file) && uses.every ((u) => u.parent?.kind === ts.SyntaxKind.PropertyAccessExpression && u.parent.expression === u && u.parent.name?.text === 'store')) {
         return { type: 'ccxt.pro.IOrderBookSide', call: 'this.safeValue<ccxt.pro.IOrderBookSide>' };
     }
+    // poloniex ws handleOHLCV guarded cache lookup
+    if (file.endsWith ('/ts/src/pro/poloniex.ts') && name === 'stored' && scope?.name?.text === 'handleOHLCV') {
+        return { type: 'ccxt.pro.ArrayCacheByTimestamp', call: 'this.safeValue<ccxt.pro.ArrayCacheByTimestamp>' };
+    }
     // lighter cached signer handle
     const keyArg = stripParens (init.arguments?.[1]);
     if (file.endsWith ('/ts/src/lighter.ts') && keyArg?.kind === ts.SyntaxKind.StringLiteral && keyArg.text === 'signer') {
@@ -21126,6 +21130,19 @@ export function installH144C06SafeAndOptionLocals (transpiler) {
                 const out = `${indent}${spec.type} ${varName} = ${spec.call}(${rhs.slice ('this.safeValue('.length)}`;
                 recordDeclaredLocalLine (csharp, node, out);
                 return out;
+            }
+        } else if (init?.kind === ts.SyntaxKind.ConditionalExpression
+            && stripParens (init.whenTrue)?.kind === ts.SyntaxKind.Identifier && stripParens (init.whenTrue).text === 'undefined'
+            && h144C06IsThisCall (init.whenFalse, 'safeValue')) {
+            const tm = /^(.+?\?\s*null\s*:\s*)this\.safeValue\((.+)$/.exec (rhs);
+            if (tm !== null) {
+                const spec = h144C06ClassifySafeValue (csharp, scope, decl, stripParens (init.whenFalse));
+                if (spec !== undefined) {
+                    if (spec.reassignCall !== undefined) { reassignedSafeCalls.set (proPresenceKey (decl), spec.reassignCall); }
+                    const out = `${indent}${spec.type} ${varName} = ${tm[1]}${spec.call}(${tm[2]}`;
+                    recordDeclaredLocalLine (csharp, node, out);
+                    return out;
+                }
             }
         } else if (rhs.startsWith ('this.safeValue2(') && h144C06IsThisCall (init, 'safeValue2')) {
             const file = h144C06FileRel (decl);
