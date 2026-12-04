@@ -38,6 +38,7 @@ type ClientInterface interface {
 	SubscriptionHas(key any) bool
 	SubscriptionGet(key any) any
 	SubscriptionDict(key any) map[string]any
+	SubscriptionFuture(key any) *Future
 	SubscriptionSet(key any, value any)
 	SubscriptionDel(key any)
 	SubscriptionLoadOrStore(key string, value any) (any, bool)
@@ -652,6 +653,14 @@ func (this *Client) SubscriptionGet(key any) any {
 func (this *Client) SubscriptionDict(key any) map[string]any {
 	if asMap, ok := this.SubscriptionGet(key).(map[string]any); ok {
 		return asMap
+	}
+	return nil
+}
+
+// SubscriptionFuture reads a subscription that holds a *Future, nil otherwise.
+func (this *Client) SubscriptionFuture(key any) *Future {
+	if fut, ok := this.SubscriptionGet(key).(*Future); ok {
+		return fut
 	}
 	return nil
 }
