@@ -4865,8 +4865,6 @@ class NewTranspiler {
                 [ /object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange' ],
                 [/testSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
                 [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn($2, new object[] {$3})'],
-                // apply 'getPreTranspilationRegexes' here, bcz in CS we don't have pre-transpilation regexes
-                [/exchange.jsonStringifyWithNull/g, 'json'],
             ];
             if (!isWs) {
                 // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload fr...
