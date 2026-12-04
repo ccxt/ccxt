@@ -24,7 +24,8 @@ function test_load_markets($exchange, $skipped_properties) {
     $markets_dict = $exchange->extend($markets, array());
     $market_values = is_array($markets_dict) ? array_values($markets_dict) : array();
     for ($i = 0; $i < count($market_values); $i++) {
-        test_market($exchange, $skipped_properties, $method, $market_values[$i]);
+        $market_item = $exchange->safe_dict($market_values, $i, array());
+        test_market($exchange, $skipped_properties, $method, $market_item);
     }
     // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
     $market_types = ['spot', 'swap', 'future', 'option', 'index'];

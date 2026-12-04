@@ -515,7 +515,7 @@ function fetch_order($exchange, $symbol, $order_id, $skipped_properties) {
                 ), 'orders', []);
                 $found = false;
                 for ($j = 0; $j < count($orders); $j++) {
-                    $current_order = $exchange->safe_value($orders, $j);
+                    $current_order = $exchange->safe_dict($orders, $j);
                     if ($exchange->safe_string($current_order, 'id') === $original_id) {
                         $fetched_order = $current_order;
                         $found = true;

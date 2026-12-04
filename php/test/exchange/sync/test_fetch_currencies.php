@@ -32,7 +32,7 @@ function test_fetch_currencies($exchange, $skipped_properties) {
         $skip_major_currency_check = (is_array($skipped_properties) && array_key_exists('activeMajorCurrencies', $skipped_properties));
         // loop
         for ($i = 0; $i < $currencies_length; $i++) {
-            $currency = $values[$i];
+            $currency = $exchange->safe_dict($values, $i, array());
             test_currency($exchange, $skipped_properties, $method, $currency);
             // detailed check for deposit/withdraw
             $active = $exchange->safe_bool($currency, 'active');

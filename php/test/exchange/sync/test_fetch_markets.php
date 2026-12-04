@@ -16,7 +16,8 @@ function test_fetch_markets($exchange, $skipped_properties) {
     $market_values = is_array($markets) ? array_values($markets) : array();
     assert_non_emtpy_array($exchange, $skipped_properties, $method, $market_values);
     for ($i = 0; $i < count($market_values); $i++) {
-        test_market($exchange, $skipped_properties, $method, $market_values[$i]);
+        $market_item = $exchange->safe_dict($market_values, $i, array());
+        test_market($exchange, $skipped_properties, $method, $market_item);
     }
     detect_market_conflicts($exchange, $markets);
     return true;

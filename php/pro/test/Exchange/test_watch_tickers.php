@@ -62,12 +62,12 @@ function test_watch_tickers_helper($exchange, $skipped_properties, $arg_symbols,
                 }
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $values, $checked_symbol);
                 for ($i = 0; $i < count($values); $i++) {
-                    $ticker = $values[$i];
+                    $ticker = $exchange->safe_dict($values, $i, array());
                     try {
                         test_ticker($exchange, $skipped_properties, $method, $ticker, $checked_symbol);
                     } catch(\Throwable $ex) {
                         $ohlcv = null;
-                        $ticker_symbol = $ticker['symbol'];
+                        $ticker_symbol = $exchange->safe_string($ticker, 'symbol');
                         if (($ticker_symbol !== null) && ticker_exception_needs_ohlcv($ex, $exchange, $ticker)) {
                             $ohlcv = \React\Async\await($exchange->fetch_ohlcv($ticker_symbol, '1d', null, 5));
                         }

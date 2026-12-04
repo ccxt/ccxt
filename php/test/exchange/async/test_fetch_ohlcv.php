@@ -48,7 +48,7 @@ function helper_fetch_ohlcv_checker($exchange, $skipped_properties, $symbol, $oh
     assert(gettype($ohlcvs) === 'array' && array_is_list($ohlcvs), $exchange->id . ' ' . $method . ' must return an array, returned ' . $log_text);
     $now = $exchange->milliseconds();
     for ($i = 0; $i < count($ohlcvs); $i++) {
-        test_ohlcv($exchange, $skipped_properties, $method, $ohlcvs[$i], $symbol, $now);
+        test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, []), $symbol, $now);
     }
     $duration_ms = $exchange->parse_timeframe($timeframe) * 1000;
     $bars_length = count($ohlcvs);

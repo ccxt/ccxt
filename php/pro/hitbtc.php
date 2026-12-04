@@ -555,7 +555,7 @@ class hitbtc extends \ccxt\async\hitbtc {
             $symbol = $this->safe_symbol($marketId, $market);
             $ticker = $this->parse_ws_ticker($this->safe_dict($data, $marketId, array()), $market);
             $this->tickers[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }
@@ -691,7 +691,7 @@ class hitbtc extends \ccxt\async\hitbtc {
             $symbol = $this->safe_symbol($marketId, $market);
             $ticker = $this->parse_ws_bid_ask($this->safe_dict($data, $marketId, array()), $market);
             $this->bidsasks[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }

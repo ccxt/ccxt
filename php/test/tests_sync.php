@@ -1274,13 +1274,15 @@ class testMainClass {
         // todo: this might be moved in base tests later
         if ($exchange->id === 'binance') {
             assert($exchange->hostname === null || $exchange->hostname === '', 'binance.com hostname should be empty');
-            assert($exchange->urls['api']['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' . $exchange->urls['api']['public']);
+            $api_urls = $exchange->safe_dict($exchange->urls, 'api', array());
+            assert($api_urls['public'] === 'https://api.binance.com/api/v3', 'https://api.binance.com/api/v3 does not match: ' . $api_urls['public']);
             $sapi_api = $exchange->safe_dict($exchange->api, 'sapi', array());
             $sapi_get = $exchange->safe_dict($sapi_api, 'get', array());
             assert((is_array($sapi_get) && array_key_exists('lending/union/account', $sapi_get)), 'SAPI should contain the endpoint lending/union/account, ' . json_stringify($sapi_get));
         } elseif ($exchange->id === 'binanceus') {
             assert($exchange->hostname === 'binance.us', 'binance.us hostname does not match ' . $exchange->hostname);
-            assert($exchange->urls['api']['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' . $exchange->urls['api']['public']);
+            $api_urls_us = $exchange->safe_dict($exchange->urls, 'api', array());
+            assert($api_urls_us['public'] === 'https://api.binance.us/api/v3', 'https://api.binance.us/api/v3 does not match: ' . $api_urls_us['public']);
         }
     }
 
@@ -2341,7 +2343,7 @@ class testMainClass {
             $method = $methods_names[$i];
             $results = $exchange->safe_list($methods, $method, []);
             for ($j = 0; $j < count($results); $j++) {
-                $result = $results[$j];
+                $result = $exchange->safe_dict($results, $j, array());
                 $old_exchange_options = $exchange->options; // snapshot options;
                 $test_exchange_options = $exchange->safe_value($result, 'options', array());
                 // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
@@ -2415,7 +2417,7 @@ class testMainClass {
             $method = $methods_names[$i];
             $results = $exchange->safe_list($methods, $method, []);
             for ($j = 0; $j < count($results); $j++) {
-                $result = $results[$j];
+                $result = $exchange->safe_dict($results, $j, array());
                 $description = $exchange->safe_value($result, 'description');
                 $old_exchange_options = $exchange->options; // snapshot options;
                 $test_exchange_options = $exchange->safe_value($result, 'options', array());

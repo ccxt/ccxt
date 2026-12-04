@@ -4332,7 +4332,7 @@ class BaseExchange extends \ccxt\BaseExchange {
     }
 
     public function get_symbols_for_market_type(?string $marketType = null, ?string $subType = null, bool $symbolWithActiveStatus = true, bool $symbolWithUnknownStatus = true) {
-        $filteredMarkets = $this->markets;
+        $filteredMarkets = $this->to_array($this->markets);
         if ($marketType !== null) {
             $filteredMarkets = $this->filter_by($filteredMarkets, 'type', $marketType);
         }
@@ -4340,15 +4340,18 @@ class BaseExchange extends \ccxt\BaseExchange {
             $this->check_required_argument('getSymbolsForMarketType', $subType, 'subType', array( 'linear', 'inverse', 'quanto' ));
             $filteredMarkets = $this->filter_by($filteredMarkets, 'subType', $subType);
         }
-        $activeStatuses = array();
-        if ($symbolWithActiveStatus) {
-            $activeStatuses[] = true;
+        $results = array();
+        for ($i = 0; $i < count($filteredMarkets); $i++) {
+            $market = $this->safe_dict($filteredMarkets, $i, array());
+            $active = $this->safe_bool($market, 'active');
+            if (($symbolWithActiveStatus && ($active === true)) || ($symbolWithUnknownStatus && ($active === null))) {
+                $symbol = $this->safe_string($market, 'symbol');
+                if ($symbol !== null) {
+                    $results[] = $symbol;
+                }
+            }
         }
-        if ($symbolWithUnknownStatus) {
-            $activeStatuses[] = null;
-        }
-        $filteredMarkets = $this->filter_by_array($filteredMarkets, 'active', $activeStatuses, false);
-        return $this->get_list_from_object_values($filteredMarkets, 'symbol');
+        return $results;
     }
 
     public function filter_by_array(mixed $objects, string $key, mixed $values = null, $indexed = true) {

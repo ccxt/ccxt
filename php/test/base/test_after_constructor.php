@@ -35,12 +35,12 @@ function helper_test_sandbox_state($exchange, $expect_enabled = true) {
     $is_sandbox_mode_enabled = exchange_prop($exchange, 'isSandboxModeEnabled');
     if ($expect_enabled) {
         assert($is_sandbox_mode_enabled === true);
-        assert($exchange->urls['api']['public'] === 'https://testnet.org');
-        assert($exchange->urls['apiBackup']['public'] === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'apiBackup'), 'public') === 'https://example.com');
     } else {
         assert($is_sandbox_mode_enabled !== true);
-        assert($exchange->urls['api']['public'] === 'https://example.com');
-        assert($exchange->urls['test']['public'] === 'https://testnet.org');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'api'), 'public') === 'https://example.com');
+        assert($exchange->safe_string($exchange->safe_value($exchange->urls, 'test'), 'public') === 'https://testnet.org');
     }
 }
 

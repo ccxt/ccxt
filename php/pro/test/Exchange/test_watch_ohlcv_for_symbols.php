@@ -55,7 +55,7 @@ function test_watch_ohlcv_for_symbols($exchange, $skipped_properties, $symbol) {
                 $ohlcvs = $symbol_obj[$chosen_timeframe_key];
                 assert(gettype($ohlcvs) === 'array' && array_is_list($ohlcvs), 'Response.symbol.timeframe should be an array. ' . $assertion_message);
                 for ($i = 0; $i < count($ohlcvs); $i++) {
-                    test_ohlcv($exchange, $skipped_properties, $method, $ohlcvs[$i], $symbol, $now);
+                    test_ohlcv($exchange, $skipped_properties, $method, $exchange->safe_list($ohlcvs, $i, []), $symbol, $now);
                 }
                 if (($now - $start_time) > $max_idle_time) {
                     $idle = true;
