@@ -444,13 +444,11 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 				quoteIdStr := idPart2
 				quoteId = &quoteIdStr
 				// last 9 chars are expiry date
-				var expiryDate string = func() string {
-					if id == nil {
-						return ""
-					}
+				var expiryDate string
+				if id != nil {
 					str := *id
-					return str[max(len(str)-9, 0):]
-				}()
+					expiryDate = str[max(len(str)-9, 0):]
+				}
 				expiry = this.ParseExpiryDate(expiryDate)
 			} else {
 				var splitAlias []string = strings.Split(*alias, "_")
@@ -462,13 +460,11 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 				}
 				baseIdStr2 := currencyIdsPart
 				baseId = &baseIdStr2
-				quoteIdStr2 := func() string {
-					if currencyIds == nil {
-						return ""
-					}
+				var quoteIdStr2 string
+				if currencyIds != nil {
 					str := *currencyIds
-					return str[max(len(str)-3, 0):]
-				}()
+					quoteIdStr2 = str[max(len(str)-3, 0):]
+				}
 				quoteId = &quoteIdStr2
 				var splitId []string = strings.Split(*id, *currencyIds)
 				var expiryDate *string = this.SafeString(splitId, 1)

@@ -209,7 +209,7 @@ func (this *Poloniex) subscribeBody(ch chan ccxt.AsyncResult[any], name string, 
 		"event":   "subscribe",
 		"channel": []any{name},
 	}
-	var marketIds any = []any{"all"}
+	var marketIds []string = []string{"all"}
 	if !this.IsEmpty(symbols) {
 		if symbols == nil {
 			panic(ccxt.ArgumentsRequired(this.Id + " subscribe() symbols is required"))

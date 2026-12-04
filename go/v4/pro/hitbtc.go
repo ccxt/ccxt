@@ -1619,7 +1619,7 @@ func (this *Hitbtc) ParseWsOrder(order any, optionalArgs ...any) map[string]any 
 	}
 	var rawStatus *string = this.SafeString(order, "status")
 	var report_type *string = this.SafeString(order, "report_type")
-	var parsedStatus any = nil
+	var parsedStatus *string = nil
 	if report_type != nil && *report_type == "canceled" {
 		parsedStatus = this.ParseOrderStatus(report_type)
 	} else {
@@ -2204,7 +2204,7 @@ func (this *Hitbtc) HandleUnSubscription(client ccxt.ClientInterface, message ma
 		var subscription map[string]any = client.SubscriptionDict(subscriptionHashes[i])
 		var isUnSubscription *bool = this.SafeBool(subscription, "unsubscribe", false)
 		var subscriptionId *string = this.SafeString(subscription, "id")
-		if (isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil) && (subscriptionId == id || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
+		if (isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil) && (id != nil && *subscriptionId == *id) {
 			var subMessageHashes, _ = subscription["subMessageHashes"].([]any)
 			var messageHashes, _ = subscription["messageHashes"].([]any)
 			for j := 0; j < len(subMessageHashes); j++ {
@@ -2274,7 +2274,7 @@ func (this *Hitbtc) HandleError(client ccxt.ClientInterface, message map[string]
 							for i := 0; i < len(subscriptionHashes); i++ {
 								var subscriptionHash string = subscriptionHashes[i]
 								var subscriptionId *string = this.SafeString(client.SubscriptionGet(subscriptionHash), "id")
-								if (subscriptionId != nil) && (subscriptionId == id || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
+								if (subscriptionId != nil) && (id != nil && *subscriptionId == *id) {
 									client.Reject(e, subscriptionHash)
 									client.SubscriptionDel(subscriptionHash) // so a retry sends the subscribe request again
 								}

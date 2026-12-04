@@ -574,7 +574,13 @@ func (this *Dydx) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	var content, _ = message["contents"].(map[string]any)
 	var candles, _ = content["candles"].([]any)
 	var messageHash string = "ohlcv:" + symbol
-	var ohlcv any = this.SafeDict(candles, 0, content)
+	var ohlcv map[string]any
+	if 0 < len(candles) {
+		ohlcv, _ = candles[0].(map[string]any)
+	}
+	if ohlcv == nil {
+		ohlcv = content
+	}
 	var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(ohlcv, market))
 	if this.Ohlcvs[symbol] == nil {
 		this.Ohlcvs[symbol] = map[string]any{}
@@ -626,14 +632,17 @@ func (this *Dydx) HandleMessage(client ccxt.ClientInterface, message map[string]
 	}
 	if typeVar != nil {
 		var topic *string = this.SafeString(message, "channel")
-		var methods map[string]any = map[string]any{
+		var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 			"v4_trades":    this.HandleTrades,
 			"v4_orderbook": this.HandleOrderBook,
 			"v4_candles":   this.HandleOHLCV,
 		}
-		var method any = this.SafeValue(methods, topic)
+		var method func(ccxt.ClientInterface, map[string]any)
+		if topic != nil {
+			method = methods[*topic]
+		}
 		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+			method(client, message)
 		}
 	}
 }

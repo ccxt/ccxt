@@ -2616,14 +2616,16 @@ func (this *Kucoin) fetchContractMarketsBody(ch chan AsyncResult[[]MarketInterfa
 			continue
 		}
 		var settle *string = this.SafeCurrencyCode(settleId)
-		var symbol any = nil
+		var symbol *string = nil
 		if base != nil && quote != nil && settle != nil {
-			symbol = *base + "/" + *quote + ":" + *settle
+			symbolStr := *base + "/" + *quote + ":" + *settle
+			symbol = &symbolStr
 		}
 		var typeVar string = "swap"
 		if future {
 			if settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry, "")
+				symbolStr2 := *base + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry, "")
+				symbol = &symbolStr2
 			} else {
 				symbol = nil
 			}
@@ -2853,7 +2855,7 @@ func (this *Kucoin) fetchUTAMarketsBody(ch chan AsyncResult[[]MarketInterface], 
 		var inverse bool = false
 		if contractType != nil {
 			contract = true
-			if quote == settle || (quote != nil && settle != nil && *quote == *settle) {
+			if settle != nil && *quote == *settle {
 				linear = true
 			} else {
 				inverse = true
@@ -5855,8 +5857,8 @@ func (this *Kucoin) CreateContractOrderRequest(symbol string, typeVar string, si
 	if postOnly {
 		request["postOnly"] = true
 	}
-	var hidden any = this.SafeValue(paramsOmitted, "hidden")
-	if (postOnly) && (hidden != nil) {
+	var hidden bool = this.SafeValue(paramsOmitted, "hidden") != nil
+	if (postOnly) && (hidden) {
 		panic(BadRequest(this.Id + " createOrder() does not support the postOnly parameter together with a hidden parameter"))
 	}
 	var iceberg *bool = this.SafeBool(paramsOmitted, "iceberg", false)
@@ -6391,7 +6393,7 @@ func (this *Kucoin) createSpotOrdersBody(ch chan AsyncResult[[]Order], orders []
 		if symbol == nil {
 			symbol = marketId
 		} else {
-			if symbol != marketId && (symbol == nil || marketId == nil || *symbol != *marketId) {
+			if symbol == nil || *symbol != *marketId {
 				panic(BadRequest(this.Id + " createOrders() requires all orders to have the same symbol"))
 			}
 		}
@@ -8910,16 +8912,19 @@ func (this *Kucoin) ParseContractOrder(order map[string]any, optionalArgs ...any
 	// bool
 	var isActive *bool = this.SafeBool(order, "isActive")
 	var cancelExist *bool = this.SafeBool(order, "cancelExist", false)
-	var status any = nil
+	var status *string = nil
 	if isActive != nil {
 		if isActive != nil && *isActive {
-			status = "open"
+			statusStr := "open"
+			status = &statusStr
 		} else {
-			status = "closed"
+			statusStr2 := "closed"
+			status = &statusStr2
 		}
 	}
 	if cancelExist != nil && *cancelExist {
-		status = "canceled"
+		statusStr3 := "canceled"
+		status = &statusStr3
 	}
 	var fee map[string]any = nil
 	if feeCost != nil {
@@ -12487,9 +12492,10 @@ func (this *Kucoin) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], optional
 		}
 		requestedType = marginMode
 	}
-	var accountsByType any = this.SafeDict(this.Options, "accountsByType")
+	var accountsByType map[string]any
+	accountsByType, _ = this.Options["accountsByType"].(map[string]any)
 	if uta == true {
-		accountsByType = this.SafeDict(this.Options, "utaAccountsByType")
+		accountsByType, _ = this.Options["utaAccountsByType"].(map[string]any)
 	}
 	var typeVar *string = nil
 	typeVar = this.SafeString(accountsByType, requestedType, requestedType)
@@ -14356,7 +14362,7 @@ func (this *Kucoin) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHistory
 	var paramsRequest map[string]any = nil
 	uta, paramsRequest = this.HandleOptionBoolAndParams(params, "fetchFundingHistory", "uta", uta)
 	var request map[string]any = map[string]any{}
-	var market any = nil
+	var market map[string]any = nil
 	if symbol != nil {
 		var symbolMarket map[string]any = this.Market(symbol)
 		market = symbolMarket
@@ -16346,13 +16352,25 @@ func (this *Kucoin) Sign(path string, optionalArgs ...any) map[string]any {
 		var payload string = timestamp + method + endpoint + endpart
 		var signature string = this.Hmac(this.Encode(payload), this.Encode(this.Secret), sha256, "base64")
 		headersSigned["KC-API-SIGN"] = signature
-		var partner any = this.SafeDict(this.Options, "partner", map[string]any{})
+		var partner map[string]any
+		partner, _ = this.Options["partner"].(map[string]any)
+		if partner == nil {
+			partner = map[string]any{}
+		}
 		var isUtaFuturePrivate bool = isUtaPrivate && (tradeType == "FUTURES")
 		var isFuturePartner bool = isFuturePrivate || isUtaFuturePrivate
 		if isFuturePartner {
-			partner = this.SafeDict(partner, "future", partner)
+			var partnerNext map[string]any
+			partnerNext, _ = partner["future"].(map[string]any)
+			if partnerNext != nil {
+				partner = partnerNext
+			}
 		} else {
-			partner = this.SafeDict(partner, "spot", partner)
+			var partnerNext map[string]any
+			partnerNext, _ = partner["spot"].(map[string]any)
+			if partnerNext != nil {
+				partner = partnerNext
+			}
 		}
 		var partnerId *string = this.SafeString(partner, "id")
 		var partnerSecret *string = this.SafeString2(partner, "secret", "key")

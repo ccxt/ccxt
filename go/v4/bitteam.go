@@ -772,7 +772,7 @@ func (this *Bitteam) ParseCurrency(currency any) map[string]any {
 	var minWithdraw *string = this.SafeString(txLimits, "minWithdraw")
 	var maxWithdraw *string = this.SafeString(txLimits, "maxWithdraw")
 	var minDeposit *string = this.SafeString(txLimits, "minDeposit")
-	var fee any = nil
+	var fee *float64 = nil
 	var withdrawCommissionFixed map[string]any
 	withdrawCommissionFixed, _ = txLimits["withdrawCommissionFixed"].(map[string]any)
 	if withdrawCommissionFixed == nil {

@@ -949,7 +949,7 @@ func (this *Phemex) ParseSwapMarket(market any) map[string]any {
 		inverse = true
 		// some unhandled cases
 		var marketBaseCurrency *string = this.SafeString(market, "baseCurrency")
-		if (marketBaseCurrency == nil) && (base == quote || (base != nil && quote != nil && *base == *quote)) {
+		if (marketBaseCurrency == nil) && (base != nil && *base == *quote) {
 			base = settle
 		}
 	}

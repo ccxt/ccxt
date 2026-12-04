@@ -1411,7 +1411,7 @@ func (this *Bitfinex) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		var isDerivativeCode bool = (currencyId != nil) && (strings.HasSuffix(*currencyId, "f0") == true)
 		// this will only filter the derivative codes if the requestedType is 'derivatives'
 		var derivativeCondition bool = (!isDerivative || isDerivativeCode)
-		if (accountType == typeVar || (accountType != nil && typeVar != nil && *accountType == *typeVar)) && derivativeCondition {
+		if (typeVar != nil && *accountType == *typeVar) && derivativeCondition {
 			var code *string = this.SafeCurrencyCode(currencyId)
 			account["total"] = this.SafeString(balance, 2)
 			account["free"] = this.SafeString(balance, 4)

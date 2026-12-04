@@ -2648,10 +2648,10 @@ func (this *Modetrade) createOrderBody(ch chan AsyncResult[Order], symbol string
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = this.CreateOrderRequest(symbol, typeVar, &side, &amount, price, params)
 	var triggerPrice *string = this.SafeString2(params, "triggerPrice", "stopPrice")
-	var stopLoss any = this.SafeValue(params, "stopLoss")
-	var takeProfit any = this.SafeValue(params, "takeProfit")
+	var stopLoss bool = this.SafeValue(params, "stopLoss") != nil
+	var takeProfit bool = this.SafeValue(params, "takeProfit") != nil
 	var childOrders, _ = params["childOrders"].([]any)
-	var isConditional bool = (triggerPrice != nil) || (stopLoss != nil) || (takeProfit != nil) || (childOrders != nil)
+	var isConditional bool = (triggerPrice != nil) || stopLoss || takeProfit || (childOrders != nil)
 	var response map[string]any = nil
 	if isConditional {
 

@@ -4057,9 +4057,10 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 		settleId = this.SafeString(supportMarginCoins, 0)
 	}
 	var settle *string = this.SafeCurrencyCode(settleId)
-	var symbol any = nil
+	var symbol *string = nil
 	if base != nil && quote != nil {
-		symbol = *base + "/" + *quote
+		symbolStr := *base + "/" + *quote
+		symbol = &symbolStr
 	}
 	var typeVar *string = nil
 	var swap bool = false
@@ -4100,7 +4101,8 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 			typeVar = &typeVarStr2
 			swap = true
 			if base != nil && quote != nil && settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle
+				symbolStr2 := *base + "/" + *quote + ":" + *settle
+				symbol = &symbolStr2
 			} else {
 				symbol = nil
 			}
@@ -4133,7 +4135,8 @@ func (this *Bitget) ParseMarket(market any) map[string]any {
 			typeVar = &typeVarStr3
 			future = true
 			if base != nil && quote != nil && settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + expiryString
+				symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + expiryString
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -4419,9 +4422,10 @@ func (this *Bitget) ParseUtaMarket(market any, stock bool) map[string]any {
 		settleId = base
 	}
 	var settle *string = this.SafeCurrencyCode(settleId)
-	var symbol any = nil
+	var symbol *string = nil
 	if base != nil && quote != nil {
-		symbol = *base + "/" + *quote
+		symbolStr := *base + "/" + *quote
+		symbol = &symbolStr
 	}
 	var typeVar *string = nil
 	var swap bool = false
@@ -4460,7 +4464,8 @@ func (this *Bitget) ParseUtaMarket(market any, stock bool) map[string]any {
 			typeVar = &typeVarStr2
 			swap = true
 			if base != nil && quote != nil && settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle
+				symbolStr2 := *base + "/" + *quote + ":" + *settle
+				symbol = &symbolStr2
 			} else {
 				symbol = nil
 			}
@@ -4493,7 +4498,8 @@ func (this *Bitget) ParseUtaMarket(market any, stock bool) map[string]any {
 			typeVar = &typeVarStr3
 			future = true
 			if base != nil && quote != nil && settle != nil {
-				symbol = *base + "/" + *quote + ":" + *settle + "-" + expiryString
+				symbolStr3 := *base + "/" + *quote + ":" + *settle + "-" + expiryString
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -4977,7 +4983,8 @@ func (this *Bitget) ParseMarketLeverageTiers(info []any, optionalArgs ...any) []
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var tiers []any = []any{}
-	var minNotional any = 0
+	minNotionalInit := float64(0)
+	var minNotional *float64 = &minNotionalInit
 	for i := 0; i < len(info); i++ {
 		var item, _ = info[i].(map[string]any)
 		if item == nil {
@@ -7171,7 +7178,7 @@ func (this *Bitget) fetchTradingFeesBody(ch chan AsyncResult[map[string]TradingF
 			}
 			var entryMarket map[string]any = this.SafeMarket(entryMarketId, nil, nil, marketType)
 			var entrySymbol *string = this.SafeString(entryMarket, "symbol")
-			if (entrySymbol == nil) || (entrySymbol == entryMarketId || (entrySymbol != nil && entryMarketId != nil && *entrySymbol == *entryMarketId)) {
+			if (entrySymbol == nil) || (entrySymbol != nil && *entrySymbol == *entryMarketId) {
 				continue
 			}
 			utaResult[*entrySymbol] = TradingFeeInterfaceToMap(this.ParseTradingFee(entry, entryMarket))
@@ -9146,7 +9153,7 @@ func (this *Bitget) createUtaOrdersBody(ch chan AsyncResult[[]Order], orders []m
 			if marginMode == nil {
 				marginMode = currentMarginMode
 			} else {
-				if marginMode != currentMarginMode && (marginMode == nil || currentMarginMode == nil || *marginMode != *currentMarginMode) {
+				if marginMode == nil || *marginMode != *currentMarginMode {
 					panic(BadRequest(this.Id + " createOrders() requires all orders to have the same margin mode (isolated or cross)"))
 				}
 			}
@@ -9266,7 +9273,7 @@ func (this *Bitget) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[
 			if marginMode == nil {
 				marginMode = currentMarginMode
 			} else {
-				if marginMode != currentMarginMode && (marginMode == nil || currentMarginMode == nil || *marginMode != *currentMarginMode) {
+				if marginMode == nil || *marginMode != *currentMarginMode {
 					panic(BadRequest(this.Id + " createOrders() requires all orders to have the same margin mode (isolated or cross)"))
 				}
 			}
@@ -9445,7 +9452,7 @@ func (this *Bitget) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 	if (isTriggerOrder && (isStopLossOrder || isTakeProfitOrder || isTrailingPercentOrder)) || (isStopLossOrder && (isTakeProfitOrder || isTrailingPercentOrder)) || (isTakeProfitOrder && isTrailingPercentOrder) {
 		panic(ExchangeError(this.Id + " editOrder() params can only contain one of triggerPrice, stopLossPrice, takeProfitPrice, trailingPercent"))
 	}
-	var paramsOmitted any = this.Omit(params, []any{"stopPrice", "triggerType", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit", "clientOrderId", "trailingTriggerPrice", "trailingPercent"})
+	var paramsOmitted map[string]any = this.OmitDict(params, []any{"stopPrice", "triggerType", "stopLossPrice", "takeProfitPrice", "stopLoss", "takeProfit", "clientOrderId", "trailingTriggerPrice", "trailingPercent"})
 	var response map[string]any = nil
 	var productType *string = nil
 	var uta bool = false
@@ -9483,7 +9490,7 @@ func (this *Bitget) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 					request["tpOrderType"] = this.SafeString(paramsOmitted, "tpOrderType", "market")
 				}
 			}
-			paramsOmitted = this.Omit(paramsOmitted, []any{"stopLossPrice", "takeProfitPrice"})
+			paramsOmitted = this.OmitDict(paramsOmitted, []any{"stopLossPrice", "takeProfitPrice"})
 
 			r1 := <-this.PrivateUtaPostV3TradeModifyStrategyOrder(this.Extend(request, paramsOmitted))
 			if r1.Err != nil {
@@ -9503,7 +9510,7 @@ func (this *Bitget) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 		}
 	} else if *this.SafeBool(market, "spot", false) {
 		var cost *string = this.SafeString(paramsOmitted, "cost")
-		paramsOmitted = this.Omit(paramsOmitted, "cost")
+		paramsOmitted = this.OmitDict(paramsOmitted, "cost")
 		var editMarketBuyOrderRequiresPrice *bool = this.SafeBool(this.Options, "editMarketBuyOrderRequiresPrice", true)
 		if ((editMarketBuyOrderRequiresPrice != nil && *editMarketBuyOrderRequiresPrice) || (cost != nil)) && isMarketOrder && (side == "buy") {
 			if (price == nil) && (cost == nil) {
@@ -9619,7 +9626,7 @@ func (this *Bitget) editOrderBody(ch chan AsyncResult[Order], id string, symbol 
 		} else {
 			var defaultNewClientOrderId string = this.Uuid()
 			var newClientOrderId *string = this.SafeString2(paramsOmitted, "newClientOid", "newClientOrderId", defaultNewClientOrderId)
-			paramsOmitted = this.Omit(paramsOmitted, "newClientOrderId")
+			paramsOmitted = this.OmitDict(paramsOmitted, "newClientOrderId")
 			request["newClientOid"] = newClientOrderId
 			if hasStopLoss {
 				var slTriggerPrice *float64 = this.SafeNumber2(stopLoss, "triggerPrice", "stopPrice")
@@ -10275,9 +10282,15 @@ func (this *Bitget) cancelAllOrdersBody(ch chan AsyncResult[[]Order], optionalAr
 	}
 	var data map[string]any
 	data, _ = response["data"].(map[string]any)
-	var resultList any = this.SafeListN(data, []any{"resultList", "successList", "list"})
+	var resultList []any
+	for _, k := range []string{"resultList", "successList", "list"} {
+		if v, ok := data[k]; ok && v != nil && v != "" {
+			resultList, _ = v.([]any)
+			break
+		}
+	}
 	var failureList []any = SafeList2Typed(data, "failure", "failureList")
-	var responseList any = nil
+	var responseList []any = nil
 	if (resultList != nil) && (failureList != nil) {
 		responseList = this.ArrayConcat(resultList, failureList)
 	} else {

@@ -1867,7 +1867,7 @@ func (this *Apex) SafeMarket(optionalArgs ...any) map[string]any {
 				var numMarkets int = len(markets)
 				for i := 0; i < numMarkets; i++ {
 					var secondId *string = this.SafeString(markets[i], "id2")
-					if (i == 0) && (marketId == secondId || (marketId != nil && secondId != nil && *marketId == *secondId)) {
+					if (i == 0) && (secondId != nil && *marketId == *secondId) {
 						marketResolved = markets[i]
 					}
 				}
@@ -2154,7 +2154,7 @@ func (this *Apex) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	var finalNonce string = nonce // java req
 	var ethAddress *string = this.SafeString(accountData, "ethereumAddress", "")
 	var accountId *string = this.SafeString(accountData, "id", "")
-	var currency any = map[string]any{}
+	var currency map[string]any = map[string]any{}
 	var isContract bool = (strings.ToLower(fromAccount) == "contract")
 	var assets []any
 	assets, _ = spotConfig["assets"].([]any)

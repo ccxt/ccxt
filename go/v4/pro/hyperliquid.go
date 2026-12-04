@@ -129,7 +129,11 @@ func (this *Hyperliquid) createOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Orde
 		responseOjb, _ = responseMap["response"].(map[string]any)
 	}
 	var data, _ = responseOjb["data"].(map[string]any)
-	var statuses any = this.SafeList(data, "statuses", []any{})
+	var statuses []any
+	statuses, _ = data["statuses"].([]any)
+	if statuses == nil {
+		statuses = []any{}
+	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders(statuses, nil))}
 	return nil
@@ -593,17 +597,17 @@ func (this *Hyperliquid) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]c
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "bidask:" + symbol
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
+	var literal37628 map[string]any = map[string]any{
+		"type": "bbo",
+	}
+	if *this.SafeBool(market, "swap", false) {
+		literal37628["coin"] = market["baseName"]
+	} else {
+		literal37628["coin"] = market["id"]
+	}
 	var request map[string]any = map[string]any{
-		"method": "subscribe",
-		"subscription": map[string]any{
-			"type": "bbo",
-			"coin": func() any {
-				if *this.SafeBool(market, "swap", false) {
-					return market["baseName"]
-				}
-				return market["id"]
-			}(),
-		},
+		"method":       "subscribe",
+		"subscription": literal37628,
 	}
 	var message map[string]any = this.Extend(request, params)
 
@@ -665,18 +669,18 @@ func (this *Hyperliquid) unWatchBidsAsksBody(ch chan ccxt.AsyncResult[bool], opt
 	var url *string = this.UrlsApiSectionStrings["ws"]["public"]
 	var nonce int64 = this.IncrementingNonce()
 	var id *string = this.NumberToString(nonce)
+	var literal41628 map[string]any = map[string]any{
+		"type": "bbo",
+	}
+	if *this.SafeBool(market, "swap", false) {
+		literal41628["coin"] = market["baseName"]
+	} else {
+		literal41628["coin"] = market["id"]
+	}
 	var request map[string]any = map[string]any{
-		"id":     id,
-		"method": "unsubscribe",
-		"subscription": map[string]any{
-			"type": "bbo",
-			"coin": func() any {
-				if *this.SafeBool(market, "swap", false) {
-					return market["baseName"]
-				}
-				return market["id"]
-			}(),
-		},
+		"id":           id,
+		"method":       "unsubscribe",
+		"subscription": literal41628,
 	}
 	var message map[string]any = this.Extend(request, params)
 

@@ -544,7 +544,8 @@ func (this *Bitrue) FindSwapMarketByWsBaseQuote(wsBaseQuote string) any {
 	}
 	for i := 0; i < len(symbols); i++ {
 		var symbolId string = symbols[i]
-		var candidate any = this.SafeValue(markets, symbolId)
+		var candidate map[string]any
+		candidate, _ = markets[symbolId].(map[string]any)
 		if !(*this.SafeBool(candidate, "swap", false)) {
 			continue
 		}
@@ -1233,13 +1234,16 @@ func (this *Bitrue) HandleMessage(client ccxt.ClientInterface, message map[strin
 		this.HandlePing(client, message)
 	} else {
 		var event *string = this.SafeString(message, "e")
-		var handlers map[string]any = map[string]any{
+		var handlers map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 			"BALANCE": this.HandleBalance,
 			"ORDER":   this.HandleOrder,
 		}
-		var handler any = this.SafeValue(handlers, event)
+		var handler func(ccxt.ClientInterface, map[string]any)
+		if event != nil {
+			handler = handlers[*event]
+		}
 		if handler != nil {
-			ccxt.CallDynamically(handler, client, message)
+			handler(client, message)
 		}
 	}
 }

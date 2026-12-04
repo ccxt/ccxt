@@ -1282,12 +1282,12 @@ func (this *Weex) ParseMarket(market any) map[string]any {
 	if settle != nil {
 		symbol += ":" + *settle
 		isSpot = false
-		if settle == quote || (settle != nil && quote != nil && *settle == *quote) {
+		if *settle == *quote {
 			isLinearBool := true
 			isLinear = &isLinearBool
 			isInverseBool := false
 			isInverse = &isInverseBool
-		} else if settle == base || (settle != nil && base != nil && *settle == *base) {
+		} else if *settle == *base {
 			isLinearBool2 := false
 			isLinear = &isLinearBool2
 			isInverseBool2 := true

@@ -3567,9 +3567,10 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 			contractSize = this.SafeString(this.Options, "defaultContractSize", "1")
 		}
 	}
-	var symbol any = nil
+	var symbol *string = nil
 	if base != nil && listingExchange != nil && quote != nil {
-		symbol = *base + "." + microNanoPrefix + *listingExchange + "/" + *quote
+		symbolStr := *base + "." + microNanoPrefix + *listingExchange + "/" + *quote
+		symbol = &symbolStr
 	} // specific to IBKR
 	var settleId *string = nil
 	var settle *string = nil
@@ -3577,13 +3578,15 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 		settleId = quoteId
 		settle = quote
 		if base != nil && quote != nil && settle != nil {
-			symbol = *base + "." + microNanoPrefix + *listingExchange + "/" + *quote + ":" + *settle
+			symbolStr2 := *base + "." + microNanoPrefix + *listingExchange + "/" + *quote + ":" + *settle
+			symbol = &symbolStr2
 		} else {
 			symbol = nil
 		}
 		if isFuture {
 			if base != nil && quote != nil && settle != nil {
-				symbol = *base + "." + microNanoPrefix + *listingExchange + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbolStr3 := *base + "." + microNanoPrefix + *listingExchange + "/" + *quote + ":" + *settle + "-" + this.Yymmdd(expiry)
+				symbol = &symbolStr3
 			} else {
 				symbol = nil
 			}
@@ -4302,13 +4305,12 @@ func (this *Interactivebrokers) IbkrPeriod(duration int64, limit int64) string {
 func (this *Interactivebrokers) IbkrFormatTime(timestamp int64) string {
 	// YYYYMMDD-hh:mm:ss in UTC
 	var iso *string = this.Iso8601(timestamp)
-	return this.Yyyymmdd(&timestamp, "") + "-" + func() string {
-		if iso == nil {
-			return ""
-		}
+	var isoPart string
+	if iso != nil {
 		str := *iso
-		return str[11:min(19, len(str))]
-	}()
+		isoPart = str[11:min(19, len(str))]
+	}
+	return this.Yyyymmdd(&timestamp, "") + "-" + isoPart
 }
 func (this *Interactivebrokers) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)

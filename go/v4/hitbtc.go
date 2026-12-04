@@ -925,7 +925,7 @@ func (this *Hitbtc) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opt
 			settleId = feeCurrencyId
 			var settleCode *string = this.SafeCurrencyCode(settleId)
 			settle = settleCode
-			linearBool := (quote == settleCode || (quote != nil && settleCode != nil && *quote == *settleCode))
+			linearBool := (settleCode != nil && *quote == *settleCode)
 			linear = &linearBool
 			inverseBool := !(linear != nil && *linear)
 			inverse = &inverseBool

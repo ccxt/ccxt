@@ -1082,15 +1082,17 @@ func (this *Woo) ParseMarket(market any) map[string]any {
 	var marketId *string = this.SafeString(market, "symbol", "")
 	var parts []string = strings.Split(*marketId, "_")
 	var first *string = this.SafeString(parts, 0)
-	var marketType any = nil
+	var marketType *string = nil
 	var spot bool = false
 	var swap bool = false
 	if first != nil && *first == "SPOT" {
 		spot = true
-		marketType = "spot"
+		marketTypeStr := "spot"
+		marketType = &marketTypeStr
 	} else if first != nil && *first == "PERP" {
 		swap = true
-		marketType = "swap"
+		marketTypeStr2 := "swap"
+		marketType = &marketTypeStr2
 	}
 	var baseId *string = this.SafeString(parts, 1)
 	var quoteId *string = this.SafeString(parts, 2)

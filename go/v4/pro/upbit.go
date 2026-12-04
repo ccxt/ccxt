@@ -931,11 +931,13 @@ func (this *Upbit) HandleOrder(client ccxt.ClientInterface, message map[string]a
 		// paid_fee is cumulative, so the cached fee is only a fallback
 		var parsedFee, _ = parsed["fee"].(map[string]any)
 		if parsedFee == nil {
-			var fee any = this.SafeValue(order, "fee")
+			var fee map[string]any
+			fee, _ = order["fee"].(map[string]any)
 			if fee != nil {
 				parsed["fee"] = fee
 			}
-			var fees any = this.SafeList(order, "fees")
+			var fees []any
+			fees, _ = order["fees"].([]any)
 			if fees != nil {
 				parsed["fees"] = fees
 			}
@@ -1051,7 +1053,7 @@ func (this *Upbit) HandleBalance(client ccxt.ClientInterface, message map[string
 	client.Resolve(this.Balance, messageHash)
 }
 func (this *Upbit) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"ticker":    this.HandleTicker,
 		"orderbook": this.HandleOrderBook,
 		"trade":     this.HandleTrades,
@@ -1060,9 +1062,12 @@ func (this *Upbit) HandleMessage(client ccxt.ClientInterface, message map[string
 		"candle.1s": this.HandleOHLCV,
 	}
 	var methodName *string = this.SafeString(message, "type")
-	var method any = this.SafeValue(methods, methodName)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if methodName != nil {
+		method = methods[*methodName]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 

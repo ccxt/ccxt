@@ -172,34 +172,38 @@ func (this *Kraken) OrderRequestWs(method string, symbol string, typeVar string,
 	var isTrailingLimitAmountOrder bool = (trailingLimitAmount != nil)
 	var isTrailingLimitPercentOrder bool = (trailingLimitPercent != nil)
 	var offset string = *this.SafeString(paramsPostOnly, "offset", "") // can set this to - for minus
-	var trailingAmountString any = nil
+	var trailingAmountString *string = nil
 	if trailingAmount != nil {
 		if trailingAmountStringPiece := this.NumberToString(trailingAmount); trailingAmountStringPiece != nil {
-			trailingAmountString = offset + *trailingAmountStringPiece
+			trailingAmountStringStr := offset + *trailingAmountStringPiece
+			trailingAmountString = &trailingAmountStringStr
 		} else {
 			trailingAmountString = nil
 		}
 	}
-	var trailingPercentString any = nil
+	var trailingPercentString *string = nil
 	if trailingPercent != nil {
 		if trailingPercentStringPiece := this.NumberToString(trailingPercent); trailingPercentStringPiece != nil {
-			trailingPercentString = offset + *trailingPercentStringPiece
+			trailingPercentStringStr := offset + *trailingPercentStringPiece
+			trailingPercentString = &trailingPercentStringStr
 		} else {
 			trailingPercentString = nil
 		}
 	}
-	var trailingLimitAmountString any = nil
+	var trailingLimitAmountString *string = nil
 	if trailingLimitAmount != nil {
 		if trailingLimitAmountStringPiece := this.NumberToString(trailingLimitAmount); trailingLimitAmountStringPiece != nil {
-			trailingLimitAmountString = offset + *trailingLimitAmountStringPiece
+			trailingLimitAmountStringStr := offset + *trailingLimitAmountStringPiece
+			trailingLimitAmountString = &trailingLimitAmountStringStr
 		} else {
 			trailingLimitAmountString = nil
 		}
 	}
-	var trailingLimitPercentString any = nil
+	var trailingLimitPercentString *string = nil
 	if trailingLimitPercent != nil {
 		if trailingLimitPercentStringPiece := this.NumberToString(trailingLimitPercent); trailingLimitPercentStringPiece != nil {
-			trailingLimitPercentString = offset + *trailingLimitPercentStringPiece
+			trailingLimitPercentStringStr := offset + *trailingLimitPercentStringPiece
+			trailingLimitPercentString = &trailingLimitPercentStringStr
 		} else {
 			trailingLimitPercentString = nil
 		}
@@ -1537,12 +1541,13 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		// carry fewer levels than the subscription and must not cap the book
 		var limit int64 = this.ParseToInt(this.SafeInteger(subscription, "limit", 10))
 		var asksLength int = len(a)
-		var depth int64 = this.ParseToInt(func() any {
-			if int64(asksLength) > limit {
-				return asksLength
-			}
-			return limit
-		}())
+		var branchValue int64
+		if int64(asksLength) > limit {
+			branchValue = int64(asksLength)
+		} else {
+			branchValue = limit
+		}
+		var depth int64 = this.ParseToInt(branchValue)
 		var depths map[string]any
 		depths, _ = this.Options["wsOrderBookDepths"].(map[string]any)
 		if depths == nil {
@@ -1700,7 +1705,7 @@ func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	var url *string = this.UrlsApiSectionStrings["ws"]["private"]
 	var client ccxt.ClientInterface = this.Client(url)
 	var authenticated string = "authenticated"
-	var subscription any = client.SubscriptionSafe(authenticated)
+	var subscription map[string]any = client.SubscriptionDict(authenticated)
 	var now int64 = this.Seconds()
 	var start *int64 = this.SafeInteger(subscription, "start")
 	var expires *int64 = this.SafeInteger(subscription, "expires", int64(-1))
@@ -1725,7 +1730,7 @@ func (this *Kraken) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			subscription = this.SafeDict(client.SubscriptionsSnapshot(), authenticated)
+			subscription = client.SubscriptionDict(authenticated)
 
 			ch <- ccxt.AsyncResult[*string]{Value: this.SafeString(subscription, "token")}
 			return nil

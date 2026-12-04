@@ -1586,12 +1586,13 @@ func (this *Lbank) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, t
 		}
 	}
 	var market map[string]any = this.Market(&symbol)
-	var limitResolved int64 = this.ParseToInt(func() any {
-		if limit == nil {
-			return 100
-		}
-		return min(*limit, 2000)
-	}())
+	var branchValue int64
+	if limit == nil {
+		branchValue = int64(100)
+	} else {
+		branchValue = min(*limit, 2000)
+	}
+	var limitResolved int64 = this.ParseToInt(branchValue)
 	var duration int64 = this.ParseTimeframe(timeframe)
 	var now int64 = this.Milliseconds()
 	var defaultSince int64 = now - ((duration * 1000) * limitResolved)

@@ -1183,7 +1183,13 @@ func (this *Bitopro) InsertMissingCandles(candles []any, distanceInMs int64, sin
 		return candles
 	}
 	var result []any = []any{}
-	var firstCandle any = this.SafeList(candles, 0, []any{})
+	var firstCandle []any
+	if 0 < len(candles) {
+		firstCandle, _ = candles[0].([]any)
+	}
+	if firstCandle == nil {
+		firstCandle = []any{}
+	}
 	var copyFrom any = firstCandle
 	var timestamp int64 = 0
 	if since == nil {

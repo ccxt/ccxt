@@ -1322,10 +1322,7 @@ func (this *Binance) fetchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[bool], 
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			var snapshot any = nil
-			if !ccxt.StructAbsent(r.Value) {
-				snapshot = ccxt.StructBox(r.Value, ccxt.OrderBookToMap)
-			}
+			var snapshot map[string]any = ccxt.StructResultMap(r.Value, ccxt.OrderBookToMap)
 			if this.Orderbooks[*symbol] == nil {
 
 				return nil
@@ -1360,7 +1357,7 @@ func (this *Binance) fetchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[bool], 
 						continue
 					}
 					// 5. The first processed event should have U <= lastUpdateId AND u >= lastUpdateId
-					if (*U <= *snapshotNonce) && (*u >= *snapshotNonce) || (pu == snapshotNonce || (pu != nil && snapshotNonce != nil && *pu == *snapshotNonce)) {
+					if (*U <= *snapshotNonce) && (*u >= *snapshotNonce) || (pu != nil && *pu == *snapshotNonce) {
 						this.HandleOrderBookMessage(client, messageItem, orderbook)
 					}
 				} else {
@@ -2267,7 +2264,7 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 		var stockStreams []string = []string{}
 		var stockMessageHashes []any = []any{}
 		for i := 0; i < len(symbolsAndTimeframes); i++ {
-			var stockSymAndTf any = symbolsAndTimeframes[i]
+			var stockSymAndTf []any = symbolsAndTimeframes[i]
 			var stockSymbolString string = this.Symbol(this.SafeString(stockSymAndTf, 0, ""))
 			var stockMarket map[string]any = this.Market(&stockSymbolString)
 			var stockTicker *string = this.SafeString2(stockMarket, "base", "id")
@@ -2334,7 +2331,7 @@ func (this *Binance) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	var messageHashes []string = []string{}
 	var subscribeHashes []string = []string{}
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
-		var symAndTf any = symbolsAndTimeframes[i]
+		var symAndTf []any = symbolsAndTimeframes[i]
 		var symbolString string = *this.SafeString(symAndTf, 0, "")
 		var timeframeString *string = this.SafeString(symAndTf, 1, "")
 		var interval *string = this.SafeString(this.Timeframes, timeframeString, timeframeString)
@@ -2451,7 +2448,7 @@ func (this *Binance) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 	var subMessageHashes []any = []any{}
 	var messageHashes []any = []any{}
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
-		var symAndTf any = symbolsAndTimeframes[i]
+		var symAndTf []any = symbolsAndTimeframes[i]
 		var symbolString string = *this.SafeString(symAndTf, 0, "")
 		var timeframeString *string = this.SafeString(symAndTf, 1, "")
 		var interval *string = this.SafeString(this.Timeframes, timeframeString, timeframeString)
@@ -5988,10 +5985,10 @@ func (this *Binance) fetchClosedOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Ord
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []any = ccxt.OrdersToList(r.Value)
+	var orders []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.OrderToMap)
 	var closedOrders []any = []any{}
 	for i := 0; i < len(orders); i++ {
-		var order any = orders[i]
+		var order map[string]any = orders[i]
 		if this.SafeString(order, "status") != nil && *this.SafeString(order, "status") == "closed" {
 			closedOrders = append(closedOrders, order)
 		}
@@ -7018,7 +7015,7 @@ func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], c
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	// the client may have been replaced by a reconnect while the
 	// snapshot was in flight: a stale snapshot must not overwrite
 	// the fresh one loaded for the new client
@@ -7033,7 +7030,7 @@ func (this *Binance) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], c
 	this.PositionsByType[typeVar] = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.PositionsByType[typeVar]
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -7603,7 +7600,7 @@ func (this *Binance) HandleMyTrade(client ccxt.ClientInterface, message any) {
 						for i := 0; i < len(fees); i++ {
 							var orderFee map[string]any = this.Extend(map[string]any{}, fees[i])
 							if insertNewFeeCurrency && (this.SafeString(orderFee, "currency") == this.SafeString(tradeFee, "currency") || (this.SafeString(orderFee, "currency") != nil && this.SafeString(tradeFee, "currency") != nil && *this.SafeString(orderFee, "currency") == *this.SafeString(tradeFee, "currency"))) {
-								var feeCost any = this.Sum(tradeFee["cost"], orderFee["cost"])
+								var feeCost *float64 = this.SumFloat64(tradeFee["cost"], orderFee["cost"])
 								var feeCostString *string = this.CurrencyToPrecision(this.SafeString(tradeFee, "currency"), feeCost)
 								if feeCostString == nil {
 									feeCostStringValue := "0"
@@ -7630,7 +7627,7 @@ func (this *Binance) HandleMyTrade(client ccxt.ClientInterface, message any) {
 						}
 					} else if fee != nil {
 						if this.SafeString(fee, "currency") == this.SafeString(tradeFee, "currency") || (this.SafeString(fee, "currency") != nil && this.SafeString(tradeFee, "currency") != nil && *this.SafeString(fee, "currency") == *this.SafeString(tradeFee, "currency")) {
-							var feeCost any = this.Sum(fee["cost"], tradeFee["cost"])
+							var feeCost *float64 = this.SumFloat64(fee["cost"], tradeFee["cost"])
 							var feeCostString *string = this.CurrencyToPrecision(this.SafeString(tradeFee, "currency"), feeCost)
 							if feeCostString == nil {
 								feeCostStringValue := "0"
@@ -7719,11 +7716,13 @@ func (this *Binance) HandleOrder(client ccxt.ClientInterface, message any) {
 			order, _ = orders[*orderId].(map[string]any)
 		}
 		if order != nil {
-			var fee any = this.SafeValue(order, "fee")
+			var fee map[string]any
+			fee, _ = order["fee"].(map[string]any)
 			if fee != nil {
 				parsed["fee"] = fee
 			}
-			var fees any = this.SafeList(order, "fees")
+			var fees []any
+			fees, _ = order["fees"].([]any)
 			if fees != nil {
 				if parsed != nil {
 					parsed["fees"] = fees

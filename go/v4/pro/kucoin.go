@@ -1052,7 +1052,7 @@ func (this *Kucoin) HandleTicker(client ccxt.ClientInterface, message map[string
 	//
 	var topic *string = this.SafeString(message, "topic")
 	if strings.Index(*topic, "contractMarket") < 0 {
-		var market any = nil
+		var market map[string]any = nil
 		if topic != nil {
 			var parts []string = strings.Split(*topic, ":")
 			var first *string = this.SafeString(parts, 1)
@@ -2774,8 +2774,8 @@ func (this *Kucoin) HandleSubscriptionStatus(client ccxt.ClientInterface, messag
 	var subscriptionHash *string = this.SafeString(client.SubscriptionsSnapshot(), id)
 	var subscription map[string]any = client.SubscriptionDict(subscriptionHash)
 	client.SubscriptionDel(id)
-	var method any = this.SafeValue(subscription, "method")
-	if (subscription != nil) && (method != nil) {
+	var method bool = this.SafeValue(subscription, "method") != nil
+	if (subscription != nil) && (method) {
 		this.HandleOrderBookSubscription(client, message, subscription)
 	}
 	var isUnSub *bool = this.SafeBool(subscription, "unsubscribe", false)
@@ -3664,7 +3664,7 @@ func (this *Kucoin) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	if isClassicFuturesMethod {
 		subscriptionHash = "/contractAccount/wallet"
 	}
-	var url any = nil
+	var url *string = nil
 	if utaOption != nil && *utaOption {
 
 		r2 := <-this.GetUtaUrlAsync()
@@ -4173,11 +4173,11 @@ func (this *Kucoin) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.Positions = ccxt.NewArrayCacheBySymbolById()
 	var cache ccxt.WsArrayCache = this.Positions
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -4761,7 +4761,7 @@ func (this *Kucoin) HandleSubject(client ccxt.ClientInterface, message map[strin
 		return
 	}
 	var subject *string = this.SafeString2(message, "subject", "T")
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"level1":                   this.HandleBidAsk,
 		"level2":                   this.HandleOrderBook,
 		"trade.l2update":           this.HandleOrderBook,
@@ -4820,9 +4820,12 @@ func (this *Kucoin) HandleSubject(client ccxt.ClientInterface, message map[strin
 		"funding-fee":              this.HandleUtaFundingRate,
 		"mark-price":               this.HandleUtaTicker,
 	}
-	var method any = this.SafeValue(methods, subject)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if subject != nil {
+		method = methods[*subject]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 func (this *Kucoin) Ping(client ccxt.ClientInterface) any {

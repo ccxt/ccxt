@@ -1411,8 +1411,13 @@ func (this *Coinbase) HandleOrderBookHelper(orderbook ccxt.OrderBookInterface, u
 		var side *string = this.SafeString(this.Options["sides"], sideId)
 		var price *float64 = this.SafeNumber(trade, "price_level")
 		var amount *float64 = this.SafeNumber(trade, "new_quantity")
-		var orderbookSide any = this.SafeValue(orderbook, side)
-		orderbookSide.(ccxt.IOrderBookSide).Store(price, amount)
+		var orderbookSide ccxt.IOrderBookSide
+		if side != nil && *side == "bids" {
+			orderbookSide = orderbook.GetBids()
+		} else if side != nil && *side == "asks" {
+			orderbookSide = orderbook.GetAsks()
+		}
+		orderbookSide.Store(price, amount)
 	}
 }
 func (this *Coinbase) HandleOrderBook(client ccxt.ClientInterface, message map[string]any) {

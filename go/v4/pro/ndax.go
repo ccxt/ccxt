@@ -703,8 +703,8 @@ func (this *Ndax) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 		subscription, _ = subscriptionsById[strconv.FormatInt(*id, 10)].(map[string]any)
 	}
 	if subscription != nil {
-		var method any = this.SafeValue(subscription, "method")
-		if method != nil {
+		var method bool = this.SafeValue(subscription, "method") != nil
+		if method {
 			this.HandleOrderBookSubscription(client, message, subscription)
 		}
 	}
@@ -737,7 +737,7 @@ func (this *Ndax) HandleMessage(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	message["o"] = this.ParseJson(payload)
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"SubscribeLevel2":       this.HandleSubscriptionStatus,
 		"SubscribeLevel1":       this.HandleTicker,
 		"Level2UpdateEvent":     this.HandleOrderBook,
@@ -748,9 +748,12 @@ func (this *Ndax) HandleMessage(client ccxt.ClientInterface, message map[string]
 		"TickerDataUpdateEvent": this.HandleOHLCV,
 	}
 	var event *string = this.SafeString(message, "n")
-	var method any = this.SafeValue(methods, event)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if event != nil {
+		method = methods[*event]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 

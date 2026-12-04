@@ -4400,9 +4400,9 @@ func (this *Bingx) CreateOrderRequest(symbol string, typeVar *string, side *stri
 	} else if timeInForce != nil && *timeInForce == "GTC" {
 		request["timeInForce"] = "GTC"
 	}
-	var paramsOrder any = nil
+	var paramsOrder map[string]any = nil
 	if isSpot {
-		paramsOrder = this.Omit(paramsPostOnly, []any{"cost", "quoteOrderQty"})
+		paramsOrder = this.OmitDict(paramsPostOnly, []any{"cost", "quoteOrderQty"})
 		if cost != nil {
 			request["quoteOrderQty"] = this.ParseToNumeric(this.CostToPrecision(&symbol, cost))
 		} else {
@@ -4597,7 +4597,7 @@ func (this *Bingx) CreateOrderRequest(symbol string, typeVar *string, side *stri
 		var positionSide string
 		var hedged *bool = this.SafeBool(paramsTakeProfit, "hedged", false)
 		if hedged != nil && *hedged {
-			paramsOrder = this.Omit(paramsTakeProfit, "reduceOnly")
+			paramsOrder = this.OmitDict(paramsTakeProfit, "reduceOnly")
 		} else {
 			paramsOrder = paramsTakeProfit
 		}
@@ -4630,7 +4630,7 @@ func (this *Bingx) CreateOrderRequest(symbol string, typeVar *string, side *stri
 			request["quantity"] = amountReq // precision not available for inverse contracts
 		}
 	}
-	var paramsRequest any = this.Omit(paramsOrder, []any{"hedged", "triggerPrice", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingType", "trailingTriggerPrice", "activationPrice", "clientOrderId", "cost", "quoteOrderQty", "triggerPriceType", "workingType"})
+	var paramsRequest map[string]any = this.OmitDict(paramsOrder, []any{"hedged", "triggerPrice", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingType", "trailingTriggerPrice", "activationPrice", "clientOrderId", "cost", "quoteOrderQty", "triggerPriceType", "workingType"})
 	return this.Extend(request, paramsRequest)
 }
 func (this *Bingx) EncodeTriggerPriceType(triggerPriceType string) *string {
@@ -7212,7 +7212,7 @@ func (this *Bingx) ParseTransaction(transaction map[string]any, optionalArgs ...
 	var network *string = this.SafeString(transaction, "network")
 	var currencyId *string = this.SafeString(transaction, "coin")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
-	if (code != nil) && (network != nil) && (code != network && (code == nil || network == nil || *code != *network)) && (strings.Index(*code, *network) >= 0) {
+	if (code != nil) && (network != nil) && (*code != *network) && (strings.Index(*code, *network) >= 0) {
 		if network != nil {
 			codeStr := strings.Replace(*code, *network, "", 1)
 			code = &codeStr
@@ -8973,7 +8973,7 @@ func (this *Bingx) Sign(path string, optionalArgs ...any) map[string]any {
 	} else if access == "private" {
 		this.CheckRequiredCredentials(true)
 		var isJsonContentType bool = (((typeVar == "subAccount") || (typeVar == "account/transfer")) && (method == "POST"))
-		var parsedParams any = nil
+		var parsedParams map[string]any = nil
 		var encodeRequest any = nil
 		if isJsonContentType {
 			encodeRequest = this.CustomEncode(paramsSorted)

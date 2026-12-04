@@ -869,22 +869,23 @@ func (this *Binance) ParseTopicMarket(rawMarket any, rawTopic map[string]any) ma
 			outcomeHandle = marketSymbol + ":" + *label
 		}
 		var price *string = this.SafeString(rawOutcome, "price")
-		var winnerRaw any = nil
+		var winnerRaw *bool = nil
 		var settleFractionRaw *int = nil
 		if resolved && (price != nil) {
-			winnerRaw = ccxt.Precise.StringEq(price, "1")
+			winnerRawBool := ccxt.Precise.StringEq(price, "1")
+			winnerRaw = &winnerRawBool
 			settleFractionRawVal := func() int {
-				if winnerRaw == true {
+				if winnerRaw != nil && *winnerRaw {
 					return 1
 				}
 				return 0
 			}()
 			settleFractionRaw = &settleFractionRawVal
-			if winnerRaw == true {
+			if winnerRaw != nil && *winnerRaw {
 				resolvedOutcomeRaw = outcomeHandle
 			}
 		}
-		var winner any = winnerRaw
+		var winner *bool = winnerRaw
 		var settleFraction any = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"id":             tokenId,
@@ -2143,7 +2144,7 @@ func (this *Binance) fetchWalletBody(ch chan ccxt.AsyncResult[map[string]any], m
 	var walletLength int = len(wallets)
 	for i := 0; i < walletLength; i++ {
 		var w *string = this.SafeString(wallets[i], "walletAddress", "")
-		if w == walletAddress || (w != nil && walletAddress != nil && *w == *walletAddress) {
+		if w != nil && *w == *walletAddress {
 			this.Options["wallet"] = wallets[i]
 
 			optionsDict0, _ := this.Options["wallet"].(map[string]any)

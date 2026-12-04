@@ -1401,9 +1401,9 @@ func (this *Aster) ParseMarket(market any) map[string]any {
 		} else {
 			symbol = nil
 		}
-		linearBool := (settleCode == quote || (settleCode != nil && quote != nil && *settleCode == *quote))
+		linearBool := (settleCode != nil && *settleCode == *quote)
 		linear = &linearBool
-		inverseBool := (settleCode == base || (settleCode != nil && base != nil && *settleCode == *base))
+		inverseBool := (settleCode != nil && *settleCode == *base)
 		inverse = &inverseBool
 		contractSize = this.SafeNumber2(market, "contractSize", "unit", this.ParseNumber("1"))
 	} else {

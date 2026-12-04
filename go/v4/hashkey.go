@@ -4250,15 +4250,11 @@ func (this *Hashkey) CheckTypeParam(methodName string, params map[string]any) {
 	}
 }
 func (this *Hashkey) HandleTriggerOptionAndParams(params any, methodName any, defaultValue *bool) []any {
-	var isTriggerStopPtr *bool = nil
 	isTriggerStopPtr, paramsStop := this.HandleOptionBoolAndParams2Nullable(params, methodName, "stop", "trigger", defaultValue)
-	isTriggerStop := func() any {
-		if isTriggerStopPtr != nil {
-			return *isTriggerStopPtr
-		}
-		return nil
-	}()
-	return []any{isTriggerStop, paramsStop}
+	if isTriggerStopPtr != nil {
+		return []any{*isTriggerStopPtr, paramsStop}
+	}
+	return []any{nil, paramsStop}
 }
 func (this *Hashkey) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//

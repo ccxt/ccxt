@@ -1339,8 +1339,13 @@ func (this *Coinbaseexchange) HandleOrderBook(client ccxt.ClientInterface, messa
 			var side *string = this.SafeString(sides, key)
 			var price *float64 = this.SafeNumber(change, 1)
 			var amount *float64 = this.SafeNumber(change, 2)
-			var bookside any = this.SafeValue(orderbook, side)
-			bookside.(ccxt.IOrderBookSide).Store(price, amount)
+			var bookside ccxt.IOrderBookSide
+			if side != nil && *side == "bids" {
+				bookside = orderbook.GetBids()
+			} else if side != nil && *side == "asks" {
+				bookside = orderbook.GetAsks()
+			}
+			bookside.Store(price, amount)
 		}
 		if orderbook != nil {
 			orderbook.SetTimestamp(timestamp)

@@ -1197,7 +1197,7 @@ func (this *Extended) FindSubscription(client ccxt.ClientInterface, name string)
 	var keys []string = client.SubscriptionKeys()
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
-		var subscription any = this.SafeDict(client.SubscriptionsSnapshot(), key)
+		var subscription map[string]any = client.SubscriptionDict(key)
 		var subscriptionName *string = this.SafeString(subscription, "name")
 		if subscriptionName != nil && *subscriptionName == name {
 			return subscription

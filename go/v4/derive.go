@@ -3735,7 +3735,11 @@ func (this *Derive) ParseOrder(rawOrder map[string]any, optionalArgs ...any) Ord
 	//
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
-	var order any = this.SafeDict(rawOrder, "data", rawOrder)
+	var order map[string]any
+	order, _ = rawOrder["data"].(map[string]any)
+	if order == nil {
+		order = rawOrder
+	}
 	var timestamp *int64 = this.SafeInteger(rawOrder, "creation_timestamp") // the nonce is no longer a usable fallback: v3 nonces are nanosecond-scale values with a random suffix
 	var orderId *string = this.SafeString(order, "order_id")
 	var marketId *string = this.SafeString(order, "instrument_name")

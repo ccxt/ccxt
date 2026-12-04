@@ -1990,7 +1990,10 @@ func (this *Cex) cancelOrdersWsBody(ch chan ccxt.AsyncResult[[]ccxt.Order], ids 
 	//        "placed-cancelled": []
 	//    }
 	//
-	var canceledOrders any = this.SafeList(response, "cancel-orders")
+	var canceledOrders []any
+	if responseMap, ok := response.(map[string]any); ok {
+		canceledOrders, _ = responseMap["cancel-orders"].([]any)
+	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.Order]{Value: ccxt.OrdersFromList(this.ParseOrders(canceledOrders, nil, nil, nil, params))}
 	return nil

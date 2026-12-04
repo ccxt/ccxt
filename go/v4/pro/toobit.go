@@ -96,7 +96,7 @@ func (this *Toobit) HandleListMessage(client ccxt.ClientInterface, message []any
 }
 func (this *Toobit) HandleListItem(client ccxt.ClientInterface, item map[string]any) {
 	// private streams
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"trade":                        this.HandleTrades,
 		"kline":                        this.HandleOHLCV,
 		"realtimes":                    this.HandleTickers,
@@ -110,9 +110,12 @@ func (this *Toobit) HandleListItem(client ccxt.ClientInterface, item map[string]
 		"outboundContractPositionInfo": this.HandlePositions,
 	}
 	var event *string = this.SafeString(item, "e")
-	var method any = this.SafeValue(methods, event)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if event != nil {
+		method = methods[*event]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, item)
+		method(client, item)
 	}
 }
 func (this *Toobit) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
@@ -166,7 +169,7 @@ func (this *Toobit) HandleMessage(client ccxt.ClientInterface, message map[strin
 		this.HandleIncomingPong(client, pongTimestamp)
 		return
 	}
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"trade":                        this.HandleTrades,
 		"kline":                        this.HandleOHLCV,
 		"realtimes":                    this.HandleTickers,
@@ -179,9 +182,12 @@ func (this *Toobit) HandleMessage(client ccxt.ClientInterface, message map[strin
 		"ticketInfo":                   this.HandleMyTrade,
 		"outboundContractPositionInfo": this.HandlePositions,
 	}
-	var method any = this.SafeValue(methods, topic)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if topic != nil {
+		method = methods[*topic]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 func (this *Toobit) HandleIncomingPong(client ccxt.ClientInterface, pongTimestamp *int64) {
@@ -1497,11 +1503,11 @@ func (this *Toobit) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], cl
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.PositionsByType[typeVar] = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.PositionsByType[typeVar]
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		cache.Append(position)
 	}
 	// don't remove the future from the .futures cache

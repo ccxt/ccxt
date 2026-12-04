@@ -1610,7 +1610,7 @@ func (this *Hyperliquid) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 		}
 		panic(ccxt.ArgumentsRequired(this.Id + " createOrder() requires a limit price for outcome markets in between 0 and 1."))
 	}
-	var px any = nil
+	var px *string = nil
 	if isMarket {
 		var priceStr *string = this.NumberToString(price)
 		if isBuy {
@@ -1619,13 +1619,13 @@ func (this *Hyperliquid) createOrderBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 			px = ccxt.Precise.StringMul(priceStr, ccxt.Precise.StringSub("1", slippage))
 		}
 		if derefPtr := this.PriceToPrecision(marketSymbol, px); derefPtr != nil {
-			px = *derefPtr
+			px = derefPtr
 		} else {
 			px = nil
 		}
 	} else {
 		if derefPtr := this.PriceToPrecision(marketSymbol, price); derefPtr != nil {
-			px = *derefPtr
+			px = derefPtr
 		} else {
 			px = nil
 		}

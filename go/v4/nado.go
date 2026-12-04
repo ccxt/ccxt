@@ -3280,9 +3280,12 @@ func (this *Nado) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var marketId *string = this.SafeString(trade, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market)
 	var timestamp *int64 = this.SafeTimestamp(trade, "timestamp")
-	var rawOrder any = this.SafeDict(trade, "order")
+	var rawOrder map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		rawOrder, _ = tradeMap["order"].(map[string]any)
+	}
 	var isArchiveMatch bool = (rawOrder != nil)
-	var order any
+	var order map[string]any
 	if rawOrder == nil {
 		order = map[string]any{}
 	} else {
@@ -4008,7 +4011,7 @@ func (this *Nado) ParseX18(value *string) *float64 {
 	return this.ParseNumber(Precise.StringDiv(value, "1000000000000000000"))
 }
 func (this *Nado) CreateOrderNonce(recvWindow any) *string {
-	var expires any = this.Sum(this.Milliseconds(), recvWindow)
+	var expires *int64 = this.SumInt64(this.Milliseconds(), recvWindow)
 	var highBits *string = Precise.StringMul(this.NumberToString(expires), "1048576")
 	// the exchange defines the nonce to be the recv time moved left by 20 bits
 	// plus a random value on the low bits, otherwise two orders created

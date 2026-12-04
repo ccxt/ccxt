@@ -1016,7 +1016,8 @@ func (this *Derive) HandleOrder(client ccxt.ClientInterface, message map[string]
 						parsed["fee"] = fee
 					}
 				}
-				var fees any = this.SafeList(order, "fees")
+				var fees []any
+				fees, _ = order["fees"].([]any)
 				if fees != nil {
 					if parsed != nil {
 						parsed["fees"] = fees
@@ -1675,7 +1676,7 @@ func (this *Derive) HandleMessage(client ccxt.ClientInterface, message map[strin
 		for i := 0; i < len(subscriptionKeys); i++ {
 			var subscription map[string]any = client.SubscriptionDict(subscriptionKeys[i])
 			var subscriptionId *string = this.SafeString(subscription, "id")
-			if (subscriptionId != nil) && (subscriptionId == id || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
+			if (subscriptionId != nil) && (id != nil && *subscriptionId == *id) {
 				matched = true
 				var subscriptionMethod *string = this.SafeString(subscription, "method")
 				if subscriptionMethod != nil && *subscriptionMethod == "public/login" {

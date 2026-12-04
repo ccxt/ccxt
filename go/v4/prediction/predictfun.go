@@ -4347,7 +4347,7 @@ func (this *Predictfun) OutcomesByMarketId(marketId *string) []any {
 		if outcomeObjMap, ok := outcomeObj.(map[string]any); ok {
 			info, _ = outcomeObjMap["info"].(map[string]any)
 		}
-		if this.SafeString(info, "marketId") == marketId || (this.SafeString(info, "marketId") != nil && marketId != nil && *this.SafeString(info, "marketId") == *marketId) {
+		if this.SafeString(info, "marketId") != nil && *this.SafeString(info, "marketId") == *marketId {
 			result = append(result, outcomeObj)
 		}
 	}

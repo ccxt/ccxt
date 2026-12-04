@@ -1902,19 +1902,20 @@ func (this *Gate) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol string
 	// an unsupported timeframe falls back to the caller's key, matching
 	// the previous no-op cleanup instead of an undefined cache key
 	var cacheTimeframe *string = this.FindTimeframe(interval)
+	var branchValue string
+	if cacheTimeframe != nil {
+		branchValue = *cacheTimeframe
+	} else {
+		branchValue = timeframe
+	}
 	var subscription map[string]any = map[string]any{
-		"id":          strconv.FormatInt(requestId, 10),
-		"topic":       "ohlcv",
-		"unsubscribe": true,
-		"symbols":     []any{symbolValue},
-		"symbolsAndTimeframes": []any{[]any{symbolValue, func() any {
-			if cacheTimeframe != nil {
-				return cacheTimeframe
-			}
-			return timeframe
-		}()}},
-		"messageHashes":    []any{messageHash},
-		"subMessageHashes": []any{subMessageHash},
+		"id":                   strconv.FormatInt(requestId, 10),
+		"topic":                "ohlcv",
+		"unsubscribe":          true,
+		"symbols":              []any{symbolValue},
+		"symbolsAndTimeframes": []any{[]any{symbolValue, branchValue}},
+		"messageHashes":        []any{messageHash},
+		"subMessageHashes":     []any{subMessageHash},
 	}
 	var message map[string]any = this.Extend(request, params)
 
@@ -2487,11 +2488,11 @@ func (this *Gate) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.PositionsByType[typeVar] = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.PositionsByType[typeVar]
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -3219,12 +3220,7 @@ func (this *Gate) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 		if _, ok := methods[*channel]; ok {
 			var subscriptionHash *string = this.SafeString(client.SubscriptionsSnapshot(), id)
 			var subscription any = client.SubscriptionSafe(subscriptionHash)
-			var method any
-			if channel == nil {
-				method = nil
-			} else {
-				method = methods[*channel]
-			}
+			var method any = methods[*channel]
 			ccxt.CallDynamically(method, client, message, subscription)
 		}
 	}
@@ -3394,7 +3390,7 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 	}
 	var channelParts []string = strings.Split(channel, ".")
 	var channelType *string = this.SafeString(channelParts, 1)
-	var v4Methods map[string]any = map[string]any{
+	var v4Methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"usertrades":        this.HandleMyTrades,
 		"candlesticks":      this.HandleOHLCV,
 		"orders":            this.HandleOrder,
@@ -3408,9 +3404,12 @@ func (this *Gate) HandleMessage(client ccxt.ClientInterface, message map[string]
 		"balances":          this.HandleBalance,
 		"liquidates":        this.HandleLiquidation,
 	}
-	var method any = this.SafeValue(v4Methods, channelType)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if channelType != nil {
+		method = v4Methods[*channelType]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 	var requestId *string = this.SafeString(message, "request_id")
 	if requestId != nil && *requestId == "authenticated" {

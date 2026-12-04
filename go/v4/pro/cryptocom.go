@@ -416,7 +416,10 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 	var marketId *string = this.SafeString(message, "instrument_name")
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId))
 	var symbol string = market.Symbol
-	var data any = this.SafeDict(this.SafeList(message, "data"), 0)
+	var data map[string]any
+	if listVal, ok := message["data"].([]any); ok && 0 < len(listVal) {
+		data, _ = listVal[0].(map[string]any)
+	}
 	var timestamp *int64 = this.SafeInteger(data, "t")
 	if !(this.Orderbooks[symbol] != nil) {
 		var limit *int64 = this.SafeInteger(message, "depth")
@@ -425,7 +428,7 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
 	var channel *string = this.SafeString(message, "channel")
 	var nonce *int64 = this.SafeInteger2(data, "u", "s")
-	var books any = data
+	var books map[string]any = data
 	if channel != nil && *channel == "book" {
 		orderbook.Reset(map[string]any{})
 		orderbook.SetSymbol(&symbol)
@@ -433,7 +436,10 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 		orderbook.SetDatetime(this.Iso8601(timestamp))
 		orderbook.SetNonce(nonce)
 	} else {
-		books = this.SafeDict(data, "update", map[string]any{})
+		books, _ = data["update"].(map[string]any)
+		if books == nil {
+			books = map[string]any{}
+		}
 		var previousNonce *int64 = this.SafeInteger(data, "pu")
 		var currentNonce *int64 = this.SafeInteger(orderbook, "nonce")
 		if currentNonce != previousNonce && (currentNonce == nil || previousNonce == nil || *currentNonce != *previousNonce) {
@@ -444,17 +450,13 @@ func (this *Cryptocom) HandleOrderBook(client ccxt.ClientInterface, message map[
 		}
 	}
 	var deltas3028 []any
-	if deltas3028Map, ok := books.(map[string]any); ok {
-		deltas3028, _ = deltas3028Map["asks"].([]any)
-	}
+	deltas3028, _ = books["asks"].([]any)
 	if deltas3028 == nil {
 		deltas3028 = []any{}
 	}
 	this.HandleDeltas(orderbook.GetAsks(), deltas3028)
 	var deltas3038 []any
-	if deltas3038Map, ok := books.(map[string]any); ok {
-		deltas3038, _ = deltas3038Map["bids"].([]any)
-	}
+	deltas3038, _ = books["bids"].([]any)
 	if deltas3038 == nil {
 		deltas3038 = []any{}
 	}
@@ -1511,11 +1513,11 @@ func (this *Cryptocom) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool],
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.Positions = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.Positions
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -2208,7 +2210,7 @@ func (this *Cryptocom) HandleMessage(client ccxt.ClientInterface, message map[st
 		return
 	}
 	var method *string = this.SafeString(message, "method")
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"":                          this.HandlePing,
 		"public/heartbeat":          this.HandlePing,
 		"public/auth":               this.HandleAuthenticate,
@@ -2220,9 +2222,12 @@ func (this *Cryptocom) HandleMessage(client ccxt.ClientInterface, message map[st
 		"subscribe":                 this.HandleSubscribe,
 		"unsubscribe":               this.HandleUnsubscribe,
 	}
-	var callMethod any = this.SafeValue(methods, method)
+	var callMethod func(ccxt.ClientInterface, map[string]any)
+	if method != nil {
+		callMethod = methods[*method]
+	}
 	if callMethod != nil {
-		ccxt.CallDynamically(callMethod, client, message)
+		callMethod(client, message)
 	}
 }
 func (this *Cryptocom) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {

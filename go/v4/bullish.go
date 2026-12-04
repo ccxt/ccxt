@@ -1033,7 +1033,7 @@ func (this *Bullish) ParseMarket(market any) map[string]any {
 		contractSize = this.SafeNumber(market, "contractMultiplier")
 		symbolStr2 := *base + "/" + *quote + ":" + *settle
 		symbol = &symbolStr2
-		linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linearBool := (*settle == *quote)
 		linear = &linearBool
 		inverseBool := !(linear != nil && *linear)
 		inverse = &inverseBool
@@ -2883,12 +2883,11 @@ func (this *Bullish) ParseOrder(order map[string]any, optionalArgs ...any) Order
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var marketId *string = this.SafeString(order, "symbol")
-	var marketResolved map[string]any = this.SafeMarket(func() any {
-		if market == nil {
-			return marketId
-		}
-		return nil
-	}(), market)
+	var branchValue *string
+	if market == nil {
+		branchValue = marketId
+	}
+	var marketResolved map[string]any = this.SafeMarket(branchValue, market)
 	var symbol *string = this.SafeSymbol(marketId, marketResolved)
 	var id *string = this.SafeString(order, "orderId")
 	var timestamp *int64 = this.SafeInteger(order, "createdAtTimestamp")

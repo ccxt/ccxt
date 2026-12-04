@@ -4761,8 +4761,8 @@ func (this *Binance) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 		return nil
 	}
 	// sandbox/testnet does not support sapi endpoints
-	var apiBackup any = this.SafeValue(this.Urls, "apiBackup")
-	if apiBackup != nil {
+	var apiBackup bool = this.SafeValue(this.Urls, "apiBackup") != nil
+	if apiBackup {
 
 		ch <- AsyncResult[map[string]any]{Value: map[string]any{}}
 		return nil
@@ -4791,7 +4791,7 @@ func (this *Binance) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], op
 	if responseCurrencies == nil {
 		responseCurrencies = []any{}
 	}
-	var marginablesById any = nil
+	var marginablesById map[string]any = nil
 	if fetchMargins != nil && *fetchMargins {
 		var responseMarginables []any
 		if 1 < len(results) {
@@ -5469,7 +5469,7 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 	var subType *string = nil
 	symbolStr := *base + "/" + *quote
 	var symbol *string = &symbolStr
-	var strike any = nil
+	var strike *string = nil
 	if contract {
 		if swap {
 			if settle != nil {
@@ -5497,9 +5497,9 @@ func (this *Binance) ParseMarket(market any) map[string]any {
 			}
 		}
 		contractSize = this.SafeNumber2(market, "contractSize", "unit", this.ParseNumber("1"))
-		linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		linearBool := (settle != nil && *settle == *quote)
 		linear = &linearBool
-		inverseBool := (settle == base || (settle != nil && base != nil && *settle == *base))
+		inverseBool := (settle != nil && *settle == *base)
 		inverse = &inverseBool
 		if linear != nil && *linear {
 			subTypeStr := "linear"
@@ -10021,7 +10021,13 @@ func (this *Binance) CreateOrderRequest(symbol *string, typeVar *string, side *s
 			panic(InvalidOrder(this.Id + " " + *typeVar + " is not a valid order type for the " + *this.SafeString(market, "symbol", "") + " market"))
 		}
 	} else {
-		var validOrderTypes any = this.SafeList(market["info"], "orderTypes", []any{})
+		var validOrderTypes []any
+		if subMap, ok := market["info"].(map[string]any); ok {
+			validOrderTypes, _ = subMap["orderTypes"].([]any)
+		}
+		if validOrderTypes == nil {
+			validOrderTypes = []any{}
+		}
 		if stock != nil && *stock {
 			validOrderTypes = []any{"LIMIT", "MARKET"}
 		}
@@ -12837,9 +12843,10 @@ func (this *Binance) ParseDustTrade(trade any, optionalArgs ...any) map[string]a
 	argStr := "BNB"
 	var bnb Currency = CurrencyFromMap(this.Currency(&argStr))
 	var earnedCurrency *string = bnb.Code
-	var applicantSymbol any = nil
+	var applicantSymbol *string = nil
 	if earnedCurrency != nil && tradedCurrency != nil {
-		applicantSymbol = *earnedCurrency + "/" + *tradedCurrency
+		applicantSymbolStr := *earnedCurrency + "/" + *tradedCurrency
+		applicantSymbol = &applicantSymbolStr
 	}
 	var tradedCurrencyIsQuote bool = false
 	if (this.Markets != nil) && (earnedCurrency != nil) && (tradedCurrency != nil) {
@@ -12853,7 +12860,7 @@ func (this *Binance) ParseDustTrade(trade any, optionalArgs ...any) map[string]a
 		"currency": earnedCurrency,
 		"cost":     this.ParseNumber(feeCostString),
 	}
-	var symbol any = nil
+	var symbol *string = nil
 	var amountString *string = nil
 	var costString *string = nil
 	var side string
@@ -12864,7 +12871,8 @@ func (this *Binance) ParseDustTrade(trade any, optionalArgs ...any) map[string]a
 		side = "buy"
 	} else {
 		if tradedCurrency != nil {
-			symbol = *tradedCurrency + "/" + *earnedCurrency
+			symbolStr := *tradedCurrency + "/" + *earnedCurrency
+			symbol = &symbolStr
 		} else {
 			symbol = nil
 		}
@@ -14521,7 +14529,12 @@ func (this *Binance) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 		}
 		var linearFees map[string]any = map[string]any{}
 		var feeTier *int64 = this.SafeInteger(response, "feeTier")
-		var feeTiers any = this.SafeValue(this.SafeValue(this.SafeValue(this.Fees, "linear"), "trading"), "tiers")
+		var feeTiers map[string]any
+		if subMap, ok := this.Fees["linear"].(map[string]any); ok {
+			if subMap1, ok := subMap["trading"].(map[string]any); ok {
+				feeTiers, _ = subMap1["tiers"].(map[string]any)
+			}
+		}
 		var maker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "maker"), feeTier), 1)
 		var taker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "taker"), feeTier), 1)
 		for i := 0; i < len(symbols); i++ {
@@ -14564,7 +14577,12 @@ func (this *Binance) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trading
 		}
 		var inverseFees map[string]any = map[string]any{}
 		var feeTier *int64 = this.SafeInteger(response, "feeTier")
-		var feeTiers any = this.SafeValue(this.SafeValue(this.SafeValue(this.Fees, "inverse"), "trading"), "tiers")
+		var feeTiers map[string]any
+		if subMap, ok := this.Fees["inverse"].(map[string]any); ok {
+			if subMap1, ok := subMap["trading"].(map[string]any); ok {
+				feeTiers, _ = subMap1["tiers"].(map[string]any)
+			}
+		}
 		var maker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "maker"), feeTier), 1)
 		var taker *float64 = this.SafeNumber(this.SafeValue(this.SafeValue(feeTiers, "taker"), feeTier), 1)
 		for i := 0; i < len(symbols); i++ {
@@ -20537,10 +20555,17 @@ func (this *Binance) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id s
 		}
 		response = r2.Value
 	}
-	var data any = response
+	var data map[string]any = response
 	if code != nil && *code == "BUSD" {
 		var rows, _ = response["rows"].([]any)
-		data = this.SafeDict(rows, 0, map[string]any{})
+		if 0 < len(rows) {
+			data, _ = rows[0].(map[string]any)
+		} else {
+			data = nil
+		}
+		if data == nil {
+			data = map[string]any{}
+		}
 	}
 	var fromCurrencyId *string = this.SafeString2(data, "deductedAsset", "fromAsset")
 	var toCurrencyId *string = this.SafeString2(data, "targetAsset", "toAsset")

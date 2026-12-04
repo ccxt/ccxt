@@ -2264,29 +2264,21 @@ func (this *Cex) transferBody(ch chan AsyncResult[TransferEntry], code string, a
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var transfer any = nil
+	var transfer map[string]any = nil
 	if (toAccount != "") && (fromAccount != "") {
 
 		r := <-this.TransferBetweenSubAccountsAsync(code, amount, fromAccount, toAccount, params)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		if StructAbsent(r.Value) {
-			transfer = nil
-		} else {
-			transfer = StructBox(r.Value, TransferEntryToMap)
-		}
+		transfer = StructResultMap(r.Value, TransferEntryToMap)
 	} else {
 
 		r1 := <-this.TransferBetweenMainAndSubAccountAsync(code, amount, fromAccount, toAccount, params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if StructAbsent(r1.Value) {
-			transfer = nil
-		} else {
-			transfer = StructBox(r1.Value, TransferEntryToMap)
-		}
+		transfer = StructResultMap(r1.Value, TransferEntryToMap)
 	}
 	var fillResponseFromRequest bool = this.HandleOption("transfer", "fillResponseFromRequest", true) == true
 	var filled map[string]any = map[string]any{}

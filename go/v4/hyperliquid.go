@@ -2737,15 +2737,11 @@ func (this *Hyperliquid) isUnifiedEnabledBody(ch chan AsyncResult[MapPair[any]],
 	} else {
 		paramsAddress = paramsPublicAddress
 	}
-	var enableUnifiedMarginOptionPtr *bool = nil
 	enableUnifiedMarginOptionPtr, paramsEnableUnifiedMargin := this.HandleOptionBoolAndParamsNullable(paramsAddress, method, "enableUnifiedMargin", nil)
-	enableUnifiedMarginOption := func() any {
-		if enableUnifiedMarginOptionPtr != nil {
-			return *enableUnifiedMarginOptionPtr
-		}
-		return nil
-	}()
-	var enableUnifiedMargin any = enableUnifiedMarginOption
+	var enableUnifiedMargin any = nil
+	if enableUnifiedMarginOptionPtr != nil {
+		enableUnifiedMargin = *enableUnifiedMarginOptionPtr
+	}
 	if (enableUnifiedMargin == nil) || shouldRefresh {
 		var request map[string]any = map[string]any{
 			"type": "userAbstraction",
@@ -3352,7 +3348,7 @@ func (this *Hyperliquid) CreateOrderRequest(symbol string, typeVar *string, side
 	var stopLossPrice *string = this.SafeString(params, "stopLossPrice", triggerPrice)
 	var takeProfitPrice *string = this.SafeString(params, "takeProfitPrice")
 	var isTrigger bool = ((stopLossPrice != nil) || (takeProfitPrice != nil))
-	var px any = nil
+	var px *string = nil
 	if isMarket {
 		if price == nil {
 			panic(ArgumentsRequired(this.Id + "  market orders require price to calculate the max slippage price. Default slippage can be set in options (default is 5%)."))
@@ -3363,13 +3359,13 @@ func (this *Hyperliquid) CreateOrderRequest(symbol string, typeVar *string, side
 			px = Precise.StringMul(price, Precise.StringSub("1", slippage))
 		}
 		if derefPtr := this.PriceToPrecision(&symbol, px); derefPtr != nil {
-			px = *derefPtr
+			px = derefPtr
 		} else {
 			px = nil
 		} // round after adding slippage
 	} else {
 		if derefPtr := this.PriceToPrecision(&symbol, price); derefPtr != nil {
-			px = *derefPtr
+			px = derefPtr
 		} else {
 			px = nil
 		}
@@ -3467,7 +3463,7 @@ func (this *Hyperliquid) CreateOrdersRequest(orders []map[string]any, optionalAr
 		}
 		var orderPriorityFee *int64 = this.SafeInteger(orderParams, "priorityFee")
 		if orderPriorityFee != nil {
-			if (priorityFee != nil) && (priorityFee != orderPriorityFee && (priorityFee == nil || orderPriorityFee == nil || *priorityFee != *orderPriorityFee)) {
+			if (priorityFee != nil) && (*priorityFee != *orderPriorityFee) {
 				panic(BadRequest(this.Id + " createOrders() all orders must use the same priorityFee, it is applied to the whole request"))
 			}
 			priorityFee = orderPriorityFee
@@ -5129,13 +5125,9 @@ func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) O
 		postOnly = &postOnlyBool
 	}
 	var isTrigger *bool = this.SafeBool(entry, "isTrigger", false)
-	var triggerPx any = nil
+	var triggerPx *float64 = nil
 	if isTrigger != nil && *isTrigger {
-		if derefPtr := this.SafeNumber(entry, "triggerPx"); derefPtr != nil {
-			triggerPx = *derefPtr
-		} else {
-			triggerPx = nil
-		}
+		triggerPx = this.SafeNumber(entry, "triggerPx")
 	}
 	var orderTypeRaw string = *this.SafeStringLower(entry, "orderType", "")
 	// a trailing stop reports triggerPx "0.0" until it reaches its activation price and starts tracking
@@ -5145,8 +5137,8 @@ func (this *Hyperliquid) ParseOrder(order map[string]any, optionalArgs ...any) O
 	}
 	// standalone stop / take-profit orders carry their trigger in triggerPx - surface it
 	// through the unified stopLossPrice / takeProfitPrice fields as well, see #24318
-	var stopLossPrice any = nil
-	var takeProfitPrice any = nil
+	var stopLossPrice *float64 = nil
+	var takeProfitPrice *float64 = nil
 	if (triggerPx != nil) && !isTrailing {
 		if strings.Index(orderTypeRaw, "stop") >= 0 {
 			stopLossPrice = triggerPx

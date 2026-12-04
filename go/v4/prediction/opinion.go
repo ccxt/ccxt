@@ -1413,13 +1413,10 @@ func (this *Opinion) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 			panic(ccxt.ArgumentsRequired(this.Id + " createOrder() requires a price for market sell orders"))
 		}
 	}
-	var marketOrderPrice any = "0"
+	marketOrderPriceStr := "0"
+	var marketOrderPrice *string = &marketOrderPriceStr
 	if isMarket && (sideStr == "SELL") {
-		if derefPtr := this.NumberToString(price); derefPtr != nil {
-			marketOrderPrice = *derefPtr
-		} else {
-			marketOrderPrice = nil
-		}
+		marketOrderPrice = this.NumberToString(price)
 	}
 	var info map[string]any = r1.Value.Info
 	var topicId *int64 = this.SafeInteger(info, "marketId")
@@ -1475,6 +1472,12 @@ func (this *Opinion) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 	}
 	var signature string = this.SignOpinionOrder(order, *this.SafeString(quoteToken, "ctfExchangeAddress", ""))
 	var signatureNo0x string = this.Remove0xPrefix(signature)
+	var priceValue *string
+	if isMarket {
+		priceValue = marketOrderPrice
+	} else {
+		priceValue = this.NumberToString(price)
+	}
 	var orderBody map[string]any = this.Extend(map[string]any{
 		"salt":            salt,
 		"maker":           maker,
@@ -1493,12 +1496,7 @@ func (this *Opinion) createOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrd
 		"contractAddress": "",
 		"currencyAddress": quoteTokenAddress,
 		"topicId":         topicId,
-		"price": func() any {
-			if isMarket {
-				return marketOrderPrice
-			}
-			return this.NumberToString(price)
-		}(),
+		"price":           priceValue,
 		"tradingMethod": func() int {
 			if isMarket {
 				return 1
@@ -1692,7 +1690,7 @@ func (this *Opinion) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
+	var outcomeObj map[string]any = nil
 	var request map[string]any = map[string]any{}
 	if outcome != nil {
 
@@ -1700,11 +1698,7 @@ func (this *Opinion) fetchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionO
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if ccxt.StructAbsent(r1.Value) {
-			outcomeObj = nil
-		} else {
-			outcomeObj = ccxt.StructBox(r1.Value, ccxt.PredictionOutcomeToMap)
-		}
+		outcomeObj = ccxt.StructResultMap(r1.Value, ccxt.PredictionOutcomeToMap)
 		var info map[string]any = r1.Value.Info
 		request["marketId"] = this.SafeInteger(info, "marketId")
 	}
@@ -1752,18 +1746,14 @@ func (this *Opinion) fetchOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
+	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
 		r1 := <-this.LoadOutcomeAsync(outcome, false)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if ccxt.StructAbsent(r1.Value) {
-			outcomeObj = nil
-		} else {
-			outcomeObj = ccxt.StructBox(r1.Value, ccxt.PredictionOutcomeToMap)
-		}
+		outcomeObj = ccxt.StructResultMap(r1.Value, ccxt.PredictionOutcomeToMap)
 	}
 
 	r2 := <-this.OpinionPrivateGetOrderOrderId(this.Extend(map[string]any{
@@ -1894,7 +1884,7 @@ func (this *Opinion) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var outcomeObj any = nil
+	var outcomeObj map[string]any = nil
 	var request map[string]any = map[string]any{
 		"walletAddress": this.WalletAddress,
 	}
@@ -1904,11 +1894,7 @@ func (this *Opinion) fetchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		if ccxt.StructAbsent(r1.Value) {
-			outcomeObj = nil
-		} else {
-			outcomeObj = ccxt.StructBox(r1.Value, ccxt.PredictionOutcomeToMap)
-		}
+		outcomeObj = ccxt.StructResultMap(r1.Value, ccxt.PredictionOutcomeToMap)
 		var info map[string]any = r1.Value.Info
 		request["marketId"] = this.SafeInteger(info, "marketId")
 	}
@@ -2434,7 +2420,7 @@ func (this *Opinion) loadApiKeyBody(ch chan ccxt.AsyncResult[*string]) any {
 	if (this.WalletAddress == "") || (this.PrivateKey == "") {
 		panic(ccxt.AuthenticationError(this.Id + " private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one"))
 	}
-	var creds any = nil
+	var creds map[string]any = nil
 
 	{
 		func(this *Opinion) (ret_ any) {
@@ -2452,11 +2438,7 @@ func (this *Opinion) loadApiKeyBody(ch chan ccxt.AsyncResult[*string]) any {
 						if r.Err != nil {
 							panic(r.Err)
 						}
-						if r.Value == nil {
-							creds = nil
-						} else {
-							creds = r.Value
-						}
+						creds = r.Value
 						return nil
 					}(this)
 				}
@@ -2467,11 +2449,7 @@ func (this *Opinion) loadApiKeyBody(ch chan ccxt.AsyncResult[*string]) any {
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			if r1.Value == nil {
-				creds = nil
-			} else {
-				creds = r1.Value
-			}
+			creds = r1.Value
 			return nil
 		}(this)
 
@@ -2714,10 +2692,7 @@ func (this *Opinion) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var snapshot any = nil
-	if !ccxt.StructAbsent(r.Value) {
-		snapshot = ccxt.StructBox(r.Value, ccxt.PredictionOrderBookToMap)
-	}
+	var snapshot map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOrderBookToMap)
 	var orderbook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 	orderbook.Reset(snapshot)
 	if sym != nil {
@@ -2821,7 +2796,10 @@ func (this *Opinion) HandleTicker(client ccxt.ClientInterface, message map[strin
 	//     }
 	//
 	var tokenId *string = this.SafeString(message, "tokenId")
-	var outcomeObj any = this.SafeDict(this.Outcomes_by_id, tokenId)
+	var outcomeObj map[string]any
+	if tokenId != nil {
+		outcomeObj, _ = this.Outcomes_by_id[*tokenId].(map[string]any)
+	}
 	var sym *string = this.SafeString(outcomeObj, "outcome")
 	if sym == nil {
 		return
@@ -2914,7 +2892,10 @@ func (this *Opinion) HandleTrades(client ccxt.ClientInterface, message map[strin
 	//     }
 	//
 	var tokenId *string = this.SafeString(message, "tokenId")
-	var outcomeObj any = this.SafeDict(this.Outcomes_by_id, tokenId)
+	var outcomeObj map[string]any
+	if tokenId != nil {
+		outcomeObj, _ = this.Outcomes_by_id[*tokenId].(map[string]any)
+	}
 	var sym *string = this.SafeString(outcomeObj, "outcome")
 	if sym == nil {
 		return

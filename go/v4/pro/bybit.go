@@ -3652,7 +3652,7 @@ func (this *Bybit) HandleErrorMessage(client ccxt.ClientInterface, message map[s
 								}
 								var subscription map[string]any = client.SubscriptionDict(messageHash)
 								var subId *string = this.SafeString(subscription, "id")
-								if reqId == subId || (reqId != nil && subId != nil && *reqId == *subId) {
+								if subId != nil && *reqId == *subId {
 									foundSubscription = true
 									client.SubscriptionDel(messageHash)
 									client.Reject(error, messageHash)

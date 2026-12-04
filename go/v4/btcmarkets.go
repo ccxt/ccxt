@@ -725,7 +725,15 @@ func (this *Btcmarkets) ParseMarket(market any) map[string]any {
 		return nil
 	}
 	var symbol string = *base + "/" + *quote
-	var fees any = this.SafeDict(this.SafeDict(this.Options, "fees", map[string]any{}), quote, this.Fees)
+	var fees map[string]any
+	if subMap, ok := this.Options["fees"].(map[string]any); ok {
+		if quote != nil {
+			fees, _ = subMap[*quote].(map[string]any)
+		}
+	}
+	if fees == nil {
+		fees = this.Fees
+	}
 	var pricePrecision *float64 = this.ParseNumber(this.ParsePrecision(this.SafeString(market, "priceDecimals")))
 	var minAmount *float64 = this.SafeNumber(market, "minOrderAmount")
 	var maxAmount *float64 = this.SafeNumber(market, "maxOrderAmount")

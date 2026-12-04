@@ -2379,7 +2379,7 @@ func (this *Digifinex) createOrdersBody(ch chan AsyncResult[[]Order], orders []m
 			if marginMode == nil {
 				marginMode = currentMarginMode
 			} else {
-				if marginMode != currentMarginMode && (marginMode == nil || currentMarginMode == nil || *marginMode != *currentMarginMode) {
+				if marginMode == nil || *marginMode != *currentMarginMode {
 					panic(BadRequest(this.Id + " createOrders() requires all orders to have the same margin mode (isolated or cross)"))
 				}
 			}

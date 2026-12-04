@@ -96,7 +96,7 @@ func (this *Grvt) HandleMessage(client ccxt.ClientInterface, message map[string]
 	if this.HandleErrorMessage(client, message) == true {
 		return
 	}
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"v1.ticker.s": this.HandleTicker,
 		"v1.ticker.d": this.HandleTicker,
 		"v1.mini.d":   this.HandleTicker,
@@ -115,9 +115,12 @@ func (this *Grvt) HandleMessage(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	var channel *string = this.SafeString(message, "stream")
-	var method any = this.SafeValue(methods, channel)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if channel != nil {
+		method = methods[*channel]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 func (this *Grvt) SubscribeMultipleAsync(messageHashes []any, request map[string]any, rawHashes []any, publicOrPrivate bool) <-chan ccxt.AsyncResult[any] {

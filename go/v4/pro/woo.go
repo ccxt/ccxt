@@ -447,10 +447,7 @@ func (this *Woo) fetchOrderBookSnapshotBody(ch chan ccxt.AsyncResult[bool], clie
 			if r.Err != nil {
 				panic(r.Err)
 			}
-			var snapshot any = nil
-			if !ccxt.StructAbsent(r.Value) {
-				snapshot = ccxt.StructBox(r.Value, ccxt.OrderBookToMap)
-			}
+			var snapshot map[string]any = ccxt.StructResultMap(r.Value, ccxt.OrderBookToMap)
 			if this.Orderbooks[symbol] == nil {
 
 				return nil
@@ -1801,11 +1798,13 @@ func (this *Woo) HandleOrder(client ccxt.ClientInterface, message map[string]any
 			order, _ = orders[*orderId].(map[string]any)
 		}
 		if order != nil {
-			var fee any = this.SafeValue(order, "fee")
+			var fee map[string]any
+			fee, _ = order["fee"].(map[string]any)
 			if fee != nil {
 				parsed["fee"] = fee
 			}
-			var fees any = this.SafeList(order, "fees")
+			var fees []any
+			fees, _ = order["fees"].([]any)
 			if fees != nil {
 				if parsed != nil {
 					parsed["fees"] = fees
@@ -1979,11 +1978,11 @@ func (this *Woo) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], clien
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.Positions = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.Positions
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -2408,8 +2407,8 @@ func (this *Woo) HandleSubscribe(client ccxt.ClientInterface, message map[string
 	if subscription == nil {
 		subscription = map[string]any{}
 	}
-	var method any = this.SafeValue(subscription, "method")
-	if method != nil {
+	var method bool = this.SafeValue(subscription, "method") != nil
+	if method {
 		this.HandleOrderBookSubscription(client, message, subscription)
 	}
 	return message

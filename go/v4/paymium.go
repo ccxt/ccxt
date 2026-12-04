@@ -971,8 +971,8 @@ func (this *Paymium) HandleErrors(code int64, reason string, url string, method 
 	if response == nil {
 		return nil
 	}
-	var errors any = this.SafeValue(response, "errors")
-	if errors != nil {
+	var errors bool = this.SafeValue(response, "errors") != nil
+	if errors {
 		panic(ExchangeError(this.Id + " " + this.Json(response)))
 	}
 	return nil

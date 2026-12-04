@@ -706,7 +706,7 @@ func (this *Bitopro) HandleBalance(client ccxt.ClientInterface, message map[stri
 	client.Resolve(this.Balance, event)
 }
 func (this *Bitopro) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"TRADE":           this.HandleTrade,
 		"TICKER":          this.HandleTicker,
 		"ORDER_BOOK":      this.HandleOrderBook,
@@ -714,9 +714,12 @@ func (this *Bitopro) HandleMessage(client ccxt.ClientInterface, message map[stri
 		"USER_TRADE":      this.HandleMyTrade,
 	}
 	var event *string = this.SafeString(message, "event")
-	var method any = this.SafeValue(methods, event)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if event != nil {
+		method = methods[*event]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 

@@ -4495,11 +4495,11 @@ func (this *Lighter) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var side *string = nil
 	var orderId *string = nil
 	if accountIndex != nil {
-		if accountIndex == askAccountId || (accountIndex != nil && askAccountId != nil && *accountIndex == *askAccountId) {
+		if askAccountId != nil && *accountIndex == *askAccountId {
 			sideStr := "sell"
 			side = &sideStr
 			orderId = this.SafeString(trade, "ask_id")
-		} else if accountIndex == bidAccountId || (accountIndex != nil && bidAccountId != nil && *accountIndex == *bidAccountId) {
+		} else if bidAccountId != nil && *accountIndex == *bidAccountId {
 			sideStr2 := "buy"
 			side = &sideStr2
 			orderId = this.SafeString(trade, "bid_id")

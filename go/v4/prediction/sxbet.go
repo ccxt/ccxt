@@ -399,13 +399,11 @@ func (this *Sxbet) ParseSxbetMarket(raw any) map[string]any {
 	// variants) whose outcomeOneName text can coincide or nearly coincide, so a text-only
 	// slug isn't guaranteed unique. suffix with the market hash instead (always unique,
 	// letters+digits only so it survives shortenSlug in one atomic word)
-	var hashSuffix string = func() string {
-		if marketHash == nil {
-			return ""
-		}
+	var hashSuffix string
+	if marketHash != nil {
 		str := *marketHash
-		return str[max(len(str)-6, 0):]
-	}()
+		hashSuffix = str[max(len(str)-6, 0):]
+	}
 	var marketSlug string = this.ShortenSlug(outcomeOneName) + "_" + hashSuffix
 	var marketSymbol string = this.SlugToMarketSymbol(&eventSlug, &marketSlug)
 	var status *string = this.SafeStringUpper(raw, "status")
@@ -2603,10 +2601,7 @@ func (this *Sxbet) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var snapshot any = nil
-	if r1.Value != nil {
-		snapshot = r1.Value
-	}
+	var snapshot map[string]any = r1.Value
 	var raw map[string]any = this.ParseSxbetSnapshotBestOdds(snapshot)
 
 	ch <- ccxt.AsyncResult[ccxt.PredictionTicker]{Value: ccxt.PredictionTickerFromMap(this.ParsePredictionTicker(raw, outcomeObj))}
@@ -2744,10 +2739,7 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var snapshot any = nil
-			if r1.Value != nil {
-				snapshot = r1.Value
-			}
+			var snapshot map[string]any = r1.Value
 			rowsByHash[marketHash] = this.ParseSxbetSnapshotBestOdds(snapshot)
 		}
 
@@ -2772,10 +2764,10 @@ func (this *Sxbet) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Pre
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var rows []any = ccxt.MapSliceToList(r2.Value)
+		var rows []map[string]any = r2.Value
 		var rowsLength int = len(rows)
 		for j := 0; j < rowsLength; j++ {
-			var row any = rows[j]
+			var row map[string]any = rows[j]
 			var rowHash *string = this.SafeString(row, "marketHash")
 			if rowHash != nil {
 				rowsByHash[*rowHash] = row
@@ -3049,8 +3041,8 @@ func (this *Sxbet) SetWsOption(group string, key string, value any) {
 	this.Options[group] = this.Extend(this.SafeDict(this.Options, group, map[string]any{}), entry)
 }
 func (this *Sxbet) RequestId(url *string) int64 {
-	var existing any = this.SafeValue(this.Options, "requestId")
-	if existing == nil {
+	var existing bool = this.SafeValue(this.Options, "requestId") != nil
+	if !existing {
 		this.Options["requestId"] = this.CreateSafeDictionary()
 	}
 	var options map[string]any
@@ -3464,12 +3456,12 @@ func (this *Sxbet) ApplySxbetWsSnapshot(snapshot map[string]any) []any {
 	var watchedSymsLength int = len(watchedSyms)
 	for i := 0; i < watchedSymsLength; i++ {
 		var sym string = watchedSyms[i]
-		if this.SafeString(watchedBooks, sym) != marketHash && (this.SafeString(watchedBooks, sym) == nil || marketHash == nil || *this.SafeString(watchedBooks, sym) != *marketHash) {
+		if this.SafeString(watchedBooks, sym) == nil || *this.SafeString(watchedBooks, sym) != *marketHash {
 			continue
 		}
 		var outcomeObj map[string]any = this.Outcome(&sym)
 		var outcomeId *string = this.SafeString(outcomeObj, "outcomeId")
-		var isOutcomeOne bool = (outcomeId == marketHash || (outcomeId != nil && marketHash != nil && *outcomeId == *marketHash))
+		var isOutcomeOne bool = (outcomeId != nil && *outcomeId == *marketHash)
 		var sides map[string]any = this.ParseSxbetV3BookSides(snapshot, isOutcomeOne)
 		var orderbook ccxt.OrderBookInterface = this.Orderbooks[sym]
 		if orderbook == nil {
@@ -3558,10 +3550,7 @@ func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		var snapshot any = nil
-		if r2.Value != nil {
-			snapshot = r2.Value
-		}
+		var snapshot map[string]any = r2.Value
 		var raw map[string]any = this.ParseSxbetSnapshotBestOdds(snapshot)
 		var ticker map[string]any = this.ParsePredictionTicker(raw, outcomeObj)
 		this.SetWsOption("wsTickers", sym, ticker)
@@ -3628,7 +3617,7 @@ func (this *Sxbet) HandleTicker(client ccxt.ClientInterface, rows []any) {
 		var watchedSymsLength int = len(watchedSyms)
 		for j := 0; j < watchedSymsLength; j++ {
 			var sym string = watchedSyms[j]
-			if this.SafeString(watchedTickers, sym) != marketHash && (this.SafeString(watchedTickers, sym) == nil || marketHash == nil || *this.SafeString(watchedTickers, sym) != *marketHash) {
+			if this.SafeString(watchedTickers, sym) == nil || *this.SafeString(watchedTickers, sym) != *marketHash {
 				continue
 			}
 			var outcomeObj map[string]any = this.Outcome(&sym)
@@ -3740,7 +3729,13 @@ func (this *Sxbet) HandleTrades(client ccxt.ClientInterface, rows []any) {
 	var rowsLength int = len(rows)
 	for i := 0; i < rowsLength; i++ {
 		var rawRow any = rows[i]
-		var row any = this.SafeDict(rawRow, "trade", rawRow)
+		var row map[string]any
+		if rawRowMap, ok := rawRow.(map[string]any); ok {
+			row, _ = rawRowMap["trade"].(map[string]any)
+			if row == nil {
+				row = rawRowMap
+			}
+		}
 		var trade any = this.ParseSxbetV3PublicTrade(row)
 		var sym *string = this.SafeString(trade, "outcome")
 		if sym == nil {
@@ -3818,7 +3813,13 @@ func (this *Sxbet) HandleMyTrade(client ccxt.ClientInterface, rows []any) {
 	var rowsLength int = len(rows)
 	for i := 0; i < rowsLength; i++ {
 		var rawRow any = rows[i]
-		var row any = this.SafeDict(rawRow, "fill", rawRow)
+		var row map[string]any
+		if rawRowMap, ok := rawRow.(map[string]any); ok {
+			row, _ = rawRowMap["fill"].(map[string]any)
+			if row == nil {
+				row = rawRowMap
+			}
+		}
 		var trade any = this.ParseSxbetV3Fill(row)
 		var sym *string = this.SafeString(trade, "outcome")
 		if sym == nil {
@@ -3894,7 +3895,13 @@ func (this *Sxbet) HandleOrder(client ccxt.ClientInterface, rows []any) {
 	var rowsLength int = len(rows)
 	for i := 0; i < rowsLength; i++ {
 		var rawRow any = rows[i]
-		var row any = this.SafeDict(rawRow, "order", rawRow)
+		var row map[string]any
+		if rawRowMap, ok := rawRow.(map[string]any); ok {
+			row, _ = rawRowMap["order"].(map[string]any)
+			if row == nil {
+				row = rawRowMap
+			}
+		}
 		var order map[string]any = this.ParsePredictionOrder(this.Extend(map[string]any{}, row))
 		if this.Orders == nil {
 			var cacheLimit *int64 = this.SafeInteger(this.Options, "ordersLimit", 1000)

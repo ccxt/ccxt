@@ -3479,7 +3479,10 @@ func (this *Coinbase) ParseCustomBalance(response any, optionalArgs ...any) map[
 				var code *string = this.SafeCurrencyCode(currencyId)
 				var total *string = this.SafeString(value, "amount")
 				var free *string = total
-				var account any = this.SafeDict(result, code)
+				var account map[string]any
+				if code != nil {
+					account, _ = result[*code].(map[string]any)
+				}
 				if account == nil {
 					account = this.Extend(this.Account(), map[string]any{
 						"free":  free,
@@ -3504,7 +3507,10 @@ func (this *Coinbase) ParseCustomBalance(response any, optionalArgs ...any) map[
 				var v3Used *string = this.SafeString(hold, "value")
 				var v3Free *string = this.SafeString(available, "value")
 				var v3Total *string = Precise.StringAdd(v3Used, v3Free)
-				var account any = this.SafeDict(result, code)
+				var account map[string]any
+				if code != nil {
+					account, _ = result[*code].(map[string]any)
+				}
 				if account == nil {
 					account = this.Extend(this.Account(), map[string]any{
 						"free":  v3Free,
@@ -4323,7 +4329,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		ch <- AsyncResult[Order]{Value: r1.Value}
 		return nil
 	}
-	var paramsMarketBuy any = nil
+	var paramsMarketBuy map[string]any = nil
 	var triggerPrice *float64 = this.SafeNumberN(params, []any{"stopPrice", "stop_price", "triggerPrice"})
 	var stopLossPrice *float64 = this.SafeNumber(params, "stopLossPrice")
 	var takeProfitPrice *float64 = this.SafeNumber(params, "takeProfitPrice")
@@ -4451,7 +4457,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			var total *string = nil
 			createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(params, "createOrder", "createMarketBuyOrderRequiresPrice", true)
 			var cost *float64 = this.SafeNumber(paramsRequiresPrice, "cost")
-			paramsMarketBuy = this.Omit(paramsRequiresPrice, "cost")
+			paramsMarketBuy = this.OmitDict(paramsRequiresPrice, "cost")
 			if cost != nil {
 				total = this.CostToPrecision(&symbol, cost)
 			} else if createMarketBuyOrderRequiresPrice {
@@ -4479,7 +4485,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			}
 		}
 	}
-	var paramsBase any
+	var paramsBase map[string]any
 	if paramsMarketBuy == nil {
 		paramsBase = params
 	} else {
@@ -4493,7 +4499,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			request["margin_type"] = "CROSS"
 		}
 	}
-	var paramsOmitted any = this.Omit(paramsBase, []any{"timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPrice", "stop_price", "stopDirection", "stop_direction", "clientOrderId", "postOnly", "post_only", "end_time", "marginMode"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsBase, []any{"timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPrice", "stop_price", "stopDirection", "stop_direction", "clientOrderId", "postOnly", "post_only", "end_time", "marginMode"})
 	var preview *bool = this.SafeBool2(paramsOmitted, "preview", "test", false)
 	var response map[string]any = nil
 	if preview != nil && *preview {

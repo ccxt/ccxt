@@ -2741,7 +2741,8 @@ func (this *BaseExchange) SafeOrder(order map[string]any, optionalArgs ...any) O
 							tradeFeeCopies = append(tradeFeeCopies, this.Extend(map[string]any{}, tradeFee))
 						}
 					} else {
-						var tradeFee any = this.SafeValue(trade, "fee")
+						var tradeFee map[string]any
+						tradeFee, _ = trade["fee"].(map[string]any)
 						if tradeFee != nil {
 							tradeFeeCopies = append(tradeFeeCopies, this.Extend(map[string]any{}, tradeFee))
 						}
@@ -3754,7 +3755,11 @@ func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method 
 	_ = startRegex
 	var endRegex *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = endRegex
-	var options any = this.SafeValue(this.Options, method, map[string]any{})
+	var options map[string]any
+	options, _ = this.Options[method].(map[string]any)
+	if options == nil {
+		options = map[string]any{}
+	}
 	var muteOnFailure *bool = this.SafeBool(options, "webApiMuteFailure", true)
 
 	{
@@ -4019,12 +4024,7 @@ func (this *BaseExchange) NetworkCodeToId(networkCode *string, optionalArgs ...a
 		}
 		if unifiedCode != nil {
 			if _, ok := networks[*unifiedCode]; ok {
-				return this.SafeString(func() any {
-					if unifiedCode == nil {
-						return nil
-					}
-					return networks[*unifiedCode]
-				}(), "id")
+				return this.SafeString(networks[*unifiedCode], "id")
 			}
 		}
 	}
@@ -4575,8 +4575,8 @@ func (this *BaseExchange) SafePosition(position map[string]any) Position {
 			}
 		}
 		// 5. marginRatio = maintenanceMargin / collateral
-		var marginRatio any = this.SafeValue(position, "marginRatio")
-		if (marginRatio == nil) && (maintenanceMarginString != nil) && (collateralString != nil) {
+		var marginRatio bool = this.SafeValue(position, "marginRatio") != nil
+		if (!marginRatio) && (maintenanceMarginString != nil) && (collateralString != nil) {
 			if Precise.StringGt(maintenanceMarginString, "0") && Precise.StringGt(collateralString, "0") {
 				var derivedMarginRatio *string = Precise.StringDiv(maintenanceMarginString, collateralString, 4)
 				if (derivedMarginRatio != nil) && Precise.StringGt(derivedMarginRatio, "0") {
@@ -4588,8 +4588,8 @@ func (this *BaseExchange) SafePosition(position map[string]any) Position {
 	//
 	// PERCENTAGE
 	//
-	var percentage any = this.SafeValue(position, "percentage")
-	if (percentage == nil) && (unrealizedPnlString != nil) && (initialMarginString != nil) {
+	var percentage bool = this.SafeValue(position, "percentage") != nil
+	if (!percentage) && (unrealizedPnlString != nil) && (initialMarginString != nil) {
 		// as it was done in all implementations ( aax, btcex, bybit, deribit, gate, kucoinfutures, phemex )
 		var percentageString *string = Precise.StringMul(Precise.StringDiv(unrealizedPnlString, initialMarginString, 4), "100")
 		position["percentage"] = this.ParseNumber(percentageString)
@@ -7634,7 +7634,7 @@ func (this *BaseExchange) ParseDepositWithdrawFees(response any, optionalArgs ..
 	if responseList, isArr := response.([]any); isArr {
 		for i := 0; i < len(responseList); i++ {
 			var dictionary any = responseList[i]
-			var currencyId any = nil
+			var currencyId *string = nil
 			if currencyIdKey != nil {
 				currencyId = this.SafeString(dictionary, currencyIdKey)
 			}
@@ -8445,12 +8445,13 @@ func (this *BaseExchange) fetchPaginatedCallIncrementalBody(ch chan AsyncResult[
 		}
 	}
 
-	ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(this.SortCursorPaginatedResult(result), since, limit, func() any {
-		if method == "fetchOHLCV" {
-			return 0
-		}
-		return "timestamp"
-	}(), false)}
+	if method == "fetchOHLCV" {
+		ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(this.SortCursorPaginatedResult(result), since, limit, 0, false)}
+		return nil
+	} else {
+		ch <- AsyncResult[[]any]{Value: this.FilterBySinceLimit(this.SortCursorPaginatedResult(result), since, limit, "timestamp", false)}
+		return nil
+	}
 	return nil
 }
 func (this *BaseExchange) SortCursorPaginatedResult(result []any) any {
@@ -10279,7 +10280,7 @@ func (this *Exchange) fetchClosedOrdersWsBody(ch chan AsyncResult[[]Order], opti
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var orders any = nil
+		var orders []any = nil
 		if r.Value != nil {
 			orders = OrdersToList(r.Value)
 		}
@@ -10329,7 +10330,7 @@ func (this *Exchange) fetchOpenOrdersWsBody(ch chan AsyncResult[[]Order], option
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var orders any = nil
+		var orders []any = nil
 		if r.Value != nil {
 			orders = OrdersToList(r.Value)
 		}
@@ -11592,7 +11593,7 @@ func (this *Exchange) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var orders any = nil
+		var orders []any = nil
 		if r.Value != nil {
 			orders = OrdersToList(r.Value)
 		}
@@ -11619,7 +11620,7 @@ func (this *Exchange) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var orders any = nil
+		var orders []any = nil
 		if r.Value != nil {
 			orders = OrdersToList(r.Value)
 		}

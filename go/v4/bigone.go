@@ -1403,7 +1403,7 @@ func (this *Bigone) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var takerOrMaker *string = nil
 	if (takerSide != nil) && (side != nil) && (side == nil || *side != "SELF_TRADING") {
 		var takerOrMakerStr string
-		if takerSide == side || (takerSide != nil && side != nil && *takerSide == *side) {
+		if side != nil && *takerSide == *side {
 			takerOrMakerStr = "taker"
 		} else {
 			takerOrMakerStr = "maker"

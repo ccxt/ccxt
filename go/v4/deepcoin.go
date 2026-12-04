@@ -740,30 +740,24 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 		isInverse = nil
 	}
 	var literal54834 map[string]any = map[string]any{
-		"id":       id,
-		"symbol":   symbol,
-		"base":     base,
-		"quote":    quote,
-		"settle":   nil,
-		"baseId":   baseId,
-		"quoteId":  quoteId,
-		"settleId": nil,
-		"type":     typeVar,
-		"spot":     spot,
-		"margin":   isMargin,
-		"swap":     swap,
-		"future":   false,
-		"option":   false,
-		"active":   (state != nil && *state == "live"),
-		"contract": swap,
-		"linear":   isLinear,
-		"inverse":  isInverse,
-		"contractSize": func() any {
-			if swap {
-				return this.SafeNumber(market, "ctVal")
-			}
-			return nil
-		}(),
+		"id":             id,
+		"symbol":         symbol,
+		"base":           base,
+		"quote":          quote,
+		"settle":         nil,
+		"baseId":         baseId,
+		"quoteId":        quoteId,
+		"settleId":       nil,
+		"type":           typeVar,
+		"spot":           spot,
+		"margin":         isMargin,
+		"swap":           swap,
+		"future":         false,
+		"option":         false,
+		"active":         (state != nil && *state == "live"),
+		"contract":       swap,
+		"linear":         isLinear,
+		"inverse":        isInverse,
 		"expiry":         nil,
 		"expiryDatetime": nil,
 		"strike":         nil,
@@ -798,6 +792,11 @@ func (this *Deepcoin) ParseMarket(market any) map[string]any {
 	}
 	if settleId != nil {
 		literal54834["settleId"] = *settleId
+	}
+	if swap {
+		literal54834["contractSize"] = this.SafeNumber(market, "ctVal")
+	} else {
+		literal54834["contractSize"] = nil
 	}
 	return this.Extend(fees, literal54834)
 }

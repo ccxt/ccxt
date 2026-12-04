@@ -2619,7 +2619,7 @@ func (this *Gate) ParseContractMarket(market map[string]any, settleId *string) m
 	var maxMultiplier *string = Precise.StringAdd("1", priceDeviate)
 	var minPrice *string = Precise.StringMul(minMultiplier, markPrice)
 	var maxPrice *string = Precise.StringMul(maxMultiplier, markPrice)
-	var isLinear bool = (quote == settle || (quote != nil && settle != nil && *quote == *settle))
+	var isLinear bool = (settle != nil && *quote == *settle)
 	var contractSize *string = this.SafeString(market, "quanto_multiplier")
 	// exception only for one market: https://api.gateio.ws/api/v4/futures/btc/contracts
 	if contractSize != nil && *contractSize == "0" {
@@ -6515,8 +6515,8 @@ func (this *Gate) CreateOrdersRequest(orders []map[string]any, optionalArgs ...a
 			orderParams = map[string]any{}
 		}
 		var extendedParams map[string]any = this.Extend(orderParams, params) // the request does not accept extra params since it's a list, so we're extending each order with the common params
-		var triggerValue any = this.SafeValueN(orderParams, []any{"triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"})
-		if triggerValue != nil {
+		var triggerValue bool = this.SafeValueN(orderParams, []any{"triggerPrice", "stopPrice", "takeProfitPrice", "stopLossPrice"}) != nil
+		if triggerValue {
 			panic(NotSupported(this.Id + " createOrders() does not support advanced order properties (stopPrice, takeProfitPrice, stopLossPrice)"))
 		}
 		extendedParams["textIsRequired"] = true // the exchange requires a text parameter for each order here
@@ -6662,7 +6662,7 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 	if zeroPrice {
 		priceResolved = 0
 	}
-	var contractAmount any = 0
+	var contractAmount int64 = 0
 	var signedAmount *string = nil
 	var useGateFuturesDecimalSize bool = false
 	if contract != nil && *contract == true {
@@ -6820,25 +6820,27 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 				"settle":  market["settleId"],
 			}
 			if trigger == nil {
-				var rule any = nil
+				var rule *int = nil
 				var triggerOrderPrice *string = nil
 				if isStopLossOrder {
 					// we let trigger orders be aliases for stopLoss orders because
 					// gateio doesn't accept conventional trigger orders for spot markets
-					rule = func() int {
+					ruleVal := func() int {
 						if side != nil && *side == "buy" {
 							return 1
 						}
 						return 2
 					}()
+					rule = &ruleVal
 					triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
 				} else if isTakeProfitOrder {
-					rule = func() int {
+					ruleVal2 := func() int {
 						if side != nil && *side == "buy" {
 							return 2
 						}
 						return 1
 					}()
+					rule = &ruleVal2
 					triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
 				}
 				var priceType *int64 = this.SafeInteger(query, "price_type", 0)
@@ -6880,22 +6882,26 @@ func (this *Gate) CreateOrderRequest(symbol *string, typeVar *string, side *stri
 			if trigger == nil {
 				var defaultExpiration *int64 = this.SafeInteger(options, "expiration")
 				var expiration *int64 = this.SafeInteger(query, "expiration", defaultExpiration)
-				var rule any = nil
+				var rule *string = nil
 				var triggerOrderPrice *string = nil
 				if isStopLossOrder {
 					// we let trigger orders be aliases for stopLoss orders because
 					// gateio doesn't accept conventional trigger orders for spot markets
 					if side != nil && *side == "buy" {
-						rule = ">="
+						ruleStr := ">="
+						rule = &ruleStr
 					} else {
-						rule = "<="
+						ruleStr2 := "<="
+						rule = &ruleStr2
 					}
 					triggerOrderPrice = this.PriceToPrecision(symbol, stopLossPrice)
 				} else if isTakeProfitOrder {
 					if side != nil && *side == "buy" {
-						rule = "<="
+						ruleStr3 := "<="
+						rule = &ruleStr3
 					} else {
-						rule = ">="
+						ruleStr4 := ">="
+						rule = &ruleStr4
 					}
 					triggerOrderPrice = this.PriceToPrecision(symbol, takeProfitPrice)
 				}
@@ -9540,7 +9546,8 @@ func (this *Gate) ParseMarketLeverageTiers(info any, optionalArgs ...any) []any 
 	if !isArr {
 		return this.ParseEmulatedLeverageTiers(info, market)
 	}
-	var minNotional any = 0
+	minNotionalInit := float64(0)
+	var minNotional *float64 = &minNotionalInit
 	var tiers []any = []any{}
 	for i := 0; i < len(infoArr); i++ {
 		var item, _ = infoArr[i].(map[string]any)

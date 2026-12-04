@@ -1341,7 +1341,7 @@ func (this *Coinbaseinternational) fetchFundingRateHistoryBody(ch chan AsyncResu
 		"end_timestamp":   now,
 	}
 	if limit != nil {
-		var endTimestamp any = this.Sum(sinceResolved, *limit*duration)
+		var endTimestamp *int64 = this.SumInt64(sinceResolved, *limit*duration)
 		request["end_timestamp"] = endTimestamp
 	}
 	var until *int64 = this.SafeInteger(paramsPaginate, "until")
@@ -3064,7 +3064,11 @@ func (this *Coinbaseinternational) createOrderBody(ch chan AsyncResult[Order], s
 	if order == nil {
 		order = map[string]any{}
 	}
-	var trades any = this.SafeList(result, "trades", []any{})
+	var trades []any
+	trades, _ = result["trades"].([]any)
+	if trades == nil {
+		trades = []any{}
+	}
 	order["trades"] = trades
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}

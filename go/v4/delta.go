@@ -1103,7 +1103,7 @@ func (this *Delta) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 			// other markets (swap, futures, move, spread, irs) seem to use the step of '1' contract
 			amountPrecision = this.ParseNumber("1")
 		}
-		var linear bool = (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+		var linear bool = (settle != nil && *settle == *quote)
 		var optionType *string = nil
 		var symbol string = *base + "/" + *quote
 		if swap || future || option {
@@ -1333,7 +1333,7 @@ func (this *Delta) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticke
 	// spot markets that is the base currency rather than the quote
 	var turnoverSymbol *string = this.SafeStringUpper(ticker, "turnover_symbol")
 	var quoteId *string = this.SafeStringUpper(marketResolved, "quoteId")
-	var baseDenominated bool = (turnoverSymbol != nil) && (quoteId != nil) && (turnoverSymbol != quoteId && (turnoverSymbol == nil || quoteId == nil || *turnoverSymbol != *quoteId))
+	var baseDenominated bool = (turnoverSymbol != nil) && (quoteId != nil) && (*turnoverSymbol != *quoteId)
 	var quoteVolume *float64
 	if baseDenominated {
 		quoteVolume = this.SafeNumber(ticker, "turnover_usd")

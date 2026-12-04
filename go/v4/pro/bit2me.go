@@ -1236,8 +1236,8 @@ func (this *Bit2me) HandleMessage(client ccxt.ClientInterface, message map[strin
 		this.HandleAuthenticate(client, message)
 		return
 	}
-	var error any = this.SafeValue(message, "error")
-	if error != nil {
+	var error bool = this.SafeValue(message, "error") != nil
+	if error {
 		this.HandleErrorMessage(client, message)
 		return
 	}

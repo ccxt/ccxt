@@ -2670,7 +2670,7 @@ func (this *testMainClass) AssertStaticIsolatedPosition(exchange ccxt.ICoreExcha
 	}
 	var entryMargin *float64 = nil
 	if collateral != nil {
-		if (unrealizedPnl != nil) && (collateral != initialMargin && (collateral == nil || initialMargin == nil || *collateral != *initialMargin)) {
+		if (unrealizedPnl != nil) && (initialMargin == nil || *collateral != *initialMargin) {
 			entryMarginVal := *collateral - *unrealizedPnl
 			entryMargin = &entryMarginVal
 		} else {

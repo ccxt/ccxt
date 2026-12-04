@@ -1295,11 +1295,13 @@ func (this *Woofipro) HandleOrder(client ccxt.ClientInterface, message map[strin
 			order, _ = orders[*orderId].(map[string]any)
 		}
 		if order != nil {
-			var fee any = this.SafeValue(order, "fee")
+			var fee map[string]any
+			fee, _ = order["fee"].(map[string]any)
 			if fee != nil {
 				parsed["fee"] = fee
 			}
-			var fees any = this.SafeList(order, "fees")
+			var fees []any
+			fees, _ = order["fees"].([]any)
 			if fees != nil {
 				parsed["fees"] = fees
 			}
@@ -1470,11 +1472,11 @@ func (this *Woofipro) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.Positions = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.Positions
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *string = this.SafeString(position, "contracts", "0")
 		if ccxt.Precise.StringGt(contracts, "0") {
 			cache.Append(position)

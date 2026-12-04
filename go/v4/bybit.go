@@ -3030,7 +3030,7 @@ func (this *Bybit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], opti
 	var promises [][]any = StructListsToLists(r1.Value, MarketInterfaceToMap)
 	var result []any = []any{}
 	for i := 0; i < len(promises); i++ {
-		var parsedMarket any = promises[i]
+		var parsedMarket []any = promises[i]
 		result = this.ArrayConcat(result, parsedMarket)
 	}
 
@@ -3589,7 +3589,7 @@ func (this *Bybit) fetchOptionMarketsBody(ch chan AsyncResult[[]MarketInterface]
 		var strike string = *this.SafeString(splitId, 2, "")
 		var optionLetter string = *this.SafeString(splitId, 3, "")
 		var isActive bool = (status != nil && *status == "Trading")
-		var isInverse bool = (base == settle || (base != nil && settle != nil && *base == *settle))
+		var isInverse bool = (settle != nil && *base == *settle)
 		var loadExpiredOptions bool = this.HandleOption("fetchMarkets", "loadExpiredOptions") == true
 		if isActive || (loadAllOptions == true) || (loadExpiredOptions == true) {
 			var literal242355 map[string]any = map[string]any{
@@ -3929,7 +3929,7 @@ func (this *Bybit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opti
 			}
 			if *this.SafeBool(market, "option", false) {
 				var marketBase *string = this.SafeString(market, "base")
-				if (code != nil) && (code != marketBase && (code == nil || marketBase == nil || *code != *marketBase)) {
+				if (code != nil) && (marketBase == nil || *code != *marketBase) {
 					panic(BadRequest(this.Id + " fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers"))
 				}
 				if code == nil {
@@ -6957,7 +6957,7 @@ func (this *Bybit) cancelOrdersForSymbolsBody(ch chan AsyncResult[[]Order], orde
 		if currentCategory != nil && *currentCategory == "inverse" {
 			panic(NotSupported(this.Id + " cancelOrdersForSymbols does not allow inverse orders"))
 		}
-		if (category != nil) && (category != currentCategory && (category == nil || currentCategory == nil || *category != *currentCategory)) {
+		if (category != nil) && (currentCategory == nil || *category != *currentCategory) {
 			panic(ExchangeError(this.Id + " cancelOrdersForSymbols requires all orders to be of the same category (linear, spot or option))"))
 		}
 		category = currentCategory
@@ -12337,7 +12337,7 @@ func (this *Bybit) fetchLeverageTiersBody(ch chan AsyncResult[LeverageTiers], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var data any = nil
+	var data []any = nil
 	if r1.Value != nil {
 		data = LeverageTiersToList(r1.Value)
 	}
@@ -13878,11 +13878,13 @@ func (this *Bybit) Sign(path string, optionalArgs ...any) map[string]any {
 				authFull = auth_base + queryEncoded
 				url = this.ImplodeHostname(apiUrl) + "/" + path + "?" + queryEncoded
 			}
-			var signature any = nil
+			var signature *string = nil
 			if strings.Index(this.Secret, "PRIVATE KEY") > -1 {
-				signature = Rsa(authFull, this.Secret, sha256)
+				signatureStr := Rsa(authFull, this.Secret, sha256)
+				signature = &signatureStr
 			} else {
-				signature = this.Hmac(this.Encode(authFull), this.Encode(this.Secret), sha256)
+				signatureStr2 := this.Hmac(this.Encode(authFull), this.Encode(this.Secret), sha256)
+				signature = &signatureStr2
 			}
 			requestHeaders = this.Extend(requestHeaders, map[string]any{
 				"X-BAPI-SIGN": signature,

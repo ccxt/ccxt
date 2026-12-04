@@ -3426,7 +3426,7 @@ func (this *Krakenfutures) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], o
 		var row, _ = logs[i].(map[string]any)
 		var asset *string = this.SafeString(row, "asset")
 		var contract *string = this.SafeString(row, "contract")
-		if (asset != nil) && (asset != contract && (asset == nil || contract == nil || *asset != *contract)) {
+		if (asset != nil) && (contract == nil || *asset != *contract) {
 			rows = append(rows, logs[i])
 		}
 	}

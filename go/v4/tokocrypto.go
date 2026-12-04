@@ -2230,7 +2230,10 @@ func (this *Tokocrypto) createOrderBody(ch chan AsyncResult[Order], symbol strin
 			uppercaseType = "STOP_LOSS_LIMIT"
 		}
 	}
-	var validOrderTypes any = this.SafeValue(market["info"], "orderTypes")
+	var validOrderTypes []any
+	if subMap, ok := market["info"].(map[string]any); ok {
+		validOrderTypes, _ = subMap["orderTypes"].([]any)
+	}
 	if !this.InArray(uppercaseType, validOrderTypes) {
 		if initialUppercaseType != uppercaseType {
 			panic(InvalidOrder(this.Id + " triggerPrice parameter is not allowed for " + symbol + " " + typeResolved + " orders"))

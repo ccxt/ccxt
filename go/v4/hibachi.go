@@ -1113,13 +1113,10 @@ func (this *Hibachi) CreateOrderRequest(nonce int64, symbol *string, typeVar *st
 	} else if side != nil && *side == "buy" {
 		sideInternal = "BID"
 	}
-	var priceInternal any = ""
+	priceInternalStr := ""
+	var priceInternal *string = &priceInternalStr
 	if (price != nil) && (price == nil || *price != 0) {
-		if derefPtr := this.PriceToPrecision(symbol, price); derefPtr != nil {
-			priceInternal = *derefPtr
-		} else {
-			priceInternal = nil
-		}
+		priceInternal = this.PriceToPrecision(symbol, price)
 	}
 	var message any = this.OrderMessage(market, nonce, feeRate, *typeVar, *side, amount, price)
 	var signature string = this.SignMessage(message, this.PrivateKey)

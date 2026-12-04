@@ -2044,12 +2044,7 @@ func (this *Okx) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Orde
 	for i := 0; i < len(messageHashes); i++ {
 		if this.SafeString(client.SubscriptionsSnapshot(), messageHashes[i]) != nil && *this.SafeString(client.SubscriptionsSnapshot(), messageHashes[i]) == "resync" {
 			// okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
-			resyncTopics = append(resyncTopics, func() any {
-				if i >= 0 && i < len(topics) {
-					return topics[i]
-				}
-				return nil
-			}())
+			resyncTopics = append(resyncTopics, topics[i])
 			resyncHashes = append(resyncHashes, "unsubscribe:orderbook:"+*this.SafeString(symbolsNormalized, i, ""))
 			resyncNeeded = true
 		}
@@ -2249,7 +2244,7 @@ func (this *Okx) HandleOrderBookMessage(client ccxt.ClientInterface, message map
 	var seqId *int64 = this.SafeInteger(message, "seqId")
 	var prevSeqId *int64 = this.SafeInteger(message, "prevSeqId")
 	var nonce *int64 = this.SafeInteger(orderbook, "nonce")
-	if (prevSeqId != nil) && (prevSeqId == nil || *prevSeqId != int64(-1)) && (nonce != prevSeqId && (nonce == nil || prevSeqId == nil || *nonce != *prevSeqId)) {
+	if (prevSeqId != nil) && (prevSeqId == nil || *prevSeqId != int64(-1)) && (nonce == nil || *nonce != *prevSeqId) {
 		error := ccxt.InvalidNonce(this.Id + " watchOrderBook received invalid nonce")
 		client.SubscriptionDel(messageHash)
 		if symbol != nil {

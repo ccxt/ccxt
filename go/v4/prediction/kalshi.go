@@ -881,25 +881,26 @@ func (this *Kalshi) ParseMarket(raw any) map[string]any {
 	for oi := 0; oi < len(outcomeLabels); oi++ {
 		var label string = outcomeLabels[oi]
 		var outcomeHandle string = this.SlugToOutcomeSymbol(eventTicker, subtitleOrTicker, &label)
-		var winnerRaw any = nil
+		var winnerRaw *bool = nil
 		var settleFractionRaw *int = nil
 		if resolved && (result != nil) && (result == nil || *result != "") {
-			winnerRaw = (strings.ToLower(label) == resultText)
+			winnerRawBool := (strings.ToLower(label) == resultText)
+			winnerRaw = &winnerRawBool
 			settleFractionRawVal := func() int {
-				if winnerRaw == true {
+				if winnerRaw != nil && *winnerRaw {
 					return 1
 				}
 				return 0
 			}()
 			settleFractionRaw = &settleFractionRawVal
-			if winnerRaw == true {
+			if winnerRaw != nil && *winnerRaw {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
 			}
 		}
 		// effectively-final copies for the object literal below (Java cannot capture a
 		// reassigned local into the anonymous inner class it emits for a map literal)
-		var winner any = winnerRaw
+		var winner *bool = winnerRaw
 		var settleFraction any = settleFractionRaw
 		var outcomeSuffix string = ""
 		if oi > 0 {
@@ -2571,10 +2572,10 @@ func (this *Kalshi) fetchClosedOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predic
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders []any = ccxt.PredictionOrdersToList(r.Value)
+	var orders []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PredictionOrderToMap)
 	var result []any = []any{}
 	for i := 0; i < len(orders); i++ {
-		var order any = orders[i]
+		var order map[string]any = orders[i]
 		var status *string = this.SafeString(order, "status")
 		if (status != nil && *status == "closed") || (status != nil && *status == "canceled") {
 			result = append(result, order)
@@ -2951,18 +2952,14 @@ func (this *Kalshi) cancelOrderBody(ch chan ccxt.AsyncResult[ccxt.PredictionOrde
 	_ = outcome
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var outcomeObj any = nil
+	var outcomeObj map[string]any = nil
 	if outcome != nil {
 
 		r := <-this.LoadOutcomeAsync(outcome, false)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		if ccxt.StructAbsent(r.Value) {
-			outcomeObj = nil
-		} else {
-			outcomeObj = ccxt.StructBox(r.Value, ccxt.PredictionOutcomeToMap)
-		}
+		outcomeObj = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
 	}
 	// v2 cancel: DELETE /portfolio/events/orders/{order_id} (the /portfolio/orders/{id}
 	// and /portfolio/orders/batched paths are deprecated v1 endpoints returning 410 Gone)

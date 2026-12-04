@@ -1156,24 +1156,20 @@ func (this *Gemini) ParseMarket(response any) map[string]any {
 	var baseId *string = nil
 	var quoteId *string = nil
 	var settleId *string = nil
-	var tickSize any = nil
+	var tickSize *float64 = nil
 	var amountPrecision *float64 = nil
 	var minSize *float64 = nil
 	var status any = nil
 	var swap bool = false
-	var contractSize any = nil
+	var contractSize *float64 = nil
 	var linear *bool = nil
 	var inverse *bool = nil
 	_, isString := response.(string)
 	_, isArray := response.([]any)
 	if !isString && !isArray {
 		marketId = this.SafeStringLower(response, "symbol")
-		amountPrecision = this.SafeNumber(response, "tick_size")                       // right, exchange has an imperfect naming and this turns out to be an amount-precision
-		if derefPtr := this.SafeNumber(response, "quote_increment"); derefPtr != nil { // this is tick-size actually
-			tickSize = *derefPtr
-		} else {
-			tickSize = nil
-		}
+		amountPrecision = this.SafeNumber(response, "tick_size") // right, exchange has an imperfect naming and this turns out to be an amount-precision
+		tickSize = this.SafeNumber(response, "quote_increment")  // this is tick-size actually
 		minSize = this.SafeNumber(response, "min_order_size")
 		status = this.ParseMarketActive(this.SafeString(response, "status"))
 		baseId = this.SafeString(response, "base_currency")

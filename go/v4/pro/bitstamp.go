@@ -307,7 +307,7 @@ func (this *Bitstamp) GetCacheIndex(orderbook map[string]any, deltas []any) int6
 	for i := 0; i < len(deltas); i++ {
 		var delta, _ = deltas[i].(map[string]any)
 		var deltaNonce *int64 = this.SafeInteger(delta, "microtimestamp")
-		if deltaNonce == nonce || (deltaNonce != nil && nonce != nil && *deltaNonce == *nonce) {
+		if deltaNonce != nil && *deltaNonce == *nonce {
 			return int64(i + 1)
 		}
 	}
@@ -1209,7 +1209,7 @@ func (this *Bitstamp) HandleSubject(client ccxt.ClientInterface, message map[str
 	if channel == nil {
 		return
 	}
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"live_trades":       this.HandleTrade,
 		"diff_order_book":   this.HandleOrderBook,
 		"funding_rate":      this.HandleFundingRate,
@@ -1226,8 +1226,8 @@ func (this *Bitstamp) HandleSubject(client ccxt.ClientInterface, message map[str
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
 		if strings.Index(*channel, key) > -1 {
-			var method any = methods[key]
-			ccxt.CallDynamically(method, client, message)
+			var method func(ccxt.ClientInterface, map[string]any) = methods[key]
+			method(client, message)
 		}
 	}
 }

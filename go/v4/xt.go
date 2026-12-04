@@ -1467,8 +1467,8 @@ func (this *Xt) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], optiona
 		panic(r1.Err)
 	}
 	var promises [][]any = StructListsToLists(r1.Value, MarketInterfaceToMap)
-	var spotMarkets any = promises[0]
-	var swapAndFutureMarkets any = promises[1]
+	var spotMarkets []any = promises[0]
+	var swapAndFutureMarkets []any = promises[1]
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ArrayConcat(spotMarkets, swapAndFutureMarkets))}
 	return nil
@@ -2537,7 +2537,7 @@ func (this *Xt) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], option
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
-	var market any = nil
+	var market map[string]any = nil
 	if symbolsNormalized != nil {
 		var normalizedLength int = len(symbolsNormalized)
 		if normalizedLength > 0 {
@@ -3531,7 +3531,7 @@ func (this *Xt) createSpotOrderBody(ch chan AsyncResult[Order], symbol string, t
 				} else {
 					var amountString *string = this.NumberToString(amount)
 					var priceString *string = this.NumberToString(price)
-					var costCalculated any = nil
+					var costCalculated *string = nil
 					if price != nil {
 						costCalculated = Precise.StringMul(amountString, priceString)
 					} else {

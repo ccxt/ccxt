@@ -1469,7 +1469,7 @@ func (this *Lbank) HandleMessage(client ccxt.ClientInterface, message map[string
 		this.Spawn(this.HandlePingAsync, client, message)
 		return
 	}
-	var handlers map[string]any = map[string]any{
+	var handlers map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"kbar":        this.HandleOHLCV,
 		"depth":       this.HandleOrderBook,
 		"trade":       this.HandleTrades,
@@ -1477,9 +1477,12 @@ func (this *Lbank) HandleMessage(client ccxt.ClientInterface, message map[string
 		"orderUpdate": this.HandleOrders,
 		"assetUpdate": this.HandleBalance,
 	}
-	var handler any = this.SafeValue(handlers, typeVar)
+	var handler func(ccxt.ClientInterface, map[string]any)
+	if typeVar != nil {
+		handler = handlers[*typeVar]
+	}
 	if handler != nil {
-		ccxt.CallDynamically(handler, client, message)
+		handler(client, message)
 	}
 }
 func (this *Lbank) AuthenticateAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[*string] {

@@ -7836,7 +7836,7 @@ func (this *Htx) createOrdersBody(ch chan AsyncResult[[]Order], orders []map[str
 			if marginMode == nil {
 				marginMode = currentMarginMode
 			} else {
-				if marginMode != currentMarginMode && (marginMode == nil || currentMarginMode == nil || *marginMode != *currentMarginMode) {
+				if marginMode == nil || *marginMode != *currentMarginMode {
 					panic(BadRequest(this.Id + " createOrders() requires all orders to have the same margin mode (isolated or cross)"))
 				}
 			}
@@ -9364,10 +9364,7 @@ func (this *Htx) withdrawBody(ch chan AsyncResult[Transaction], code string, amo
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var currencies any = nil
-			if r1.Value != nil {
-				currencies = r1.Value
-			}
+			var currencies map[string]any = r1.Value
 			this.Currencies = this.DeepExtend(this.Currencies, currencies)
 			this.RefreshCurrenciesViews()
 			var targetNetwork map[string]any

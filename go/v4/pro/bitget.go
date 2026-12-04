@@ -2990,12 +2990,14 @@ func (this *Bitget) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 	var isStockOrUta bool = (stock || uta)
 	typeVar, paramsMarketType := this.HandleMarketTypeAndParams("watchBalance", nil, paramsStock)
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("watchBalance", paramsMarketType)
-	var instTypeDefault any = nil
+	var instTypeDefault *string = nil
 	var channel string = "account"
 	if (typeVar != nil && *typeVar == "swap") || (typeVar != nil && *typeVar == "future") {
-		instTypeDefault = "USDT-FUTURES"
+		instTypeDefaultStr := "USDT-FUTURES"
+		instTypeDefault = &instTypeDefaultStr
 	} else if marginMode != nil {
-		instTypeDefault = "MARGIN"
+		instTypeDefaultStr2 := "MARGIN"
+		instTypeDefault = &instTypeDefaultStr2
 		if !isStockOrUta {
 			if marginMode != nil && *marginMode == "isolated" {
 				channel = "account-isolated"
@@ -3004,7 +3006,8 @@ func (this *Bitget) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], op
 			}
 		}
 	} else if !isStockOrUta {
-		instTypeDefault = "SPOT"
+		instTypeDefaultStr3 := "SPOT"
+		instTypeDefault = &instTypeDefaultStr3
 	}
 	instTypeOption, paramsInstType := this.HandleOptionStringAndParams(paramsMarginMode, "watchBalance", "instType", instTypeDefault)
 	var instType *string = instTypeOption
@@ -3698,7 +3701,7 @@ func (this *Bitget) HandleMessage(client ccxt.ClientInterface, message map[strin
 		this.HandleUnSubscriptionStatus(client, message)
 		return
 	}
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"ticker":           this.HandleTicker,
 		"trade":            this.HandleTrades,
 		"publicTrade":      this.HandleTrades,
@@ -3718,9 +3721,12 @@ func (this *Bitget) HandleMessage(client ccxt.ClientInterface, message map[strin
 	}
 	var arg, _ = message["arg"].(map[string]any)
 	var topic *string = this.SafeString2(arg, "channel", "topic", "")
-	var method any = this.SafeValue(methods, topic)
+	var method func(ccxt.ClientInterface, map[string]any)
+	if topic != nil {
+		method = methods[*topic]
+	}
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 	if strings.Index(*topic, "candle") >= 0 {
 		this.HandleOHLCV(client, message)

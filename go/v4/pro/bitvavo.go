@@ -743,7 +743,7 @@ func (this *Bitvavo) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[strin
 	var messageHashes []string = []string{}
 	var marketIdsByInterval map[string]any = map[string]any{}
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
-		var symbolAndTimeframe any = symbolsAndTimeframes[i]
+		var symbolAndTimeframe []any = symbolsAndTimeframes[i]
 		var market map[string]any = this.Market(this.SafeString(symbolAndTimeframe, 0, ""))
 		var timeframeString *string = this.SafeString(symbolAndTimeframe, 1, "")
 		var interval *string = this.SafeString(this.Timeframes, timeframeString, timeframeString)
@@ -859,7 +859,7 @@ func (this *Bitvavo) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool], 
 	var subMessageHashes []string = []string{}
 	var marketIdsByInterval map[string]any = map[string]any{}
 	for i := 0; i < len(symbolsAndTimeframes); i++ {
-		var symbolAndTimeframe any = symbolsAndTimeframes[i]
+		var symbolAndTimeframe []any = symbolsAndTimeframes[i]
 		var market map[string]any = this.Market(this.SafeString(symbolAndTimeframe, 0, ""))
 		var timeframeString *string = this.SafeString(symbolAndTimeframe, 1, "")
 		var interval *string = this.SafeString(this.Timeframes, timeframeString, timeframeString)
@@ -1414,7 +1414,7 @@ func (this *Bitvavo) HandleUnsubscriptionStatus(client ccxt.ClientInterface, mes
 		if !strings.HasPrefix(key, "unsubscribe:") {
 			continue
 		}
-		var subscription any = client.SubscriptionSafe(key)
+		var subscription map[string]any = client.SubscriptionDict(key)
 		var subHash string = strings.Replace(key, "unsubscribe:", "", 1)
 		this.CleanCache(subscription)
 		this.CleanUnsubscription(ccxt.AsClient(client), &subHash, &key, false)

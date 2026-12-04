@@ -2118,7 +2118,7 @@ func (this *Foxbit) fetchTransactionsBody(ch chan AsyncResult[[]Transaction], op
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var deposits any = nil
+	var deposits []any = nil
 	if r1.Value != nil {
 		deposits = TransactionsToList(r1.Value)
 	}

@@ -2075,7 +2075,7 @@ func (this *Htx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		paramsPositions = paramsSubType
 	}
 	marginMode, paramsMarginMode := this.HandleMarginModeAndParams("watchPositions", paramsPositions, "cross")
-	var paramsRequest any = paramsMarginMode
+	var paramsRequest map[string]any = paramsMarginMode
 	var linear bool = (subType != nil && *subType == "linear")
 	var swap bool = (typeVar != nil && *typeVar == "swap")
 	var future bool = (typeVar != nil && *typeVar == "future")
@@ -2102,7 +2102,14 @@ func (this *Htx) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], o
 		} else {
 			channel = nil
 		}
-		paramsRequest = this.SafeDict(channelAndMessageHashAndParams, 2, map[string]any{})
+		if 2 < len(channelAndMessageHashAndParams) {
+			paramsRequest, _ = channelAndMessageHashAndParams[2].(map[string]any)
+		} else {
+			paramsRequest = nil
+		}
+		if paramsRequest == nil {
+			paramsRequest = map[string]any{}
+		}
 	}
 	var subscriptionParams map[string]any = map[string]any{
 		"isV5":   isV5Linear,
@@ -2601,7 +2608,10 @@ func (this *Htx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 		var first, _ = data[0].(map[string]any)
 		var splitTopic []string = strings.Split(*topic, ".")
 		var messageHash string = *this.SafeString(splitTopic, 0, "")
-		var subscription any = this.SafeDict2(client.SubscriptionsSnapshot(), messageHash, messageHash+".*")
+		var subscription map[string]any = client.SubscriptionDict(messageHash)
+		if subscription == nil {
+			subscription = client.SubscriptionDict(messageHash + ".*")
+		}
 		if subscription == nil {
 			// if subscription not found means that we subscribed to a specific currency/symbol
 			// and we use the first data entry to find it
@@ -2613,7 +2623,7 @@ func (this *Htx) HandleBalance(client ccxt.ClientInterface, message map[string]a
 				return
 			}
 			messageHash += "." + strings.ToLower(*currencyId)
-			subscription = this.SafeDict(client.SubscriptionsSnapshot(), messageHash)
+			subscription = client.SubscriptionDict(messageHash)
 		}
 		var subType *string = this.SafeString(subscription, "subType")
 		if topic != nil && *topic == "accounts_unify" {
@@ -3297,8 +3307,8 @@ func (this *Htx) HandleMyTrade(client ccxt.ClientInterface, message map[string]a
 	var cachedTrades ccxt.WsArrayCache = this.MyTrades
 	var messageHash *string = this.SafeString2(message, "ch", "topic")
 	if messageHash != nil {
-		var data any = this.SafeValue(message, "data")
-		if data != nil {
+		var data bool = this.SafeValue(message, "data") != nil
+		if data {
 			var contractCode *string = this.SafeString(message, "contract_code")
 			var market any
 			if contractCode != nil {

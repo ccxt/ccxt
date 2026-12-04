@@ -1685,7 +1685,7 @@ func (this *Polymarket) HandleMessage(client ccxt.ClientInterface, message map[s
 	}
 	var parts []string = strings.Split(*ch, "::")
 	var family string = *this.SafeString(parts, 0, "")
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"book":      this.HandleOrderBook,
 		"bbo":       this.HandleBidAsk,
 		"trades":    this.HandleTrades,
@@ -1695,9 +1695,9 @@ func (this *Polymarket) HandleMessage(client ccxt.ClientInterface, message map[s
 		"fills":     this.HandleMyTrades,
 		"portfolio": this.HandlePortfolio,
 	}
-	var method any = this.SafeValue(methods, family)
+	var method func(ccxt.ClientInterface, map[string]any) = methods[family]
 	if method != nil {
-		ccxt.CallDynamically(method, client, message)
+		method(client, message)
 	}
 }
 func (this *Polymarket) Ping(client ccxt.ClientInterface) any {

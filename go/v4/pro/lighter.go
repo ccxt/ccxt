@@ -1055,7 +1055,7 @@ func (this *Lighter) ParseWsOrderTrade(trade any, optionalArgs ...any) map[strin
 	var order *string = nil
 	var takerOrMaker *string = nil
 	if accountIndex != nil {
-		if bidAccountId == accountIndex || (bidAccountId != nil && accountIndex != nil && *bidAccountId == *accountIndex) {
+		if bidAccountId != nil && *bidAccountId == *accountIndex {
 			// Own trades should use the account's order side
 			sideStr := "buy"
 			side = &sideStr
@@ -1067,7 +1067,7 @@ func (this *Lighter) ParseWsOrderTrade(trade any, optionalArgs ...any) map[strin
 				takerOrMakerStr = "maker"
 			}
 			takerOrMaker = &takerOrMakerStr
-		} else if askAccountId == accountIndex || (askAccountId != nil && accountIndex != nil && *askAccountId == *accountIndex) {
+		} else if askAccountId != nil && *askAccountId == *accountIndex {
 			sideStr2 := "sell"
 			side = &sideStr2
 			order = this.SafeString(trade, "ask_id")
@@ -2127,7 +2127,7 @@ func (this *Lighter) HandleErrorMessage(client ccxt.ClientInterface, message map
 								var subscriptionHash string = subscriptionKeys[i]
 								var subscriptionId *string = this.SafeString(client.SubscriptionGet(subscriptionHash), "id")
 								var subscription *string = this.SafeString(client.SubscriptionGet(subscriptionHash), "subscription")
-								if id == subscriptionId || (id != nil && subscriptionId != nil && *id == *subscriptionId) {
+								if subscriptionId != nil && *id == *subscriptionId {
 									client.Reject(e, subscriptionHash)
 									handled = true
 									if subscription != nil {

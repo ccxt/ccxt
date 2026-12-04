@@ -480,7 +480,8 @@ func (this *Bit2me) ParseMarket(market any) map[string]any {
 	var base *string = this.SafeCurrencyCode(baseId)
 	var quote *string = this.SafeCurrencyCode(quoteId)
 	var status *string = this.SafeString(market, "marketEnabled")
-	var tradingFees any = this.SafeValue(this.Fees, "trading")
+	var tradingFees map[string]any
+	tradingFees, _ = this.Fees["trading"].(map[string]any)
 	var literal43341 map[string]any = map[string]any{
 		"id":             id,
 		"symbol":         nil,

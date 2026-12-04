@@ -4889,7 +4889,7 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 	}
 	var isMarketOrder bool = (typeVar == "market")
 	postOnly, paramsPostOnly := this.HandlePostOnly(isMarketOrder, (typeVar == "post_only"), paramsReduceOnly)
-	var orderParams any = this.Omit(paramsPostOnly, []any{"currency", "ccy", "marginMode", "timeInForce", "stopPrice", "triggerPrice", "clientOrderId", "stopLossPrice", "takeProfitPrice", "slOrdPx", "tpOrdPx", "margin", "stopLoss", "takeProfit", "trailingPercent", "trailingAmount", "trailingPrice"})
+	var orderParams map[string]any = this.OmitDict(paramsPostOnly, []any{"currency", "ccy", "marginMode", "timeInForce", "stopPrice", "triggerPrice", "clientOrderId", "stopLossPrice", "takeProfitPrice", "slOrdPx", "tpOrdPx", "margin", "stopLoss", "takeProfit", "trailingPercent", "trailingAmount", "trailingPrice"})
 	var ioc bool = (timeInForce == "IOC") || (typeVar == "ioc")
 	var fok bool = (timeInForce == "FOK") || (typeVar == "fok")
 	// const conditional = (stopLossPrice !== undefined) || (takeProfitPrice !== undefined) || (type === 'conditional');
@@ -4910,7 +4910,7 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 				createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(orderParams, "createOrder", "createMarketBuyOrderRequiresPrice", true)
 				var notionalParam *float64 = this.SafeNumber2(paramsRequiresPrice, "cost", "sz")
 				var notional any = notionalParam
-				orderParams = this.Omit(paramsRequiresPrice, []any{"cost", "sz"})
+				orderParams = this.OmitDict(paramsRequiresPrice, []any{"cost", "sz"})
 				if createMarketBuyOrderRequiresPrice {
 					if price != nil {
 						if notionalParam == nil {
@@ -5070,26 +5070,20 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 		}
 		if takeProfitPrice != nil {
 			request["tpTriggerPx"] = this.PriceToPrecision(&symbol, takeProfitPrice)
-			var tpOrdPxReq any = "-1"
+			tpOrdPxReqStr := "-1"
+			var tpOrdPxReq *string = &tpOrdPxReqStr
 			if tpOrdPx != nil {
-				if derefPtr := this.PriceToPrecision(&symbol, tpOrdPx); derefPtr != nil {
-					tpOrdPxReq = *derefPtr
-				} else {
-					tpOrdPxReq = nil
-				}
+				tpOrdPxReq = this.PriceToPrecision(&symbol, tpOrdPx)
 			}
 			request["tpOrdPx"] = tpOrdPxReq
 			request["tpTriggerPxType"] = tpTriggerPxType
 		}
 		if stopLossPrice != nil {
 			request["slTriggerPx"] = this.PriceToPrecision(&symbol, stopLossPrice)
-			var slOrdPxReq any = "-1"
+			slOrdPxReqStr := "-1"
+			var slOrdPxReq *string = &slOrdPxReqStr
 			if slOrdPx != nil {
-				if derefPtr := this.PriceToPrecision(&symbol, slOrdPx); derefPtr != nil {
-					slOrdPxReq = *derefPtr
-				} else {
-					slOrdPxReq = nil
-				}
+				slOrdPxReq = this.PriceToPrecision(&symbol, slOrdPx)
 			}
 			request["slOrdPx"] = slOrdPxReq
 			request["slTriggerPxType"] = slTriggerPxType
@@ -5129,7 +5123,7 @@ func (this *Okx) CreateOrderRequest(symbol string, typeVar string, side string, 
 		}
 	} else {
 		request["clOrdId"] = clientOrderId
-		orderParams = this.Omit(orderParams, []any{"clOrdId", "clientOrderId"})
+		orderParams = this.OmitDict(orderParams, []any{"clOrdId", "clientOrderId"})
 	}
 	return this.Extend(request, orderParams)
 }
@@ -9005,7 +8999,7 @@ func (this *Okx) ParsePosition(position map[string]any, optionalArgs ...any) Pos
 			var parsedCurrency *string = this.SafeCurrencyCode(posCcy)
 			if parsedCurrency != nil {
 				var sideStr string
-				if this.SafeString(marketResolved, "base") == parsedCurrency || (this.SafeString(marketResolved, "base") != nil && parsedCurrency != nil && *this.SafeString(marketResolved, "base") == *parsedCurrency) {
+				if this.SafeString(marketResolved, "base") != nil && *this.SafeString(marketResolved, "base") == *parsedCurrency {
 					sideStr = "long"
 				} else {
 					sideStr = "short"
@@ -10701,12 +10695,14 @@ func (this *Okx) ParseMarginModification(data map[string]any, optionalArgs ...an
 	var amountRaw *string = this.SafeString2(data, "amt", "posBalChg")
 	var typeRaw *string = this.SafeString(data, "type")
 	// ledger uses numeric '6' (+/- amount); addMargin/reduceMargin already send 'add'/'reduce'
-	var typeVar any = nil
+	var typeVar *string = nil
 	if typeRaw != nil && *typeRaw == "6" {
 		if Precise.StringGt(amountRaw, "0") {
-			typeVar = "add"
+			typeVarStr := "add"
+			typeVar = &typeVarStr
 		} else {
-			typeVar = "reduce"
+			typeVarStr2 := "reduce"
+			typeVar = &typeVarStr2
 		}
 	} else {
 		typeVar = typeRaw

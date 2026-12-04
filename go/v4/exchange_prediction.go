@@ -143,8 +143,8 @@ func (this *PredictionExchange) ApplyEventFetchParams(events []any, optionalArgs
 		var filtered []any = []any{}
 		for i := 0; i < len(result); i++ {
 			var event, _ = result[i].(map[string]any)
-			var idMatch bool = (eventId != nil) && (this.SafeString(event, "id") == eventId || (this.SafeString(event, "id") != nil && eventId != nil && *this.SafeString(event, "id") == *eventId))
-			var slugMatch bool = (slug != nil) && (this.SafeString(event, "slug") == slug || (this.SafeString(event, "slug") != nil && slug != nil && *this.SafeString(event, "slug") == *slug))
+			var idMatch bool = (eventId != nil) && (this.SafeString(event, "id") != nil && *this.SafeString(event, "id") == *eventId)
+			var slugMatch bool = (slug != nil) && (this.SafeString(event, "slug") != nil && *this.SafeString(event, "slug") == *slug)
 			if idMatch || slugMatch {
 				filtered = append(filtered, this.SafeValue(result, i))
 			}
@@ -370,7 +370,8 @@ func (this *PredictionExchange) SetEvents(events []any) map[string]any {
 		this.Events_by_slug = map[string]any{}
 	}
 	for i := 0; i < len(events); i++ {
-		var event any = this.SafeDict(events, i)
+		var event map[string]any
+		event, _ = events[i].(map[string]any)
 		var id *string = this.SafeString(event, "id")
 		var slug *string = this.SafeString(event, "slug")
 		var handle *string = this.SafeString(event, "event")
@@ -758,7 +759,7 @@ func (this *PredictionExchange) IndexMarketOutcomes(market any) {
 			}
 			if existing != nil {
 				var existingId *string = this.SafeString(existing, "outcomeId")
-				if (existingId != nil) && (ocId != nil) && (existingId != ocId && (existingId == nil || ocId == nil || *existingId != *ocId)) {
+				if (existingId != nil) && (ocId != nil) && (*existingId != *ocId) {
 					var idLen int = len(*ocId)
 					var suffix *string = ocId
 					if idLen > 6 {

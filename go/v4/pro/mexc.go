@@ -1174,7 +1174,13 @@ func (this *Mexc) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	//      }
 	// }
 	//
-	var data any = this.SafeDictN(message, []any{"d", "data", "publicAggreDepths"})
+	var data map[string]any
+	for _, k := range []string{"d", "data", "publicAggreDepths"} {
+		if v1, ok := message[k]; ok && v1 != nil && v1 != "" {
+			data, _ = v1.(map[string]any)
+			break
+		}
+	}
 	var marketId *string = this.SafeString2(message, "s", "symbol")
 	var symbol *string = this.SafeSymbol(marketId)
 	var messageHash string = "orderbook:" + *symbol
@@ -2792,13 +2798,16 @@ func (this *Mexc) HandleSubscriptionStatus(client ccxt.ClientInterface, message 
 	} else if strings.Index(msg, "@") > -1 {
 		var parts []string = strings.Split(msg, "@")
 		var channel *string = this.SafeString(parts, 1)
-		var methods map[string]any = map[string]any{
+		var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 			"public.increase.depth.v3.api": this.HandleOrderBookSubscription,
 			"public.aggre.depth.v3.api.pb": this.HandleOrderBookSubscription,
 		}
-		var method any = this.SafeValue(methods, channel)
+		var method func(ccxt.ClientInterface, map[string]any)
+		if channel != nil {
+			method = methods[*channel]
+		}
 		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+			method(client, message)
 		}
 	}
 }

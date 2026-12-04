@@ -2423,11 +2423,11 @@ func (this *Aster) loadPositionsSnapshotBody(ch chan ccxt.AsyncResult[bool], cli
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var positions []any = ccxt.PositionsToList(r.Value)
+	var positions []map[string]any = ccxt.StructSliceToMaps(r.Value, ccxt.PositionToMap)
 	this.Positions = ccxt.NewArrayCacheBySymbolBySide()
 	var cache ccxt.WsArrayCache = this.Positions
 	for i := 0; i < len(positions); i++ {
-		var position any = positions[i]
+		var position map[string]any = positions[i]
 		var contracts *float64 = this.SafeNumber(position, "contracts", 0)
 		if (contracts != nil) && (*contracts > 0) {
 			cache.Append(position)
@@ -2771,7 +2771,7 @@ func (this *Aster) HandleMyTrade(client ccxt.ClientInterface, message map[string
 						for i := 0; i < len(fees); i++ {
 							var orderFee map[string]any = this.Extend(map[string]any{}, fees[i])
 							if insertNewFeeCurrency && (this.SafeString(orderFee, "currency") == tradeFeeCurrency || (this.SafeString(orderFee, "currency") != nil && tradeFeeCurrency != nil && *this.SafeString(orderFee, "currency") == *tradeFeeCurrency)) {
-								var feeCost any = this.Sum(tradeFeeCost, this.SafeNumber(orderFee, "cost"))
+								var feeCost *float64 = this.SumFloat64(tradeFeeCost, this.SafeNumber(orderFee, "cost"))
 								var feeCostString *string = this.CurrencyToPrecision(tradeFeeCurrency, feeCost)
 								if feeCostString != nil {
 									if parsedFloat, parseErr := strconv.ParseFloat(*feeCostString, 64); parseErr == nil {
@@ -2795,7 +2795,7 @@ func (this *Aster) HandleMyTrade(client ccxt.ClientInterface, message map[string
 					} else if fee != nil {
 						var feeCurrency *string = this.SafeString(fee, "currency")
 						if feeCurrency == tradeFeeCurrency || (feeCurrency != nil && tradeFeeCurrency != nil && *feeCurrency == *tradeFeeCurrency) {
-							var feeCost any = this.Sum(this.SafeNumber(fee, "cost"), tradeFeeCost)
+							var feeCost *float64 = this.SumFloat64(this.SafeNumber(fee, "cost"), tradeFeeCost)
 							var feeCostString *string = this.CurrencyToPrecision(tradeFeeCurrency, feeCost)
 							var newFee map[string]any = this.Extend(map[string]any{}, fee)
 							if feeCostString != nil {

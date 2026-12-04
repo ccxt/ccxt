@@ -1893,7 +1893,7 @@ func (this *Mexc) fetchSwapMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		}
 		var settle *string = this.SafeCurrencyCode(settleId)
 		var state *string = this.SafeString(market, "state")
-		var isLinear bool = (quote == settle || (quote != nil && settle != nil && *quote == *settle))
+		var isLinear bool = (settle != nil && *quote == *settle)
 		var literal145425 map[string]any = map[string]any{
 			"id":             id,
 			"symbol":         nil,

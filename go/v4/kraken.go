@@ -1053,7 +1053,7 @@ func (this *Kraken) ParseCurrency(rawCurrency any) map[string]any {
 		if id == nil {
 			panic(ExchangeError(this.Id + " parseCurrency() missing id"))
 		}
-		if (id != altName && (id == nil || altName == nil || *id != *altName)) && (strings.HasPrefix(*id, "X") || strings.HasPrefix(*id, "Z")) {
+		if (altName == nil || *id != *altName) && (strings.HasPrefix(*id, "X") || strings.HasPrefix(*id, "Z")) {
 			code = this.SafeCurrencyCode(altName)
 			// also, add map in commonCurrencies:
 			if (id != nil) && (code != nil) {

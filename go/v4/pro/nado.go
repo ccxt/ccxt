@@ -320,10 +320,7 @@ func (this *Nado) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var snapshot any = nil
-		if !ccxt.StructAbsent(r1.Value) {
-			snapshot = ccxt.StructBox(r1.Value, ccxt.OrderBookToMap)
-		}
+		var snapshot map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OrderBookToMap)
 		if wsKey, ok := market["symbol"].(string); ok {
 			this.Orderbooks[wsKey] = this.OrderBook(snapshot, limit)
 		}
@@ -419,10 +416,7 @@ func (this *Nado) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var snapshot any = nil
-			if !ccxt.StructAbsent(r1.Value) {
-				snapshot = ccxt.StructBox(r1.Value, ccxt.OrderBookToMap)
-			}
+			var snapshot map[string]any = ccxt.StructResultMap(r1.Value, ccxt.OrderBookToMap)
 			if wsKey, ok := market["symbol"].(string); ok {
 				this.Orderbooks[wsKey] = this.OrderBook(snapshot, limit)
 			}
@@ -1482,10 +1476,7 @@ func (this *Nado) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symbol
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var response any = nil
-	if r2.Value != nil {
-		response = r2.Value
-	}
+	var response map[string]any = r2.Value
 
 	//
 	//     {
@@ -1569,10 +1560,7 @@ func (this *Nado) editOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], id strin
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var response any = nil
-	if r2.Value != nil {
-		response = r2.Value
-	}
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "status": "success",
@@ -1997,7 +1985,7 @@ func (this *Nado) authenticateBody(ch chan ccxt.AsyncResult[*string], optionalAr
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(paramsRecvWindow, "authenticate", "subaccount", "default")
 	var id int64 = this.RequestId()
 	var sender string = this.CreateSubaccount(this.WalletAddress, subaccount)
-	var expiration any = this.Sum(this.Milliseconds(), recvWindow)
+	var expiration *float64 = this.SumFloat64(this.Milliseconds(), recvWindow)
 	var tx map[string]any = map[string]any{
 		"sender":     sender,
 		"expiration": this.NumberToString(expiration),
@@ -2422,7 +2410,7 @@ func (this *Nado) ParseWsOrder(order any, optionalArgs ...any) map[string]any {
 	var timestamp *int64 = this.ParseWsTimestamp(order, "timestamp")
 	var id *string = this.SafeString(order, "digest")
 	var amountString *string = this.SafeString(order, "amount")
-	var remaining any = nil
+	var remaining *float64 = nil
 	if amountString != nil {
 		remaining = this.ParseX18(amountString)
 	}
@@ -2507,7 +2495,7 @@ func (this *Nado) ParseWsPosition(position map[string]any, optionalArgs ...any) 
 	var amountString *string = this.SafeString(position, "amount")
 	var vQuoteAmount *string = this.SafeString(position, "v_quote_amount")
 	var side *string = nil
-	var contracts any = nil
+	var contracts *float64 = nil
 	var entryPrice *float64 = nil
 	if amountString != nil {
 		if ccxt.Precise.StringGt(amountString, "0") {
@@ -2717,7 +2705,7 @@ func (this *Nado) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	var messageHash string = "orderbook:" + *symbol
 	var maxTimestamp *string = this.SafeString(orderbook, "maxTimestamp")
 	var lastMaxTimestamp *string = this.SafeString(message, "last_max_timestamp")
-	if (maxTimestamp != nil) && (lastMaxTimestamp != nil) && (maxTimestamp != lastMaxTimestamp && (maxTimestamp == nil || lastMaxTimestamp == nil || *maxTimestamp != *lastMaxTimestamp)) {
+	if (maxTimestamp != nil) && (lastMaxTimestamp != nil) && (*maxTimestamp != *lastMaxTimestamp) {
 		var subscriptions []string = client.SubscriptionKeys()
 		for i := 0; i < len(subscriptions); i++ {
 			var subscriptionHash string = subscriptions[i]
@@ -2916,9 +2904,9 @@ func (this *Nado) HandlePong(client ccxt.ClientInterface, message map[string]any
 	return message
 }
 func (this *Nado) HandleErrorMessage(client ccxt.ClientInterface, message map[string]any) bool {
-	var error any = this.SafeValue(message, "error")
+	var error bool = this.SafeValue(message, "error") != nil
 	var status *string = this.SafeString(message, "status")
-	if (error == nil) && (status == nil || *status != "failure") {
+	if (!error) && (status == nil || *status != "failure") {
 		return false
 	}
 	feedback := ccxt.ExchangeError(this.Id + " " + this.Json(message))
@@ -2982,7 +2970,7 @@ func (this *Nado) HandleMessage(client ccxt.ClientInterface, message map[string]
 		return
 	}
 	var typeVar *string = this.SafeString(message, "type")
-	var methods map[string]any = map[string]any{
+	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 		"trade":              this.HandleTrade,
 		"all_bbo":            this.HandleAllBidsAsks,
 		"best_bid_offer":     this.HandleBidAsk,
@@ -2992,9 +2980,12 @@ func (this *Nado) HandleMessage(client ccxt.ClientInterface, message map[string]
 		"order_update":       this.HandleOrder,
 		"position_change":    this.HandlePosition,
 	}
-	var handler any = this.SafeValue(methods, typeVar)
+	var handler func(ccxt.ClientInterface, map[string]any)
+	if typeVar != nil {
+		handler = methods[*typeVar]
+	}
 	if handler != nil {
-		ccxt.CallDynamically(handler, client, message)
+		handler(client, message)
 	}
 }
 

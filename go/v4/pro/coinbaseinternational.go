@@ -1515,7 +1515,7 @@ func (this *Coinbaseinternational) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncRe
 	}
 	var channels []string = []string{}
 	for i := 0; i < symbolsAndTimeframesLength; i++ {
-		var current any = symbolsAndTimeframes[i]
+		var current []any = symbolsAndTimeframes[i]
 		var currentTimeframe *string = this.SafeString(current, 1, "")
 		var resolution *string = this.SafeString(this.Timeframes, currentTimeframe, currentTimeframe)
 		var market map[string]any = this.Market(this.SafeString(current, 0))
@@ -1606,7 +1606,7 @@ func (this *Coinbaseinternational) unWatchOHLCVForSymbolsBody(ch chan ccxt.Async
 	var channels []string = []string{}
 	var symbolsAndTimeframesLength int = len(symbolsAndTimeframes)
 	for i := 0; i < symbolsAndTimeframesLength; i++ {
-		var current any = symbolsAndTimeframes[i]
+		var current []any = symbolsAndTimeframes[i]
 		var timeframe *string = this.SafeString(current, 1, "")
 		var resolution *string = this.SafeString(this.Timeframes, timeframe, timeframe)
 		var market map[string]any = this.Market(this.SafeString(current, 0))
@@ -2086,7 +2086,7 @@ func (this *Coinbaseinternational) HandleOrderBook(client ccxt.ClientInterface, 
 		orderbook.Reset(this.ParseOrderBook(data, symbol, timestamp, "bids", "asks"))
 	} else {
 		var previousChangeId *int64 = this.SafeInteger(data, "prev_change_id")
-		if (typeVar != "snapshot") && (nonce != nil) && (previousChangeId != nonce && (previousChangeId == nil || nonce == nil || *previousChangeId != *nonce)) {
+		if (typeVar != "snapshot") && (nonce != nil) && (previousChangeId == nil || *previousChangeId != *nonce) {
 			// drop the stale book and reject only this channels future
 			if symbol != nil {
 				delete(this.Orderbooks, *symbol)
@@ -2301,7 +2301,7 @@ func (this *Coinbaseinternational) HandleMessage(client ccxt.ClientInterface, me
 			client.SetLastPong(this.Milliseconds())
 		}
 		var authRequestId *string = this.SafeString(this.Options, "wsAuthRequestId")
-		if requestId == authRequestId || (requestId != nil && authRequestId != nil && *requestId == *authRequestId) {
+		if authRequestId != nil && *requestId == *authRequestId {
 			this.HandleAuthenticationMessage(client, message)
 			return
 		}
@@ -2369,7 +2369,7 @@ func (this *Coinbaseinternational) authenticateBody(ch chan ccxt.AsyncResult[*st
 	var url string = this.GetWsUrl(true)
 	var client ccxt.ClientInterface = this.Client(url)
 	var messageHash string = "authenticated"
-	var future any = client.SubscriptionSafe(messageHash)
+	var future *ccxt.Future = client.SubscriptionFuture(messageHash)
 	var subscribed bool = (future != nil)
 	if subscribed {
 		var refreshAt *int64 = this.SafeInteger(this.Options, "wsAuthRefreshAt")
@@ -2404,7 +2404,7 @@ func (this *Coinbaseinternational) authenticateBody(ch chan ccxt.AsyncResult[*st
 		client.SubscriptionSet(messageHash, future)
 	}
 
-	r := <-future.(*ccxt.Future).Await()
+	r := <-future.Await()
 	if r.Err != nil {
 		panic(r.Err)
 	}
@@ -3014,7 +3014,13 @@ func (this *Coinbaseinternational) fetchMyTradesWsBody(ch chan ccxt.AsyncResult[
 		panic(r1.Err)
 	}
 	result := r1.Value
-	var trades any = this.SafeList(result, "trades", []any{})
+	var trades []any
+	if resultMap, ok := result.(map[string]any); ok {
+		trades, _ = resultMap["trades"].([]any)
+	}
+	if trades == nil {
+		trades = []any{}
+	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.Trade]{Value: ccxt.TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil

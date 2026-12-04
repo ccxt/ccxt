@@ -1740,12 +1740,10 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	var orderSide string = strings.ToUpper(side)
 	var subaccountId int = 0
 	var subaccountIdOptionparamsSubAccountIdVariable []any = this.HandleOptionIntegerAndParamsNullable(params, "createOrder", "subAccountId", subaccountId)
-	subaccountIdOption := func() any {
-		if p, _ := subaccountIdOptionparamsSubAccountIdVariable[0].(*int64); p != nil {
-			return *p
-		}
-		return nil
-	}()
+	var subaccountIdOption *int64 = nil
+	if p, ok := subaccountIdOptionparamsSubAccountIdVariable[0].(*int64); ok {
+		subaccountIdOption = p
+	}
 	paramsSubAccountId := subaccountIdOptionparamsSubAccountIdVariable[1]
 	var triggerPrice *string = this.SafeString2(paramsSubAccountId, "triggerPrice", "stopPrice")
 	var stopLossPrice *string = this.SafeString(paramsSubAccountId, "stopLossPrice", triggerPrice)
@@ -1766,7 +1764,7 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	var clientMetadata int = 0
 	var conditionalType int = 0
 	var conditionalOrderTriggerSubticks any = "0"
-	var orderFlag any = nil
+	var orderFlag *int64 = nil
 	var isShortTerm bool = false
 	var timeInForceNumber *int64 = nil
 	if timeInForce != nil && *timeInForce == "FOK" {
@@ -1774,7 +1772,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	}
 	if orderType == "MARKET" {
 		// short-term
-		orderFlag = 0
+		orderFlagVal := int64(0)
+		orderFlag = &orderFlagVal
 		isShortTerm = true
 		clientMetadata = 1 // STOP_MARKET / TAKE_PROFIT_MARKET
 		if timeInForce != nil {
@@ -1785,7 +1784,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	} else if orderType == "LIMIT" {
 		if timeInForce != nil && *timeInForce == "GTT" {
 			// long-term
-			orderFlag = 64
+			orderFlagVal2 := int64(64)
+			orderFlag = &orderFlagVal2
 			isShortTerm = false
 			if postOnly {
 				timeInForceNumberVal2 := int64(2)
@@ -1795,7 +1795,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 				timeInForceNumber = &timeInForceNumberVal3
 			}
 		} else {
-			orderFlag = 0
+			orderFlagVal3 := int64(0)
+			orderFlag = &orderFlagVal3
 			isShortTerm = true
 			if timeInForce != nil && *timeInForce == "IOC" {
 				timeInForceNumberVal4 := int64(1)
@@ -1807,7 +1808,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	}
 	if isConditional {
 		// conditional
-		orderFlag = 32
+		orderFlagVal4 := int64(32)
+		orderFlag = &orderFlagVal4
 		isShortTerm = false
 		if stopLossPrice != nil {
 			conditionalType = 1
@@ -1828,7 +1830,7 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	}
 	var latestBlockHeight *int64 = this.SafeInteger(paramsSubAccountId, "latestBlockHeight")
 	var goodTillBlock *int64 = this.SafeInteger(paramsSubAccountId, "goodTillBlock")
-	var goodTillBlockTime any = nil
+	var goodTillBlockTime *int64 = nil
 	var goodTillBlockTimeInSeconds int = 2592000
 	// default is 30 days
 	var goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable []any = this.HandleOptionIntegerAndParamsNullable(paramsSubAccountId, "createOrder", "goodTillBlockTimeInSeconds", goodTillBlockTimeInSeconds)
@@ -1850,7 +1852,8 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 		if goodTillBlockTimeInSecondsOption == nil {
 			panic(ArgumentsRequired("goodTillBlockTimeInSeconds is required."))
 		}
-		goodTillBlockTime = this.Seconds() + *goodTillBlockTimeInSecondsOption
+		goodTillBlockTimeVal := this.Seconds() + *goodTillBlockTimeInSecondsOption
+		goodTillBlockTime = &goodTillBlockTimeVal
 	}
 	var sideNumber int
 	if orderSide == "BUY" {
@@ -1891,9 +1894,9 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	var paramsOmitted any = this.Omit(paramsGoodTillBlockTimeInSeconds, []any{"reduceOnly", "reduce_only", "clientOrderId", "postOnly", "timeInForce", "stopPrice", "triggerPrice", "stopLoss", "takeProfit", "latestBlockHeight", "goodTillBlock", "goodTillBlockTimeInSeconds", "subaccountId"})
 	var walletAddress string = this.GetWalletAddress()
 	var clobPairId *int64 = this.SafeInteger(marketInfo, "clobPairId", 0)
-	var subaccountIdValue any = 0
+	var subaccountIdValue int64 = 0
 	if subaccountIdOption != nil {
-		subaccountIdValue = subaccountIdOption
+		subaccountIdValue = *subaccountIdOption
 	}
 	var clientOrderIdValue int64
 	if clientOrderId == nil {
@@ -1901,9 +1904,9 @@ func (this *Dydx) CreateOrderRequest(symbol string, typeVar string, side string,
 	} else {
 		clientOrderIdValue = *clientOrderId
 	}
-	var orderFlagValue any = 0
+	var orderFlagValue int64 = 0
 	if orderFlag != nil {
-		orderFlagValue = orderFlag
+		orderFlagValue = *orderFlag
 	}
 	var clobPairIdValue int64
 	if clobPairId == nil {
@@ -2010,10 +2013,7 @@ func (this *Dydx) createOrderBody(ch chan AsyncResult[Order], symbol string, typ
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var account any = nil
-	if r1.Value != nil {
-		account = r1.Value
-	}
+	var account map[string]any = r1.Value
 
 	r2 := <-this.FetchLatestBlockHeightAsync()
 	if r2.Err != nil {
@@ -2126,7 +2126,7 @@ func (this *Dydx) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 		goodTillBlockTimeInSecondsOption = p
 	}
 	paramsGoodTillBlockTimeInSeconds := goodTillBlockTimeInSecondsOptionparamsGoodTillBlockTimeInSecondsVariable[1]
-	var goodTillBlockTime any = nil
+	var goodTillBlockTime *int64 = nil
 	var defaultOrderFlags int
 	if isTrigger != nil && *isTrigger {
 		defaultOrderFlags = 32
@@ -2145,7 +2145,8 @@ func (this *Dydx) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 		if (goodTillBlockOption != nil) && (*goodTillBlockOption > 0) {
 			panic(InvalidOrder(this.Id + " goodTillBlock should be 0 for long term or conditional order."))
 		}
-		goodTillBlockTime = this.Seconds() + *goodTillBlockTimeInSecondsOption
+		goodTillBlockTimeVal := this.Seconds() + *goodTillBlockTimeInSecondsOption
+		goodTillBlockTime = &goodTillBlockTimeVal
 	} else {
 		if goodTillBlock == nil {
 
@@ -2164,10 +2165,7 @@ func (this *Dydx) cancelOrderBody(ch chan AsyncResult[Order], id string, optiona
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var account any = nil
-	if r2.Value != nil {
-		account = r2.Value
-	}
+	var account map[string]any = r2.Value
 	var marketInfo, _ = market["info"].(map[string]any)
 	var cancelPayload map[string]any = map[string]any{
 		"orderId": map[string]any{
@@ -2274,10 +2272,7 @@ func (this *Dydx) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, o
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var account any = nil
-	if r2.Value != nil {
-		account = r2.Value
-	}
+	var account map[string]any = r2.Value
 	var marketInfo, _ = market["info"].(map[string]any)
 	var cancelOrders map[string]any = map[string]any{
 		"clientIds":  clientOrderIds,
@@ -2640,10 +2635,7 @@ func (this *Dydx) transferBody(ch chan AsyncResult[TransferEntry], code string, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var account any = nil
-	if r1.Value != nil {
-		account = r1.Value
-	}
+	var account map[string]any = r1.Value
 	var usd int64 = this.ParseToInt(Precise.StringMul(this.NumberToString(amount), "1000000"))
 	var payload map[string]any = nil
 	var signingPayload map[string]any = map[string]any{}
@@ -2812,7 +2804,7 @@ func (this *Dydx) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response any = nil
+	var response []any = nil
 	if r1.Value != nil {
 		response = MapSliceToList(r1.Value)
 	}
@@ -2924,10 +2916,7 @@ func (this *Dydx) withdrawBody(ch chan AsyncResult[Transaction], code string, am
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var account any = nil
-	if r1.Value != nil {
-		account = r1.Value
-	}
+	var account map[string]any = r1.Value
 	var usd int64 = this.ParseToInt(Precise.StringMul(this.NumberToString(amount), "1000000"))
 	var payload map[string]any = map[string]any{
 		"sender": map[string]any{
@@ -3029,7 +3018,7 @@ func (this *Dydx) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], optio
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response any = nil
+	var response []any = nil
 	if r1.Value != nil {
 		response = MapSliceToList(r1.Value)
 	}
@@ -3084,7 +3073,7 @@ func (this *Dydx) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optional
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response any = nil
+	var response []any = nil
 	if r1.Value != nil {
 		response = MapSliceToList(r1.Value)
 	}
@@ -3139,7 +3128,7 @@ func (this *Dydx) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transaction
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var response any = nil
+	var response []any = nil
 	if r1.Value != nil {
 		response = MapSliceToList(r1.Value)
 	}

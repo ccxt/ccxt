@@ -639,25 +639,26 @@ func (this *Limitless) ParseMarket(raw any) map[string]any {
 		} else if labelLower != "yes" {
 			legIndex = i
 		}
-		var winnerRaw any = nil
+		var winnerRaw *bool = nil
 		var settleFractionRaw *int = nil
 		if marketResolved {
-			winnerRaw = (winningOutcomeIndex != nil && *winningOutcomeIndex == int64(legIndex))
+			winnerRawBool := (winningOutcomeIndex != nil && *winningOutcomeIndex == int64(legIndex))
+			winnerRaw = &winnerRawBool
 			settleFractionRawVal := func() int {
-				if winnerRaw == true {
+				if winnerRaw != nil && *winnerRaw {
 					return 1
 				}
 				return 0
 			}()
 			settleFractionRaw = &settleFractionRawVal
-			if winnerRaw == true {
+			if winnerRaw != nil && *winnerRaw {
 				resolvedOutcomeStr := outcomeHandle
 				resolvedOutcome = &resolvedOutcomeStr
 			}
 		}
 		// effectively-final copies for the object literal below (Java cannot capture a
 		// reassigned local into the anonymous inner class it emits for a map literal)
-		var winner any = winnerRaw
+		var winner *bool = winnerRaw
 		var settleFraction any = settleFractionRaw
 		outcomes = append(outcomes, map[string]any{
 			"outcome":        outcomeHandle,
@@ -1165,7 +1166,7 @@ func (this *Limitless) fetchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionT
 		panic(r1.Err)
 	}
 	var responses []map[string]any = r1.Value
-	var response any = responses[0]
+	var response map[string]any = responses[0]
 	//
 	//     {
 	//         "id": "36814",
@@ -1320,13 +1321,13 @@ func (this *Limitless) ParsePredictionTicker(ticker map[string]any, optionalArgs
 		raw = this.SafeDict(ticker, "market", map[string]any{})
 		book, _ = ticker["book"].(map[string]any)
 	}
-	var rawLabel *string = func() *string {
-		if market != nil {
-			return this.SafeString(market, "label", this.SafeString(market["info"], "outcomeLabel", "yes"))
-		}
+	var rawLabel *string
+	if market != nil {
+		rawLabel = this.SafeString(market, "label", this.SafeString(market["info"], "outcomeLabel", "yes"))
+	} else {
 		retStr := "yes"
-		return &retStr
-	}()
+		rawLabel = &retStr
+	}
 	var isYes bool = (strings.ToLower(*rawLabel) != "no")
 	var bidStr *string = nil
 	var askStr *string = nil
@@ -1593,7 +1594,7 @@ func (this *Limitless) fetchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Predictio
 	for i := 0; i < len(rows); i++ {
 		var row, _ = rows[i].(map[string]any)
 		var rowTokenId *string = this.SafeString(row, "tokenId")
-		if (tokenId != nil) && (rowTokenId != nil) && (rowTokenId != tokenId && (rowTokenId == nil || tokenId == nil || *rowTokenId != *tokenId)) {
+		if (tokenId != nil) && (rowTokenId != nil) && (*rowTokenId != *tokenId) {
 			continue
 		}
 		filtered = append(filtered, rows[i])
@@ -2444,22 +2445,15 @@ func (this *Limitless) ParsePredictionOrder(order map[string]any, optionalArgs .
 	var rawStatus *string = this.SafeString(rawOrder, "status")
 	var execution, _ = data["execution"].(map[string]any)
 	var fee map[string]any = nil
-	var filled any = nil
-	var cost any = nil
+	var filled *string = nil
+	var cost *string = nil
 	if execution != nil {
 		rawStatus = this.SafeString(execution, "settlementStatus")
 		var totals, _ = execution["totalsRaw"].(map[string]any)
-		if derefPtr := this.SafeString(totals, "usdGross"); derefPtr != nil {
-			cost = *derefPtr
-		} else {
-			cost = nil
-		}
-		if derefPtr := this.SafeString(totals, "contractsGross"); derefPtr != nil {
-			filled = *derefPtr
-		} else {
-			filled = nil
-		}
-		var feeCurrency any = "USDC"
+		cost = this.SafeString(totals, "usdGross")
+		filled = this.SafeString(totals, "contractsGross")
+		feeCurrencyStr := "USDC"
+		var feeCurrency *string = &feeCurrencyStr
 		var feeCost *string = this.SafeString(totals, "usdFee")
 		if side != nil && *side == "buy" {
 			feeCurrency = outcomeSymbol
@@ -4106,10 +4100,10 @@ func (this *Limitless) fetchRawMarketsByTagsBody(ch chan ccxt.AsyncResult[[]map[
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var categoryMarkets []any = ccxt.MapSliceToList(r.Value)
+		var categoryMarkets []map[string]any = r.Value
 		var categoryMarketsLength int = len(categoryMarkets)
 		for mi := 0; mi < categoryMarketsLength; mi++ {
-			var raw any = categoryMarkets[mi]
+			var raw map[string]any = categoryMarkets[mi]
 			var slug *string = this.SafeString(raw, "slug")
 			if slug != nil {
 				if _, ok := seen[*slug]; !ok {

@@ -507,14 +507,14 @@ func (this *Coinone) HandleMessage(client ccxt.ClientInterface, message map[stri
 	}
 	if typeVar != nil && *typeVar == "DATA" {
 		var topic string = *this.SafeString(message, "channel", "")
-		var methods map[string]any = map[string]any{
+		var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 			"ORDERBOOK": this.HandleOrderBook,
 			"TICKER":    this.HandleTicker,
 			"TRADE":     this.HandleTrades,
 		}
-		var exacMethod any = this.SafeValue(methods, topic)
+		var exacMethod func(ccxt.ClientInterface, map[string]any) = methods[topic]
 		if exacMethod != nil {
-			ccxt.CallDynamically(exacMethod, client, message)
+			exacMethod(client, message)
 			return
 		}
 		var keys []string = nil
@@ -527,8 +527,8 @@ func (this *Coinone) HandleMessage(client ccxt.ClientInterface, message map[stri
 		for i := 0; i < len(keys); i++ {
 			var key string = keys[i]
 			if strings.Index(topic, key) >= 0 {
-				var method any = methods[key]
-				ccxt.CallDynamically(method, client, message)
+				var method func(ccxt.ClientInterface, map[string]any) = methods[key]
+				method(client, message)
 				return
 			}
 		}

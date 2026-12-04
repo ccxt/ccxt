@@ -3381,7 +3381,8 @@ func (this *Bitstamp) ParseTransaction(transaction map[string]any, optionalArgs 
 		// withdrawals have a negative amount
 		amount = Precise.StringAbs(amount)
 	}
-	var status any = "ok"
+	statusStr := "ok"
+	var status *string = &statusStr
 	var rawStatus *string = this.SafeString(transaction, "status")
 	if rawStatus != nil {
 		status = this.ParseTransactionStatus(rawStatus)
@@ -3618,7 +3619,7 @@ func (this *Bitstamp) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 	var typeVar *string = this.ParseLedgerEntryType(this.SafeString(item, "type"))
 	if typeVar != nil && *typeVar == "trade" {
 		var parsedTrade map[string]any = TradeToMap(this.ParseTrade(item))
-		var market any = nil
+		var market map[string]any = nil
 		var itemDict map[string]any = this.Extend(map[string]any{}, item)
 		var keys []string = nil
 		if itemDict != nil {
@@ -3664,7 +3665,7 @@ func (this *Bitstamp) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 		}, currency)
 	} else {
 		var parsedTransaction map[string]any = TransactionToMap(this.ParseTransaction(item, currency))
-		var direction any = nil
+		var direction *string = nil
 		var transactionCurrency *string = this.SafeString(parsedTransaction, "currency")
 		var itemAmount *string = this.SafeString(item, "amount")
 		var hasTransactionCurrency bool = (itemAmount == nil) && (transactionCurrency != nil)
@@ -3674,16 +3675,20 @@ func (this *Bitstamp) ParseLedgerEntry(item map[string]any, optionalArgs ...any)
 		}
 		if itemAmount != nil {
 			if Precise.StringGt(itemAmount, "0") {
-				direction = "in"
+				directionStr := "in"
+				direction = &directionStr
 			} else {
-				direction = "out"
+				directionStr2 := "out"
+				direction = &directionStr2
 			}
 		} else if transactionCurrency != nil {
 			var amount *string = this.SafeString(item, this.SafeString(currencyResolved, "id"))
 			if Precise.StringGt(amount, "0") {
-				direction = "in"
+				directionStr3 := "in"
+				direction = &directionStr3
 			} else {
-				direction = "out"
+				directionStr4 := "out"
+				direction = &directionStr4
 			}
 		}
 		return this.SafeLedgerEntry(map[string]any{

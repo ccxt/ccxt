@@ -1425,9 +1425,9 @@ func (this *Deribit) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], op
 				} else {
 					symbol = nil
 				}
-				inverseBool := (quote != settle && (quote == nil || settle == nil || *quote != *settle))
+				inverseBool := (settle == nil || *quote != *settle)
 				inverse = &inverseBool
-				linearBool := (settle == quote || (settle != nil && quote != nil && *settle == *quote))
+				linearBool := (settle != nil && *settle == *quote)
 				linear = &linearBool
 			}
 			var parsedMarketValue *bool = this.SafeBool(parsedMarkets, symbol)
@@ -1960,7 +1960,7 @@ func (this *Deribit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 		for i := 0; i < len(symbolsNormalized); i++ {
 			var market map[string]any = this.Market(&symbolsNormalized[i])
 			var marketBase *string = this.SafeString(market, "base")
-			if (code != nil) && (code != marketBase && (code == nil || marketBase == nil || *code != *marketBase)) {
+			if (code != nil) && (marketBase == nil || *code != *marketBase) {
 				panic(BadRequest(this.Id + " fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://docs.deribit.com/api-reference/market-data/public-get_book_summary_by_currency"))
 			}
 			if code == nil {

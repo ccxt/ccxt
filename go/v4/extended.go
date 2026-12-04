@@ -2644,10 +2644,7 @@ func (this *Extended) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var account any = nil
-	if r1.Value != nil {
-		account = r1.Value
-	}
+	var account map[string]any = r1.Value
 	var amountString *string = this.CurrencyToPrecision(&code, amount)
 	var accountId *string = this.SafeString(account, "accountId")
 	var settlement map[string]any = this.CreateWithdrawalSettlementData(address, amountString, currency, account, paramsWithdrawTag)
@@ -2822,10 +2819,7 @@ func (this *Extended) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var account any = nil
-	if r1.Value != nil {
-		account = r1.Value
-	}
+	var account map[string]any = r1.Value
 	var currentAccountId *string = this.SafeString(account, "accountId", "")
 	if (true) && (currentAccountId == nil || *currentAccountId != fromAccount) {
 		panic(BadRequest(this.Id + " transfer() can only transfer from the authenticated account"))

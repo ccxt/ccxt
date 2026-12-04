@@ -953,32 +953,26 @@ func (this *Deribit) CleanOrderBook(data map[string]any) map[string]any {
 	var cleanedBids []any = []any{}
 	for i := 0; i < len(bids); i++ {
 		var bid, _ = bids[i].([]any)
-		cleanedBids = append(cleanedBids, []any{func() any {
-			if 1 >= 0 && 1 < len(bid) {
-				return bid[1]
-			}
-			return nil
-		}(), func() any {
-			if 2 >= 0 && 2 < len(bid) {
-				return bid[2]
-			}
-			return nil
-		}()})
+		var bidRow []any = []any{nil, nil}
+		if len(bid) > 1 {
+			bidRow[0] = bid[1]
+		}
+		if len(bid) > 2 {
+			bidRow[1] = bid[2]
+		}
+		cleanedBids = append(cleanedBids, bidRow)
 	}
 	var cleanedAsks []any = []any{}
 	for i := 0; i < len(asks); i++ {
 		var ask, _ = asks[i].([]any)
-		cleanedAsks = append(cleanedAsks, []any{func() any {
-			if 1 >= 0 && 1 < len(ask) {
-				return ask[1]
-			}
-			return nil
-		}(), func() any {
-			if 2 >= 0 && 2 < len(ask) {
-				return ask[2]
-			}
-			return nil
-		}()})
+		var askRow []any = []any{nil, nil}
+		if len(ask) > 1 {
+			askRow[0] = ask[1]
+		}
+		if len(ask) > 2 {
+			askRow[1] = ask[2]
+		}
+		cleanedAsks = append(cleanedAsks, askRow)
 	}
 	data["bids"] = cleanedBids
 	data["asks"] = cleanedAsks

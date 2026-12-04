@@ -1396,9 +1396,21 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 	}
 	var updatedTypes map[string]any = map[string]any{}
 	for i := 0; i < balancesLength; i++ {
-		var rawBalance any = this.SafeList(message, 2, []any{})
+		var rawBalance []any
+		if 2 < len(message) {
+			rawBalance, _ = message[2].([]any)
+		}
+		if rawBalance == nil {
+			rawBalance = []any{}
+		}
 		if isSnapshot {
-			rawBalance = this.SafeList(payload, i, []any{})
+			rawBalance = nil
+			if i >= 0 && i < len(payload) {
+				rawBalance, _ = payload[i].([]any)
+			}
+			if rawBalance == nil {
+				rawBalance = []any{}
+			}
 		}
 		var currencyId *string = this.SafeString(rawBalance, 1)
 		var code *string = this.SafeCurrencyCode(currencyId)

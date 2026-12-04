@@ -673,7 +673,7 @@ func (this *Paradex) HandleRequestReply(client ccxt.ClientInterface, message map
 	var authSubscription map[string]any = client.SubscriptionDict("authenticated")
 	var authRequestId *string = this.SafeString(authSubscription, "id")
 	var result, _ = message["result"].(map[string]any)
-	var isAuth bool = ((requestId != nil) && (requestId == authRequestId || (requestId != nil && authRequestId != nil && *requestId == *authRequestId))) || (this.SafeString(result, "node_id") != nil)
+	var isAuth bool = ((requestId != nil) && (authRequestId != nil && *requestId == *authRequestId)) || (this.SafeString(result, "node_id") != nil)
 	if isAuth {
 		this.HandleAuthenticationMessage(client, message)
 	}
@@ -2621,7 +2621,7 @@ func (this *Paradex) HandlePositions(client ccxt.ClientInterface, message map[st
 		var previous any = cached[i]
 		var previousSide *string = this.SafeString(previous, "side")
 		var previousContracts *string = this.SafeString(previous, "contracts")
-		var isOpposite bool = (side != nil) && (previousSide != nil) && (previousSide != side && (previousSide == nil || side == nil || *previousSide != *side))
+		var isOpposite bool = (side != nil) && (previousSide != nil) && (*previousSide != *side)
 		if isOpposite && (previousContracts != nil) && !ccxt.Precise.StringEq(previousContracts, "0") {
 			var flattened map[string]any = this.Extend(previous, map[string]any{
 				"contracts":           this.ParseNumber("0"),
@@ -3746,7 +3746,7 @@ func (this *Paradex) HandleErrorMessage(client ccxt.ClientInterface, message map
 							for i := 0; i < len(subscribeHashes); i++ {
 								var subscribeHash string = subscribeHashes[i]
 								var subscription map[string]any = client.SubscriptionDict(subscribeHash)
-								if this.SafeString(subscription, "id") == requestId || (this.SafeString(subscription, "id") != nil && requestId != nil && *this.SafeString(subscription, "id") == *requestId) {
+								if this.SafeString(subscription, "id") != nil && *this.SafeString(subscription, "id") == *requestId {
 									handled = true
 									client.SubscriptionDel(subscribeHash)
 									// watchMultiple subscribes per message hash, so the subscribe hash is what its watcher waits on

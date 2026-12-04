@@ -1063,7 +1063,7 @@ func (this *Phemex) HandleUnSubscription(client ccxt.ClientInterface, message ma
 		var subscription any = client.SubscriptionGet(subscriptionHash)
 		var isUnSubscription *bool = this.SafeBool(subscription, "unsubscribe", false)
 		var subscriptionId *string = this.SafeString(subscription, "id")
-		if (isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil) && (subscriptionId == id || (subscriptionId != nil && id != nil && *subscriptionId == *id)) {
+		if (isUnSubscription != nil && *isUnSubscription) && (subscriptionId != nil) && (id != nil && *subscriptionId == *id) {
 			var subMessageHash *string = this.SafeString(subscription, "subMessageHash")
 			var messageHash *string = this.SafeString(subscription, "messageHash")
 			var error, _ = message["error"].(map[string]any)

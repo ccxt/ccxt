@@ -918,14 +918,15 @@ func (this *Backpack) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		if baseId != nil {
 			security, _ = securityById[*baseId].(map[string]any)
 		}
-		var market map[string]any = this.ParseMarket(func() any {
-			if security == nil {
-				return rawMarket
-			}
-			return this.Extend(rawMarket, map[string]any{
+		var branchValue map[string]any
+		if security == nil {
+			branchValue = rawMarket
+		} else {
+			branchValue = this.Extend(rawMarket, map[string]any{
 				"security": security,
 			})
-		}())
+		}
+		var market map[string]any = this.ParseMarket(branchValue)
 		if market != nil {
 			var marketId *string = this.SafeString(market, "id")
 			var marketIdInMarketIds bool
@@ -1403,7 +1404,7 @@ func (this *Backpack) ParseConversion(order any, optionalArgs ...any) Conversion
 		panic(ArgumentsRequired(this.Id + " parseConversion() requires source and destination currencies"))
 	}
 	var market map[string]any = this.RfqConversionMarket(*fromCode, *toCode)
-	var fromIsBase bool = (fromCode == this.SafeString(market, "base") || (fromCode != nil && this.SafeString(market, "base") != nil && *fromCode == *this.SafeString(market, "base")))
+	var fromIsBase bool = (this.SafeString(market, "base") != nil && *fromCode == *this.SafeString(market, "base"))
 	var filled *float64 = this.SafeNumber(order, "filled")
 	var cost *float64 = this.SafeNumber(order, "cost")
 	var fee map[string]any
@@ -2646,7 +2647,7 @@ func (this *Backpack) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			var venueTrades any = nil
+			var venueTrades []any = nil
 			if r1.Value != nil {
 				venueTrades = TradesToList(r1.Value)
 			}

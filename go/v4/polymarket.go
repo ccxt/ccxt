@@ -1767,8 +1767,8 @@ func (this *Polymarket) CreateOrderRequest(market map[string]any, typeVar *strin
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	var triggerPrice *string = this.SafeStringN(params, []any{"triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "trailingPercent", "trailingAmount"})
-	var attached any = this.SafeValueN(params, []any{"stopLoss", "takeProfit"})
-	if (triggerPrice != nil) || (attached != nil) {
+	var attached bool = this.SafeValueN(params, []any{"stopLoss", "takeProfit"}) != nil
+	if (triggerPrice != nil) || (attached) {
 		panic(NotSupported(this.Id + " createOrder() does not support trigger or attached stop orders yet"))
 	}
 	var symbol *string = this.SafeSymbol(nil, market)
@@ -3095,7 +3095,7 @@ func (this *Polymarket) fetchFundingHistoryBody(ch chan AsyncResult[[]FundingHis
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var market any = nil
+	var market map[string]any = nil
 	var request map[string]any = map[string]any{}
 	if symbol != nil {
 		var symbolMarket map[string]any = this.Market(symbol)

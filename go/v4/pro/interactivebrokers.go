@@ -424,7 +424,7 @@ func (this *Interactivebrokers) ibkrUnsubscribeMarketDataBody(ch chan ccxt.Async
 		var request *string = this.SafeString(client.SubscriptionGet(keys[i]), "request")
 		if (request != nil) && strings.HasPrefix(*request, "smd+") {
 			var conid *string = this.SafeString(client.SubscriptionGet(keys[i]), "conid")
-			if conid == marketId || (conid != nil && marketId != nil && *conid == *marketId) {
+			if conid != nil && *conid == *marketId {
 
 				ch <- ccxt.AsyncResult[any]{Value: nil} // still in use
 				return nil
@@ -1187,7 +1187,8 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 	}
 	var price *float64 = this.ParseNumber(lastString)
 	var sizeString *string = this.IbkrParseValue(this.SafeString(delta, "7059"))
-	var size any = 0
+	sizeInit := float64(0)
+	var size *float64 = &sizeInit
 	if sizeString != nil {
 		size = this.ParseNumber(sizeString)
 	}
@@ -1228,7 +1229,7 @@ func (this *Interactivebrokers) IbkrUpdateOHLCVs(client ccxt.ClientInterface, sy
 				if (prevLow != nil) && (price != nil) && (*price > *prevLow) {
 					low = prevLow
 				}
-				var volume any = this.Sum(this.SafeNumber(candle, 5), size)
+				var volume *float64 = this.SumFloat64(this.SafeNumber(candle, 5), size)
 				stored.Append([]any{candleTimestamp, this.SafeNumber(candle, 1), high, low, price, volume})
 				client.Resolve(stored, "ohlcv::"+symbol+"::"+timeframe)
 				continue

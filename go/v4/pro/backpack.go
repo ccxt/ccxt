@@ -85,14 +85,7 @@ func (this *Backpack) PrepareWsStockParamsAsync(methodName string, params map[st
 func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], methodName string, params map[string]any) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var stockPtr *bool = nil
-	stockPtr, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock", nil)
-	stock := func() any {
-		if stockPtr != nil {
-			return *stockPtr
-		}
-		return nil
-	}()
+	stock, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock", nil)
 	if this.Markets == nil {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
@@ -107,7 +100,7 @@ func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[any], me
 	}
 
 	ch <- ccxt.AsyncResult[any]{Value: this.Extend(query, map[string]any{
-		"stock": stock,
+		"stock": *stock,
 	})}
 	return nil
 }

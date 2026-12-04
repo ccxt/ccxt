@@ -2909,15 +2909,12 @@ func (this *Paradex) CreateOrderRequest(symbol *string, typeVar *string, side *s
 		request["recv_window"] = this.ParseToInt(recvWindow)
 	}
 	var isTakeProfitOrStopLoss bool = isStopLossOrder || isTakeProfitOrder
-	var sizeString any = "0"
+	sizeStringStr := "0"
+	var sizeString *string = &sizeStringStr
 	// a stop loss or take profit order with a size of 0 closes the whole position when triggered
 	var amountStr *string = this.NumberToString(amount)
 	if !isTakeProfitOrStopLoss || ((amountStr != nil) && Precise.StringGt(amountStr, "0")) {
-		if derefPtr := this.AmountToPrecision(symbol, amount); derefPtr != nil {
-			sizeString = *derefPtr
-		} else {
-			sizeString = nil
-		}
+		sizeString = this.AmountToPrecision(symbol, amount)
 	}
 	var stopPrice *string = nil
 	if isStopOrder {
@@ -2978,7 +2975,8 @@ func (this *Paradex) signOrderRequestBody(ch chan AsyncResult[map[string]any], r
 		panic(ExchangeError(this.Id + " signOrderRequest() missing orderType"))
 	}
 	var isMarket bool = (strings.Index(*orderType, "MARKET") >= 0)
-	var orderPrice any = "0"
+	orderPriceStr := "0"
+	var orderPrice *string = &orderPriceStr
 	if !isMarket {
 		orderPrice = this.ScaleNumber(this.SafeString(request, "price"))
 	}

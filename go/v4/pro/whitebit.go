@@ -1571,9 +1571,9 @@ func (this *Whitebit) HandleSubscriptionStatus(client ccxt.ClientInterface, mess
 		var subscription any = values[i]
 		if subscription != true {
 			var subId *int64 = this.SafeInteger(subscription, "id")
-			if (subId != nil) && (subId == id || (subId != nil && id != nil && *subId == *id)) {
-				var method any = this.SafeValue(subscription, "method")
-				if method != nil {
+			if (subId != nil) && (id != nil && *subId == *id) {
+				var method bool = this.SafeValue(subscription, "method") != nil
+				if method {
 					this.HandleAuthenticate(client, message)
 					return
 				}

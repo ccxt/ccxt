@@ -1427,7 +1427,7 @@ func (this *Bithumb) HandleMessage(client ccxt.ClientInterface, message map[stri
 	}
 	var topic *string = this.SafeString(message, "type")
 	if topic != nil {
-		var methods map[string]any = map[string]any{
+		var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){
 			"ticker":         this.HandleTicker,
 			"orderbookdepth": this.HandleOrderBook,
 			"orderbook":      this.HandleOrderBook,
@@ -1436,9 +1436,12 @@ func (this *Bithumb) HandleMessage(client ccxt.ClientInterface, message map[stri
 			"myAsset":        this.HandleBalance,
 			"myOrder":        this.HandleOrders,
 		}
-		var method any = this.SafeValue(methods, topic)
+		var method func(ccxt.ClientInterface, map[string]any)
+		if topic != nil {
+			method = methods[*topic]
+		}
 		if method != nil {
-			ccxt.CallDynamically(method, client, message)
+			method(client, message)
 		}
 	}
 }
