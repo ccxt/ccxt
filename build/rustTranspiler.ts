@@ -8178,7 +8178,10 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h144r03DropConcreteParamCopies,
     h144r05ReduceClones,
     h144r06ReduceContainerTempClones,
+    h145r02EliminateRemainingBlobs,
+    h145r02TypeAsyncDispatchLocals,
     splitLongRustLines,
+    h145r02SplitLongStringLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
 function overwriteFileAndFolder(filePath: string, content: string) {
@@ -13615,6 +13618,7 @@ function rustPassesSelfTest(): string[] {
     for (const p of h144r04SelfTest()) problems.push(`h144r04: ${p}`);
     for (const p of h144r05SelfTest()) problems.push(`h144r05: ${p}`);
     for (const p of h144r06SelfTest()) problems.push(`h144r06: ${p}`);
+    for (const p of h145r02SelfTest()) problems.push(`h145r02: ${p}`);
     return problems;
 }
 if (isMainEntry(import.meta.url) && process.argv.includes('--self-test')) {
@@ -17893,5 +17897,563 @@ function h144r06SelfTest(): string[] {
     const proBorrow = '    fn handle_balance(&mut self, mut message: Value) {\n        let __pro_message = message.as_map().unwrap_or(&empty);\n        if let Value::Dict(__d) = &mut balance { std::sync::Arc::make_mut(__d).insert("info".into(), message.clone()); }\n        let bm = self.safe_dict_k_or(&message, "a", &message);\n        let x = __pro_message.get("d");\n    }\n';
     const proBorrowOut = h144r06DeferInfoAndMoves(proBorrow);
     ok(proBorrowOut.includes('insert("info".into(), message.clone())'), 'deferInfoAndMoves: keeps clone when __pro_message borrows message later');
+    return problems;
+}
+// ---- H145-R02: remaining blobs (10 -> 0), extended long400, async/dispatch local typing ----
+function h145r02ExtractParamNames(rawParams: string): string {
+    const names: string[] = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i <= rawParams.length; i++) {
+        const c = rawParams[i];
+        if (c === '<' || c === '(' || c === '[') depth++;
+        else if (c === '>' || c === ')' || c === ']') depth--;
+        else if ((c === ',' || i === rawParams.length) && depth === 0) {
+            const seg = rawParams.slice(start, i).trim();
+            if (seg.length > 0) names.push(seg.split(':')[0].replace(/^mut\s+/, '').trim());
+            start = i + 1;
+        }
+    }
+    return names.join(', ');
+}
+function h145r02ConvertPanicsToErr(body: string, masked: string, mode: 'return' | 'break', withThrowHelpers = false): string | undefined {
+    const edits: Array<[number, number, string]> = [];
+    let m: RegExpExecArray | null;
+    const pre = /panic!\(\s+, /g;
+    while ((m = pre.exec(masked)) !== null) {
+        const open = m.index + 'panic!'.length;
+        const close = closeBracket(masked, open);
+        if (close < 0 || masked[close] !== ';') return undefined;
+        const argExpr = body.slice(m.index + m[0].length, close - 1);
+        const argMasked = masked.slice(m.index + m[0].length, close - 1);
+        const ocm = /self\.orderbook_checksum_message\(/.exec(argMasked);
+        if (ocm !== null && mode === 'break') {
+            const oOpen = ocm.index + ocm[0].length - 1;
+            const oClose = closeBracket(argMasked, oOpen);
+            if (oClose < 0) return undefined;
+            const lineStart = body.lastIndexOf('\n', m.index) + 1;
+            const ind = /^[ \t]*$/.test(body.slice(lineStart, m.index)) ? body.slice(lineStart, m.index) : '                                ';
+            const symArgs = argExpr.slice(oOpen + 1, oClose - 1);
+            const replacedArg = argExpr.slice(0, ocm.index) + '__try_msg' + argExpr.slice(oClose);
+            edits.push([
+                m.index,
+                close + 1,
+                `let __try_msg = match self.try_orderbook_checksum_message(${symArgs}) { Ok(__v) => __v, Err(__e) => break '__try Err(__e) };\n${ind}break '__try Err((${replacedArg}).to_string());`,
+            ]);
+            continue;
+        }
+        const kw = mode === 'return' ? 'return' : `break '__try`;
+        edits.push([m.index, close + 1, `${kw} Err((${argExpr}).to_string());`]);
+    }
+    if (withThrowHelpers) {
+        const tre = /self\.throw_(exactly|broadly)_matched_exception\(/g;
+        while ((m = tre.exec(masked)) !== null) {
+            const open = m.index + m[0].length - 1;
+            const close = closeBracket(masked, open);
+            if (close < 0 || masked[close] !== ';') return undefined;
+            const argsText = body.slice(open + 1, close - 1);
+            if (mode === 'return') {
+                edits.push([m.index, close + 1, `self.try_throw_${m[1]}_matched_exception(${argsText})?;`]);
+            } else {
+                const lineStart = body.lastIndexOf('\n', m.index) + 1;
+                const ind = /^[ \t]*$/.test(body.slice(lineStart, m.index)) ? body.slice(lineStart, m.index) : '                ';
+                edits.push([m.index, close + 1, `if let Err(__e) = self.try_throw_${m[1]}_matched_exception(${argsText}) {\n${ind}    break '__try Err(__e);\n${ind}}`]);
+            }
+        }
+    }
+    edits.sort((a, b) => b[0] - a[0]);
+    let nb = body;
+    for (const [s, e, t] of edits) nb = nb.slice(0, s) + t + nb.slice(e);
+    return nb;
+}
+function h145r02EmitTryBaseHelpers(content: string): string {
+    if (!content.includes('pub trait ExchangeBase:')) return content;
+    const targets: Array<{ name: string, sig: string, trySig: string, fwd: string }> = [
+        {
+            name: 'check_address',
+            sig: '    fn check_address(&self, optional_args: &[&Value]) -> Value {',
+            trySig: '    fn try_check_address(&self, optional_args: &[&Value]) -> Result<Value, String> {',
+            fwd: 'self.try_check_address(optional_args)',
+        },
+        {
+            name: 'orderbook_checksum_message',
+            sig: '    fn orderbook_checksum_message(&self, mut symbol: Value) -> Value {',
+            trySig: '    fn try_orderbook_checksum_message(&self, mut symbol: Value) -> Result<Value, String> {',
+            fwd: 'self.try_orderbook_checksum_message(symbol)',
+        },
+    ];
+    for (const t of targets) {
+        if (content.includes(`fn try_${t.name}(`)) continue;
+        const at = content.indexOf(t.sig);
+        if (at < 0) continue;
+        const bodyStart = at + t.sig.length;
+        const close = balancedCloseIndex(content, bodyStart);
+        if (close >= content.length) continue;
+        const body = content.slice(bodyStart, close);
+        const masked = maskText(body);
+        const panics = masked.match(/panic!\(/g) || [];
+        const okPanics = masked.match(/panic!\(\s+, crate::exchange_errors::\w+\(/g) || [];
+        if (panics.length === 0 || panics.length !== okPanics.length) continue;
+        let tryBody = h145r02ConvertPanicsToErr(body, masked, 'return', false);
+        if (tryBody === undefined) continue;
+        tryBody = tryBody
+            .replace(/\breturn (?!Err\()([^;\n]+);/g, 'return Ok($1);')
+            .replace(/\n(\s*)Value::Null\n$/, '\n$1Ok(Value::Null)\n');
+        const replacement = `${t.trySig}${tryBody}}\n\n${t.sig}\n        match ${t.fwd} { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }\n    }`;
+        content = content.slice(0, at) + replacement + content.slice(close + 1);
+    }
+    return content;
+}
+function h145r02EmitTryHandleErrors(content: string): string {
+    if (content.includes('pub parent:') || content.includes('PredictionExchange')) return content;
+    if (!/^impl (?:Binance|Bitvavo|Hyperliquid|Pacifica) \{/m.test(content)) return content;
+    if (content.includes('pub fn try_handle_errors(')) return content;
+    const sigRe = /^    pub fn handle_errors\(&mut self, ([^\n]+)\) -> Option<bool> \{/m;
+    const sm = sigRe.exec(content);
+    if (sm === null) return content;
+    const rawParams = sm[1];
+    const at = sm.index;
+    const bodyStart = at + sm[0].length;
+    const close = balancedCloseIndex(content, bodyStart);
+    if (close >= content.length) return content;
+    const body = content.slice(bodyStart, close);
+    const masked = maskText(body);
+    if (masked.includes('catch_unwind(') || /\bfn \w+\(/.test(masked)) return content;
+    const panics = masked.match(/panic!\(/g) || [];
+    const okPanics = masked.match(/panic!\(\s+, crate::exchange_errors::\w+\(/g) || [];
+    if (panics.length !== okPanics.length) return content;
+    // Ensure no `return` occurs inside a labelled `'__try:` block.
+    const tryLabelRe = /'__try:\s*\{/g;
+    let tm: RegExpExecArray | null;
+    while ((tm = tryLabelRe.exec(masked)) !== null) {
+        const tClose = closeBracket(masked, tm.index + tm[0].length - 1);
+        if (tClose < 0 || /\breturn\b/.test(masked.slice(tm.index, tClose))) return content;
+    }
+    let tryBody = h145r02ConvertPanicsToErr(body, masked, 'return', true);
+    if (tryBody === undefined) return content;
+    tryBody = tryBody.replace(/\breturn (?!Err\()([^;\n]+);/g, 'return Ok($1);');
+    const fwdArgs = h145r02ExtractParamNames(rawParams);
+    const cleanParams = rawParams.replace(/\bmut /g, '');
+    const replacement =
+        `    pub fn try_handle_errors(&mut self, ${rawParams}) -> Result<Option<bool>, String> {${tryBody}}\n\n` +
+        `    pub fn handle_errors(&mut self, ${cleanParams}) -> Option<bool> {\n` +
+        `        match self.try_handle_errors(${fwdArgs}) { Ok(__v) => __v, Err(__e) => panic!("{}", __e) }\n` +
+        `    }`;
+    return content.slice(0, at) + replacement + content.slice(close + 1);
+}
+function h145r02InFileFnPure(content: string, fullMasked: string, fnName: string): boolean {
+    const m = new RegExp(`^    pub fn ${fnName}\\([^\\n]*\\{(?=[\\n ])`, 'm').exec(fullMasked);
+    if (m === null) return false;
+    const bodyStart = m.index + m[0].length;
+    const close = balancedCloseIndex(fullMasked, bodyStart);
+    if (close >= fullMasked.length) return false;
+    const bm = fullMasked.slice(bodyStart, close);
+    return !/\b(?:panic!|catch_unwind|unwrap|expect)\s*\(/.test(bm);
+}
+function h145r02LowerRemainingTryBlocks(content: string): string {
+    if (!content.includes('std::panic::catch_unwind(std::panic::AssertUnwindSafe(||')) return content;
+    const unitOpen = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {';
+    const unitTail = ' #[allow(unreachable_code)] { Value::Null }}));\n';
+    const boolTail = ' #[allow(unreachable_code)] { false }}));\n';
+    const fullMasked = maskText(content);
+    const hasParentTryHandleErrors = /pub parent: crate::exchanges::(?:binance|bitvavo|hyperliquid|pacifica)::/.test(content);
+    const obMsgPure = h145r02InFileFnPure(content, fullMasked, 'handle_order_book_message')
+        && h145r02InFileFnPure(content, fullMasked, 'handle_deltas')
+        && h145r02InFileFnPure(content, fullMasked, 'handle_delta');
+    const bookDeltaPure = h145r02InFileFnPure(content, fullMasked, 'handle_book_delta')
+        && h145r02InFileFnPure(content, fullMasked, 'handle_bookside_delta');
+    const safeCalls = new Set([
+        'if', 'match', 'matches', 'format', 'Some', 'None', 'Ok', 'Err', 'Str', 'Int', 'Float', 'Bool', 'Arr', 'Dict',
+        'exchange_error', 'authentication_error', 'bad_request', 'bad_symbol', 'invalid_order', 'order_not_found',
+        'insufficient_funds', 'rate_limit_exceeded', 'ddos_protection', 'permission_denied', 'account_suspended',
+        'invalid_nonce', 'network_error', 'request_timeout', 'not_supported', 'cancel_pending', 'invalid_address', 'checksum_error',
+        'as_deref', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'as_map', 'as_array',
+        'get', 'at', 'key_dict', 'key_list', 'dict_rows', 'len', 'is_some', 'is_none', 'is_empty',
+        'to_string', 'unwrap_or', 'unwrap_or_default', 'map', 'map_or', 'and_then', 'from', 'into', 'default', 'new',
+        'clone', 'cloned', 'contains', 'contains_key', 'json_stringify', 'base64_to_binary', 'vec', 'url', 'parse', 'is_finite',
+        'safe_string_k', 'safe_string_k_opt', 'safe_string2_opt', 'safe_string_n_opt', 'safe_bool_k_opt', 'safe_integer_k', 'safe_integer_n',
+        'throw_exactly_matched_exception', 'throw_broadly_matched_exception',
+        'check_address', 'orderbook_checksum_message', 'handle_option', 'set_book_meta', 'iso8601', 'resolve',
+        'panic', 'allow',
+    ]);
+    if (hasParentTryHandleErrors) safeCalls.add('handle_errors');
+    if (obMsgPure) safeCalls.add('handle_order_book_message');
+    if (bookDeltaPure) safeCalls.add('handle_book_delta');
+    let out = '';
+    let i = 0;
+    for (;;) {
+        const idx = content.indexOf(unitOpen, i);
+        if (idx < 0) return out + content.slice(i);
+        const bodyStart = idx + unitOpen.length;
+        const uTail = content.indexOf(unitTail, bodyStart);
+        const bTail = content.indexOf(boolTail, bodyStart);
+        const isBool = bTail >= 0 && (uTail < 0 || bTail < uTail);
+        const tail = isBool ? bTail : uTail;
+        const tailStr = isBool ? boolTail : unitTail;
+        const afterTail = tail < 0 ? -1 : tail + tailStr.length;
+        const lineEnd = afterTail < 0 ? -1 : content.indexOf('\n', afterTail);
+        if (tail < 0 || lineEnd < 0) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        const body = content.slice(bodyStart, tail);
+        const masked = fullMasked.slice(bodyStart, tail);
+        if (masked.includes('catch_unwind(')) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        const errLine = content.slice(afterTail, lineEnd);
+        const panics = masked.match(/panic!\(/g) || [];
+        const okPanics = masked.match(/panic!\(\s+, crate::exchange_errors::\w+\(/g) || [];
+        const names = (masked.match(/[A-Za-z_]\w*!?\s*\(/g) || []).map((n) => n.replace(/[!\s(]/g, ''));
+        const stripped = masked
+            .replace(/\b[A-Za-z_]\w* \+= 1;/g, '')
+            .replace(/Some\(__l - 1\)/g, 'Some(__l)');
+        const pure = names.every((n) => safeCalls.has(n))
+            && !/(?<!\|)\|(?!\|)|\|\|\s*\{|[?]|\w\[|\s(?:\+|-(?!>)|\*|\/|%)=?\s|\bloop\b|\bfor\b|\bbreak\b|\bcontinue\b|'/.test(stripped);
+        const errOk = errLine.split('CaughtError::from_panic(_try_err)').length === 2 || !errLine.includes('_try_err');
+        if (!pure || panics.length !== okPanics.length || !errOk) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        let nb = h145r02ConvertPanicsToErr(body, masked, 'break', true);
+        if (nb === undefined) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        // Rewrite `self.check_address(...)` and `self.handle_errors(...)` statements to their Result companions.
+        const nbMasked = maskText(nb);
+        const callEdits: Array<[number, number, string]> = [];
+        let bad = false;
+        let cm: RegExpExecArray | null;
+        const cre = /self\.(check_address|handle_errors)\(/g;
+        while ((cm = cre.exec(nbMasked)) !== null) {
+            const open = cm.index + cm[0].length - 1;
+            const close = closeBracket(nbMasked, open);
+            if (close < 0 || nbMasked[close] !== ';') { bad = true; break; }
+            const lineStart = nb.lastIndexOf('\n', cm.index) + 1;
+            const ind = /^[ \t]*$/.test(nb.slice(lineStart, cm.index)) ? nb.slice(lineStart, cm.index) : '            ';
+            const argsText = nb.slice(open + 1, close - 1);
+            const recv = cm[1] === 'handle_errors' ? 'self.parent' : 'self';
+            callEdits.push([cm.index, close + 1, `if let Err(__e) = ${recv}.try_${cm[1]}(${argsText}) {\n${ind}    break '__try Err(__e);\n${ind}}`]);
+        }
+        if (isBool) {
+            const rre = /\breturn\b([^;]*);/g;
+            while (!bad && (cm = rre.exec(nbMasked)) !== null) {
+                callEdits.push([cm.index, cm.index + cm[0].length, `break '__try Ok(${nb.slice(cm.index + 6, cm.index + cm[0].length - 1).trim()});`]);
+            }
+        }
+        if (bad) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        callEdits.sort((a, b) => b[0] - a[0]);
+        for (const [s, e, t] of callEdits) nb = nb.slice(0, s) + t + nb.slice(e);
+        const replacedHead = isBool
+            ? `let _try_result: Result<bool, String> = '__try: {${nb} #[allow(unreachable_code)] { Ok(false) }};\n`
+            : `let _try_result: Result<Value, String> = '__try: {${nb} #[allow(unreachable_code)] { Ok(Value::Null) }};\n`;
+        out += content.slice(i, idx) + replacedHead
+            + errLine.replace('CaughtError::from_panic(_try_err)', 'CaughtError::from_panic(Box::new(_try_err))');
+        i = lineEnd;
+    }
+}
+function h145r02EliminateRemainingBlobs(content: string): string {
+    content = h145r02EmitTryBaseHelpers(content);
+    content = h145r02EmitTryHandleErrors(content);
+    content = h145r02LowerRemainingTryBlocks(content);
+    return content;
+}
+function h145r02SplitWatchCallArgs(argsText: string): string[] | undefined {
+    const masked = h143r05Mask(argsText);
+    const spans = h144r04SplitArgs(masked, 0, argsText.length);
+    if (spans.length !== 5) return undefined;
+    return spans.map(([s, e]) => argsText.slice(s, e).trim());
+}
+function h145r02EmitGenericWatchHelpers(content: string, needed: Set<string>): string {
+    for (const helper of needed) {
+        if (content.includes(`async fn ${helper}_as<`)) continue;
+        const declRe = new RegExp(`\\n    pub async fn ${helper}\\(&mut self, ([^\\n]*)\\) -> Value \\{\\n([\\s\\S]*?)return self\\.watch\\(([^\\n]*)\\)\\.await;\\n\\n    Value::Null\\n\\}`);
+        const dm = declRe.exec(content);
+        if (dm === null) continue;
+        const wArgs = h145r02SplitWatchCallArgs(dm[3]);
+        if (wArgs === undefined) continue;
+        const [urlArg, hashArg, msgArg, subHashArg, subArg] = wArgs;
+        const hashVal = `Value::from(${hashArg})`;
+        const subHashVal = subHashArg === 'None::<&str>' ? hashVal : `Value::from(${subHashArg})`;
+        const rawParams = dm[1];
+        const cleanParams = rawParams.replace(/\bmut /g, '');
+        const fwdArgs = h145r02ExtractParamNames(cleanParams);
+        const genericFn =
+            `\n    async fn ${helper}_as<T: crate::pro::ws_client::Settled>(&mut self, ${rawParams}) -> T {\n` +
+            `${dm[2]}return self.watch_multiple_as::<T>(${urlArg}, ${hashVal}, ${msgArg}, ${subHashVal}, ${subArg}).await;\n}\n\n` +
+            `    pub async fn ${helper}(&mut self, ${cleanParams}) -> Value {\n` +
+            `        self.${helper}_as::<Value>(${fwdArgs}).await\n    }`;
+        content = content.replace(declRe, genericFn);
+    }
+    return content;
+}
+function h145r02TypeAsyncDispatchLocals(content: string): string {
+    if (!content.includes('use crate::Value;')) return content;
+    const masked = h143r05Mask(content);
+    const fnStarts = rustFnStarts(masked);
+    const findFn = (pos: number): [string, number] | undefined => {
+        let lo = 0, hi = fnStarts.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (fnStarts[mid] <= pos) lo = mid + 1; else hi = mid; }
+        if (lo === 0) return undefined;
+        const fs = fnStarts[lo - 1], open = masked.indexOf('{', fs);
+        return open >= 0 && open < pos ? [masked.slice(fs, open), open + 1] : undefined;
+    };
+    const hasRuntime = content.includes('use crate::exchange::ExchangeRuntime;');
+    const canGenericHelper = (helper: string): boolean => {
+        const declRe = new RegExp(`\\n    pub async fn ${helper}\\(&mut self, ([^\\n]*)\\) -> Value \\{\\n([\\s\\S]*?)return self\\.watch\\(([^\\n]*)\\)\\.await;\\n\\n    Value::Null\\n\\}`);
+        const dm = declRe.exec(content);
+        return dm !== null && h145r02SplitWatchCallArgs(dm[3]) !== undefined;
+    };
+    const hasWatchPublic = canGenericHelper('watch_public');
+    const hasRequestWs = canGenericHelper('request_ws');
+    const neededHelpers = new Set<string>();
+    const allEdits: H143R05Edit[] = [];
+    const grown = new Map<number, number>();
+    const claimed: Array<[number, number]> = [];
+    const tryCommit = (edits: H143R05Edit[], s: number, e: number): boolean => {
+        if (claimed.some(([a, b]) => s < b && e > a)) return false;
+        if (!h143r05LineGrowthOk(content, edits, grown)) return false;
+        allEdits.push(...edits);
+        claimed.push([s, e]);
+        return true;
+    };
+    const declRe = /^([ \t]*)let ([A-Za-z_]\w*): Value = self\.(watch|watch_multiple|watch_public|request_ws|public_post_info|call_method)\(/gm;
+    let m: RegExpExecArray | null;
+    while ((m = declRe.exec(masked)) !== null) {
+        const ind = m[1], name = m[2], callee = m[3];
+        const openP = m.index + m[0].length - 1;
+        const closeP = h143r05FindClose(masked, openP, '(', ')');
+        if (closeP < 0 || !content.startsWith('.await;', closeP + 1)) continue;
+        const stmtEnd = closeP + 1 + '.await;'.length;
+        const fnInfo = findFn(m.index);
+        if (fnInfo === undefined) continue;
+        const [fnSig, fnBodyStart] = fnInfo;
+        const bodyEnd = h143r05ScopeEnd(masked, stmtEnd);
+        const bodyM = masked.slice(stmtEnd, bodyEnd);
+        const bodyR = content.slice(stmtEnd, bodyEnd);
+        if (h143r05HasShadow(bodyM, name)) continue;
+        const tyStart = m.index + ind.length + 'let '.length + name.length + ': '.length;
+        const calleeStart = m.index + m[0].length - callee.length - 1;
+        const callArgs = content.slice(openP + 1, closeP);
+        const wordRe = new RegExp(`(?<![\\w.:$])${name}(?![\\w$])`, 'g');
+        const nameUses = [...bodyM.matchAll(wordRe)];
+
+        // 1. WS single/multi/helper watch calls proven Dict by downstream reads or return type.
+        if (callee === 'watch' || callee === 'watch_multiple' || (callee === 'watch_public' && hasWatchPublic) || (callee === 'request_ws' && hasRequestWs)) {
+            const hasPolyGuard = new RegExp(`matches!\\(&${name}, Value::(?:Str|Arr)\\(_\\)\\)|\\b${name}\\.as_array\\(\\)|self\\.to_array\\(${name}\\)|ws_await_flight\\(&${name}\\)|safe_list_k(?:_or)?\\(${name}(?:\\.clone\\(\\))?,[^\\n;]*&\\[?${name}`).test(bodyM);
+            const isUnsub = /\bisUnsubscribe\b/.test(bodyM);
+            const readsDictKey = new RegExp(`self\\.safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\\(&?${name},`).test(bodyM);
+            const extendsDict = new RegExp(`self\\.(?:deep_)?extend\\(${name},|self\\.extend\\(Value::Map\\(\\{[\\s\\S]*?\\}\\), &\\[${name}\\]\\)`).test(bodyM);
+            const filtersDict = new RegExp(`self\\.filter_by_array_(?:dict|tickers)\\(&?${name},`).test(bodyM);
+            const returnsDictStruct = /-> crate::Result<crate::types::(?:Ticker|Tickers|Balances|Order|OrderBook)>/.test(fnSig)
+                && new RegExp(`\\breturn ${name};`).test(bodyM);
+            const insertsTickerIntoTickers = /-> crate::Result<crate::types::Tickers>/.test(fnSig)
+                && new RegExp(`\.insert\\([^\\n;]+, ${name}\\);`).test(bodyM);
+            const wrapsSingleOrderDict = callee === 'watch'
+                && /-> crate::Result<Vec<crate::types::Order>>/.test(fnSig)
+                && (new RegExp(`self\\.parse_orders\\(Value::from\\(vec!\\[${name}\\]\\)`).test(bodyM)
+                    || (content.includes('pub parent: crate::exchanges::pacifica::') && new RegExp(`m\.insert\\("info"\.to_string\(\), ${name}\\);`).test(bodyR)));
+            if (!hasPolyGuard && !isUnsub && (readsDictKey || extendsDict || filtersDict || returnsDictStruct || insertsTickerIntoTickers || wrapsSingleOrderDict)) {
+                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'Dict', false);
+                if (useEdits !== undefined) {
+                    const newCallee = callee === 'watch' ? 'watch_dict'
+                        : callee === 'watch_multiple' ? 'watch_multiple_dict'
+                        : `${callee}_as::<crate::value::Dict>`;
+                    const edits: H143R05Edit[] = [
+                        { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::Dict' },
+                        { start: calleeStart, end: calleeStart + callee.length, text: newCallee },
+                        ...useEdits,
+                    ];
+                    if (tryCommit(edits, m.index, bodyEnd) && (callee === 'watch_public' || callee === 'request_ws')) {
+                        neededHelpers.add(callee);
+                    }
+                    continue;
+                }
+            }
+            // Immediate single-use return fold: `let x: Value = self.watch*(...).await; return x;` -> `return self.watch*(...).await;`
+            if ((callee === 'watch' || callee === 'watch_multiple') && nameUses.length === 1) {
+                const nextRet = new RegExp(`^\\n${ind}return ${name};`).exec(bodyR);
+                if (nextRet !== null) {
+                    const callExpr = content.slice(calleeStart - 'self.'.length, stmtEnd);
+                    const folded = `${ind}return ${callExpr}`;
+                    if (folded.length <= 398) {
+                        tryCommit([{ start: m.index, end: stmtEnd + nextRet[0].length, text: folded }], m.index, stmtEnd + nextRet[0].length);
+                    }
+                }
+            }
+            continue;
+        }
+
+        // 2. Hyperliquid `self.public_post_info(...)` calls.
+        if (callee === 'public_post_info' && hasRuntime) {
+            if (new RegExp(`matches!\\(&${name}, Value::Str\\(_\\)\\)`).test(bodyM)) continue;
+            // 2a. Sole consumer `Self::info_list(name)` -> direct `call_method_as::<List>(...).unwrap_or_default()`
+            const infoCall = new RegExp(`Self::info_list\\(${name}\\)`).exec(bodyR);
+            if (infoCall !== null && nameUses.length === 1) {
+                const infoStart = stmtEnd + infoCall.index;
+                const edits: H143R05Edit[] = [
+                    { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
+                    { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("public_post_info", ${callArgs})` },
+                    { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
+                    { start: infoStart, end: infoStart + infoCall[0].length, text: name },
+                ];
+                tryCommit(edits, m.index, bodyEnd);
+                continue;
+            }
+            // 2b. Array-indexed responses (`fetch_swap_markets`, `fetch_spot_markets`, `fetch_funding_rates`).
+            if (new RegExp(`\\b${name}\\.as_array\\(\\)|self\\.safe_list_t\\(&${name}, Value::Int\\(`).test(bodyM)) {
+                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
+                if (useEdits !== undefined) {
+                    const edits: H143R05Edit[] = [
+                        { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("public_post_info", ${callArgs})` },
+                        { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
+                        ...useEdits,
+                    ];
+                    tryCommit(edits, m.index, bodyEnd);
+                }
+                continue;
+            }
+            // 2c. Dict / Optional Dict responses (`fetch_status`, `fetch_balance`, `fetch_leverage`, `fetch_vault_details`, `fetch_staking_summary`, `fetch_borrow_rate`, prediction).
+            const isDictInfo = new RegExp(`self\\.safe_[a-z0-9_]+\\(&?${name},|if let Value::Dict\\([A-Za-z_]\\w*\\) = &${name}|self\\.extend\\(${name},|self\\.extend\\(Value::Map\\(\\{[\\s\\S]*?\\}\\), &\\[${name}\\]\\)`).test(bodyM)
+                || (/fn fetch_(?:vault_details|staking_summary)\(/.test(fnSig) && new RegExp(`\\breturn ${name};`).test(bodyM));
+            if (isDictInfo) {
+                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
+                if (useEdits !== undefined) {
+                    const edits: H143R05Edit[] = [
+                        { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("public_post_info", ${callArgs})` },
+                        ...useEdits,
+                    ];
+                    tryCommit(edits, m.index, bodyEnd);
+                }
+            }
+            continue;
+        }
+
+        // 3. Static `self.call_method(Value::Str("<ep>".into()), <args>).await` calls.
+        if (callee === 'call_method' && hasRuntime) {
+            const epM = /^Value::Str\("([a-z0-9_]+)"\.into\(\)\),\s*([\s\S]+)$/.exec(callArgs);
+            if (epM === null) continue;
+            const epName = epM[1], restArgs = epM[2];
+            if (new RegExp(`matches!\\(&${name}, Value::Str\\(_\\)\\)|safe_list_k_or_o\\(&${name},[^\\n;]*&${name}`).test(bodyM)) continue;
+            const beforeBody = content.slice(fnBodyStart, m.index);
+            const assignsToListData = new RegExp(`\\bdata = ${name};`).test(bodyM)
+                && /\blet mut data: Value = Value::from\(vec!\[\]\);/.test(beforeBody);
+            const isListCall = assignsToListData
+                || new RegExp(`self\\.(?:index_by|group_by|parse_tickers|parse_transaction_fees)\\(${name}(?:\\.clone\\(\\))?,`).test(bodyM)
+                || (/-> crate::Result<Vec<crate::types::/.test(fnSig) && new RegExp(`\\breturn ${name};`).test(bodyM));
+            if (isListCall) {
+                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'List', false);
+                if (useEdits !== undefined) {
+                    const edits: H143R05Edit[] = [
+                        { start: tyStart, end: tyStart + 'Value'.length, text: 'crate::value::List' },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::List>("${epName}", ${restArgs})` },
+                        { start: closeP + 1 + '.await'.length, end: closeP + 1 + '.await'.length, text: '.unwrap_or_default()' },
+                        ...useEdits,
+                    ];
+                    tryCommit(edits, m.index, bodyEnd);
+                }
+                continue;
+            }
+            const isDictCall = new RegExp(`self\\.parse_trading_fees\\(${name},|self\\.safe_[a-z0-9_]+\\(&?${name},`).test(bodyM);
+            if (isDictCall) {
+                const useEdits = h144r04CheckUses(content, masked, fnSig, fnBodyStart, stmtEnd, bodyEnd, name, 'OptDict', false);
+                if (useEdits !== undefined) {
+                    const edits: H143R05Edit[] = [
+                        { start: tyStart, end: tyStart + 'Value'.length, text: 'Option<crate::value::Dict>' },
+                        { start: calleeStart, end: closeP + 1, text: `call_method_as::<crate::value::Dict>("${epName}", ${restArgs})` },
+                        ...useEdits,
+                    ];
+                    tryCommit(edits, m.index, bodyEnd);
+                }
+            }
+        }
+    }
+    content = h143r05ApplyEdits(content, allEdits);
+    if (neededHelpers.size > 0) content = h145r02EmitGenericWatchHelpers(content, neededHelpers);
+    return content;
+}
+// Split remaining >400-char lines containing long space-free string literals via Rust string-continuation `\`.
+function h145r02SplitLongStringLines(content: string, max = 400): string {
+    const lines = content.split('\n');
+    if (!lines.some(l => l.length > max)) return content;
+    const out: string[] = [];
+    for (const line of lines) {
+        const trimmed = line.trimStart();
+        if (line.length <= max || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+            out.push(line);
+            continue;
+        }
+        const indent = /^\s*/.exec(line)![0] + '    ';
+        // Collect safe break positions inside plain double-quoted strings where next char is non-whitespace.
+        const breaks: Array<{ pos: number, pri: number }> = [];
+        let inStr = false;
+        for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (!inStr) {
+                if (c === '/' && line[i + 1] === '/') break;
+                if (c === 'r' && (line[i + 1] === '#' || line[i + 1] === '"') && !/[A-Za-z0-9_]/.test(line[i - 1] ?? ' ')) {
+                    // Skip raw string literal.
+                    let j = i + 1;
+                    let hashes = 0;
+                    while (line[j] === '#') { hashes++; j++; }
+                    if (line[j] === '"') {
+                        const endTok = '"' + '#'.repeat(hashes);
+                        const endIdx = line.indexOf(endTok, j + 1);
+                        if (endIdx < 0) break;
+                        i = endIdx + endTok.length - 1;
+                        continue;
+                    }
+                }
+                if (c === '"') { inStr = true; }
+                continue;
+            }
+            if (c === '\\') { i++; continue; }
+            if (c === '"') { inStr = false; continue; }
+            const next = line[i + 1];
+            if (next !== undefined && next !== ' ' && next !== '\t' && next !== '"') {
+                const pri = (c === ',' || c === ')' || c === ';' || c === ':') ? 1 : 2;
+                breaks.push({ pos: i + 1, pri });
+            }
+        }
+        if (breaks.length === 0) { out.push(line); continue; }
+        const parts: string[] = [];
+        let start = 0;
+        let prefix = 0;
+        for (;;) {
+            if (prefix + (line.length - start) <= max) break;
+            const budget = max - 40 - prefix;
+            const within = breaks.filter(b => b.pos > start + 20 && b.pos - start <= budget);
+            let pick = within.filter(b => b.pri === 1).pop() ?? within.pop();
+            if (pick === undefined) break;
+            parts.push((start === 0 ? '' : indent) + line.slice(start, pick.pos) + '\\');
+            start = pick.pos;
+            prefix = indent.length;
+        }
+        parts.push((start === 0 ? '' : indent) + line.slice(start));
+        out.push(parts.join('\n'));
+    }
+    return out.join('\n');
+}
+function h145r02SelfTest(): string[] {
+    const problems: string[] = [];
+    const ok = (c: boolean, msg: string) => { if (!c) problems.push(msg); };
+    // 1. Base try_check_address + limitless catch_unwind lowering
+    const baseIn = 'pub trait ExchangeBase: crate::exchange::ExchangeRuntime {\n    fn check_address(&self, optional_args: &[&Value]) -> Value {\n        let address = get_arg(optional_args, 0, Value::Null);\n        if (address == Value::Null) {\n            panic!("{}", crate::exchange_errors::invalid_address("bad"));\n        }\n        return address;\n\n    Value::Null\n}\n}\n';
+    const baseOut = h145r02EliminateRemainingBlobs(baseIn);
+    ok(baseOut.includes('fn try_check_address(&self, optional_args: &[&Value]) -> Result<Value, String> {') && baseOut.includes('return Err((crate::exchange_errors::invalid_address("bad")).to_string());') && baseOut.includes('match self.try_check_address(optional_args)'), 'emitTryBaseHelpers: check_address');
+    const limIn = '        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n            self.check_address(&[&maker]);\n         #[allow(unreachable_code)] { Value::Null }}));\nif _try_result.is_err() {\n            panic!("{}", crate::exchange_errors::invalid_address("x"));\n        }\n';
+    const limOut = h145r02EliminateRemainingBlobs(limIn);
+    ok(!limOut.includes('catch_unwind') && limOut.includes('self.try_check_address(&[&maker])'), 'lowerRemainingTryBlocks: check_address');
+    // 2. handle_errors companion + pro caller
+    const heBaseIn = 'impl Bitvavo {\n    pub fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &indexmap::IndexMap<String, Value>, body: &str, mut response: Value, requestHeaders: Option<&indexmap::IndexMap<String, Value>>, requestBody: Option<&str>) -> Option<bool> {\n        if (response == Value::Null) { return None; }\n        self.throw_exactly_matched_exception(self.exceptions.at("exact"), &code, body);\n        panic!("{}", crate::exchange_errors::exchange_error(body));\n        return None;\n}\n}\n';
+    const heBaseOut = h145r02EliminateRemainingBlobs(heBaseIn);
+    ok(heBaseOut.includes('pub fn try_handle_errors(') && heBaseOut.includes('self.try_throw_exactly_matched_exception(self.exceptions.at("exact"), &code, body)?;') && heBaseOut.includes('match self.try_handle_errors(code, reason, url, method, headers, body, response, requestHeaders, requestBody)'), 'emitTryHandleErrors: bitvavo');
+    const heProIn = 'pub struct Bitvavo { pub parent: crate::exchanges::bitvavo::Bitvavo }\n    fn f(&mut self) {\n        let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {\n            self.handle_errors(0, "", "", "", &indexmap::IndexMap::new(), "", Value::Null, None, None);\n         #[allow(unreachable_code)] { Value::Null }}));\nif let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::error::CaughtError::from_panic(_try_err);\n            return;\n        }\n    }\n';
+    const heProOut = h145r02EliminateRemainingBlobs(heProIn);
+    ok(!heProOut.includes('catch_unwind') && heProOut.includes('self.parent.try_handle_errors(') && heProOut.includes('Box::new(_try_err)'), 'lowerRemainingTryBlocks: pro handle_errors');
+    // 3. Long space-free string splitting
+    const longLine = '            self.f(Value::Str("' + '\\"a\\":\\"b\\",'.repeat(45) + '".into()));';
+    const splitOut = h145r02SplitLongStringLines(longLine);
+    ok(splitOut.split('\n').every(l => l.length <= 400) && splitOut.includes('\\' + '\n'), 'splitLongStringLines: breaks >400 space-free string');
+    // 4. Async/dispatch local typing
+    const watchIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn watch_tickers(&mut self) -> crate::Result<crate::types::Tickers> {\n        let ticker: Value = self.watch_multiple(url, &h, msg, &h, Value::Null).await;\n        let sym: Option<String> = self.safe_string_k_opt(&ticker, "symbol", &[]);\n        result.insert(sym.as_deref().unwrap_or("null").to_string(), ticker);\n    }\n';
+    const watchOut = h145r02TypeAsyncDispatchLocals(watchIn);
+    ok(watchOut.includes('let ticker: crate::value::Dict = self.watch_multiple_dict(') && watchOut.includes('Value::from(&ticker)'), 'typeAsyncDispatchLocals: watch_multiple_dict');
+    const infoIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn fetch_my_trades(&mut self) -> Value {\n        let resp: Value = self.public_post_info(&[&arg]).await;\n        let rows: crate::value::List = Self::info_list(resp);\n        return Value::Arr(rows);\n    }\n';
+    const infoOut = h145r02TypeAsyncDispatchLocals(infoIn);
+    ok(infoOut.includes('let resp: crate::value::List = self.call_method_as::<crate::value::List>("public_post_info", &[&arg]).await.unwrap_or_default();') && infoOut.includes('let rows: crate::value::List = resp;'), 'typeAsyncDispatchLocals: public_post_info list');
+    const polyIn = 'use crate::Value;\nuse crate::exchange::ExchangeRuntime;\n    pub async fn f(&mut self) -> Value {\n        let response: Value = self.call_method(Value::Str("ep".into()), &[&arg]).await;\n        if matches!(&response, Value::Str(_)) { panic!("{}", response); }\n        return response;\n    }\n';
+    ok(h145r02TypeAsyncDispatchLocals(polyIn) === polyIn, 'typeAsyncDispatchLocals: polymorphic call_method kept as Value');
     return problems;
 }
