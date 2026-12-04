@@ -679,11 +679,6 @@ public partial class testMainClass : BaseTest
         }
     }
 
-    public bool isNullValue(object value)
-    {
-        return value == null;
-    }
-
     public bool isSync()
     {
         return false;
@@ -724,7 +719,7 @@ public partial class testMainClass : BaseTest
         return RuntimeInformation.ProcessArchitecture == Architecture.X64;
     }
 
-    public object convertAscii(object input)
+    public string convertAscii(string input)
     {
         // tmp fix the issue inside ascii-encoded json values
         // "[{\"symbol\":\"BTC-USDT\",\"type\":\"LIMIT\",\"side\":\"BUY\",\"quantity\":0.0002,\"price\":25000.0},{\"symbol\":\"BTC-USDT\",\"type\":\"LIMIT\",\"side\":\"BUY\",\"quantity\":0.0002,\"price\":27000.0}]"
@@ -732,7 +727,7 @@ public partial class testMainClass : BaseTest
         // as you can see the numeric values might be 25 or 25.0
         // so we need to convert them to the same format
         // this is done when the message is a regular json-string or url-encoded string
-        var decodedString = System.Web.HttpUtility.UrlDecode(input as string);
+        var decodedString = System.Web.HttpUtility.UrlDecode(input);
         // decodedString = decodedString.Replace(".0}", "}");
         // decodedString = decodedString.Replace(".0,", ",");
         // string pattern = @"(?<=\.\d*)0+(?!\d)|(?<=\d)\.0+$";
@@ -744,16 +739,5 @@ public partial class testMainClass : BaseTest
         string result1 = Regex.Replace(decodedString, pattern, "");
         return result1;
 
-    }
-
-    public partial class SharedMethods
-    {
-        // ast-transpiler uses "json()" method in transpiled C# content,
-        // which should pre-exist in the language-specific helpers for project
-        // string (not object) so generated `string x = json(...)` locals compile
-        public string json(object a)
-        {
-            return Exchange.Json(a);
-        }
     }
 }

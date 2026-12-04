@@ -19117,3 +19117,211 @@ export function installH141C02TestTyping (transpiler) {
         };
     }
 }
+
+// ---- H142-C01: direct Exchange.* / native test-harness lowering for bridge & helper wrappers ----
+const H142C01_CRYPTO_STATIC_MAP = {
+    'hash': 'Exchange.Hash',
+    'hmac': 'Exchange.Hmac',
+    'ecdsa': 'Exchange.Ecdsa',
+    'jwt': 'Exchange.Jwt',
+    'crc32': 'Exchange.Crc32',
+};
+const H142C01_STRING_BARE_CALLS = new Set ([ 'hmac', 'jwt', 'convertAscii' ]);
+function h142C01IsShadowed (csharp, ident) {
+    if (ident?.kind !== ts.SyntaxKind.Identifier) { return true; }
+    const decl = h141C02ResolveDecl (csharp, ident);
+    if (decl?.kind === ts.SyntaxKind.VariableDeclaration || decl?.kind === ts.SyntaxKind.BindingElement || decl?.kind === ts.SyntaxKind.Parameter) {
+        return true;
+    }
+    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (ident) : enclosingFunction (ident);
+    if (scope?.parameters?.some ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === ident.text)) {
+        return true;
+    }
+    return false;
+}
+function h142C01IsNullValueCall (csharp, node) {
+    const u = stripParens (node);
+    if (u?.kind !== ts.SyntaxKind.CallExpression || (u.arguments?.length ?? 0) !== 1 || u.arguments[0]?.kind === ts.SyntaxKind.SpreadElement) {
+        return false;
+    }
+    return u.expression?.kind === ts.SyntaxKind.Identifier && u.expression.text === 'isNullValue' && !h142C01IsShadowed (csharp, u.expression);
+}
+function h142C01IsJsonStringifyWithNullCall (node) {
+    const u = stripParens (node);
+    if (u?.kind !== ts.SyntaxKind.CallExpression || (u.arguments?.length ?? 0) !== 1 || u.arguments[0]?.kind === ts.SyntaxKind.SpreadElement) {
+        return false;
+    }
+    const callee = u.expression;
+    if (callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.name?.text !== 'jsonStringifyWithNull') { return false; }
+    const recv = stripParens (callee.expression);
+    return recv?.kind === ts.SyntaxKind.Identifier && recv.text === 'exchange';
+}
+function h142C01IsStringExpr (csharp, node) {
+    const u = stripParens (node);
+    if (u === undefined) { return false; }
+    if (u.kind === ts.SyntaxKind.StringLiteral || u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return true; }
+    const t = h141C02ExprType (csharp, u);
+    if (t === 'string' || t === 'string?') { return true; }
+    if (u.kind === ts.SyntaxKind.Identifier) {
+        const decl = h141C02ResolveDecl (csharp, u);
+        if (decl?.kind === ts.SyntaxKind.VariableDeclaration) {
+            const init = stripParens (decl.initializer);
+            if (init?.kind === ts.SyntaxKind.CallExpression && init.expression?.kind === ts.SyntaxKind.PropertyAccessExpression && init.expression.name?.text === 'join') {
+                return true;
+            }
+        }
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (u) : enclosingFunction (u);
+        if (scope !== undefined) {
+            const recorded = declaredLocalLines.get (scope)?.get (u.text)?.type;
+            if (recorded === 'string' || recorded === 'string?') { return true; }
+        }
+    }
+    return false;
+}
+function h142C01IsStringCallExpr (csharp, node) {
+    const u = stripParens (node);
+    if (u === undefined) { return false; }
+    if (u.kind === ts.SyntaxKind.StringLiteral || u.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return true; }
+    if (h142C01IsJsonStringifyWithNullCall (u)) { return true; }
+    if (u.kind === ts.SyntaxKind.CallExpression && u.expression?.kind === ts.SyntaxKind.Identifier
+            && H142C01_STRING_BARE_CALLS.has (u.expression.text) && !h142C01IsShadowed (csharp, u.expression)) {
+        return true;
+    }
+    return false;
+}
+function h142C01IsCrc32Call (csharp, node) {
+    const u = stripParens (node);
+    return u?.kind === ts.SyntaxKind.CallExpression && u.expression?.kind === ts.SyntaxKind.Identifier
+        && u.expression.text === 'crc32' && !h142C01IsShadowed (csharp, u.expression);
+}
+function h142C01IsIntLiteral (node) {
+    const u = stripParens (node);
+    if (u?.kind === ts.SyntaxKind.NumericLiteral) { return /^[0-9]+$/.test (u.text); }
+    if (u?.kind === ts.SyntaxKind.PrefixUnaryExpression && u.operator === ts.SyntaxKind.MinusToken && u.operand?.kind === ts.SyntaxKind.NumericLiteral) {
+        return /^[0-9]+$/.test (u.operand.text);
+    }
+    return false;
+}
+function h142C01IsDictBoxInTest (csharp, obj) {
+    const ou = stripParens (obj);
+    if (ou === undefined) { return false; }
+    if (ou.kind === ts.SyntaxKind.Identifier) {
+        const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (ou) : enclosingFunction (ou);
+        let decl = h141C02ResolveDecl (csharp, ou);
+        if (decl === undefined && scope?.parameters !== undefined) {
+            decl = scope.parameters.find ((p) => p.name?.kind === ts.SyntaxKind.Identifier && p.name.text === ou.text);
+        }
+        if (decl?.kind === ts.SyntaxKind.Parameter) {
+            return decl.name?.text === 'market' && decl.parent?.name?.text === 'testMarket';
+        }
+        if (decl?.kind === ts.SyntaxKind.BindingElement && decl.parent?.kind === ts.SyntaxKind.ArrayBindingPattern
+                && decl.parent.elements.indexOf (decl) === 1) {
+            const init = stripParens (decl.parent.parent?.initializer);
+            if (init?.kind === ts.SyntaxKind.CallExpression && init.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                    && init.expression.name?.text === 'handleMarketTypeAndParams') {
+                return true;
+            }
+        }
+        if (decl?.kind === ts.SyntaxKind.VariableDeclaration && h141C02IsEmptyDictLit (decl.initializer) && scope !== undefined) {
+            for (const u of (indexScope (csharp, scope).identifiers.get (ou.text) ?? [])) {
+                if (u === decl.name || isNotAUse (u) || useRefersToDeclaration (csharp, scope, decl, u) === false) { continue; }
+                const p = u.parent;
+                if (p?.kind === ts.SyntaxKind.BinaryExpression && p.left === u && p.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+                    const r = stripParens (p.right);
+                    const isJsonParse = r?.kind === ts.SyntaxKind.CallExpression && r.expression?.kind === ts.SyntaxKind.Identifier && r.expression.text === 'jsonParse';
+                    if (!h141C02IsEmptyDictLit (r) && !isJsonParse) { return false; }
+                }
+            }
+            return true;
+        }
+    }
+    if (ou.kind === ts.SyntaxKind.ElementAccessExpression && ou.argumentExpression?.kind === ts.SyntaxKind.NumericLiteral) {
+        const inner = stripParens (ou.expression);
+        if (inner?.kind === ts.SyntaxKind.ElementAccessExpression && ts.isStringLiteralLike (stripParens (inner.argumentExpression))) {
+            const outerType = h141C02ExprType (csharp, inner.expression);
+            if (outerType !== undefined && H141C02_DICT_TYPES.has (outerType)) { return true; }
+        }
+    }
+    return false;
+}
+export function installH142C01TestTyping (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || csharp._h142C01Patched) { return; }
+    csharp._h142C01Patched = true;
+    const upstreamCall = csharp.printCallExpression.bind (csharp);
+    csharp.printCallExpression = (node, identation) => {
+        if (h141C02IsTestFile (csharp, node)) {
+            if (h142C01IsNullValueCall (csharp, node)) {
+                return `${csharp.getIden (identation)}(${csharp.printNode (node.arguments[0], 0).trim ()} == null)`;
+            }
+            if (h142C01IsJsonStringifyWithNullCall (node)) {
+                return `${csharp.getIden (identation)}Exchange.Json(${csharp.printNode (node.arguments[0], 0).trim ()})`;
+            }
+            const args = node.arguments ?? [];
+            if (args.length === 1 && args[0]?.kind !== ts.SyntaxKind.SpreadElement) {
+                const callee = node.expression;
+                const isBareEncode = callee?.kind === ts.SyntaxKind.Identifier && callee.text === 'encode' && !h142C01IsShadowed (csharp, callee);
+                const isExchangeEncode = callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.name?.text === 'encode'
+                    && stripParens (callee.expression)?.kind === ts.SyntaxKind.Identifier && stripParens (callee.expression).text === 'exchange';
+                if ((isBareEncode || isExchangeEncode) && h142C01IsStringExpr (csharp, args[0])) {
+                    return `${csharp.getIden (identation)}${csharp.printNode (args[0], 0).trim ()}`;
+                }
+            }
+            if (node.expression?.kind === ts.SyntaxKind.Identifier
+                    && Object.prototype.hasOwnProperty.call (H142C01_CRYPTO_STATIC_MAP, node.expression.text)
+                    && !h142C01IsShadowed (csharp, node.expression)) {
+                const name = node.expression.text;
+                const mapped = H142C01_CRYPTO_STATIC_MAP[name];
+                const printed = upstreamCall (node, identation);
+                if (typeof printed === 'string') {
+                    const trimmed = printed.trimStart ();
+                    const lead = printed.slice (0, printed.length - trimmed.length);
+                    if (trimmed.startsWith (name + '(')) {
+                        return lead + mapped + trimmed.slice (name.length);
+                    }
+                }
+                return printed;
+            }
+        }
+        return upstreamCall (node, identation);
+    };
+    if (typeof csharp.csharpConditionPrintsBool === 'function') {
+        const upstreamCondBool = csharp.csharpConditionPrintsBool.bind (csharp);
+        csharp.csharpConditionPrintsBool = (node) => {
+            if (h141C02IsTestFile (csharp, node) && h142C01IsNullValueCall (csharp, node)) { return true; }
+            return upstreamCondBool (node);
+        };
+    }
+    const upstreamIn = csharp.csharpNativeInExpression.bind (csharp);
+    csharp.csharpNativeInExpression = (key, obj) => {
+        const native = upstreamIn (key, obj);
+        if (native !== undefined || !h141C02IsTestFile (csharp, obj)) { return native; }
+        const ku = stripParens (key);
+        if (!ts.isStringLiteralLike (ku) || !h142C01IsDictBoxInTest (csharp, obj)) { return undefined; }
+        const file = obj.getSourceFile?.();
+        const next = (file !== undefined && csharp.csharpInOpDictCounters) ? (csharp.csharpInOpDictCounters.get (file) ?? 0) : 0;
+        if (file !== undefined && csharp.csharpInOpDictCounters) { csharp.csharpInOpDictCounters.set (file, next + 1); }
+        const objText = csharp.printNode (stripParens (obj), 0).trim ();
+        return `(${objText} is IDictionary<string, object> inOpDict${next} && inOpDict${next}.ContainsKey(${JSON.stringify (ku.text)}))`;
+    };
+    const upstreamBinary = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
+    csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
+        const printed = upstreamBinary (node, identation);
+        if (typeof printed !== 'string' || !printed.trim ().startsWith ('isEqual(') || node?.kind !== ts.SyntaxKind.BinaryExpression || !h141C02IsTestFile (csharp, node)) {
+            return printed;
+        }
+        const op = node.operatorToken.kind;
+        const isEq = op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken;
+        const isNeq = op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken;
+        if (!isEq && !isNeq) { return printed; }
+        const strPair = h142C01IsStringCallExpr (csharp, node.left) && h142C01IsStringCallExpr (csharp, node.right);
+        const crcPair = (h142C01IsCrc32Call (csharp, node.left) && h142C01IsIntLiteral (node.right))
+            || (h142C01IsCrc32Call (csharp, node.right) && h142C01IsIntLiteral (node.left));
+        if (strPair || crcPair) {
+            const leftText = csharp.printNode (node.left, 0).trim ();
+            const rightText = csharp.printNode (node.right, 0).trim ();
+            return `(${leftText} ${isEq ? '==' : '!='} ${rightText})`;
+        }
+        return printed;
+    };
+}

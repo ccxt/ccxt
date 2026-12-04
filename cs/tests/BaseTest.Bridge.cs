@@ -79,7 +79,7 @@ public partial class BaseTest
     // bridges to make auxiliary methods available in tests
     //
 
-    public static object getValue(object a, object b) => testGetValue((a is ValueType || (a is System.Collections.IList && !(a is IList<object>))) ? toComparable(a) : a, b);
+    public static object getValue(object a, object b) => testGetValue((a is ValueType || (a is System.Collections.IList && !(a is IList<object>))) ? testMainClass.detypeForComparison(a) : a, b);
 
     private static object testGetValue(object value2, object key)
     {
@@ -120,39 +120,6 @@ public partial class BaseTest
         return null;
     }
 
-    // struct-aware compare seam (test harness only): a unified struct (Ticker, Order, ...) or a
-    // collection of them becomes the plain dict/list the fixtures hold; anything else passes through
-    public static object toComparable(object a) => testMainClass.detypeForComparison(a);
-
-    public static bool inOp(object obj, object key)
-    {
-        if (obj == null || key == null)
-        {
-            return false;
-        }
-        if (obj is IList<object> list)
-        {
-            return list.Contains(key);
-        }
-        if (obj is IList<string> strList)
-        {
-            return strList.Contains((string)key);
-        }
-        if (obj is List<Int64> intList)
-        {
-            return intList.Contains((Int64)key);
-        }
-        if (obj is IDictionary<string, object> dict)
-        {
-            return key is string strKey && dict.ContainsKey(strKey);
-        }
-        if (obj is System.Collections.IDictionary || (obj.GetType().IsGenericType && obj.GetType().GetGenericTypeDefinition() == typeof(Dictionary<,>)))
-        {
-            IDictionary<string, object> converted = Exchange.ConvertToDictionaryOfStringObject(obj);
-            return converted.ContainsKey((string)key);
-        }
-        return false;
-    }
 
     public static int getArrayLength(object a)
     {
@@ -287,22 +254,15 @@ public partial class BaseTest
         if (value is IDictionary<string, object>) { return true; }
         return false;
     }
-    public static object encode(object a) => a;
-    public static object hash(object request2, Delegate algorithm2 = null, object digest2 = null) => Exchange.Hash(request2, algorithm2, digest2);
-    public static string hmac(object request2, object secret2, Delegate algorithm2 = null, string digest = "hex") => Exchange.Hmac(request2, secret2, algorithm2, digest);
     public static string rsa(object request, object secret, Delegate alg = null) => Exchange.Rsa(request, secret, alg);
-    // mirrors the base signature, which now names the { r, s, v } dictionary Ecdsa builds
-    public static Dictionary<string, object> ecdsa(object request, object secret, Delegate alg = null, Delegate stub = null) => Exchange.Ecdsa(request, secret, alg, stub);
-    public string jwt(object data, object secret, Delegate alg = null, bool isRsa = false) => Exchange.Jwt(data, secret, alg, isRsa);
-    public static object crc32(object str, object signed2 = null) => Exchange.Crc32(str, signed2);
     public static string sha1() => "sha1";
     public static string sha256() => "sha256";
     public static string md5() => "md5";
     public static string secp256k1() => "secp256k1";
     public bool equals(object a, object b)
     {
-        a = toComparable(a);
-        b = toComparable(b);
+        a = testMainClass.detypeForComparison(a);
+        b = testMainClass.detypeForComparison(b);
         if (a is IList<object>)
         {
             var list1 = (IList<object>)a;
@@ -346,21 +306,15 @@ public partial class BaseTest
 
     }
 
-    // string (not object) so generated `string x = json(...)` locals compile
-    public string json(object a)
-    {
-        return Exchange.Json(a);
-    }
-
     public object DeepEqual(object a, object b)
     {
-        return isEqual(json(toComparable(a)), json(toComparable(b)));
+        return Exchange.Json(testMainClass.detypeForComparison(a)) == Exchange.Json(testMainClass.detypeForComparison(b));
     }
 
     public void AssertDeepEqual(Exchange exchange, object skippedProperties, object method, object a, object b)
     {
-        a = toComparable(a);
-        b = toComparable(b);
+        a = testMainClass.detypeForComparison(a);
+        b = testMainClass.detypeForComparison(b);
         assert(DeepEqual(a, b), "two dicts do not match: " + Exchange.Json(a) + " != " + Exchange.Json(b) + method);
     }
 
@@ -397,14 +351,5 @@ public partial class BaseTest
 
         // hand-written C#-only: a wrong-typed option throws BadRequest (offline)
         testOptionTypes();
-    }
-}
-
-// `exchange.encode (x)` in the generated base tests: the string is its own byte form in this port
-public static class EncodeBridge
-{
-    public static string encode(this ccxt.Exchange exchange, object data)
-    {
-        return (string)data;
     }
 }
