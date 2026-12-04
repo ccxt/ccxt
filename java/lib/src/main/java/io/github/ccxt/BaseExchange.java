@@ -989,8 +989,12 @@ public class BaseExchange implements SharedExchangeSurface {
         return Crypto.Hmac(payload, secret, algo, (String) encoding);
     }
 
-    public Object hash(Object payload, Object algo) {
-        return Crypto.Hash(payload, algo, null);
+    public String hash(Object payload, Object algo) {
+        return Crypto.HashHex(payload, algo);
+    }
+
+    public byte[] hashBinary(Object payload, Object algo) {
+        return Crypto.HashBinary(payload, algo);
     }
 
     public Object hash(Object payload, Object algo, Object output) {
@@ -1400,11 +1404,11 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     // sum (both overloads)
-    public Object sum(Object... args) {
+    public Number sum(Object... args) {
         return io.github.ccxt.base.Generic.sum(args);
     }
 
-    public Object sum(Object a, Object b) {
+    public Number sum(Object a, Object b) {
         return io.github.ccxt.base.Generic.sum(a, b);
     }
 
@@ -1868,6 +1872,10 @@ public class BaseExchange implements SharedExchangeSurface {
 
     public boolean valueIsDefined(Object value) {
         return value != null;
+    }
+
+    public String convertToBigInt(String value) {
+        return value;
     }
 
     public Object convertToBigInt(Object value) {

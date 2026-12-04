@@ -133,25 +133,32 @@ public final class Crypto {
     // Hash
     // ====================================================
 
-    public static Object Hash(Object request2, Object hash, Object digest2) {
+    public static byte[] HashBinary(Object request2, Object hash) {
         String algorithm = (hash == null) ? null : toString(hash);
-        String digest = (digest2 == null) ? "hex" : toString(digest2);
 
         // If the caller already passed raw bytes, hash those directly.
         // Otherwise treat the value as a string and hash its UTF-8 encoding.
         byte[] input = (request2 instanceof byte[]) ? (byte[]) request2 : toUtf8(request2);
 
-        byte[] signature;
         switch (algorithm) {
-            case "sha256": signature = digestBytes("SHA-256", input); break;
-            case "sha512": signature = digestBytes("SHA-512", input); break;
-            case "sha384": signature = digestBytes("SHA-384", input); break;
-            case "sha1":   signature = digestBytes("SHA-1",   input); break;
-            case "md5":    signature = digestBytes("MD5",     input); break;
+            case "sha256": return digestBytes("SHA-256", input);
+            case "sha512": return digestBytes("SHA-512", input);
+            case "sha384": return digestBytes("SHA-384", input);
+            case "sha1":   return digestBytes("SHA-1",   input);
+            case "md5":    return digestBytes("MD5",     input);
             case "keccak":
-            case "sha3":   signature = keccakDigest(input); break;
+            case "sha3":   return keccakDigest(input);
             default:       throw new IllegalArgumentException("Unsupported hash algo: " + algorithm);
         }
+    }
+
+    public static String HashHex(Object request2, Object hash) {
+        return binaryToHex(HashBinary(request2, hash));
+    }
+
+    public static Object Hash(Object request2, Object hash, Object digest2) {
+        String digest = (digest2 == null) ? "hex" : toString(digest2);
+        byte[] signature = HashBinary(request2, hash);
 
         if ("binary".equals(digest)) return signature;
         return "hex".equals(digest) ? binaryToHex(signature) : Encode.BinaryToBase64(signature);
