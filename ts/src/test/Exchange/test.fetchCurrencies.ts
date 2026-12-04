@@ -27,7 +27,7 @@ async function testFetchCurrencies (exchange: Exchange, skippedProperties: objec
         const skipMajorCurrencyCheck = ('activeMajorCurrencies' in skippedProperties);
         // loop
         for (let i = 0; i < currenciesLength; i++) {
-            const currency = exchange.safeDict (values, i);
+            const currency: any = exchange.safeDict (values, i, {});
             testCurrency (exchange, skippedProperties, method, currency);
             // detailed check for deposit/withdraw
             const active = exchange.safeBool (currency, 'active');

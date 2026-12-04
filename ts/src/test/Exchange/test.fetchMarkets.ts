@@ -11,7 +11,7 @@ async function testFetchMarkets (exchange: Exchange, skippedProperties: object) 
     const marketValues = Object.values (markets);
     testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, marketValues);
     for (let i = 0; i < marketValues.length; i++) {
-        const marketItem = exchange.safeDict (marketValues, i);
+        const marketItem: any = exchange.safeDict (marketValues, i, {});
         testMarket (exchange, skippedProperties, method, marketItem);
     }
     detectMarketConflicts (exchange, markets);

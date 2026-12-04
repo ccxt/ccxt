@@ -45,30 +45,30 @@ function testExtend () {
 
     // snapshot originals for mutation checks
     const obj1SnapshotA = obj1["a"];
-    const obj1BeforeB = exchange.safeList (obj1, "b");
+    const obj1BeforeB = exchange.safeList (obj1, "b", []);
     const obj1SnapshotB0 = obj1BeforeB[0];
     const obj1SnapshotOther1 = obj1["other1"];
     const obj2SnapshotA = obj2["a"];
-    const obj2BeforeB = exchange.safeList (obj2, "b");
+    const obj2BeforeB = exchange.safeList (obj2, "b", []);
     const obj2SnapshotB0 = obj2BeforeB[0];
     const obj2SnapshotOther2 = obj2["other2"];
 
     // --- test 1: basic extend ---
     const extended = exchange.extend (obj1, obj2);
-    const extendedB = exchange.safeList (extended, "b");
-    const extendedC = exchange.safeList (extended, "c");
-    const extendedC0 = exchange.safeDict (extendedC, 0);
+    const extendedB = exchange.safeList (extended, "b", []);
+    const extendedC = exchange.safeList (extended, "c", []);
+    const extendedC0 = exchange.safeDict (extendedC, 0, {});
     tbfeCheckExtended (extended, true, extendedB, extendedC0);
 
     // --- mutation check: obj1 must NOT be mutated ---
     assert (obj1["a"] === obj1SnapshotA, "obj1.a was mutated after extend");
-    const obj1AfterB = exchange.safeList (obj1, "b");
+    const obj1AfterB = exchange.safeList (obj1, "b", []);
     assert (obj1AfterB[0] === obj1SnapshotB0, "obj1.b[0] was mutated after extend");
     assert (obj1["other1"] === obj1SnapshotOther1, "obj1['other1'] was mutated after extend");
 
     // --- mutation check: obj2 must NOT be mutated ---
     assert (obj2["a"] === obj2SnapshotA, "obj2.a was mutated after extend");
-    const obj2AfterB = exchange.safeList (obj2, "b");
+    const obj2AfterB = exchange.safeList (obj2, "b", []);
     assert (obj2AfterB[0] === obj2SnapshotB0, "obj2.b[0] was mutated after extend");
     assert (obj2["other2"] === obj2SnapshotOther2, "obj2['other2'] was mutated after extend");
 
@@ -85,11 +85,11 @@ function testExtend () {
     const extended2 = exchange.extend (extended, obj3);
 
     assert (extended2["a"] === 3,                       "step2: a");
-    const extended2B = exchange.safeList (extended2, "b");
+    const extended2B = exchange.safeList (extended2, "b", []);
     assert (extended2B[0] === 5,                        "step2: b[0]");
     assert (extended2B[1] === 6,                        "step2: b[1]");
-    const extended2C = exchange.safeList (extended2, "c");
-    const extended2C0 = exchange.safeDict (extended2C, 0);
+    const extended2C = exchange.safeList (extended2, "c", []);
+    const extended2C0 = exchange.safeDict (extended2C, 0, {});
     assert (extended2C0["test1"] === 3,                 "step2: c[0].test1");
     assert (!("test2" in extended2C0),                  "step2: c[0] should not have test2");
     assert (!("test3" in extended2C0),                  "step2: c[0] should not have test3");
@@ -102,7 +102,7 @@ function testExtend () {
 
     // --- mutation check: first result must NOT be mutated by second extend ---
     assert (extended["a"] === 2,            "extended['a'] was mutated by second extend");
-    const extendedAfterB = exchange.safeList (extended, "b");
+    const extendedAfterB = exchange.safeList (extended, "b", []);
     assert (extendedAfterB[0] === 3,        "extended['b'][0] was mutated by second extend");
     assert (!("other3" in extended),           "extended['other3'] should not exist after second extend");
 
