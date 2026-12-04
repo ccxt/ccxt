@@ -23244,6 +23244,11 @@ function h145C04IdentType (csharp, id, localMap) {
         if (pt !== undefined) { return pt; }
         const slot = h144C04TupleBindingSlotType (decl);
         if (slot !== undefined) { return slot; }
+        if (decl.kind === ts.SyntaxKind.BindingElement && decl.parent?.kind === ts.SyntaxKind.ArrayBindingPattern
+                && decl.parent.elements?.indexOf (decl) === 1 && decl.parent.parent?.kind === ts.SyntaxKind.VariableDeclaration
+                && h144C04IsThisCall (decl.parent.parent.initializer, 'handlePublicAddress')) {
+            return 'IDictionary<string, object>';
+        }
         if (decl.kind === ts.SyntaxKind.Parameter) {
             const cp = coreArgParamType (csharp, id);
             if (cp !== undefined) { return cp; }
@@ -23257,6 +23262,7 @@ function h145C04IdentType (csharp, id, localMap) {
                 if (mName === 'ibkrGatewayBaseUrl' && rel === 'ts/src/interactivebrokers.ts' && pName === 'gatewayUrl') { return 'string'; }
                 if (mName === 'createOrderRequest' && rel === 'ts/src/gate.ts' && pName === 'price') { return 'double?'; }
                 if (mName === 'buildClobOrderBody' && rel === 'ts/src/prediction/polymarket.ts' && pName === 'price') { return 'double?'; }
+                if (mName === 'fetchOHLCV' && rel === 'ts/src/coinbaseinternational.ts' && pName === 'limit') { return 'Int64?'; }
             }
         }
     }
@@ -23266,13 +23272,13 @@ function h145C04IdentType (csharp, id, localMap) {
     if (res !== undefined && res !== 'object') { return res; }
     return undefined;
 }
-function h145C04DictExprType (csharp, node, localMap) {
+function h145C04DictExprType (csharp, node, localMap, selfDecl = undefined) {
     const u = stripParens (node);
     if (u === undefined) { return undefined; }
     if (u.kind === ts.SyntaxKind.ObjectLiteralExpression) { return 'Dictionary<string, object>'; }
     if (h144C04IsThisCall (u, 'extend') || h144C04IsThisCall (u, 'deepExtend')) { return 'Dictionary<string, object>'; }
     if (h144C04IsThisCall (u, 'safeDict') || h144C04IsThisCall (u, 'safeDict2') || h144C04IsThisCall (u, 'safeDictN')) { return 'IDictionary<string, object>'; }
-    if (h144C04IsThisCall (u, 'omit') && (u.arguments?.length ?? 0) >= 2 && h145C04DictExprType (csharp, u.arguments[0], localMap) !== undefined) {
+    if (h144C04IsThisCall (u, 'omit') && (u.arguments?.length ?? 0) >= 2 && h145C04DictExprType (csharp, u.arguments[0], localMap, selfDecl) !== undefined) {
         return 'Dictionary<string, object>';
     }
     if (u.kind === ts.SyntaxKind.ElementAccessExpression && u.expression?.kind === ts.SyntaxKind.Identifier
@@ -23286,6 +23292,7 @@ function h145C04DictExprType (csharp, node, localMap) {
         }
     }
     if (u.kind === ts.SyntaxKind.Identifier) {
+        if (selfDecl !== undefined && h141C02ResolveDecl (csharp, u) === selfDecl) { return 'Dictionary<string, object>'; }
         const t = h145C04IdentType (csharp, u, localMap);
         if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return t; }
     }
@@ -23382,6 +23389,7 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
     const localMap = new WeakMap ();
     const stringDecls = new WeakSet ();
     const mexcListDecls = new WeakSet ();
+    const unifiedTupleDecls = new WeakSet ();
     if (typeof csharp.printMethodDeclaration === 'function') {
         const upstreamMethod = csharp.printMethodDeclaration.bind (csharp);
         csharp.printMethodDeclaration = (node, identation) => {
@@ -23400,7 +23408,7 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
         if (h145C04IsDictSignMethod (method)) {
             const idx = method.parameters?.indexOf (node) ?? -1;
             if (idx === 1 || idx === 2) { return printed.replace (/\s*=\s*null\s*$/, ''); }
-            if (idx === 3) { return printed.replace (/^object(\s+\w+)(?:\s*=\s*null)?\s*$/, 'Dictionary<string, object>$1'); }
+            if (idx === 3) { return printed.replace (/^(?:object|Dictionary<string, object>\??)(\s+\w+)(?:\s*=\s*null)?\s*$/, 'Dictionary<string, object>$1'); }
         }
         const pt = h145C04ParamType (node);
         if (pt !== undefined && /^object\s+\w+/.test (printed)) {
@@ -23524,6 +23532,23 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
     if (typeof csharp.printCallExpression === 'function') {
         const upstreamCall = csharp.printCallExpression.bind (csharp);
         csharp.printCallExpression = (node, identation) => {
+            if (h144C04IsThisCall (node, 'safeBool') || h144C04IsThisCall (node, 'safeDict')) {
+                const arg0 = stripParens (node.arguments?.[0]);
+                const arg1 = stripParens (node.arguments?.[1]);
+                if (arg0?.kind === ts.SyntaxKind.Identifier && arg1?.kind === ts.SyntaxKind.NumericLiteral) {
+                    const recvDecl = h141C02ResolveDecl (csharp, arg0);
+                    if (recvDecl !== undefined && unifiedTupleDecls.has (recvDecl)) {
+                        const recvText = csharp.printNode (arg0, 0).trim ();
+                        const dflt = (node.arguments?.length >= 3) ? csharp.printNode (node.arguments[2], 0).trim () : undefined;
+                        if (h144C04IsThisCall (node, 'safeBool') && arg1.text === '0') {
+                            return (dflt !== undefined) ? `(${recvText}.Item1 ?? ${dflt})` : `${recvText}.Item1`;
+                        }
+                        if (h144C04IsThisCall (node, 'safeDict') && arg1.text === '1') {
+                            return (dflt !== undefined) ? `(${recvText}.Item2 ?? ${dflt})` : `${recvText}.Item2`;
+                        }
+                    }
+                }
+            }
             if (h144C04IsThisCall (node, 'safeValue')) {
                 const p = node.parent;
                 if (p?.kind === ts.SyntaxKind.BinaryExpression && p.right === node && p.operatorToken?.kind === ts.SyntaxKind.EqualsToken && p.left?.kind === ts.SyntaxKind.Identifier) {
@@ -23548,6 +23573,13 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
         }
         const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
         if (scope === undefined) { return printed; }
+        if (h145C04IsUnifiedTupleCall (decl.initializer) && /^\s*(?:List<object>|object)\s+\w+\s*=/.test (printed)) {
+            unifiedTupleDecls.add (decl);
+            const t = '(bool?, IDictionary<string, object>)';
+            const out = printed.replace (/^(\s*)(?:List<object>|object)(?=\s)/, '$1' + t);
+            recordDeclaredLocalLine (csharp, node, out);
+            return out;
+        }
         if (/^\s*List<object>\s+\w+\s*=.*\.ToList<object>\(\)$/.test (printed) && h145C04IsReadOnlySplitForBaseId (csharp, scope, decl)) {
             const out = printed.replace (/^(\s*)List<object>(?=\s)/, '$1List<string>').replace (/\.ToList<object>\(\)$/, '.ToList()');
             localMap.set (decl, 'List<string>');
@@ -23567,14 +23599,14 @@ export function installH145C04OmitAndContainerLocals (transpiler) {
             return out;
         };
         // 1. Proven this.omit(dict, ...) locals (including dict-only sign() overrides)
-        if (h144C04IsThisCall (init, 'omit') && (init.arguments?.length ?? 0) >= 2 && h145C04DictExprType (csharp, init.arguments[0], localMap) !== undefined) {
+        if (h144C04IsThisCall (init, 'omit') && (init.arguments?.length ?? 0) >= 2 && h145C04DictExprType (csharp, init.arguments[0], localMap, decl) !== undefined) {
             const writes = h144C04CollectWrites (csharp, scope, decl);
             if (writes !== undefined) {
                 let allDict = true;
                 let allConcrete = true;
                 for (const w of writes) {
                     if (w.kind !== 'assign') { allDict = false; break; }
-                    const wt = h145C04DictExprType (csharp, w.rhs, localMap);
+                    const wt = h145C04DictExprType (csharp, w.rhs, localMap, decl);
                     if (wt === undefined) { allDict = false; break; }
                     if (wt !== 'Dictionary<string, object>') { allConcrete = false; }
                 }
