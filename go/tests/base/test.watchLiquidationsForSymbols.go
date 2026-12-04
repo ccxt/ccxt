@@ -65,11 +65,11 @@ func testWatchLiquidationsForSymbolsBody(ch chan ccxt.AsyncResult[any], exchange
 				if r.Err != nil {
 					panic(r.Err)
 				}
-				var rValueBox []any = nil
-				if r.Value != nil {
-					rValueBox = ccxt.LiquidationsToList(r.Value)
+				if r.Value == nil {
+					response = nil
+				} else {
+					response = ccxt.LiquidationsToList(r.Value)
 				}
-				response = (UnWrapType(rValueBox))
 				now = time.Now().UnixMilli()
 				var isArray bool = (response != nil && reflect.TypeOf(response).Kind() == reflect.Slice)
 				Assert(isArray, "response must be an array")
