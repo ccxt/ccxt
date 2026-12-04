@@ -164,10 +164,7 @@ pub mod shared {
     /// approximated here by `has['fetchOHLCV']`). The caller fetches the candles
     /// and passes them to `validate_ticker_exception_for_percentage`.
     pub fn ticker_exception_needs_ohlcv(ex: Value, exchange: Value, ticker: Value) -> bool {
-        let e_message = match &ex {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        };
+        let e_message = ex.to_string();
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
@@ -190,10 +187,7 @@ pub mod shared {
     /// (first day of listing); otherwise rethrow (mirroring the TS
     /// `assert(eMessage === '', eMessage)`).
     pub async fn validate_ticker_exception_for_percentage(ex: Value, exchange: Value, ticker: Value, ohlcv: Value) {
-        let e_message = match &ex {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        };
+        let e_message = ex.to_string();
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {

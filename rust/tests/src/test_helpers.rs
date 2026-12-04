@@ -20,10 +20,7 @@ pub const EXT:  &str = "rs";
 
 /// True iff the string flag `arg` is present in the process argv.
 pub fn getCliArgValue(arg: Value) -> Value {
-    let target = match &arg {
-        Value::Str(s) => s.clone(),
-        other => ccxt::runtime::stringify_param(other).into(),
-    };
+    let target = arg.to_string();
     Value::Bool(std::env::args().any(|a| a == target))
 }
 
@@ -68,10 +65,7 @@ pub fn getEnvVars() -> Value {
 
 /// `dump(...)` — space-joined print, like `console.log`.
 pub fn dump(args: &[Value]) {
-    let parts: Vec<String> = args.iter().map(|v| match v {
-        Value::Str(s) => s.to_string(),
-        other => ccxt::runtime::stringify_param(other),
-    }).collect();
+    let parts: Vec<String> = args.iter().map(ToString::to_string).collect();
     println!("{}", parts.join(" "));
 }
 
@@ -166,10 +160,7 @@ pub fn assert<T: Truthy>(condition: T, optional_args: &[Value]) {
         return;
     }
     let message: String = optional_args.iter()
-        .map(|v| match v {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        })
+        .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(" ");
     if message.is_empty() {

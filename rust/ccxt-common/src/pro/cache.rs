@@ -151,7 +151,7 @@ pub trait CacheKey {
 impl CacheKey for Value {
     fn strict(&self) -> Option<&str> { self.as_str() }
     fn text(&self) -> std::borrow::Cow<'_, str> {
-        match self.as_str() { Some(s) => s.into(), None => crate::runtime::stringify_param(self).into() }
+        match self.as_str() { Some(s) => s.into(), None => self.to_string().into() }
     }
 }
 impl CacheKey for String {

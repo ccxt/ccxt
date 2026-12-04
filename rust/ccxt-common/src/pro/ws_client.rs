@@ -1320,7 +1320,7 @@ impl ClientHandle {
                 Arc::make_mut(m).insert(k.to_string(), val);
             }
             // a non-string key is stored under its text
-            other => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
+            other => { Arc::make_mut(m).insert(other.to_string(), val); }
         })
     }
     /// `sub[key] = val` on a subscription dict read from `client.subscriptions`: persists to the live client and updates `sub`.
@@ -1503,13 +1503,7 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
     if led || !client.flight_is_open(&hash) {
         return match settled {
             Some(Ok(v)) => v,
-            Some(Err(e)) => panic!(
-                "{}",
-                match &e {
-                    Value::Str(s) => s.clone(),
-                    v => crate::runtime::stringify_param(v).into(),
-                }
-            ),
+            Some(Err(e)) => panic!("{e}"),
             // A flight that never opened is not an error — the value it would
             // have carried is already in the venue's own cache, which is what
             // the caller reads next.
@@ -1529,13 +1523,7 @@ pub async fn ws_await_flight(handle: impl Into<Flight>) -> Value {
         if let Some(res) = client.flight_peek(&hash) {
             return match res {
                 Ok(v) => v,
-                Err(e) => panic!(
-                    "{}",
-                    match &e {
-                        Value::Str(s) => s.clone(),
-                        v => crate::runtime::stringify_param(v).into(),
-                    }
-                ),
+                Err(e) => panic!("{e}"),
             };
         }
         if !client.flight_is_open(&hash) {

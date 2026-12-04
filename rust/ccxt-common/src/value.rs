@@ -1656,7 +1656,7 @@ pub(crate) fn ws_sub_field_insert(sub: &mut Value, key: &Value, val: Value) {
                 try_ws_sub_field_write(m, k, &val);
                 Arc::make_mut(m).insert(k.to_string(), val);
             }
-            other => { Arc::make_mut(m).insert(crate::runtime::stringify_param(other), val); }
+            other => { Arc::make_mut(m).insert(other.to_string(), val); }
         }
     }
 }

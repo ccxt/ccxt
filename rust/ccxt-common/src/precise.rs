@@ -455,7 +455,7 @@ pub struct Precise {
 impl Precise {
     /// TS `new Precise(s)`: the digits of `s` without the point, `decimals` the count after it minus any exponent.
     pub fn new(v: crate::Value) -> Precise {
-        let text = crate::runtime::stringify_param(&v);
+        let text = v.to_string();
         let (body, modifier) = match text.find(['e', 'E']) {
             Some(e) => (&text[..e], text[e + 1..].parse::<i64>().unwrap_or(0)),
             None => (text.as_str(), 0),
@@ -546,12 +546,12 @@ impl Precise {
 pub trait PreciseArg {
     /// `None` for an undefined operand.
     fn precise_null(&self) -> bool;
-    /// The operand's text, exactly as `stringify_param` prints its boxed `Value` (`"null"` for an undefined one).
+    /// The operand's text, matching `Display` on its boxed `Value` (`"null"` for an undefined one).
     fn precise_text(&self) -> std::borrow::Cow<'_, str>;
 }
 impl PreciseArg for crate::Value {
     fn precise_null(&self) -> bool { matches!(self, crate::Value::Null) }
-    fn precise_text(&self) -> std::borrow::Cow<'_, str> { match self.as_str() { Some(s) => s.into(), None => crate::runtime::stringify_param(self).into() } }
+    fn precise_text(&self) -> std::borrow::Cow<'_, str> { match self.as_str() { Some(s) => s.into(), None => self.to_string().into() } }
 }
 impl PreciseArg for Option<String> {
     fn precise_null(&self) -> bool { self.is_none() }

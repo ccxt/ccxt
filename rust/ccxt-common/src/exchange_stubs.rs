@@ -16,7 +16,6 @@
 #![allow(non_snake_case, dead_code, unused_variables)]
 
 use crate::exchange::Exchange;
-use crate::runtime::stringify_param;
 use crate::{ExchangeError, Value};
 use crate::value::ScalarRef;
 use chrono::{Datelike, TimeZone, Utc};
@@ -201,7 +200,7 @@ fn urlencode_nested_walk(prefix: &str, v: &Value, out: &mut Vec<String>) {
             out.push(format!(
                 "{}={}",
                 prefix,
-                crate::exchange::url_pct(&stringify_param(scalar))
+                crate::exchange::url_pct(&scalar.to_string())
             ));
         }
     }
@@ -546,7 +545,7 @@ fn value_cmp(a: &Value, b: &Value) -> std::cmp::Ordering {
     };
     match (num(a), num(b)) {
         (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-        _ => stringify_param(a).cmp(&stringify_param(b)),
+        _ => a.to_string().cmp(&b.to_string()),
     }
 }
 
@@ -634,7 +633,7 @@ fn scalar_key(key: &impl crate::value::ScalarArg) -> Value {
 }
 
 fn key_str(key: &Value) -> String {
-    stringify_param(key)
+    key.to_string()
 }
 
 /// Parses an int / decimal string / 0x-prefixed hex string into an unsigned big integer
@@ -766,10 +765,7 @@ impl Exchange {
     /// exchanges that re-throw with a contextual prefix in their
     /// catch arms (grvt.transfer is the canonical case).
     pub fn exception_message(&self, exc: impl Into<Value>, _optional_args: &[Value]) -> Value {
-        let s = match exc.into() {
-            Value::Str(s) => s,
-            other => crate::runtime::stringify_param(&other).into(),
-        };
+        let s = exc.into().to_string();
         let n = s.chars().count().min(100_000);
         Value::Str(s.chars().take(n).collect())
     }
@@ -1448,14 +1444,14 @@ impl Exchange {
     /// `handleHttpStatusCode(code, reason, url, method, body)` — throws the
     /// `httpExceptions` class for the status; a status outside the table passes.
     pub fn handle_http_status_code(&self, code: Value, reason: Value, url: Value, method: Value, body: Value) {
-        let code_as_string = Value::Str(stringify_param(&code).into());
+        let code_as_string = Value::Str(code.to_string().into());
         if let Some(error_class) = self.httpExceptions.get(code_as_string.as_str().unwrap_or_default()) {
             let message = [&self.id, &method, &url, &code_as_string, &reason, &body]
                 .iter()
-                .map(|part| stringify_param(part))
+                .map(|part| part.to_string())
                 .collect::<Vec<_>>()
                 .join(" ");
-            panic!("{}", crate::exchange_errors::create_error(&stringify_param(error_class), message));
+            panic!("{}", crate::exchange_errors::create_error(&error_class.to_string(), message));
         }
     }
 
@@ -1887,7 +1883,7 @@ impl Exchange {
                         pairs.push(format!(
                             "{}={}",
                             key,
-                            crate::exchange::url_pct(&stringify_param(item))
+                            crate::exchange::url_pct(&item.to_string())
                         ));
                     }
                 }
@@ -1895,7 +1891,7 @@ impl Exchange {
                     pairs.push(format!(
                         "{}={}",
                         key,
-                        crate::exchange::url_pct(&stringify_param(other))
+                        crate::exchange::url_pct(&other.to_string())
                     ));
                 }
             }
@@ -2175,7 +2171,7 @@ impl Exchange {
                     _ => Some(s.to_string()),
                 }
             }
-            _ => Some(stringify_param(&v)),
+            _ => Some(v.to_string()),
         }
     }
 
@@ -2353,7 +2349,7 @@ impl Exchange {
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
         // a numeric key orders list rows by that position, any other key orders dict rows by that field
-        let name = stringify_param(&key);
+        let name = key.to_string();
         let index = name.parse::<usize>().ok();
         items.sort_by(|a, b| {
             let (av, bv) = match index {
@@ -2379,7 +2375,7 @@ impl Exchange {
             _ => return crate::value::List::default(),
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
-        let (n1, n2) = (stringify_param(&k1), stringify_param(&k2));
+        let (n1, n2) = (k1.to_string(), k2.to_string());
         let (i1, i2) = (n1.parse::<usize>().ok(), n2.parse::<usize>().ok());
         items.sort_by(|a, b| {
             let (a1, b1) = match i1 {
@@ -2508,7 +2504,7 @@ impl Exchange {
         use base64::{engine::general_purpose::STANDARD, Engine as _};
         let pem = match self.read_file(path.clone()) {
             Value::Str(s) => s.to_string(),
-            _ => panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() could not read the DH_param file: {}", self.id, stringify_param(&path)))),
+            _ => panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() could not read the DH_param file: {}", self.id, path))),
         };
         let cleaned: String = pem
             .lines()
@@ -2523,7 +2519,7 @@ impl Exchange {
         fn fail_with(id: &str, msg: &str) -> ! {
             panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() {}", id, msg)))
         }
-        let id = stringify_param(&self.id);
+        let id = self.id.to_string();
         let fail = |msg: &str| fail_with(&id, msg);
         let mut pos: usize = 0;
         let read_byte = |pos: &mut usize| -> usize {
@@ -2618,8 +2614,8 @@ impl Exchange {
             _ => None,
         };
         if parsed.is_none() {
-            let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
-            let message = format!("{} {} option {} must be a boolean", stringify_param(&self.id), label, stringify_param(&option_name));
+            let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", method_name) };
+            let message = format!("{} {} option {} must be a boolean", self.id, label, option_name);
             panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
         }
         Value::Bool(parsed == Some(true))
@@ -2630,8 +2626,8 @@ impl Exchange {
             Value::Null | Value::Int(_) => value,
             Value::Float(f) if f.is_finite() && f == f.trunc() => Value::Int(f as i64),
             _ => {
-                let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
-                let message = format!("{} {} option {} must be an integer", stringify_param(&self.id), label, stringify_param(&option_name));
+                let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", method_name) };
+                let message = format!("{} {} option {} must be an integer", self.id, label, option_name);
                 panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
             }
         }
@@ -3010,8 +3006,8 @@ impl Exchange {
         let Value::Arr(a) = v else { return Default::default() };
         let mut a = Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone());
         a.sort_by(|x, y| {
-            let xs = crate::runtime::stringify_param(x);
-            let ys = crate::runtime::stringify_param(y);
+            let xs = x.to_string();
+            let ys = y.to_string();
             xs.cmp(&ys)
         });
         Arc::new(a)
@@ -3115,7 +3111,7 @@ impl Exchange {
     pub fn ensure_whitelisted_file(&self, p: &Value) {
         let path = match p {
             Value::Str(s) => s.to_string(),
-            _ => panic!("invalid file path: {}", stringify_param(p)),
+            _ => panic!("invalid file path: {}", p),
         };
         let exts = ["ccxtfile", "pem", "wasm"];
         if exts.iter().any(|ext| path.ends_with(&format!(".{}", ext))) {
@@ -3146,10 +3142,7 @@ impl Exchange {
             Value::Str(s) => s.to_string(),
             _ => return Value::Bool(false),
         };
-        let body = match &content {
-            Value::Str(s) => s.to_string(),
-            other => stringify_param(other).into(),
-        };
+        let body = content.to_string();
         Value::Bool(std::fs::write(&*path, body).is_ok())
     }
     pub fn get_temp_dir(&self) -> Value {
@@ -3160,7 +3153,7 @@ impl Exchange {
     }
     pub fn get_property(&self, obj: Value, key: Value) -> Value {
         match obj {
-            Value::Dict(m) => m.get(stringify_param(&key).as_str()).cloned().unwrap_or(Value::Null),
+            Value::Dict(m) => m.get(key.to_string().as_str()).cloned().unwrap_or(Value::Null),
             _ => Value::Null,
         }
     }
@@ -3223,7 +3216,7 @@ impl Exchange {
         };
         let pairs: Vec<String> = m
             .iter()
-            .map(|(k, v)| format!("{}={}", k, stringify_param(v)))
+            .map(|(k, v)| format!("{}={}", k, v))
             .collect();
         pairs.join("&")
         })
@@ -3360,7 +3353,7 @@ impl Exchange {
     /// `log(msg)` — debug print.
     pub fn log(&self, msg: Value) {
         if matches!(self.verbose, Value::Bool(true)) {
-            println!("[ccxt] {}", crate::runtime::stringify_param(&msg));
+            println!("[ccxt] {}", msg);
         }
     }
 
@@ -3375,9 +3368,9 @@ impl Exchange {
         // stringify a missing value into the literal "null".
         match n.scalar() {
             ScalarRef::Null => None,
-            ScalarRef::Num(v) => Some(stringify_param(&v)),
+            ScalarRef::Num(v) => Some(v.to_string()),
             ScalarRef::Str(s) => Some(s.to_string()),
-            ScalarRef::Other(v) => Some(stringify_param(v)),
+            ScalarRef::Other(v) => Some(v.to_string()),
         }
     }
 
@@ -3393,7 +3386,7 @@ impl Exchange {
     }
 
     pub fn parse_timeframe(&self, tf: impl crate::value::ScalarArg) -> i64 {
-        let s = match tf.scalar() { ScalarRef::Str(s) => s.to_string(), ScalarRef::Null => stringify_param(&Value::Null), ScalarRef::Num(v) => stringify_param(&v), ScalarRef::Other(v) => stringify_param(v) };
+        let s = match tf.scalar() { ScalarRef::Str(s) => s.to_string(), ScalarRef::Null => "null".to_string(), ScalarRef::Num(v) => v.to_string(), ScalarRef::Other(v) => v.to_string() };
         let last = s.chars().last().unwrap_or('m');
         let num: i64 = s[..s.len().saturating_sub(1)].parse().unwrap_or(0);
         match last {
@@ -3412,7 +3405,7 @@ impl Exchange {
     /// Scientific notation (`1e-4` → 4, `1e4` → -4); otherwise the
     /// number of fractional digits after stripping trailing zeros.
     pub fn precision_from_string(&self, s: Value) -> i64 {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         if let Some(idx) = s.find(['e', 'E']) {
             let exp: i64 = s[idx + 1..].parse().unwrap_or(0);
             return -exp;
@@ -3434,10 +3427,10 @@ impl Exchange {
         optional_args: &[Value],
     ) -> Value {
         let n_s = match n.scalar() {
-            ScalarRef::Null => stringify_param(&Value::Null),
-            ScalarRef::Num(v) => stringify_param(&v),
+            ScalarRef::Null => "null".to_string(),
+            ScalarRef::Num(v) => v.to_string(),
             ScalarRef::Str(s) => s.to_string(),
-            ScalarRef::Other(v) => stringify_param(v),
+            ScalarRef::Other(v) => v.to_string(),
         };
         let prec_f: f64 = match &precision {
             Value::Int(i) => *i as f64,
@@ -3467,7 +3460,7 @@ impl Exchange {
     }
 
     pub fn capitalize(&self, s: Value) -> String {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         let mut c = s.chars();
         match c.next() {
             None => String::new(),
@@ -3476,7 +3469,7 @@ impl Exchange {
     }
 
     pub fn encode_uri_component(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         Value::Str(
             s.bytes()
                 .map(|b| match b {
@@ -3490,7 +3483,7 @@ impl Exchange {
     }
 
     pub fn string_to_chars_array(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         Value::Array(s.chars().map(|c| Value::Str(c.to_string().into())).collect())
     }
 
@@ -3501,7 +3494,7 @@ impl Exchange {
     /// `extract_params(path)` — pulls `{name}` placeholders from a URL
     /// template. Returns a Value::Array of names.
     pub fn extract_params(&self, path: Value) -> Value {
-        let p = stringify_param(&path);
+        let p = path.to_string();
         let mut out: Vec<Value> = vec![];
         let mut chars = p.chars().peekable();
         while let Some(c) = chars.next() {
