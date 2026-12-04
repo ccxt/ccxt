@@ -134,6 +134,10 @@ class SafeStringDefaultFidelityTest {
         assertEquals("-1.5", SafeMethods.safeString(map("k", -1.5d), "k"));
         assertEquals("0.123", SafeMethods.safeString(map("k", 0.123d), "k"),
                 "TS test: floatNumeric 0.123 -> '0.123'");
+        assertEquals("0", SafeMethods.safeString(map("k", -0.0d), "k"));
+        assertEquals("0.0000001", SafeMethods.safeString(map("k", 1e-7d), "k"));
+        assertEquals("7359460000000000000000", SafeMethods.safeString(map("k", 7.35946e+21d), "k"));
+        assertEquals("9007199254740992", SafeMethods.safeString(map("k", 9007199254740992.0d), "k"));
     }
 
     @Test

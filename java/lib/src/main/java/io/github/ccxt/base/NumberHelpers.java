@@ -49,18 +49,21 @@ public class NumberHelpers {
         }
 
         double parsedX = toDouble(x);
+        return decimalToPrecision(parsedX, x, roundingMode, numPrecisionDigits, countMode, padMode);
+    }
 
+    private static String decimalToPrecision(double parsedX, Object rawX, int roundingMode, double numPrecisionDigits, int countMode, int padMode) {
         // negative precision: scale to power of 10
         if (numPrecisionDigits < 0) {
             double toNearest = Math.pow(10, Math.abs((int) (-numPrecisionDigits)));
             if (roundingMode == ROUND) {
-                String res = DecimalToPrecision(parsedX / toNearest, ROUND, 0, DECIMAL_PLACES, padMode);
+                String res = decimalToPrecision(parsedX / toNearest, null, ROUND, 0, DECIMAL_PLACES, padMode);
                 double r = Double.parseDouble(res);
-                return NumberToString(toNearest * r);
+                return doubleToPlain(toNearest * r);
             }
             if (roundingMode == TRUNCATE) {
                 double v = parsedX - (parsedX % toNearest);
-                return NumberToString(v);
+                return doubleToPlain(v);
             }
         }
 
@@ -68,12 +71,12 @@ public class NumberHelpers {
         if (countMode == TICK_SIZE) {
             int newNumPrecisionDigits = tickPrecision(numPrecisionDigits);
             if (newNumPrecisionDigits < 0) {
-                String precisionDigitsString = DecimalToPrecision(numPrecisionDigits, ROUND, 22, DECIMAL_PLACES, NO_PADDING);
-                newNumPrecisionDigits = PrecisionFromString(precisionDigitsString);
+                String precisionDigitsString = decimalToPrecision(numPrecisionDigits, null, ROUND, 22, DECIMAL_PLACES, NO_PADDING);
+                newNumPrecisionDigits = precisionFromString(precisionDigitsString);
             }
 
             if (roundingMode == TRUNCATE) {
-                String xStr = NumberToString(parsedX);
+                String xStr = doubleToPlain(parsedX);
                 String truncatedX = truncateToString(xStr, Math.max(0, newNumPrecisionDigits));
                 parsedX = Double.parseDouble(truncatedX);
 
@@ -87,13 +90,13 @@ public class NumberHelpers {
                     String result = String.format(java.util.Locale.ROOT, "%." + newNumPrecisionDigits + "f", parsedX);
                     return stripTrailingZeros(result);
                 }
-                return DecimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
+                return decimalToPrecision(parsedX, null, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
             }
 
             double missing = parsedX % numPrecisionDigits;
-            missing = Double.parseDouble(DecimalToPrecision(missing, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
-            String fpError = DecimalToPrecision(missing / numPrecisionDigits, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
-            int fpErrorResult = PrecisionFromString(fpError);
+            missing = Double.parseDouble(decimalToPrecision(missing, null, ROUND, 8, DECIMAL_PLACES, NO_PADDING));
+            String fpError = decimalToPrecision(missing / numPrecisionDigits, null, ROUND, Math.max(newNumPrecisionDigits, 8), DECIMAL_PLACES, NO_PADDING);
+            int fpErrorResult = precisionFromString(fpError);
 
             if (fpErrorResult != 0) {
                 if (roundingMode == ROUND) {
@@ -114,11 +117,11 @@ public class NumberHelpers {
                     parsedX = parsedX - missing;
                 }
             }
-            return DecimalToPrecision(parsedX, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
+            return decimalToPrecision(parsedX, null, ROUND, newNumPrecisionDigits, DECIMAL_PLACES, padMode);
         }
 
         // String-based rounding/truncation, ported from C#
-        String str = NumberToString(x);
+        String str = (rawX == null) ? doubleToPlain(parsedX) : NumberToString(rawX);
         if (str == null) return null;
 
         boolean isNegative = str.charAt(0) == '-';
@@ -245,6 +248,11 @@ public class NumberHelpers {
     public static int PrecisionFromString(Object value2) {
         if (value2 == null) return 0;
         String value = (value2 instanceof String) ? (String) value2 : String.valueOf(value2);
+        return precisionFromString(value);
+    }
+
+    private static int precisionFromString(String value) {
+        if (value == null) return 0;
 
         int ePos = Math.max(value.indexOf('e'), value.indexOf('E'));
         if (ePos >= 0) {

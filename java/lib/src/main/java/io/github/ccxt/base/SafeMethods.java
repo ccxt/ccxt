@@ -160,9 +160,9 @@ public final class SafeMethods {
     //   prop2 / getValueFromKeysInArray  same skip rule for every extra key
     //
     // JS cannot tell `1` and `1.0` apart, so `String (1.0)` is "1". The Java JSON
-    // parser yields a Double for "1.0"; NumberHelpers.NumberToString collapses
-    // integral doubles the same way (PHP/C#/Go do too; python str (1.0) is "1.0" —
-    // we follow TS). Non-finite numbers are not coercible, per Number.isFinite.
+    // parser yields a Double for "1.0"; integral doubles collapse via Long.toString
+    // and non-integral doubles via BigDecimal.toPlainString (matching TS; python str
+    // (1.0) is "1.0"). Non-finite numbers are not coercible, per Number.isFinite.
 
     /** TS `String (x)` when the value is string-coercible, otherwise null (caller applies the default). */
     private static String stringValueOrNull(Object value) {
@@ -194,7 +194,11 @@ public final class SafeMethods {
         }
         double d = number.doubleValue();
         if (Double.isNaN(d) || Double.isInfinite(d)) return null;
-        return NumberHelpers.NumberToString(d);
+        long asLong = (long) d;
+        if ((double) asLong == d && asLong < 9007199254740992L && asLong > -9007199254740992L) {
+            return Long.toString(asLong);
+        }
+        return java.math.BigDecimal.valueOf(d).stripTrailingZeros().toPlainString();
     }
 
     /** TS `$default`: a String default is returned verbatim, other types are not representable. */
