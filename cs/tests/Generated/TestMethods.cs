@@ -179,7 +179,7 @@ public partial class testMainClass
                 string? fullKey = ((string)(add(add(exchangeId, "_"), credential)));
                 string credentialEnvName = fullKey.ToUpper(); // example: KRAKEN_APIKEY
                 object envVars = getEnvVars();
-                object credentialValue = (inOp(envVars, credentialEnvName)) ? getValue(envVars, credentialEnvName) : null;
+                object credentialValue = exchange.safeString2(envVars, ("CCXT_" + credentialEnvName), credentialEnvName);
                 if ((credentialValue != null) && !isEqual(credentialValue, ""))
                 {
                     setExchangeProp(exchange, credential, credentialValue);
