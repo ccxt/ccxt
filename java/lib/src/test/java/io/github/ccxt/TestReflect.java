@@ -4,7 +4,7 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.util.*;
 
-/** Test-only reflective dispatch relocated from Helpers after library call sites reached zero. */
+/** Test-only reflective dispatch for Java unit tests. */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class TestReflect {
     private TestReflect() {}

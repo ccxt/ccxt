@@ -393,7 +393,7 @@ public class NumberHelpers {
     }
 
     // -----------------------------
-    // Helpers
+    // Internal utilities
     // -----------------------------
 
     private static final double[] POW10 = {

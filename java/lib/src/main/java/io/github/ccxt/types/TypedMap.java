@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * Base of every dict-shaped unified type: a VIEW over the raw payload the transpiled core
  * produced. The public fields are projections; the object itself is still that same
- * {@code Map<String, Object>}, so Helpers.GetValue / safe* / extend / json and any transpiled
+ * {@code Map<String, Object>}, so Map.get / safe* / extend / json and any transpiled
  * consumer of another core's result keep working on a typed value without an inverse conversion.
  * Wrapping is idempotent: constructing a view over a view shares the innermost map.
  */

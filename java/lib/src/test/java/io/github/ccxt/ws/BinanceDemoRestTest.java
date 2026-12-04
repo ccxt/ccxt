@@ -2,7 +2,6 @@ package io.github.ccxt.ws;
 
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
-import io.github.ccxt.Helpers;
 
 import java.util.HashMap;
 import java.util.List;

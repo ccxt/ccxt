@@ -2524,6 +2524,20 @@ public class BaseExchange implements SharedExchangeSurface {
         return error;
     }
 
+    // spawn tasks: the arguments are passed by value, so the call site captures no local
+    public interface Task1<A> { void run(A a); }
+    public interface Task2<A, B> { void run(A a, B b); }
+    public interface Task3<A, B, C> { void run(A a, B b, C c); }
+    public interface Task4<A, B, C, D> { void run(A a, B b, C c, D d); }
+    public interface Task5<A, B, C, D, E> { void run(A a, B b, C c, D d, E e); }
+    public interface Task6<A, B, C, D, E, F> { void run(A a, B b, C c, D d, E e, F f); }
+
+    // spawnWithResult calls: same by-value binding, and the call's value is kept
+    public interface Call1<A> { Object call(A a) throws Exception; }
+    public interface Call2<A, B> { Object call(A a, B b) throws Exception; }
+    public interface Call3<A, B, C> { Object call(A a, B b, C c) throws Exception; }
+    public interface Call4<A, B, C, D> { Object call(A a, B b, C c, D d) throws Exception; }
+
     /**
      * Fire-and-forget async task (matches JS spawn() / C# Task.Run()).
      * Used for fetching order book snapshots while WS loop continues.
@@ -2533,12 +2547,12 @@ public class BaseExchange implements SharedExchangeSurface {
     }
 
     // `this.spawn(this::m, a..)`: the arguments are bound by value, so the call site holds no lambda
-    public <A> void spawn(Helpers.Task1<A> f, A a) { spawn(() -> f.run(a)); }
-    public <A, B> void spawn(Helpers.Task2<A, B> f, A a, B b) { spawn(() -> f.run(a, b)); }
-    public <A, B, C> void spawn(Helpers.Task3<A, B, C> f, A a, B b, C c) { spawn(() -> f.run(a, b, c)); }
-    public <A, B, C, D> void spawn(Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { spawn(() -> f.run(a, b, c, d)); }
-    public <A, B, C, D, E> void spawn(Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { spawn(() -> f.run(a, b, c, d, e)); }
-    public <A, B, C, D, E, F> void spawn(Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { spawn(() -> f.run(a, b, c, d, e, g)); }
+    public <A> void spawn(Task1<A> f, A a) { spawn(() -> f.run(a)); }
+    public <A, B> void spawn(Task2<A, B> f, A a, B b) { spawn(() -> f.run(a, b)); }
+    public <A, B, C> void spawn(Task3<A, B, C> f, A a, B b, C c) { spawn(() -> f.run(a, b, c)); }
+    public <A, B, C, D> void spawn(Task4<A, B, C, D> f, A a, B b, C c, D d) { spawn(() -> f.run(a, b, c, d)); }
+    public <A, B, C, D, E> void spawn(Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { spawn(() -> f.run(a, b, c, d, e)); }
+    public <A, B, C, D, E, F> void spawn(Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { spawn(() -> f.run(a, b, c, d, e, g)); }
 
     /**
      * Run a task on the virtual executor after a delay (TS `this.delay(ms, this.method, ...args)`).
@@ -2554,12 +2568,12 @@ public class BaseExchange implements SharedExchangeSurface {
             }
         });
     }
-    public <A> void scheduleCallback(Object delayMs, Helpers.Task1<A> f, A a) { scheduleCallback(delayMs, () -> f.run(a)); }
-    public <A, B> void scheduleCallback(Object delayMs, Helpers.Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, () -> f.run(a, b)); }
-    public <A, B, C> void scheduleCallback(Object delayMs, Helpers.Task3<A, B, C> f, A a, B b, C c) { scheduleCallback(delayMs, () -> f.run(a, b, c)); }
-    public <A, B, C, D> void scheduleCallback(Object delayMs, Helpers.Task4<A, B, C, D> f, A a, B b, C c, D d) { scheduleCallback(delayMs, () -> f.run(a, b, c, d)); }
-    public <A, B, C, D, E> void scheduleCallback(Object delayMs, Helpers.Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e)); }
-    public <A, B, C, D, E, F> void scheduleCallback(Object delayMs, Helpers.Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e, g)); }
+    public <A> void scheduleCallback(Object delayMs, Task1<A> f, A a) { scheduleCallback(delayMs, () -> f.run(a)); }
+    public <A, B> void scheduleCallback(Object delayMs, Task2<A, B> f, A a, B b) { scheduleCallback(delayMs, () -> f.run(a, b)); }
+    public <A, B, C> void scheduleCallback(Object delayMs, Task3<A, B, C> f, A a, B b, C c) { scheduleCallback(delayMs, () -> f.run(a, b, c)); }
+    public <A, B, C, D> void scheduleCallback(Object delayMs, Task4<A, B, C, D> f, A a, B b, C c, D d) { scheduleCallback(delayMs, () -> f.run(a, b, c, d)); }
+    public <A, B, C, D, E> void scheduleCallback(Object delayMs, Task5<A, B, C, D, E> f, A a, B b, C c, D d, E e) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e)); }
+    public <A, B, C, D, E, F> void scheduleCallback(Object delayMs, Task6<A, B, C, D, E, F> f, A a, B b, C c, D d, E e, F g) { scheduleCallback(delayMs, () -> f.run(a, b, c, d, e, g)); }
 
     /**
      * Start an async call on the virtual executor and return a Future that resolves with
@@ -2582,10 +2596,10 @@ public class BaseExchange implements SharedExchangeSurface {
         });
         return fut;
     }
-    public <A> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call1<A> f, A a) { return spawnWithResult(() -> f.call(a)); }
-    public <A, B> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call2<A, B> f, A a, B b) { return spawnWithResult(() -> f.call(a, b)); }
-    public <A, B, C> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call3<A, B, C> f, A a, B b, C c) { return spawnWithResult(() -> f.call(a, b, c)); }
-    public <A, B, C, D> io.github.ccxt.ws.Future spawnWithResult(Helpers.Call4<A, B, C, D> f, A a, B b, C c, D d) { return spawnWithResult(() -> f.call(a, b, c, d)); }
+    public <A> io.github.ccxt.ws.Future spawnWithResult(Call1<A> f, A a) { return spawnWithResult(() -> f.call(a)); }
+    public <A, B> io.github.ccxt.ws.Future spawnWithResult(Call2<A, B> f, A a, B b) { return spawnWithResult(() -> f.call(a, b)); }
+    public <A, B, C> io.github.ccxt.ws.Future spawnWithResult(Call3<A, B, C> f, A a, B b, C c) { return spawnWithResult(() -> f.call(a, b, c)); }
+    public <A, B, C, D> io.github.ccxt.ws.Future spawnWithResult(Call4<A, B, C, D> f, A a, B b, C c, D d) { return spawnWithResult(() -> f.call(a, b, c, d)); }
 
     // NOTE: loadOrderBook (hand-written, void, WS-snapshot friendly) lives in Exchange.java
     // together with fetchRestOrderBookSafe, since both belong to the Exchange trading tier
