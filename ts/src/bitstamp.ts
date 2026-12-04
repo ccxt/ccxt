@@ -1655,16 +1655,13 @@ export default class bitstamp extends Exchange {
             const code = this.safeString (currency, 'code');
             if ((codes === undefined) || (this.inArray (code, codes))) {
                 const feeEntries = this.safeList (responseByCurrencyId, currencyId, []);
-                const result = this.depositWithdrawFee (feeEntries);
+                const feeEntriesLength = feeEntries.length;
                 const networks: Dict = {};
-                for (let j = 0; j < feeEntries.length; j++) {
+                let withdrawFee: Num = undefined;
+                for (let j = 0; j < feeEntriesLength; j++) {
                     const networkEntry = this.safeDict (feeEntries, j);
                     const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'network'), code);
-                    const withdrawFee = this.safeNumber (networkEntry, 'fee');
-                    result['withdraw'] = {
-                        'fee': withdrawFee,
-                        'percentage': undefined,
-                    };
+                    withdrawFee = this.safeNumber (networkEntry, 'fee');
                     if (networkCode !== undefined) {
                         networks[networkCode] = {
                             'withdraw': {
@@ -1677,6 +1674,13 @@ export default class bitstamp extends Exchange {
                             },
                         };
                     }
+                }
+                const result = this.depositWithdrawFee (feeEntries);
+                if (feeEntriesLength > 0) {
+                    result['withdraw'] = {
+                        'fee': withdrawFee,
+                        'percentage': undefined,
+                    };
                 }
                 result['networks'] = networks;
                 depositWithdrawFees[code as string] = result;
