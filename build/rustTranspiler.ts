@@ -15003,15 +15003,14 @@ function h143r06ReduceClones(content: string): string {
     return h143r06ApplyDisjoint(content, edits);
 }
 // ---- H144-R06: container & temp clone elimination ----
-const H144R06_KEY_READ_SAFE = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
-const H144R06_R05_SKIP = new Set(['apiKey', 'symbol', 'walletAddress', 'limit', 'type_var', 'quote', 'timeframe', 'secret', 'base']);
 function h144r06BorrowCachePut(content: string): string {
     if (!content.includes('CacheStore::put(') && !content.includes('CacheShelves::put2(')) return content;
+    const r05Skip = new Set(['apiKey', 'symbol', 'walletAddress', 'limit', 'type_var', 'quote', 'timeframe', 'secret', 'base']);
     const rx = /^([ \t]*Cache(?:Store::put|Shelves::put2)\(&mut self\.[A-Za-z_]\w*, [^;]+, )([A-Za-z_]\w*)\.clone\(\)(\);)$/;
     return content.split('\n').map(line => {
         if (line.trimStart().startsWith('//') || !line.includes('.clone()')) return line;
         const m = rx.exec(line);
-        if (m === null || m[2] === 'self' || H144R06_R05_SKIP.has(m[2])) return line;
+        if (m === null || m[2] === 'self' || r05Skip.has(m[2])) return line;
         return `${m[1]}&${m[2]}${m[3]}`;
     }).join('\n');
 }
@@ -15063,12 +15062,12 @@ function h144r06EliminateTempClones(content: string): string {
             .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\), _ => Value::Null \}\) == Value::Null/g, '!matches!($1, Some(Value::Dict(_)))')
             .replace(/Some\(__v\) if matches!\(__v, Value::Arr\(_\)\) => __v\.clone\(\),/g, 'Some(Value::Arr(__a)) => Value::from(__a),')
             .replace(/Some\(__v\) if matches!\(__v, Value::Dict\(_\)\) => __v\.clone\(\),/g, 'Some(Value::Dict(__d)) => Value::from(__d),')
-            .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if !matches!\(__v, Value::Null\) && !matches!\(__v, Value::Str\(__s\) if __s\.is_empty\(\)\) => __v\.clone\(\), _ => (Value::Null|Value::Int\(-?\d+\)) \}\)/g, '$1.filter(|__v| !matches!(__v, Value::Null) && !matches!(__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or($2)')
+            .replace(/\(match ([A-Za-z_]\w*\.get\("[^"\\]*"\)) \{ Some\(__v\) if !matches!\(__v, Value::Null\) && !matches!\(__v, Value::Str\(__s\) if __s\.is_empty\(\)\) => __v\.clone\(\), _ => (Value::Null|Value::Int\(-?\d+\)) \}\)/g, '$1.filter(|__v| !matches!(*__v, Value::Null) && !matches!(*__v, Value::Str(__s) if __s.is_empty())).cloned().unwrap_or($2)')
             .replace(safeStrCmpRe, (_all, getExpr, op, lit) => {
                 const miss = op === '==' ? 'false' : 'true';
-                return `(match ${getExpr} { Some(Value::Str(__s)) if !__s.is_empty() => __s.as_ref() ${op} ${lit}, Some(Value::Int(__n)) => __n.to_string() ${op} ${lit}, Some(Value::Float(__f)) => __f.to_string() ${op} ${lit}, _ => ${miss} })`;
+                return `(match ${getExpr} { Some(Value::Str(__s)) if !__s.is_empty() => &**__s ${op} ${lit}, Some(Value::Int(__n)) => __n.to_string() ${op} ${lit}, Some(Value::Float(__f)) => __f.to_string() ${op} ${lit}, _ => ${miss} })`;
             })
-            .replace(/Some\(Value::Str\(__s\)\) if !__s\.is_empty\(\) => Value::Str\(__s\.clone\(\)\),/g, 'Some(Value::Str(__s)) if !__s.is_empty() => Value::from(__s.as_ref()),');
+            .replace(/Some\(Value::Str\(__s\)\) if !__s\.is_empty\(\) => Value::Str\(__s\.clone\(\)\),/g, 'Some(Value::Str(__s)) if !__s.is_empty() => Value::from(&**__s),');
         const arcArr = l
             .replace(/Some\(Value::Arr\(__a\)\) => Some\(__a\.clone\(\)\),/g, 'Some(Value::Arr(__a)) => Some(std::sync::Arc::clone(__a)),')
             .replace(/Some\(Value::Arr\(__a\)\) => __a\.clone\(\),/g, 'Some(Value::Arr(__a)) => std::sync::Arc::clone(__a),');
@@ -15101,6 +15100,7 @@ function h144r06OwnedDeclOk(code: string, fnStart: number, open: number, pos: nu
     return !heads.some(h => /\b(?:loop|while|for)\b|\|/.test(h));
 }
 function h144r06DeferInfoAndMoves(content: string): string {
+    const keyReadSafe = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
     // 0. Eliminate `paramsOmitted = params.clone()` in generated `handle_param_*` helpers
     content = content.replace(
         /^([ \t]*)let mut paramsOmitted: Value = params\.clone\(\);\n([ \t]*)if \(([^\n]+)\) \{\n([ \t]*)paramsOmitted = self\.omit\(params, ([^\n]+), &\[\]\);\n[ \t]*\}\n([ \t]*)return \(([^\n]+), if let Value::Dict\(__d\) = paramsOmitted \{ __d \} else \{ Default::default\(\) \}\);$/gm,
@@ -15169,7 +15169,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
             if (pre.endsWith('&mut ')) return;
             if (/^\s*=(?!=)/.test(post) && !/[!<>=&|]\s*$/.test(pre)) return;
             if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
-            if (H144R06_KEY_READ_SAFE.test(pre)) {
+            if (keyReadSafe.test(pre)) {
                 if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
                 if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
             }
@@ -15237,7 +15237,7 @@ function h144r06DeferInfoAndMoves(content: string): string {
             const pre = masked.slice(Math.max(rowEnd, uPos - 56), uPos);
             const post = masked.slice(uPos + name.length, uPos + name.length + 12);
             if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
-            if (H144R06_KEY_READ_SAFE.test(pre)) {
+            if (keyReadSafe.test(pre)) {
                 if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
                 if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
             }
@@ -15420,7 +15420,7 @@ function h144r06SelfTest(): string[] {
     ok(putOut.includes('&stored);') && !putOut.includes('stored.clone()'), 'borrowCachePut: stored');
     const tmpIn = '        let data: Vec<Value> = (match message.get("data") { Some(__v) if matches!(__v, Value::Arr(_)) => __v.clone(), _ => Value::Null }).as_array().cloned().unwrap_or_default();\n        let a: Option<crate::value::List> = (match message.get("d") { Some(Value::Arr(__a)) => Some(__a.clone()), _ => None });\n        let s = (match m.get("k") { Some(Value::Str(__s)) if !__s.is_empty() => Value::Str(__s.clone()), Some(Value::Int(__n)) => Value::Str(__n.to_string().into()), Some(Value::Float(__f)) => Value::Str(__f.to_string().into()), _ => Value::Null });\n';
     const tmpOut = h144r06EliminateTempClones(tmpIn);
-    ok(tmpOut.includes('message.get("data").and_then(Value::as_array).cloned().unwrap_or_default()') && tmpOut.includes('std::sync::Arc::clone(__a)') && tmpOut.includes('Value::from(__s.as_ref())') && !tmpOut.includes('.clone()'), 'eliminateTempClones: __v/__a/__s');
+    ok(tmpOut.includes('message.get("data").and_then(Value::as_array).cloned().unwrap_or_default()') && tmpOut.includes('std::sync::Arc::clone(__a)') && tmpOut.includes('Value::from(&**__s)') && !tmpOut.includes('.clone()'), 'eliminateTempClones: __v/__a/__s');
     const infoIn = '    fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Value {\n        let mut response: Value = response.map_or(Value::Null, Value::from);\n        let mut result: indexmap::IndexMap<String, Value> = ({\n            let mut m = indexmap::IndexMap::new();\n                m.insert("info".to_string(), response.clone());\n            m\n        });\n        let data = self.safe_dict_k_t(response, "result");\n        return Value::Map(result);\n    }\n';
     const infoOut = h144r06DeferInfoAndMoves(infoIn);
     ok(!infoOut.includes('response.clone()') && infoOut.includes('self.safe_dict_k_t(&response, "result")') && infoOut.includes('result.insert("info".into(), response);'), 'deferInfoAndMoves: outer IndexMap');
