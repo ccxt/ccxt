@@ -564,4 +564,33 @@ public partial class BaseExchange
 
     public virtual Task<List<T>> fetchPaginatedCallCursor<T>(string method, AccountsEndpoint<T> acctEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
         => this.fetchPaginatedCallCursorCore(method, null, null, null, null, null, acctEp, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual bool? handleOptionBool(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        return value is bool b ? b : (bool?)null;
+    }
+
+    public virtual string? handleOptionString(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        if (value == null) return null;
+        return value is string s ? s : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public virtual Int64? handleOptionInteger(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        return value == null ? (Int64?)null : this.parseToInt(value);
+    }
+
+    public virtual IDictionary<string, object> handleOptionDict(object methodName, string optionName, object defaultValue = null)
+    {
+        return this.handleOption(methodName, optionName, defaultValue) as IDictionary<string, object>;
+    }
+
+    public virtual List<object> handleOptionList(object methodName, string optionName, object defaultValue = null)
+    {
+        return this.handleOption(methodName, optionName, defaultValue) as List<object>;
+    }
 }

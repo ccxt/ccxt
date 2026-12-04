@@ -2524,8 +2524,18 @@ class NewTranspiler {
                 const nativeConversion = isTyped ? csharpNativeCoreConversion (wrapper, expr, content, methodSlice!) : (csharpHelperIsIdentity (wrapper, calledType) ? expr.trim () : '');
                 const pad = lines[j].substring (0, lines[j].length - lines[j].trimStart ().length);
                 const trailing = lines[lastLine].substring (semi + 1);
-                lines[j] = `${pad}return ${(nativeConversion !== '') ? nativeConversion : `${wrapper}(${expr})`};${trailing}`;
-                for (let k = j + 1; k <= lastLine; k++) { lines[k] = null as any; }
+                if (lastLine > j && (nativeConversion === '' || nativeConversion === expr.trim () || nativeConversion.endsWith (`(${expr})`))) {
+                    // preserve multi-line return formatting instead of flattening struct returns onto one line
+                    if (nativeConversion !== expr.trim ()) {
+                        const openPrefix = (nativeConversion === '') ? wrapper : nativeConversion.slice (0, nativeConversion.length - expr.length - 2);
+                        const retAt = lines[j].indexOf ('return ') + 7;
+                        lines[lastLine] = lines[lastLine].substring (0, semi) + ')' + lines[lastLine].substring (semi);
+                        lines[j] = lines[j].substring (0, retAt) + `${openPrefix}(` + lines[j].substring (retAt);
+                    }
+                } else {
+                    lines[j] = `${pad}return ${(nativeConversion !== '') ? nativeConversion : `${wrapper}(${expr})`};${trailing}`;
+                    for (let k = j + 1; k <= lastLine; k++) { lines[k] = null as any; }
+                }
                 tailOk[j] = true;
                 j = lastLine;
             }

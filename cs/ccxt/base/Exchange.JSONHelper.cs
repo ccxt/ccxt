@@ -67,6 +67,16 @@ public static class JsonHelper
         }
     }
 
+    public static Dictionary<string, object> DeserializeDict(string json)
+    {
+        return Deserialize(json) as Dictionary<string, object>;
+    }
+
+    public static List<object> DeserializeList(string json)
+    {
+        return Deserialize(json) as List<object>;
+    }
+
     public static object ToObject(JToken token)
     {
         switch (token.Type)

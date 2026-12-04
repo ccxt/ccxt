@@ -134,6 +134,7 @@ public partial class BaseExchange
 
     public static object SafeValue(object obj, object key1, object defaultValue = null) => SafeValueN(obj, new List<object> { key1 }, defaultValue);
     public object safeValue(object obj, object key1, object defaultValue = null) => safeValueN(obj, new List<object> { key1 }, defaultValue);
+    public T safeValue<T>(object obj, object key1, T defaultValue = default) where T : class => safeValueN(obj, new List<object> { key1 }, defaultValue) as T;
 
 
     public string? safeStringUpper(object obj, object key, object defaultValue = null)
