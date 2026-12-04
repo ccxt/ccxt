@@ -1500,16 +1500,16 @@ func toTypedDataDomain(domain map[string]any) (apitypes.TypedDataDomain, error) 
 	if domain == nil {
 		return d, nil
 	}
-	if v, ok := SafeValue(domain, "name").(string); ok {
+	if v, ok := SafeValue(domain, "name", nil).(string); ok {
 		d.Name = v
 	}
-	if v, ok := SafeValue(domain, "version").(string); ok {
+	if v, ok := SafeValue(domain, "version", nil).(string); ok {
 		d.Version = v
 	}
-	if v, ok := SafeValue(domain, "verifyingContract").(string); ok {
+	if v, ok := SafeValue(domain, "verifyingContract", nil).(string); ok {
 		d.VerifyingContract = v
 	}
-	if v := SafeValue(domain, "chainId"); v != nil {
+	if v := SafeValue(domain, "chainId", nil); v != nil {
 		bi, err := toBigInt(v)
 		if err != nil {
 			return d, fmt.Errorf("chainId: %w", err)

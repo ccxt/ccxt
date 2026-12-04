@@ -122,7 +122,7 @@ func (c *BaseCache) clearOwned() {
 // `m[field].(string)` assertion silently misses them and the update is appended
 // as a duplicate row instead of being merged in.
 func cacheKeyOf(m map[string]any, field string) string {
-	v := SafeValue(m, field)
+	v := SafeValue(m, field, nil)
 	if v == nil {
 		return ""
 	}
