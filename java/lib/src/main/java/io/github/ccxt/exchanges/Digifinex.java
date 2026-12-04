@@ -731,33 +731,31 @@ public class Digifinex extends DigifinexApi
         //
         List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         Map<String,Object> groupedById = this.groupBy(data, "currency");
-        List<Object> values = new ArrayList<Object>(groupedById.values());
-        return this.parseCurrencies(values);
-
-    }
-
-    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
-    {
-        List<Object> networkEntries = this.toArray(rawCurrency);
-        String id = this.safeString(this.safeDict(networkEntries, 0, new HashMap<String, Object>() {{}}), "currency"); // it must have at least one entry
-        String code = this.safeCurrencyCode(id, null);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        for (var j = 0; j < networkEntries.size(); j++)
+        List<String> keys = new ArrayList<String>(groupedById.keySet());
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> networkEntry = this.safeDict(networkEntries, j, null);
-            String networkId = this.safeString2(networkEntry, "chain", "currency");
-            String networkCode = this.networkIdToCode(networkId, code);
-            if (!java.util.Objects.equals(networkCode, null))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            List<Object> networkEntries = this.safeList(groupedById, key, new ArrayList<Object>(Arrays.asList()));
+            String id = this.safeString(this.safeDict(networkEntries, 0, new HashMap<String, Object>() {{}}), "currency"); // it must have at least one entry
+            String code = this.safeCurrencyCode(id, null);
+            Map<String, Object> networks = new HashMap<String, Object>() {{}};
+            for (var j = 0; j < networkEntries.size(); j++)
             {
-                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
-                mapLiteral1.put("id", networkId);
-                mapLiteral1.put("network", networkCode);
-                mapLiteral1.put("active", null);
-                mapLiteral1.put("deposit", java.util.Objects.equals(this.safeInteger(networkEntry, "deposit_status"), 1L));
-                mapLiteral1.put("withdraw", java.util.Objects.equals(this.safeInteger(networkEntry, "withdraw_status"), 1L));
-                mapLiteral1.put("fee", this.safeNumber(networkEntry, "min_withdraw_fee", null));
-                mapLiteral1.put("precision", null);
-                mapLiteral1.put("limits", new HashMap<String, Object>() {{
+                Map<String, Object> networkEntry = this.safeDict(networkEntries, j, null);
+                String networkId = this.safeString2(networkEntry, "chain", "currency");
+                String networkCode = this.networkIdToCode(networkId, code);
+                if (!java.util.Objects.equals(networkCode, null))
+                {
+                    HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                    mapLiteral1.put("id", networkId);
+                    mapLiteral1.put("network", networkCode);
+                    mapLiteral1.put("active", null);
+                    mapLiteral1.put("deposit", java.util.Objects.equals(this.safeInteger(networkEntry, "deposit_status"), 1L));
+                    mapLiteral1.put("withdraw", java.util.Objects.equals(this.safeInteger(networkEntry, "withdraw_status"), 1L));
+                    mapLiteral1.put("fee", this.safeNumber(networkEntry, "min_withdraw_fee", null));
+                    mapLiteral1.put("precision", null);
+                    mapLiteral1.put("limits", new HashMap<String, Object>() {{
         put( "withdraw", new HashMap<String, Object>() {{
             put( "min", Digifinex.this.safeNumber(networkEntry, "min_withdraw_amount", null) );
             put( "max", null );
@@ -767,16 +765,24 @@ public class Digifinex extends DigifinexApi
             put( "max", null );
         }} );
     }});
-                mapLiteral1.put("info", networkEntry);
-                networks.put(networkCode, mapLiteral1);
+                    mapLiteral1.put("info", networkEntry);
+                    networks.put(networkCode, mapLiteral1);
+                }
+            }
+            Map<String, Object> parsed = (Map<String, Object>) this.safeCurrencyStructure(new HashMap<String, Object>() {{
+                put( "id", id );
+                put( "code", code );
+                put( "info", networkEntries );
+                put( "networks", networks );
+            }});
+            String parsedCode = this.safeString(parsed, "code");
+            if (!java.util.Objects.equals(parsedCode, null))
+            {
+                result.put(parsedCode, parsed);
             }
         }
-        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "code", code );
-            put( "info", networkEntries );
-            put( "networks", networks );
-        }});
+        return result;
+
     }
 
     /**

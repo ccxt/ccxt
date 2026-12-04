@@ -934,8 +934,8 @@ public class Upbit extends UpbitApi
             Long timestamp = this.safeInteger(orderbook, "timestamp");
             result.put(symbol, new HashMap<String, Object>() {{
     put( "symbol", symbol );
-    put( "bids", Upbit.this.sortBy(Upbit.this.parseOrderBookBidsAsks(orderbook.get("orderbook_units"), "bid_price", "bid_size", 2), 0, true) );
-    put( "asks", Upbit.this.sortBy(Upbit.this.parseOrderBookBidsAsks(orderbook.get("orderbook_units"), "ask_price", "ask_size", 2), 0) );
+    put( "bids", Upbit.this.sortBy(Upbit.this.parseOrderBookBidsAsks(Upbit.this.safeList(orderbook, "orderbook_units", new ArrayList<Object>(Arrays.asList())), "bid_price", "bid_size", 2), 0, true) );
+    put( "asks", Upbit.this.sortBy(Upbit.this.parseOrderBookBidsAsks(Upbit.this.safeList(orderbook, "orderbook_units", new ArrayList<Object>(Arrays.asList())), "ask_price", "ask_size", 2), 0) );
     put( "timestamp", timestamp );
     put( "datetime", Upbit.this.iso8601(timestamp) );
     put( "nonce", null );

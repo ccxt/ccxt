@@ -9071,8 +9071,7 @@ public class Gate extends GateApi
             Map<String, Object> settle = this.safeDict(parameters, 0, null);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
-            List<Object> anyParams = this.toArray(parameters);
-            query = this.arraySlice(anyParams, 1);
+            query = this.arraySlice(parameters, 1);
         } else if ((parameters instanceof List))
         {
             // endpoints like createOrders use an array instead of an object

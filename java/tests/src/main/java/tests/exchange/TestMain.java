@@ -466,7 +466,7 @@ public class TestMain extends BaseTest
                     // close the TESTING marker (pairs with the dump in `testMethod`), so on a
                     // RUNTEST_TIMED_OUT run-tests.js doesn't misreport a failed method as hung
                     dump(this.addPadding("[INFO] TESTING FAILED", 25), exchange.id, methodName);
-                    Throwable e = io.github.ccxt.Helpers.unwrap(ex);
+                    Throwable e = io.github.ccxt.BaseExchange.unwrap(ex);
                     Boolean isLoadMarkets = (java.util.Objects.equals(methodName, "loadMarkets"));
                     Boolean isAuthError = ((e instanceof AuthenticationError));
                     Boolean isNotSupported = ((e instanceof NotSupported));

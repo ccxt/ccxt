@@ -1,7 +1,6 @@
 package tests.exchange;
 import tests.BaseTest;
 import io.github.ccxt.Helpers;
-import tests.TestHelpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -677,7 +676,14 @@ public class TestSharedMethods extends BaseTest {
             String singularFetchName = (methods_singular == null || i < 0 || i >= methods_singular.size() ? null : methods_singular.get(i));
             if ((!java.util.Objects.equals((exchange.has == null || singularFetchName == null ? null : exchange.has.get(singularFetchName)), null)) && (!java.util.Objects.equals((exchange.has == null || singularFetchName == null ? null : exchange.has.get(singularFetchName)), false)))
             {
-                Object currentOrder = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, singularFetchName, new Object[] { originalId, symbol })).join();
+                Object currentOrder = (switch (singularFetchName)
+                {
+                    case "fetchOrder" -> exchange.fetchOrder(originalId, symbol, new HashMap<String, Object>());
+                    case "fetchOpenOrder" -> exchange.fetchOpenOrder(originalId, symbol, new HashMap<String, Object>());
+                    case "fetchClosedOrder" -> exchange.fetchClosedOrder(originalId, symbol, new HashMap<String, Object>());
+                    case "fetchCanceledOrder" -> exchange.fetchCanceledOrder(originalId, symbol, new HashMap<String, Object>());
+                    case null, default -> throw new RuntimeException("Method not found: " + singularFetchName + " on " + exchange.getClass().getName());
+                }).join();
                 // if there is an id inside the order, it means the order was fetched successfully
                 if (java.util.Objects.equals(exchange.safeString(currentOrder, "id"), originalId))
                 {
@@ -696,7 +702,14 @@ public class TestSharedMethods extends BaseTest {
                 String pluralFetchName = (methods_plural == null || i < 0 || i >= methods_plural.size() ? null : methods_plural.get(i));
                 if ((!java.util.Objects.equals((exchange.has == null || pluralFetchName == null ? null : exchange.has.get(pluralFetchName)), null)) && (!java.util.Objects.equals((exchange.has == null || pluralFetchName == null ? null : exchange.has.get(pluralFetchName)), false)))
                 {
-                    Object ordersRaw = ((CompletableFuture<Object>)TestHelpers.callDynamically(exchange, pluralFetchName, new Object[] { symbol, sinceTime })).join();
+                    Object ordersRaw = (switch (pluralFetchName)
+                    {
+                        case "fetchOrders" -> exchange.fetchOrders(symbol, sinceTime, null, new HashMap<String, Object>());
+                        case "fetchOpenOrders" -> exchange.fetchOpenOrders(symbol, sinceTime, null, new HashMap<String, Object>());
+                        case "fetchClosedOrders" -> exchange.fetchClosedOrders(symbol, sinceTime, null, new HashMap<String, Object>());
+                        case "fetchCanceledOrders" -> exchange.fetchCanceledOrders(symbol, sinceTime, null, new HashMap<String, Object>());
+                        case null, default -> throw new RuntimeException("Method not found: " + pluralFetchName + " on " + exchange.getClass().getName());
+                    }).join();
                     List<Object> orders = exchange.safeList(new HashMap<String, Object>() {{
                         put( "orders", ordersRaw );
                     }}, "orders", new ArrayList<Object>(Arrays.asList()));

@@ -11604,7 +11604,7 @@ public class Bitget extends BitgetApi
         //         }
         //     }
         //
-        Object data = this.safeValue(response, "data");
+        Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
         if (java.util.Objects.equals(uta, true))
         {
             List<Object> fills = this.safeList(data, "list", new ArrayList<Object>(Arrays.asList()));
@@ -11618,7 +11618,7 @@ public class Bitget extends BitgetApi
             List<Object> fills = this.safeList(data, "fills", new ArrayList<Object>(Arrays.asList()));
             return this.parseTrades(fills, market, since, limit, new HashMap<String, Object>() {{}});
         }
-        return this.parseTrades(data, market, since, limit, new HashMap<String, Object>() {{}});
+        return this.parseTrades(this.safeList(response, "data", new ArrayList<Object>(Arrays.asList())), market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 

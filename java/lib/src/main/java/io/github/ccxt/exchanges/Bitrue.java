@@ -2879,7 +2879,7 @@ public class Bitrue extends BitrueApi
         }
         Map<String, Object> market = this.market(symbol);
         Map<String, Object> response = null;
-        Object data = new ArrayList<Object>(Arrays.asList());
+        List<Object> data = new ArrayList<Object>(Arrays.asList());
         Map<String, Object> request = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(since, null))
         {
@@ -2901,12 +2901,12 @@ public class Bitrue extends BitrueApi
             {
                 response = (this.dapiV2PrivateGetMyTrades(this.extend(request, parameters))).join();
             }
-            data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            data = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
         } else if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
         {
             request.put("symbol", market.get("id"));
-            response = (this.spotV2PrivateGetMyTrades(this.extend(request, parameters))).join();
-            data = response;
+            List<Object> spotResponse = (this.spotV2PrivateGetMyTrades(this.extend(request, parameters))).join();
+            data = spotResponse;
         } else
         {
             throw new NotSupported((this.id + " fetchMyTrades only support spot & swap markets")) ;

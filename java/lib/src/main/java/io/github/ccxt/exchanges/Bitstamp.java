@@ -2366,41 +2366,52 @@ public class Bitstamp extends BitstampApi
         //     ]
         //
         Map<String,Object> responseByCurrencyId = this.groupBy(response, "currency");
-        return this.parseDepositWithdrawFees(responseByCurrencyId, codes, null);
-
-    }
-
-    public Map<String, Object> parseDepositWithdrawFee(Object fee, Map<String, Object> currency)
-    {
-        Map<String, Object> result = (Map<String, Object>) this.depositWithdrawFee(fee);
-        String code = this.safeString(currency, "code");
-        List<Object> feeEntries = this.toArray(fee);
-        Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        for (var j = 0; j < feeEntries.size(); j++)
+        List<String> keys = new ArrayList<String>(responseByCurrencyId.keySet());
+        Map<String, Object> depositWithdrawFees = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < keys.size(); i++)
         {
-            Map<String, Object> networkEntry = this.safeDict(feeEntries, j, null);
-            String networkCode = this.networkIdToCode(this.safeString(networkEntry, "network"), code);
-            Double withdrawFee = this.safeNumber(networkEntry, "fee", null);
-            result.put("withdraw", new HashMap<String, Object>() {{
-    put( "fee", withdrawFee );
-    put( "percentage", null );
-}});
-            if (!java.util.Objects.equals(networkCode, null))
+            String currencyId = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Map<String, Object> currency = this.safeCurrency(currencyId, null);
+            String code = this.safeString(currency, "code");
+            if ((java.util.Objects.equals(codes, null)) || (this.inArray(code, codes)))
             {
-                networks.put(networkCode, new HashMap<String, Object>() {{
-    put( "withdraw", new HashMap<String, Object>() {{
-        put( "fee", withdrawFee );
-        put( "percentage", null );
-    }} );
-    put( "deposit", new HashMap<String, Object>() {{
+                List<Object> feeEntries = this.safeList(responseByCurrencyId, currencyId, new ArrayList<Object>(Arrays.asList()));
+                Integer feeEntriesLength = feeEntries.size();
+                Map<String, Object> networks = new HashMap<String, Object>() {{}};
+                Double withdrawFee = null;
+                for (var j = 0; (feeEntriesLength != null && j < feeEntriesLength); j++)
+                {
+                    Map<String, Object> networkEntry = this.safeDict(feeEntries, j, null);
+                    String networkCode = this.networkIdToCode(this.safeString(networkEntry, "network"), code);
+                    withdrawFee = this.safeNumber(networkEntry, "fee", null);
+                    if (!java.util.Objects.equals(networkCode, null))
+                    {
+                        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+                        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+                        mapLiteral5.put("fee", withdrawFee);
+                        mapLiteral5.put("percentage", null);
+                        mapLiteral4.put("withdraw", mapLiteral5);
+                        mapLiteral4.put("deposit", new HashMap<String, Object>() {{
         put( "fee", null );
         put( "percentage", null );
-    }} );
-}});
+    }});
+                        networks.put(networkCode, mapLiteral4);
+                    }
+                }
+                Map<String, Object> result = (Map<String, Object>) this.depositWithdrawFee(feeEntries);
+                if ((feeEntriesLength != null && feeEntriesLength > 0))
+                {
+                    HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+                    mapLiteral6.put("fee", withdrawFee);
+                    mapLiteral6.put("percentage", null);
+                    result.put("withdraw", mapLiteral6);
+                }
+                result.put("networks", networks);
+                depositWithdrawFees.put((String)code, result);
             }
         }
-        result.put("networks", networks);
-        return result;
+        return depositWithdrawFees;
+
     }
 
     /**
@@ -3222,29 +3233,29 @@ public class Bitstamp extends BitstampApi
         String amount = this.safeString(order, "amount");
         List<Object> transactions = this.safeList(order, "transactions", new ArrayList<Object>(Arrays.asList()));
         String price = this.safeString(order, "price");
-        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
-        mapLiteral4.put("id", id);
-        mapLiteral4.put("clientOrderId", clientOrderId);
-        mapLiteral4.put("datetime", this.iso8601(timestamp));
-        mapLiteral4.put("timestamp", timestamp);
-        mapLiteral4.put("lastTradeTimestamp", null);
-        mapLiteral4.put("status", status);
-        mapLiteral4.put("symbol", symbol);
-        mapLiteral4.put("type", null);
-        mapLiteral4.put("timeInForce", null);
-        mapLiteral4.put("postOnly", null);
-        mapLiteral4.put("side", side);
-        mapLiteral4.put("price", price);
-        mapLiteral4.put("triggerPrice", null);
-        mapLiteral4.put("cost", null);
-        mapLiteral4.put("amount", amount);
-        mapLiteral4.put("filled", null);
-        mapLiteral4.put("remaining", null);
-        mapLiteral4.put("trades", transactions);
-        mapLiteral4.put("fee", null);
-        mapLiteral4.put("info", order);
-        mapLiteral4.put("average", null);
-        return this.safeOrder(mapLiteral4, market);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("id", id);
+        mapLiteral7.put("clientOrderId", clientOrderId);
+        mapLiteral7.put("datetime", this.iso8601(timestamp));
+        mapLiteral7.put("timestamp", timestamp);
+        mapLiteral7.put("lastTradeTimestamp", null);
+        mapLiteral7.put("status", status);
+        mapLiteral7.put("symbol", symbol);
+        mapLiteral7.put("type", null);
+        mapLiteral7.put("timeInForce", null);
+        mapLiteral7.put("postOnly", null);
+        mapLiteral7.put("side", side);
+        mapLiteral7.put("price", price);
+        mapLiteral7.put("triggerPrice", null);
+        mapLiteral7.put("cost", null);
+        mapLiteral7.put("amount", amount);
+        mapLiteral7.put("filled", null);
+        mapLiteral7.put("remaining", null);
+        mapLiteral7.put("trades", transactions);
+        mapLiteral7.put("fee", null);
+        mapLiteral7.put("info", order);
+        mapLiteral7.put("average", null);
+        return this.safeOrder(mapLiteral7, market);
     }
 
     public String parseLedgerEntryType(String type)
@@ -3309,23 +3320,23 @@ public class Bitstamp extends BitstampApi
                 market = this.getMarketFromTrade(item);
             }
             String direction = (((java.util.Objects.equals(this.safeString(parsedTrade, "side"), "buy")))) ? "in" : "out";
-            HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
-            mapLiteral5.put("info", item);
-            mapLiteral5.put("id", parsedTrade.get("id"));
-            mapLiteral5.put("timestamp", parsedTrade.get("timestamp"));
-            mapLiteral5.put("datetime", parsedTrade.get("datetime"));
-            mapLiteral5.put("direction", direction);
-            mapLiteral5.put("account", null);
-            mapLiteral5.put("referenceId", parsedTrade.get("order"));
-            mapLiteral5.put("referenceAccount", null);
-            mapLiteral5.put("type", type);
-            mapLiteral5.put("currency", this.safeString(market, "base"));
-            mapLiteral5.put("amount", parsedTrade.get("amount"));
-            mapLiteral5.put("before", null);
-            mapLiteral5.put("after", null);
-            mapLiteral5.put("status", "ok");
-            mapLiteral5.put("fee", parsedTrade.get("fee"));
-            return this.safeLedgerEntry(mapLiteral5, currency);
+            HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+            mapLiteral8.put("info", item);
+            mapLiteral8.put("id", parsedTrade.get("id"));
+            mapLiteral8.put("timestamp", parsedTrade.get("timestamp"));
+            mapLiteral8.put("datetime", parsedTrade.get("datetime"));
+            mapLiteral8.put("direction", direction);
+            mapLiteral8.put("account", null);
+            mapLiteral8.put("referenceId", parsedTrade.get("order"));
+            mapLiteral8.put("referenceAccount", null);
+            mapLiteral8.put("type", type);
+            mapLiteral8.put("currency", this.safeString(market, "base"));
+            mapLiteral8.put("amount", parsedTrade.get("amount"));
+            mapLiteral8.put("before", null);
+            mapLiteral8.put("after", null);
+            mapLiteral8.put("status", "ok");
+            mapLiteral8.put("fee", parsedTrade.get("fee"));
+            return this.safeLedgerEntry(mapLiteral8, currency);
         } else
         {
             Map<String, Object> parsedTransaction = (Map<String, Object>) this.parseTransaction(item, currency);
@@ -3346,23 +3357,23 @@ public class Bitstamp extends BitstampApi
                 String amount = this.safeString(item, this.safeString(currencyResolved, "id"));
                 direction = ((Precise.stringGt(amount, "0"))) ? "in" : "out";
             }
-            HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
-            mapLiteral6.put("info", item);
-            mapLiteral6.put("id", parsedTransaction.get("id"));
-            mapLiteral6.put("timestamp", parsedTransaction.get("timestamp"));
-            mapLiteral6.put("datetime", parsedTransaction.get("datetime"));
-            mapLiteral6.put("direction", direction);
-            mapLiteral6.put("account", null);
-            mapLiteral6.put("referenceId", parsedTransaction.get("txid"));
-            mapLiteral6.put("referenceAccount", null);
-            mapLiteral6.put("type", type);
-            mapLiteral6.put("currency", parsedTransaction.get("currency"));
-            mapLiteral6.put("amount", parsedTransaction.get("amount"));
-            mapLiteral6.put("before", null);
-            mapLiteral6.put("after", null);
-            mapLiteral6.put("status", parsedTransaction.get("status"));
-            mapLiteral6.put("fee", parsedTransaction.get("fee"));
-            return this.safeLedgerEntry(mapLiteral6, currencyResolved);
+            HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+            mapLiteral9.put("info", item);
+            mapLiteral9.put("id", parsedTransaction.get("id"));
+            mapLiteral9.put("timestamp", parsedTransaction.get("timestamp"));
+            mapLiteral9.put("datetime", parsedTransaction.get("datetime"));
+            mapLiteral9.put("direction", direction);
+            mapLiteral9.put("account", null);
+            mapLiteral9.put("referenceId", parsedTransaction.get("txid"));
+            mapLiteral9.put("referenceAccount", null);
+            mapLiteral9.put("type", type);
+            mapLiteral9.put("currency", parsedTransaction.get("currency"));
+            mapLiteral9.put("amount", parsedTransaction.get("amount"));
+            mapLiteral9.put("before", null);
+            mapLiteral9.put("after", null);
+            mapLiteral9.put("status", parsedTransaction.get("status"));
+            mapLiteral9.put("fee", parsedTransaction.get("fee"));
+            return this.safeLedgerEntry(mapLiteral9, currencyResolved);
         }
     }
 
