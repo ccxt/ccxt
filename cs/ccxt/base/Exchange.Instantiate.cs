@@ -41,19 +41,4 @@ public partial class BaseExchange
     //     return Activator.CreateInstance(type) as Exchange;
     // }
 
-    public static object DynamicallyCallMethod(BaseExchange instance, string methodName, object[] parameters)
-    {
-        var method = BaseExchange.ResolveMethod(instance.GetType(), methodName);
-        var paramsLength = method.GetParameters().Count();
-        var args = parameters;
-        if (parameters.Count() < paramsLength)
-        {
-            args = new object[paramsLength];
-            for (int i = 0; i < paramsLength; i++)
-            {
-                args[i] = (i < parameters.Count()) ? parameters[i] : null;
-            }
-        }
-        return method.Invoke(instance, BaseExchange.coerceArgs(method, args));
-    }
 }

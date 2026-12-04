@@ -4084,7 +4084,7 @@ export function csharpTypeOfValue (csharp, node, context) {
             }
         }
         // `x = (a - b)` WRITE printed natively under a dominating null test (nativeGuardedSubtractExpression): lifted Int64? minus an int-like, the same Int64 box subtract() returns. Writ...
-        const h27c04 = h27c04GuardedDoubleSubtractType (csharp, node); if (h27c04 !== undefined) return h27c04;
+        const h27c04 = h27c04GuardedDoubleSubtractType (csharp, node) ?? h144C01GuardedDoubleSubtractDeclType (csharp, node); if (h27c04 !== undefined) return h27c04;
         if (nativeOp === ts.SyntaxKind.MinusToken && (isPlainAssignmentValue (node) || isSoleDeclarationInitializer (node)) && nativeGuardedSubtractExpression (csharp, node) !== undefined) { return 'Int64?'; }
         break;
     }
@@ -4614,6 +4614,7 @@ export function csharpLocalIsSafeToRetype (csharp, scope, declaration, varName, 
                         ?? (((csharpType === 'Int64' || csharpType === 'Int64?') && annotationType (declaration) === 'Int64?') ? int64AnnotatedLocalWriteType (csharp, declaration, parent.right, context) : undefined)
                         ?? int64CopySumWriteType (csharp, declaration, csharpType, parent.right, context)
                         ?? numDoubleProductWriteType (csharp, declaration, csharpType, parent.right, context)
+                        ?? h144C01NumDoubleProductWriteType (csharp, declaration, csharpType, parent.right, context)
                         ?? ((csharpType === 'Int64' || csharpType === 'Int64?') ? nativeIntegralMinMaxArmType (csharp, stripParens (parent.right)) : undefined);
                     if (!assignable (csharpType, written)) {
                         if ((csharpType === 'Int64?' || csharpType === 'Int64') && h28c04SelfMinMaxWriteType (csharp, declaration, parent.right) === 'Int64') { break; }
@@ -20883,4 +20884,91 @@ export function installH143C06TestTyping (transpiler) {
             return undefined;
         };
     }
+}
+
+// ---- H144-C01: native C# double multiplication and guarded double subtraction ----
+const H144C01_NUMERIC_KINDS = [ 'int', 'uint', 'Int64', 'double', 'int?', 'Int64?', 'double?' ];
+function h144C01GuardedDoubleSubtract (csharp, node) {
+    if (node?.kind !== ts.SyntaxKind.BinaryExpression || node.operatorToken?.kind !== ts.SyntaxKind.MinusToken || typeof csharp.csharpNullGuardAdmitsRead !== 'function') { return false; }
+    let hasNullable = false;
+    const sides = [ node.left, node.right ].map ((side) => {
+        const operand = stripParens (side);
+        const kind = nativeArithmeticOperandKind (csharp, operand);
+        if (kind === 'double?') {
+            hasNullable = true;
+            return (operand.kind === ts.SyntaxKind.Identifier) && !nativeSubtractOperandIsRebound (csharp, operand) && csharp.csharpNullGuardAdmitsRead (node, operand) ? 'double' : undefined;
+        }
+        return (kind === 'double' || NATIVE_ARITHMETIC_SMALL_INT_KINDS.includes (kind)) ? kind : undefined;
+    });
+    return hasNullable && (sides[0] === 'double') && (sides[1] !== undefined);
+}
+function h144C01GuardedDoubleSubtractDeclType (csharp, node) {
+    return (isSoleDeclarationInitializer (node) && h144C01GuardedDoubleSubtract (csharp, node)) ? 'double?' : undefined;
+}
+function h144C01DoubleProductOperands (csharp, product) {
+    if (product?.kind !== ts.SyntaxKind.BinaryExpression || product.operatorToken?.kind !== ts.SyntaxKind.AsteriskToken) { return undefined; }
+    const left = nativeArithmeticOperandKind (csharp, product.left);
+    const right = nativeArithmeticOperandKind (csharp, product.right);
+    if (!H144C01_NUMERIC_KINDS.includes (left) || !H144C01_NUMERIC_KINDS.includes (right)) { return undefined; }
+    if (!left.startsWith ('double') && !right.startsWith ('double')) { return undefined; }
+    return { left, right };
+}
+function h144C01NumDoubleProductWriteType (csharp, declaration, type, node, context) {
+    if (type !== 'double?' || annotationType (declaration) !== 'double?') { return undefined; }
+    const product = stripParens (node);
+    return (h144C01DoubleProductOperands (csharp, product) !== undefined) ? 'double?' : undefined;
+}
+function h144C01OuterParent (node) {
+    let cur = node;
+    while (cur?.parent?.kind === ts.SyntaxKind.ParenthesizedExpression) { cur = cur.parent; }
+    return { expr: cur, parent: cur?.parent };
+}
+function h144C01HasOuterParens (text) {
+    if (!text.startsWith ('(') || !text.endsWith (')')) { return false; }
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '(') { depth++; } else if (text[i] === ')') { depth--; if (depth === 0) { return i === text.length - 1; } }
+    }
+    return false;
+}
+function h144C01OperandAtom (csharp, node) {
+    const text = csharp.printNode (node, 0).trim ();
+    if (node?.kind === ts.SyntaxKind.BinaryExpression && !h144C01HasOuterParens (text)) { return `(${text})`; }
+    return text;
+}
+// Emit native C# * for double products consumed by parseToInt(object) or assigned to a double? local.
+export function installH144C01NativeMultiply (transpiler) {
+    const csharp = transpiler?.csharpTranspiler;
+    if (!csharp || typeof csharp.printCustomBinaryExpressionIfAny !== 'function' || csharp._h144C01Patched) { return; }
+    csharp._h144C01Patched = true;
+    const upstreamBinary = csharp.printCustomBinaryExpressionIfAny.bind (csharp);
+    csharp.printCustomBinaryExpressionIfAny = (node, identation) => {
+        const printed = upstreamBinary (node, identation);
+        if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.BinaryExpression) { return printed; }
+        const trimmed = printed.trim ();
+        if (node.operatorToken?.kind === ts.SyntaxKind.MinusToken && /^subtract\(/.test (trimmed) && h144C01GuardedDoubleSubtract (csharp, node)) {
+            return `(${h144C01OperandAtom (csharp, node.left)} - ${h144C01OperandAtom (csharp, node.right)})`;
+        }
+        if (node.operatorToken?.kind === ts.SyntaxKind.AsteriskToken && /^multiply\(/.test (trimmed)) {
+            const ops = h144C01DoubleProductOperands (csharp, node);
+            if (ops === undefined) { return printed; }
+            const { expr, parent } = h144C01OuterParent (node);
+            const nullableProduct = ops.left.endsWith ('?') || ops.right.endsWith ('?');
+            const intoParseToInt = nullableProduct
+                && parent?.kind === ts.SyntaxKind.CallExpression
+                && parent.arguments?.length === 1 && parent.arguments[0] === expr
+                && parent.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && parent.expression.expression?.kind === ts.SyntaxKind.ThisKeyword
+                && parent.expression.name?.text === 'parseToInt';
+            const intoDoubleLocal = parent?.kind === ts.SyntaxKind.BinaryExpression
+                && parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken
+                && parent.right === expr
+                && parent.left?.kind === ts.SyntaxKind.Identifier
+                && (identifierType (csharp, parent.left) ?? localIdentifierType (csharp, parent.left)) === 'double?';
+            if (intoParseToInt || intoDoubleLocal) {
+                return `(${h144C01OperandAtom (csharp, node.left)} * ${h144C01OperandAtom (csharp, node.right)})`;
+            }
+        }
+        return printed;
+    };
 }
