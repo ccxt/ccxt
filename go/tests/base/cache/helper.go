@@ -108,10 +108,6 @@ func IsEqual(a any, b any) bool {
 	return base.IsEqual(a, b)
 }
 
-func GetArrayLength(value any) int {
-	return base.GetArrayLength(value)
-}
-
 func NewOrderBook(ob any, params ...any) *ccxt.WsOrderBook {
 	var depth any
 	if len(params) > 0 {
