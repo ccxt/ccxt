@@ -210,7 +210,7 @@ where
     }
 }
 
-static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(|| {
+fn spawn_ws_clients_owner() -> mpsc::UnboundedSender<ClientJob> {
     let (tx, mut rx) = mpsc::unbounded_channel::<ClientJob>();
     std::thread::Builder::new()
         .name("ccxt-ws-clients".to_string())
@@ -223,7 +223,9 @@ static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new
         })
         .expect("ccxt: cannot start the ws client owner");
     tx
-});
+}
+
+static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(spawn_ws_clients_owner);
 
 /// Monotonic-ish wall clock in ms. `SystemTime` is fine here (keep-alive only).
 fn now_ms() -> i64 {
@@ -808,7 +810,7 @@ fn tls_connector(validate_server_ssl: bool) -> Result<Option<tokio_tungstenite::
     if validate_server_ssl {
         return Ok(None);
     }
-    static INSECURE: LazyLock<Result<Arc<rustls::ClientConfig>, String>> = LazyLock::new(|| {
+    fn build_insecure_tls_config() -> Result<Arc<rustls::ClientConfig>, String> {
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
@@ -817,7 +819,8 @@ fn tls_connector(validate_server_ssl: bool) -> Result<Option<tokio_tungstenite::
             .with_custom_certificate_verifier(Arc::new(AcceptAnyServerCert(provider)))
             .with_no_client_auth();
         Ok(Arc::new(config))
-    });
+    }
+    static INSECURE: LazyLock<Result<Arc<rustls::ClientConfig>, String>> = LazyLock::new(build_insecure_tls_config);
     INSECURE.clone().map(|config| Some(tokio_tungstenite::Connector::Rustls(config)))
 }
 

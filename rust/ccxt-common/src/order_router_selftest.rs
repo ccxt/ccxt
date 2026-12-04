@@ -20,7 +20,7 @@
 // means THIS port is wrong — that is the whole reason for running the same table
 // six times rather than trusting six readings of the same spec.
 
-use std::borrow::Cow;
+
 use crate::order_router::{OrderRouter, MAX_EXECUTED_PLAN_IDS, NO_CAP, TOLERANCE};
 use crate::value::{HashMap, Value};
 
@@ -158,9 +158,9 @@ fn assert_matches(actual: &Value, expected: &Value, whereat: &str) -> Result<(),
         }
         _ => {
             if let Some(expected_number) = as_number(expected) {
-                let actual_number = as_number(actual).ok_or_else(|| {
-                    format!("{whereat}: expected the number {expected_number}, got {actual:?}")
-                })?;
+                let Some(actual_number) = as_number(actual) else {
+                    return Err(format!("{whereat}: expected the number {expected_number}, got {actual:?}"));
+                };
                 if !numbers_match(actual_number, expected_number) {
                     return Err(format!(
                         "{whereat}: expected {expected_number}, got {actual_number}"
@@ -2866,7 +2866,7 @@ fn live_requires_an_identity(r: &Router) -> Result<(), String> {
     let route = options_with(
         &one_leg_route("buy", "BTC", "USDT", 0.2, 100.0),
         "requestId",
-        Value::Str(Cow::Borrowed("")),
+        Value::from(""),
     );
     let plan = r.build_execution_plan(&route, &Value::Map(HashMap::new())).map_err(|e| e.to_string())?;
     let venue = StubVenue::new("stub");

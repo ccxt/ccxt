@@ -42,10 +42,12 @@ struct HttpTimings { http_nanos: u64, json_nanos: u64, http_calls: u64 }
 // One owner thread holds the three counters; a caller hands it an add and never
 // waits, so there is no lock on the HTTP path. A read is ordered behind every
 // add this thread already posted.
+fn init_http_timings() -> crate::value::OwnerThread<HttpTimings> {
+    crate::value::OwnerThread::spawn("ccxt-http-timings", HttpTimings::default())
+}
+
 static TIMINGS: std::sync::LazyLock<crate::value::OwnerThread<HttpTimings>> =
-    std::sync::LazyLock::new(|| {
-        crate::value::OwnerThread::spawn("ccxt-http-timings", HttpTimings::default())
-    });
+    std::sync::LazyLock::new(init_http_timings);
 
 fn timings_add(http_calls: u64, http_nanos: u64, json_nanos: u64) {
     TIMINGS.post(move |t| {
@@ -98,31 +100,33 @@ impl Default for ThrottleHandle {
     fn default() -> Self { ThrottleHandle { tx: std::sync::OnceLock::new() } }
 }
 
+fn spawn_throttle_loop() -> tokio::sync::mpsc::UnboundedSender<ThrottleJob> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ThrottleJob>();
+    tokio::spawn(async move {
+        let mut tokens: f64 = 0.0;
+        let mut last_ms: i64 = 0;
+        while let Some(job) = rx.recv().await {
+            let n = now_ms();
+            if last_ms == 0 { last_ms = n; }
+            tokens = (tokens + job.refill_rate * (n - last_ms).max(0) as f64).min(job.capacity);
+            last_ms = n;
+            if tokens < 0.0 {
+                let wait = ((-tokens) / job.refill_rate).max(job.delay_ms);
+                tokio::time::sleep(std::time::Duration::from_millis(wait.ceil() as u64)).await;
+                let n2 = now_ms();
+                tokens = (tokens + job.refill_rate * (n2 - last_ms).max(0) as f64).min(job.capacity);
+                last_ms = n2;
+            }
+            tokens -= job.cost;
+            let _ = job.reply.send(());
+        }
+    });
+    tx
+}
+
 impl ThrottleHandle {
     fn sender(&self) -> &tokio::sync::mpsc::UnboundedSender<ThrottleJob> {
-        self.tx.get_or_init(|| {
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ThrottleJob>();
-            tokio::spawn(async move {
-                let mut tokens: f64 = 0.0;
-                let mut last_ms: i64 = 0;
-                while let Some(job) = rx.recv().await {
-                    let n = now_ms();
-                    if last_ms == 0 { last_ms = n; }
-                    tokens = (tokens + job.refill_rate * (n - last_ms).max(0) as f64).min(job.capacity);
-                    last_ms = n;
-                    if tokens < 0.0 {
-                        let wait = ((-tokens) / job.refill_rate).max(job.delay_ms);
-                        tokio::time::sleep(std::time::Duration::from_millis(wait.ceil() as u64)).await;
-                        let n2 = now_ms();
-                        tokens = (tokens + job.refill_rate * (n2 - last_ms).max(0) as f64).min(job.capacity);
-                        last_ms = n2;
-                    }
-                    tokens -= job.cost;
-                    let _ = job.reply.send(());
-                }
-            });
-            tx
-        })
+        self.tx.get_or_init(spawn_throttle_loop)
     }
 
     /// Queues one request on the bucket's owner and returns once it has been
@@ -1208,7 +1212,7 @@ impl Exchange {
     // ── encoding / URL helpers ──────────────────────────────────────────────
 
     pub fn urlencode_kv(&self, params: &Value) -> String {
-        let m = match params { Value::Dict(m) => m, _ => return String::new() };
+        let Some(m) = params.as_map() else { return String::new(); };
         m.iter().map(|(k, v)| format!(
             "{}={}",
             url_pct(k),
@@ -1218,8 +1222,14 @@ impl Exchange {
 
     pub fn implode_params(&self, path: Value, params: impl std::borrow::Borrow<Value>) -> String {
         let params: &Value = params.borrow();
-        let path_str: String = match &path { Value::Str(s) => s.to_string(), Value::Null => return String::new(), other => return other.to_string() };
-        let m = match params { Value::Dict(m) => m, _ => return path_str };
+        let path_str: String = if path == Value::Null {
+            return String::new();
+        } else if let Some(s) = path.as_str() {
+            s.to_string()
+        } else {
+            return path.to_string();
+        };
+        let Some(m) = params.as_map() else { return path_str; };
         let mut out = path_str;
         for (k, v) in m.iter() {
             let needle = format!("{{{k}}}");
@@ -1293,8 +1303,8 @@ impl Exchange {
         hex_encode(&bytes)
     }
     pub fn base16_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
-        let str_val = match &s { Value::Str(s) => s.clone(), _ => return crate::value::Bytes::default() };
-        crate::value::Bytes::of(&hex_decode(&*str_val).unwrap_or_default())
+        let Some(str_val) = s.as_str() else { return crate::value::Bytes::default(); };
+        crate::value::Bytes::of(&hex_decode(str_val).unwrap_or_default())
     }
 
     /// `totp(secret)` — RFC 6238 time-based one-time password (HMAC-SHA1, 30s step, 6 digits).
@@ -1590,8 +1600,8 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let method = optional_args.get(0).cloned().unwrap_or(Value::Str("GET".into()));
         let headers = optional_args.get(1).cloned().unwrap_or(Value::Null);
         let body = optional_args.get(2).cloned().unwrap_or(Value::Null);
-        let method_str = match &method { Value::Str(s) => s.to_string(), _ => "GET".to_string().into() };
-        let body_str = match &body { Value::Str(s) => Some(s.to_string()), _ => None };
+        let method_str = method.as_str().unwrap_or("GET").to_string();
+        let body_str = body.as_str().map(str::to_owned);
         let headers_map: HashMap<String, String> = match &headers {
             Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
                 Value::Str(s) => Some((k.clone(), s.to_string())),
@@ -1633,7 +1643,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     ) -> impl ::std::future::Future<Output = T> + Send { async move {
         let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
             .iter()
-            .find_map(|v| match v { Value::Str(s) if !s.is_empty() => Some(s.to_string()), _ => None });
+            .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
         // binary frames are decompressed unless the exchange opts out (mexc, paradex)
         let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
         // options.ws.options.headers ride on the upgrade request, as in the other ports
@@ -1803,7 +1813,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let params = args.get(4).cloned().unwrap_or(Value::Map(indexmap::IndexMap::new()));
         let err = |id: &Value| Value::Str(format!(
             "[ExchangeError] {} loadOrderBook() failed to synchronize",
-            match id { Value::Str(s) => s.as_ref(), _ => "" }).into());
+            id.as_str().unwrap_or("")).into());
         let client_handle = crate::pro::ws_client::ClientHandle::from_value(&client);
         if !crate::pro::cache::CacheStore::has(&self.orderbooks, &symbol) {
             client_handle.reject(err(&self.id), message_hash.as_str());
@@ -2087,7 +2097,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             let body = match m.get("body") { Some(Value::Str(s)) => Some(s.to_string()), _ => None };
             let headers = match m.get("headers") {
                 Some(Value::Dict(h)) => h.iter()
-                    .filter_map(|(k, v)| match v { Value::Str(s) => Some((k.clone(), s.to_string())), _ => None })
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
                     .collect::<HashMap<_, _>>(),
                 _ => HashMap::new(),
             };
@@ -2177,9 +2187,9 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
 
     /// Dispatch an implicit-API method by name (from transpiled `_api.rs`).
     fn call_method(&mut self, name: Value, args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let n = match name { Value::Str(s) => s, _ => return Value::Null };
+        let Some(n) = name.as_str() else { return Value::Null; };
         let params = args.get(0).map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone());
-        match self.implicit_api_call(&n, params).await {
+        match self.implicit_api_call(n, params).await {
             Ok(v) => v,
             Err(e) => {
                 if matches!(self.verbose, Value::Bool(true)) {
@@ -2862,7 +2872,7 @@ fn eip712_encode_type(primary: &str, types: &Eip712Types) -> String {
 }
 
 pub(crate) fn eip712_encode(domain: &Value, types: &Value, message: &Value) -> Vec<u8> {
-    let dm = match domain { Value::Dict(m) => m, _ => return Vec::new() };
+    let Some(dm) = domain.as_map() else { return Vec::new(); };
     // EIP712Domain field set — canonical order, only the keys present.
     let mut domain_fields: Vec<(String, String)> = Vec::new();
     for (n, t) in [("name", "string"), ("version", "string"), ("chainId", "uint256"),
@@ -2911,7 +2921,7 @@ pub(crate) fn eip712_encode(domain: &Value, types: &Value, message: &Value) -> V
 fn eip712_hash_struct(type_name: &str, data: &Value, types: &Eip712Types) -> Vec<u8> {
     let type_str = eip712_encode_type(type_name, types);
     let mut enc = hash_raw(type_str.as_bytes(), "keccak"); // typeHash (32 bytes)
-    let dm = match data { Value::Dict(m) => Some(m), _ => None };
+    let dm = data.as_map();
     let fields = types.get(type_name).cloned().unwrap_or_default();
     for (name, ty) in &fields {
         let v = dm.and_then(|m| m.get(name)).cloned().unwrap_or(Value::Null);
