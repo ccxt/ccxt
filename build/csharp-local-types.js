@@ -20887,11 +20887,9 @@ export function installH143C06TestTyping (transpiler) {
 
 // ---- H144-C03: C# untyped null-init, 0-init & parameters locals ----
 Object.assign (CSHARP_COLLECTION_RETURN_METHODS_BY_DECLARATION, { 'buildWithdrawSig': 'Dictionary<string, object>' });
-CSHARP_METHOD_RETURN_TYPES['parseSbeBbo'] = 'Dictionary<string, object>';
 CSHARP_LOCAL_THIS_RETURN_TYPES['parseSbeBbo'] = 'Dictionary<string, object>';
 CSHARP_LOCAL_THIS_RETURN_TYPES['buildWithdrawSig'] = 'Dictionary<string, object>';
 CSHARP_TUPLE_RETURN_ELEMENT1['handleNetworkCodeAndParams'] = 'IDictionary<string, object>';
-SIGNATURE_ARG_TYPES['handleNetworkCodeAndParams'] = { 0: 'IDictionary<string, object>' };
 if (SIGNATURE_ARG_TYPES['selectNetworkKeyFromNetworks'] !== undefined) {
     SIGNATURE_ARG_TYPES['selectNetworkKeyFromNetworks'][1] = 'string?';
 }
@@ -20917,7 +20915,7 @@ function h144C03ParamType (param) {
     const fnName = fn.name?.text;
     const idx = fn.parameters?.indexOf (param) ?? -1;
     const file = h144C03NormFile (param);
-    if (fnName === 'handleNetworkCodeAndParams' && idx === 0 && file.endsWith ('ts/src/base/Exchange.ts')) {
+    if ((fnName === 'handleNetworkCodeAndParams' || fnName === 'handleParamString2' || fnName === 'handleParamInteger' || fnName === 'handleParamInteger2') && idx === 0 && file.endsWith ('ts/src/base/Exchange.ts')) {
         return 'IDictionary<string, object>';
     }
     if (fnName === 'selectNetworkKeyFromNetworks' && idx === 1 && file.endsWith ('ts/src/base/Exchange.ts')) {
@@ -20935,18 +20933,22 @@ function h144C03JoinTypes (rawA, rawB) {
     if (a === b) { return a; }
     if (a === 'null' || b === 'null') {
         const x = (a === 'null') ? b : a;
-        if (x === 'int' || x === 'Int64' || x === 'Int64?') { return 'Int64?'; }
+        if (x === 'int' || x === 'int?') { return 'int?'; }
+        if (x === 'Int64' || x === 'Int64?') { return 'Int64?'; }
         if (x === 'double' || x === 'double?') { return 'double?'; }
         if (x === 'bool' || x === 'bool?') { return 'bool?'; }
         if (x === 'string' || x === 'string?') { return 'string?'; }
         if (H144C03_NULLABLE_REFS.has (x)) { return x; }
         return undefined;
     }
+    if ((a === 'int' && b === 'int?') || (a === 'int?' && b === 'int')) { return 'int?'; }
     if ((a === 'int' && b === 'Int64') || (a === 'Int64' && b === 'int')) { return 'Int64'; }
     if ((a === 'int' && b === 'Int64?') || (a === 'Int64?' && b === 'int')) { return 'Int64?'; }
+    if ((a === 'int?' && (b === 'Int64' || b === 'Int64?')) || ((a === 'Int64' || a === 'Int64?') && b === 'int?')) { return 'Int64?'; }
     if ((a === 'Int64' && b === 'Int64?') || (a === 'Int64?' && b === 'Int64')) { return 'Int64?'; }
     if ((a === 'int' && b === 'double') || (a === 'double' && b === 'int')) { return 'double'; }
     if ((a === 'int' && b === 'double?') || (a === 'double?' && b === 'int')) { return 'double?'; }
+    if ((a === 'int?' && (b === 'double' || b === 'double?')) || ((a === 'double' || a === 'double?') && b === 'int?')) { return 'double?'; }
     if ((a === 'double' && b === 'double?') || (a === 'double?' && b === 'double')) { return 'double?'; }
     if ((a === 'string' && b === 'string?') || (a === 'string?' && b === 'string')) { return 'string?'; }
     if ((a === 'Dictionary<string, object>' && b === 'IDictionary<string, object>') || (a === 'IDictionary<string, object>' && b === 'Dictionary<string, object>')) {
@@ -21010,17 +21012,18 @@ function h144C03ExprType (csharp, node, scope, planTypes, deferSet, selfDecl, se
         if (op === ts.SyntaxKind.PlusToken || op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken) {
             const nativeKind = nativeArithmeticResultKind (csharp, u);
             if (nativeKind !== undefined && nativeKind !== 'object') { return nativeKind; }
-            const ta = h144C03ExprType (csharp, u.left, scope, planTypes, deferSet, selfDecl, selfInitKind, depth + 1);
-            const tb = h144C03ExprType (csharp, u.right, scope, planTypes, deferSet, selfDecl, selfInitKind, depth + 1);
-            if (op === ts.SyntaxKind.PlusToken && (ta === 'string' || ta === 'string?' || tb === 'string' || tb === 'string?')) {
-                return 'string';
+            const ta = nativeArithmeticKindOfType (h144C03ExprType (csharp, u.left, scope, planTypes, deferSet, selfDecl, selfInitKind, depth + 1));
+            const tb = nativeArithmeticKindOfType (h144C03ExprType (csharp, u.right, scope, planTypes, deferSet, selfDecl, selfInitKind, depth + 1));
+            if (nativeArithmeticIsProven (op, ta, tb)) {
+                return nativeArithmeticPairResultKind (op, ta, tb);
             }
-            if (H144C03_DOUBLE_KINDS.has (ta) && (H144C03_DOUBLE_KINDS.has (tb) || H144C03_INT_KINDS.has (tb))) {
-                return (ta === 'double?' || tb === 'double?' || tb === 'Int64?') ? 'double?' : 'double';
-            }
-            if (H144C03_INT_KINDS.has (ta) && H144C03_INT_KINDS.has (tb) && op !== ts.SyntaxKind.SlashToken) {
-                return (ta === 'Int64?' || tb === 'Int64?') ? 'Int64?' : 'Int64';
-            }
+        }
+        return undefined;
+    }
+    if (u.kind === ts.SyntaxKind.ElementAccessExpression) {
+        const recv = stripParens (u.expression);
+        if (recv?.kind === ts.SyntaxKind.PropertyAccessExpression && recv.expression?.kind === ts.SyntaxKind.ThisKeyword && recv.name?.text === 'orderbooks') {
+            return 'ccxt.pro.IOrderBook';
         }
         return undefined;
     }
@@ -21146,6 +21149,19 @@ function h144C03UnwrittenTimestampReadsOk (reads) {
     }
     return true;
 }
+function h144C03UnwrittenWatchMessageReadsOk (reads) {
+    if (reads.length === 0) { return false; }
+    for (const u of reads) {
+        const p = u.parent;
+        if (p?.kind === ts.SyntaxKind.CallExpression && p.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && p.expression.expression?.kind === ts.SyntaxKind.ThisKeyword && p.expression.name?.text === 'watch'
+                && p.arguments?.[2] === u) {
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
 function h144C03ReadsSafe (reads, type) {
     for (const u of reads) {
         const p = u.parent;
@@ -21254,6 +21270,8 @@ function h144C03AnalyzeScopeInner (csharp, scope) {
                 if (m.writes.length === 0) {
                     if (m.name === 'timestamp' && h144C03UnwrittenTimestampReadsOk (m.reads)) {
                         joined = 'Int64?';
+                    } else if (m.name === 'message' && h144C03UnwrittenWatchMessageReadsOk (m.reads)) {
+                        joined = 'Dictionary<string, object>';
                     } else {
                         continue;
                     }
@@ -21286,11 +21304,12 @@ function h144C03AnalyzeScopeInner (csharp, scope) {
                 joined = h144C03JoinTypes (joined, wt);
                 if (joined === undefined) { ok = false; break; }
             }
+            if (joined === 'ccxt.pro.OrderBook') { joined = 'ccxt.pro.IOrderBook'; }
+            if (joined === 'int?') { joined = 'Int64?'; }
             if (!ok || !sawConcreteWrite || joined === undefined || joined === 'null' || joined === 'int' || !h144C03ReadsSafe (m.reads, joined)) {
                 if (planTypes.has (m.decl)) { planTypes.delete (m.decl); changed = true; }
                 continue;
             }
-            if (joined === 'ccxt.pro.OrderBook') { joined = 'ccxt.pro.IOrderBook'; }
             if (planTypes.get (m.decl) !== joined) {
                 planTypes.set (m.decl, joined);
                 changed = true;
@@ -21302,10 +21321,20 @@ function h144C03AnalyzeScopeInner (csharp, scope) {
     h144C03ScopeCache.set (scope, result);
     return result;
 }
+const h144C03RetypedDecls = new WeakMap ();
 export function installH144C03NullAndZeroLocals (transpiler) {
     const csharp = transpiler?.csharpTranspiler;
     if (!csharp || csharp._h144C03Patched) { return; }
     csharp._h144C03Patched = true;
+    if (typeof csharp.printFunctionType === 'function') {
+        const upstreamPrintFnType = csharp.printFunctionType.bind (csharp);
+        csharp.printFunctionType = (node) => {
+            if (node?.kind === ts.SyntaxKind.MethodDeclaration && node.name?.text === 'parseSbeBbo' && h144C03NormFile (node).endsWith ('ts/src/pro/paradex.ts')) {
+                return 'Dictionary<string, object>';
+            }
+            return upstreamPrintFnType (node);
+        };
+    }
     const upstreamPrintParam = csharp.printParameter.bind (csharp);
     csharp.printParameter = (node, defaultValue = true) => {
         const printed = upstreamPrintParam (node, defaultValue);
@@ -21328,11 +21357,8 @@ export function installH144C03NullAndZeroLocals (transpiler) {
             const pt = h144C03ParamType (declaration);
             if (pt !== undefined) { return pt; }
         }
-        if (declaration?.kind === ts.SyntaxKind.VariableDeclaration) {
-            const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (declaration) : enclosingFunction (declaration);
-            const plan = h144C03AnalyzeScope (csharp, scope);
-            const t = plan?.get (declaration);
-            if (t !== undefined) { return t; }
+        if (declaration?.kind === ts.SyntaxKind.VariableDeclaration && h144C03RetypedDecls.has (declaration)) {
+            return h144C03RetypedDecls.get (declaration);
         }
         return (typeof upstreamDeclResolver === 'function') ? upstreamDeclResolver (declaration) : undefined;
     };
@@ -21345,11 +21371,8 @@ export function installH144C03NullAndZeroLocals (transpiler) {
                     const pt = h144C03ParamType (decl);
                     if (pt !== undefined) { return pt; }
                 }
-                if (decl?.kind === ts.SyntaxKind.VariableDeclaration) {
-                    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
-                    const plan = h144C03AnalyzeScope (csharp, scope);
-                    const t = plan?.get (decl);
-                    if (t !== undefined) { return t; }
+                if (decl?.kind === ts.SyntaxKind.VariableDeclaration && h144C03RetypedDecls.has (decl)) {
+                    return h144C03RetypedDecls.get (decl);
                 }
             }
             return upstreamExpr (node);
@@ -21363,10 +21386,9 @@ export function installH144C03NullAndZeroLocals (transpiler) {
                 if (decl?.kind === ts.SyntaxKind.Parameter && h144C03ParamType (decl) === 'IDictionary<string, object>') {
                     return 'IDictionary<string, object>';
                 }
-                if (decl?.kind === ts.SyntaxKind.VariableDeclaration) {
-                    const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (decl) : enclosingFunction (decl);
-                    const t = h144C03AnalyzeScope (csharp, scope)?.get (decl);
-                    if (t !== undefined && H144C03_DICT_TYPES.has (t)) { return t; }
+                if (decl?.kind === ts.SyntaxKind.VariableDeclaration && h144C03RetypedDecls.has (decl)) {
+                    const t = h144C03RetypedDecls.get (decl);
+                    if (H144C03_DICT_TYPES.has (t)) { return t; }
                 }
             }
             return upstreamDict (node);
@@ -21381,6 +21403,7 @@ export function installH144C03NullAndZeroLocals (transpiler) {
             const t = h144C03AnalyzeScope (csharp, scope)?.get (decl);
             if (t !== undefined) {
                 const out = printed.replace (/^(\s*)object\b/, '$1' + t);
+                h144C03RetypedDecls.set (decl, t);
                 printedObjectDeclarations.delete (decl);
                 retypedDeclarationTypes.set (decl, t);
                 recordDeclaredLocalLine (csharp, node, out);
