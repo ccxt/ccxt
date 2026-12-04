@@ -26,7 +26,6 @@ import io.github.ccxt.errors.AuthenticationError;
 // import io.github.ccxt.wrappers.Binance;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.MetaData;
 import io.github.ccxt.Version;
 

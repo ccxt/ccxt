@@ -1167,7 +1167,6 @@ class NewTranspiler {
                 prediction ? 'package io.github.ccxt.exchanges.prediction.pro;' : 'package io.github.ccxt.exchanges.pro;',
                 'import io.github.ccxt.base.Precise;',
                 'import io.github.ccxt.errors.*;',
-                'import io.github.ccxt.Helpers;',
                 JAVA_ASYNC_SUPPLIER_IMPORT,
                 'import io.github.ccxt.ws.*;',
                 'import io.github.ccxt.Client;',
@@ -1178,7 +1177,7 @@ class NewTranspiler {
             // prediction exchanges merge REST + WS in one class, so they also need the WS infrastructure imports (Client, ArrayCache, IOrderBookSide, ...)
             return [
                 'package io.github.ccxt.exchanges.prediction;', `import io.github.ccxt.api.prediction.${this.capitalize(file)}Api;`, 'import io.github.ccxt.base.Precise;', 'import io.github.ccxt.errors.*;',
-                'import io.github.ccxt.Helpers;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.ws.*;', 'import io.github.ccxt.Client;',
+                JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.ws.*;', 'import io.github.ccxt.Client;',
             ];
         }
         const values = [
@@ -1187,7 +1186,6 @@ class NewTranspiler {
             `import io.github.ccxt.api.${this.capitalize(file)}Api;`,
             'import io.github.ccxt.base.Precise;',
             'import io.github.ccxt.errors.*;',
-            'import io.github.ccxt.Helpers;',
             JAVA_ASYNC_SUPPLIER_IMPORT,
             // 'import io.github.ccxt.Exchange;',
             // 'import io.github.ccxt.Errors;'
@@ -1840,8 +1838,8 @@ class NewTranspiler {
         content = content.replace(/(?<!\w)promise\.resolve\(([^)]*)\)/gm, (m: string, args: string, offset: number) => `${wsFutureLocal ('promise', offset, content)}.resolve(${args})`);
         // a resolved ws list is an ArrayCache or a plain list: the typed static answers Long for both
         content = this.replaceDynamicMethodCall(content, 'getLimit', (varName, args) => `io.github.ccxt.ws.ArrayCache.getLimitOf(${varName}, ${args})`);
-        // ── Property access on Object-typed variables ──
-        content = this.regexAll(content, [ [/(?<![.\w])([a-z]\w+)\.cache\b(?!\()/gm, '((java.util.List<Object>)Helpers.GetValue($1, "cache"))'], [/(?<![.\w])([a-z]\w+)\.nonce\b(?!\()/gm, 'Helpers.GetValue($1, "nonce")'], ]);
+        // ── Property access on Object-typed variables (skip comment/Javadoc lines) ──
+        content = content.split('\n').map((line) => /^\s*(?:\/\/|\*|\/\*)/.test(line) ? line : this.regexAll(line, [ [/(?<![.\w])([a-z]\w+)\.cache\b(?!\()/g, '((java.util.List<Object>)Helpers.GetValue($1, "cache"))'], [/(?<![.\w])([a-z]\w+)\.nonce\b(?!\()/g, 'Helpers.GetValue($1, "nonce")'], ])).join('\n');
         // ── Method references in subscription maps → string name ── Dynamically detect every method defined in this class, plus a fixed whitelist of base-class methods used as callback r...
         const baseClassCallbacks = [ 'ping', 'negotiate', 'negotiateHelper', 'keepAliveListenKey', 'fetchOrderBookSnapshot', 'loadOrderBook', 'loadBalanceSnapshot', 'loadPositionsSnapshot', ];
         const methodNames = this.collectMethodNamesInClass(content);
@@ -2242,7 +2240,7 @@ class NewTranspiler {
         ]).trim()
         const contentLines = content.split('\n');
         const contentIdented = contentLines.map(line => '        ' + line).join('\n');
-        const file = [ 'package tests.base;', 'import tests.BaseTest;', 'import io.github.ccxt.Helpers;', '', this.createGeneratedHeader().join('\n'), 'public class TestCryptography extends BaseTest {', contentIdented, '}', ].join('\n')
+        const file = [ 'package tests.base;', 'import tests.BaseTest;', '', this.createGeneratedHeader().join('\n'), 'public class TestCryptography extends BaseTest {', contentIdented, '}', ].join('\n')
         log.magenta('→', (csharpFile as any).yellow)
         overwriteFileAndFolder(csharpFile, file);
     }
@@ -2286,7 +2284,7 @@ class NewTranspiler {
             const exchangeImport = usesExchange ? 'import io.github.ccxt.Exchange;\n' : '';
             const preciseImport = usesPrecise ? 'import io.github.ccxt.base.Precise;\n' : '';
             const file = [
-                'package tests.base;', 'import tests.BaseTest;', 'import io.github.ccxt.Helpers;', JAVA_ASYNC_SUPPLIER_IMPORT, exchangeImport, preciseImport, this.createGeneratedHeader().join('\n'),
+                'package tests.base;', 'import tests.BaseTest;', JAVA_ASYNC_SUPPLIER_IMPORT, exchangeImport, preciseImport, this.createGeneratedHeader().join('\n'),
                 `public class ${correctedTestName} extends BaseTest`, '{', contentIdented, '}',
             ].join('\n')
             log.magenta('→', (javaFile as any).yellow)
@@ -2363,7 +2361,7 @@ class NewTranspiler {
         // Null-safe Array.isArray (see Helpers.isArray).
         contentIndentend = this.lateBindTypedSurfaceCalls(contentIndentend);
         const file = [
-            'package tests.exchange;', 'import io.github.ccxt.Helpers;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.BaseExchange;', 'import tests.BaseTest;',
+            'package tests.exchange;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.BaseExchange;', 'import tests.BaseTest;',
             'import io.github.ccxt.errors.*;', '', this.createGeneratedHeader().join('\n'), contentIndentend,
         ].join('\n')
         overwriteFileAndFolder(files.javaFile, nativeJavaTestCoreArgs(file));
@@ -2492,7 +2490,7 @@ class NewTranspiler {
             const preciseImport = contentIndentend.indexOf('Precise.') >= 0 ? 'import io.github.ccxt.base.Precise;\n' : '';
             const packageName = isWs ? 'tests.exchange.ws' : 'tests.exchange';
             const fileHeaders = [
-                `package ${packageName};`, 'import tests.BaseTest;', 'import io.github.ccxt.Helpers;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.errors.*;',
+                `package ${packageName};`, 'import tests.BaseTest;', 'import io.github.ccxt.Exchange;', JAVA_ASYNC_SUPPLIER_IMPORT, 'import io.github.ccxt.errors.*;',
                 ...(isWs ? ['import tests.exchange.*;'] : []), preciseImport, '', this.createGeneratedHeader().join('\n'), '', `public class ${className} extends BaseTest {`,
             ]
             let java: string;

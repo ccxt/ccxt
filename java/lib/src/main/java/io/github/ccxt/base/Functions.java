@@ -209,9 +209,8 @@ public final class Functions {
 
         // treat as map -> return values as list (preserve insertion order if possible).
         // Take the map's intrinsic lock so this iteration can't observe a concurrent
-        // put/remove from a WS handler (paired with the synchronized block in
-        // Helpers.addElementToObject's Map branch). Symptom without this: binance
-        // watchTickers ConcurrentModificationException from HashMap$KeySpliterator.
+        // put/remove from a WS handler (paired with synchronized Map writes).
+        // Symptom without this: binance watchTickers ConcurrentModificationException.
         Map<String, Object> b = (Map<String, Object>) a;
         synchronized (b) {
             List<Object> out = new ArrayList<>(b.size());

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
-import io.github.ccxt.Helpers;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;

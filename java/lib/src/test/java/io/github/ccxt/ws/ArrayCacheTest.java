@@ -668,11 +668,9 @@ class ArrayCacheTest {
     // ─── reflective dispatch (the generated-code call path) ───
 
     @Test
-    @DisplayName("getLimit resolves through Helpers.callDynamically, as generated code calls it")
+    @DisplayName("getLimit resolves through TestReflect.callDynamically")
     void testGetLimitViaReflection() {
-        // Generated exchange code never calls getLimit directly — it goes through
-        // Helpers.callDynamically(cache, "getLimit", {symbol, limit}) at 220+ sites, none of
-        // which are compile-checked. This pins that the ByTimestamp override actually wins
+        // Pins that reflective callDynamically dispatch resolves the ByTimestamp override
         // dispatch (the base method would return the symbol-keyed count and hand watchOHLCV
         // the whole cache) and that a null limit survives the round trip.
         var ohlcv = new ArrayCache.ArrayCacheByTimestamp();
