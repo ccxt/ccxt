@@ -3969,7 +3969,7 @@ class NewTranspiler {
         if (/\b(?:IList|IReadOnlyList)<object>\s+\w+\s*=\s*$/.test (before)) { return true; }
         const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
         if (assigned) { return lists.get (assigned[1]) === 'IList<object>' || lists.get (assigned[1]) === 'IReadOnlyList<object>'; }
-        return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.ToTransactionList)\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
+        return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.(?:ToTransactionList|ToDepositAddressList))\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
             // single-signature base slots: filterByValueSinceLimit<T>(IList<T>) infers T = object, parseOpenInterests(IList<object>)
             || /\bthis\.(?:filterByValueSinceLimit|parseOpenInterests)\($/.test (before);
     }
@@ -10011,7 +10011,7 @@ function h142C03AfterTuple (content: string, path: string): string {
                         for (let k = endL + 1; k < bodyEnd; k++) {
                             lines[k] = lines[k]
                                 .replace (/List<(?:object|Dictionary<string, object>)> addresses = new List<(?:object|Dictionary<string, object>)>\(\) \{\};/, 'List<ccxt.DepositAddress> addresses = new List<ccxt.DepositAddress>() {};')
-                                .replace (`Dictionary<string, object> address = ((Dictionary<string, object>)${v}[i]);`, `ccxt.DepositAddress address = ${v}[i];`)
+                                .replace (new RegExp (`I?Dictionary<string, object> address = \\(\\(I?Dictionary<string, object>\\)${v}\\[i\\]\\);`), `ccxt.DepositAddress address = ${v}[i];`)
                                 .replace ('this.safeString(address, "note")', 'address.note')
                                 .replace ('this.safeString(address, "network")', 'address.network')
                                 .replace ('return ccxt.BaseExchange.ToDepositAddressList(addresses);', 'return addresses;');
