@@ -1942,11 +1942,7 @@ export default class aster extends Exchange {
         //         }
         //     ]
         //
-        if (Array.isArray (response)) {
-            return this.parseFundingRates (response, symbolsNormalized);
-        } else {
-            return this.parseFundingRates ([ response ], symbolsNormalized);
-        }
+        return this.parseFundingRates (this.toArray (response), symbolsNormalized);
     }
 
     /**
