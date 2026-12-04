@@ -3,7 +3,7 @@ import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
 import { createFolderRecursively, overwriteFile, checkCreateFolder } from './fsLocal.js';
-import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06 } from './go-worker.js';
+import { installCcxtGoMarketBoolReads, installH144G02, installH144G05, installH144G06, installH145G04 } from './go-worker.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js';
 // import { writeFile } from 'fs/promises';
 import { platform } from 'process';
@@ -9908,7 +9908,7 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h143g06TypedStructBoxLocals (content) : content;
     content = path.endsWith ('.go') ? h144g02GoBlobPass (content) : content;
     content = path.endsWith ('.go') ? h144g04TypedIndexedAndContainerLocals (content) : content;
-    content = path.endsWith ('.go') ? h144g06TypedRValueNilLocals (h144g06TypedStructBoxLocals (content)) : content;
+    content = path.endsWith ('.go') ? h145g04TypedChanAndTupleLocals (h144g06TypedRValueNilLocals (h144g06TypedStructBoxLocals (content))) : content;
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -10814,6 +10814,7 @@ class NewTranspiler {
         installH144G02 (this.transpiler.goTranspiler);
         installH144G05 (this.transpiler.goTranspiler);
         installH144G06 (this.transpiler.goTranspiler);
+        installH145G04 (this.transpiler.goTranspiler);
     }
 
     // The base files are assembled from the part of the printed body after its delimiter, which cuts
@@ -23092,6 +23093,210 @@ function h144g06TypedRValueNilLocals (content: string): string {
         for (const c of conds) {
             edits.push ({ 'start': fs0 + c.index!, 'end': fs0 + c.index! + c[0].length, 'text': '\n' + c[1] + name + ' = ' + c[2] + '.Value' });
         }
+    }
+    return edits.length ? goChan3Splice (content, edits) : content;
+}
+
+// ---- H145-G04: Go post-chan3 tuple/slice box, same-file Async r.Value, StructBox, OrderBookSide & struct-return nil locals ----
+function h145g04TypedChanAndTupleLocals (content: string): string {
+    if (content.startsWith ('package base\n')) { return content; }
+    const masked = goMaskGoCode (content);
+    const edits: Edit[] = [];
+    const handledPos = new Set<number> ();
+
+    // Collect same-file Async method return types (`<-chan [ccxt.]AsyncResult[T]`).
+    const localAsyncTypes = new Map<string, string> ();
+    const asyncDefRe = /\nfunc \(this \*(\w+)\) (\w+)Async\([^)]*\) <-chan (?:ccxt\.)?AsyncResult\[(map\[string\]any|\[\]any|\*string)\] \{/g;
+    for (let m = asyncDefRe.exec (masked); m !== null; m = asyncDefRe.exec (masked)) {
+        localAsyncTypes.set (m[1] + '.' + m[2], m[3]);
+    }
+    const table = goChan3Table ();
+    const stubs = goChan3ReceiverStubs ();
+    const lookupRType = (fn: string, recv: string | undefined, r: string): string | undefined => {
+        const binds = fn.match (new RegExp ('\\n\\t+' + r + ' := <-[^\\n]*', 'g')) || [];
+        const writes = fn.match (new RegExp ('(?<![\\w.])' + r + '(?:\\s*,\\s*\\w+)*\\s*:?=(?!=)', 'g')) || [];
+        if ((binds.length !== 1) || (writes.length !== 1)) { return undefined; }
+        const am = /:= <-this\.(?:\w+\.)?(\w+)Async\(/.exec (binds[0]);
+        if (am !== null) {
+            if ((recv !== undefined) && localAsyncTypes.has (recv + '.' + am[1])) { return localAsyncTypes.get (recv + '.' + am[1]); }
+            const raw = goChan3LookupRaw (table, recv, am[1]);
+            return ((raw === undefined) || raw.endsWith ('?')) ? undefined : raw;
+        }
+        const sm = /:= <-this\.(\w+)\(/.exec (binds[0]);
+        if ((sm !== null) && (recv !== undefined)) {
+            const s = stubs.get (recv + '.' + sm[1]);
+            return ((s !== undefined) && (s[0] === 'E')) ? s.substring (2) : undefined;
+        }
+        return undefined;
+    };
+
+    // 1. Typed `[][]any` / `[]map[string]any` index-box locals (`var x any = nil; if arr[i] != nil { x = arr[i] }`).
+    const tupleBoxRe = /\n(\t+)var (\w+) any = nil\n\1if (\w+)\[(\d+)\] != nil \{\n\1\t\2 = \3\[\4\]\n\1\}(?=\n)/g;
+    const tupleMapCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|DeepExtend|Extend|IsEmpty)\($/;
+    const tupleListCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|ArrayConcat|SortBy|IsEmpty|ToArray)\($/;
+    for (let m = tupleBoxRe.exec (masked); m !== null; m = tupleBoxRe.exec (masked)) {
+        const [ ind, name, arr, idx ] = [ m[1], m[2], m[3], m[4] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const arrDecl = new RegExp ('\\bvar ' + arr + ' (\\[\\]\\[\\]any|\\[\\]map\\[string\\]any)\\b').exec (fn);
+        if (arrDecl === null) { continue; }
+        const elemType = (arrDecl[1] === '[][]any') ? '[]any' : 'map[string]any';
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { continue; }
+            const call = h144g06EnclosingCall (before);
+            if ((call === undefined) || !/^[,)]/.test (after.trimStart ())) { safe = false; break; }
+            safe = (elemType === '[]any') ? tupleListCalls.test (call.callee) : tupleMapCalls.test (call.callee);
+        }
+        if (!safe || !seen) { continue; }
+        handledPos.add (m.index);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' ' + elemType + ' = ' + arr + '[' + idx + ']' });
+    }
+
+    // 2. Same-file Async `rN.Value` (`map[string]any`) nil-init locals with verified nil-safe reads.
+    const rValRe = /\n(\t+)var (\w+) any = nil\n\1if (r\d*)\.Value != nil \{\n\1\t\2 = \3\.Value\n\1\}(?=\n)/g;
+    const rMapCalls = /^this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value|Timestamp)\w*|Extend|DeepExtend|ParseConversion)\($/;
+    for (let m = rValRe.exec (masked); m !== null; m = rValRe.exec (masked)) {
+        if (handledPos.has (m.index)) { continue; }
+        const [ ind, name, r ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const recv = goChan3EnclosingReceiver (masked, m.index + 1);
+        if (lookupRType (fn, recv, r) !== 'map[string]any') { continue; }
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            if (/^\s*[!=]=\s*nil\b/.test (after) && !/IsEqual\($/.test (before)) { continue; }
+            const call = h144g06EnclosingCall (before);
+            if ((call !== undefined) && rMapCalls.test (call.callee) && /^[,)]/.test (after.trimStart ())) { continue; }
+            // `mapVar[k] = name` (where `mapVar` is map[string]any).
+            if (/\n\t+\w+\[[^\n\]]+\] = $/.test (before) && /^\s*\n/.test (after)) { continue; }
+            // `sliceVar = append(sliceVar, name)` or `sliceVar = []any{name}`.
+            if (/\n\t+(\w+) = append\(\1, $/.test (before) && /^\)\s*\n/.test (after)) { continue; }
+            if (/\n\t+\w+ = \[\]any\{$/.test (before) && /^\}\s*\n/.test (after)) { continue; }
+            safe = false;
+        }
+        if (!safe || !seen) { continue; }
+        handledPos.add (m.index);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' map[string]any = ' + r + '.Value' });
+    }
+
+    // 3. Verified `StructBox` nil-init locals stored into map/list passed to struct-return converters.
+    const sboxRe = /\n(\t+)var (\w+) any = nil\n\1if !((?:ccxt\.)?)StructAbsent\((r\d*)\.Value\) \{\n\1\t\2 = \3StructBox\(\4\.Value, ((?:ccxt\.)?\w+ToMap)\)\n\1\}(?=\n)/g;
+    for (let m = sboxRe.exec (masked); m !== null; m = sboxRe.exec (masked)) {
+        if (handledPos.has (m.index)) { continue; }
+        const [ ind, name, q, r, toMap ] = [ m[1], m[2], m[3], m[4], m[5] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 120), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            const mapSet = /\n\t+(\w+)\[[^\n\]]+\] = $/.exec (before);
+            if ((mapSet !== null) && /^\s*\n/.test (after) && new RegExp ('FilterByArrayTickers\\(' + mapSet[1] + ',').test (fn)) { continue; }
+            const listAdd = /\n\t+(\w+) = append\(\1, $/.exec (before);
+            if ((listAdd !== null) && /^\)\s*\n/.test (after) && new RegExp ('PredictionOrdersFromList\\(' + listAdd[1] + '\\)').test (fn)) { continue; }
+            safe = false;
+        }
+        if (!safe || !seen) { continue; }
+        handledPos.add (m.index);
+        edits.push ({ 'start': m.index, 'end': m.index + m[0].length, 'text': '\n' + ind + 'var ' + name + ' map[string]any = ' + q + 'StructResultMap(' + r + '.Value, ' + toMap + ')' });
+    }
+
+    // 4. `OrderBookSide` ternary-lowered `var x any` (+ optional read-only alias `var y any = x`).
+    const obSideRe = /\n(\t+)var (\w+) any\n\1if [^\n]+\{\n\1\t\2 = (\w+)\.Get(?:Bids|Asks)\(\)\n\1\} else \{\n\1\t\2 = \3\.Get(?:Bids|Asks)\(\)\n\1\}(?=\n)/g;
+    for (let m = obSideRe.exec (masked); m !== null; m = obSideRe.exec (masked)) {
+        const [ ind, name, ob ] = [ m[1], m[2], m[3] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        const obDecl = new RegExp ('\\bvar ' + ob + ' ((?:ccxt\\.)?)OrderBookInterface\\b').exec (fn);
+        if (obDecl === null) { continue; }
+        const sideType = obDecl[1] + 'IOrderBookSide';
+        const offset = m.index - fs0;
+        const rest = fn.substring (0, offset) + fn.substring (offset + m[0].length);
+        if (new RegExp ('&' + name + '\\b|var ' + name + '\\b|' + name + '\\s*[-+*/]?:?=(?!=)').test (rest)) { continue; }
+        const declStart = m.index + 1 + ind.length;
+        edits.push ({ 'start': declStart, 'end': declStart + ('var ' + name + ' any').length, 'text': 'var ' + name + ' ' + sideType });
+        const aliasRe = new RegExp ('\\n(\\t+)var (\\w+) any = ' + name + '(?=\\n)', 'g');
+        for (let am = aliasRe.exec (fn); am !== null; am = aliasRe.exec (fn)) {
+            const [ aInd, aName ] = [ am[1], am[2] ];
+            const aRest = fn.substring (0, am.index) + fn.substring (am.index + am[0].length);
+            if (new RegExp ('&' + aName + '\\b|var ' + aName + '\\b|' + aName + '\\s*[-+*/]?:?=(?!=)').test (aRest)) { continue; }
+            const aStart = fs0 + am.index + 1 + aInd.length;
+            edits.push ({ 'start': aStart, 'end': aStart + ('var ' + aName + ' any = ' + name).length, 'text': 'var ' + aName + ' ' + sideType + ' = ' + name });
+        }
+    }
+
+    // 5. Post-struct-return `ParseWsTrade`/`TradeToMap` (`map[string]any`) and `OHLCVToList` (`[]any`) nil-init locals.
+    const srDeclRe = /\n(\t+)var (\w+) any = nil(?=\n)/g;
+    const srMapReadRe = /^(?:this\.(?:Safe(?:String|Integer|Number|Bool|Float|Dict|List|Value)\w*|Extend)|\w+\.Append)\($/;
+    for (let m = srDeclRe.exec (masked); m !== null; m = srDeclRe.exec (masked)) {
+        if (handledPos.has (m.index)) { continue; }
+        const [ ind, name ] = [ m[1], m[2] ];
+        const [ fs0, fe0 ] = goChan3Func (masked, m.index + 1);
+        const fn = masked.substring (fs0, fe0);
+        if ((fn.match (new RegExp ('\\bvar ' + name + '\\b', 'g')) || []).length !== 1) { continue; }
+        if (new RegExp ('&' + name + '\\b|' + name + '\\s*[-+*/]=').test (fn)) { continue; }
+        const writeRe = new RegExp ('\\n\\t+' + name + ' = ([^\\n]+)(?=\\n)', 'g');
+        const writes = [ ...fn.matchAll (writeRe) ];
+        if (writes.length === 0) { continue; }
+        let targetType: 'map[string]any' | '[]any' | undefined = undefined;
+        let okWrites = true;
+        for (const w of writes) {
+            const rhs = w[1].trim ();
+            if (rhs === 'nil') { continue; }
+            let wt: 'map[string]any' | '[]any' | undefined = undefined;
+            if (/^(?:this\.(?:DerivedExchange\.)?ParseWsTrade\(|(?:ccxt\.)?TradeToMap\()/.test (rhs)) { wt = 'map[string]any'; }
+            else if (/^(?:ccxt\.)?OHLCVToList\(/.test (rhs)) { wt = '[]any'; }
+            if ((wt === undefined) || ((targetType !== undefined) && (targetType !== wt))) { okWrites = false; break; }
+            targetType = wt;
+        }
+        if (!okWrites || (targetType === undefined)) { continue; }
+        const skipSpans: Array<[ number, number ]> = [ [ m.index - fs0, m.index - fs0 + m[0].length ] ];
+        for (const w of writes) { skipSpans.push ([ w.index!, w.index! + w[0].length ]); }
+        skipSpans.sort ((a, b) => a[0] - b[0]);
+        let rest = '';
+        let cur = 0;
+        for (const [ s, e ] of skipSpans) {
+            if (s > cur) { rest += fn.substring (cur, s); }
+            cur = Math.max (cur, e);
+        }
+        rest += fn.substring (cur);
+        if (new RegExp ('(?<![\\w.])' + name + '\\s*:?=(?!=)').test (rest)) { continue; }
+        const useRe = new RegExp ('(?<![\\w.])' + name + '\\b', 'g');
+        let safe = true;
+        let seen = false;
+        for (let u = useRe.exec (rest); safe && (u !== null); u = useRe.exec (rest)) {
+            seen = true;
+            const before = rest.substring (Math.max (0, u.index - 160), u.index);
+            const after = rest.substring (u.index + name.length, u.index + name.length + 12);
+            const call = h144g06EnclosingCall (before);
+            if ((call === undefined) || !/^[,)]/.test (after.trimStart ())) { safe = false; break; }
+            safe = (targetType === 'map[string]any') ? srMapReadRe.test (call.callee) : /^\w+\.Append\($/.test (call.callee);
+        }
+        if (!safe || !seen) { continue; }
+        edits.push ({ 'start': m.index + 1 + ind.length, 'end': m.index + m[0].length, 'text': 'var ' + name + ' ' + targetType + ' = nil' });
     }
     return edits.length ? goChan3Splice (content, edits) : content;
 }
