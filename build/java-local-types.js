@@ -24239,10 +24239,18 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     if (ts.isElementAccessExpression (node)) {
         try {
             const p = String (printer.printNode (node, 0));
-            if (p.includes ('(List<?>)') || p.includes ('((List<?>)')) { return undefined; }
+            if (p.includes ('List<?>)') || p.includes ('Helpers.')) { return undefined; }
         } catch (e) { return undefined; }
         const lt = h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
-        if (lt === JAVA_STRING_LIST_TYPE) { return 'String'; }
+        if (lt === JAVA_STRING_LIST_TYPE) {
+            const recv = unwrapParens (node.expression);
+            if (recv !== undefined && ts.isIdentifier (recv)) {
+                let rdecl;
+                try { rdecl = printer.getChecker ().getSymbolAtLocation (recv)?.valueDeclaration?.resolve (); } catch (e) { rdecl = undefined; }
+                if (rdecl !== undefined && ts.isVariableDeclaration (rdecl) && r84j8SplitListLocal (printer, rdecl)) { return 'String'; }
+            }
+            return undefined;
+        }
         if (lt === 'java.util.List<java.util.List<Object>>') { return JAVA_LIST_LOCAL_TYPE; }
         return undefined;
     }
