@@ -111,9 +111,7 @@ type Client struct {
 }
 
 func (this *Client) Resolve(data any, subHash any) any {
-	// message hashes are built in generated WS code from Safe* values, so they
-	// arrive pointer-carried; normalize before asserting
-	hash, ok := derefScalar(subHash).(string)
+	hash, ok := subsKey(subHash)
 	if !ok {
 		panic(fmt.Sprintf("subHash must be a string, got %T: %v", subHash, subHash))
 	}
@@ -150,7 +148,10 @@ func (this *Client) Reject(err any, messageHash ...any) {
 		}
 		return
 	}
-	hash := derefScalar(messageHash[0]).(string)
+	hash, ok := subsKey(messageHash[0])
+	if !ok {
+		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
+	}
 	if reply := this.storeCall(storeSettle, hash, func(f *Future) { rejectFuture(f, err) }); reply.ok || reply.count > 0 {
 		if reply.ok {
 			rejectFuture(reply.value, err)
@@ -708,11 +709,11 @@ func (this *Client) SubscriptionsSnapshot() map[string]any {
 
 // SubscriptionSafe reads a subscription like SafeValue: nil and the empty string are absent.
 func (this *Client) SubscriptionSafe(key any) any {
-	key = derefScalar(key)
-	if key == nil {
+	keyStr, ok := subsKey(key)
+	if !ok {
 		return nil
 	}
-	value := this.subsTable().call(subsGet, fmt.Sprintf("%v", key), nil).value
+	value := this.subsTable().call(subsGet, keyStr, nil).value
 	if value == nil || value == "" {
 		return nil
 	}

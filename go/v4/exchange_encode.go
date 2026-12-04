@@ -253,7 +253,22 @@ func (e *BaseExchange) IntToBase16(number any) string {
 	}
 }
 
-func (e *BaseExchange) Rawencode(params ...any) string {
+func formatQueryValue(value any) string {
+	value = derefScalar(value)
+	switch v := value.(type) {
+	case float32, float64:
+		return NumberToString(v)
+	case bool:
+		if v {
+			return "true"
+		}
+		return "false"
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
+func encodeQueryParams(params []any, escape bool) string {
 	// a typed-nil container reads like untyped nil (same panic / nil path)
 	parameters := derefScalar(params[0]).(map[string]any)
 	shouldSort := GetArg(params, 1, false).(bool)
@@ -261,25 +276,29 @@ func (e *BaseExchange) Rawencode(params ...any) string {
 	for k := range parameters {
 		keys = append(keys, k)
 	}
-
 	if shouldSort {
 		sort.Strings(keys)
 	}
-
-	var outList []string
+	outList := make([]string, 0, len(keys))
 	for _, key := range keys {
-		// pointer-carried scalars must serialise as the value they point at
-		value := derefScalar(parameters[key])
-		if boolVal, ok := value.(bool); ok {
-			value = strings.ToLower(fmt.Sprintf("%v", boolVal))
+		valStr := formatQueryValue(parameters[key])
+		if !escape {
+			outList = append(outList, fmt.Sprintf("%s=%s", key, valStr))
+			continue
 		}
-		// identity on strings, %v on every non-number kind; nil keeps printing as <nil>
-		if value != nil {
-			value = NumberToString(value)
+		encodedKey := rfc3986Escape(key)
+		if strings.ToLower(key) == "timestamp" {
+			valStr = strings.ToUpper(rfc3986Escape(valStr))
+		} else {
+			valStr = rfc3986Escape(valStr)
 		}
-		outList = append(outList, fmt.Sprintf("%s=%v", key, value))
+		outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, valStr))
 	}
 	return strings.Join(outList, "&")
+}
+
+func (e *BaseExchange) Rawencode(params ...any) string {
+	return encodeQueryParams(params, false)
 }
 
 // rfc3986Escape matches the JS urlencode encoder: QueryEscape already escapes
@@ -290,30 +309,19 @@ func rfc3986Escape(s string) string {
 
 func (e *BaseExchange) UrlencodeWithArrayRepeat(parameters2 any) string {
 	parameters := parameters2.(map[string]any)
-	encodeValue := func(value any) string {
-		value = derefScalar(value)
-		// integers print the same through ToString, only floats need NumberToString
-		switch value.(type) {
-		case float32, float64:
-			return rfc3986Escape(NumberToString(value))
-		}
-		if boolVal, ok := value.(bool); ok {
-			return strings.ToLower(fmt.Sprintf("%v", boolVal))
-		}
-		return rfc3986Escape(fmt.Sprint(value))
-	}
 	var outList []string
 	for key, value := range parameters {
+		encodedKey := rfc3986Escape(key)
 		if values, ok := value.([]any); ok {
 			for _, item := range values {
-				outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(item)))
+				outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(item))))
 			}
 		} else if values, ok := value.([]string); ok {
 			for _, item := range values {
-				outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(item)))
+				outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(item))))
 			}
 		} else {
-			outList = append(outList, fmt.Sprintf("%s=%s", rfc3986Escape(key), encodeValue(value)))
+			outList = append(outList, fmt.Sprintf("%s=%s", encodedKey, rfc3986Escape(formatQueryValue(value))))
 		}
 	}
 	return strings.Join(outList, "&")
@@ -397,44 +405,7 @@ func (e *BaseExchange) UrlencodeNested(parameters2 any) string {
 }
 
 func (e *BaseExchange) Urlencode(params ...any) string {
-	// a typed-nil container reads like untyped nil (same panic / nil path)
-	parameters := derefScalar(params[0]).(map[string]any)
-	shouldSort := GetArg(params, 1, false).(bool)
-
-	var keys []string
-	for key := range parameters {
-		keys = append(keys, key)
-	}
-
-	if shouldSort {
-		sort.Strings(keys)
-	}
-
-	var queryString []string
-	for _, key := range keys {
-		value := derefScalar(parameters[key])
-		encodedKey := rfc3986Escape(key)
-		finalValue := ""
-
-		// integers print the same through ToString, only floats need NumberToString
-		switch value.(type) {
-		case float32, float64:
-			finalValue = NumberToString(value)
-		default:
-			finalValue = fmt.Sprint(value)
-		}
-		if boolVal, ok := value.(bool); ok {
-			finalValue = strings.ToLower(fmt.Sprintf("%v", boolVal))
-		}
-		if strings.ToLower(key) == "timestamp" {
-			finalValue = strings.ToUpper(rfc3986Escape(finalValue))
-		} else {
-			finalValue = rfc3986Escape(finalValue)
-		}
-		queryString = append(queryString, fmt.Sprintf("%s=%s", encodedKey, finalValue))
-	}
-
-	return strings.Join(queryString, "&")
+	return encodeQueryParams(params, true)
 }
 
 func (e *BaseExchange) EncodeURIComponent(str any) string {

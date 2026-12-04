@@ -122,10 +122,8 @@ func (c *BaseCache) clearOwned() {
 // `m[field].(string)` assertion silently misses them and the update is appended
 // as a duplicate row instead of being merged in.
 func cacheKeyOf(m map[string]any, field string) string {
-	// a typed-nil *string id is absent, not the key "<nil>" shared by every id-less row
-	v, ok := m[field]
-	v = derefScalar(v)
-	if !ok || v == nil {
+	v := SafeValue(m, field)
+	if v == nil {
 		return ""
 	}
 	switch s := v.(type) {

@@ -86,20 +86,9 @@ func NewThrottler(config map[string]any) *Throttler {
 func (t *Throttler) Throttle(cost2 any) <-chan bool {
 	cost := t.num.cost
 	if cost2 != nil {
-		switch v := derefScalar(cost2).(type) {
-		case float64:
-			cost = v
-		case int:
-			cost = float64(v)
-		case int64:
-			cost = float64(v)
-		case string:
-			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
-				cost = parsed
-			} else {
-				cost = math.NaN()
-			}
-		default:
+		if f, err := ToSafeFloat(cost2); err == nil {
+			cost = f
+		} else {
 			cost = math.NaN()
 		}
 	}

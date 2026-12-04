@@ -253,32 +253,23 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 }
 
 func (this *BaseExchange) InArray(elem any, list any) bool {
-	// Safe* accessors hand over typed pointers; DeepEqual(*string, string) is never true
 	elem = derefScalar(elem)
-	list = derefScalar(list)
-	// Ensure the list is not nil and is of a slice type
-	if list == nil || reflect.TypeOf(list).Kind() != reflect.Slice {
+	items := listValueToTypedSlice(list)
+	if items == nil {
 		return false
 	}
-
-	// Use reflection to iterate over the slice
-	listValue := reflect.ValueOf(list)
-	for i := 0; i < listValue.Len(); i++ {
-		listElem := derefScalar(listValue.Index(i).Interface())
-
-		// Handle number comparison
+	for _, raw := range items {
+		listElem := derefScalar(raw)
 		if eFloat, eOk := numericSortValue(elem); eOk {
 			if lFloat, lOk := numericSortValue(listElem); lOk && eFloat == lFloat {
 				return true
 			}
 			continue
 		}
-		// For non-numeric values, use DeepEqual
 		if reflect.DeepEqual(listElem, elem) {
 			return true
 		}
 	}
-
 	return false
 }
 
@@ -320,12 +311,7 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 		case map[string]any:
 			// Handle map entries
 			if val, ok := v[fmt.Sprint(key)]; ok {
-				val = derefScalar(val)
-				if f, ok := val.(float64); ok {
-					outDict[strconv.FormatFloat(f, 'f', -1, 64)] = v
-				} else {
-					outDict[fmt.Sprint(val)] = v
-				}
+				outDict[normalizeId(val)] = v
 			}
 		case []any:
 			// Handle slices of []any
