@@ -5971,7 +5971,7 @@ function lendThrowMatchedArgs(content: string): string {
     const head = /^( *)fn throw_(exactly|broadly)_matched_exception\(&self, mut (exact|broad): Value, mut string: Value, mut message: Value\) \{\n/m;
     for (let m = head.exec(content); m !== null; m = head.exec(content)) {
         const close = balancedCloseIndex(content, m.index + m[0].length);
-        const body = `${m[1]}fn throw_${m[2]}_matched_exception(&self, ${m[3]}: impl std::borrow::Borrow<Value>, string: impl crate::value::ScalarArg, message: impl crate::exchange_errors::ToErrorMessage) {\n${RUST_THROW_MATCHED_BASE[m[2]]}\n                panic!("{}", crate::exchange_errors::create_error(&__e.to_string(), message));\n            }\n        }\n`;
+        const body = `${m[1]}fn try_throw_${m[2]}_matched_exception(&self, ${m[3]}: impl std::borrow::Borrow<Value>, string: impl crate::value::ScalarArg, message: impl crate::exchange_errors::ToErrorMessage) -> Result<(), String> {\n${RUST_THROW_MATCHED_BASE[m[2]]}\n                return Err(crate::exchange_errors::create_error(&__e.to_string(), message).to_string());\n            }\n        }\n        Ok(())\n    }\n\n${m[1]}fn throw_${m[2]}_matched_exception(&self, ${m[3]}: impl std::borrow::Borrow<Value>, string: impl crate::value::ScalarArg, message: impl crate::exchange_errors::ToErrorMessage) {\n        if let Err(__e) = self.try_throw_${m[2]}_matched_exception(${m[3]}, string, message) {\n            panic!("{}", __e);\n        }\n`;
         content = content.slice(0, m.index) + body + content.slice(close);
     }
     const site = /\bself\.throw_(?:exactly|broadly)_matched_exception\(/g;
@@ -8172,6 +8172,7 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h143r05TypedValueFromLocals,
     h143r05TypedValueNullLocals,
     h143r06ReduceClones,
+    h144r02EliminateBlobs,
     splitLongRustLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
@@ -13342,8 +13343,12 @@ impl std::ops::DerefMut for ${coreName} {
             const b = /^&(?:crate::)?Value::Bool\((true|false)\)$/.exec(lit);
             const n = /^&(?:crate::)?Value::Int\((-?[0-9]{1,15})\)$/.exec(lit);
             const t = /^&(?:crate::)?Value::Str\("(-?[0-9]{1,15})"\.into\(\)\)$/.exec(lit);
-            if (b !== null) { same = `Value::Bool(__x) => *__x == ${b[1]}`; f64 = b[1] === 'true' ? '1.0' : '0.0'; }
-            else if (n !== null) { same = `Value::Int(__x) => *__x == ${n[1]}`; f64 = `${n[1]}.0`; } else if (t !== null) { same = `Value::Str(__x) => __x == "${t[1]}"`; f64 = `${t[1]}.0`; }
+            if (b !== null) {
+                const recv = /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*\([^()]*\))*$/.test(x) ? x : `(${x})`;
+                rewrites.push({ start, end: close + 1, text: `(${recv}.as_bool() == Some(${b[1]}))` });
+                continue;
+            }
+            if (n !== null) { same = `Value::Int(__x) => *__x == ${n[1]}`; f64 = `${n[1]}.0`; } else if (t !== null) { same = `Value::Str(__x) => __x == "${t[1]}"`; f64 = `${t[1]}.0`; }
             if (same === undefined) continue;
             rewrites.push({ start, end: close + 1, text: `(match &(${x}) { ${same}, __v => matches!(${loose}, Some(__y) if __y == ${f64}) })` });
         }
@@ -14999,4 +15004,110 @@ function h143r06ReduceClones(content: string): string {
         if (ty === 'Value' || ty === 'crate::value::Dict') edits.push([pos, end, `&${name}`]);
     }
     return h143r06ApplyDisjoint(content, edits);
+}
+// ---- H144-R02: Rust blob elimination ----
+function h144r02SyncTryBlocks(content: string): string {
+    if (!content.includes('std::panic::catch_unwind(std::panic::AssertUnwindSafe(||')) return content;
+    const unitOpen = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {';
+    const unitTail = ' #[allow(unreachable_code)] { Value::Null }}));\n';
+    const boolOpen = 'let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> bool {';
+    const safeCalls = new Set([
+        'if', 'match', 'matches', 'format', 'Some', 'None', 'Ok', 'Err', 'Str', 'Int', 'Float', 'Bool', 'Arr', 'Dict',
+        'exchange_error', 'authentication_error', 'bad_request', 'bad_symbol', 'invalid_order', 'order_not_found',
+        'insufficient_funds', 'rate_limit_exceeded', 'ddos_protection', 'permission_denied', 'account_suspended',
+        'invalid_nonce', 'network_error', 'request_timeout', 'not_supported', 'cancel_pending', 'invalid_address',
+        'as_deref', 'as_str', 'as_bool', 'as_i64', 'as_f64', 'as_map', 'as_array',
+        'get', 'at', 'key_dict', 'key_list', 'dict_rows', 'len', 'is_some', 'is_none', 'is_empty',
+        'to_string', 'unwrap_or', 'unwrap_or_default', 'map', 'and_then', 'from', 'into',
+        'clone', 'cloned', 'contains', 'contains_key', 'json_stringify', 'base64_to_binary',
+        'safe_string_k', 'safe_string_k_opt', 'safe_string2_opt', 'safe_string_n_opt', 'safe_bool_k_opt', 'safe_integer_k',
+        'throw_exactly_matched_exception', 'throw_broadly_matched_exception',
+        'panic', 'allow',
+    ]);
+    const fullMasked = maskText(content);
+    let out = '';
+    let i = 0;
+    for (;;) {
+        const uIdx = content.indexOf(unitOpen, i);
+        const bIdx = content.indexOf(boolOpen, i);
+        const idx = uIdx < 0 ? bIdx : bIdx < 0 ? uIdx : Math.min(uIdx, bIdx);
+        if (idx < 0) return out + content.slice(i);
+        const isBool = idx === bIdx;
+        const openStr = isBool ? boolOpen : unitOpen;
+        const bodyStart = idx + openStr.length;
+        let bodyEnd = -1;
+        let afterTail = -1;
+        if (isBool) {
+            const closeBraceEnd = closeBracket(fullMasked, bodyStart - 1);
+            if (closeBraceEnd > bodyStart && content.slice(closeBraceEnd - 1, closeBraceEnd + 3) === '}));' && content[closeBraceEnd + 3] === '\n') {
+                bodyEnd = closeBraceEnd - 1;
+                afterTail = closeBraceEnd + 4;
+            }
+        } else {
+            const tail = content.indexOf(unitTail, bodyStart);
+            if (tail >= 0) {
+                bodyEnd = tail;
+                afterTail = tail + unitTail.length;
+            }
+        }
+        const lineEnd = afterTail < 0 ? -1 : content.indexOf('\n', afterTail);
+        if (bodyEnd < 0 || lineEnd < 0) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        const body = content.slice(bodyStart, bodyEnd);
+        const masked = fullMasked.slice(bodyStart, bodyEnd);
+        if (masked.includes('catch_unwind(')) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        const errLine = content.slice(afterTail, lineEnd);
+        const panics = masked.match(/panic!\(/g) || [];
+        const okPanics = masked.match(/panic!\(\s+, crate::exchange_errors::\w+\(/g) || [];
+        const names = (masked.match(/[A-Za-z_]\w*!?\s*\(/g) || []).map((n) => n.replace(/[!\s(]/g, ''));
+        const strippedInc = masked.replace(/\b[A-Za-z_]\w* \+= 1;/g, '');
+        const pure = names.every((n) => safeCalls.has(n))
+            && !/(?<!\|)\|(?!\|)|\|\|\s*\{|[?]|\w\[|\s(?:\+|-(?!>)|\*|\/|%)=?\s|\bloop\b|\bfor\b|\bbreak\b|\bcontinue\b|'/.test(strippedInc);
+        const errOk = errLine.split('CaughtError::from_panic(_try_err)').length === 2 || !errLine.includes('_try_err');
+        if (!pure || panics.length !== okPanics.length || !errOk) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        const edits: Array<[number, number, string]> = [];
+        let bad = false;
+        let m: RegExpExecArray | null;
+        const pre = /panic!\(\s+, /g;
+        while ((m = pre.exec(masked)) !== null) {
+            const open = m.index + 'panic!'.length;
+            const close = closeBracket(masked, open);
+            if (close < 0 || masked[close] !== ';') { bad = true; break; }
+            edits.push([m.index, close + 1, `break '__try Err(${body.slice(m.index + m[0].length, close - 1)}.to_string());`]);
+        }
+        const tre = /self\.throw_(exactly|broadly)_matched_exception\(/g;
+        while (!bad && (m = tre.exec(masked)) !== null) {
+            const open = m.index + m[0].length - 1;
+            const close = closeBracket(masked, open);
+            if (close < 0 || masked[close] !== ';') { bad = true; break; }
+            const lineStart = body.lastIndexOf('\n', m.index) + 1;
+            const ind = /^[ \t]*$/.test(body.slice(lineStart, m.index)) ? body.slice(lineStart, m.index) : '                ';
+            const argsText = body.slice(open + 1, close - 1);
+            edits.push([m.index, close + 1, `if let Err(__e) = self.try_throw_${m[1]}_matched_exception(${argsText}) {\n${ind}    break '__try Err(__e);\n${ind}}`]);
+        }
+        const rre = /\breturn\b([^;]*);/g;
+        while (!bad && (m = rre.exec(masked)) !== null) {
+            edits.push([m.index, m.index + m[0].length, `break '__try Ok(${body.slice(m.index + 6, m.index + m[0].length - 1).trim()});`]);
+        }
+        if (bad) { out += content.slice(i, bodyStart); i = bodyStart; continue; }
+        edits.sort((a, b) => b[0] - a[0]);
+        let nb = body;
+        for (const [s, e, t] of edits) nb = nb.slice(0, s) + t + nb.slice(e);
+        const replacedHead = isBool
+            ? `let _try_result: Result<bool, String> = ('__try: {${nb}});\n`
+            : `let _try_result: Result<Value, String> = '__try: {${nb} #[allow(unreachable_code)] { Ok(Value::Null) }};\n`;
+        out += content.slice(i, idx) + replacedHead
+            + errLine.replace('CaughtError::from_panic(_try_err)', 'CaughtError::from_panic(Box::new(_try_err))');
+        i = lineEnd;
+    }
+}
+function h144r02EliminateBlobs(content: string): string {
+    content = content.replace(
+        /\(match &([A-Za-z_]\w*) \{ Value::Str\(__parse_s\) => __parse_s\.trim\(\)\.parse::<i64>\(\)\.map\(Value::Int\)\.unwrap_or\(Value::Null\), Value::Int\(__parse_n\) => Value::Int\(\*__parse_n\), Value::Float\(__parse_f\) => Value::Int\(\*__parse_f as i64\), _ => Value::Null \}\)\.as_i64\(\)/g,
+        '$1.as_str().and_then(|__s| __s.trim().parse::<i64>().ok()).or_else(|| $1.as_i64()).or_else(|| $1.as_f64().map(|__f| __f as i64))',
+    );
+    content = content.replace(
+        /\(match \(&\(([A-Za-z_]\w*)\),\s*&\(Value::from\(\(if let Some\(__m0\) = ([A-Za-z_]\w*) \{ Some\(\(__m0 \+ ([A-Za-z_]\w*)\)\) \} else \{ None \}\)\)\)\) \{ \(__a, __b\) => \(match \(\(match __a \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\),\s*\(match __b \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\)\) \{ \(Some\(__x\),\s*Some\(__y\)\) => __x ([<>]) __y,\s*_ => matches!\(\(__a, __b\),\s*\(Value::Str\(__x\),\s*Value::Str\(__y\)\) if __x \4 __y\) \}\) \|\| \(match \(__a, __b\) \{ \(Value::Null, Value::Null\) => true,\s*\(Value::Bool\(__x\), Value::Bool\(__y\)\) => __x == __y,\s*\(Value::Str\(__x\), Value::Str\(__y\)\) => __x == __y,\s*\(Value::Int\(__x\), Value::Int\(__y\)\) => __x == __y,\s*\(Value::Float\(__x\), Value::Float\(__y\)\) => __x == __y,\s*_ => matches!\(\(\(match __a \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\),\s*\(match __b \{ Value::Int\(__n\) => Some\(\*__n as f64\),\s*Value::Float\(__f\) => Some\(\*__f\),\s*Value::Str\(__s\) => __s\.parse::<f64>\(\)\.ok\(\),\s*Value::Bool\(__b\) => Some\(if \*__b \{ 1\.0 \} else \{ 0\.0 \}\),\s*_ => None \}\)\),\s*\(Some\(__x\), Some\(__y\)\) if __x == __y\) \}\) \}\)/g,
+        'matches!(($1.as_f64(), $2), (Some(__x), Some(__y)) if __x $4= ((__y + $3) as f64))',
+    );
+    return h144r02SyncTryBlocks(content);
 }
