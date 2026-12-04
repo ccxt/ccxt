@@ -442,38 +442,37 @@ func (this *BaseExchange) OmitZero(value any) *string {
 func (this *BaseExchange) Sum(args ...any) any {
 	var res any = 0.0
 	for _, arg := range args {
-		res = this.sumValues(res, arg)
-	}
-	return res
-}
-
-func (this *BaseExchange) sumValues(a, b any) any {
-	a = derefScalar(a)
-	b = derefScalar(b)
-	if a == nil || b == nil {
-		return nil
-	}
-	if ai, ok := a.(int); ok {
-		if bi, ok := b.(int); ok {
-			return ai + bi
+		a := derefScalar(res)
+		b := derefScalar(arg)
+		if a == nil || b == nil {
+			return nil
 		}
-	}
-	if ai, ok := a.(int64); ok {
-		if bi, ok := b.(int64); ok {
-			return ai + bi
+		if ai, ok := a.(int); ok {
+			if bi, ok := b.(int); ok {
+				res = ai + bi
+				continue
+			}
 		}
-	}
-	af, errA := ToSafeFloat(a)
-	if errA != nil {
-		return nil
-	}
-	bf := math.NaN()
-	if f, err := ToSafeFloat(b); err == nil {
-		bf = f
-	}
-	res := af + bf
-	if res == math.Trunc(res) {
-		return int64(res)
+		if ai, ok := a.(int64); ok {
+			if bi, ok := b.(int64); ok {
+				res = ai + bi
+				continue
+			}
+		}
+		af, errA := ToSafeFloat(a)
+		if errA != nil {
+			return nil
+		}
+		bf := math.NaN()
+		if f, err := ToSafeFloat(b); err == nil {
+			bf = f
+		}
+		sum := af + bf
+		if sum == math.Trunc(sum) {
+			res = int64(sum)
+		} else {
+			res = sum
+		}
 	}
 	return res
 }

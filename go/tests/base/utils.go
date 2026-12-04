@@ -200,24 +200,10 @@ func ConvertAscii(input any) any {
 	return input
 }
 
-func GetTestName(str string) string {
-	return str
-}
-
 // dump function to print passed arguments
 func Dump(args ...any) {
 	fmt.Println(args...)
 }
-
-// convertAscii function (stub)
-// func ConvertAscii(input any) any {
-// 	return input
-// }
-
-// // getTestName function to return the input as is
-// func GetTestName(str any) any {
-// 	return str
-// }
 
 // ioFileExists function to check if a file exists
 func IoFileExists(path any) bool {
@@ -692,12 +678,6 @@ func CallExchangeMethodDynamicallySync(exchange any, methodName2 any, args any) 
 	return fmt.Errorf("this function shouldn't be called, only async functions apply here")
 }
 
-// callOverridenMethod function to call an overridden method dynamically
-func CallOverridenMethod(exchange any, methodName string, args []any) any {
-	// return callExchangeMethodDynamically(exchange, methodName, args)
-	return nil
-}
-
 // exceptionMessage function to generate a formatted error message
 func ExceptionMessage(exc any) string {
 	// switch e := exc.(type) {
@@ -765,11 +745,6 @@ func SetExchangeProp(exchange2 any, prop2 any, value any) {
 	exchange.SetProperty(exchange, capitalized, value)
 }
 
-// unCamelCase function (basic stub)
-func UnCamelCase(str string) string {
-	return str // Implement actual unCamelCase logic here
-}
-
 // initExchange function to initialize an exchange (stub)
 func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	var exchangeOptions any = nil
@@ -824,12 +799,6 @@ func InitExchange(exchangeId any, options ...any) ccxt.ICoreExchange {
 	}
 	instance.ExtendExchangeOptions(globalOptions)
 	return instance
-}
-
-// importTestFile function (stub for importing test files)
-func ImportTestFile(filePath any) any {
-	// In Go, dynamic import is not straightforward
-	return nil
 }
 
 // getTestFilesSync function (empty in JS)
@@ -918,25 +887,14 @@ func GetRootDir() string {
 	return res
 }
 
-func splitEnv(env string) [2]string {
-	var pair [2]string
-	for i := range env {
-		if env[i] == '=' {
-			pair[0] = env[:i]
-			pair[1] = env[i+1:]
-			break
-		}
-	}
-	return pair
-}
-
 // GetEnvVars returns the environment as map[string]any, the shape map-key lookups and GetValue understand
 // (a map[string]string is invisible to map[string]any assertions, which silently disabled --loadKeys)
 func GetEnvVars() map[string]any {
 	envMap := make(map[string]any)
 	for _, env := range os.Environ() {
-		pair := splitEnv(env)
-		envMap[pair[0]] = pair[1]
+		if k, v, ok := strings.Cut(env, "="); ok {
+			envMap[k] = v
+		}
 	}
 	return envMap
 }

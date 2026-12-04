@@ -90,7 +90,3 @@ func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {
 		}
 	}
 }
-
-// StructToMap normalises a unified struct (ccxt.Ticker, ...) into its map shape so the
-// static asserts compare it like the stored json.
-var StructToMap = ccxt.StructToMap
