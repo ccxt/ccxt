@@ -922,6 +922,8 @@ class grvt(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'instrument')
         timestamp = self.safe_integer_product(ticker, 'event_time', 0.000001)
+        baseVolume = Precise.string_add(self.safe_string(ticker, 'buy_volume_24h_b'), self.safe_string(ticker, 'sell_volume_24h_b'))
+        quoteVolume = Precise.string_add(self.safe_string(ticker, 'buy_volume_24h_q'), self.safe_string(ticker, 'sell_volume_24h_q'))
         return self.safe_ticker({
             'info': ticker,
             'symbol': self.safe_symbol(marketId, market),
@@ -937,8 +939,8 @@ class grvt(Exchange, ImplicitAPI):
             'askVolume': self.safe_string(ticker, 'best_ask_size'),
             'change': None,
             'percentage': None,
-            'baseVolume': self.safe_string(ticker, 'buy_volume_24h_b'),
-            'quoteVolume': self.safe_string(ticker, 'buy_volume_24h_q'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'markPrice': self.safe_string(ticker, 'mark_price'),
             'indexPrice': self.safe_string(ticker, 'index_price'),
             'vwap': None,
