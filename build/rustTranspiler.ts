@@ -17901,18 +17901,20 @@ function h144r06SelfTest(): string[] {
 const H145R04_TARGET_RHS_RE = /^(?:Value::(?:Null$|from\(|Map\(|Int\(|Str\()|self\.(?:safe_value|safe_value_k|omit|convert_to_big_int|safe_dict|handle_option|safe_string_k|safe_number_k|parse_json_value|safe_list_k|safe_integer_k)\()/;
 type H145R04FileSigs = {
     rets: Map<string, H144R04Kind>,
+    asyncRets: Map<string, H144R04Kind>,
     tuples: Map<string, [H144R04Kind | undefined, H144R04Kind | undefined]>,
 };
 function h145r04CollectFileSigs(masked: string): H145R04FileSigs {
     const rets = new Map<string, H144R04Kind>();
+    const asyncRets = new Map<string, H144R04Kind>();
     const tuples = new Map<string, [H144R04Kind | undefined, H144R04Kind | undefined]>();
     const fnRe = /^    (?:pub )?(async )?fn ([A-Za-z_]\w*)\([^\n]*\)\s*->\s*([^\n{]+?)\s*\{/gm;
     let m: RegExpExecArray | null;
     while ((m = fnRe.exec(masked)) !== null) {
         const isAsync = m[1] !== undefined, name = m[2], ret = m[3].trim();
-        const k = !isAsync ? h144r04ParseTypeStr(ret) : undefined;
+        const k = h144r04ParseTypeStr(ret);
         if (k !== undefined) {
-            rets.set(name, k);
+            (isAsync ? asyncRets : rets).set(name, k);
             continue;
         }
         const tm = /^\(([^,]+),\s*([^)]+)\)$/.exec(ret);
@@ -17920,7 +17922,7 @@ function h145r04CollectFileSigs(masked: string): H145R04FileSigs {
             tuples.set(name, [h144r04ParseTypeStr(tm[1]), h144r04ParseTypeStr(tm[2])]);
         }
     }
-    return { rets, tuples };
+    return { rets, asyncRets, tuples };
 }
 function h145r04OptOf(k: H144R04Kind): H144R04Kind | undefined {
     if (k === 'Dict' || k === 'OptDict' || k === 'OptRefDict') return 'OptDict';
@@ -18027,6 +18029,32 @@ function h145r04PlanRhsEdits(
             return { kind: wantKind, edits: [{ start: rhsStart, end: rhsEnd, text: 'None' }] };
         }
         return undefined;
+    }
+    // Unwrap balanced outer parentheses around non-`if`/non-`match` expressions
+    if (raw.startsWith('(') && raw.endsWith(')') && !raw.startsWith('(if ') && !raw.startsWith('(match ') && h143r05FindClose(masked, rhsStart, '(', ')') === rhsEnd - 1) {
+        let is = rhsStart + 1, ie = rhsEnd - 1;
+        while (is < ie && /\s/.test(masked[is])) is++;
+        while (ie > is && /\s/.test(masked[ie - 1])) ie--;
+        if (is < ie) {
+            const inner = h145r04PlanRhsEdits(content, masked, is, ie, fnSig, beforeBody, sigs, wantKind, selfVar);
+            if (inner !== undefined) return inner;
+        }
+    }
+    // Numeric arithmetic `(match (...) { ... Value::Float(...) ... _ => Value::Null })` -> Option<f64>
+    if (raw.startsWith('(match ') && raw.endsWith(' => Value::Null })') && h143r05FindClose(masked, rhsStart, '(', ')') === rhsEnd - 1) {
+        if (msk.includes('Value::Float(') && !/Value::(?:Str|Dict|Map|Arr|Array|Bool)\(/.test(msk)) {
+            return acceptExact('OptF64', [{ start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
+        }
+    }
+    // Bare tuple field `tupleVar.0` / `tupleVar.1`
+    const bareTupM = /^([A-Za-z_]\w*)\.(0|1)$/.exec(msk);
+    if (bareTupM !== null) {
+        const tk = h145r04LookupTupleSlot(beforeBody, bareTupM[1], bareTupM[2] === '0' ? 0 : 1, sigs);
+        if (tk !== undefined) {
+            const optK = h145r04OptOf(tk);
+            if (!tk.startsWith('Opt') && optK !== undefined) return wrapOpt(tk, optK, []);
+            return acceptExact(tk, []);
+        }
     }
     // Self-replace string reassignment: x.as_str().map(|__s| Value::Str(__s.replace(A, B).into())).unwrap_or_else(|| x.clone())
     if (selfVar !== undefined && (selfVar.kind === 'String' || selfVar.kind === 'OptString')) {
@@ -18240,15 +18268,23 @@ function h145r04PlanRhsEdits(
         }
         return acceptExact(k, [{ start: rhsEnd - tailLen, end: rhsEnd, text: '' }]);
     }
-    // ident.map(Value::from).unwrap_or(Value::Null) / map_or(Value::Null, Value::from)
-    const mm = /^([A-Za-z_]\w*)\.(?:map\(Value::from\)\.unwrap_or\(Value::Null\)|map_or\(Value::Null, Value::from\))$/.exec(raw);
-    if (mm !== null) {
-        const ident = mm[1];
-        const k = h145r04LookupKind(fnSig, beforeBody, ident, selfVar);
-        if (k === 'OptString') return acceptExact('OptString', [{ start: rhsStart, end: rhsEnd, text: `${ident}.as_deref().map(str::to_owned)` }]);
-        if (k === 'OptDict' || k === 'OptList') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: `${ident}.as_ref().map(std::sync::Arc::clone)` }]);
-        if (k === 'OptRefDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${ident}.map(std::sync::Arc::clone)` }]);
-        if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: ident }]);
+    // EXPR.map(Value::from).unwrap_or(Value::Null) / EXPR.map_or(Value::Null, Value::from)
+    const mapFromTail = /\.(?:map\(Value::from\)\.unwrap_or\(Value::Null\)|map_or\(Value::Null, Value::from\))$/.exec(raw);
+    if (mapFromTail !== null) {
+        const baseEnd = rhsEnd - mapFromTail[0].length;
+        const baseRaw = content.slice(rhsStart, baseEnd);
+        if (/^[A-Za-z_]\w*$/.test(baseRaw)) {
+            const k = h145r04LookupKind(fnSig, beforeBody, baseRaw, selfVar);
+            if (k === 'OptString') return acceptExact('OptString', [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.as_deref().map(str::to_owned)` }]);
+            if (k === 'OptDict' || k === 'OptList') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.as_ref().map(std::sync::Arc::clone)` }]);
+            if (k === 'OptRefDict') return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${baseRaw}.map(std::sync::Arc::clone)` }]);
+            if (k === 'OptI64' || k === 'OptF64' || k === 'OptBool') return acceptExact(k, [{ start: rhsStart, end: rhsEnd, text: baseRaw }]);
+        } else {
+            const innerPlan = h145r04PlanRhsEdits(content, masked, rhsStart, baseEnd, fnSig, beforeBody, sigs, wantKind, selfVar);
+            if (innerPlan !== undefined && innerPlan.kind.startsWith('Opt')) {
+                return acceptExact(innerPlan.kind, [...innerPlan.edits, { start: baseEnd, end: rhsEnd, text: '' }]);
+            }
+        }
     }
     // Bare concrete local/param ident
     if (/^[A-Za-z_]\w*$/.test(raw) && raw !== 'self') {
@@ -18273,38 +18309,46 @@ function h145r04PlanRhsEdits(
             return acceptExact('OptString', [{ start: rhsEnd, end: rhsEnd, text: '.as_str().map(str::to_owned)' }]);
         }
     }
-    // self.* calls
-    const sm = /^self\.(safe_dict_k|safe_dict2|safe_dict|safe_list_k|safe_list2|safe_list|safe_string_lower_k|safe_string_upper_k|safe_string_lower|safe_string_upper|safe_string_k|safe_string2|safe_string|safe_bool_k|safe_integer_k|safe_integer|safe_timestamp_k|safe_number_k|safe_number|safe_number2|parse_number|extend|deep_extend|omit|keysort|array_concat|sum|convert_secret_to_pem|eth_checksum_address|network_code_to_id|parse_ledger_entry_type)\(/.exec(raw);
+    // self.* calls (sync and async)
+    const sm = /^self\.([A-Za-z_]\w*)\(/.exec(raw);
     if (sm !== null) {
         const fnName = sm[1];
         const open = rhsStart + sm[0].length - 1;
         const close = h143r05FindClose(masked, open, '(', ')');
+        const isAwait = close > open && close + 6 === rhsEnd && raw.endsWith('.await');
+        if (isAwait) {
+            const afk = sigs.asyncRets.get(fnName);
+            if (afk !== undefined) {
+                const optK = h145r04OptOf(afk);
+                if (!afk.startsWith('Opt') && optK !== undefined) return wrapOpt(afk, optK, []);
+                return acceptExact(afk, []);
+            }
+        }
         if (close === rhsEnd - 1) {
             const args = h144r04SplitArgs(masked, open + 1, close);
             const argRaw = (idx: number) => content.slice(args[idx][0], args[idx][1]).trim();
             const fnPos = rhsStart + 'self.'.length;
-            if (fnName === 'convert_secret_to_pem' || fnName === 'eth_checksum_address' || fnName === 'network_code_to_id' || fnName === 'parse_ledger_entry_type') {
-                const fk = sigs.rets.get(fnName);
-                if (fk !== undefined) {
-                    const optK = h145r04OptOf(fk);
-                    if (!fk.startsWith('Opt') && optK !== undefined) return wrapOpt(fk, optK, []);
-                    return acceptExact(fk, []);
-                }
-            }
             if (fnName === 'extend') return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 6, text: 'extend_t' }]);
             if (fnName === 'deep_extend' && args.length >= 1 && h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar) === 'Dict') {
                 return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 11, text: 'deep_extend_t' }]);
             }
-            if (fnName === 'keysort' && args.length >= 1 && h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar) === 'Dict') {
+            if (fnName === 'keysort' && args.length >= 1) {
+                const dk = h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
                 const a0 = argRaw(0);
-                if (selfVar !== undefined && a0 === selfVar.name && selfVar.kind === 'Dict') {
-                    return wrapOpt('Dict', 'OptDict', [
-                        { start: fnPos, end: fnPos + 7, text: 'keysort_t' },
-                        { start: args[0][0], end: args[0][1], text: `Value::from(&${a0})` },
-                    ]);
+                if (dk === 'Dict') {
+                    if (selfVar !== undefined && a0 === selfVar.name && selfVar.kind === 'Dict') {
+                        return wrapOpt('Dict', 'OptDict', [
+                            { start: fnPos, end: fnPos + 7, text: 'keysort_t' },
+                            { start: args[0][0], end: args[0][1], text: `Value::from(&${a0})` },
+                        ]);
+                    }
+                    return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 7, text: 'keysort_t' }]);
                 }
-                return wrapOpt('Dict', 'OptDict', [{ start: fnPos, end: fnPos + 7, text: 'keysort_t' }]);
+                if (dk === 'OptDict' && selfVar !== undefined && a0 === selfVar.name && selfVar.kind === 'OptDict' && args.length === 2 && argRaw(1) === '&[]') {
+                    return acceptExact('OptDict', [{ start: rhsStart, end: rhsEnd, text: `${a0}.map(|__d| self.keysort_t(Value::Dict(__d), &[]))` }]);
+                }
             }
+            if (fnName === 'to_array') return wrapOpt('List', 'OptList', [{ start: fnPos, end: fnPos + 8, text: 'to_array_t' }]);
             if (fnName === 'array_concat') return wrapOpt('List', 'OptList', [{ start: fnPos, end: fnPos + 12, text: 'array_concat_t' }]);
             if (fnName === 'omit' && args.length === 3) {
                 const dk = h145r04IsDictExpr(argRaw(0), fnSig, beforeBody, selfVar);
@@ -18572,12 +18616,12 @@ function h145r04PlanRhsEdits(
                         return wrapOpt('i64', 'OptI64', [{ start: rhsEnd, end: rhsEnd, text: `.as_i64().unwrap_or(${tok})` }]);
                     }
                 }
-                // &[ident.clone()] or &[Value::from(ident)] where ident is OptI64 (incl. selfVar)
+                // &[ident.clone()] or &[Value::from(ident)] where ident is OptI64 or i64 (incl. selfVar)
                 const optDefM = /^&\[(?:Value::from\()?([A-Za-z_]\w*)(?:\.clone\(\)|\))?\]$/.exec(def);
                 if (optDefM !== null) {
                     const dId = optDefM[1];
                     const dk = h145r04LookupKind(fnSig, beforeBody, dId, selfVar);
-                    if (dk === 'OptI64') {
+                    if (dk === 'OptI64' || dk === 'i64') {
                         const sliceOpen = content.indexOf('&[', args[2][0]);
                         const sliceClose = content.lastIndexOf(']', args[2][1]);
                         const needsWrap = def.includes('.clone()') || !def.includes('Value::from(');
@@ -18604,7 +18648,7 @@ function h145r04PlanRhsEdits(
                 if (optNm !== null) {
                     const dId = optNm[1];
                     const dk = h145r04LookupKind(fnSig, beforeBody, dId, selfVar);
-                    if (dk === 'OptF64' || dk === 'OptI64') {
+                    if (dk === 'OptF64' || dk === 'OptI64' || dk === 'f64' || dk === 'i64') {
                         const sliceOpen = content.indexOf('&[', args[defIdx][0]);
                         const sliceClose = content.lastIndexOf(']', args[defIdx][1]);
                         const needsWrap = def.includes('.clone()') || !def.includes('Value::from(');
@@ -18612,9 +18656,20 @@ function h145r04PlanRhsEdits(
                         return acceptExact('OptF64', [...dEdits, { start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
                     }
                 }
+                const defM = masked.slice(args[defIdx][0], args[defIdx][1]).trim();
+                if (defM.startsWith('&[(match ') && defM.endsWith(' => Value::Null })]') && !/Value::(?:Str|Dict|Map|Arr|Array|Bool)\(/.test(defM)) {
+                    return acceptExact('OptF64', [{ start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
+                }
             }
             if (fnName === 'parse_number' && args.length === 2 && argRaw(1) === '&[]') {
                 return acceptExact('OptF64', [{ start: rhsEnd, end: rhsEnd, text: '.as_f64()' }]);
+            }
+            // Any file-local sync method with a concrete return type
+            const fk = sigs.rets.get(fnName);
+            if (fk !== undefined) {
+                const optK = h145r04OptOf(fk);
+                if (!fk.startsWith('Opt') && optK !== undefined) return wrapOpt(fk, optK, []);
+                return acceptExact(fk, []);
             }
         }
     }
@@ -18723,7 +18778,7 @@ function h145r04CheckUses(
             }
             const tailPat = hasAmp
                 ? new RegExp(`^ \\{ std::sync::Arc::clone\\(${bind}\\) \\} else \\{ Default::default\\(\\) \\}`)
-                : new RegExp(`^ \\{ ${bind} \\} else \\{ Default::default\\(\\) \\}`);
+                : new RegExp(`^(?:\\.clone\\(\\))? \\{ ${bind} \\} else \\{ Default::default\\(\\) \\}`);
             const tm = tailPat.exec(afterM);
             if (tm !== null) {
                 const repl = kind === 'Dict' ? `std::sync::Arc::clone(&${name})`
@@ -18859,7 +18914,9 @@ function h145r04CheckUses(
             }
             if (kind === 'Dict' && afterM.startsWith('.get(')) continue;
             if (bodyM[s - 1] === '&') {
-                if (kind !== 'OptRefDict' && /\b(?:self\.(?:parent\.)?(?:safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*|omit(?:_t|_o)?|extend(?:_t)?|is_empty|urlencode|rawencode|in_array|index_by|array_slice)|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
+                if (kind !== 'OptRefDict' && preM.endsWith('Value::from(&') && afterM.startsWith(')')) continue;
+                if (kind !== 'OptRefDict' && /\b(?:self\.(?:parent\.)?(?:safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*|omit(?:_t|_o)?|extend(?:_t)?|is_empty|urlencode|rawencode)|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
+                if (kind === 'Dict' && /\bself\.(?:parent\.)?(?:index_by|array_slice)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
                 if (kind !== 'OptRefDict' && /\bself\.(?:parent\.)?in_array\([^\n;]*,\s*&$/.test(preM) && afterM.startsWith(')')) continue;
                 if (kind === 'OptRefDict' && /\bself\.(?:parent\.)?safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*\(&$/.test(preM) && afterM.startsWith(',')) {
                     edits.push({ start: abs - 1, end: abs, text: '' });
@@ -18934,6 +18991,7 @@ function h145r04CheckUses(
             }
             if (kind === 'List' && afterM.startsWith('.get(')) continue;
             if (bodyM[s - 1] === '&') {
+                if (preM.endsWith('Value::from(&') && afterM.startsWith(')')) continue;
                 if (/\b(?:self\.(?:parent\.)?(?:safe_(?:string|integer|number|value|dict|list|bool|float|timestamp)[a-z0-9_]*|is_empty|index_by|array_slice)|json_stringify)\(&$/.test(preM) && /^[,)]/.test(afterM)) continue;
                 if (/\bself\.(?:parent\.)?in_array\([^\n;]*,\s*&$/.test(preM) && afterM.startsWith(')')) continue;
                 if (/(?:[(,\[]\s*&)$/.test(preM) && /^\s*[,);\]}]/.test(afterM)) {
@@ -19084,8 +19142,23 @@ function h145r04CheckUses(
             continue;
         }
         if ((kind === 'i64' || kind === 'f64' || kind === 'bool') && afterM.startsWith('.to_string()')) { useRe.lastIndex = e + 12; continue; }
-        if ((kind === 'i64' || kind === 'OptI64' || kind === 'f64' || kind === 'OptF64') && bodyM[s - 1] === '&' && /\bself\.(?:parent\.)?(?:safe_(?:string|value|dict|list|integer|number|bool)[a-z0-9_]*|number_to_string|iso8601|parse8601)\([^\n;]*&$/.test(preM) && /^[,)]/.test(afterM)) continue;
-        if ((kind === 'i64' || kind === 'OptI64' || kind === 'f64' || kind === 'OptF64') && /\bself\.(?:parent\.)?(?:number_to_string|iso8601|parse8601)\($/.test(preM) && /^[,)]/.test(afterM)) continue;
+        if ((kind === 'i64' || kind === 'OptI64' || kind === 'f64' || kind === 'OptF64') && bodyM[s - 1] === '&' && (
+            /\bself\.(?:parent\.)?(?:number_to_string|iso8601|parse8601|parse_number)\(&$/.test(preM)
+            || /\bself\.(?:parent\.)?safe_(?:string|value|dict|list|integer|number|bool)(?:_opt|_t|_o|_or|_or_o)?\([^,;\n]+,\s*&$/.test(preM)
+            || /\bself\.(?:parent\.)?safe_string(?:_k|2)?_opt\([^\n;]*&\[&$/.test(preM)
+        ) && /^[,)\]]/.test(afterM)) continue;
+        if ((kind === 'i64' || kind === 'OptI64' || kind === 'f64' || kind === 'OptF64') && /\bself\.(?:parent\.)?(?:number_to_string|iso8601|parse8601|parse_number)\($/.test(preM) && /^[,)]/.test(afterM)) continue;
+        if (preM.endsWith('Value::from(') && (afterM.startsWith(')') || afterM.startsWith('.clone())'))) {
+            const cl = afterM.startsWith('.clone())') ? 8 : 0;
+            if (kind === 'OptBool') {
+                edits.push({ start: abs - 'Value::from('.length, end: abs + name.length + cl + 1, text: toVal });
+                useRe.lastIndex = e + cl + 1;
+            } else if (cl > 0) {
+                edits.push({ start: abs + name.length, end: abs + name.length + cl, text: '' });
+                useRe.lastIndex = e + cl;
+            }
+            continue;
+        }
         if (bodyM[s - 1] !== '&' && afterM.startsWith('.clone()') && /^\s*[,);\]}]/.test(afterM.slice(8))) {
             edits.push({ start: abs, end: abs + name.length + 8, text: toVal });
             useRe.lastIndex = e + 8;
@@ -19253,6 +19326,12 @@ function h145r04SelfTest(): string[] {
     const intInc = hdr + '    fn f(&self) -> Value {\n        let mut si: Value = Value::Int(0);\n        if let Value::Int(n) = &mut si { *n += 1; }\n        return si;\n    }\n';
     const iiOut = h145r04TypeValueAndSafeLocals(intInc);
     ok(iiOut.includes('let mut si: i64 = 0;') && iiOut.includes('si += 1;'), 'Value::Int increment typed as i64');
+    const nullDict = hdr + '    fn f(&self, flag: bool) -> Value {\n        let mut p: Value = Value::Null;\n        if flag { p = Value::Map({ let m = indexmap::IndexMap::new(); m }); }\n        p = self.keysort(p, &[]);\n        return p;\n    }\n';
+    const ndOut = h145r04TypeValueAndSafeLocals(nullDict);
+    ok(ndOut.includes('let mut p: Option<crate::value::Dict> = None;') && ndOut.includes('self.keysort_t('), 'Value::Null reassigned to Map/keysort typed as Option<Dict>');
+    const noDoubleFrom = hdr + '    fn f(&self, a: Option<i64>) -> Value {\n        let x: Value = Value::from(a);\n        return Value::from(x.clone());\n    }\n';
+    const ndfOut = h145r04TypeValueAndSafeLocals(noDoubleFrom);
+    ok(ndfOut.includes('let x: Option<i64> = a;') && ndfOut.includes('return Value::from(x);') && !ndfOut.includes('Value::from(Value::'), 'Value::from(x.clone()) avoids double Value::from');
     const dynKept = hdr + '    fn f(&self, x: &crate::value::Dict) -> Value {\n        let v: Value = self.safe_value_k(x, "k", &[]);\n        return v;\n    }\n';
     ok(h145r04TypeValueAndSafeLocals(dynKept) === dynKept, 'dynamic safe_value_k kept untyped');
     return problems;
