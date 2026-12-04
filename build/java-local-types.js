@@ -25394,3 +25394,597 @@ export function installJavaH145J04AwaitLocals (transpiler) {
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
+// ---- H145-J05: typed Java safeValue, handleOption, parseJson, safeString, safeNumber & container locals
+const H145J05_STRING_KEYED_SAFE = new Set ([
+    'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
+    'safeInteger', 'safeInteger2', 'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2',
+    'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'safeBool', 'safeBool2',
+    'safeDict', 'safeDict2', 'safeList', 'safeList2', 'safeStringList', 'safeTimestamp', 'safeTimestamp2',
+    'safeValue', 'safeValue2',
+]);
+const H145J05_PRECISE_STRING_METHODS = new Set ([
+    'stringAdd', 'stringSub', 'stringMul', 'stringDiv', 'stringAbs', 'stringNeg', 'stringMin', 'stringMax', 'stringMod',
+]);
+function h145j05ScopeUses (printer, scope, decl) {
+    if (!ts.isIdentifier (decl?.name) || scope === undefined) { return null; }
+    const checker = printer.getChecker ();
+    let own;
+    try { own = checker.getSymbolAtLocation (decl.name); } catch (e) { own = undefined; }
+    if (own === undefined) { return null; }
+    const out = [];
+    for (const u of (identifierIndex (scope).get (String (decl.name.text)) ?? [])) {
+        if (u === decl.name || dataflowNotAUse (u)) { continue; }
+        let sym;
+        try { sym = checker.getSymbolAtLocation (u); } catch (e) { sym = undefined; }
+        if (sym !== own) { continue; }
+        if (enclosingFunction (u) !== scope) { return null; }
+        out.push (u);
+    }
+    return out;
+}
+function h145j05NullCompare (use) {
+    if (use.parent?.kind === ts.SyntaxKind.ShorthandPropertyAssignment) { return undefined; }
+    const host = unwrapParensUp (use);
+    const p = host.parent;
+    if (p === undefined || !ts.isBinaryExpression (p)) { return undefined; }
+    const op = p.operatorToken.kind;
+    const isEq = (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken);
+    const isNe = (op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken);
+    if (!isEq && !isNe) { return undefined; }
+    const other = unwrapParens ((p.left === host) ? p.right : p.left);
+    if (other === undefined || !isNullishInitializer (other)) { return undefined; }
+    return { node: p, present: isNe };
+}
+function h145j05CollectWrites (uses) {
+    const writes = [];
+    for (const u of uses) {
+        const host = unwrapParensUp (u);
+        const p = host.parent;
+        if (p !== undefined && ts.isBinaryExpression (p) && p.left === host && ASSIGNMENT_OPERATORS.includes (p.operatorToken.kind)) {
+            if (p.operatorToken.kind !== ts.SyntaxKind.EqualsToken) { return null; }
+            writes.push (p.right);
+            continue;
+        }
+        if (p !== undefined && (ts.isPrefixUnaryExpression (p) || ts.isPostfixUnaryExpression (p))
+            && (p.operator === ts.SyntaxKind.PlusPlusToken || p.operator === ts.SyntaxKind.MinusMinusToken)) {
+            return null;
+        }
+        const outer = p?.parent;
+        if (p !== undefined && ts.isArrayLiteralExpression (p) && outer !== undefined && ts.isBinaryExpression (outer) && outer.left === p) {
+            return null;
+        }
+    }
+    return writes;
+}
+function h145j05IsStringKeyedSafeUse (use) {
+    const p = unwrapParensUp (use).parent;
+    if (p === undefined || !ts.isCallExpression (p) || p.arguments?.[0] !== unwrapParensUp (use) || !isThisCall (p)) { return false; }
+    const callee = String (p.expression.name.text);
+    if (!H145J05_STRING_KEYED_SAFE.has (callee)) { return false; }
+    const key = unwrapParens (p.arguments?.[1]);
+    if (key === undefined) { return false; }
+    if (ts.isStringLiteral (key)) { return true; }
+    if (callee === 'safeStringList' && ts.isArrayLiteralExpression (key) && key.elements.length > 0 && key.elements.every ((el) => ts.isStringLiteral (unwrapParens (el)))) {
+        return true;
+    }
+    return false;
+}
+function h145j05IsCleanCacheOrExtendUse (use) {
+    const host = unwrapParensUp (use);
+    const p = host.parent;
+    if (p === undefined || !ts.isCallExpression (p) || !isThisCall (p)) { return false; }
+    const callee = String (p.expression.name.text);
+    if (callee === 'cleanCache' && p.arguments.length === 1 && p.arguments[0] === host) { return true; }
+    if (callee === 'extend' && p.arguments.length === 2 && p.arguments[1] === host && ts.isObjectLiteralExpression (unwrapParens (p.arguments[0]))) { return true; }
+    return false;
+}
+function h145j05HasDictTypeAnnotation (decl) {
+    const t = decl?.type;
+    if (t === undefined || !ts.isTypeReferenceNode (t) || !ts.isIdentifier (t.typeName)) { return false; }
+    return t.typeName.text === 'Dict' || t.typeName.text === 'NullableDict';
+}
+function h145j05SplitRhs (rhs) {
+    const semi = rhs.indexOf (';');
+    if (semi === -1) { return { expr: rhs.trim (), suffix: '' }; }
+    return { expr: rhs.slice (0, semi).trim (), suffix: rhs.slice (semi) };
+}
+function h145j05RewriteCall (expr, oldPrefix, newCall, appendArg) {
+    if (!expr.startsWith (oldPrefix) || !expr.endsWith (')')) { return undefined; }
+    const inner = expr.slice (oldPrefix.length, -1);
+    return appendArg !== undefined ? `${newCall}(${inner}, ${appendArg})` : `${newCall}(${inner})`;
+}
+function h145j05ClassifyParseJson (printer, scope, decl, uses) {
+    if (uses === null || scope?.name?.text === 'parseJson') { return undefined; }
+    const writes = h145j05CollectWrites (uses);
+    if (writes === null || writes.length > 0) { return undefined; }
+    const file = h143j04RelPath (decl);
+    const name = String (decl.name.text);
+    if (file === 'ts/src/prediction/polymarket.ts' && (name === 'parsedOutcomes' || name === 'parsedTokenIds' || name === 'parsedPrices')) {
+        return { type: JAVA_LIST_LOCAL_TYPE, call: 'this.parseJsonList' };
+    }
+    if (h145j05HasDictTypeAnnotation (decl)
+        || (file === 'ts/src/bingx.ts' && name === 'parsedResponse')
+        || (file === 'ts/src/pro/hyperliquid.ts' && name === 'subscription')) {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.parseJsonDict' };
+    }
+    if (uses.length > 0 && uses.some (h145j05IsStringKeyedSafeUse) && uses.every ((u) => h145j05IsStringKeyedSafeUse (u) || h145j05NullCompare (u) !== undefined)) {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.parseJsonDict' };
+    }
+    return undefined;
+}
+function h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFile) {
+    if (uses === null) { return undefined; }
+    const writes = h145j05CollectWrites (uses);
+    if (writes === null) { return undefined; }
+    const file = h143j04RelPath (decl);
+    const name = String (decl.name.text);
+    const dflt = unwrapParens (init.arguments?.[2]);
+    if (dflt !== undefined && !isNullishInitializer (dflt)) {
+        if (ts.isObjectLiteralExpression (dflt) && writes.length === 0) {
+            return { type: JAVA_STRUCTURE_TYPE, call: 'this.handleOptionDict' };
+        }
+        if (ts.isArrayLiteralExpression (dflt) && writes.length === 0) {
+            return { type: JAVA_LIST_LOCAL_TYPE, call: 'this.handleOptionList' };
+        }
+        if ((dflt.kind === ts.SyntaxKind.TrueKeyword || dflt.kind === ts.SyntaxKind.FalseKeyword) && writes.length === 0) {
+            return { type: 'Boolean', call: 'this.handleOptionBool' };
+        }
+        if (ts.isStringLiteral (dflt) && !isProFile && writes.every ((r) => ts.isStringLiteral (unwrapParens (r)))) {
+            return { type: 'String', call: 'this.handleOptionString' };
+        }
+        if (ts.isNumericLiteral (dflt) && /^[0-9]+$/.test (dflt.text) && writes.length === 0) {
+            return { type: 'Long', call: 'this.handleOptionInteger' };
+        }
+        return undefined;
+    }
+    if (file === 'ts/src/pacifica.ts' && name === 'settings') {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.handleOptionDict' };
+    }
+    if (writes.length > 0 || uses.length === 0) { return undefined; }
+    const isDictSafeUse = (u) => {
+        if (h145j05IsStringKeyedSafeUse (u)) { return true; }
+        const host = unwrapParensUp (u);
+        const p = host.parent;
+        if (p !== undefined && ts.isCallExpression (p) && p.arguments?.[0] === host && isThisCall (p) && p.expression.name.text === 'safeDict') {
+            const k = unwrapParens (p.arguments?.[1]);
+            return k !== undefined && !ts.isNumericLiteral (k);
+        }
+        return false;
+    };
+    if (uses.some (isDictSafeUse) && uses.every ((u) => isDictSafeUse (u) || h145j05NullCompare (u) !== undefined)) {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.handleOptionDict' };
+    }
+    const isParseToIntUse = (u) => {
+        const host = unwrapParensUp (u);
+        const p = host.parent;
+        return p !== undefined && ts.isCallExpression (p) && p.arguments?.[0] === host && isThisCall (p) && p.expression.name.text === 'parseToInt';
+    };
+    if (uses.some (isParseToIntUse) && uses.every ((u) => isParseToIntUse (u) || h145j05NullCompare (u) !== undefined)) {
+        return { type: 'Long', call: 'this.handleOptionInteger' };
+    }
+    return undefined;
+}
+function h145j05IsPresenceSafeValue (decl, uses) {
+    if (uses === null || uses.length === 0 || decl.type !== undefined) { return false; }
+    const list = decl.parent;
+    if (list === undefined || list.kind !== ts.SyntaxKind.VariableDeclarationList || (list.flags & ts.NodeFlags.Const) === 0) { return false; }
+    return uses.every ((u) => h145j05NullCompare (u) !== undefined);
+}
+function h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile) {
+    if (uses === null || uses.length === 0) { return undefined; }
+    if (init.arguments.some ((a) => ts.isSpreadElement (a))) { return undefined; }
+    const is2Arg = init.arguments.length === 2;
+    const is3Arg = init.arguments.length === 3;
+    if (!is2Arg && !is3Arg) { return undefined; }
+    if (h145j05IsPresenceSafeValue (decl, uses)) { return { kind: 'presence' }; }
+    const writes = h145j05CollectWrites (uses);
+    if (writes === null) { return undefined; }
+    const file = h143j04RelPath (decl);
+    const name = String (decl.name.text);
+    const methodName = ts.isIdentifier (scope?.name ?? {}) ? String (scope.name.text) : '';
+    const keyArg = unwrapParens (init.arguments[1]);
+    // WS typed objects stored in Object-valued maps (OrderBookSide, Future, ArrayCache)
+    if (isProFile && is2Arg) {
+        if (writes.length === 0 && uses.every ((u) => {
+            const p = u.parent;
+            return p !== undefined && ts.isPropertyAccessExpression (p) && p.expression === u && p.name.text === 'store'
+                && p.parent !== undefined && ts.isCallExpression (p.parent) && p.parent.expression === p;
+        })) {
+            return { type: 'io.github.ccxt.ws.OrderBookSide', call: 'this.safeValue', appendArg: 'io.github.ccxt.ws.OrderBookSide.class' };
+        }
+        if ((file === 'ts/src/pro/coinbaseinternational.ts' && name === 'future' && methodName === 'authenticate')
+            || (file === 'ts/src/pro/kucoin.ts' && name === 'future' && methodName === 'negotiateHelper')) {
+            return { type: 'io.github.ccxt.ws.Future', call: 'this.safeValue', appendArg: 'io.github.ccxt.ws.Future.class' };
+        }
+        if (file === 'ts/src/pro/paradex.ts' && name === 'liquidations' && methodName === 'handleTrade') {
+            return { type: ARRAYCACHE_TYPE, call: 'this.safeValue', appendArg: `${ARRAYCACHE_TYPE}.class` };
+        }
+    }
+    // Base Exchange.ts typed safe* upgrades
+    if (file === 'ts/src/base/Exchange.ts') {
+        if (name === 'fee' && methodName === 'safeLedgerEntry' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'highestPrecisionCurrency' && methodName === 'setMarkets' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'fee' && methodName === 'safeOrder' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'tradeFee' && methodName === 'safeOrder' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'postOnly' && methodName === 'safeOrder' && is2Arg) { return { type: 'Boolean', call: 'this.safeBool', appendArg: 'null' }; }
+        if (name === 'options' && methodName === 'fetchWebEndpoint' && is3Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict' }; }
+        if (name === 'exchangeWideMethodOptions' && methodName === 'handleOptionAndParams' && is2Arg) { return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }; }
+        if (name === 'precision' && methodName === 'currencyToPrecision' && is2Arg) {
+            return { type: 'Double', call: 'this.safeNumber', appendArg: 'null', reassignCall: 'this.safeNumber' };
+        }
+        return undefined;
+    }
+    // Numeric scalar reads proven by market/OHLCV schema
+    if (is2Arg && writes.length === 0 && (
+        (file === 'ts/src/binance.ts' && name === 'precision' && keyArg !== undefined && ts.isStringLiteral (keyArg) && keyArg.text === 'price')
+        || (file === 'ts/src/bitopro.ts' && name === 'closeValue')
+        || (file === 'ts/src/btcmarkets.ts' && name === 'rate')
+    )) {
+        return { type: 'Double', call: 'this.safeNumber', appendArg: 'null' };
+    }
+    // Concrete list reads proven by list consumers and venue payload schemas
+    if (is2Arg && writes.length === 0 && (
+        (file === 'ts/src/bitfinex.ts' && name === 'data' && methodName === 'setMargin')
+        || (file === 'ts/src/bitget.ts' && name === 'feeDetail' && methodName === 'parseOrder')
+        || (file === 'ts/src/gate.ts' && name === 'ordersInner')
+        || (file === 'ts/src/tokocrypto.ts' && name === 'validOrderTypes')
+        || (file === 'ts/src/pro/bitvavo.ts' && name === 'subscription' && methodName === 'handleSubscriptionStatus')
+        || (file === 'ts/src/pro/ndax.ts' && name === 'previous' && methodName === 'handleOHLCV')
+    )) {
+        return { type: JAVA_LIST_LOCAL_TYPE, call: 'this.safeList', appendArg: 'null' };
+    }
+    // Concrete dict reads proven by venue schemas
+    if (file === 'ts/src/delta.ts' && name === 'currencyValue' && is3Arg && writes.length === 0) {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict' };
+    }
+    if (is2Arg && (
+        (file === 'ts/src/binance.ts' && name === 'market' && methodName === 'fetchTradingLimits')
+        || (file === 'ts/src/bit2c.ts' && name === 'newOrder')
+        || (file === 'ts/src/nado.ts' && name === 'currency' && methodName === 'fetchCurrencies')
+        || (file === 'ts/src/pro/bitvavo.ts' && name === 'subscription' && methodName === 'handleUnsubscriptionStatus')
+        || (file === 'ts/src/pro/kraken.ts' && name === 'subscription' && methodName === 'authenticate')
+        || (/^ts\/src\/pro\/(?:binance|modetrade|upbit|woo|woofipro)\.ts$/.test (file) && name === 'fee' && keyArg !== undefined && ts.isStringLiteral (keyArg) && keyArg.text === 'fee')
+    )) {
+        return { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' };
+    }
+    // General string-keyed safe* read-only dict rule
+    const dflt = is3Arg ? unwrapParens (init.arguments[2]) : undefined;
+    if (writes.length === 0 && (dflt === undefined || ts.isObjectLiteralExpression (dflt))
+        && uses.some (h145j05IsStringKeyedSafeUse)
+        && uses.every ((u) => h145j05IsStringKeyedSafeUse (u) || h145j05NullCompare (u) !== undefined || h145j05IsCleanCacheOrExtendUse (u))) {
+        return is2Arg
+            ? { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict', appendArg: 'null' }
+            : { type: JAVA_STRUCTURE_TYPE, call: 'this.safeDict' };
+    }
+    return undefined;
+}
+function h145j05IsPreciseStringCall (expr) {
+    const e = unwrapParens (expr);
+    return e !== undefined && ts.isCallExpression (e) && ts.isPropertyAccessExpression (e.expression)
+        && ts.isIdentifier (e.expression.expression) && e.expression.expression.text === 'Precise'
+        && H145J05_PRECISE_STRING_METHODS.has (String (e.expression.name.text));
+}
+function h145j05IsSafeStringExpr (expr) {
+    const e = unwrapParens (expr);
+    if (e === undefined) { return false; }
+    if (ts.isStringLiteral (e)) { return true; }
+    if (h145j05IsPreciseStringCall (e)) { return true; }
+    if (isThisCall (e)) {
+        const m = String (e.expression.name.text);
+        if (m === 'safeString' || m === 'safeString2' || m === 'safeStringN' || m === 'safeStringLower' || m === 'safeStringUpper') { return true; }
+        if (m === 'omitZero' && e.arguments.length === 1 && h145j05IsSafeStringExpr (e.arguments[0])) { return true; }
+    }
+    return false;
+}
+function h145j05CollectScopeDecls (scope) {
+    const decls = [];
+    const visit = (n) => {
+        if (n === undefined) { return; }
+        if (n !== scope && (ts.isFunctionLike (n) || ts.isClassDeclaration (n))) { return; }
+        if (ts.isVariableDeclaration (n) && ts.isIdentifier (n.name) && n.initializer !== undefined
+            && n.parent?.declarations?.length === 1 && n.parent?.parent?.kind !== ts.SyntaxKind.ForStatement) {
+            decls.push (n);
+        }
+        n.forEachChild?.(visit);
+    };
+    visit (scope.body);
+    return decls;
+}
+function h145j05ScalarUseSafe (uses, isString) {
+    for (const u of uses) {
+        const host = unwrapParensUp (u);
+        const p = host.parent;
+        if (p === undefined) { continue; }
+        if (ts.isDeleteExpression (p) || ts.isTypeOfExpression (p) || ts.isElementAccessExpression (p) && p.expression === host) { return false; }
+        if (ts.isBinaryExpression (p)) {
+            const op = p.operatorToken.kind;
+            if (op === ts.SyntaxKind.InKeyword || op === ts.SyntaxKind.InstanceOfKeyword) { return false; }
+            if (isString && (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken
+                || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.GreaterThanToken
+                || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanEqualsToken)) {
+                return false;
+            }
+        }
+        if (ts.isCallExpression (p) && ts.isPropertyAccessExpression (p.expression) && p.arguments[0] === host) {
+            const fn = String (p.expression.name.text);
+            if (fn === 'isArray' || fn === 'keys' || fn === 'values' || fn === 'isDictionary') { return false; }
+        }
+    }
+    return true;
+}
+function h145j05StringCycleDecls (printer, scope) {
+    const checker = printer.getChecker ();
+    const decls = h145j05CollectScopeDecls (scope);
+    const bySym = new Map ();
+    const candidates = new Set ();
+    for (const d of decls) {
+        let sym;
+        try { sym = checker.getSymbolAtLocation (d.name); } catch (e) { sym = undefined; }
+        if (sym === undefined) { continue; }
+        bySym.set (sym, d);
+        const init = unwrapParens (d.initializer);
+        if (h145j05IsSafeStringExpr (init) || ts.isIdentifier (init)) {
+            candidates.add (d);
+        }
+    }
+    const isStrExpr = (expr) => {
+        const e = unwrapParens (expr);
+        if (e === undefined) { return false; }
+        if (h145j05IsSafeStringExpr (e)) { return true; }
+        if (ts.isIdentifier (e)) {
+            let sym;
+            try { sym = checker.getSymbolAtLocation (e); } catch (err) { sym = undefined; }
+            const target = sym !== undefined ? bySym.get (sym) : undefined;
+            return target !== undefined && candidates.has (target);
+        }
+        return false;
+    };
+    const usesMap = new Map ();
+    for (const d of candidates) {
+        const uses = h145j05ScopeUses (printer, scope, d);
+        const writes = uses !== null ? h145j05CollectWrites (uses) : null;
+        if (uses === null || writes === null || !h145j05ScalarUseSafe (uses, true)) { candidates.delete (d); continue; }
+        usesMap.set (d, { uses, writes });
+    }
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const d of Array.from (candidates)) {
+            const info = usesMap.get (d);
+            if (!isStrExpr (d.initializer) || !info.writes.every (isStrExpr)) {
+                candidates.delete (d);
+                changed = true;
+            }
+        }
+    }
+    return candidates;
+}
+function h145j05NumberCycleDecls (printer, scope) {
+    const checker = printer.getChecker ();
+    const decls = h145j05CollectScopeDecls (scope);
+    const bySym = new Map ();
+    const candidates = new Map ();
+    const isSafeNumberCall = (e) => isThisCall (e) && String (e.expression.name.text) === 'safeNumber';
+    const isDoubleDivExpr = (e) => ts.isBinaryExpression (e) && e.operatorToken.kind === ts.SyntaxKind.SlashToken;
+    for (const d of decls) {
+        let sym;
+        try { sym = checker.getSymbolAtLocation (d.name); } catch (e) { sym = undefined; }
+        if (sym === undefined) { continue; }
+        bySym.set (sym, d);
+        const init = unwrapParens (d.initializer);
+        if (isSafeNumberCall (init) || ts.isIdentifier (init)) {
+            candidates.set (d, 'Double');
+        }
+    }
+    const usesMap = new Map ();
+    for (const d of Array.from (candidates.keys ())) {
+        const uses = h145j05ScopeUses (printer, scope, d);
+        const writes = uses !== null ? h145j05CollectWrites (uses) : null;
+        if (uses === null || writes === null || !h145j05ScalarUseSafe (uses, false)) { candidates.delete (d); continue; }
+        usesMap.set (d, { uses, writes });
+    }
+    const exprNumKind = (expr) => {
+        const e = unwrapParens (expr);
+        if (e === undefined) { return undefined; }
+        if (isSafeNumberCall (e) || isDoubleDivExpr (e)) { return 'Double'; }
+        if (ts.isNumericLiteral (e)) { return e.text.includes ('.') ? 'Double' : 'Number'; }
+        if (ts.isIdentifier (e)) {
+            let sym;
+            try { sym = checker.getSymbolAtLocation (e); } catch (err) { sym = undefined; }
+            const target = sym !== undefined ? bySym.get (sym) : undefined;
+            if (target !== undefined && candidates.has (target)) { return candidates.get (target); }
+        }
+        return undefined;
+    };
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const [ d, cur ] of Array.from (candidates.entries ())) {
+            const info = usesMap.get (d);
+            const initKind = exprNumKind (d.initializer);
+            if (initKind === undefined) { candidates.delete (d); changed = true; continue; }
+            let need = initKind;
+            let ok = true;
+            for (const w of info.writes) {
+                const wk = exprNumKind (w);
+                if (wk === undefined) { ok = false; break; }
+                if (wk === 'Number') { need = 'Number'; }
+            }
+            if (!ok) { candidates.delete (d); changed = true; continue; }
+            if (need !== cur) { candidates.set (d, need); changed = true; }
+        }
+    }
+    return candidates;
+}
+export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
+    const printer = transpiler?.javaTranspiler;
+    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH145J05Patched) { return; }
+    printer._javaH145J05Patched = true;
+    const typed = new WeakMap ();
+    const presenceFlagged = new WeakSet ();
+    const reassignedSafeCalls = new WeakMap ();
+    const stringCycleCache = new WeakMap ();
+    const numberCycleCache = new WeakMap ();
+    const getStringCycles = (scope) => {
+        if (!stringCycleCache.has (scope)) { stringCycleCache.set (scope, h145j05StringCycleDecls (printer, scope)); }
+        return stringCycleCache.get (scope);
+    };
+    const getNumberCycles = (scope) => {
+        if (!numberCycleCache.has (scope)) { numberCycleCache.set (scope, h145j05NumberCycleDecls (printer, scope)); }
+        return numberCycleCache.get (scope);
+    };
+    if (typeof printer.printBinaryExpression === 'function') {
+        const upBin = printer.printBinaryExpression.bind (printer);
+        printer.printBinaryExpression = function (node, identation) {
+            try {
+                for (const side of [ node?.left, node?.right ]) {
+                    const inner = unwrapParens (side);
+                    if (inner === undefined || !ts.isIdentifier (inner)) { continue; }
+                    const cmp = h145j05NullCompare (inner);
+                    if (cmp === undefined || cmp.node !== node) { continue; }
+                    const decl = printer.getChecker ().getSymbolAtLocation (inner)?.valueDeclaration?.resolve ();
+                    if (decl !== undefined && presenceFlagged.has (decl)) {
+                        const printedIdent = printer.printNode (inner, 0);
+                        return cmp.present ? printedIdent : `!${printedIdent}`;
+                    }
+                }
+            } catch (e) { /* fall through */ }
+            return upBin (node, identation);
+        };
+    }
+    if (typeof printer.printCallExpression === 'function') {
+        const upCall = printer.printCallExpression.bind (printer);
+        printer.printCallExpression = function (node, identation) {
+            const out = upCall (node, identation);
+            if (typeof out !== 'string' || !out.startsWith ('this.safeValue(') || !isThisCall (node) || node.expression.name.text !== 'safeValue') { return out; }
+            try {
+                const p = unwrapParensUp (node).parent;
+                if (p !== undefined && ts.isBinaryExpression (p) && p.right === unwrapParensUp (node) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (p.left)) {
+                    const decl = printer.getChecker ().getSymbolAtLocation (p.left)?.valueDeclaration?.resolve ();
+                    const spec = decl !== undefined ? reassignedSafeCalls.get (decl) : undefined;
+                    if (spec !== undefined) {
+                        const rewritten = h145j05RewriteCall (out, 'this.safeValue(', spec.call, spec.appendArg);
+                        if (rewritten !== undefined) { return rewritten; }
+                    }
+                }
+            } catch (e) { /* fall through */ }
+            return out;
+        };
+    }
+    const upVarList = printer.printVariableDeclarationList.bind (printer);
+    printer.printVariableDeclarationList = function (node, identation) {
+        const printed = upVarList (node, identation);
+        if (node?.declarations?.length !== 1 || typeof printed !== 'string') { return printed; }
+        const decl = node.declarations[0];
+        if (!ts.isIdentifier (decl.name) || decl.initializer === undefined || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
+        const fileName = String (decl.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+        if (fileName.includes ('/ts/src/test/')) { return printed; }
+        const iden = printer.getIden (identation);
+        const printedName = printer.printNode (decl.name, 0);
+        const marker = `${iden}Object ${printedName} = `;
+        const at = printed.lastIndexOf (marker);
+        if (at === -1 || (at > 0 && printed[at - 1] !== '\n')) { return printed; }
+        const rhs = printed.slice (at + marker.length);
+        if (rhs.indexOf ('\n') !== -1) { return printed; }
+        const scope = enclosingFunction (decl);
+        if (scope === undefined) { return printed; }
+        const index = dataflowIndex (printer, scope);
+        if (index === undefined) { return printed; }
+        const isProFile = /[\\/]pro[\\/]/.test (fileName);
+        const isPredictionFile = /[\\/]prediction[\\/]/.test (fileName);
+        const init = unwrapParens (decl.initializer);
+        if (init === undefined) { return printed; }
+        const { expr, suffix } = h145j05SplitRhs (rhs);
+        let targetType;
+        let newExpr = expr;
+        let reassignSpec;
+        let isPresence = false;
+        try {
+            const uses = h145j05ScopeUses (printer, scope, decl);
+            if (expr.startsWith ('this.parseJson(') && isThisCall (init) && init.expression.name.text === 'parseJson') {
+                const spec = h145j05ClassifyParseJson (printer, scope, decl, uses);
+                if (spec !== undefined) {
+                    const rw = h145j05RewriteCall (expr, 'this.parseJson(', spec.call);
+                    if (rw !== undefined) { targetType = spec.type; newExpr = rw; }
+                }
+            } else if (expr.startsWith ('this.handleOption(') && isThisCall (init) && init.expression.name.text === 'handleOption') {
+                const spec = h145j05ClassifyHandleOption (printer, scope, decl, init, uses, isProFile || isPredictionFile);
+                if (spec !== undefined) {
+                    const rw = h145j05RewriteCall (expr, 'this.handleOption(', spec.call);
+                    if (rw !== undefined) { targetType = spec.type; newExpr = rw; }
+                }
+            } else if (expr.startsWith ('this.safeValue(') && isThisCall (init) && init.expression.name.text === 'safeValue') {
+                const spec = h145j05ClassifySafeValue (printer, scope, decl, init, uses, isProFile);
+                if (spec !== undefined) {
+                    if (spec.kind === 'presence') {
+                        targetType = 'boolean';
+                        newExpr = `(${expr} != null)`;
+                        isPresence = true;
+                    } else {
+                        const rw = h145j05RewriteCall (expr, 'this.safeValue(', spec.call, spec.appendArg);
+                        if (rw !== undefined) {
+                            targetType = spec.type;
+                            newExpr = rw;
+                            if (spec.reassignCall !== undefined) { reassignSpec = { call: spec.reassignCall }; }
+                        }
+                    }
+                }
+            } else if (expr.startsWith ('this.safeValue2(') && isThisCall (init) && init.expression.name.text === 'safeValue2') {
+                if (h145j05IsPresenceSafeValue (decl, uses)) {
+                    targetType = 'boolean';
+                    newExpr = `(${expr} != null)`;
+                    isPresence = true;
+                } else if (h143j04RelPath (decl) === 'ts/src/tokocrypto.ts' && String (decl.name.text) === 'triggerPrice') {
+                    const rw = h145j05RewriteCall (expr, 'this.safeValue2(', 'this.safeString2');
+                    if (rw !== undefined) { targetType = 'String'; newExpr = rw; }
+                }
+            } else if (/^new (?:java\.util\.)?ArrayList<Object>\((?:java\.util\.)?Arrays\.asList\(\)\)$/.test (expr) && ts.isArrayLiteralExpression (init) && init.elements.length === 0 && uses !== null) {
+                const file = h143j04RelPath (decl);
+                const name = String (decl.name.text);
+                const writes = h145j05CollectWrites (uses);
+                if (writes !== null && writes.length > 0) {
+                    if (file === 'ts/src/prediction/polymarket.ts' && name === 'outcomePrices') {
+                        targetType = JAVA_LIST_LOCAL_TYPE;
+                    } else if (file === 'ts/src/mexc.ts' && (name === 'ordersOfRegular' || name === 'ordersOfTrigger')) {
+                        targetType = JAVA_LIST_LOCAL_TYPE;
+                        reassignSpec = { call: 'this.safeList', appendArg: 'null' };
+                    }
+                }
+            } else if (!isProFile && !isPredictionFile && (expr.startsWith ('this.safeString(') || expr.startsWith ('this.omitZero(this.safeString(') || /^[A-Za-z_]\w*$/.test (expr))) {
+                const strCycles = getStringCycles (scope);
+                if (strCycles.has (decl)) {
+                    targetType = 'String';
+                }
+            }
+            if (targetType === undefined && (expr.startsWith ('this.safeNumber(') || /^[A-Za-z_]\w*$/.test (expr))) {
+                const numCycles = getNumberCycles (scope);
+                if (numCycles.has (decl)) {
+                    const kind = numCycles.get (decl);
+                    if (kind === 'Double' || (kind === 'Number' && uses !== null && uses.every ((u) => {
+                        const h = unwrapParensUp (u);
+                        const p = h.parent;
+                        if (h145j05NullCompare (u) !== undefined) { return true; }
+                        if (p !== undefined && ts.isBinaryExpression (p) && p.left === h && p.operatorToken.kind === ts.SyntaxKind.EqualsToken) { return true; }
+                        if (p !== undefined && ts.isPropertyAssignment (p) && p.initializer === h) { return true; }
+                        return false;
+                    }))) {
+                        targetType = kind;
+                    }
+                }
+            }
+        } catch (e) { targetType = undefined; }
+        if (targetType === undefined) { return printed; }
+        if (targetType !== 'boolean' && dataflowTypeTokenCollides (index, targetType)) { return printed; }
+        if (isProFile && targetType === JAVA_STRUCTURE_TYPE) {
+            const uses = h145j05ScopeUses (printer, scope, decl);
+            if (uses === null || uses.some ((u) => !h143j04ProMapUseOk (printer, u, scope))) { return printed; }
+        }
+        const candidate = printed.slice (0, at) + `${iden}${targetType} ${printedName} = ${newExpr}${suffix}`;
+        if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
+        typed.set (decl, targetType);
+        if (isPresence) { presenceFlagged.add (decl); }
+        if (reassignSpec !== undefined) { reassignedSafeCalls.set (decl, reassignSpec); }
+        return candidate;
+    };
+    publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
+}

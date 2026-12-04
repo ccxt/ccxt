@@ -92,6 +92,8 @@ import { installJavaH145J02BlobTyping } from './java-local-types.js';
 import { installJavaH145J03TernaryAndGuardedIndexLocals } from './java-local-types.js';
 // ---- H145-J04: parenthesized await locals (publicPostInfo, requestWs, watch*, ethRpc, venue helpers)
 import { installJavaH145J04AwaitLocals } from './java-local-types.js';
+// ---- H145-J05: typed Java safeValue, handleOption, parseJson, safeString, safeNumber & container locals
+import { installJavaH145J05SafeOptionJsonLocals } from './java-local-types.js';
 import { installJavaNonNullMapPuts } from './java-local-types.js';
 import { installJavaLocalElementWrites } from './java-local-types.js';
 import { installJavaStringListIndexOf } from './java-local-types.js';
@@ -1112,6 +1114,7 @@ const JAVA_ALL_HOOK_INSTALLERS = [
     installJavaH145J02BlobTyping,
     installJavaH145J03TernaryAndGuardedIndexLocals,
     installJavaH145J04AwaitLocals,
+    installJavaH145J05SafeOptionJsonLocals,
 ];
 export function installAllJavaHooks (transpiler: any, afterOwnerStores?: () => void): void {
     (transpiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
