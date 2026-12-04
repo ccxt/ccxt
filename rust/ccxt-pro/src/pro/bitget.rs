@@ -2654,8 +2654,8 @@ impl Bitget {
         let mut isSpot: bool = (self.safe_string_k(order, "posMode", &[]) == Value::Null);
         let mut isMargin: bool = (self.safe_string_k(order, "loanType", &[]) != Value::Null);
         let category: Option<String> = self.safe_string_lower_k_opt(order, "category", &[]);
-        if (category.as_deref() == Some("spot")) {
-            isSpot = true;
+        if (category.is_some()) {
+            isSpot = ((category.as_deref() == Some("spot")) || (category.as_deref() == Some("margin")));
         }
         if (category.as_deref() == Some("margin")) {
             isMargin = true;
@@ -2735,6 +2735,12 @@ impl Bitget {
             }
         }
         remaining = crate::precise::Precise::stringSub(&totalAmount, &totalFilled).as_str().map(str::to_owned);
+        let mut timeInForce: Option<String> = self.safe_string_upper2_opt(order, Value::Str("force".into()), Value::Str("timeInForce".into()), &[]);
+        let mut postOnly: Option<bool> = None;
+        if (timeInForce.as_deref() == Some("POST_ONLY")) {
+            postOnly = Some(true);
+            timeInForce = Some("PO".to_string());
+        }
         return self.safe_order(Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(order));
@@ -2745,8 +2751,8 @@ impl Bitget {
         m.insert("datetime".to_string(), self.iso8601(timestamp));
         m.insert("lastTradeTimestamp".to_string(), self.safe_integer2(order, Value::Str("uTime".into()), Value::Str("updatedTime".into()), &[]));
         m.insert("type".to_string(), type_var.map(Value::from).unwrap_or(Value::Null));
-        m.insert("timeInForce".to_string(), self.safe_string_upper2(order, Value::Str("force".into()), Value::Str("timeInForce".into()), &[]));
-        m.insert("postOnly".to_string(), Value::Null);
+        m.insert("timeInForce".to_string(), timeInForce.map(Value::from).unwrap_or(Value::Null));
+        m.insert("postOnly".to_string(), postOnly.map(Value::from).unwrap_or(Value::Null));
         m.insert("side".to_string(), side.map(Value::from).unwrap_or(Value::Null));
         m.insert("price".to_string(), Value::from(price));
         m.insert("triggerPrice".to_string(), Value::from(triggerPrice));

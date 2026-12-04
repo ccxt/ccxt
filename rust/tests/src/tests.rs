@@ -229,9 +229,9 @@ if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::err
             let isRequired: Value = reqCreds.as_map().and_then(|__m| credential.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null);
             if (isRequired.as_bool() == Some(true)) && (getExchangeProp(exchange.clone(), credential.clone(), &[]) == Value::Null) {
                 let fullKey: String = format!("{}{}", Value::Str(format!("{}{}", exchangeId, "_").into()), credential);
-                let credentialEnvName: Value = Value::from(fullKey.to_uppercase()); // example: KRAKEN_APIKEY
+                let credentialEnvName: String = fullKey.to_uppercase(); // example: KRAKEN_APIKEY
                 let envVars: Value = getEnvVars();
-                let credentialValue: Value = (if (matches!((&envVars, &credentialEnvName), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))) { envVars.as_map().and_then(|__m| credentialEnvName.as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null) } else { Value::Null });
+                let credentialValue: Value = exchange.safe_string2(envVars, Value::Str(format!("{}{}", "CCXT_", credentialEnvName).into()), Value::from(credentialEnvName.as_str()), &[]);
                 if (credentialValue != Value::Null) && (credentialValue.as_str() != Some("")) {
                     setExchangeProp(exchange.clone(), credential, credentialValue);
                 }
