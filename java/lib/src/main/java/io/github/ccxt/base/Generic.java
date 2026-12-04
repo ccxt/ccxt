@@ -13,7 +13,7 @@ public class Generic {
 
     // ---------- helpers ----------
 
-    public static double toDouble(Object o) {
+    private static double toDouble(Object o) {
         if (o == null) return 0.0;
         if (o instanceof Number n) return n.doubleValue();
         // JS coerces booleans to 0/1 in arithmetic (e.g. `true + 1 == 2`).
@@ -256,12 +256,6 @@ public class Generic {
             return list.contains(elem);
         }
         return false;
-    }
-
-    // ---------- isArray ----------
-
-    public static boolean isArray(Object a) {
-        return (a instanceof List<?>);
     }
 
     // ---------- indexBy ----------
