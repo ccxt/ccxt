@@ -7825,7 +7825,7 @@ export class BaseExchange {
                         continue;
                     }
                     // replace  A/B:C-xxxxxx  into  A/B:C-Wxxxxxx
-                    const symbolToCheck = symbol.replace ('-', '-' + futureTypes[i]);
+                    const symbolToCheck = symbol.replace ('-', '-' + typeString);
                     // check if A/B:C-Wxxxxxx exist
                     if (symbolToCheck in markets) {
                         return markets[symbolToCheck];
